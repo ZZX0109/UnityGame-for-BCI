@@ -34,7 +34,8 @@ namespace HandSyncLab
         PicoRig _xrRig;
         StreetTrackedHands _hands;
         HandGestureRecognizer _gestures;
-        Text _leftLine, _rightLine, _subsystemLine;
+        FullBodyAppearanceController _appearance;
+        Text _leftLine, _rightLine, _subsystemLine, _appearanceLine;
         float _nextPanelRefresh;
 
         public void Awake()
@@ -82,6 +83,14 @@ namespace HandSyncLab
             int wristAligned = ElenaWristAligner.HealBody(body.transform);
             Debug.Log($"[HandLabRig] Elena wrist landmark alignment {wristAligned}/2 hands (target <2 cm residual).");
 
+            // Pin avatar SMRs to explicit Bone4 before any posing: the platform
+            // default quality level can resolve to OneBone on Android, which renders
+            // the avatar segmented/torn. Logs the once-per-session evidence line.
+            body.AddComponent<Neuralife.VirtualHand.Body.AvatarSkinQuality>().Apply();
+
+            // Measure with the same four-influence skinning used for rendering.
+            body.AddComponent<Neuralife.VirtualHand.Body.AvatarWristCuffFit>().Apply();
+
             body.AddComponent<BodySkinTintApplier>().Apply();
 
             GameIntegrationAdapter adapter = body.GetComponent<GameIntegrationAdapter>();
@@ -95,9 +104,11 @@ namespace HandSyncLab
                 adapter.visibility = body.GetComponentInChildren<FirstPersonVisibility>(true);
             if (adapter.appearance == null)
                 adapter.appearance = body.GetComponentInChildren<FullBodyAppearanceController>(true);
+            _appearance = adapter.appearance;
 
             adapter.SetSeated(false);
             adapter.SetFirstPerson(true);
+            adapter.SetAppearanceMode(FullBodyAppearanceMode.Blue);
             if (!PicoXR.Requested)
                 adapter.poseController.ApplyPose(FullBodyPoseController.PoseDesktopHandsVisible);
 
@@ -105,15 +116,32 @@ namespace HandSyncLab
             if (!_gestures)
                 _gestures = body.AddComponent<HandGestureRecognizer>();
 
+            if (_xrRig && _xrRig.TrackingSpace && _view)
+            {
+                Transform eyes = body.transform.Find("BodyRoot/EyeCenter");
+                if (eyes)
+                {
+                    var bodyAligner = body.AddComponent<TrackedAvatarBodyAligner>();
+                    bodyAligner.Bind(_view.transform, eyes);
+                }
+            }
+
             _hands = body.AddComponent<StreetTrackedHands>();
             if (_xrRig && _xrRig.TrackingSpace)
                 _hands.Bind(adapter.poseController, _xrRig.TrackingSpace);
+            // The lab is the inspection flavor: XR-vs-skeleton telemetry lives here,
+            // while the street app keeps the serialized default (off).
+            _hands.diagnosticsEnabled = true;
 
             if (_view)
                 adapter.visibility.FirstPersonCamera = _view;
 
             Debug.Log($"[HandLabRig] Inspection lab ready: body wired, VR={PicoXR.Requested}, " +
                       "sources update on the world-space panel; no menu input required.");
+
+            // On-device GPU audit: polls persistentDataPath/avatar-audit-request.txt
+            // at 1 Hz (adb writes the trigger) and captures isolated clone renders.
+            gameObject.AddComponent<HandLabAvatarGpuAudit>();
         }
 
         void BuildPanel()
@@ -152,6 +180,8 @@ namespace HandSyncLab
             _leftLine = CreateLine(canvas.transform, font, "L: -", 72f, 40f, 130f);
             _rightLine = CreateLine(canvas.transform, font, "R: -", 72f, 190f, 130f);
             _subsystemLine = CreateLine(canvas.transform, font, "optical subsystem: -", 48f, 340f, 90f);
+            _appearanceLine = CreateLine(canvas.transform, font,
+                "Appearance: REALISTIC | Y (VR) / V (desktop)", 38f, 430f, 70f);
         }
 
         static Text CreateLine(Transform parent, Font font, string seed, float size, float y, float height)
@@ -193,6 +223,13 @@ namespace HandSyncLab
             if (_rightLine)
                 _rightLine.text = "R: " + Describe(_hands ? _hands.RightSource : StreetTrackedHands.InputSource.None,
                                                    _gestures ? _gestures.RightGesture.type : HandGestureType.None);
+            if (_appearanceLine)
+            {
+                string mode = !_appearance
+                    ? "unavailable"
+                    : _appearance.Mode == FullBodyAppearanceMode.Blue ? "BLUE" : "REALISTIC";
+                _appearanceLine.text = "Appearance: " + mode + " | Y (VR) / V (desktop)";
+            }
         }
 
         static string Describe(StreetTrackedHands.InputSource source, HandGestureType gesture)

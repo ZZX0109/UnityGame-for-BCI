@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-26 03:20:52Z" end-time="2026-11-26 03:20:52Z" duration="0.128601">
+  <test-suite type="TestSuite" id="1000" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="170" result="Passed" start-time="2026-11-26 03:20:52Z" end-time="2026-11-26 03:20:52Z" duration="0.128601" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1236" name="StreetCrossing.PlayModeTests.dll" fullname="D:/NeuralifeQA/Game03-HandVR-Verify-20261125-170224/Library/ScriptAssemblies/StreetCrossing.PlayModeTests.dll" runstate="Runnable" testcasecount="52" result="Passed" start-time="2026-11-26 03:20:52Z" end-time="2026-11-26 03:20:52Z" duration="0.119031" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="28224" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1239" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="51" result="Passed" start-time="2026-11-26 03:20:52Z" end-time="2026-11-26 03:20:52Z" duration="0.117929" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1240" name="Tests" fullname="StreetCrossing.Tests" runstate="Runnable" testcasecount="51" result="Passed" start-time="2026-11-26 03:20:52Z" end-time="2026-11-26 03:20:52Z" duration="0.117297" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1241" name="PlayMode" fullname="StreetCrossing.Tests.PlayMode" runstate="Runnable" testcasecount="51" result="Passed" start-time="2026-11-26 03:20:52Z" end-time="2026-11-26 03:20:52Z" duration="0.116782" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1227" name="StreetTrackedHandsOpticalCallbackPlayModeTests" fullname="StreetCrossing.Tests.PlayMode.StreetTrackedHandsOpticalCallbackPlayModeTests" classname="StreetCrossing.Tests.PlayMode.StreetTrackedHandsOpticalCallbackPlayModeTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-11-26 03:20:52Z" end-time="2026-11-26 03:20:52Z" duration="0.114951" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1228" name="OpticalCallbackKeepsSidePlacementAndOpenFistPosesOnThePrefab" fullname="StreetCrossing.Tests.PlayMode.StreetTrackedHandsOpticalCallbackPlayModeTests.OpticalCallbackKeepsSidePlacementAndOpenFistPosesOnThePrefab" methodname="OpticalCallbackKeepsSidePlacementAndOpenFistPosesOnThePrefab" classname="StreetCrossing.Tests.PlayMode.StreetTrackedHandsOpticalCallbackPlayModeTests" runstate="Runnable" seed="1954518970" result="Passed" start-time="2026-11-26 03:20:52Z" end-time="2026-11-26 03:20:52Z" duration="0.107877" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[StreetTrackedHands] Left authored flexion range calibrated (index MCP open=34.4deg closed=51.1deg).
+[StreetTrackedHands] Right authored flexion range calibrated (index MCP open=34.4deg closed=51.1deg).
+[StreetTrackedHands] Left: NaturalRest
+[StreetTrackedHands] Right: NaturalRest
+[StreetTrackedHands] Left: OpticalHandTracking
+[StreetTrackedHands] Right: OpticalHandTracking
+[StreetTrackedHands] Left: NaturalRest
+[StreetTrackedHands] Left: OpticalHandTracking
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

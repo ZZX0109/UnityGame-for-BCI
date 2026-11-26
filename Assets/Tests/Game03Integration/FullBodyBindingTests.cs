@@ -10,7 +10,7 @@ namespace StreetCrossing.Integration.Tests
 {
     /// <summary>
     /// EditMode coverage for StreetCrossingFullBodyBinding: wiring, differential
-    /// locomotion feed and the B/V toggles. Pure edit mode — no play mode, no graphics.
+    /// locomotion feed and desktop hand controls. Pure edit mode — no play mode, no graphics.
     /// </summary>
     [TestFixture]
     public class FullBodyBindingTests
@@ -59,6 +59,13 @@ namespace StreetCrossing.Integration.Tests
             Assert.IsTrue(binding.Adapter.visibility.FirstPersonActive, "Binding starts in first-person (head hidden).");
             Assert.AreEqual(FullBodyPoseController.PoseDesktopHandsVisible, binding.Adapter.poseController.CurrentPoseName,
                 "Desktop first-person wiring must raise both hands.");
+            Assert.IsNotNull(binding.DesktopShowcase, "The actual desktop game must expose the numbered hand actions.");
+            Assert.AreEqual(10, binding.DesktopShowcase.ActionCount);
+            Assert.IsNotNull(binding.DesktopShowcase.leftHand);
+            Assert.IsNotNull(binding.DesktopShowcase.rightHand);
+            binding.DesktopShowcase.SetAction(1);
+            binding.DesktopShowcase.ApplyImmediately();
+            Assert.AreEqual(1, binding.DesktopShowcase.CurrentActionIndex, "Action 2 must select the fist pose.");
             Assert.IsTrue(binding.EnsureWiring(), "EnsureWiring must be idempotent.");
             Assert.AreSame(binding.Adapter, binding.Adapter, "Adapter reference must survive idempotent re-entry.");
         }
@@ -125,15 +132,15 @@ namespace StreetCrossing.Integration.Tests
             Quaternion rotBefore = binding.PlayerRoot.rotation;
 
             binding.ToggleFirstPerson();
-            Assert.IsFalse(binding.Adapter.visibility.FirstPersonActive, "First B press reveals the head.");
+            Assert.IsFalse(binding.Adapter.visibility.FirstPersonActive, "The optional diagnostic toggle reveals the head.");
 
             binding.ToggleFirstPerson();
-            Assert.IsTrue(binding.Adapter.visibility.FirstPersonActive, "Second B press hides the head again.");
+            Assert.IsTrue(binding.Adapter.visibility.FirstPersonActive, "The second diagnostic toggle hides the head again.");
 
             binding.CycleAppearance();
-            Assert.AreEqual(FullBodyAppearanceMode.Blue, binding.Adapter.appearance.Mode, "First V press switches to Blue.");
+            Assert.AreEqual(FullBodyAppearanceMode.Blue, binding.Adapter.appearance.Mode, "First appearance toggle switches to Blue.");
             binding.CycleAppearance();
-            Assert.AreEqual(FullBodyAppearanceMode.Realistic, binding.Adapter.appearance.Mode, "Second V press restores Realistic.");
+            Assert.AreEqual(FullBodyAppearanceMode.Realistic, binding.Adapter.appearance.Mode, "Second appearance toggle restores Realistic.");
 
             Assert.AreEqual(posBefore, binding.PlayerRoot.position, "Toggles must never move the host player.");
             Assert.AreEqual(rotBefore, binding.PlayerRoot.rotation, "Toggles must never rotate the host player.");

@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="9" result="Passed" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-26 05:41:10Z" end-time="2026-11-26 05:41:11Z" duration="0.3222933">
+  <test-suite type="TestSuite" id="1731" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="580" result="Passed" start-time="2026-11-26 05:41:10Z" end-time="2026-11-26 05:41:11Z" duration="0.322293" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2450" name="StreetCrossing.EditModeTests.dll" fullname="D:/NeuralifeQA/Game03-HandVR-Verify-20261125-170224/Library/ScriptAssemblies/StreetCrossing.EditModeTests.dll" runstate="Runnable" testcasecount="295" result="Passed" start-time="2026-11-26 05:41:10Z" end-time="2026-11-26 05:41:11Z" duration="0.310437" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="71596" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2451" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="295" result="Passed" start-time="2026-11-26 05:41:10Z" end-time="2026-11-26 05:41:11Z" duration="0.309017" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2452" name="Tests" fullname="StreetCrossing.Tests" runstate="Runnable" testcasecount="295" result="Passed" start-time="2026-11-26 05:41:10Z" end-time="2026-11-26 05:41:11Z" duration="0.305831" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2453" name="EditMode" fullname="StreetCrossing.Tests.EditMode" runstate="Runnable" testcasecount="295" result="Passed" start-time="2026-11-26 05:41:10Z" end-time="2026-11-26 05:41:11Z" duration="0.302833" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2158" name="PicoWristCuffIsolationCaptureTests" fullname="StreetCrossing.Tests.EditMode.PicoWristCuffIsolationCaptureTests" classname="StreetCrossing.Tests.EditMode.PicoWristCuffIsolationCaptureTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-11-26 05:41:10Z" end-time="2026-11-26 05:41:11Z" duration="0.264513" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2159" name="CaptureSamePoseHandOnlyBodyOnlyAndComposite" fullname="StreetCrossing.Tests.EditMode.PicoWristCuffIsolationCaptureTests.CaptureSamePoseHandOnlyBodyOnlyAndComposite" methodname="CaptureSamePoseHandOnlyBodyOnlyAndComposite" classname="StreetCrossing.Tests.EditMode.PicoWristCuffIsolationCaptureTests" runstate="Runnable" seed="565549351" result="Passed" start-time="2026-11-26 05:41:10Z" end-time="2026-11-26 05:41:11Z" duration="0.256517" asserts="0">
+                <properties />
+                <output><![CDATA[[AvatarWristCuffFit] ElenaHand_L: samples 442/27, cuff 0.01866/0.02129, body 0.02446/0.02033
+[AvatarWristCuffFit] L width 0.0187->0.0245m depth 0.0213->0.0203m gains 1.31/1.00; changed 2129 vertices.
+[AvatarWristCuffFit] ElenaHand_R: samples 442/27, cuff 0.01866/0.02129, body 0.02446/0.02033
+[AvatarWristCuffFit] R width 0.0187->0.0245m depth 0.0213->0.0203m gains 1.31/1.00; changed 2129 vertices.
+[AvatarWristCuffFit] inspected 2 hand roots; fitted 2 meshes.
+[StreetTrackedHands] Left authored flexion range calibrated (index MCP open=34.4deg closed=34.4deg).
+[StreetTrackedHands] Right authored flexion range calibrated (index MCP open=34.4deg closed=34.4deg).
+[AvatarVisualStyle] Blue style applied to 3 renderer(s).
+wrist-isolation camera at EyeCenter: pos=(0.000,1.591,0.127), forward=(-0.013,-0.367,0.930), FOV=62.0, palmFrameEuler=(270.000,0.000,0.000)
+wrist-isolation renderers: Body=Body mesh=Human_Body bounds=(1.089,1.749,0.564); LeftHand=Object_14 mesh=handSmooth.001_lambert1_0 (Instance wrist fit) bounds=(0.275,0.305,0.206); RightHand=Object_14 mesh=handSmooth.001_lambert1_0 (Instance wrist fit) bounds=(0.275,0.305,0.206)
+wrist-isolation lighting: WristIsolation Camera Light intensity=1.50; fit measurements=2
+capture hand-only: Object_14 + Object_14
+capture body-only: Body
+capture composite: Body + Object_14 + Object_14
+wrist-isolation image directory: D:\NeuralifeQA\Game03-HandVR-Verify-20261125-170224\BuildOutput\WristCuffIsolation-20261126
+]]></output>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="2441" name="TrackedArmContinuityTests" fullname="StreetCrossing.Tests.EditMode.TrackedArmContinuityTests" classname="StreetCrossing.Tests.EditMode.TrackedArmContinuityTests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-11-26 05:41:11Z" end-time="2026-11-26 05:41:11Z" duration="0.032497" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2443" name="HorizontalSweepWithDegeneratePoleKeepsElbowContinuous" fullname="StreetCrossing.Tests.EditMode.TrackedArmContinuityTests.HorizontalSweepWithDegeneratePoleKeepsElbowContinuous" methodname="HorizontalSweepWithDegeneratePoleKeepsElbowContinuous" classname="StreetCrossing.Tests.EditMode.TrackedArmContinuityTests" runstate="Runnable" seed="2110575589" result="Passed" start-time="2026-11-26 05:41:11Z" end-time="2026-11-26 05:41:11Z" duration="0.005793" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2449" name="NearStraightArmCrossingPoleCollinearityDoesNotFlipElbowHemisphere" fullname="StreetCrossing.Tests.EditMode.TrackedArmContinuityTests.NearStraightArmCrossingPoleCollinearityDoesNotFlipElbowHemisphere" methodname="NearStraightArmCrossingPoleCollinearityDoesNotFlipElbowHemisphere" classname="StreetCrossing.Tests.EditMode.TrackedArmContinuityTests" runstate="Runnable" seed="2076440234" result="Passed" start-time="2026-11-26 05:41:11Z" end-time="2026-11-26 05:41:11Z" duration="0.004447" asserts="0">
+                <properties />
+                <output><![CDATA[Near-straight path: reach=0.4884 m, max solved wrist step=0.0022 m, max elbow step=0.0164 m, max geometric bound=0.0180 m, min non-degenerate bend dot=0.9961.
+]]></output>
+              </test-case>
+              <test-case id="2446" name="RepeatedStationaryWristTargetProducesStableElbowAndImmediateWrist" fullname="StreetCrossing.Tests.EditMode.TrackedArmContinuityTests.RepeatedStationaryWristTargetProducesStableElbowAndImmediateWrist" methodname="RepeatedStationaryWristTargetProducesStableElbowAndImmediateWrist" classname="StreetCrossing.Tests.EditMode.TrackedArmContinuityTests" runstate="Runnable" seed="1826766073" result="Passed" start-time="2026-11-26 05:41:11Z" end-time="2026-11-26 05:41:11Z" duration="0.003804" asserts="0">
+                <properties />
+                <output><![CDATA[Stationary target after 1.75 s: max 30-frame solved-elbow step=0.00000 m, actual elbow-bone step=0.00000 m.
+]]></output>
+              </test-case>
+              <test-case id="2444" name="RotatedRootBetweenStepsPreservesBodySpaceContinuity" fullname="StreetCrossing.Tests.EditMode.TrackedArmContinuityTests.RotatedRootBetweenStepsPreservesBodySpaceContinuity" methodname="RotatedRootBetweenStepsPreservesBodySpaceContinuity" classname="StreetCrossing.Tests.EditMode.TrackedArmContinuityTests" runstate="Runnable" seed="1323303460" result="Passed" start-time="2026-11-26 05:41:11Z" end-time="2026-11-26 05:41:11Z" duration="0.002423" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2445" name="SameWristTargetConvergesAfterOverheadAndCrossChestPaths" fullname="StreetCrossing.Tests.EditMode.TrackedArmContinuityTests.SameWristTargetConvergesAfterOverheadAndCrossChestPaths" methodname="SameWristTargetConvergesAfterOverheadAndCrossChestPaths" classname="StreetCrossing.Tests.EditMode.TrackedArmContinuityTests" runstate="Runnable" seed="599106667" result="Passed" start-time="2026-11-26 05:41:11Z" end-time="2026-11-26 05:41:11Z" duration="0.008628" asserts="0">
+                <properties />
+                <output><![CDATA[Measured left chain: upper=0.2460 m, lower=0.2424 m, reach=0.4884 m; test target radii: overhead=0.4005 m, cross-chest=0.3523 m, common=0.2586 m.
+1.75 s natural elbow convergence (m): overhead start=0.2449, 0.5s=0.0522, final=0.0000/0.0000; cross-chest start=0.0124, 0.5s=0.0000, final=0.0000/0.0000
+]]></output>
+              </test-case>
+              <test-case id="2448" name="SymmetricBodyTargetsProduceMirroredLeftAndRightElbows" fullname="StreetCrossing.Tests.EditMode.TrackedArmContinuityTests.SymmetricBodyTargetsProduceMirroredLeftAndRightElbows" methodname="SymmetricBodyTargetsProduceMirroredLeftAndRightElbows" classname="StreetCrossing.Tests.EditMode.TrackedArmContinuityTests" runstate="Runnable" seed="698856019" result="Passed" start-time="2026-11-26 05:41:11Z" end-time="2026-11-26 05:41:11Z" duration="0.001669" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2447" name="TrackedWristBoneFollowsEachReachableTargetWithoutFrameDelay" fullname="StreetCrossing.Tests.EditMode.TrackedArmContinuityTests.TrackedWristBoneFollowsEachReachableTargetWithoutFrameDelay" methodname="TrackedWristBoneFollowsEachReachableTargetWithoutFrameDelay" classname="StreetCrossing.Tests.EditMode.TrackedArmContinuityTests" runstate="Runnable" seed="521413096" result="Passed" start-time="2026-11-26 05:41:11Z" end-time="2026-11-26 05:41:11Z" duration="0.001774" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2442" name="VerticalSweepThroughPoleCollinearityKeepsElbowContinuous" fullname="StreetCrossing.Tests.EditMode.TrackedArmContinuityTests.VerticalSweepThroughPoleCollinearityKeepsElbowContinuous" methodname="VerticalSweepThroughPoleCollinearityKeepsElbowContinuous" classname="StreetCrossing.Tests.EditMode.TrackedArmContinuityTests" runstate="Runnable" seed="2077202315" result="Passed" start-time="2026-11-26 05:41:11Z" end-time="2026-11-26 05:41:11Z" duration="0.001989" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

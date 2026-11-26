@@ -1,0 +1,394 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="69" result="Passed" total="69" passed="69" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:32Z" duration="2.8764161">
+  <test-suite type="TestSuite" id="1721" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="572" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:32Z" duration="2.876416" total="69" passed="69" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1823" name="Game03Integration.Tests.dll" fullname="D:/NeuralifeQA/Game03-HandVR-Verify-20261125-170224/Library/ScriptAssemblies/Game03Integration.Tests.dll" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.107487" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="66100" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1824" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.106481" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1825" name="Integration" fullname="StreetCrossing.Integration" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.103430" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1826" name="Tests" fullname="StreetCrossing.Integration.Tests" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.100326" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1809" name="FullBodyBindingTests" fullname="StreetCrossing.Integration.Tests.FullBodyBindingTests" classname="StreetCrossing.Integration.Tests.FullBodyBindingTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.096869" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1810" name="EnsureWiring_InstantiatesBodyUnderPlayerRoot_WithAdapterAndVisibleDesktopHands" fullname="StreetCrossing.Integration.Tests.FullBodyBindingTests.EnsureWiring_InstantiatesBodyUnderPlayerRoot_WithAdapterAndVisibleDesktopHands" methodname="EnsureWiring_InstantiatesBodyUnderPlayerRoot_WithAdapterAndVisibleDesktopHands" classname="StreetCrossing.Integration.Tests.FullBodyBindingTests" runstate="Runnable" seed="1541711579" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.067860" asserts="0">
+                <properties />
+                <output><![CDATA[[StreetCrossingFullBodyBinding] Elena wrist landmark alignment 2/2 hands (target <2 cm residual).
+[AvatarSkinQuality] Pinned 10 SkinnedMeshRenderer(s) to Bone4; global default skinWeights=Unlimited at quality level 5 ('Ultra'). Global settings untouched.
+]]></output>
+              </test-case>
+              <test-case id="1811" name="SingleTrackedWristUsesWorldSpaceAndLeavesOtherHandIndependent" fullname="StreetCrossing.Integration.Tests.FullBodyBindingTests.SingleTrackedWristUsesWorldSpaceAndLeavesOtherHandIndependent" methodname="SingleTrackedWristUsesWorldSpaceAndLeavesOtherHandIndependent" classname="StreetCrossing.Integration.Tests.FullBodyBindingTests" runstate="Runnable" seed="1369361756" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.006312" asserts="0">
+                <properties />
+                <output><![CDATA[[StreetCrossingFullBodyBinding] Elena wrist landmark alignment 2/2 hands (target <2 cm residual).
+[AvatarSkinQuality] Pinned 10 SkinnedMeshRenderer(s) to Bone4; global default skinWeights=Unlimited at quality level 5 ('Ultra'). Global settings untouched.
+]]></output>
+              </test-case>
+              <test-case id="1812" name="TickLocomotion_ForwardMotion_ReachesLocomotionAsBodySpaceVelocity" fullname="StreetCrossing.Integration.Tests.FullBodyBindingTests.TickLocomotion_ForwardMotion_ReachesLocomotionAsBodySpaceVelocity" methodname="TickLocomotion_ForwardMotion_ReachesLocomotionAsBodySpaceVelocity" classname="StreetCrossing.Integration.Tests.FullBodyBindingTests" runstate="Runnable" seed="2026490252" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.003809" asserts="0">
+                <properties />
+                <output><![CDATA[[StreetCrossingFullBodyBinding] Elena wrist landmark alignment 2/2 hands (target <2 cm residual).
+[AvatarSkinQuality] Pinned 10 SkinnedMeshRenderer(s) to Bone4; global default skinWeights=Unlimited at quality level 5 ('Ultra'). Global settings untouched.
+]]></output>
+              </test-case>
+              <test-case id="1813" name="TickLocomotion_Yaw_ScalesWithRotation" fullname="StreetCrossing.Integration.Tests.FullBodyBindingTests.TickLocomotion_Yaw_ScalesWithRotation" methodname="TickLocomotion_Yaw_ScalesWithRotation" classname="StreetCrossing.Integration.Tests.FullBodyBindingTests" runstate="Runnable" seed="622723181" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.002338" asserts="0">
+                <properties />
+                <output><![CDATA[[StreetCrossingFullBodyBinding] Elena wrist landmark alignment 2/2 hands (target <2 cm residual).
+[AvatarSkinQuality] Pinned 10 SkinnedMeshRenderer(s) to Bone4; global default skinWeights=Unlimited at quality level 5 ('Ultra'). Global settings untouched.
+]]></output>
+              </test-case>
+              <test-case id="1814" name="Toggles_ChangeBodyOnly_LeaveHostStateUntouched" fullname="StreetCrossing.Integration.Tests.FullBodyBindingTests.Toggles_ChangeBodyOnly_LeaveHostStateUntouched" methodname="Toggles_ChangeBodyOnly_LeaveHostStateUntouched" classname="StreetCrossing.Integration.Tests.FullBodyBindingTests" runstate="Runnable" seed="1592382326" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.006908" asserts="0">
+                <properties />
+                <output><![CDATA[[StreetCrossingFullBodyBinding] Elena wrist landmark alignment 2/2 hands (target <2 cm residual).
+[AvatarSkinQuality] Pinned 10 SkinnedMeshRenderer(s) to Bone4; global default skinWeights=Unlimited at quality level 5 ('Ultra'). Global settings untouched.
+[AvatarVisualStyle] Blue style applied to 10 renderer(s).
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+    <test-suite type="Assembly" id="2070" name="Neuralife.VirtualHand.Tests.dll" fullname="D:/NeuralifeQA/Game03-HandVR-Verify-20261125-170224/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="168" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.092138" total="42" passed="42" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="66100" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2071" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="166" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.087071" total="42" passed="42" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2072" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="166" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.083103" total="42" passed="42" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2073" name="EditorTests" fullname="Neuralife.VirtualHand.EditorTests" runstate="Runnable" testcasecount="42" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.013328" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1881" name="BodyAppearanceTests" fullname="Neuralife.VirtualHand.EditorTests.BodyAppearanceTests" classname="Neuralife.VirtualHand.EditorTests.BodyAppearanceTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.009327" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1886" name="BlueFailureKeepsModeHonestAndRenderersUntouched" fullname="Neuralife.VirtualHand.EditorTests.BodyAppearanceTests.BlueFailureKeepsModeHonestAndRenderersUntouched" methodname="BlueFailureKeepsModeHonestAndRenderersUntouched" classname="Neuralife.VirtualHand.EditorTests.BodyAppearanceTests" runstate="Runnable" seed="1661846513" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.002660" asserts="0">
+                <properties />
+                <output><![CDATA[[AvatarVisualStyle] Blue style NOT applied: no renderable material slots among the target renderer(s).
+[AvatarVisualStyle] Blue style applied to 1 renderer(s).
+]]></output>
+              </test-case>
+              <test-case id="1882" name="FirstPersonSwitchRestoresInitialEnabledStates" fullname="Neuralife.VirtualHand.EditorTests.BodyAppearanceTests.FirstPersonSwitchRestoresInitialEnabledStates" methodname="FirstPersonSwitchRestoresInitialEnabledStates" classname="Neuralife.VirtualHand.EditorTests.BodyAppearanceTests" runstate="Runnable" seed="1358390399" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000692" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1885" name="FirstPersonSwitchWithEmptyArraysDoesNotThrow" fullname="Neuralife.VirtualHand.EditorTests.BodyAppearanceTests.FirstPersonSwitchWithEmptyArraysDoesNotThrow" methodname="FirstPersonSwitchWithEmptyArraysDoesNotThrow" classname="Neuralife.VirtualHand.EditorTests.BodyAppearanceTests" runstate="Runnable" seed="1040665235" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.001085" asserts="0">
+                <properties />
+                <output><![CDATA[[AvatarVisualStyle] Blue style NOT applied: no renderable material slots among the target renderer(s).
+]]></output>
+              </test-case>
+              <test-case id="1884" name="RealisticModeRestoresTheSnapshotMaterialsExactly" fullname="Neuralife.VirtualHand.EditorTests.BodyAppearanceTests.RealisticModeRestoresTheSnapshotMaterialsExactly" methodname="RealisticModeRestoresTheSnapshotMaterialsExactly" classname="Neuralife.VirtualHand.EditorTests.BodyAppearanceTests" runstate="Runnable" seed="1618444694" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000959" asserts="0">
+                <properties />
+                <output><![CDATA[[AvatarVisualStyle] Blue style applied to 1 renderer(s).
+]]></output>
+              </test-case>
+              <test-case id="1883" name="SetModeIsIdempotentAndRoundTrips" fullname="Neuralife.VirtualHand.EditorTests.BodyAppearanceTests.SetModeIsIdempotentAndRoundTrips" methodname="SetModeIsIdempotentAndRoundTrips" classname="Neuralife.VirtualHand.EditorTests.BodyAppearanceTests" runstate="Runnable" seed="1085039692" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.001720" asserts="0">
+                <properties />
+                <output><![CDATA[[AvatarVisualStyle] Blue style applied to 2 renderer(s).
+[AvatarVisualStyle] Blue style applied to 2 renderer(s).
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+          <test-suite type="TestSuite" id="2074" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="124" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.065099" total="37" passed="37" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1957" name="FirstPersonWristTests" fullname="Neuralife.VirtualHand.Tests.FirstPersonWristTests" classname="Neuralife.VirtualHand.Tests.FirstPersonWristTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.010382" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1961" name="AcceptsAncestorTrackingSpaceRejectsSelfAndDescendantsAndKeepsHandsIndependent" fullname="Neuralife.VirtualHand.Tests.FirstPersonWristTests.AcceptsAncestorTrackingSpaceRejectsSelfAndDescendantsAndKeepsHandsIndependent" methodname="AcceptsAncestorTrackingSpaceRejectsSelfAndDescendantsAndKeepsHandsIndependent" classname="Neuralife.VirtualHand.Tests.FirstPersonWristTests" runstate="Runnable" seed="1697864336" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.002396" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1959" name="AppliesGripSpaceOffsetsAndFollowsTrackingSpaceRecentering" fullname="Neuralife.VirtualHand.Tests.FirstPersonWristTests.AppliesGripSpaceOffsetsAndFollowsTrackingSpaceRecentering" methodname="AppliesGripSpaceOffsetsAndFollowsTrackingSpaceRecentering" classname="Neuralife.VirtualHand.Tests.FirstPersonWristTests" runstate="Runnable" seed="404551416" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.001512" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1960" name="HidesOnLossOrInvalidPoseAndShowsAgainOnRecovery" fullname="Neuralife.VirtualHand.Tests.FirstPersonWristTests.HidesOnLossOrInvalidPoseAndShowsAgainOnRecovery" methodname="HidesOnLossOrInvalidPoseAndShowsAgainOnRecovery" classname="Neuralife.VirtualHand.Tests.FirstPersonWristTests" runstate="Runnable" seed="1257280278" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000408" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1958" name="MapsPoseThroughRotatedOriginIndependentOfMountParentAndPreservesScale" fullname="Neuralife.VirtualHand.Tests.FirstPersonWristTests.MapsPoseThroughRotatedOriginIndependentOfMountParentAndPreservesScale" methodname="MapsPoseThroughRotatedOriginIndependentOfMountParentAndPreservesScale" classname="Neuralife.VirtualHand.Tests.FirstPersonWristTests" runstate="Runnable" seed="1254211073" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000800" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1977" name="HandGestureRecognizerFistTests" fullname="Neuralife.VirtualHand.Tests.HandGestureRecognizerFistTests" classname="Neuralife.VirtualHand.Tests.HandGestureRecognizerFistTests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.011619" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1980" name="HysteresisBandKeepsFistWhileCurlStaysAboveExit" fullname="Neuralife.VirtualHand.Tests.HandGestureRecognizerFistTests.HysteresisBandKeepsFistWhileCurlStaysAboveExit" methodname="HysteresisBandKeepsFistWhileCurlStaysAboveExit" classname="Neuralife.VirtualHand.Tests.HandGestureRecognizerFistTests" runstate="Runnable" seed="931742731" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000889" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1978" name="MeasuredFist_IsRecognizedOnBothSides" fullname="Neuralife.VirtualHand.Tests.HandGestureRecognizerFistTests.MeasuredFist_IsRecognizedOnBothSides" methodname="MeasuredFist_IsRecognizedOnBothSides" classname="Neuralife.VirtualHand.Tests.HandGestureRecognizerFistTests" runstate="Runnable" seed="1790425530" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000339" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1979" name="MeasuredOpenToFistToOpen_SequenceOnBothSides" fullname="Neuralife.VirtualHand.Tests.HandGestureRecognizerFistTests.MeasuredOpenToFistToOpen_SequenceOnBothSides" methodname="MeasuredOpenToFistToOpen_SequenceOnBothSides" classname="Neuralife.VirtualHand.Tests.HandGestureRecognizerFistTests" runstate="Runnable" seed="1114717527" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000498" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1981" name="OneFingerExtendedRemainsPoint" fullname="Neuralife.VirtualHand.Tests.HandGestureRecognizerFistTests.OneFingerExtendedRemainsPoint" methodname="OneFingerExtendedRemainsPoint" classname="Neuralife.VirtualHand.Tests.HandGestureRecognizerFistTests" runstate="Runnable" seed="1304230292" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000269" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1984" name="OpticalPinchOrderingIsPreserved_FistBeatsPinch_PinchBeatsPoint" fullname="Neuralife.VirtualHand.Tests.HandGestureRecognizerFistTests.OpticalPinchOrderingIsPreserved_FistBeatsPinch_PinchBeatsPoint" methodname="OpticalPinchOrderingIsPreserved_FistBeatsPinch_PinchBeatsPoint" classname="Neuralife.VirtualHand.Tests.HandGestureRecognizerFistTests" runstate="Runnable" seed="482948190" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000494" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1985" name="PartialDataStillClearsImmediately" fullname="Neuralife.VirtualHand.Tests.HandGestureRecognizerFistTests.PartialDataStillClearsImmediately" methodname="PartialDataStillClearsImmediately" classname="Neuralife.VirtualHand.Tests.HandGestureRecognizerFistTests" runstate="Runnable" seed="1288053924" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000296" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1982" name="SidesAreIndependent_NoCrossHandContamination" fullname="Neuralife.VirtualHand.Tests.HandGestureRecognizerFistTests.SidesAreIndependent_NoCrossHandContamination" methodname="SidesAreIndependent_NoCrossHandContamination" classname="Neuralife.VirtualHand.Tests.HandGestureRecognizerFistTests" runstate="Runnable" seed="1598239007" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000426" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1983" name="SubEnterCurlDoesNotBecomeFist" fullname="Neuralife.VirtualHand.Tests.HandGestureRecognizerFistTests.SubEnterCurlDoesNotBecomeFist" methodname="SubEnterCurlDoesNotBecomeFist" classname="Neuralife.VirtualHand.Tests.HandGestureRecognizerFistTests" runstate="Runnable" seed="1076293581" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000296" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1986" name="HandJointRetargeterPositionTests" fullname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests" classname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests" runstate="Runnable" testcasecount="24" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.031290" total="24" passed="24" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1996" name="AllChannelsUnmeasurable_FingerCurlKeepsFallback" fullname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests.AllChannelsUnmeasurable_FingerCurlKeepsFallback" methodname="AllChannelsUnmeasurable_FingerCurlKeepsFallback" classname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests" runstate="Runnable" seed="1174071079" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.002076" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1989" name="BendAtInterphalangealJoint_DoesNotSearTheBaseChannel" fullname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests.BendAtInterphalangealJoint_DoesNotSearTheBaseChannel" methodname="BendAtInterphalangealJoint_DoesNotSearTheBaseChannel" classname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests" runstate="Runnable" seed="1717502225" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.001284" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1988" name="BendAtMetacarpophalangealJoint_FiresOnlyItsChannel" fullname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests.BendAtMetacarpophalangealJoint_FiresOnlyItsChannel" methodname="BendAtMetacarpophalangealJoint_FiresOnlyItsChannel" classname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests" runstate="Runnable" seed="368968555" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000284" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2010" name="ChainOf_StillReturnsTheDocumentedChains" fullname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests.ChainOf_StillReturnsTheDocumentedChains" methodname="ChainOf_StillReturnsTheDocumentedChains" classname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests" runstate="Runnable" seed="1605674021" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000263" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1991" name="ControlsAreInvariantUnderRotationAndTranslation" fullname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests.ControlsAreInvariantUnderRotationAndTranslation" methodname="ControlsAreInvariantUnderRotationAndTranslation" classname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests" runstate="Runnable" seed="1567376259" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000411" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1994" name="DegenerateSegment_FallsBackInsteadOfReportingStraight" fullname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests.DegenerateSegment_FallsBackInsteadOfReportingStraight" methodname="DegenerateSegment_FallsBackInsteadOfReportingStraight" classname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests" runstate="Runnable" seed="1823385462" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000214" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2009" name="FillControls_WithoutAnyDataKeepsTheWholeFallback" fullname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests.FillControls_WithoutAnyDataKeepsTheWholeFallback" methodname="FillControls_WithoutAnyDataKeepsTheWholeFallback" classname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests" runstate="Runnable" seed="27719769" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000235" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1990" name="FingerCurl_AveragesTheMeasuredChannels" fullname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests.FingerCurl_AveragesTheMeasuredChannels" methodname="FingerCurl_AveragesTheMeasuredChannels" classname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests" runstate="Runnable" seed="609033017" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000119" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1993" name="MissingMetacarpal_KeepsBaseChannelFallback" fullname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests.MissingMetacarpal_KeepsBaseChannelFallback" methodname="MissingMetacarpal_KeepsBaseChannelFallback" classname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests" runstate="Runnable" seed="800079133" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000117" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1992" name="MissingTip_MeasuresBaseChannelsAndKeepsDistalFallback" fullname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests.MissingTip_MeasuresBaseChannelsAndKeepsDistalFallback" methodname="MissingTip_MeasuresBaseChannelsAndKeepsDistalFallback" classname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests" runstate="Runnable" seed="1521769944" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000105" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1995" name="NonFinitePosition_FallsBackInsteadOfReportingStraight" fullname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests.NonFinitePosition_FallsBackInsteadOfReportingStraight" methodname="NonFinitePosition_FallsBackInsteadOfReportingStraight" classname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests" runstate="Runnable" seed="1253161169" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000155" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1999" name="Opposition_BeyondOnePalmLengthReportsAuthoredNeutral" fullname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests.Opposition_BeyondOnePalmLengthReportsAuthoredNeutral" methodname="Opposition_BeyondOnePalmLengthReportsAuthoredNeutral" classname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests" runstate="Runnable" seed="861456077" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000147" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2001" name="Opposition_MissingThumbTipKeepsFallback" fullname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests.Opposition_MissingThumbTipKeepsFallback" methodname="Opposition_MissingThumbTipKeepsFallback" classname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests" runstate="Runnable" seed="656474142" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000096" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1998" name="Opposition_ScalesWithGapNormalizedByPalmLength" fullname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests.Opposition_ScalesWithGapNormalizedByPalmLength" methodname="Opposition_ScalesWithGapNormalizedByPalmLength" classname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests" runstate="Runnable" seed="534088925" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000094" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1997" name="Opposition_TouchingTipsReportOne" fullname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests.Opposition_TouchingTipsReportOne" methodname="Opposition_TouchingTipsReportOne" classname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests" runstate="Runnable" seed="249379423" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000095" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2000" name="Opposition_WithoutPalmScaleKeepsFallback" fullname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests.Opposition_WithoutPalmScaleKeepsFallback" methodname="Opposition_WithoutPalmScaleKeepsFallback" classname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests" runstate="Runnable" seed="237637711" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000095" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2005" name="Spread_CurlDoesNotChangeSplay" fullname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests.Spread_CurlDoesNotChangeSplay" methodname="Spread_CurlDoesNotChangeSplay" classname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests" runstate="Runnable" seed="1945022090" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000576" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2008" name="Spread_DegenerateAxesAndSegmentsPreserveFallback" fullname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests.Spread_DegenerateAxesAndSegmentsPreserveFallback" methodname="Spread_DegenerateAxesAndSegmentsPreserveFallback" classname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests" runstate="Runnable" seed="767589154" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000296" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2004" name="Spread_MirroredHandProducesIdenticalControls" fullname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests.Spread_MirroredHandProducesIdenticalControls" methodname="Spread_MirroredHandProducesIdenticalControls" classname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests" runstate="Runnable" seed="223500316" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000312" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2007" name="Spread_MissingKnuckleLinePreservesFallback" fullname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests.Spread_MissingKnuckleLinePreservesFallback" methodname="Spread_MissingKnuckleLinePreservesFallback" classname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests" runstate="Runnable" seed="268923502" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000144" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2006" name="Spread_NearVerticalCurlPreservesFallback" fullname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests.Spread_NearVerticalCurlPreservesFallback" methodname="Spread_NearVerticalCurlPreservesFallback" classname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests" runstate="Runnable" seed="1598361751" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000114" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2002" name="Spread_NeutralSegmentsReportHalf" fullname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests.Spread_NeutralSegmentsReportHalf" methodname="Spread_NeutralSegmentsReportHalf" classname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests" runstate="Runnable" seed="788707373" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000184" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2003" name="Spread_OutwardAndInwardMoveOppositeAroundNeutral" fullname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests.Spread_OutwardAndInwardMoveOppositeAroundNeutral" methodname="Spread_OutwardAndInwardMoveOppositeAroundNeutral" classname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests" runstate="Runnable" seed="995718862" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000332" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1987" name="StraightFinger_AllThreeChannelsNearZero" fullname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests.StraightFinger_AllThreeChannelsNearZero" methodname="StraightFinger_AllThreeChannelsNearZero" classname="Neuralife.VirtualHand.Tests.HandJointRetargeterPositionTests" runstate="Runnable" seed="1181152330" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000174" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1953" name="SeatedArmSolverTests" fullname="Neuralife.VirtualHand.Tests.SeatedArmSolverTests" classname="Neuralife.VirtualHand.Tests.SeatedArmSolverTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.002358" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1954" name="GeometryReachAndContinuity" fullname="Neuralife.VirtualHand.Tests.SeatedArmSolverTests.GeometryReachAndContinuity" methodname="GeometryReachAndContinuity" classname="Neuralife.VirtualHand.Tests.SeatedArmSolverTests" runstate="Runnable" seed="776972737" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.001645" asserts="0">
+                <properties />
+                <output><![CDATA[Seated arm solver checks passed.
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+    <test-suite type="Assembly" id="2430" name="StreetCrossing.EditModeTests.dll" fullname="D:/NeuralifeQA/Game03-HandVR-Verify-20261125-170224/Library/ScriptAssemblies/StreetCrossing.EditModeTests.dll" runstate="Runnable" testcasecount="288" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:32Z" duration="2.654881" total="22" passed="22" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="66100" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2431" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="288" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:32Z" duration="2.654070" total="22" passed="22" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2432" name="Tests" fullname="StreetCrossing.Tests" runstate="Runnable" testcasecount="288" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:32Z" duration="2.651014" total="22" passed="22" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2433" name="EditMode" fullname="StreetCrossing.Tests.EditMode" runstate="Runnable" testcasecount="288" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:32Z" duration="2.647328" total="22" passed="22" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2107" name="AvatarSkinQualityTests" fullname="StreetCrossing.Tests.EditMode.AvatarSkinQualityTests" classname="StreetCrossing.Tests.EditMode.AvatarSkinQualityTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.008867" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2108" name="OneBoneGlobalDefault_IsOverriddenToExplicitBone4AndGlobalRestored" fullname="StreetCrossing.Tests.EditMode.AvatarSkinQualityTests.OneBoneGlobalDefault_IsOverriddenToExplicitBone4AndGlobalRestored" methodname="OneBoneGlobalDefault_IsOverriddenToExplicitBone4AndGlobalRestored" classname="StreetCrossing.Tests.EditMode.AvatarSkinQualityTests" runstate="Runnable" seed="406069227" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.004889" asserts="0">
+                <properties />
+                <output><![CDATA[[AvatarSkinQuality] Pinned 10 SkinnedMeshRenderer(s) to Bone4; global default skinWeights=OneBone at quality level 0 ('Very Low'). Global settings untouched.
+[AvatarSkinQuality] Pinned 10 SkinnedMeshRenderer(s) to Bone4; global default skinWeights=OneBone at quality level 0 ('Very Low'). Global settings untouched.
+]]></output>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="2120" name="HandDiagnosticsFormatTests" fullname="StreetCrossing.Tests.EditMode.HandDiagnosticsFormatTests" classname="StreetCrossing.Tests.EditMode.HandDiagnosticsFormatTests" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.006430" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2121" name="Due_EmitsAtMostOncePerInterval" fullname="StreetCrossing.Tests.EditMode.HandDiagnosticsFormatTests.Due_EmitsAtMostOncePerInterval" methodname="Due_EmitsAtMostOncePerInterval" classname="StreetCrossing.Tests.EditMode.HandDiagnosticsFormatTests" runstate="Runnable" seed="202576748" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000259" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2123" name="Due_InvalidRateNeverFires" fullname="StreetCrossing.Tests.EditMode.HandDiagnosticsFormatTests.Due_InvalidRateNeverFires" methodname="Due_InvalidRateNeverFires" classname="StreetCrossing.Tests.EditMode.HandDiagnosticsFormatTests" runstate="Runnable" seed="1904264513" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000087" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2122" name="Due_NeverEmitsBeforeTheFirstInterval" fullname="StreetCrossing.Tests.EditMode.HandDiagnosticsFormatTests.Due_NeverEmitsBeforeTheFirstInterval" methodname="Due_NeverEmitsBeforeTheFirstInterval" classname="StreetCrossing.Tests.EditMode.HandDiagnosticsFormatTests" runstate="Runnable" seed="645704972" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000054" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2125" name="Format_MarksUnmeasurableValuesAsNA" fullname="StreetCrossing.Tests.EditMode.HandDiagnosticsFormatTests.Format_MarksUnmeasurableValuesAsNA" methodname="Format_MarksUnmeasurableValuesAsNA" classname="StreetCrossing.Tests.EditMode.HandDiagnosticsFormatTests" runstate="Runnable" seed="878971501" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000127" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2126" name="Format_RoundsToTwoDecimalsInvariantly" fullname="StreetCrossing.Tests.EditMode.HandDiagnosticsFormatTests.Format_RoundsToTwoDecimalsInvariantly" methodname="Format_RoundsToTwoDecimalsInvariantly" classname="StreetCrossing.Tests.EditMode.HandDiagnosticsFormatTests" runstate="Runnable" seed="1843327345" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.001220" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2124" name="IntervalSeconds_OneHertzIsOneSecond" fullname="StreetCrossing.Tests.EditMode.HandDiagnosticsFormatTests.IntervalSeconds_OneHertzIsOneSecond" methodname="IntervalSeconds_OneHertzIsOneSecond" classname="StreetCrossing.Tests.EditMode.HandDiagnosticsFormatTests" runstate="Runnable" seed="429815546" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000084" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2127" name="Line_ContainsSourceValidCountCurlControlsTargetAndError" fullname="StreetCrossing.Tests.EditMode.HandDiagnosticsFormatTests.Line_ContainsSourceValidCountCurlControlsTargetAndError" methodname="Line_ContainsSourceValidCountCurlControlsTargetAndError" classname="StreetCrossing.Tests.EditMode.HandDiagnosticsFormatTests" runstate="Runnable" seed="1450536579" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000981" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2129" name="Line_NullControlArrayIsMarkedNone" fullname="StreetCrossing.Tests.EditMode.HandDiagnosticsFormatTests.Line_NullControlArrayIsMarkedNone" methodname="Line_NullControlArrayIsMarkedNone" classname="StreetCrossing.Tests.EditMode.HandDiagnosticsFormatTests" runstate="Runnable" seed="1843753281" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000113" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2130" name="Line_SidesCarryTheirOwnLetter" fullname="StreetCrossing.Tests.EditMode.HandDiagnosticsFormatTests.Line_SidesCarryTheirOwnLetter" methodname="Line_SidesCarryTheirOwnLetter" classname="StreetCrossing.Tests.EditMode.HandDiagnosticsFormatTests" runstate="Runnable" seed="114545213" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000087" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2128" name="Line_UnmeasuredPalmAndMissingBoneAreMarkedNA" fullname="StreetCrossing.Tests.EditMode.HandDiagnosticsFormatTests.Line_UnmeasuredPalmAndMissingBoneAreMarkedNA" methodname="Line_UnmeasuredPalmAndMissingBoneAreMarkedNA" classname="StreetCrossing.Tests.EditMode.HandDiagnosticsFormatTests" runstate="Runnable" seed="630426879" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:29Z" duration="0.000097" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="2131" name="NativeFlexionCalibrationTests" fullname="StreetCrossing.Tests.EditMode.NativeFlexionCalibrationTests" classname="StreetCrossing.Tests.EditMode.NativeFlexionCalibrationTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:30Z" duration="0.017338" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2132" name="AuthoredOpenAndClosedBendsMapToControlSpan" fullname="StreetCrossing.Tests.EditMode.NativeFlexionCalibrationTests.AuthoredOpenAndClosedBendsMapToControlSpan" methodname="AuthoredOpenAndClosedBendsMapToControlSpan" classname="StreetCrossing.Tests.EditMode.NativeFlexionCalibrationTests" runstate="Runnable" seed="937336792" result="Passed" start-time="2026-11-26 03:18:29Z" end-time="2026-11-26 03:18:30Z" duration="0.012125" asserts="0">
+                <properties />
+                <output><![CDATA[Native flexion open bends (deg): 59.41, 42.84, 27.48, 34.36, 6.58, 5.49, 8.70, 4.32, 8.40, 18.66, 4.80, 11.21, 44.70, 8.18, 24.92
+Native flexion closed bends (deg): 60.54, 26.94, 62.12, 51.11, 95.08, 82.62, 51.51, 96.29, 78.03, 57.12, 82.45, 75.75, 61.21, 65.47, 63.87
+Native flexion deltas (deg): 1.13, -15.90, 34.64, 16.75, 88.51, 77.12, 42.81, 91.97, 69.63, 38.46, 77.65, 64.54, 16.51, 57.29, 38.95
+Native flexion calibrated channels: 14/15
+]]></output>
+              </test-case>
+              <test-case id="2133" name="HalfwayBendMapsToHalfControl" fullname="StreetCrossing.Tests.EditMode.NativeFlexionCalibrationTests.HalfwayBendMapsToHalfControl" methodname="HalfwayBendMapsToHalfControl" classname="StreetCrossing.Tests.EditMode.NativeFlexionCalibrationTests" runstate="Runnable" seed="693611570" result="Passed" start-time="2026-11-26 03:18:30Z" end-time="2026-11-26 03:18:30Z" duration="0.004662" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="2142" name="PicoBodySurfaceAuditTests" fullname="StreetCrossing.Tests.EditMode.PicoBodySurfaceAuditTests" classname="StreetCrossing.Tests.EditMode.PicoBodySurfaceAuditTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-26 03:18:30Z" end-time="2026-11-26 03:18:32Z" duration="2.502577" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2144" name="BakedWristAndTorsoSurfacesAreMeasuredAcrossTrackedArmBends" fullname="StreetCrossing.Tests.EditMode.PicoBodySurfaceAuditTests.BakedWristAndTorsoSurfacesAreMeasuredAcrossTrackedArmBends" methodname="BakedWristAndTorsoSurfacesAreMeasuredAcrossTrackedArmBends" classname="StreetCrossing.Tests.EditMode.PicoBodySurfaceAuditTests" runstate="Runnable" seed="161279460" result="Passed" start-time="2026-11-26 03:18:30Z" end-time="2026-11-26 03:18:32Z" duration="2.494263" asserts="0">
+                <properties />
+                <output><![CDATA[[StreetTrackedHands] Left authored flexion range calibrated (index MCP open=34.4deg closed=51.1deg).
+[StreetTrackedHands] Right authored flexion range calibrated (index MCP open=34.4deg closed=51.1deg).
+body renderer bind Body: rootBone=Root sharedRoot=True bones=53 bindposes=53 boneArrayMatchesBindposes=True
+body renderer bind Clothing: rootBone=Root sharedRoot=True bones=53 bindposes=53 boneArrayMatchesBindposes=True
+body renderer bind Clothing: rootBone=Root sharedRoot=True bones=53 bindposes=53 boneArrayMatchesBindposes=True
+surface seam forward Left vs Body: pivotGap=0.0000m sampleCount=1472 uniqueBoundary=2990 wristPlaneBoundary=True localTriangles=333 nearestSurfaceP95=0.0129m max=0.0141m
+wrist-chain weights forward Left Body: descendantBones=16 nearTriangles=252 trianglesWithMeanWeight>=0.5=25 allVerticesWeight>=0.5=0 meanChainWeight=0.186 nearVertices=159 verticesWeight>=0.5=27
+surface seam forward Left vs Clothing: pivotGap=0.0000m sampleCount=1472 uniqueBoundary=2990 wristPlaneBoundary=True localTriangles=405 nearestSurfaceP95=0.0210m max=0.0224m
+wrist-chain weights forward Left Clothing: descendantBones=16 nearTriangles=315 trianglesWithMeanWeight>=0.5=0 allVerticesWeight>=0.5=0 meanChainWeight=0.084 nearVertices=191 verticesWeight>=0.5=0
+surface seam forward Right vs Body: pivotGap=0.0000m sampleCount=1472 uniqueBoundary=2990 wristPlaneBoundary=True localTriangles=333 nearestSurfaceP95=0.0081m max=0.0092m
+wrist-chain weights forward Right Body: descendantBones=16 nearTriangles=252 trianglesWithMeanWeight>=0.5=24 allVerticesWeight>=0.5=0 meanChainWeight=0.185 nearVertices=159 verticesWeight>=0.5=27
+surface seam forward Right vs Clothing: pivotGap=0.0000m sampleCount=1472 uniqueBoundary=2990 wristPlaneBoundary=True localTriangles=405 nearestSurfaceP95=0.0189m max=0.0202m
+wrist-chain weights forward Right Clothing: descendantBones=16 nearTriangles=315 trianglesWithMeanWeight>=0.5=0 allVerticesWeight>=0.5=0 meanChainWeight=0.084 nearVertices=191 verticesWeight>=0.5=0
+torso-region movement forward Body: allVertices=2426 p95=0.1806m max=0.3479m; no-arm-weight vertices=1521 p95=0.0000m max=0.0000m
+torso-region movement forward Clothing: allVertices=110 p95=0.0000m max=0.0000m; no-arm-weight vertices=110 p95=0.0000m max=0.0000m
+torso-region movement forward Clothing: allVertices=1558 p95=0.1760m max=0.3614m; no-arm-weight vertices=807 p95=0.0000m max=0.0000m
+surface seam cross-body Left vs Body: pivotGap=0.0000m sampleCount=1472 uniqueBoundary=2990 wristPlaneBoundary=True localTriangles=674 nearestSurfaceP95=0.0089m max=0.0098m
+wrist-chain weights cross-body Left Body: descendantBones=16 nearTriangles=511 trianglesWithMeanWeight>=0.5=25 allVerticesWeight>=0.5=0 meanChainWeight=0.092 nearVertices=323 verticesWeight>=0.5=27
+surface seam cross-body Left vs Clothing: pivotGap=0.0000m sampleCount=1472 uniqueBoundary=2990 wristPlaneBoundary=True localTriangles=821 nearestSurfaceP95=0.0124m max=0.0137m
+wrist-chain weights cross-body Left Clothing: descendantBones=16 nearTriangles=642 trianglesWithMeanWeight>=0.5=0 allVerticesWeight>=0.5=0 meanChainWeight=0.041 nearVertices=385 verticesWeight>=0.5=0
+surface seam cross-body Right vs Body: pivotGap=0.0000m sampleCount=1472 uniqueBoundary=2990 wristPlaneBoundary=True localTriangles=674 nearestSurfaceP95=0.0072m max=0.0082m
+wrist-chain weights cross-body Right Body: descendantBones=16 nearTriangles=511 trianglesWithMeanWeight>=0.5=24 allVerticesWeight>=0.5=0 meanChainWeight=0.091 nearVertices=323 verticesWeight>=0.5=27
+surface seam cross-body Right vs Clothing: pivotGap=0.0000m sampleCount=1472 uniqueBoundary=2990 wristPlaneBoundary=True localTriangles=823 nearestSurfaceP95=0.0094m max=0.0101m
+wrist-chain weights cross-body Right Clothing: descendantBones=16 nearTriangles=642 trianglesWithMeanWeight>=0.5=0 allVerticesWeight>=0.5=0 meanChainWeight=0.041 nearVertices=385 verticesWeight>=0.5=0
+torso-region movement cross-body Body: allVertices=2426 p95=0.1447m max=0.3161m; no-arm-weight vertices=1521 p95=0.0000m max=0.0000m
+torso-region movement cross-body Clothing: allVertices=110 p95=0.0000m max=0.0000m; no-arm-weight vertices=110 p95=0.0000m max=0.0000m
+torso-region movement cross-body Clothing: allVertices=1558 p95=0.1418m max=0.3290m; no-arm-weight vertices=807 p95=0.0000m max=0.0000m
+surface seam raised Left vs Body: pivotGap=0.0000m sampleCount=1472 uniqueBoundary=2990 wristPlaneBoundary=True localTriangles=333 nearestSurfaceP95=0.0110m max=0.0121m
+wrist-chain weights raised Left Body: descendantBones=16 nearTriangles=252 trianglesWithMeanWeight>=0.5=25 allVerticesWeight>=0.5=0 meanChainWeight=0.186 nearVertices=159 verticesWeight>=0.5=27
+surface seam raised Left vs Clothing: pivotGap=0.0000m sampleCount=1472 uniqueBoundary=2990 wristPlaneBoundary=True localTriangles=405 nearestSurfaceP95=0.0179m max=0.0199m
+wrist-chain weights raised Left Clothing: descendantBones=16 nearTriangles=315 trianglesWithMeanWeight>=0.5=0 allVerticesWeight>=0.5=0 meanChainWeight=0.084 nearVertices=191 verticesWeight>=0.5=0
+surface seam raised Right vs Body: pivotGap=0.0000m sampleCount=1472 uniqueBoundary=2990 wristPlaneBoundary=True localTriangles=333 nearestSurfaceP95=0.0077m max=0.0089m
+wrist-chain weights raised Right Body: descendantBones=16 nearTriangles=252 trianglesWithMeanWeight>=0.5=24 allVerticesWeight>=0.5=0 meanChainWeight=0.185 nearVertices=159 verticesWeight>=0.5=27
+surface seam raised Right vs Clothing: pivotGap=0.0000m sampleCount=1472 uniqueBoundary=2990 wristPlaneBoundary=True localTriangles=405 nearestSurfaceP95=0.0164m max=0.0181m
+wrist-chain weights raised Right Clothing: descendantBones=16 nearTriangles=315 trianglesWithMeanWeight>=0.5=0 allVerticesWeight>=0.5=0 meanChainWeight=0.084 nearVertices=191 verticesWeight>=0.5=0
+torso-region movement raised Body: allVertices=2426 p95=0.3525m max=0.5778m; no-arm-weight vertices=1521 p95=0.0000m max=0.0000m
+torso-region movement raised Clothing: allVertices=110 p95=0.0000m max=0.0000m; no-arm-weight vertices=110 p95=0.0000m max=0.0000m
+torso-region movement raised Clothing: allVertices=1558 p95=0.3394m max=0.5958m; no-arm-weight vertices=807 p95=0.0000m max=0.0000m
+]]></output>
+              </test-case>
+              <test-case id="2143" name="TrackedHeadAlignmentReportsAndRemovesRealPrefabEyeOffset" fullname="StreetCrossing.Tests.EditMode.PicoBodySurfaceAuditTests.TrackedHeadAlignmentReportsAndRemovesRealPrefabEyeOffset" methodname="TrackedHeadAlignmentReportsAndRemovesRealPrefabEyeOffset" classname="StreetCrossing.Tests.EditMode.PicoBodySurfaceAuditTests" runstate="Runnable" seed="66021648" result="Passed" start-time="2026-11-26 03:18:32Z" end-time="2026-11-26 03:18:32Z" duration="0.007315" asserts="0">
+                <properties />
+                <output><![CDATA[[TrackedAvatarBodyAligner] eye offset before=(0.240,-0.461,-0.437)m; root correction=(0.123,-0.461,-0.360)m; yaw correction=67.0deg; eye residual after=(0.0000,0.0000,0.0000)m; yaw residual=0.00deg.
+head-eye alignment: authoredEyeHeight=1.5912m preOffset=(0.2400,-0.4612,-0.4369)m rootCorrection=(0.1232,-0.4612,-0.3596)m postResidual=(0.00000,0.00000,0.00000)m yawCorrection=67.00deg yawResidual=0.000deg
+head move residual=(0.00000,0.00000,0.00000)m yawResidual=0.000deg
+]]></output>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="2377" name="StreetTrackedHandsControllerHandednessTests" fullname="StreetCrossing.Tests.EditMode.StreetTrackedHandsControllerHandednessTests" classname="StreetCrossing.Tests.EditMode.StreetTrackedHandsControllerHandednessTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-26 03:18:32Z" end-time="2026-11-26 03:18:32Z" duration="0.035726" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2378" name="CommonGripRotationRendersMatchingPhysicalPalmDirectionsOnBothHands" fullname="StreetCrossing.Tests.EditMode.StreetTrackedHandsControllerHandednessTests.CommonGripRotationRendersMatchingPhysicalPalmDirectionsOnBothHands" methodname="CommonGripRotationRendersMatchingPhysicalPalmDirectionsOnBothHands" classname="StreetCrossing.Tests.EditMode.StreetTrackedHandsControllerHandednessTests" runstate="Runnable" seed="1820938872" result="Passed" start-time="2026-11-26 03:18:32Z" end-time="2026-11-26 03:18:32Z" duration="0.032811" asserts="0">
+                <properties />
+                <output><![CDATA[[StreetTrackedHands] Left authored flexion range calibrated (index MCP open=34.4deg closed=51.1deg).
+[StreetTrackedHands] Right authored flexion range calibrated (index MCP open=34.4deg closed=51.1deg).
+]]></output>
+              </test-case>
+              <test-case id="2379" name="ControllerGripToPalmFrame_FollowsTheDocumentedConvention" fullname="StreetCrossing.Tests.EditMode.StreetTrackedHandsControllerHandednessTests.ControllerGripToPalmFrame_FollowsTheDocumentedConvention" methodname="ControllerGripToPalmFrame_FollowsTheDocumentedConvention" classname="StreetCrossing.Tests.EditMode.StreetTrackedHandsControllerHandednessTests" runstate="Runnable" seed="285000881" result="Passed" start-time="2026-11-26 03:18:32Z" end-time="2026-11-26 03:18:32Z" duration="0.000698" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="2380" name="StreetTrackedHandsOrientationTests" fullname="StreetCrossing.Tests.EditMode.StreetTrackedHandsOrientationTests" classname="StreetCrossing.Tests.EditMode.StreetTrackedHandsOrientationTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-26 03:18:32Z" end-time="2026-11-26 03:18:32Z" duration="0.034644" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="ParameterizedMethod" id="2383" name="TrackedPalmRotationKeepsWristLandmarkAtBoneAndMovesPalmFrame" fullname="StreetCrossing.Tests.EditMode.StreetTrackedHandsOrientationTests.TrackedPalmRotationKeepsWristLandmarkAtBoneAndMovesPalmFrame" classname="StreetCrossing.Tests.EditMode.StreetTrackedHandsOrientationTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-26 03:18:32Z" end-time="2026-11-26 03:18:32Z" duration="0.033564" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2381" name="TrackedPalmRotationKeepsWristLandmarkAtBoneAndMovesPalmFrame(Left)" fullname="StreetCrossing.Tests.EditMode.StreetTrackedHandsOrientationTests.TrackedPalmRotationKeepsWristLandmarkAtBoneAndMovesPalmFrame(Left)" methodname="TrackedPalmRotationKeepsWristLandmarkAtBoneAndMovesPalmFrame" classname="StreetCrossing.Tests.EditMode.StreetTrackedHandsOrientationTests" runstate="Runnable" seed="1503665887" result="Passed" start-time="2026-11-26 03:18:32Z" end-time="2026-11-26 03:18:32Z" duration="0.015715" asserts="0">
+                  <properties />
+                  <output><![CDATA[[StreetTrackedHands] Left authored flexion range calibrated (index MCP open=34.4deg closed=51.1deg).
+[StreetTrackedHands] Right authored flexion range calibrated (index MCP open=34.4deg closed=51.1deg).
+]]></output>
+                </test-case>
+                <test-case id="2382" name="TrackedPalmRotationKeepsWristLandmarkAtBoneAndMovesPalmFrame(Right)" fullname="StreetCrossing.Tests.EditMode.StreetTrackedHandsOrientationTests.TrackedPalmRotationKeepsWristLandmarkAtBoneAndMovesPalmFrame(Right)" methodname="TrackedPalmRotationKeepsWristLandmarkAtBoneAndMovesPalmFrame" classname="StreetCrossing.Tests.EditMode.StreetTrackedHandsOrientationTests" runstate="Runnable" seed="528996935" result="Passed" start-time="2026-11-26 03:18:32Z" end-time="2026-11-26 03:18:32Z" duration="0.013940" asserts="0">
+                  <properties />
+                  <output><![CDATA[[StreetTrackedHands] Left authored flexion range calibrated (index MCP open=34.4deg closed=51.1deg).
+[StreetTrackedHands] Right authored flexion range calibrated (index MCP open=34.4deg closed=51.1deg).
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+            <test-suite type="TestFixture" id="2426" name="TrackedArmContinuityTests" fullname="StreetCrossing.Tests.EditMode.TrackedArmContinuityTests" classname="StreetCrossing.Tests.EditMode.TrackedArmContinuityTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-11-26 03:18:32Z" end-time="2026-11-26 03:18:32Z" duration="0.019553" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2428" name="HorizontalSweepWithDegeneratePoleKeepsElbowContinuous" fullname="StreetCrossing.Tests.EditMode.TrackedArmContinuityTests.HorizontalSweepWithDegeneratePoleKeepsElbowContinuous" methodname="HorizontalSweepWithDegeneratePoleKeepsElbowContinuous" classname="StreetCrossing.Tests.EditMode.TrackedArmContinuityTests" runstate="Runnable" seed="1025320910" result="Passed" start-time="2026-11-26 03:18:32Z" end-time="2026-11-26 03:18:32Z" duration="0.007756" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2429" name="RotatedRootBetweenStepsPreservesBodySpaceContinuity" fullname="StreetCrossing.Tests.EditMode.TrackedArmContinuityTests.RotatedRootBetweenStepsPreservesBodySpaceContinuity" methodname="RotatedRootBetweenStepsPreservesBodySpaceContinuity" classname="StreetCrossing.Tests.EditMode.TrackedArmContinuityTests" runstate="Runnable" seed="1505371560" result="Passed" start-time="2026-11-26 03:18:32Z" end-time="2026-11-26 03:18:32Z" duration="0.004814" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2427" name="VerticalSweepThroughPoleCollinearityKeepsElbowContinuous" fullname="StreetCrossing.Tests.EditMode.TrackedArmContinuityTests.VerticalSweepThroughPoleCollinearityKeepsElbowContinuous" methodname="VerticalSweepThroughPoleCollinearityKeepsElbowContinuous" classname="StreetCrossing.Tests.EditMode.TrackedArmContinuityTests" runstate="Runnable" seed="1781767487" result="Passed" start-time="2026-11-26 03:18:32Z" end-time="2026-11-26 03:18:32Z" duration="0.004446" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

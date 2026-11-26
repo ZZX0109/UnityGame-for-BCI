@@ -1,0 +1,228 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="9" result="Passed" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-26 04:59:44Z" end-time="2026-11-26 04:59:48Z" duration="4.2711942">
+  <test-suite type="TestSuite" id="1724" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="574" result="Passed" start-time="2026-11-26 04:59:44Z" end-time="2026-11-26 04:59:48Z" duration="4.271194" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2074" name="Neuralife.VirtualHand.Tests.dll" fullname="D:/NeuralifeQA/Game03-HandVR-Verify-20261125-170224/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="169" result="Passed" start-time="2026-11-26 04:59:44Z" end-time="2026-11-26 04:59:44Z" duration="0.095237" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="70984" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2075" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="167" result="Passed" start-time="2026-11-26 04:59:44Z" end-time="2026-11-26 04:59:44Z" duration="0.093349" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2076" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="167" result="Passed" start-time="2026-11-26 04:59:44Z" end-time="2026-11-26 04:59:44Z" duration="0.090139" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2077" name="EditorTests" fullname="Neuralife.VirtualHand.EditorTests" runstate="Runnable" testcasecount="43" result="Passed" start-time="2026-11-26 04:59:44Z" end-time="2026-11-26 04:59:44Z" duration="0.086437" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1884" name="BodyAppearanceTests" fullname="Neuralife.VirtualHand.EditorTests.BodyAppearanceTests" classname="Neuralife.VirtualHand.EditorTests.BodyAppearanceTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-11-26 04:59:44Z" end-time="2026-11-26 04:59:44Z" duration="0.082560" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1889" name="BlueFailureKeepsModeHonestAndRenderersUntouched" fullname="Neuralife.VirtualHand.EditorTests.BodyAppearanceTests.BlueFailureKeepsModeHonestAndRenderersUntouched" methodname="BlueFailureKeepsModeHonestAndRenderersUntouched" classname="Neuralife.VirtualHand.EditorTests.BodyAppearanceTests" runstate="Runnable" seed="2128142733" result="Passed" start-time="2026-11-26 04:59:44Z" end-time="2026-11-26 04:59:44Z" duration="0.022727" asserts="0">
+                <properties />
+                <output><![CDATA[[AvatarVisualStyle] Blue style NOT applied: no renderable material slots among the target renderer(s).
+[AvatarVisualStyle] Blue style applied to 1 renderer(s).
+]]></output>
+              </test-case>
+              <test-case id="1890" name="BluePrefabHidesGarmentsShowsSkinAndHandsAndRestoresExactly" fullname="Neuralife.VirtualHand.EditorTests.BodyAppearanceTests.BluePrefabHidesGarmentsShowsSkinAndHandsAndRestoresExactly" methodname="BluePrefabHidesGarmentsShowsSkinAndHandsAndRestoresExactly" classname="Neuralife.VirtualHand.EditorTests.BodyAppearanceTests" runstate="Runnable" seed="1629511155" result="Passed" start-time="2026-11-26 04:59:44Z" end-time="2026-11-26 04:59:44Z" duration="0.042378" asserts="0">
+                <properties />
+                <output><![CDATA[[AvatarVisualStyle] Blue style applied to 4 renderer(s).
+[AvatarVisualStyle] Blue style applied to 4 renderer(s).
+[AvatarVisualStyle] Blue style applied to 4 renderer(s).
+]]></output>
+              </test-case>
+              <test-case id="1885" name="FirstPersonSwitchRestoresInitialEnabledStates" fullname="Neuralife.VirtualHand.EditorTests.BodyAppearanceTests.FirstPersonSwitchRestoresInitialEnabledStates" methodname="FirstPersonSwitchRestoresInitialEnabledStates" classname="Neuralife.VirtualHand.EditorTests.BodyAppearanceTests" runstate="Runnable" seed="540858035" result="Passed" start-time="2026-11-26 04:59:44Z" end-time="2026-11-26 04:59:44Z" duration="0.001181" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1888" name="FirstPersonSwitchWithEmptyArraysDoesNotThrow" fullname="Neuralife.VirtualHand.EditorTests.BodyAppearanceTests.FirstPersonSwitchWithEmptyArraysDoesNotThrow" methodname="FirstPersonSwitchWithEmptyArraysDoesNotThrow" classname="Neuralife.VirtualHand.EditorTests.BodyAppearanceTests" runstate="Runnable" seed="552043416" result="Passed" start-time="2026-11-26 04:59:44Z" end-time="2026-11-26 04:59:44Z" duration="0.001438" asserts="0">
+                <properties />
+                <output><![CDATA[[AvatarVisualStyle] Blue style NOT applied: no renderable material slots among the target renderer(s).
+]]></output>
+              </test-case>
+              <test-case id="1887" name="RealisticModeRestoresTheSnapshotMaterialsExactly" fullname="Neuralife.VirtualHand.EditorTests.BodyAppearanceTests.RealisticModeRestoresTheSnapshotMaterialsExactly" methodname="RealisticModeRestoresTheSnapshotMaterialsExactly" classname="Neuralife.VirtualHand.EditorTests.BodyAppearanceTests" runstate="Runnable" seed="1876779540" result="Passed" start-time="2026-11-26 04:59:44Z" end-time="2026-11-26 04:59:44Z" duration="0.001810" asserts="0">
+                <properties />
+                <output><![CDATA[[AvatarVisualStyle] Blue style applied to 1 renderer(s).
+]]></output>
+              </test-case>
+              <test-case id="1886" name="SetModeIsIdempotentAndRoundTrips" fullname="Neuralife.VirtualHand.EditorTests.BodyAppearanceTests.SetModeIsIdempotentAndRoundTrips" methodname="SetModeIsIdempotentAndRoundTrips" classname="Neuralife.VirtualHand.EditorTests.BodyAppearanceTests" runstate="Runnable" seed="1274271985" result="Passed" start-time="2026-11-26 04:59:44Z" end-time="2026-11-26 04:59:44Z" duration="0.002972" asserts="0">
+                <properties />
+                <output><![CDATA[[AvatarVisualStyle] Blue style applied to 2 renderer(s).
+[AvatarVisualStyle] Blue style applied to 2 renderer(s).
+[AvatarVisualStyle] Blue style applied to 2 renderer(s).
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+    <test-suite type="Assembly" id="2436" name="StreetCrossing.EditModeTests.dll" fullname="D:/NeuralifeQA/Game03-HandVR-Verify-20261125-170224/Library/ScriptAssemblies/StreetCrossing.EditModeTests.dll" runstate="Runnable" testcasecount="289" result="Passed" start-time="2026-11-26 04:59:44Z" end-time="2026-11-26 04:59:48Z" duration="4.160204" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="70984" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2437" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="289" result="Passed" start-time="2026-11-26 04:59:44Z" end-time="2026-11-26 04:59:48Z" duration="4.159320" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2438" name="Tests" fullname="StreetCrossing.Tests" runstate="Runnable" testcasecount="289" result="Passed" start-time="2026-11-26 04:59:44Z" end-time="2026-11-26 04:59:48Z" duration="4.155948" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2439" name="EditMode" fullname="StreetCrossing.Tests.EditMode" runstate="Runnable" testcasecount="289" result="Passed" start-time="2026-11-26 04:59:44Z" end-time="2026-11-26 04:59:48Z" duration="4.152634" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2113" name="AvatarWristCuffFitTests" fullname="StreetCrossing.Tests.EditMode.AvatarWristCuffFitTests" classname="StreetCrossing.Tests.EditMode.AvatarWristCuffFitTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-11-26 04:59:44Z" end-time="2026-11-26 04:59:45Z" duration="1.290757" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2114" name="FitTouchesOnlyBothPalmWeightedWristSectionsAndRestoresOnDestroy" fullname="StreetCrossing.Tests.EditMode.AvatarWristCuffFitTests.FitTouchesOnlyBothPalmWeightedWristSectionsAndRestoresOnDestroy" methodname="FitTouchesOnlyBothPalmWeightedWristSectionsAndRestoresOnDestroy" classname="StreetCrossing.Tests.EditMode.AvatarWristCuffFitTests" runstate="Runnable" seed="397094465" result="Passed" start-time="2026-11-26 04:59:44Z" end-time="2026-11-26 04:59:45Z" duration="1.286404" asserts="0">
+                <properties />
+                <output><![CDATA[[CuffSkinningDiagnostic] global skinWeights=FourBones; project tier=5 (Ultra)
+[CuffSkinningDiagnostic] body renderer=Body quality=Bone4 blendShapeCount=0 localScale=(1.000000,1.000000,1.000000) lossyScale=(1.000000,1.000000,1.000000) rootBone=Root rootLocalScale=(1.000000,1.000000,1.000000) rootLossyScale=(101.651600,101.651500,101.651500)
+[CuffSkinningDiagnostic] hand L renderer=Object_14 quality=Bone4 blendShapeCount=0 localScale=(1.000000,1.000000,1.000000) lossyScale=(-0.151626,0.151626,0.151626) rootBone=_rootJoint rootLocalScale=(1.000000,1.000000,1.000000) rootLossyScale=(-0.151626,0.151626,0.151626)
+[CuffSkinningDiagnostic] Object_14 firstVertex=10403 global=FourBones renderer=Bone4 manualLocal=(-0.131796,-0.176967,0.086895) bakeFalseLocal=(0.019984,-0.026833,0.013175) bakeTrueLocal=(-0.131796,-0.176967,0.086895) | false-true=0.225858m manual-false(local/world)=0.225858/0.034246m manual-true(local/noScaleWorld)=0.000000/0.225858m manualWorld=(-0.462268,1.073738,0.194006) bakeFalseWorld=(-0.449529,1.056585,0.167243) bakeTrueNoScaleWorld=(-0.310221,0.998036,0.342877)
+[CuffSkinningDiagnostic] hand R renderer=Object_14 quality=Bone4 blendShapeCount=0 localScale=(1.000000,1.000000,1.000000) lossyScale=(0.151626,0.151626,0.151626) rootBone=_rootJoint rootLocalScale=(1.000000,1.000000,1.000000) rootLossyScale=(0.151626,0.151626,0.151626)
+[CuffSkinningDiagnostic] Object_14 firstVertex=10403 global=FourBones renderer=Bone4 manualLocal=(-0.131795,-0.176967,0.086895) bakeFalseLocal=(-0.019984,-0.026833,0.013175) bakeTrueLocal=(-0.131795,-0.176967,0.086895) | false-true=0.201188m manual-false(local/world)=0.201188/0.030505m manual-true(local/noScaleWorld)=0.000000/0.201188m manualWorld=(0.462268,1.073738,0.194006) bakeFalseWorld=(0.454241,1.060355,0.167795) bakeTrueNoScaleWorld=(0.515206,1.162003,0.366875)
+[AvatarWristCuffFit] ElenaHand_L: samples 442/27, cuff 0.01866/0.02129, body 0.02446/0.02033
+[AvatarWristCuffFit] L width 0.0187->0.0245m depth 0.0213->0.0203m gains 1.31/1.00; changed 2129 vertices.
+[AvatarWristCuffFit] ElenaHand_R: samples 442/27, cuff 0.01866/0.02129, body 0.02446/0.02033
+[AvatarWristCuffFit] R width 0.0187->0.0245m depth 0.0213->0.0203m gains 1.31/1.00; changed 2129 vertices.
+[AvatarWristCuffFit] inspected 2 hand roots; fitted 2 meshes.
+]]></output>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="2148" name="PicoBodySurfaceAuditTests" fullname="StreetCrossing.Tests.EditMode.PicoBodySurfaceAuditTests" classname="StreetCrossing.Tests.EditMode.PicoBodySurfaceAuditTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-26 04:59:45Z" end-time="2026-11-26 04:59:48Z" duration="2.852938" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2150" name="BakedWristAndTorsoSurfacesAreMeasuredAcrossTrackedArmBends" fullname="StreetCrossing.Tests.EditMode.PicoBodySurfaceAuditTests.BakedWristAndTorsoSurfacesAreMeasuredAcrossTrackedArmBends" methodname="BakedWristAndTorsoSurfacesAreMeasuredAcrossTrackedArmBends" classname="StreetCrossing.Tests.EditMode.PicoBodySurfaceAuditTests" runstate="Runnable" seed="488242475" result="Passed" start-time="2026-11-26 04:59:45Z" end-time="2026-11-26 04:59:48Z" duration="2.845149" asserts="0">
+                <properties />
+                <output><![CDATA[[StreetTrackedHands] Left authored flexion range calibrated (index MCP open=34.4deg closed=51.1deg).
+[StreetTrackedHands] Right authored flexion range calibrated (index MCP open=34.4deg closed=51.1deg).
+body renderer bind Body: rootBone=Root sharedRoot=True bones=53 bindposes=53 boneArrayMatchesBindposes=True
+body renderer bind Clothing: rootBone=Root sharedRoot=True bones=53 bindposes=53 boneArrayMatchesBindposes=True
+body renderer bind Clothing: rootBone=Root sharedRoot=True bones=53 bindposes=53 boneArrayMatchesBindposes=True
+surface seam forward Left vs Body: pivotGap=0.0000m sampleCount=1468 uniqueBoundary=2990 wristPlaneBoundary=True localTriangles=333 nearestSurfaceP95=0.0196m max=0.0236m
+wrist-chain weights forward Left Body: descendantBones=16 nearTriangles=252 trianglesWithMeanWeight>=0.5=25 allVerticesWeight>=0.5=0 meanChainWeight=0.186 nearVertices=159 verticesWeight>=0.5=27
+surface seam forward Left vs Clothing: pivotGap=0.0000m sampleCount=1468 uniqueBoundary=2990 wristPlaneBoundary=True localTriangles=405 nearestSurfaceP95=0.0184m max=0.0243m
+wrist-chain weights forward Left Clothing: descendantBones=16 nearTriangles=315 trianglesWithMeanWeight>=0.5=0 allVerticesWeight>=0.5=0 meanChainWeight=0.084 nearVertices=191 verticesWeight>=0.5=0
+surface seam forward Right vs Body: pivotGap=0.0000m sampleCount=1468 uniqueBoundary=2990 wristPlaneBoundary=True localTriangles=333 nearestSurfaceP95=0.0233m max=0.0299m
+wrist-chain weights forward Right Body: descendantBones=16 nearTriangles=252 trianglesWithMeanWeight>=0.5=24 allVerticesWeight>=0.5=0 meanChainWeight=0.185 nearVertices=159 verticesWeight>=0.5=27
+surface seam forward Right vs Clothing: pivotGap=0.0000m sampleCount=1468 uniqueBoundary=2990 wristPlaneBoundary=True localTriangles=405 nearestSurfaceP95=0.0200m max=0.0265m
+wrist-chain weights forward Right Clothing: descendantBones=16 nearTriangles=315 trianglesWithMeanWeight>=0.5=0 allVerticesWeight>=0.5=0 meanChainWeight=0.084 nearVertices=191 verticesWeight>=0.5=0
+wrist axes forward Left: bodyElbow=(-0.1728,1.1916,0.2039) bodyWrist=(-0.1728,1.3067,0.4172) handWrist=(-0.1728,1.3067,0.4172) middleBase=(-0.1728,1.2857,0.5163) palmForward=(0.000,-0.208,0.978) elbowToWrist=(0.000,0.475,0.880) forearmToPalmAngle=40.4deg
+wrist radius forward Left hand skin section -10mm palmward: n=264 min=0.0058m median=0.0295m p95=0.0382m max=0.0383m forearmToPalmAngle=40.4deg
+wrist radius forward Left hand skin section -5mm palmward: n=348 min=0.0230m median=0.0313m p95=0.0383m max=0.0383m forearmToPalmAngle=40.4deg
+wrist radius forward Left hand skin section 0mm palmward: n=336 min=0.0226m median=0.0309m p95=0.0383m max=0.0385m forearmToPalmAngle=40.4deg
+wrist radius forward Left hand skin section +5mm palmward: n=328 min=0.0221m median=0.0303m p95=0.0384m max=0.0388m forearmToPalmAngle=40.4deg
+wrist radius forward Left hand skin section +10mm palmward: n=330 min=0.0216m median=0.0301m p95=0.0391m max=0.0397m forearmToPalmAngle=40.4deg
+wrist radius forward Left hand skin section +15mm palmward: n=336 min=0.0210m median=0.0310m p95=0.0404m max=0.0408m forearmToPalmAngle=40.4deg
+wrist radius forward Left hand skin section +20mm palmward: n=356 min=0.0203m median=0.0324m p95=0.0418m max=0.0421m forearmToPalmAngle=40.4deg
+hand cuff plane forward Left: selectedOffset=-10mm palmward p95=0.0382m crossingSourceVertices=160
+wrist cuff skin weights forward Left: renderer=Object_14 rootBone=_rootJoint cuffVertices=160 bones=69 bindposes=69 top=hand.R_02:0.606/100%(wrist+),pulse.R_01:0.359/100%,pinky_base.R_036:0.034/54%(wrist+),thumb_base.R_03:0.002/5%(wrist+)
+wrist radius comparison forward Left: handCuffP95=0.0382m bodySkin20mmP95=0.0237m radialGainToMatch=0.62x
+wrist radius forward Left body skin 20mm proximal: n=80 min=0.0179m median=0.0215m p95=0.0237m max=0.0242m forearmToPalmAngle=40.4deg
+wrist radius forward Left body skin 40mm proximal: n=80 min=0.0213m median=0.0234m p95=0.0257m max=0.0261m forearmToPalmAngle=40.4deg
+wrist radius forward Left body skin 60mm proximal: n=80 min=0.0243m median=0.0260m p95=0.0274m max=0.0277m forearmToPalmAngle=40.4deg
+wrist axes forward Right: bodyElbow=(0.1728,1.1916,0.2039) bodyWrist=(0.1728,1.3067,0.4172) handWrist=(0.1728,1.3067,0.4172) middleBase=(0.1728,1.2857,0.5163) palmForward=(0.000,-0.208,0.978) elbowToWrist=(0.000,0.475,0.880) forearmToPalmAngle=40.4deg
+wrist radius forward Right hand skin section -10mm palmward: n=264 min=0.0058m median=0.0295m p95=0.0382m max=0.0383m forearmToPalmAngle=40.4deg
+wrist radius forward Right hand skin section -5mm palmward: n=348 min=0.0230m median=0.0313m p95=0.0383m max=0.0383m forearmToPalmAngle=40.4deg
+wrist radius forward Right hand skin section 0mm palmward: n=336 min=0.0226m median=0.0309m p95=0.0383m max=0.0385m forearmToPalmAngle=40.4deg
+wrist radius forward Right hand skin section +5mm palmward: n=328 min=0.0221m median=0.0303m p95=0.0384m max=0.0388m forearmToPalmAngle=40.4deg
+wrist radius forward Right hand skin section +10mm palmward: n=330 min=0.0216m median=0.0301m p95=0.0391m max=0.0397m forearmToPalmAngle=40.4deg
+wrist radius forward Right hand skin section +15mm palmward: n=336 min=0.0210m median=0.0310m p95=0.0404m max=0.0408m forearmToPalmAngle=40.4deg
+wrist radius forward Right hand skin section +20mm palmward: n=356 min=0.0203m median=0.0324m p95=0.0418m max=0.0421m forearmToPalmAngle=40.4deg
+hand cuff plane forward Right: selectedOffset=-10mm palmward p95=0.0382m crossingSourceVertices=160
+wrist cuff skin weights forward Right: renderer=Object_14 rootBone=_rootJoint cuffVertices=160 bones=69 bindposes=69 top=hand.R_02:0.606/100%(wrist+),pulse.R_01:0.359/100%,pinky_base.R_036:0.034/54%(wrist+),thumb_base.R_03:0.002/5%(wrist+)
+wrist radius comparison forward Right: handCuffP95=0.0382m bodySkin20mmP95=0.0216m radialGainToMatch=0.57x
+wrist radius forward Right body skin 20mm proximal: n=80 min=0.0161m median=0.0194m p95=0.0216m max=0.0221m forearmToPalmAngle=40.4deg
+wrist radius forward Right body skin 40mm proximal: n=80 min=0.0206m median=0.0227m p95=0.0249m max=0.0249m forearmToPalmAngle=40.4deg
+wrist radius forward Right body skin 60mm proximal: n=80 min=0.0244m median=0.0259m p95=0.0272m max=0.0274m forearmToPalmAngle=40.4deg
+torso-region movement forward Body: allVertices=2426 p95=0.1806m max=0.3479m; no-arm-weight vertices=1521 p95=0.0000m max=0.0000m
+torso-region movement forward Clothing: allVertices=110 p95=0.0000m max=0.0000m; no-arm-weight vertices=110 p95=0.0000m max=0.0000m
+torso-region movement forward Clothing: allVertices=1558 p95=0.1760m max=0.3614m; no-arm-weight vertices=807 p95=0.0000m max=0.0000m
+surface seam cross-body Left vs Body: pivotGap=0.0000m sampleCount=1468 uniqueBoundary=2990 wristPlaneBoundary=True localTriangles=674 nearestSurfaceP95=0.0133m max=0.0176m
+wrist-chain weights cross-body Left Body: descendantBones=16 nearTriangles=511 trianglesWithMeanWeight>=0.5=25 allVerticesWeight>=0.5=0 meanChainWeight=0.092 nearVertices=323 verticesWeight>=0.5=27
+surface seam cross-body Left vs Clothing: pivotGap=0.0000m sampleCount=1468 uniqueBoundary=2990 wristPlaneBoundary=True localTriangles=821 nearestSurfaceP95=0.0239m max=0.0289m
+wrist-chain weights cross-body Left Clothing: descendantBones=16 nearTriangles=642 trianglesWithMeanWeight>=0.5=0 allVerticesWeight>=0.5=0 meanChainWeight=0.041 nearVertices=385 verticesWeight>=0.5=0
+surface seam cross-body Right vs Body: pivotGap=0.0000m sampleCount=1468 uniqueBoundary=2990 wristPlaneBoundary=True localTriangles=674 nearestSurfaceP95=0.0215m max=0.0274m
+wrist-chain weights cross-body Right Body: descendantBones=16 nearTriangles=511 trianglesWithMeanWeight>=0.5=24 allVerticesWeight>=0.5=0 meanChainWeight=0.091 nearVertices=323 verticesWeight>=0.5=27
+surface seam cross-body Right vs Clothing: pivotGap=0.0000m sampleCount=1468 uniqueBoundary=2990 wristPlaneBoundary=True localTriangles=823 nearestSurfaceP95=0.0283m max=0.0330m
+wrist-chain weights cross-body Right Clothing: descendantBones=16 nearTriangles=642 trianglesWithMeanWeight>=0.5=0 allVerticesWeight>=0.5=0 meanChainWeight=0.041 nearVertices=385 verticesWeight>=0.5=0
+wrist axes cross-body Left: bodyElbow=(-0.0938,1.1695,0.1612) bodyWrist=(0.0098,1.2860,0.3468) handWrist=(0.0098,1.2860,0.3468) middleBase=(0.0653,1.2279,0.4085) palmForward=(0.548,-0.574,0.609) elbowToWrist=(0.427,0.481,0.766) forearmToPalmAngle=64.9deg
+wrist radius cross-body Left hand skin section -10mm palmward: n=264 min=0.0058m median=0.0295m p95=0.0382m max=0.0383m forearmToPalmAngle=64.9deg
+wrist radius cross-body Left hand skin section -5mm palmward: n=348 min=0.0230m median=0.0313m p95=0.0383m max=0.0383m forearmToPalmAngle=64.9deg
+wrist radius cross-body Left hand skin section 0mm palmward: n=336 min=0.0226m median=0.0309m p95=0.0383m max=0.0385m forearmToPalmAngle=64.9deg
+wrist radius cross-body Left hand skin section +5mm palmward: n=328 min=0.0221m median=0.0303m p95=0.0384m max=0.0388m forearmToPalmAngle=64.9deg
+wrist radius cross-body Left hand skin section +10mm palmward: n=330 min=0.0216m median=0.0301m p95=0.0391m max=0.0397m forearmToPalmAngle=64.9deg
+wrist radius cross-body Left hand skin section +15mm palmward: n=336 min=0.0210m median=0.0310m p95=0.0404m max=0.0408m forearmToPalmAngle=64.9deg
+wrist radius cross-body Left hand skin section +20mm palmward: n=356 min=0.0203m median=0.0324m p95=0.0418m max=0.0421m forearmToPalmAngle=64.9deg
+hand cuff plane cross-body Left: selectedOffset=-10mm palmward p95=0.0382m crossingSourceVertices=160
+wrist cuff skin weights cross-body Left: renderer=Object_14 rootBone=_rootJoint cuffVertices=160 bones=69 bindposes=69 top=hand.R_02:0.606/100%(wrist+),pulse.R_01:0.359/100%,pinky_base.R_036:0.034/54%(wrist+),thumb_base.R_03:0.002/5%(wrist+)
+wrist radius comparison cross-body Left: handCuffP95=0.0382m bodySkin20mmP95=0.0308m radialGainToMatch=0.81x
+wrist radius cross-body Left body skin 20mm proximal: n=176 min=0.0180m median=0.0223m p95=0.0308m max=0.0327m forearmToPalmAngle=64.9deg
+wrist radius cross-body Left body skin 40mm proximal: n=142 min=0.0122m median=0.0232m p95=0.0390m max=0.0447m forearmToPalmAngle=64.9deg
+wrist radius cross-body Left body skin 60mm proximal: n=118 min=0.0072m median=0.0259m p95=0.0380m max=0.0446m forearmToPalmAngle=64.9deg
+wrist axes cross-body Right: bodyElbow=(0.0938,1.1695,0.1612) bodyWrist=(-0.0098,1.2860,0.3468) handWrist=(-0.0098,1.2860,0.3468) middleBase=(0.0457,1.2279,0.4085) palmForward=(0.548,-0.574,0.609) elbowToWrist=(-0.427,0.481,0.766) forearmToPalmAngle=92.5deg
+wrist radius cross-body Right hand skin section -10mm palmward: n=264 min=0.0058m median=0.0295m p95=0.0382m max=0.0383m forearmToPalmAngle=92.5deg
+wrist radius cross-body Right hand skin section -5mm palmward: n=348 min=0.0230m median=0.0313m p95=0.0383m max=0.0383m forearmToPalmAngle=92.5deg
+wrist radius cross-body Right hand skin section 0mm palmward: n=336 min=0.0226m median=0.0309m p95=0.0383m max=0.0385m forearmToPalmAngle=92.5deg
+wrist radius cross-body Right hand skin section +5mm palmward: n=328 min=0.0221m median=0.0303m p95=0.0384m max=0.0388m forearmToPalmAngle=92.5deg
+wrist radius cross-body Right hand skin section +10mm palmward: n=330 min=0.0216m median=0.0301m p95=0.0391m max=0.0397m forearmToPalmAngle=92.5deg
+wrist radius cross-body Right hand skin section +15mm palmward: n=336 min=0.0210m median=0.0310m p95=0.0404m max=0.0408m forearmToPalmAngle=92.5deg
+wrist radius cross-body Right hand skin section +20mm palmward: n=356 min=0.0203m median=0.0324m p95=0.0418m max=0.0421m forearmToPalmAngle=92.5deg
+hand cuff plane cross-body Right: selectedOffset=-10mm palmward p95=0.0382m crossingSourceVertices=160
+wrist cuff skin weights cross-body Right: renderer=Object_14 rootBone=_rootJoint cuffVertices=160 bones=69 bindposes=69 top=hand.R_02:0.606/100%(wrist+),pulse.R_01:0.359/100%,pinky_base.R_036:0.034/54%(wrist+),thumb_base.R_03:0.002/5%(wrist+)
+wrist radius comparison cross-body Right: handCuffP95=0.0382m bodySkin20mmP95=0.0311m radialGainToMatch=0.81x
+wrist radius cross-body Right body skin 20mm proximal: n=175 min=0.0135m median=0.0234m p95=0.0311m max=0.0318m forearmToPalmAngle=92.5deg
+wrist radius cross-body Right body skin 40mm proximal: n=142 min=0.0116m median=0.0234m p95=0.0389m max=0.0446m forearmToPalmAngle=92.5deg
+wrist radius cross-body Right body skin 60mm proximal: n=118 min=0.0072m median=0.0261m p95=0.0380m max=0.0446m forearmToPalmAngle=92.5deg
+torso-region movement cross-body Body: allVertices=2426 p95=0.1447m max=0.3161m; no-arm-weight vertices=1521 p95=0.0000m max=0.0000m
+torso-region movement cross-body Clothing: allVertices=110 p95=0.0000m max=0.0000m; no-arm-weight vertices=110 p95=0.0000m max=0.0000m
+torso-region movement cross-body Clothing: allVertices=1558 p95=0.1418m max=0.3290m; no-arm-weight vertices=807 p95=0.0000m max=0.0000m
+surface seam raised Left vs Body: pivotGap=0.0000m sampleCount=1468 uniqueBoundary=2990 wristPlaneBoundary=True localTriangles=333 nearestSurfaceP95=0.0201m max=0.0239m
+wrist-chain weights raised Left Body: descendantBones=16 nearTriangles=252 trianglesWithMeanWeight>=0.5=25 allVerticesWeight>=0.5=0 meanChainWeight=0.186 nearVertices=159 verticesWeight>=0.5=27
+surface seam raised Left vs Clothing: pivotGap=0.0000m sampleCount=1468 uniqueBoundary=2990 wristPlaneBoundary=True localTriangles=405 nearestSurfaceP95=0.0266m max=0.0330m
+wrist-chain weights raised Left Clothing: descendantBones=16 nearTriangles=315 trianglesWithMeanWeight>=0.5=0 allVerticesWeight>=0.5=0 meanChainWeight=0.084 nearVertices=191 verticesWeight>=0.5=0
+surface seam raised Right vs Body: pivotGap=0.0000m sampleCount=1468 uniqueBoundary=2990 wristPlaneBoundary=True localTriangles=333 nearestSurfaceP95=0.0229m max=0.0297m
+wrist-chain weights raised Right Body: descendantBones=16 nearTriangles=252 trianglesWithMeanWeight>=0.5=24 allVerticesWeight>=0.5=0 meanChainWeight=0.185 nearVertices=159 verticesWeight>=0.5=27
+surface seam raised Right vs Clothing: pivotGap=0.0000m sampleCount=1468 uniqueBoundary=2990 wristPlaneBoundary=True localTriangles=405 nearestSurfaceP95=0.0234m max=0.0339m
+wrist-chain weights raised Right Clothing: descendantBones=16 nearTriangles=315 trianglesWithMeanWeight>=0.5=0 allVerticesWeight>=0.5=0 meanChainWeight=0.084 nearVertices=191 verticesWeight>=0.5=0
+wrist axes raised Left: bodyElbow=(-0.0939,1.4331,0.2389) bodyWrist=(-0.1026,1.6742,0.2145) handWrist=(-0.1026,1.6742,0.2145) middleBase=(-0.1539,1.7217,0.2878) palmForward=(-0.506,0.469,0.723) elbowToWrist=(-0.036,0.994,-0.100) forearmToPalmAngle=65.6deg
+wrist radius raised Left hand skin section -10mm palmward: n=264 min=0.0058m median=0.0295m p95=0.0382m max=0.0383m forearmToPalmAngle=65.6deg
+wrist radius raised Left hand skin section -5mm palmward: n=348 min=0.0230m median=0.0313m p95=0.0383m max=0.0383m forearmToPalmAngle=65.6deg
+wrist radius raised Left hand skin section 0mm palmward: n=336 min=0.0226m median=0.0309m p95=0.0383m max=0.0385m forearmToPalmAngle=65.6deg
+wrist radius raised Left hand skin section +5mm palmward: n=328 min=0.0221m median=0.0303m p95=0.0384m max=0.0388m forearmToPalmAngle=65.6deg
+wrist radius raised Left hand skin section +10mm palmward: n=330 min=0.0216m median=0.0301m p95=0.0391m max=0.0397m forearmToPalmAngle=65.6deg
+wrist radius raised Left hand skin section +15mm palmward: n=336 min=0.0210m median=0.0310m p95=0.0404m max=0.0408m forearmToPalmAngle=65.6deg
+wrist radius raised Left hand skin section +20mm palmward: n=356 min=0.0203m median=0.0324m p95=0.0418m max=0.0421m forearmToPalmAngle=65.6deg
+hand cuff plane raised Left: selectedOffset=-10mm palmward p95=0.0382m crossingSourceVertices=160
+wrist cuff skin weights raised Left: renderer=Object_14 rootBone=_rootJoint cuffVertices=160 bones=69 bindposes=69 top=hand.R_02:0.606/100%(wrist+),pulse.R_01:0.359/100%,pinky_base.R_036:0.034/54%(wrist+),thumb_base.R_03:0.002/5%(wrist+)
+wrist radius comparison raised Left: handCuffP95=0.0382m bodySkin20mmP95=0.0224m radialGainToMatch=0.59x
+wrist radius raised Left body skin 20mm proximal: n=80 min=0.0165m median=0.0205m p95=0.0224m max=0.0229m forearmToPalmAngle=65.6deg
+wrist radius raised Left body skin 40mm proximal: n=80 min=0.0202m median=0.0229m p95=0.0253m max=0.0257m forearmToPalmAngle=65.6deg
+wrist radius raised Left body skin 60mm proximal: n=80 min=0.0240m median=0.0259m p95=0.0270m max=0.0274m forearmToPalmAngle=65.6deg
+wrist axes raised Right: bodyElbow=(0.0939,1.4331,0.2389) bodyWrist=(0.1026,1.6742,0.2145) handWrist=(0.1026,1.6742,0.2145) middleBase=(0.0514,1.7217,0.2878) palmForward=(-0.506,0.469,0.723) elbowToWrist=(0.036,0.994,-0.100) forearmToPalmAngle=67.9deg
+wrist radius raised Right hand skin section -10mm palmward: n=264 min=0.0058m median=0.0295m p95=0.0382m max=0.0383m forearmToPalmAngle=67.9deg
+wrist radius raised Right hand skin section -5mm palmward: n=348 min=0.0230m median=0.0313m p95=0.0383m max=0.0383m forearmToPalmAngle=67.9deg
+wrist radius raised Right hand skin section 0mm palmward: n=336 min=0.0226m median=0.0309m p95=0.0383m max=0.0385m forearmToPalmAngle=67.9deg
+wrist radius raised Right hand skin section +5mm palmward: n=328 min=0.0221m median=0.0303m p95=0.0384m max=0.0388m forearmToPalmAngle=67.9deg
+wrist radius raised Right hand skin section +10mm palmward: n=330 min=0.0216m median=0.0301m p95=0.0391m max=0.0397m forearmToPalmAngle=67.9deg
+wrist radius raised Right hand skin section +15mm palmward: n=336 min=0.0210m median=0.0310m p95=0.0404m max=0.0408m forearmToPalmAngle=67.9deg
+wrist radius raised Right hand skin section +20mm palmward: n=356 min=0.0203m median=0.0324m p95=0.0418m max=0.0421m forearmToPalmAngle=67.9deg
+hand cuff plane raised Right: selectedOffset=-10mm palmward p95=0.0382m crossingSourceVertices=160
+wrist cuff skin weights raised Right: renderer=Object_14 rootBone=_rootJoint cuffVertices=160 bones=69 bindposes=69 top=hand.R_02:0.606/100%(wrist+),pulse.R_01:0.359/100%,pinky_base.R_036:0.034/54%(wrist+),thumb_base.R_03:0.002/5%(wrist+)
+wrist radius comparison raised Right: handCuffP95=0.0382m bodySkin20mmP95=0.0216m radialGainToMatch=0.56x
+wrist radius raised Right body skin 20mm proximal: n=80 min=0.0161m median=0.0194m p95=0.0216m max=0.0219m forearmToPalmAngle=67.9deg
+wrist radius raised Right body skin 40mm proximal: n=80 min=0.0205m median=0.0231m p95=0.0248m max=0.0253m forearmToPalmAngle=67.9deg
+wrist radius raised Right body skin 60mm proximal: n=80 min=0.0242m median=0.0259m p95=0.0271m max=0.0275m forearmToPalmAngle=67.9deg
+torso-region movement raised Body: allVertices=2426 p95=0.3525m max=0.5778m; no-arm-weight vertices=1521 p95=0.0000m max=0.0000m
+torso-region movement raised Clothing: allVertices=110 p95=0.0000m max=0.0000m; no-arm-weight vertices=110 p95=0.0000m max=0.0000m
+torso-region movement raised Clothing: allVertices=1558 p95=0.3394m max=0.5958m; no-arm-weight vertices=807 p95=0.0000m max=0.0000m
+]]></output>
+              </test-case>
+              <test-case id="2149" name="TrackedHeadAlignmentReportsAndRemovesRealPrefabEyeOffset" fullname="StreetCrossing.Tests.EditMode.PicoBodySurfaceAuditTests.TrackedHeadAlignmentReportsAndRemovesRealPrefabEyeOffset" methodname="TrackedHeadAlignmentReportsAndRemovesRealPrefabEyeOffset" classname="StreetCrossing.Tests.EditMode.PicoBodySurfaceAuditTests" runstate="Runnable" seed="1394881118" result="Passed" start-time="2026-11-26 04:59:48Z" end-time="2026-11-26 04:59:48Z" duration="0.005903" asserts="0">
+                <properties />
+                <output><![CDATA[[TrackedAvatarBodyAligner] eye offset before=(0.240,-0.461,-0.437)m; root correction=(0.123,-0.461,-0.360)m; yaw correction=67.0deg; eye residual after=(0.0000,0.0000,0.0000)m; yaw residual=0.00deg.
+head-eye alignment: authoredEyeHeight=1.5912m preOffset=(0.2400,-0.4612,-0.4369)m rootCorrection=(0.1232,-0.4612,-0.3596)m postResidual=(0.00000,0.00000,0.00000)m yawCorrection=67.00deg yawResidual=0.000deg
+head move residual=(0.00000,0.00000,0.00000)m yawResidual=0.000deg
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

@@ -19,8 +19,11 @@ namespace Neuralife.VirtualHand
         public HandRigDriver rightHand;
 
         [Header("Thresholds — curl")]
-        [Range(0.4f, 1f)] public float fistEnterCurl = 0.75f;
-        [Range(0.2f, 0.9f)] public float fistExitCurl = 0.55f;
+        [Tooltip("Enter a fist only when all four finger curls are at or above this. " +
+                 "PICO optical fists measure 0.71–0.79 on ring/little, so 0.75 rejected genuine fists.")]
+        [Range(0.4f, 1f)] public float fistEnterCurl = 0.65f;
+        [Tooltip("Below this a held fist releases; the gap to the enter value is the hysteresis band.")]
+        [Range(0.2f, 0.9f)] public float fistExitCurl = 0.5f;
 
         [Header("Thresholds — finger extended")]
         [Range(0f, 0.5f)] public float extendedEnterCurl = 0.25f;
@@ -141,7 +144,13 @@ namespace Neuralife.VirtualHand
             return result;
         }
 
-        /// <summary>Classifies one pose using hysteresis thresholds.</summary>
+        /// <summary>
+        /// Classifies one pose using hysteresis thresholds. Every threshold is
+        /// selected by this side's own current <paramref name="state"/>: holding a
+        /// gesture uses the lower exit value, entering it requires the higher enter
+        /// value, so a pose resting inside the band keeps its gesture instead of
+        /// oscillating. The state is per side — the two hands never share it.
+        /// </summary>
         HandGestureType Observe(float[] c, float? gap, HandGestureType state)
         {
             float index = Curl(c, 1);
@@ -150,20 +159,25 @@ namespace Neuralife.VirtualHand
             float little = Curl(c, 4);
             float othersMax = Mathf.Max(middle, Mathf.Max(ring, little));
 
-            if (index >= fistEnterCurl && middle >= fistEnterCurl &&
-                ring >= fistEnterCurl && little >= fistEnterCurl)
+            // Effective fist/extend thresholds with per-side hysteresis.
+            float fistThreshold = state == HandGestureType.Fist ? fistExitCurl : fistEnterCurl;
+            float extendThreshold = state == HandGestureType.Point ? extendedExitCurl : extendedEnterCurl;
+            float openThreshold = state == HandGestureType.Open ? extendedExitCurl : extendedEnterCurl;
+
+            if (index >= fistThreshold && middle >= fistThreshold &&
+                ring >= fistThreshold && little >= fistThreshold)
                 return HandGestureType.Fist;
 
             if (gap.HasValue && gap.Value <= (state == HandGestureType.Pinch ? pinchExitDistance : pinchEnterDistance))
                 return HandGestureType.Pinch;
 
-            if (index <= extendedEnterCurl && othersMax >= fistEnterCurl)
+            if (index <= extendThreshold && othersMax >= fistThreshold)
                 return HandGestureType.Point;
 
             if (!gap.HasValue && PinchDistance(c) <= pinchEnterDistance)
                 return HandGestureType.Pinch;
 
-            if (index <= extendedEnterCurl && othersMax <= extendedEnterCurl)
+            if (index <= openThreshold && othersMax <= openThreshold)
                 return HandGestureType.Open;
 
             return HandGestureType.None;

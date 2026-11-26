@@ -62,6 +62,9 @@ namespace Neuralife.XR
         private static void Launch()
         {
             if (!Requested) return;
+            // Set before avatar Awake/mesh calibration, not after the loader's
+            // first frame, so fitting and rendered deformation use the same cap.
+            QualitySettings.skinWeights = SkinWeights.FourBones;
             var owner = new GameObject("Neuralife PICO XR");
             DontDestroyOnLoad(owner); owner.AddComponent<PicoXR>();
         }
@@ -108,6 +111,11 @@ namespace Neuralife.XR
                 if (input.running) { input.TrySetTrackingOriginMode(TrackingOriginModeFlags.Floor); FloorTracking = input.GetTrackingOriginMode() == TrackingOriginModeFlags.Floor; break; }
             Ready = true;
             QualitySettings.vSyncCount = 0;
+            // PICO player captures show per-renderer Bone4 alone still rendering
+            // identically to OneBone while the Android default is Very Low. Keep
+            // the runtime skinning budget at the imported avatar's four weights.
+            QualitySettings.skinWeights = SkinWeights.FourBones;
+            Debug.Log("[PicoXR] Runtime skinning budget: " + QualitySettings.skinWeights);
             Application.targetFrameRate = -1; // XR runtime owns the headset refresh rate.
             Debug.Log("Neuralife PICO XR started; device acceptance NOT_TESTED until headset evidence is recorded.");
         }

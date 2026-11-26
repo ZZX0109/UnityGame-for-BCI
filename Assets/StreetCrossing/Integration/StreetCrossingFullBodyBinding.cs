@@ -22,9 +22,9 @@ namespace StreetCrossing.Integration
     ///    ships without it — FirstPersonFullBodyBuilder.cs:33 "belongs to Game02/Game03");
     ///  - feed root-motion-derived locomotion (m/s in body space + yaw deg/s) into
     ///    <see cref="GameIntegrationAdapter.FeedLocomotion"/> every LateUpdate;
-    ///  - expose keyboard-only toggles: B = first-person visibility, V = appearance mode.
-    ///    Keys are chosen to never collide with the host's LegacyStreetInput binding
-    ///    (E = interact, R = restart, Escape = pause, Shift = fast walk).
+    ///  - keep the first-person body visible by default and expose its ten hand actions
+    ///    on desktop number keys. Appearance is handled by FullBodyAppearanceController
+    ///    (B/V on desktop, Y in VR); VR hand poses remain tracking-driven.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class StreetCrossingFullBodyBinding : MonoBehaviour
@@ -66,6 +66,9 @@ namespace StreetCrossing.Integration
         /// <summary>Adapter added to <see cref="BodyInstance"/> at runtime (never stored on the prefab).</summary>
         public GameIntegrationAdapter Adapter { get; private set; }
 
+        /// <summary>Desktop-only numbered hand actions; absent when PICO tracking is requested.</summary>
+        public VirtualHandShowcase DesktopShowcase { get; private set; }
+
         /// <summary>Transform the body is parented under (PedestrianPlayerController root).</summary>
         public Transform PlayerRoot { get; private set; }
 
@@ -81,7 +84,6 @@ namespace StreetCrossing.Integration
         Camera _configuredView;
         bool _primed;              // baseline pose stored, differential feeds allowed
         bool _firstPerson = true;  // binding owns the toggle state; starts hidden-head (standing)
-        bool _blueAppearance;      // V cycles Realistic <-> Blue
         Vector3 _prevPosition;
         Vector3 _prevForward;
         bool _warnedPrefabMissing;
@@ -177,6 +179,14 @@ namespace StreetCrossing.Integration
                 int wristAligned = ElenaWristAligner.HealBody(BodyInstance.transform);
                 Debug.Log($"[StreetCrossingFullBodyBinding] Elena wrist landmark alignment {wristAligned}/2 hands (target <2 cm residual).");
 
+                // Pin avatar SMRs to explicit Bone4 before any posing: the platform
+                // default quality level can resolve to OneBone on Android, which renders
+                // the avatar segmented/torn. Logs the once-per-session evidence line.
+                BodyInstance.AddComponent<Neuralife.VirtualHand.Body.AvatarSkinQuality>().Apply();
+
+                // Measure with the same four-influence skinning used for rendering.
+                BodyInstance.AddComponent<Neuralife.VirtualHand.Body.AvatarWristCuffFit>().Apply();
+
                 BodyInstance.AddComponent<BodySkinTintApplier>().Apply();
             }
 
@@ -206,12 +216,45 @@ namespace StreetCrossing.Integration
             Adapter.SetFirstPerson(true);
             ConfigureEyeCamera();
             if (!PicoXR.Requested)
+            {
                 Adapter.poseController.ApplyPose(FullBodyPoseController.PoseDesktopHandsVisible);
+                ConfigureDesktopShowcase();
+            }
             _firstPerson = true;
-            _blueAppearance = false;
 
             PrimeBaseline(PlayerRoot.position, PlayerRoot.forward);
             return true;
+        }
+
+        void ConfigureDesktopShowcase()
+        {
+            if (DesktopShowcase) return;
+
+            // The shared showcase owns the calibrated finger poses. Disable its
+            // standalone navigation keys so E/Space and the game's other controls
+            // retain their gameplay meanings. The body's appearance controller owns B.
+            DesktopShowcase = BodyInstance.AddComponent<VirtualHandShowcase>();
+            DesktopShowcase.ResumeHandControl();
+            foreach (var driver in BodyInstance.GetComponentsInChildren<HandRigDriver>(true))
+            {
+                if (driver.IsMirrored && !DesktopShowcase.leftHand)
+                    DesktopShowcase.leftHand = driver;
+                else if (!driver.IsMirrored && !DesktopShowcase.rightHand)
+                    DesktopShowcase.rightHand = driver;
+            }
+            if (DesktopShowcase.leftHand) DesktopShowcase.leftHand.CacheBones();
+            if (DesktopShowcase.rightHand) DesktopShowcase.rightHand.CacheBones();
+            DesktopShowcase.suspendOtherHandDrivers = false;
+            DesktopShowcase.nextActionKey = KeyCode.None;
+            DesktopShowcase.previousActionKey = KeyCode.None;
+            DesktopShowcase.toggleBlueKey = KeyCode.None;
+            DesktopShowcase.playPauseKey = KeyCode.None;
+            DesktopShowcase.helpKey = KeyCode.None;
+            DesktopShowcase.slowerKey = KeyCode.None;
+            DesktopShowcase.fasterKey = KeyCode.None;
+            DesktopShowcase.showOnScreenLegend = false;
+            DesktopShowcase.enabled = true;
+            DesktopShowcase.RefreshPoses();
         }
 
         void ConfigureEyeCamera()
@@ -222,6 +265,15 @@ namespace StreetCrossing.Integration
             {
                 var rig = view.GetComponentInParent<PicoRig>();
                 if (!rig || !rig.TrackingSpace) return;
+
+                Transform eyes = BodyInstance.transform.Find("BodyRoot/EyeCenter");
+                if (eyes)
+                {
+                    var bodyAligner = BodyInstance.GetComponent<TrackedAvatarBodyAligner>();
+                    if (!bodyAligner) bodyAligner = BodyInstance.AddComponent<TrackedAvatarBodyAligner>();
+                    bodyAligner.Bind(view.transform, eyes);
+                }
+
                 trackedHands = BodyInstance.GetComponent<StreetTrackedHands>();
                 if (!trackedHands) trackedHands = BodyInstance.AddComponent<StreetTrackedHands>();
                 trackedHands.Bind(Adapter.poseController, rig.TrackingSpace);
@@ -294,7 +346,7 @@ namespace StreetCrossing.Integration
             PrimeBaseline(position, forward);
         }
 
-        /// <summary>B toggles first-person visibility (host keys E/R/Escape/Shift untouched).</summary>
+        /// <summary>Optional visibility control for diagnostics; normal play keeps the head hidden.</summary>
         public void ToggleFirstPerson()
         {
             _firstPerson = !_firstPerson;
@@ -302,12 +354,11 @@ namespace StreetCrossing.Integration
                 Adapter.SetFirstPerson(_firstPerson);
         }
 
-        /// <summary>V cycles the appearance mode: Realistic -> Blue -> Realistic ...</summary>
+        /// <summary>Cycles the shared appearance controller; input is owned by that controller.</summary>
         public void CycleAppearance()
         {
-            _blueAppearance = !_blueAppearance;
-            if (Adapter != null)
-                Adapter.SetAppearanceMode(_blueAppearance ? FullBodyAppearanceMode.Blue : FullBodyAppearanceMode.Realistic);
+            if (Adapter != null && Adapter.appearance != null)
+                Adapter.appearance.ToggleMode();
         }
 
         void PollKeyboard()
@@ -317,10 +368,8 @@ namespace StreetCrossing.Integration
             if (keyboard == null)
                 return;
 
-            if (keyboard.bKey.wasPressedThisFrame)
+            if (keyboard.f6Key.wasPressedThisFrame)
                 ToggleFirstPerson();
-            if (keyboard.vKey.wasPressedThisFrame)
-                CycleAppearance();
 #endif
         }
 

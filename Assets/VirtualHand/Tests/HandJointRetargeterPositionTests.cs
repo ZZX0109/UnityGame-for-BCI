@@ -247,18 +247,18 @@ namespace Neuralife.VirtualHand.Tests
 
             HandJointRetargeter.FillControls(_destination, _joints, _validity, _fallback);
 
-            Assert.That(_destination[3], Is.EqualTo(0.5f).Within(0.02f),
-                "a gap of half a palm length is half opposition");
+            Assert.That(_destination[3], Is.EqualTo(0.75f).Within(0.02f),
+                "half proximity lies halfway between authored neutral 0.5 and pinch 1");
         }
 
         [Test]
-        public void Opposition_BeyondOnePalmLengthReportsZero()
+        public void Opposition_BeyondOnePalmLengthReportsAuthoredNeutral()
         {
             BuildOppositionPalm(Vector3.zero, Along(0f, 0.5f));
 
             HandJointRetargeter.FillControls(_destination, _joints, _validity, _fallback);
 
-            Assert.That(_destination[3], Is.EqualTo(0f).Within(0.01f), "a wide gap cannot oppose");
+            Assert.That(_destination[3], Is.EqualTo(0.5f).Within(0.01f), "a wide gap preserves the authored neutral thumb");
         }
 
         [Test]

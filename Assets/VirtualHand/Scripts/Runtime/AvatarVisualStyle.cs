@@ -68,6 +68,17 @@ namespace Neuralife.VirtualHand
         private MaterialSnapshot[] originalSnapshots;
         private Material generatedBlueMaterial;
         private bool blueModeSelected;
+        private string lastDiagnosticKey;
+
+        /// <summary>
+        /// Actual applied state: true only when the blue material exists AND at least
+        /// one target renderer received it. A requested-but-failed application stays
+        /// false so callers can report honestly.
+        /// </summary>
+        public bool IsBlueApplied { get; private set; }
+
+        /// <summary>Number of renderers the last successful application actually wrote.</summary>
+        public int AppliedRendererCount { get; private set; }
 
         private void OnEnable()
         {
@@ -82,40 +93,61 @@ namespace Neuralife.VirtualHand
         private void OnDisable()
         {
             RestoreOriginalMaterialArrays(originalSnapshots);
+            ResetAppliedState();
         }
 
         private void OnDestroy()
         {
             RestoreOriginalMaterialArrays(originalSnapshots);
+            ResetAppliedState();
             DestroyGeneratedBlueMaterial();
         }
 
         /// <summary>Switches the assigned renderers into or out of blue mode.</summary>
         public void SetBlueMode(bool enabled)
         {
+            TrySetBlueMode(enabled);
+        }
+
+        /// <summary>
+        /// As <see cref="SetBlueMode"/>, but reports whether the requested state was
+        /// actually reached. Restoring (<c>false</c>) always succeeds; entering
+        /// returns false when the shader is unavailable or no target has material
+        /// slots, leaving every renderer untouched.
+        /// </summary>
+        public bool TrySetBlueMode(bool enabled)
+        {
             blueModeSelected = enabled;
             if (!enabled)
             {
                 RestoreOriginalMaterialArrays(originalSnapshots);
-                return;
+                ResetAppliedState();
+                return true;
             }
 
             EnsureOriginalSnapshots();
             Material sharedMaterial = GetOrCreateBlueMaterial();
             if (!sharedMaterial)
-                return;
+            {
+                ReportAppliedState(false, 0, "shader-unavailable");
+                return false;
+            }
 
             ConfigureBlueMaterial(sharedMaterial);
+            int affected = 0;
             for (int i = 0; i < originalSnapshots.Length; i++)
             {
                 MaterialSnapshot snapshot = originalSnapshots[i];
                 if (snapshot == null || !snapshot.renderer)
                     continue;
 
-                if (snapshot.blueMaterials == null)
+                if (snapshot.blueMaterials == null || snapshot.blueMaterials.Length != snapshot.originalMaterials.Length)
                 {
                     snapshot.blueMaterials = new Material[snapshot.originalMaterials.Length];
                 }
+
+                if (snapshot.blueMaterials.Length == 0)
+                    continue;   // nothing renderable in this slot list
 
                 for (int slot = 0; slot < snapshot.blueMaterials.Length; slot++)
                     snapshot.blueMaterials[slot] = sharedMaterial;
@@ -124,7 +156,52 @@ namespace Neuralife.VirtualHand
                 // original material was null. One generated material is shared across all
                 // slots and target renderers owned by this component.
                 snapshot.renderer.sharedMaterials = snapshot.blueMaterials;
+                affected++;
             }
+
+            if (affected == 0)
+            {
+                // Nothing was written; make sure a previous application cannot linger.
+                RestoreOriginalMaterialArrays(originalSnapshots);
+                ReportAppliedState(false, 0, "no-renderable-slots");
+                return false;
+            }
+
+            ReportAppliedState(true, affected, null);
+            return true;
+        }
+
+        /// <summary>
+        /// One concise line per distinct application state (applied/not, renderer
+        /// count). Repeated identical attempts stay silent, so per-frame or
+        /// repeated-toggle callers cannot spam the log.
+        /// </summary>
+        private void ReportAppliedState(bool applied, int rendererCount, string failureReason)
+        {
+            IsBlueApplied = applied;
+            AppliedRendererCount = applied ? rendererCount : 0;
+
+            string key = (applied ? "ok:" : "fail:") + failureReason + ":" + rendererCount;
+            if (string.Equals(key, lastDiagnosticKey, System.StringComparison.Ordinal))
+                return;
+            lastDiagnosticKey = key;
+
+            if (applied)
+                Debug.Log("[AvatarVisualStyle] Blue style applied to " + rendererCount + " renderer(s).", this);
+            else if (failureReason == "shader-unavailable")
+                Debug.LogError("[AvatarVisualStyle] Blue style NOT applied: shader '" + ShaderName +
+                               "' is unavailable in this build (renderer(s) kept their materials; " +
+                               "assign the shader in the Inspector).", this);
+            else
+                Debug.LogWarning("[AvatarVisualStyle] Blue style NOT applied: no renderable material slots among " +
+                                 "the target renderer(s).", this);
+        }
+
+        private void ResetAppliedState()
+        {
+            IsBlueApplied = false;
+            AppliedRendererCount = 0;
+            lastDiagnosticKey = null;   // the next attempt may report again
         }
 
         /// <summary>Reapplies exposed color and alpha settings while blue mode is active.</summary>

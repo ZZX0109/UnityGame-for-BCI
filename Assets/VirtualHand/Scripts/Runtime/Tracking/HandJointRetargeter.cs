@@ -174,6 +174,24 @@ namespace Neuralife.VirtualHand
         public static void FillControls(float[] destination, Pose[] joints, bool[] validity,
                                         float[] fallbackPose, float maxAngleDeg = 90f)
         {
+            FillControls(destination, joints, validity, fallbackPose, null, null, maxAngleDeg);
+        }
+
+        /// <summary>
+        /// As above, with per-channel calibration measured on the actual native
+        /// hand: <paramref name="authoredOpenBendDeg"/> / <paramref name="authoredClosedBendDeg"/>
+        /// (indexed finger*3+channel, degrees) are the geometric bend of each
+        /// triplet when the model is posed at the authored open / closed clip.
+        /// Each real bend is normalized within that authored range, so a fully
+        /// bent real finger reaches the model's fully closed pose regardless of
+        /// what joint angle the authored clip ends at. Null or degenerate arrays
+        /// fall back to the raw bend/maxAngleDeg normalization.
+        /// </summary>
+        public static void FillControls(float[] destination, Pose[] joints, bool[] validity,
+                                        float[] fallbackPose,
+                                        float[] authoredOpenBendDeg, float[] authoredClosedBendDeg,
+                                        float maxAngleDeg = 90f)
+        {
             if (destination == null || destination.Length != 20)
                 return;
 
@@ -188,10 +206,11 @@ namespace Neuralife.VirtualHand
                 int o = finger * 4;
                 for (int channel = 0; channel < 3; channel++)
                 {
-                    float curl = ChannelCurl(joints, validity, finger, channel, maxAngleDeg);
-                    if (curl < 0f)
+                    float bend = ChannelBendDeg(joints, validity, finger, channel);
+                    if (bend < 0f)
                         continue;                   // channel keeps its fallback value
-                    destination[o + channel] = curl;
+                    destination[o + channel] = NormalizeChannel(bend, finger, channel,
+                        authoredOpenBendDeg, authoredClosedBendDeg, maxAngleDeg);
                 }
             }
 
@@ -240,15 +259,78 @@ namespace Neuralife.VirtualHand
             t[i + 2] = (int)b;
         }
 
+        /// <summary>
+        /// The joint triplet (a→m→b) whose interior turn angle measures the given
+        /// finger's flexion channel. Exposed so the model-side calibration can
+        /// measure the same geometric quantity on the Elena bones that the optical
+        /// path measures on tracked joints.
+        /// </summary>
+        public static bool TryGetFlexionTriplet(int finger, int channel,
+            out TrackedJoint a, out TrackedJoint m, out TrackedJoint b)
+        {
+            a = m = b = TrackedJoint.Invalid;
+            if (finger < 0 || finger > 4 || channel < 0 || channel > 2)
+                return false;
+            int t = (finger * 3 + channel) * 3;
+            a = (TrackedJoint)FlexionTriplets[t];
+            m = (TrackedJoint)FlexionTriplets[t + 1];
+            b = (TrackedJoint)FlexionTriplets[t + 2];
+            return true;
+        }
+
+        /// <summary>
+        /// Geometric flexion in degrees at the middle point of a→m→b (0 = straight,
+        /// 180 = fully folded), NaN-guarded. The single measure shared by the
+        /// optical path, the authored-pose calibration and the tests.
+        /// </summary>
+        public static float BendDeg(Vector3 a, Vector3 m, Vector3 b)
+        {
+            Vector3 incoming = m - a;
+            Vector3 outgoing = b - m;
+            if (incoming.sqrMagnitude < 1e-10f || outgoing.sqrMagnitude < 1e-10f)
+                return float.NaN;
+            float bend = Vector3.Angle(incoming, outgoing);
+            return bend >= 0f && bend <= 180f ? bend : float.NaN;
+        }
+
+        /// <summary>Raw geometric bend of one channel in degrees, or -1 when unmeasurable.</summary>
+        static float ChannelBendDeg(Pose[] joints, bool[] validity, int finger, int channel)
+        {
+            int t = (finger * 3 + channel) * 3;
+            return InteriorBendDeg(joints, validity,
+                                   FlexionTriplets[t], FlexionTriplets[t + 1], FlexionTriplets[t + 2]);
+        }
+
         /// <summary>Normalized 0..1 flexion of one channel, or -1 when unmeasurable.</summary>
         static float ChannelCurl(Pose[] joints, bool[] validity, int finger, int channel, float maxAngleDeg)
         {
-            int t = (finger * 3 + channel) * 3;
-            float bend = InteriorBendDeg(joints, validity,
-                                         FlexionTriplets[t], FlexionTriplets[t + 1], FlexionTriplets[t + 2]);
+            float bend = ChannelBendDeg(joints, validity, finger, channel);
             if (bend < 0f)
                 return -1f;
-            return Mathf.Clamp01(bend / Mathf.Max(1f, maxAngleDeg));
+            return NormalizeChannel(bend, finger, channel, null, null, maxAngleDeg);
+        }
+
+        /// <summary>
+        /// Normalizes one measured bend against the authored native-clip range for
+        /// the same channel: authored open → 0, authored closed → 1. A degenerate
+        /// or inverted range (smaller than 0.5°) falls back to the raw
+        /// bend/maxAngleDeg normalization instead.
+        /// </summary>
+        static float NormalizeChannel(float bendDeg, int finger, int channel,
+                                      float[] authoredOpenBendDeg, float[] authoredClosedBendDeg,
+                                      float maxAngleDeg)
+        {
+            if (authoredOpenBendDeg != null && authoredClosedBendDeg != null &&
+                authoredOpenBendDeg.Length == 15 && authoredClosedBendDeg.Length == 15)
+            {
+                int i = finger * 3 + channel;
+                float open = authoredOpenBendDeg[i];
+                float range = authoredClosedBendDeg[i] - open;
+                if (range >= 0.5f)
+                    return Mathf.Clamp01((bendDeg - open) / range);
+                // tiny/degenerate authored delta: keep the raw normalization
+            }
+            return Mathf.Clamp01(bendDeg / Mathf.Max(1f, maxAngleDeg));
         }
 
         /// <summary>
@@ -278,9 +360,11 @@ namespace Neuralife.VirtualHand
 
         /// <summary>
         /// Thumb opposition estimated from the real thumb-tip to index-tip distance,
-        /// normalized by palm scale: touching tips report 1, a gap of one palm
-        /// length (or more) reports 0. Falls back when the required joints are
-        /// missing or the palm scale cannot be measured.
+        /// normalized by palm scale and mapped onto the driver's authored opposition
+        /// span: the neutral open hand (tip gap ≈ one palm length or more) sits at
+        /// the driver's 0.5 neutral, touching tips reach 1 (full pinch opposition).
+        /// Falls back when the required joints are missing or the palm scale cannot
+        /// be measured.
         /// </summary>
         static float ThumbOpposition(Pose[] joints, bool[] validity, float fallback)
         {
@@ -295,7 +379,8 @@ namespace Neuralife.VirtualHand
             float normalized = gap.magnitude / palmScale;
             if (float.IsNaN(normalized) || float.IsInfinity(normalized))
                 return fallback;                          // non-finite tracked data
-            return Mathf.Clamp01(1f - normalized);
+            // Map the measured proximity into the authored span [0.5 neutral .. 1 pinch].
+            return 0.5f + 0.5f * Mathf.Clamp01(1f - normalized);
         }
 
         /// <summary>

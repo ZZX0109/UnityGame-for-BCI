@@ -9,7 +9,9 @@
     "UnityEditor.TestRunner",
     "Unity.TextMeshPro",
     "Unity.ugui",
-    "Neuralife.PicoXR"
+    "Neuralife.PicoXR",
+    "Unity.XR.Hands",
+    "Unity.Collections"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

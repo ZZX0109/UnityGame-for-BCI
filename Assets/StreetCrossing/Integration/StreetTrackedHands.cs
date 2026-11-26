@@ -41,6 +41,10 @@ namespace StreetCrossing.Integration
         [Range(0.016f, 0.25f)]
         public float controlSmoothingSeconds = 0.06f;
 
+        [Header("Diagnostics")]
+        [Tooltip("Log raw XR joints versus the rendered skeleton at ~1 Hz. Off by default; the Hand Sync Lab enables it.")]
+        public bool diagnosticsEnabled;
+
         [Header("Hand orientation calibration")]
         [Tooltip("Optional per-user rotation calibration applied after the tracked wrist/palm orientation.")]
         public Vector3 leftRotationOffsetEuler;
@@ -102,6 +106,18 @@ namespace StreetCrossing.Integration
             public InputSource Source = InputSource.None;
             public bool WarnedMissingDriver;
 
+            // Last measured side state, for the gated XR-vs-skeleton telemetry.
+            public Vector3 LastWristTargetWorld;
+            public bool HasWristTarget;
+            public Quaternion LastTrackedPalm = Quaternion.identity;
+            public bool HasPalmSample;
+
+            // Authored flexion range per channel (index = finger*3+channel, degrees),
+            // measured once on this side's actual Elena hand when the driver binds.
+            // Authored open clip bend -> control 0, authored closed clip bend -> control 1.
+            public float[] AuthoredOpenBend;
+            public float[] AuthoredClosedBend;
+
             public SideState(SeatedHandSide side)
             {
                 Side = side;
@@ -111,6 +127,7 @@ namespace StreetCrossing.Integration
         readonly SideState _left = new SideState(SeatedHandSide.Left);
         readonly SideState _right = new SideState(SeatedHandSide.Right);
         XRHandSubsystem _subsystem;
+        TrackedAvatarBodyAligner _bodyAligner;
         HandGestureRecognizer _recognizer;
         float _nextReferenceRetry;
 
@@ -130,22 +147,30 @@ namespace StreetCrossing.Integration
             DisconnectSubsystem();
             InvalidateGesture(_left);
             InvalidateGesture(_right);
+            // Component lifecycle boundary: a re-enable or rebind is a genuinely new
+            // tracking session; both sides' elbow hints must not survive it.
+            if (poseController)
+                poseController.ResetTrackedElbowContinuity();
         }
 
         /// <summary>
         /// Bind the body solver and tracking origin after the host creates the
         /// full-body instance. The tracking origin must be PicoRig.TrackingSpace.
+        /// Rebinding is a session boundary: both sides' elbow hints are dropped.
         /// </summary>
         public void Bind(FullBodyPoseController controller, Transform origin)
         {
             poseController = controller;
             trackingSpace = origin;
+            if (poseController)
+                poseController.ResetTrackedElbowContinuity();
             ResolveReferences();
             ConnectSubsystem();
         }
 
         void Update()
         {
+            if (_bodyAligner) _bodyAligner.AlignNow();
             if ((!poseController || !trackingSpace || !_left.Driver || !_right.Driver) &&
                 Time.unscaledTime >= _nextReferenceRetry)
             {
@@ -153,6 +178,8 @@ namespace StreetCrossing.Integration
                 _nextReferenceRetry = Time.unscaledTime + 0.5f;
             }
             ConnectSubsystem();
+
+            EmitDiagnosticsIfDue();
 
             if (_subsystem == null || !_subsystem.running)
             {
@@ -172,6 +199,7 @@ namespace StreetCrossing.Integration
 
         void ResolveReferences()
         {
+            if (!_bodyAligner) _bodyAligner = GetComponent<TrackedAvatarBodyAligner>();
             if (!_recognizer) _recognizer = GetComponentInChildren<HandGestureRecognizer>(true);
             if (!poseController)
                 poseController = GetComponentInChildren<FullBodyPoseController>(true);
@@ -228,9 +256,81 @@ namespace StreetCrossing.Integration
             if (wristChanged && wristBone)
                 state.WristRestLocalRotation = wristBone.localRotation;
             if (driver && wristBone)
+            {
                 state.HasPalmFrame = TryCapturePalmFrameInWrist(driver, wristBone, out state.PalmFrameInWrist);
+                // One-time per binding: measure what bend angle the authored open and
+                // closed clips actually produce on THIS hand's bones, so optical
+                // flexion normalizes into the driver's real authored span.
+                if (driverChanged || state.AuthoredOpenBend == null)
+                    MeasureAuthoredFlexionRange(state, driver);
+            }
             if (driver && wristBone && !state.HasPalmFrame)
                 Debug.LogWarning($"[StreetTrackedHands] {state.Side} palm frame could not be calibrated from the Elena wrist/middle/index landmarks.");
+        }
+
+        /// <summary>
+        /// Measures the geometric bend of every flexion triplet on the actual Elena
+        /// bones while the driver holds its authored open pose and again at its
+        /// authored closed pose, then restores the previous live controls and every
+        /// bone transform exactly as they were. Runs once per binding, never per
+        /// frame; the arrays are only replaced on success.
+        /// </summary>
+        static void MeasureAuthoredFlexionRange(SideState state, HandRigDriver driver)
+        {
+            var openBend = new float[15];
+            var closedBend = new float[15];
+            if (!TryMeasureClipBends(driver, state, PoseLibrary.OpenPose(driver), openBend) ||
+                !TryMeasureClipBends(driver, state, PoseLibrary.FistPose(driver), closedBend))
+                return;                                    // keep previous/null calibration
+
+            state.AuthoredOpenBend = openBend;
+            state.AuthoredClosedBend = closedBend;
+            Debug.Log($"[StreetTrackedHands] {state.Side} authored flexion range calibrated " +
+                      $"(index MCP open={openBend[3]:0.#}deg closed={closedBend[3]:0.#}deg).");
+        }
+
+        /// <summary>
+        /// Applies <paramref name="clipControls"/> through the driver's real control
+        /// path, records each flexion triplet's bend from the resulting bone
+        /// geometry, then restores the prior controls and bone transforms.
+        /// </summary>
+        static bool TryMeasureClipBends(HandRigDriver driver, SideState state, float[] clipControls, float[] bends)
+        {
+            if (clipControls == null || clipControls.Length != 20)
+                return false;
+
+            Transform[] bones = driver.GetComponentsInChildren<Transform>(true);
+            var rotations = new Quaternion[bones.Length];
+            for (int i = 0; i < bones.Length; i++) rotations[i] = bones[i].localRotation;
+            float[] savedControls = (float[])driver.LastControls.Clone();
+            try
+            {
+                driver.SetControls(clipControls);
+                for (int i = 0; i < 15; i++)
+                {
+                    if (!HandJointRetargeter.TryGetFlexionTriplet(i / 3, i % 3,
+                            out TrackedJoint a, out TrackedJoint m, out TrackedJoint b))
+                        return false;
+                    bends[i] = TripletBendOnBones(driver, a, m, b);
+                    if (float.IsNaN(bends[i])) return false;
+                }
+                return true;
+            }
+            finally
+            {
+                driver.SetControls(savedControls);
+                for (int i = 0; i < bones.Length; i++) bones[i].localRotation = rotations[i];
+            }
+        }
+
+        static float TripletBendOnBones(HandRigDriver driver, TrackedJoint a, TrackedJoint m, TrackedJoint b)
+        {
+            Transform aBone = FindLandmark(driver.transform, HandJointRetargeter.ElenaBoneName(a));
+            Transform mBone = FindLandmark(driver.transform, HandJointRetargeter.ElenaBoneName(m));
+            Transform bBone = FindLandmark(driver.transform, HandJointRetargeter.ElenaBoneName(b));
+            if (!aBone || !mBone || !bBone)
+                return float.NaN;
+            return HandJointRetargeter.BendDeg(aBone.position, mBone.position, bBone.position);
         }
 
         void ConnectSubsystem()
@@ -248,7 +348,10 @@ namespace StreetCrossing.Integration
         void DisconnectSubsystem()
         {
             if (_subsystem != null)
+            {
                 _subsystem.updatedHands -= OnHandsUpdated;
+                if (poseController) poseController.ResetTrackedElbowContinuity();
+            }
             _subsystem = null;
         }
 
@@ -258,6 +361,8 @@ namespace StreetCrossing.Integration
         {
             if (subsystem != _subsystem || updateType != XRHandSubsystem.UpdateType.Dynamic)
                 return;
+
+            if (_bodyAligner) _bodyAligner.AlignNow();
 
             float now = Time.unscaledTime;
             _left.LastDynamicUpdate = now;
@@ -341,15 +446,22 @@ namespace StreetCrossing.Integration
                     out Quaternion handRotation))
                 return false;
 
-            if (!poseController.ApplyTrackedWrist(state.Side, wristPose.position))
+            ResetIfSourceChanged(state, InputSource.OpticalHandTracking);
+            if (!poseController.ApplyTrackedWrist(state.Side, wristPose.position, Time.unscaledDeltaTime))
                 return false;
+
+            state.HasWristTarget = true;
+            state.LastWristTargetWorld = wristPose.position;
+            state.LastTrackedPalm = handRotation;
+            state.HasPalmSample = true;
 
             if (state.Driver)
             {
                 ApplyTrackedPalmOrientation(state.Side, handRotation);
                 float[] fallback = state.Driver.LastControls;
                 HandJointRetargeter.FillControls(
-                    state.Controls, state.JointPoses, state.JointValidity, fallback);
+                    state.Controls, state.JointPoses, state.JointValidity, fallback,
+                    state.AuthoredOpenBend, state.AuthoredClosedBend);
                 UpdateControls(state, state.Controls);
                 // Partial optical frames can still animate the wrist. Only classify
                 // a hand shape when every finger has fresh joint positions.
@@ -376,17 +488,57 @@ namespace StreetCrossing.Integration
             if (_recognizer) _recognizer.SetOpticalTipGap(state.Side, float.NaN);
         }
 
+        /// <summary>
+        /// Maps a Unity XR controller grip rotation into the per-side tracked
+        /// palm-frame convention that <see cref="TryBuildPalmFrame"/> produces from
+        /// optical joints, so the controller fallback and the optical path feed
+        /// <see cref="ApplyTrackedPalmOrientation"/> with the same contract.
+        ///
+        /// Documented inputs (Unity XR CommonUsages.deviceRotation / OpenXR grip):
+        /// the SAME axis layout is reported for both hands — +Z points the way the
+        /// controller points (≈ finger direction), +Y runs up the handle top where
+        /// the thumbs rest, +X completes the right-handed frame. The anatomical
+        /// palm normal of a naturally gripped controller points away from the
+        /// handle, i.e. along -Y_grip, for both hands.
+        ///
+        /// The tracked convention, however, is anatomical and mirrored:
+        /// cross(fingers, index) points out of the PALM for the right hand (index on
+        /// the midline side) and out of the BACK for the left hand (index on the
+        /// opposite side). The optical path matches it automatically because the
+        /// per-side capture bakes whatever the same formula yields for that side's
+        /// joints; a raw grip rotation has no such per-side flip, so:
+        ///   right:  palm frame = grip * 180° roll about +Z (up := -Y_grip, out of palm)
+        ///   left:   palm frame = grip            (up := +Y_grip, out of the back,
+        ///                                   matching the mirrored tracked normal)
+        /// With this mapping a common physical controller orientation produces
+        /// matching physical palm directions on both hands.
+        /// </summary>
+        public static Quaternion ControllerGripToPalmFrame(Quaternion gripRotation, SeatedHandSide side)
+        {
+            return side == SeatedHandSide.Left
+                ? gripRotation
+                : gripRotation * Quaternion.Euler(0f, 0f, 180f);
+        }
+
         void ApplyFallback(SideState state)
         {
             InvalidateGesture(state);
             if (useTrackedControllerFallback && TryReadTrackedController(state.Side,
                     out Pose controllerPose, out float grip))
             {
-                if (poseController && poseController.ApplyTrackedWrist(state.Side, controllerPose.position))
+                // Controller input implies the controller source: clear this side's
+                // elbow history BEFORE its first solve of the new source (arm/commit).
+                ResetIfSourceChanged(state, InputSource.Controller);
+                if (poseController && poseController.ApplyTrackedWrist(state.Side, controllerPose.position, Time.unscaledDeltaTime))
                 {
+                    state.HasWristTarget = true;
+                    state.LastWristTargetWorld = controllerPose.position;
+                    state.LastTrackedPalm = ControllerGripToPalmFrame(controllerPose.rotation, state.Side);
+                    state.HasPalmSample = true;
+
                     if (state.Driver)
                     {
-                        ApplyTrackedPalmOrientation(state.Side, controllerPose.rotation);
+                        ApplyTrackedPalmOrientation(state.Side, state.LastTrackedPalm);
                         BlendGripControls(state, grip);
                         UpdateControls(state, state.Controls);
                     }
@@ -400,8 +552,14 @@ namespace StreetCrossing.Integration
                 }
             }
 
+            Vector3 restTarget = NaturalWristWorldPosition(state.Side);
+            ResetIfSourceChanged(state, InputSource.NaturalRest);
             if (poseController)
-                poseController.ApplyTrackedWrist(state.Side, NaturalWristWorldPosition(state.Side));
+                poseController.ApplyTrackedWrist(state.Side, restTarget, Time.unscaledDeltaTime);
+
+            state.HasWristTarget = true;
+            state.LastWristTargetWorld = restTarget;
+            state.HasPalmSample = false;   // no measured orientation on the rest branch
 
             if (state.WristBone)
                 state.WristBone.localRotation = state.WristRestLocalRotation;
@@ -564,6 +722,99 @@ namespace StreetCrossing.Integration
             value.z * value.z + value.w * value.w > 1e-10f;
 
         static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+
+        // -- XR-vs-skeleton diagnostics -------------------------------------------
+
+        /// <summary>
+        /// One telemetry sample for a side: what the XR raw joints measured versus
+        /// what the skeleton actually renders. Filled by
+        /// <see cref="TryGetDiagnosticsSample"/>; formatted by <see cref="HandDiagnosticLog"/>.
+        /// </summary>
+        public struct HandDiagnosticsSample
+        {
+            public InputSource Source;
+            public int ValidJointCount;
+            public float ThumbCurl, IndexCurl, MiddleCurl, RingCurl, LittleCurl;
+            public bool HasWristTarget;
+            public Vector3 WristTarget;
+            public bool HasWristBone;
+            public Vector3 WristBonePosition;
+            public bool HasPalmSample;
+            public Quaternion TrackedPalm;
+            public float PalmAngleErrorDeg;
+            public float[] RenderedControls;   // live driver array; read-only use
+        }
+
+        /// <summary>
+        /// Fills <paramref name="sample"/> from the latest measured side state
+        /// without allocating (curls re-run the retargeter math at log rate only).
+        /// Returns false when nothing was ever measured on this side.
+        /// </summary>
+        public bool TryGetDiagnosticsSample(SeatedHandSide side, ref HandDiagnosticsSample sample)
+        {
+            SideState state = side == SeatedHandSide.Left ? _left : _right;
+            if (state.Source == InputSource.None && !state.HasWristTarget)
+                return false;
+
+            sample.Source = state.Source;
+
+            sample.ValidJointCount = 0;
+            for (int i = 0; i < state.JointValidity.Length; i++)
+                if (state.JointValidity[i]) sample.ValidJointCount++;
+
+            sample.ThumbCurl = HandJointRetargeter.FingerCurl(state.JointPoses, state.JointValidity, 0, 90f, float.NaN);
+            sample.IndexCurl = HandJointRetargeter.FingerCurl(state.JointPoses, state.JointValidity, 1, 90f, float.NaN);
+            sample.MiddleCurl = HandJointRetargeter.FingerCurl(state.JointPoses, state.JointValidity, 2, 90f, float.NaN);
+            sample.RingCurl = HandJointRetargeter.FingerCurl(state.JointPoses, state.JointValidity, 3, 90f, float.NaN);
+            sample.LittleCurl = HandJointRetargeter.FingerCurl(state.JointPoses, state.JointValidity, 4, 90f, float.NaN);
+
+            sample.HasWristTarget = state.HasWristTarget;
+            sample.WristTarget = state.LastWristTargetWorld;
+
+            sample.HasWristBone = state.WristBone;
+            sample.WristBonePosition = state.WristBone ? state.WristBone.position : Vector3.zero;
+
+            sample.HasPalmSample = state.HasPalmSample;
+            sample.TrackedPalm = state.LastTrackedPalm;
+            sample.PalmAngleErrorDeg = float.NaN;
+            if (state.HasPalmSample && state.WristBone && state.HasPalmFrame)
+            {
+                Quaternion skeletonPalm = state.WristBone.rotation * state.PalmFrameInWrist;
+                float angle = Quaternion.Angle(skeletonPalm, state.LastTrackedPalm);
+                if (IsFinite(angle)) sample.PalmAngleErrorDeg = angle;
+            }
+
+            sample.RenderedControls = state.Driver ? state.Driver.LastControls : null;
+            return true;
+        }
+
+        double _lastDiagEmit = double.NegativeInfinity;
+
+        void EmitDiagnosticsIfDue()
+        {
+            if (!diagnosticsEnabled) return;
+            double now = Time.unscaledTimeAsDouble;
+            if (!HandDiagnosticLog.Due(now, _lastDiagEmit, 1.0)) return;
+
+            var left = new HandDiagnosticsSample();
+            var right = new HandDiagnosticsSample();
+            bool hasLeft = TryGetDiagnosticsSample(SeatedHandSide.Left, ref left);
+            bool hasRight = TryGetDiagnosticsSample(SeatedHandSide.Right, ref right);
+            // Stay quiet until real hand data exists; the per-side source transitions
+            // are already logged by SetSource, so an idle headset must not spam.
+            if (!hasLeft && !hasRight) return;
+            if (left.Source == InputSource.None && right.Source == InputSource.None) return;
+
+            _lastDiagEmit = now;
+            if (hasLeft) Debug.Log("[HandDiag] " + HandDiagnosticLog.Line('L', ref left));
+            if (hasRight) Debug.Log("[HandDiag] " + HandDiagnosticLog.Line('R', ref right));
+        }
+
+        void ResetIfSourceChanged(SideState state, InputSource source)
+        {
+            if (state.Source != source && poseController)
+                poseController.ResetTrackedElbowContinuity(state.Side);
+        }
 
         void SetSource(SideState state, InputSource source)
         {
