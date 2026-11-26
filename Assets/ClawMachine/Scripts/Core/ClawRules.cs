@@ -16,6 +16,8 @@ namespace ClawMachine
         public int AttemptLimit { get; private set; }
         public bool Paused { get; private set; }
         public bool Awarded { get; private set; }
+        public bool CollectedThisAttempt { get; private set; }
+        public bool CollectedFirstTarget { get; private set; }
         public bool Released { get; private set; }
         public GraspFailure Failure { get; private set; }
         public int Remaining => Mathf.Max(0, AttemptLimit - AttemptId);
@@ -25,13 +27,13 @@ namespace ClawMachine
         {
             Set(GraspState.Resetting);
             SessionId++; AttemptId = 0; AttemptLimit = Mathf.Max(1, limit);
-            Paused = Awarded = Released = false; Failure = GraspFailure.None;
+            Paused = Awarded = Released = CollectedFirstTarget = CollectedThisAttempt = false; Failure = GraspFailure.None;
             Set(start ? GraspState.Aiming : GraspState.Idle);
         }
         public bool BeginAttempt()
         {
             if (Paused || State != GraspState.Aiming || Remaining == 0) return false;
-            AttemptId++; Released = Awarded = false; Failure = GraspFailure.None;
+            AttemptId++; Released = Awarded = CollectedThisAttempt = false; Failure = GraspFailure.None;
             Set(GraspState.Approaching); return true;
         }
         public bool Advance(GraspState next)
@@ -52,7 +54,7 @@ namespace ClawMachine
                 case GraspState.Lifting: return to == GraspState.Transporting;
                 case GraspState.Transporting: return to == GraspState.Releasing;
                 case GraspState.Releasing: return to == GraspState.Settling;
-                case GraspState.Settling: return to == GraspState.Result;
+                case GraspState.Settling: return to == GraspState.Result || to == GraspState.Returning;
                 case GraspState.Returning: return to == GraspState.Result;
                 case GraspState.Result: return to == GraspState.Aiming || to == GraspState.End;
                 default: return false;
@@ -60,11 +62,14 @@ namespace ClawMachine
         }
         public void MarkReleased() { if (State == GraspState.Releasing) Released = true; }
         public void RecordFailure(GraspFailure reason) { if (Failure == GraspFailure.None) Failure = reason; }
-        public bool TryAward(int session, int attempt, string prize, string target, bool containedAndStable)
+        public bool TryAward(int session, int attempt, string prize, string target, bool containedAndStable, bool intermediate = false)
         {
-            if (Paused || State != GraspState.Settling || !Released || Awarded || !containedAndStable ||
+            if (Paused || State != GraspState.Settling || !Released || CollectedThisAttempt || (intermediate && CollectedFirstTarget) || !containedAndStable ||
                 session != SessionId || attempt != AttemptId || string.IsNullOrEmpty(target) || prize != target) return false;
-            Awarded = true; Failure = GraspFailure.None; return true;
+            CollectedThisAttempt = true;
+            if (intermediate) CollectedFirstTarget = true;
+            else Awarded = true;
+            Failure = GraspFailure.None; return true;
         }
         public bool Retry()
         {

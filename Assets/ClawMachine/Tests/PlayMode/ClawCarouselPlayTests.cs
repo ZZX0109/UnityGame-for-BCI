@@ -19,7 +19,7 @@ namespace ClawMachine.Tests.PlayMode
         [TearDown]
         public void Restore() { if (game) game.ReturnToMenu(); Time.timeScale = 1; ClawGameManager.AutoPauseOnFocusLoss = focusPause; }
 
-        [UnityTest, Category("Carousel_C04")]
+        [UnityTest, Category("Carousel_C03")]
         public IEnumerator Carousel_AimingActuallyMovesBodies_PauseFreezes_GrabBrakesWithoutTeleport()
         {
             const string scene = "Assets/ClawMachine/Scenes/ClawMachineScene.unity";
@@ -31,7 +31,7 @@ namespace ClawMachine.Tests.PlayMode
             game = Object.FindObjectOfType<ClawGameManager>(); Assert.NotNull(game);
             game.SetInputSource(new QuietInput());
             int index = -1;
-            for (int i = 0; i < game.Challenges.Count; i++) if (game.Challenges[i].challengeId == "C04") index = i;
+            for (int i = 0; i < game.Challenges.Count; i++) if (game.Challenges[i].challengeId == "C03") index = i;
             Assert.GreaterOrEqual(index, 0); Assert.IsTrue(game.SelectChallenge(index)); game.StartGame();
             GraspTaskController task = game.Task; Assert.IsTrue(task.IsConfigured); Assert.IsTrue(task.Carousel.IsStaged);
             PrizePhysics target = task.Prize; Assert.AreEqual("cloud-bunny", target.PrizeId);

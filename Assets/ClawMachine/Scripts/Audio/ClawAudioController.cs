@@ -75,7 +75,7 @@ namespace ClawMachine
                 case "Transporting": Play(ClawAudioCue.Transport); break;
                 case "Returning": Play(ClawAudioCue.Transport); break;
                 case "Releasing": Play(ClawAudioCue.Release); break;
-                case "Result": Play(task.Session.Awarded ? ClawAudioCue.Success : ClawAudioCue.Failure); break;
+                case "Result": Play(task.Session.CollectedThisAttempt ? ClawAudioCue.Success : ClawAudioCue.Failure); break;
                 case "Error": Play(ClawAudioCue.Failure); break;
             }
         }

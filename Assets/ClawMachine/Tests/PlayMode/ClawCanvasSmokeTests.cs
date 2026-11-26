@@ -32,8 +32,8 @@ namespace ClawMachine.Tests.PlayMode
             CanvasScaler scaler = ui.OwnedCanvas.GetComponent<CanvasScaler>();
             Assert.AreEqual(CanvasScaler.ScaleMode.ScaleWithScreenSize, scaler.uiScaleMode);
             Assert.AreEqual(new Vector2(1280, 720), scaler.referenceResolution);
-            Assert.IsTrue(ui.OwnedFont.TryAddCharacters("拾光夹物所安全接近低速接触重心画中画"));
-            Assert.IsTrue(ui.OwnedFont.HasCharacters("拾光夹物所安全接近低速接触重心画中画"));
+            Assert.IsTrue(ui.OwnedFont.TryAddCharacters("游戏介绍安全接近低速接触重心画中画"));
+            Assert.IsTrue(ui.OwnedFont.HasCharacters("游戏介绍安全接近低速接触重心画中画"));
             Assert.AreEqual("TextMeshPro/Mobile/Bitmap", ui.OwnedFont.material.shader.name);
             foreach (TMP_Text text in ui.OwnedCanvas.GetComponentsInChildren<TMP_Text>(true)) Assert.AreSame(ui.OwnedFont, text.font);
             Assert.IsNotNull(ui.OwnedCanvas.GetComponentInChildren<ScrollRect>(true), "Long menu/settings content must remain reachable at short display heights.");
@@ -47,6 +47,12 @@ namespace ClawMachine.Tests.PlayMode
             // No TMP component may briefly enable with the global default font null.
             ClawGameManager game = Object.FindObjectOfType<ClawGameManager>();
             Assert.NotNull(game);
+            Assert.IsNull(ui.OwnedCanvas.transform.Find("Safe area/Observation HUD"));
+            RectTransform modal = ui.OwnedCanvas.transform.Find("Safe area/Ivory control panel") as RectTransform;
+            Assert.AreEqual(Vector2.one * 0.5f, modal.anchorMin);
+            Assert.AreEqual(Vector2.one * 0.5f, modal.anchorMax);
+            Assert.AreEqual(Vector2.zero, modal.anchoredPosition);
+            Assert.IsFalse(ui.AllowsObservationPointer(new Vector2(Screen.width * 0.1f, Screen.height * 0.5f)), "Modal blocks scene pointer input even outside the card.");
             game.OpenSettings();
             yield return null;
             game.CloseSettings();
@@ -56,12 +62,12 @@ namespace ClawMachine.Tests.PlayMode
             yield return null;
             Assert.IsTrue(ui.CompactPlay, "A new challenge must leave the main observation area open.");
             Assert.AreEqual(new Rect(0, 0, 1, 1), game.Cameras.ObservationViewport);
-            ui.SetDetailsExpanded(true);
+            game.Pause(true);
             yield return null;
             Assert.IsFalse(ui.CompactPlay);
-            Assert.IsTrue(ui.DetailsExpanded);
-            Assert.Less(game.Cameras.ObservationViewport.width, 1, "Expanded controls reserve their own column instead of covering the cabinet.");
-            ui.SetDetailsExpanded(false);
+            Assert.IsTrue(modal.gameObject.activeInHierarchy);
+            Assert.AreEqual(1, game.Cameras.ObservationViewport.width, "Centered dialogs retain the full scene viewport.");
+            game.Pause(false);
             yield return null;
             Assert.IsTrue(ui.CompactPlay);
             Assert.AreEqual(new Rect(0, 0, 1, 1), game.Cameras.ObservationViewport);

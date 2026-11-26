@@ -44,7 +44,7 @@ class VisualCaptureChecks(unittest.TestCase):
         result = self.check((64, 64))
         self.assertEqual("not_run", result["humanVisualReview"])
         self.assertEqual("not_run", result["gameplayAcceptance"])
-        self.assertEqual(16, len(result["screenshots"]))
+        self.assertEqual(12, len(result["screenshots"]))
         self.assertEqual(hashlib.sha256(png()).hexdigest(), result["screenshots"][0]["sha256"])
 
     def test_missing_scenario_view_is_rejected(self):

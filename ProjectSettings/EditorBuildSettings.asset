@@ -8,4 +8,6 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/ClawMachine/Scenes/ClawMachineScene.unity
     guid: d3db46f473921794946fb0027b1844d2
-  m_configObjects: {}
+  m_configObjects:
+    com.unity.xr.management.loader_settings: {fileID: 11400000, guid: e946073ac0dcfe343bdf4095b0287855, type: 2}
+    com.unity.xr.openxr.settings4: {fileID: 11400000, guid: 692cfc99e4ac45d4284a7b2ec13491c8, type: 2}

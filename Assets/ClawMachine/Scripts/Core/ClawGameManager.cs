@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using Neuralife.XR;
 
 namespace ClawMachine
 {
@@ -26,6 +27,9 @@ namespace ClawMachine
         public CraneCameraController Cameras => cameras;
         public IReadOnlyList<ClawChallengeDefinition> Challenges => challenges;
         public int SelectedChallengeIndex { get; private set; }
+        public bool HasNextChallenge => challenges != null && SelectedChallengeIndex + 1 < challenges.Length;
+        public bool ChallengeFinished => task && (task.Session.State == GraspState.Result || task.Session.State == GraspState.End) &&
+            (task.Session.Awarded || task.Session.Remaining == 0);
         public bool InMenu { get; private set; } = true;
         public bool SettingsOpen { get; private set; }
         public bool ResetConfirmation { get; private set; }
@@ -53,6 +57,7 @@ namespace ClawMachine
         }
         private void Update()
         {
+            if (PicoXR.Requested && PicoXR.Ready && !PicoXR.HeadTracked && !InMenu) { Pause(true); return; }
             if (settingsDirty && Time.unscaledTime >= saveAt) FlushSettings();
             if (!task || input == null) return;
             ClawInputFrame frame = input.Read();
@@ -61,16 +66,16 @@ namespace ClawMachine
                 if (SettingsOpen) CloseSettings(); else if (ResetConfirmation) DeclineReset(); else if (!InMenu) Pause(!IsPaused);
             }
             if (frame.Pip) cameras.TogglePip();
-            ZoomObservation(frame.Zoom, Input.mousePosition);
+            if (!PicoXR.Requested) ZoomObservation(frame.Zoom, Input.mousePosition);
             if (frame.Reset && !InMenu && !ResetConfirmation) RequestReset();
             task.SetAim(!InMenu && !IsPaused && !ResetConfirmation && !SettingsOpen ? frame.Move : Vector2.zero);
             // A focused UI button receives Submit from StandaloneInputModule. Do
             // not also interpret that same press as a global task command.
             GameObject selected = EventSystem.current ? EventSystem.current.currentSelectedGameObject : null;
-            bool uiSubmit = ReferenceEquals(input, keyboard) && selected && selected.activeInHierarchy && selected.GetComponent<UnityEngine.UI.Button>();
+            bool uiSubmit = !PicoXR.Requested && ReferenceEquals(input, keyboard) && selected && selected.activeInHierarchy && selected.GetComponent<UnityEngine.UI.Button>();
             if (frame.Grab && !uiSubmit && !InMenu && !IsPaused && !SettingsOpen && !ResetConfirmation)
             {
-                if (task.Session.State == GraspState.Result) task.Retry(); else if (task.Session.State == GraspState.End) StartGame(); else task.StartGrab();
+                if (ChallengeFinished) ContinueChallenge(); else task.StartGrab();
             }
         }
         public bool AllowsObservationPointer(Vector2 point)
@@ -96,6 +101,16 @@ namespace ClawMachine
             if (audioController) audioController.Initialize(task, task.Driver, audioSource);
         }
         public void Grab() { if (!IsPaused && !InMenu && !SettingsOpen && !ResetConfirmation) task.StartGrab(); }
+        public void ContinueChallenge()
+        {
+            if (InMenu || IsPaused || SettingsOpen || ResetConfirmation || !ChallengeFinished) return;
+            if (task.Session.Awarded)
+            {
+                if (!HasNextChallenge) { ReturnToMenu(); return; }
+                SelectedChallengeIndex++;
+            }
+            StartGame();
+        }
         public void Retry() { if (!IsPaused && !InMenu) task.Retry(); }
         public void Pause(bool value)
         {

@@ -49,7 +49,7 @@ namespace ClawMachine.Editor
                 probe = TMP_FontAsset.CreateFontAsset(font, 48, 4, GlyphRenderMode.RASTER_HINTED, 1024, 1024, AtlasPopulationMode.Dynamic, true);
                 if (!probe || !probe.material) throw new InvalidOperationException("The pinned TMP package could not create the Claw bitmap font.");
                 probe.material.shader = shader;
-                if (!probe.TryAddCharacters("拾光夹物所三轴定位教学薄荷礼盒云朵兔偏心狐狸抓持配重安全接近慢速下降"))
+                if (!probe.TryAddCharacters("抓取目标剩余机会三轴定位教学薄荷礼盒云朵兔偏心狐狸旋转圆盘"))
                     throw new InvalidOperationException("Claw Chinese glyph preparation failed; rebuild the licensed font subset before delivery.");
             }
             finally

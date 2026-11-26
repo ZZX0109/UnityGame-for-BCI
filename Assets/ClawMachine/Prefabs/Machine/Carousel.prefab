@@ -7,7 +7,7 @@ GameObject:
   - component: {fileID: 1121}
   - component: {fileID: 1122}
   m_Layer: 0
-  m_Name: "C04 rotating toy platform"
+  m_Name: "Rotating toy platform"
   m_TagString: Untagged
   m_IsActive: 0
 --- !u!4 &1121

@@ -38,6 +38,7 @@ Shader "TextMeshPro/Mobile/Bitmap"
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile_instancing
             #pragma target 2.0
             #pragma multi_compile_local _ UNITY_UI_CLIP_RECT
             #pragma multi_compile_local _ UNITY_UI_ALPHACLIP
@@ -63,6 +64,7 @@ Shader "TextMeshPro/Mobile/Bitmap"
             }
             fixed4 frag(v2f i) : SV_Target
             {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 fixed4 color = i.color;
                 color.a *= tex2D(_MainTex, i.uv).a;
                 #ifdef UNITY_UI_CLIP_RECT

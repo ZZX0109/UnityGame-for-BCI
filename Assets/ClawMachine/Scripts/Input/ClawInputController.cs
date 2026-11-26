@@ -1,4 +1,5 @@
 using UnityEngine;
+using Neuralife.XR;
 
 namespace ClawMachine
 {
@@ -14,6 +15,12 @@ namespace ClawMachine
     {
         public ClawInputFrame Read()
         {
+            if (PicoXR.Requested)
+                return new ClawInputFrame {
+                    Move = PicoXR.Controls.Move, Grab = PicoXR.PrimaryPressed,
+                    Pause = PicoXR.Controls.Pause.Pressed, Reset = PicoXR.Controls.Reset.Pressed,
+                    Pip = PicoXR.Controls.Auxiliary.Pressed
+                };
             return new ClawInputFrame {
                 Move = new Vector2((Input.GetKey(KeyCode.D) ? 1 : 0) - (Input.GetKey(KeyCode.A) ? 1 : 0),
                     (Input.GetKey(KeyCode.W) ? 1 : 0) - (Input.GetKey(KeyCode.S) ? 1 : 0)),

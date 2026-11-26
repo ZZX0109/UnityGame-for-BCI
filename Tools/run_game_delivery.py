@@ -28,7 +28,7 @@ GAMES = {
         "scene": "Assets/ClawMachine/Scenes/ClawMachineScene.unity",
         "static": "docs/Game02_ClawMachine/validate_prototype.py",
         "docs": "docs/Game02_ClawMachine",
-        "categories": ["Acceptance_C01", "Acceptance_C02", "Acceptance_C03", "Acceptance_C04"],
+        "categories": ["Acceptance_C01", "Acceptance_C02", "Acceptance_C03"],
     },
 
 }

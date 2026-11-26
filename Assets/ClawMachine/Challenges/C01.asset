@@ -9,7 +9,7 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   challengeId: "C01"
   title: "C01 · 三轴定位教学"
-  instructions: "按住右键环绕观察礼盒，滚轮缩放，再移动爪子对准。"
+  instructions: "薄荷礼盒单独放置。对准盒子中心，练习判断左右位置和深度。"
   gripHint: "礼盒稳定，先练习安全接近与慢速接触。"
   prizeId: "mint-parcel"
   targetId: "mint-parcel"

@@ -30,19 +30,19 @@ namespace ClawMachine.Tests.PlayMode
         }
 
         [UnityTest, Timeout(120000)]
-        public IEnumerator C03_Aligned_NativeBreakTorque_First20Fixed()
+        public IEnumerator C02Fox_Aligned_NativeBreakTorque_First20Fixed()
         {
             yield return Diagnose(false);
         }
 
         [UnityTest, Timeout(120000)]
-        public IEnumerator C03_Aligned_DiagnosticInfinityTorque_First20Fixed()
+        public IEnumerator C02Fox_Aligned_DiagnosticInfinityTorque_First20Fixed()
         {
             yield return Diagnose(true);
         }
 
         [UnityTest, Timeout(120000)]
-        public IEnumerator C03_Aligned_ExplicitHeldColliderPairs_NativeLimits_First20Fixed()
+        public IEnumerator C02Fox_Aligned_ExplicitHeldColliderPairs_NativeLimits_First20Fixed()
         {
             yield return Diagnose(false, true);
         }
@@ -72,12 +72,12 @@ namespace ClawMachine.Tests.PlayMode
                 game = Object.FindObjectOfType<ClawGameManager>();
                 Assert.NotNull(game);
                 game.SetInputSource(new QuietInput());
-                Assert.IsTrue(game.SelectChallenge(2));
+                Assert.IsTrue(game.SelectChallenge(1));
                 game.StartGame();
                 task = game.Task;
                 Assert.IsTrue(task.IsConfigured);
                 for (int index = 0; index < 10; index++) yield return new WaitForFixedUpdate();
-                PrizePhysics prize = task.Prize;
+                PrizePhysics prize = System.Linq.Enumerable.First(task.Prizes, item => item.SlotId == "amber-fox");
                 float originalProfileTorque = prize.Profile.breakTorque;
                 Rigidbody tool = task.Gripper.GetComponent<Rigidbody>();
                 Assert.NotNull(prize); Assert.NotNull(tool);

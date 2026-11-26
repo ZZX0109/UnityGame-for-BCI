@@ -44,15 +44,9 @@ namespace ClawMachine.Tests.PlayMode
         }
 
         [UnityTest, Category("Acceptance_C03")]
-        public IEnumerator AlignedC03_OffsetMassTargetReallyGripsReleasesAndSettlesInChute()
+        public IEnumerator AlignedC03_CarouselBrakesAndTargetReallySettlesInChute()
         {
             yield return RunAcceptance(2, "C03");
-        }
-
-        [UnityTest, Category("Acceptance_C04")]
-        public IEnumerator AlignedC04_CarouselBrakesAndTargetReallySettlesInChute()
-        {
-            yield return RunAcceptance(3, "C04");
         }
 
         private IEnumerator RunAcceptance(int challengeIndex, string challengeId)
@@ -66,19 +60,26 @@ namespace ClawMachine.Tests.PlayMode
             game.StartGame();
             Assert.AreEqual(challengeId, task.Challenge.challengeId);
             yield return WaitForPhysics(0.2f);
-            PrizePhysics target = task.Prize;
-            Assert.NotNull(target);
-            task.Session.Changed += phase => {
-                if (!task || !target || !target.Body) return;
-                Debug.Log("Claw acceptance " + challengeId + " phase=" + phase + "; failure=" + task.Session.Failure +
-                    "; contacts=" + task.ContactCount + "; held=" + task.Gripper.IsHolding + "; tool=" + task.Driver.CurrentToolPose.position.ToString("F4") +
-                    "; prize=" + target.Body.position.ToString("F4") + "; rotation=" + target.Body.rotation.eulerAngles.ToString("F2"));
-            };
-            task.Gripper.SlippedEvent += () => {
-                if (!task || !target || !target.Body) return;
-                Debug.Log("Claw acceptance " + challengeId + " slip jointBroke=" + task.Gripper.LastJointBroke + "; torque=" + task.Gripper.LastGripTorque +
-                    "; drift=" + task.Gripper.LastGripDrift + "; peakForce=" + task.Gripper.PeakConstraintForce + "; peakTorque=" + task.Gripper.PeakConstraintTorque);
-            };
+            int epoch = task.Session.SessionId;
+            if (!string.IsNullOrEmpty(task.Challenge.followUpTargetId))
+            {
+                PrizePhysics bunny = task.Prize;
+                Assert.AreEqual("cloud-bunny", bunny.PrizeId);
+                yield return GrabAligned(task, bunny, true);
+                Assert.IsFalse(bunny.gameObject.activeSelf);
+                Assert.AreEqual("amber-fox", task.TargetId);
+                Assert.AreEqual(epoch, task.Session.SessionId);
+                Assert.AreEqual(4, task.Session.Remaining);
+                Assert.IsFalse(game.ChallengeFinished);
+            }
+            yield return GrabAligned(task, task.Prize, false);
+            Assert.IsTrue(game.ChallengeFinished);
+        }
+
+        private IEnumerator GrabAligned(GraspTaskController task, PrizePhysics target, bool intermediate)
+        {
+            string challengeId = task.Challenge.challengeId + "/" + target.PrizeId;
+            int attempt = task.Session.AttemptId + 1;
             Vector3 aligned = task.TaskSpace.ToLocal(target.Body.worldCenterOfMass);
             aligned.y = task.TaskSpace.LocalBounds.max.y;
             Assert.IsTrue(task.Driver.TryReset(new Pose(task.TaskSpace.ToWorld(aligned), task.TaskSpace.Orientation)));
@@ -86,15 +87,23 @@ namespace ClawMachine.Tests.PlayMode
             Assert.IsTrue(task.StartGrab());
             Assert.IsFalse(task.StartGrab(), "A repeated command must not start a second attempt.");
             bool sawGrip = false, sawRelease = false, sawContactDescent = false;
+            GraspFailure failure = GraspFailure.None;
             float deadline = Time.realtimeSinceStartup + 75;
-            while (task.Session.State != GraspState.Result && task.Session.State != GraspState.Error && Time.realtimeSinceStartup < deadline)
+            while (task.Session.State != GraspState.Result && task.Session.State != GraspState.Aiming && task.Session.State != GraspState.Error && Time.realtimeSinceStartup < deadline)
             {
+                if (task.Session.Failure != GraspFailure.None) failure = task.Session.Failure;
                 if (task.Session.State == GraspState.ContactDescent) sawContactDescent = true;
                 if (task.Session.State == GraspState.Lifting) sawGrip |= task.ContactCount >= 2 && task.Gripper.IsHolding && task.Gripper.HeldPrize == target;
                 if (task.Session.Released && target.Released) sawRelease = true;
                 yield return null;
             }
-            Assert.AreEqual(GraspState.Result, task.Session.State, "Real-time watchdog; timescale=" + Time.timeScale + "; " + task.Diagnostic);
+            if (intermediate)
+            {
+                Assert.AreEqual(GraspState.Aiming, task.Session.State, task.Diagnostic);
+                Assert.IsTrue(task.Session.CollectedFirstTarget && sawGrip && sawRelease && sawContactDescent);
+                Assert.IsFalse(task.Session.Awarded); yield break;
+            }
+            Assert.AreEqual(GraspState.Result, task.Session.State, challengeId + "; failure=" + failure + "; grip=" + sawGrip + "; release=" + sawRelease + "; " + task.Diagnostic);
             PrizeChuteDetector diagnosticChute = Object.FindObjectOfType<PrizeChuteDetector>();
             Debug.Log("Claw acceptance " + challengeId + " final failure=" + task.Session.Failure + "; awarded=" + task.Session.Awarded +
                 "; contains=" + diagnosticChute.Contains(target.AllBounds) + "; stable=" + target.IsStable + "; dwell=" + diagnosticChute.StableTime +
@@ -104,7 +113,7 @@ namespace ClawMachine.Tests.PlayMode
             Assert.IsTrue(sawGrip, "An aligned attempt must establish at least two contacts.");
             Assert.IsTrue(sawRelease, "A held prize must be released into gravity.");
             Assert.IsTrue(task.Session.Awarded, "Actual chute containment and stability must produce success; failure=" + task.Session.Failure);
-            Assert.AreEqual(1, task.Session.AttemptId);
+            Assert.AreEqual(attempt, task.Session.AttemptId);
             Assert.AreEqual(0, task.Gripper.GetComponents<FixedJoint>().Length);
             Assert.IsTrue(target.IsStable);
             PrizeChuteDetector chute = Object.FindObjectOfType<PrizeChuteDetector>();
@@ -205,7 +214,51 @@ namespace ClawMachine.Tests.PlayMode
         }
 
         [UnityTest, Category("Lifecycle")]
-        public IEnumerator FailedRetry_RestoresEverySeededPrizeAndPreservesUsedAttempt()
+        public IEnumerator FailedGrab_AutomaticallyRestoresSeededLayoutAndPreservesUsedAttempt()
+        {
+            yield return LoadScene();
+            Assert.NotNull(game);
+            game.SetInputSource(new QuietInput());
+            Assert.IsTrue(game.SelectChallenge(1)); game.StartGame();
+            GraspTaskController task = game.Task;
+            int sessionId = task.Session.SessionId;
+            var expected = new System.Collections.Generic.Dictionary<string, Vector3>();
+            foreach (PrizePhysics prize in task.Prizes)
+                if (prize && prize.gameObject.activeSelf) expected.Add(prize.PrizeId, prize.Body.position);
+            Assert.GreaterOrEqual(expected.Count, 2);
+            bool prepared = false;
+            System.Action<GraspState> observe = state =>
+            {
+                if (state != GraspState.Aiming || task.Session.AttemptId != 1) return;
+                // Preparation follows the Aiming transition in the same physics tick.
+                prepared = true;
+            };
+            task.Session.Changed += observe;
+            try
+            {
+                Vector3 miss = task.TaskSpace.LocalBounds.min; miss.y = task.TaskSpace.LocalBounds.max.y;
+                Assert.IsTrue(task.Driver.TryReset(new Pose(task.TaskSpace.ToWorld(miss), task.TaskSpace.Orientation)));
+                Assert.IsTrue(task.StartGrab());
+                float deadline = Time.realtimeSinceStartup + 75;
+                while (task.Session.State != GraspState.Aiming && task.Session.State != GraspState.Error && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+                Assert.AreEqual(GraspState.Aiming, task.Session.State, task.Diagnostic);
+                Assert.IsTrue(prepared); Assert.IsFalse(task.Session.Awarded);
+                Assert.AreEqual(sessionId, task.Session.SessionId); Assert.AreEqual(1, task.Session.AttemptId);
+                foreach (PrizePhysics prize in task.Prizes)
+                    if (prize && prize.gameObject.activeSelf)
+                    {
+                        // Physics may run a few steps after preparation before the render frame.
+                        Assert.Less(Vector3.Distance(expected[prize.PrizeId], prize.Body.position), 0.01f);
+                        Assert.AreEqual(0, prize.AttemptId); Assert.IsFalse(prize.Released);
+                    }
+                Assert.IsTrue(task.StartGrab()); Assert.AreEqual(2, task.Session.AttemptId);
+            }
+            finally { task.Session.Changed -= observe; }
+        }
+
+        [UnityTest, Category("GraspAudit")]
+        public IEnumerator C02_FoxShapeCenterGrip_NaturallySlipsFromOffsetGravityTorque()
         {
             yield return LoadScene();
             Assert.NotNull(game);
@@ -213,47 +266,8 @@ namespace ClawMachine.Tests.PlayMode
             Assert.IsTrue(game.SelectChallenge(1));
             game.StartGame();
             GraspTaskController task = game.Task;
-            var expected = new System.Collections.Generic.Dictionary<string, Vector3>();
-            foreach (PrizePhysics prize in task.Prizes)
-                if (prize && prize.gameObject.activeSelf) expected.Add(prize.PrizeId, prize.Body.position);
-            Assert.GreaterOrEqual(expected.Count, 2, "The challenge must actually exercise multiple configured prizes.");
-            Vector3 miss = task.TaskSpace.LocalBounds.min;
-            miss.y = task.TaskSpace.LocalBounds.max.y;
-            Assert.IsTrue(task.Driver.TryReset(new Pose(task.TaskSpace.ToWorld(miss), task.TaskSpace.Orientation)));
-            Assert.IsTrue(task.StartGrab());
-            float deadline = Time.realtimeSinceStartup + 75;
-            while (task.Session.State != GraspState.Result && task.Session.State != GraspState.Error && Time.realtimeSinceStartup < deadline)
-                yield return null;
-            Assert.AreEqual(GraspState.Result, task.Session.State, "Real-time watchdog; timescale=" + Time.timeScale + "; " + task.Diagnostic);
-            Assert.IsFalse(task.Session.Awarded);
-            int sessionId = task.Session.SessionId;
-            foreach (PrizePhysics prize in task.Prizes)
-                if (prize && prize.gameObject.activeSelf) { prize.Body.velocity = Vector3.one; prize.Body.angularVelocity = Vector3.one; }
-            task.Retry();
-            Assert.AreEqual(GraspState.Aiming, task.Session.State);
-            Assert.AreEqual(sessionId, task.Session.SessionId);
-            Assert.AreEqual(1, task.Session.AttemptId);
-            foreach (PrizePhysics prize in task.Prizes)
-                if (prize && prize.gameObject.activeSelf)
-                {
-                    Assert.Less(Vector3.Distance(expected[prize.PrizeId], prize.Body.position), 0.00001f);
-                    Assert.Less(prize.Body.velocity.sqrMagnitude, 0.000001f);
-                    Assert.Less(prize.Body.angularVelocity.sqrMagnitude, 0.000001f);
-                    Assert.AreEqual(0, prize.AttemptId);
-                    Assert.IsFalse(prize.Released);
-                }
-        }
-
-        [UnityTest, Category("GraspAudit")]
-        public IEnumerator C03_ShapeCenterGrip_NaturallySlipsFromOffsetGravityTorque()
-        {
-            yield return LoadScene();
-            Assert.NotNull(game);
-            game.SetInputSource(new QuietInput());
-            Assert.IsTrue(game.SelectChallenge(2));
-            game.StartGame();
-            GraspTaskController task = game.Task;
             yield return WaitForPhysics(0.2f);
+            yield return GrabAligned(task, task.Prize, true);
             PrizePhysics target = task.Prize;
             Assert.AreEqual("amber-fox", target.PrizeId);
             Assert.AreEqual(0.055f, target.Profile.centerOfMass.x, 0.0001f);
@@ -272,9 +286,9 @@ namespace ClawMachine.Tests.PlayMode
             {
                 Assert.IsTrue(task.StartGrab());
                 float deadline = Time.realtimeSinceStartup + 75;
-                while (task.Session.State != GraspState.Result && task.Session.State != GraspState.Error && Time.realtimeSinceStartup < deadline)
+                while (task.Session.State != GraspState.Returning && task.Session.State != GraspState.Error && Time.realtimeSinceStartup < deadline)
                     yield return null;
-                Assert.AreEqual(GraspState.Result, task.Session.State, "Real-time watchdog; timescale=" + Time.timeScale + "; " + task.Diagnostic);
+                Assert.AreEqual(GraspState.Returning, task.Session.State, "Real-time watchdog; timescale=" + Time.timeScale + "; " + task.Diagnostic);
                 Assert.GreaterOrEqual(task.ContactCount, 2, "The grasp must first form validated opposing contacts.");
                 Assert.Greater(slipEvents, 0, "Natural CheckGrip must report the lost attachment.");
                 Assert.IsTrue(task.Gripper.Slipped);
@@ -308,12 +322,12 @@ namespace ClawMachine.Tests.PlayMode
             Assert.IsTrue(task.StartGrab());
             bool sawWrongGrip = false;
             float deadline = Time.realtimeSinceStartup + 75;
-            while (task.Session.State != GraspState.Result && task.Session.State != GraspState.Error && Time.realtimeSinceStartup < deadline)
+            while (task.Session.State != GraspState.Returning && task.Session.State != GraspState.Error && Time.realtimeSinceStartup < deadline)
             {
                 sawWrongGrip |= task.Gripper.IsHolding && task.Gripper.HeldPrize == wrong;
                 yield return null;
             }
-            Assert.AreEqual(GraspState.Result, task.Session.State, "Real-time watchdog; timescale=" + Time.timeScale + "; " + task.Diagnostic);
+            Assert.AreEqual(GraspState.Returning, task.Session.State, "Real-time watchdog; timescale=" + Time.timeScale + "; " + task.Diagnostic);
             Assert.IsTrue(sawWrongGrip);
             Assert.GreaterOrEqual(task.ContactCount, 2);
             Assert.IsTrue(wrong.Released);

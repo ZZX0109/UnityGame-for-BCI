@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using Neuralife.XR;
 
 namespace ClawMachine
 {
@@ -38,7 +39,7 @@ namespace ClawMachine
         public int ObservationDistance => Mathf.RoundToInt(distanceScale * 100);
         public Rect ObservationViewport => observationViewport;
         public string PipViewName => "侧面辅助";
-        public string ViewName => "右键环绕";
+        public string ViewName => PicoXR.Requested ? "头显观察" : "右键环绕";
         public string DistanceName => ObservationDistance + "%";
         public bool IsConfigured => views != null && views.Length == 3 && views[0] && views[1] && views[2] && lookTarget;
         private void Awake()
@@ -50,10 +51,15 @@ namespace ClawMachine
         {
             if (EnsurePresets() && pipEnabled) CreatePipResources();
         }
+        private void Start()
+        {
+            if (PicoXR.Requested && IsConfigured) PicoRig.Attach(CurrentCamera);
+        }
 
         // Input remains machine independent: orbit changes observation only, never WASD axes.
         private void Update()
         {
+            if (PicoXR.Requested) return;
             if (!IsConfigured) return;
             if (Input.GetMouseButtonDown(1) && CurrentCamera.pixelRect.Contains(Input.mousePosition) &&
                 AllowsOrbitPointer(Input.mousePosition))
@@ -89,6 +95,7 @@ namespace ClawMachine
         // the entire screen to the main view without touching machine coordinates.
         public void SetObservationViewport(Rect viewport)
         {
+            if (PicoXR.Requested) viewport = new Rect(0, 0, 1, 1);
             if (!ClawCameraOrbit.IsFinite(viewport.x) || !ClawCameraOrbit.IsFinite(viewport.y) ||
                 !ClawCameraOrbit.IsFinite(viewport.width) || !ClawCameraOrbit.IsFinite(viewport.height)) return;
             float x = Mathf.Clamp(viewport.x, 0, 0.95f), y = Mathf.Clamp(viewport.y, 0, 0.95f);
@@ -142,6 +149,7 @@ namespace ClawMachine
         private void LateUpdate()
         {
             if (!EnsurePresets()) { ReleasePipResources(); return; }
+            if (PicoXR.Requested) { UpdatePipPose(); return; }
             UnityEngine.Camera camera = views[0];
             Vector3 wanted = DesiredPosition(0);
             // Interpolate around the cabinet, never straight through it after
@@ -233,6 +241,7 @@ namespace ClawMachine
             const int side = 1;
             pipCamera.CopyFrom(views[side]);
             pipCamera.targetTexture = pipTexture;
+            pipCamera.stereoTargetEye = StereoTargetEyeMask.None;
             pipCamera.rect = new Rect(0, 0, 1, 1);
             pipCamera.allowHDR = false;
             pipCamera.allowMSAA = false;

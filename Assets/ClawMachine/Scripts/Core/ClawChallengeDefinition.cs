@@ -22,6 +22,7 @@ namespace ClawMachine
         [TextArea] public string gripHint = "先安全接近，再慢速下降。";
         public string prizeId = "mint-parcel";
         public string targetId = "mint-parcel";
+        public string followUpTargetId;
         public int seed = 20261112;
         [Min(1)] public int attemptLimit = 5;
         public PrizeSpawnDefinition[] spawns = new PrizeSpawnDefinition[0];

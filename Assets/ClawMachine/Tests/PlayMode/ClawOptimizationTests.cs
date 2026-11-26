@@ -46,6 +46,7 @@ namespace ClawMachine.Tests.PlayMode
             float distance = game.Cameras.DistanceScale;
             Assert.IsFalse(game.ZoomObservation(1, ScreenCenter(panel)));
             Assert.AreEqual(distance, game.Cameras.DistanceScale);
+            game.StartGame(); yield return null;
             game.Cameras.SetPipEnabled(true); yield return null;
             Assert.IsTrue(game.Cameras.PipEnabled);
             Assert.IsFalse(game.ZoomObservation(1, ScreenCenter(Field<RectTransform>(ui, "pipFrame"))));
@@ -98,7 +99,7 @@ namespace ClawMachine.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator EmptyPhysicalGrab_VisitsSafeHomeBeforeResultAndCanBeResetWhileReturning()
+        public IEnumerator EmptyPhysicalGrab_AutoContinuesAtHomeAndCanBeResetWhileReturning()
         {
             yield return Load(); game.StartGame();
             GraspTaskController task = game.Task;
@@ -107,20 +108,21 @@ namespace ClawMachine.Tests.PlayMode
             Physics.SyncTransforms(); Assert.IsTrue(task.StartGrab());
             bool sawReturning = false, sawTransport = false;
             float deadline = Time.realtimeSinceStartup + 35;
-            while (task.Session.State != GraspState.Result && task.Session.State != GraspState.Error && Time.realtimeSinceStartup < deadline)
+            while (task.Session.State != GraspState.Aiming && task.Session.State != GraspState.Error && Time.realtimeSinceStartup < deadline)
             {
                 sawReturning |= task.Session.State == GraspState.Returning;
                 sawTransport |= task.Session.State == GraspState.Transporting || task.Session.State == GraspState.Releasing || task.Session.State == GraspState.Settling;
                 Assert.AreEqual(1, task.Session.AttemptId); Assert.IsFalse(task.StartGrab());
                 yield return null;
             }
-            Assert.AreEqual(GraspState.Result, task.Session.State, task.Diagnostic);
+            Assert.AreEqual(GraspState.Aiming, task.Session.State, task.Diagnostic);
             Assert.IsTrue(sawReturning); Assert.IsFalse(sawTransport);
             Assert.Less(Vector3.Distance(task.TaskSpace.HomePose.position, task.Driver.CurrentToolPose.position), 0.0081f);
             Assert.IsFalse(task.Session.Released); Assert.IsFalse(task.Session.Awarded);
-            task.Retry(); Assert.AreEqual(1, task.Session.AttemptId);
+            Assert.AreEqual(1, task.Session.AttemptId);
             Assert.IsTrue(task.Driver.TryReset(new Pose(task.TaskSpace.ToWorld(miss), task.TaskSpace.Orientation)));
             Physics.SyncTransforms(); Assert.IsTrue(task.StartGrab());
+            Assert.AreEqual(2, task.Session.AttemptId);
             deadline = Time.realtimeSinceStartup + 35;
             while (task.Session.State != GraspState.Returning && task.Session.State != GraspState.Error && Time.realtimeSinceStartup < deadline) yield return null;
             Assert.AreEqual(GraspState.Returning, task.Session.State, task.Diagnostic);
@@ -143,10 +145,17 @@ namespace ClawMachine.Tests.PlayMode
             Assert.AreEqual(0, game.Task.Session.AttemptId);
             game.ReturnToMenu(); Assert.IsTrue(game.SelectChallenge(1)); game.StartGame(); yield return null; yield return null;
             Assert.IsFalse(ui.PositionMarkersVisible); Assert.IsFalse(ui.MassMarkerVisible);
-            game.ReturnToMenu(); Assert.IsTrue(game.SelectChallenge(2)); game.StartGame(); yield return null; yield return null;
+            var session = game.Task.Session;
+            Assert.IsTrue(session.BeginAttempt());
+            foreach (var state in new[] { GraspState.ContactDescent, GraspState.Closing, GraspState.Lifting, GraspState.Transporting, GraspState.Releasing })
+                Assert.IsTrue(session.Advance(state));
+            session.MarkReleased(); Assert.IsTrue(session.Advance(GraspState.Settling));
+            Assert.IsTrue(session.TryAward(session.SessionId, session.AttemptId, "cloud-bunny", game.Task.TargetId, true, true));
+            Assert.IsTrue(session.Advance(GraspState.Returning)); Assert.IsTrue(session.Advance(GraspState.Result));
+            game.Task.Retry(); yield return null; yield return null;
             Assert.IsFalse(ui.PositionMarkersVisible); Assert.IsTrue(ui.MassMarkerVisible);
             game.SetCenterOfMassAssist(false); yield return null; yield return null;
-            Assert.IsFalse(ui.MassMarkerVisible); Assert.AreEqual(0, game.Task.Session.AttemptId);
+            Assert.IsFalse(ui.MassMarkerVisible); Assert.AreEqual(1, game.Task.Session.AttemptId);
         }
 
         [UnityTest]
@@ -171,37 +180,35 @@ namespace ClawMachine.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator ReboundActionNodes_DoNotTransferKeyboardFocusBetweenGrabHelpAndRetry()
+        public IEnumerator GrabStatus_ShowsRequiredPrizeAndLiveAttempts_AndRetryClearsFocus()
         {
-            yield return Load(); game.StartGame(); yield return null; yield return null;
-            // Freeze native stepping while exercising legal session transitions;
-            // UI continues to update using unscaled time.
+            yield return Load(); Assert.IsTrue(game.SelectChallenge(1)); game.StartGame(); yield return null; yield return null;
             Time.timeScale = 0;
-            ScrollRect scroll = Field<ScrollRect>(ui, "panelScroll");
-            Button grab = scroll.content.GetComponentInChildren<Button>();
-            StringAssert.Contains("开始抓取", grab.name);
-            EventSystem.current.SetSelectedGameObject(grab.gameObject);
-            Assert.IsTrue(game.Task.Session.BeginAttempt());
-            yield return null; yield return null;
-            Button helpAction = scroll.content.GetComponentInChildren<Button>();
-            Assert.AreSame(grab, helpAction, "The node is reused, but its action has changed.");
-            StringAssert.Contains("抓持提示", helpAction.name);
-            Assert.IsNull(EventSystem.current.currentSelectedGameObject, "Grab focus cannot become Help focus and intercept the next Enter.");
+            var card = ui.OwnedCanvas.transform.Find("Safe area/Grab status");
+            var label = card.GetComponentInChildren<TMPro.TMP_Text>();
+            var scroll = Field<ScrollRect>(ui, "panelScroll");
+            Assert.IsFalse(scroll.gameObject.activeInHierarchy);
+            Assert.AreEqual("抓取目标：云朵兔\n剩余机会：5 次", label.text);
+            game.Task.SelectPrize(0);
+            Assert.AreNotEqual(game.Task.Prize, game.Task.SelectedPrize);
+            game.Grab(); yield return null; yield return null;
+            Assert.AreEqual("抓取目标：云朵兔\n剩余机会：4 次", label.text);
+            Assert.IsFalse(scroll.gameObject.activeInHierarchy);
+            Assert.IsTrue(ui.AllowsObservationPointer(new Vector2(Screen.width * .9f, Screen.height * .1f)));
 
-            EventSystem.current.SetSelectedGameObject(helpAction.gameObject);
+            game.Task.Session.Reset(1, true);
+            Assert.IsTrue(game.Task.Session.BeginAttempt());
             foreach (GraspState next in new[] { GraspState.ContactDescent, GraspState.Closing, GraspState.Returning, GraspState.Result })
                 Assert.IsTrue(game.Task.Session.Advance(next));
             yield return null; yield return null;
+            Assert.IsFalse(card.gameObject.activeInHierarchy);
             Button retry = scroll.content.GetComponentInChildren<Button>();
-            Assert.AreSame(helpAction, retry); StringAssert.Contains("再试", retry.name);
-            Assert.IsNull(EventSystem.current.currentSelectedGameObject, "Help focus cannot become Retry focus solely because the node survived.");
-
+            StringAssert.Contains("重新闯关", retry.name);
             EventSystem.current.SetSelectedGameObject(retry.gameObject);
             retry.onClick.Invoke(); yield return null; yield return null;
             Assert.AreEqual(GraspState.Aiming, game.Task.Session.State);
-            Assert.AreEqual(1, game.Task.Session.AttemptId);
-            StringAssert.Contains("开始抓取", scroll.content.GetComponentInChildren<Button>().name);
-            Assert.IsNull(EventSystem.current.currentSelectedGameObject, "Retry focus cannot silently become another Grab action.");
+            Assert.AreEqual("抓取目标：云朵兔\n剩余机会：5 次", label.text);
+            Assert.IsNull(EventSystem.current.currentSelectedGameObject);
         }
 
         [UnityTest]
@@ -233,17 +240,16 @@ namespace ClawMachine.Tests.PlayMode
             Assert.AreEqual(0.35f, scroll.verticalNormalizedPosition, 0.02f);
             Assert.AreEqual(selected.gameObject, EventSystem.current.currentSelectedGameObject);
             game.CloseSettings(); game.StartGame(); yield return null;
-            ui.SetDetailsExpanded(true); yield return null; game.Pause(true); yield return null;
+            game.Pause(true); yield return null;
             game.OpenSettings(); yield return null; game.CloseSettings(); game.Pause(false); game.RequestReset(); yield return null;
-            game.DeclineReset(); yield return null; ui.SetDetailsExpanded(false); yield return null;
+            game.DeclineReset(); yield return null;
             int warmed = ui.PooledNodeCount;
             for (int i = 0; i < 30; i++)
             {
-                ui.SetDetailsExpanded(true); yield return null;
                 game.Pause(true); yield return null;
                 game.OpenSettings(); yield return null;
                 game.CloseSettings(); game.Pause(false); game.RequestReset(); yield return null;
-                game.DeclineReset(); ui.SetDetailsExpanded(false); yield return null;
+                game.DeclineReset(); yield return null;
             }
             Assert.AreEqual(warmed, ui.PooledNodeCount, "Phase/menu transitions reuse their existing nodes.");
             Assert.AreEqual(1, ui.GetComponentsInChildren<Canvas>(true).Length);

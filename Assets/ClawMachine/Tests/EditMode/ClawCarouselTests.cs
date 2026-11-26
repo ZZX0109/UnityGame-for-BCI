@@ -82,10 +82,10 @@ namespace ClawMachine.Tests.EditMode
         }
 
         [Test]
-        public void CarouselTask_FailedRetryRestoresSameSeedAndPauseDoesNotUseAnotherAttempt()
+        public void CarouselTask_AutoContinueRestoresSameSeedAndPauseDoesNotUseAnotherAttempt()
         {
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/ClawMachine/Prefabs/Machine/ClawMachine.prefab");
-            ClawChallengeDefinition challenge = AssetDatabase.LoadAssetAtPath<ClawChallengeDefinition>("Assets/ClawMachine/Challenges/C04.asset");
+            ClawChallengeDefinition challenge = AssetDatabase.LoadAssetAtPath<ClawChallengeDefinition>("Assets/ClawMachine/Challenges/C03.asset");
             Assert.NotNull(prefab); Assert.NotNull(challenge);
             GameObject root = Object.Instantiate(prefab);
             try
@@ -105,8 +105,9 @@ namespace ClawMachine.Tests.EditMode
                 task.SetPaused(false); Assert.IsTrue(task.StartGrab());
                 Assert.IsFalse(task.Carousel.IsStaged); Assert.AreEqual(1, task.Session.AttemptId);
                 Assert.IsTrue(task.Session.Advance(GraspState.ContactDescent)); Assert.IsTrue(task.Session.Advance(GraspState.Closing));
-                Assert.IsTrue(task.Session.Advance(GraspState.Returning)); Assert.IsTrue(task.Session.Advance(GraspState.Result));
-                task.Retry();
+                Set(task, "plan", new GraspPlan()); Set(task, "phaseTime", 1f);
+                Tick(task); Assert.AreEqual(GraspState.Returning, task.Session.State);
+                Tick(task); Tick(task);
                 Assert.AreEqual(GraspState.Aiming, task.Session.State); Assert.AreEqual(1, task.Session.AttemptId);
                 Assert.AreEqual(angle, task.Carousel.AngleDegrees); Assert.IsTrue(task.Carousel.IsStaged);
                 for (int i = 0; i < positions.Length; i++) Assert.AreEqual(positions[i], task.Prizes[i].Body.position);
@@ -144,7 +145,7 @@ namespace ClawMachine.Tests.EditMode
                 Platform = platform.AddComponent<Rigidbody>(); Platform.isKinematic = true; Platform.useGravity = false;
                 Carousel = Root.AddComponent<ClawCarousel>(); Set(Carousel, "platform", Platform);
                 profile = ScriptableObject.CreateInstance<PrizeProfile>(); profile.mass = 0.37f; profile.centerOfMass = Vector3.right * 0.02f;
-                Definition = ScriptableObject.CreateInstance<ClawChallengeDefinition>(); Definition.challengeId = "C04";
+                Definition = ScriptableObject.CreateInstance<ClawChallengeDefinition>(); Definition.challengeId = "C03";
                 Definition.carouselEnabled = true; Definition.carouselDegreesPerSecond = 14;
                 string[] ids = { "mint-parcel", "cloud-bunny", "amber-fox" };
                 for (int i = 0; i < Prizes.Length; i++)

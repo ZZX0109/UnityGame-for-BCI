@@ -10,7 +10,8 @@ namespace ClawMachine
         private MaterialPropertyBlock properties;
         private int shown = -1;
         private static readonly Color[] Palette = {
-            new Color(0.46f, 0.73f, 0.64f), new Color(0.78f, 0.56f, 0.58f), new Color(0.82f, 0.59f, 0.32f)
+            new Color(1f, 0.78f, 0.51f), new Color(1f, 0.83f, 0.63f),
+            new Color(0.96f, 0.67f, 0.34f), new Color(1f, 0.75f, 0.45f)
         };
         private void OnEnable() { shown = -1; Refresh(); }
         private void LateUpdate() { Refresh(); }

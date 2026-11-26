@@ -30,7 +30,7 @@ namespace ClawMachine
             Probe.resolution = 128; Probe.size = new Vector3(9, 5, 9);
             Probe.boxProjection = true; Probe.intensity = 0.65f;
             Probe.clearFlags = ReflectionProbeClearFlags.SolidColor;
-            Probe.backgroundColor = new Color(0.80f, 0.83f, 0.84f);
+            Probe.backgroundColor = new Color(0.96f, 0.91f, 0.84f);
             Probe.cullingMask = ~(1 << 5); Probe.nearClipPlane = 0.1f; Probe.farClipPlane = 15;
             StartCoroutine(CaptureAfterSceneSetup());
         }

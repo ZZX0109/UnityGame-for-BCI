@@ -34,9 +34,10 @@ namespace ClawMachine
         public ClawTaskSpace TaskSpace => taskSpace;
         public IReadOnlyList<PrizePhysics> Prizes => prizes;
         public PrizePhysics SelectedPrize => prizes != null && selectedPrize >= 0 && selectedPrize < prizes.Length ? prizes[selectedPrize] : null;
+        public string TargetId => !challenge ? null : Session.CollectedFirstTarget ? challenge.followUpTargetId : challenge.targetId;
         public PrizePhysics Prize
         {
-            get { if (!challenge) return SelectedPrize; if (prizes != null) foreach (var p in prizes) if (p && p.gameObject.activeSelf && p.PrizeId == challenge.targetId) return p; return SelectedPrize; }
+            get { if (!challenge) return SelectedPrize; if (prizes != null) foreach (var p in prizes) if (p && p.gameObject.activeSelf && p.PrizeId == TargetId) return p; return null; }
         }
         public GripperController Gripper => gripper;
         public int ContactCount => gripper ? gripper.LastContacts : 0;
@@ -48,7 +49,7 @@ namespace ClawMachine
         {
             if (challenge.carouselEnabled && (!carousel || !carousel.IsConfigured)) return false;
             if (challenge.spawns == null || challenge.spawns.Length == 0) return false;
-            bool target = false;
+            bool target = false, followUp = string.IsNullOrEmpty(challenge.followUpTargetId);
             foreach (PrizeSpawnDefinition spawn in challenge.spawns)
             {
                 if (spawn == null || !spawn.graspProfile) return false;
@@ -56,8 +57,9 @@ namespace ClawMachine
                 foreach (PrizePhysics prize in prizes) if (prize && prize.IsConfigured && prize.SlotId == spawn.prizeId) { bound = true; break; }
                 if (!bound) return false;
                 if (spawn.prizeId == challenge.targetId) target = true;
+                else if (spawn.prizeId == challenge.followUpTargetId) followUp = true;
             }
-            return target;
+            return target && followUp;
         }
         private void Awake()
         {
@@ -152,12 +154,10 @@ namespace ClawMachine
                         {
                             // An empty claw never visits the chute or creates a release identity.
                             // First lift vertically, then return horizontally at the safe ceiling.
-                            returningHome = false; Session.Advance(GraspState.Returning);
-                            driver.TrySetGripper(1);
-                            Move(taskSpace.PoseAtHeight(driver.CurrentToolPose.position, taskSpace.LocalBounds.max.y), liftSpeed);
+                            BeginReturn();
                             break;
                         }
-                        if (gripper.IsHolding && plan.Candidate.PrizeId != challenge.targetId) Session.RecordFailure(GraspFailure.WrongTarget);
+                        if (gripper.IsHolding && plan.Candidate.PrizeId != TargetId) Session.RecordFailure(GraspFailure.WrongTarget);
                         Session.Advance(GraspState.Lifting); Move(taskSpace.PoseAtHeight(driver.CurrentToolPose.position, taskSpace.LocalBounds.max.y), liftSpeed);
                     }
                     break;
@@ -165,11 +165,23 @@ namespace ClawMachine
                     if (Arrived)
                     {
                         if (!returningHome) { returningHome = true; Move(taskSpace.HomePose, aimSpeed); }
-                        else { driver.Stop(); Session.Advance(GraspState.Result); }
+                        else
+                        {
+                            driver.Stop(); Session.Advance(GraspState.Result);
+                            if (!Session.Awarded && Session.Remaining > 0) Retry();
+                        }
                     }
                     break;
                 case GraspState.Lifting:
-                    if (Arrived) { Session.Advance(GraspState.Transporting); Move(taskSpace.ReleasePose, aimSpeed); }
+                    if (Arrived)
+                    {
+                        Pose drop = taskSpace.ReleasePose;
+                        // Center the carried prize over the tray even when its grip is off-center.
+                        var held = gripper.HeldPrize;
+                        if (held && Vector3.ProjectOnPlane(held.Profile.centerOfMass, Vector3.up).sqrMagnitude > Mathf.Epsilon)
+                            drop.position += Vector3.ProjectOnPlane(driver.CurrentToolPose.position - held.AllBounds.center, taskSpace.Up);
+                        Session.Advance(GraspState.Transporting); Move(drop, aimSpeed);
+                    }
                     break;
                 case GraspState.Transporting:
                     if (Arrived) { Session.Advance(GraspState.Releasing); phaseTime = 0; gripper.Release(true); Session.MarkReleased(); }
@@ -181,14 +193,27 @@ namespace ClawMachine
                 case GraspState.Settling:
                     PrizePhysics target = Prize;
                     bool stable = chute.Observe(target, dt);
-                    if (target) Session.TryAward(target.SessionId, target.AttemptId, target.PrizeId, challenge.targetId, stable);
+                    bool intermediate = !Session.CollectedFirstTarget && !string.IsNullOrEmpty(challenge.followUpTargetId);
+                    if (target && Session.TryAward(target.SessionId, target.AttemptId, target.PrizeId, TargetId, stable, intermediate) && intermediate)
+                    {
+                        target.gameObject.SetActive(false);
+                        BeginReturn();
+                        break;
+                    }
                     if (Session.Awarded || phaseTime >= (target && target.Profile ? target.Profile.settleTimeout : 3))
                     {
                         if (!Session.Awarded) Session.RecordFailure(GraspFailure.MissedChute);
-                        Session.Advance(GraspState.Result); driver.Stop();
+                        if (Session.Awarded) { Session.Advance(GraspState.Result); driver.Stop(); }
+                        else BeginReturn();
                     }
                     break;
             }
+        }
+        private void BeginReturn()
+        {
+            returningHome = false; Session.Advance(GraspState.Returning);
+            driver.TrySetGripper(1);
+            Move(taskSpace.PoseAtHeight(driver.CurrentToolPose.position, taskSpace.LocalBounds.max.y), liftSpeed);
         }
         public void Retry()
         {
@@ -196,8 +221,9 @@ namespace ClawMachine
             gripper.ResetGrip(); aimInput = Vector2.zero; phaseTime = noProgressTime = 0;
             if (Session.State == GraspState.Aiming)
             {
-                // Explicit policy: every failed attempt restores the same seeded full layout, preserving used attempts.
-                RestorePrizes(); chute.Clear(); driver.Stop(); driver.TryReset(taskSpace.HomePose); Physics.SyncTransforms();
+                // Automatically prepare the same seeded layout only after physical
+                // recovery reaches home. Used attempts and the session stay intact.
+                RestorePrizes(); chute.Clear(); driver.Stop(); Physics.SyncTransforms();
             }
         }
         private void RestorePrizes()
@@ -208,19 +234,20 @@ namespace ClawMachine
                 if (!prize) continue;
                 PrizeSpawnDefinition found = null;
                 foreach (PrizeSpawnDefinition spawn in challenge.spawns) if (spawn.prizeId == prize.SlotId) { found = spawn; break; }
+                if (Session.CollectedFirstTarget && prize.SlotId == challenge.targetId) found = null;
                 prize.gameObject.SetActive(found != null);
                 if (found != null) prize.Configure(found, challenge.seed);
             }
             selectedPrize = 0;
-            for (int i = 0; i < prizes.Length; i++) if (prizes[i] && prizes[i].gameObject.activeSelf && prizes[i].PrizeId == challenge.targetId) selectedPrize = i;
+            for (int i = 0; i < prizes.Length; i++) if (prizes[i] && prizes[i].gameObject.activeSelf && prizes[i].PrizeId == TargetId) selectedPrize = i;
             if (carousel) carousel.Configure(challenge, taskSpace, prizes);
         }
         public void ResetChallenge(bool start)
         {
             if (!IsConfigured) return;
             driver = Driver; if (safety == null) safety = new ManipulatorSafetyGuard(driver, taskSpace);
-            safety.ResetStop(); driver.Stop(); gripper.SetCollisionContext(prizes); gripper.ResetGrip(); chute.Clear(); RestorePrizes();
-            Session.Reset(challenge.attemptLimit, start);
+            safety.ResetStop(); driver.Stop(); gripper.SetCollisionContext(prizes); gripper.ResetGrip(); chute.Clear();
+            Session.Reset(challenge.attemptLimit, start); RestorePrizes();
             if (!driver.TryReset(taskSpace.HomePose)) { Abort(GraspFailure.Configuration, "Simulator reset was rejected."); return; }
             phaseTime = noProgressTime = 0; returningHome = false; aimInput = Vector2.zero; plan = default(GraspPlan); Diagnostic = ""; Physics.SyncTransforms();
         }

@@ -3,7 +3,8 @@
   "rootNamespace": "ClawMachine",
   "references": [
     "Unity.TextMeshPro",
-    "Unity.ugui"
+    "Unity.ugui",
+    "Neuralife.PicoXR"
   ],
   "autoReferenced": true
 }

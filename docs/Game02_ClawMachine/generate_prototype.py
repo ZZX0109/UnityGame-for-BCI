@@ -173,12 +173,13 @@ def descendants(node):
 
 
 def build():
-    materials={'Ivory':((.73,.76,.74,1),.12,.43), 'Silver':((.46,.53,.56,1),.72,.68),
-        'Graphite':((.045,.075,.09,1),.45,.42), 'Mint':((.095,.38,.33,1),.12,.44),
-        'Ribbon':((.76,.53,.22,1),.5,.52), 'Floor':((.20,.25,.26,1),.05,.29),
-        'Backdrop':((.26,.32,.33,1),.02,.3), 'Light':((.8,.94,.9,1),.0,.5),
-        'Plush':((.76,.64,.57,1),.0,.15), 'Amber':((.61,.235,.085,1),.0,.18),
-        'Rose':((.58,.22,.19,1),.05,.32), 'Glass':((.65,.81,.82,.035),.0,.85)}
+    # Keep material GUIDs and task identities stable; Mint now carries the approved orange enamel.
+    materials={'Ivory':((.90,.89,.87,1),.04,.36), 'Silver':((.64,.67,.69,1),.65,.62),
+        'Graphite':((.16,.14,.12,1),.3,.36), 'Mint':((.95,.48,.12,1),.06,.38),
+        'Ribbon':((1,.78,.43,1),.18,.4), 'Floor':((.78,.73,.67,1),.02,.24),
+        'Backdrop':((.90,.86,.81,1),.0,.24), 'Light':((1,.95,.86,1),.0,.5),
+        'Plush':((.94,.90,.81,1),.0,.15), 'Amber':((.85,.38,.10,1),.0,.18),
+        'Rose':((1,.68,.34,1),.03,.32), 'Glass':((.95,.94,.92,.02),.0,.74)}
     for name,(color,metal,smooth) in materials.items():
         glass=name=='Glass'
         floats={'_Metallic':metal,'_Glossiness':smooth,'_Mode':3 if glass else 0,'_SrcBlend':1,'_DstBlend':10 if glass else 0,'_ZWrite':0 if glass else 1}
@@ -211,19 +212,21 @@ def build():
         output('Challenges/'+name+'.asset',data)
     slots=[('mint-parcel','薄荷礼盒','C01Profile'),('cloud-bunny','云朵兔','PlushProfile'),('amber-fox','偏心狐狸','WeightedProfile')]
     layouts=[
-        ('C01','C01 · 三轴定位教学','按住右键环绕观察礼盒，滚轮缩放，再移动爪子对准。','礼盒稳定，先练习安全接近与慢速接触。','mint-parcel',5,[(0,(.10,.92,.12))]),
-        ('C02','C02 · 云朵兔的邀请','三个物品中只有云朵兔是目标，抓错物体不会得分。','观察头部与躯干，选择躯干抓持带。','cloud-bunny',4,[(0,(-.28,.92,.20)),(1,(.08,.94,.25)),(2,(.30,.90,-.10))]),
-        ('C03','C03 · 偏心小狐狸','狐狸的右侧有铜色配重。居中外形不等于居中重心。','对准右侧配重点，偏心力矩过大会真实滑落。','amber-fox',4,[(0,(.29,.92,.30)),(1,(-.22,.94,.25)),(2,(.10,.90,-.08))]),
-        ('C04','C04 · 旋转玩偶圆盘','目标是云朵兔。圆盘缓慢旋转，观察玩偶的位置，移动爪子对准目标。按 Enter 后圆盘刹停，再下爪抓取；抓错玩偶不会得分。','按住右键环绕观察，等待云朵兔进入容易抓取的位置。','cloud-bunny',5,[(0,(.20,.94,.33)),(1,(.38,.95,.015)),(2,(.018,.91,.015))])]
+        ('C01','C01 · 三轴定位教学','薄荷礼盒单独放置。对准盒子中心，练习判断左右位置和深度。','礼盒稳定，先练习安全接近与慢速接触。','mint-parcel',5,[(0,(.10,.92,.12))]),
+        ('C02','C02 · 兔子与狐狸','共 5 次机会。先抓云朵兔的躯干，再对准狐狸右侧的铜色配重。两件都送进出口才过关。','观察头部与躯干，选择躯干抓持带。','cloud-bunny',5,[(0,(-.28,.92,.20)),(1,(.08,.94,.25)),(2,(.30,.90,-.10))]),
+        ('C03','C03 · 旋转玩偶圆盘','三件奖品随圆盘旋转。先把爪子移到云朵兔将要经过的位置，等它转到爪下再抓；下爪时圆盘刹停。','按住右键环绕观察，等待云朵兔进入容易抓取的位置。','cloud-bunny',5,[(0,(.20,.94,.33)),(1,(.38,.95,.015)),(2,(.018,.91,.015))])]
     for index,(identifier,title,instructions,hint,target,attempts,spawns) in enumerate(layouts):
         targetProfile=next(profile for key,display,profile in slots if key==target)
         data=HEADER+'--- !u!114 &11400000\nMonoBehaviour:\n  m_GameObject: {fileID: 0}\n  m_Enabled: 1\n  m_Script: '+external('Scripts/Core/ClawChallengeDefinition.cs')+'\n  m_Name: '+identifier+'\n  m_EditorClassIdentifier:\n'
         for key,value in dict(challengeId=identifier,title=title,instructions=instructions,gripHint=hint,prizeId=target,targetId=target).items():data+='  '+key+': '+json.dumps(value,ensure_ascii=False)+'\n'
-        data+='  seed: '+str(20261113+index)+'\n  attemptLimit: '+str(attempts)+'\n  failedAttemptResetPolicy: 0\n  cameraPolicy: RightDragContinuousOrbit\n  successRule: ReleasedTargetFullyInsideChuteAndStable\n  graspProfile: '+external('Challenges/'+targetProfile+'.asset',11400000,2)+'\n  spawns:\n'
+        if identifier=='C02': data+='  followUpTargetId: amber-fox\n'
+        # Keep the carousel's original deterministic orientation after merging the plush challenges.
+        seed = 20261116 if identifier == 'C03' else 20261113 + index
+        data+='  seed: '+str(seed)+'\n  attemptLimit: '+str(attempts)+'\n  failedAttemptResetPolicy: 0\n  cameraPolicy: RightDragContinuousOrbit\n  successRule: ReleasedTargetFullyInsideChuteAndStable\n  graspProfile: '+external('Challenges/'+targetProfile+'.asset',11400000,2)+'\n  spawns:\n'
         for slot,position in spawns:
             key,display,profile=slots[slot]
             data+='  - prizeId: '+key+'\n    displayName: '+json.dumps(display,ensure_ascii=False)+'\n    spawnPosition: '+vec(position)+'\n    spawnEuler: '+vec((0,0,0))+'\n    graspProfile: '+external('Challenges/'+profile+'.asset',11400000,2)+'\n'
-        if identifier=='C04':
+        if identifier=='C03':
             data+='  carouselEnabled: 1\n  carouselCenter: '+vec((.20,.80,.12))+'\n  carouselRadius: 0.21\n  carouselDegreesPerSecond: 14\n  carouselStartDegrees: 0\n'
         output('Challenges/'+identifier+'.asset',data)
     s=Scene()
@@ -251,7 +254,7 @@ def build():
     s.mesh('Bay front right floor',bay,(.26,.77,-.325),(.72,.06,.45),'Ivory',collide=True)
     s.mesh('Bay front left strip',bay,(-.60,.77,-.325),(.04,.06,.45),'Ivory',collide=True)
     s.mesh('Bay front edge strip',bay,(-.34,.77,-.535),(.48,.06,.03),'Ivory',collide=True)
-    carouselPlatform=s.node('C04 rotating toy platform',root,(.20,.80,.12))
+    carouselPlatform=s.node('Rotating toy platform',root,(.20,.80,.12))
     carouselPlatform['active']=False
     carouselBody=s.body(carouselPlatform,True)
     turntable=s.mesh('Circular enamel turntable',carouselPlatform,(0,0,0),(.68,.02,.68),'Mint',mesh=10206)
@@ -422,11 +425,11 @@ def build():
     cameras=s.node('CameraRig',root)
     look=s.node('Cabinet look target',cameras,(0,1.13,0))
     cameraComps=[]
-    for i,(name,pos) in enumerate([('Front',(0,1.52,-3.45)),('Left',(-3.45,1.52,0)),('Right',(3.45,1.52,0))]):
+    for i,(name,pos) in enumerate([('Front',(-2.0,2.40,-3.5)),('Left',(-3.45,1.52,0)),('Right',(3.45,1.52,0))]):
         target=(0,1.13,0); dx,dy,dz=[target[j]-pos[j] for j in range(3)]
         yaw=math.degrees(math.atan2(dx,dz)); pitch=-math.degrees(math.atan2(dy,math.hypot(dx,dz)))
         cam=s.node(name+' camera',cameras,pos,euler=(pitch,yaw,0))
-        c=s.component(cam,20,'Camera','  m_Enabled: %d\n  serializedVersion: 2\n  m_ClearFlags: 2\n  m_BackGroundColor: {r: 0.84, g: 0.79, b: 0.69, a: 1}\n  m_projectionMatrixMode: 1\n  m_GateFitMode: 2\n  m_FOVAxisMode: 0\n  m_SensorSize: {x: 36, y: 24}\n  m_LensShift: {x: 0, y: 0}\n  m_FocalLength: 50\n  m_NormalizedViewPortRect:\n    serializedVersion: 2\n    x: 0\n    y: 0\n    width: 1\n    height: 1\n  near clip plane: 0.03\n  far clip plane: 30\n  field of view: 42\n  orthographic: 0\n  orthographic size: 5\n  m_Depth: 0\n  m_CullingMask:\n    serializedVersion: 2\n    m_Bits: 4294967295\n  m_RenderingPath: -1\n  m_TargetTexture: {fileID: 0}\n  m_TargetDisplay: 0\n  m_TargetEye: 3\n  m_HDR: 0\n  m_AllowMSAA: 1\n  m_AllowDynamicResolution: 0\n  m_ForceIntoRT: 0\n  m_OcclusionCulling: 1\n'% (i==0))
+        c=s.component(cam,20,'Camera','  m_Enabled: %d\n  serializedVersion: 2\n  m_ClearFlags: 2\n  m_BackGroundColor: {r: 0.98, g: 0.94, b: 0.87, a: 1}\n  m_projectionMatrixMode: 1\n  m_GateFitMode: 2\n  m_FOVAxisMode: 0\n  m_SensorSize: {x: 36, y: 24}\n  m_LensShift: {x: 0, y: 0}\n  m_FocalLength: 50\n  m_NormalizedViewPortRect:\n    serializedVersion: 2\n    x: 0\n    y: 0\n    width: 1\n    height: 1\n  near clip plane: 0.03\n  far clip plane: 30\n  field of view: 42\n  orthographic: 0\n  orthographic size: 5\n  m_Depth: 0\n  m_CullingMask:\n    serializedVersion: 2\n    m_Bits: 4294967295\n  m_RenderingPath: -1\n  m_TargetTexture: {fileID: 0}\n  m_TargetDisplay: 0\n  m_TargetEye: 3\n  m_HDR: 0\n  m_AllowMSAA: 1\n  m_AllowDynamicResolution: 0\n  m_ForceIntoRT: 0\n  m_OcclusionCulling: 1\n'% (i==0))
         cameraComps.append(c)
     # One listener for every view, located at the machine instead of one per camera.
     s.component(cameras,81,'AudioListener','  m_Enabled: 1\n')
@@ -438,7 +441,7 @@ def build():
     task['fields']+=field('carousel',carousel)
     audio=s.component(managers,82,'AudioSource','  m_Enabled: 1\n  serializedVersion: 4\n  OutputAudioMixerGroup: {fileID: 0}\n  m_audioClip: {fileID: 0}\n  m_PlayOnAwake: 0\n  m_Volume: 1\n  m_Pitch: 1\n  Loop: 0\n  Mute: 0\n  Spatialize: 0\n  SpatializePostEffects: 0\n  Priority: 128\n  DopplerLevel: 0\n  MinDistance: 1\n  MaxDistance: 10\n  Pan2D: 0\n  rolloffMode: 0\n  BypassEffects: 0\n  BypassListenerEffects: 0\n  BypassReverbZones: 0\n')
     audioController=s.mono(managers,'Audio/ClawAudioController')
-    manager=s.mono(managers,'Core/ClawGameManager',field('task',task)+field('keyboard',inputController)+field('cameras',cameraController)+field('audioSource',audio)+field('audioController',audioController)+'  challenges:\n'+''.join('  - '+external('Challenges/C0'+str(i)+'.asset',11400000,2)+'\n' for i in (1,2,3,4)))
+    manager=s.mono(managers,'Core/ClawGameManager',field('task',task)+field('keyboard',inputController)+field('cameras',cameraController)+field('audioSource',audio)+field('audioController',audioController)+'  challenges:\n'+''.join('  - '+external('Challenges/C0'+str(i)+'.asset',11400000,2)+'\n' for i in (1,2,3)))
     cameraController['fields'] += field('game',manager)
     shaderRoot=ROOT/'Assets/BCIShared/TMP/Resources/BCIShared/TMP'
     primaryGuid=re.search(r'guid: ([a-f0-9]{32})',(shaderRoot/'BCITMPBitmap.shader.meta').read_text(encoding="utf-8")).group(1)
@@ -488,8 +491,8 @@ def build():
         s.mesh('Shelf pastel parcel',room,(x,1.28,5.00),(.21,.30,.19),'Mint' if x<0 else 'Rose')
     s.mono(room,'Presentation/ClawShowroomLighting')
     light=s.node('Soft key light',room,(0,3,-2),euler=(38,-28,0))
-    s.component(light,108,'Light','  m_Enabled: 1\n  serializedVersion: 10\n  m_Type: 1\n  m_Shape: 0\n  m_Color: {r: 1, g: 0.98, b: 0.95, a: 1}\n  m_Intensity: 1.05\n  m_Range: 10\n  m_SpotAngle: 30\n  m_InnerSpotAngle: 21.8\n  m_CookieSize: 10\n  m_Shadows:\n    m_Type: 2\n    m_Resolution: -1\n    m_CustomResolution: -1\n    m_Strength: 0.4\n    m_Bias: 0.015\n    m_NormalBias: 0.08\n    m_NearPlane: 0.2\n  m_Cookie: {fileID: 0}\n  m_DrawHalo: 0\n  m_Flare: {fileID: 0}\n  m_RenderMode: 0\n  m_CullingMask:\n    serializedVersion: 2\n    m_Bits: 4294967295\n  m_RenderingLayerMask: 1\n  m_Lightmapping: 4\n  m_BounceIntensity: 1\n  m_ColorTemperature: 5500\n  m_UseColorTemperature: 0\n')
-    settings='--- !u!29 &1\nOcclusionCullingSettings:\n  serializedVersion: 2\n  m_OcclusionBakeSettings:\n    smallestOccluder: 5\n    smallestHole: 0.25\n    backfaceThreshold: 100\n  m_SceneGUID: 00000000000000000000000000000000\n  m_OcclusionCullingData: {fileID: 0}\n--- !u!104 &2\nRenderSettings:\n  serializedVersion: 9\n  m_Fog: 0\n  m_AmbientSkyColor: {r: 0.46, g: 0.50, b: 0.53, a: 1}\n  m_AmbientEquatorColor: {r: 0.36, g: 0.40, b: 0.42, a: 1}\n  m_AmbientGroundColor: {r: 0.23, g: 0.26, b: 0.28, a: 1}\n  m_AmbientIntensity: 1\n  m_AmbientMode: 1\n  m_SkyboxMaterial: {fileID: 0}\n--- !u!157 &3\nLightmapSettings:\n  serializedVersion: 12\n  m_GIWorkflowMode: 1\n  m_LightmapsMode: 1\n  m_LightingSettings: {fileID: 0}\n--- !u!196 &4\nNavMeshSettings:\n  serializedVersion: 2\n  m_NavMeshData: {fileID: 0}\n'
+    s.component(light,108,'Light','  m_Enabled: 1\n  serializedVersion: 10\n  m_Type: 1\n  m_Shape: 0\n  m_Color: {r: 1, g: 0.98, b: 0.95, a: 1}\n  m_Intensity: 0.84\n  m_Range: 10\n  m_SpotAngle: 30\n  m_InnerSpotAngle: 21.8\n  m_CookieSize: 10\n  m_Shadows:\n    m_Type: 2\n    m_Resolution: -1\n    m_CustomResolution: -1\n    m_Strength: 0.25\n    m_Bias: 0.015\n    m_NormalBias: 0.08\n    m_NearPlane: 0.2\n  m_Cookie: {fileID: 0}\n  m_DrawHalo: 0\n  m_Flare: {fileID: 0}\n  m_RenderMode: 0\n  m_CullingMask:\n    serializedVersion: 2\n    m_Bits: 4294967295\n  m_RenderingLayerMask: 1\n  m_Lightmapping: 4\n  m_BounceIntensity: 1\n  m_ColorTemperature: 5500\n  m_UseColorTemperature: 0\n')
+    settings='--- !u!29 &1\nOcclusionCullingSettings:\n  serializedVersion: 2\n  m_OcclusionBakeSettings:\n    smallestOccluder: 5\n    smallestHole: 0.25\n    backfaceThreshold: 100\n  m_SceneGUID: 00000000000000000000000000000000\n  m_OcclusionCullingData: {fileID: 0}\n--- !u!104 &2\nRenderSettings:\n  serializedVersion: 9\n  m_Fog: 0\n  m_AmbientSkyColor: {r: 0.52, g: 0.52, b: 0.53, a: 1}\n  m_AmbientEquatorColor: {r: 0.46, g: 0.46, b: 0.46, a: 1}\n  m_AmbientGroundColor: {r: 0.30, g: 0.30, b: 0.31, a: 1}\n  m_AmbientIntensity: 1\n  m_AmbientMode: 1\n  m_SkyboxMaterial: {fileID: 0}\n--- !u!157 &3\nLightmapSettings:\n  serializedVersion: 12\n  m_GIWorkflowMode: 1\n  m_LightmapsMode: 1\n  m_LightingSettings: {fileID: 0}\n--- !u!196 &4\nNavMeshSettings:\n  serializedVersion: 2\n  m_NavMeshData: {fileID: 0}\n'
     # Prefab templates above retain all prizes. Only the scene's initial display
     # follows C01, preventing overlapping inactive-challenge placeholders before Play.
     default_spawns = dict(layouts[0][-1])
@@ -499,7 +502,7 @@ def build():
             node['position'] = seeded_position(default_spawns[slot], 20261113, slots[slot][0])
     output('Scenes/ClawMachineScene.unity',HEADER+settings+s.render()[len(HEADER):])
     assemblies={
-        'Scripts/ClawMachine.Runtime.asmdef':dict(name='ClawMachine.Runtime',rootNamespace='ClawMachine',references=['Unity.TextMeshPro','Unity.ugui'],autoReferenced=True),
+        'Scripts/ClawMachine.Runtime.asmdef':dict(name='ClawMachine.Runtime',rootNamespace='ClawMachine',references=['Unity.TextMeshPro','Unity.ugui','Neuralife.PicoXR'],autoReferenced=True),
         'Editor/ClawMachine.Editor.asmdef':dict(name='ClawMachine.Editor',rootNamespace='ClawMachine.Editor',references=['ClawMachine.Runtime','Unity.TextMeshPro','Unity.ugui','BCIShared.TMP.Editor'],includePlatforms=['Editor']),
         'Tests/EditMode/ClawMachine.EditModeTests.asmdef':dict(name='ClawMachine.EditModeTests',references=['ClawMachine.Runtime','ClawMachine.Editor','ClawMachine.TestDrivers','UnityEngine.TestRunner','UnityEditor.TestRunner','Unity.TextMeshPro','Unity.ugui'],includePlatforms=['Editor'],overrideReferences=True,precompiledReferences=['nunit.framework.dll'],autoReferenced=False,defineConstraints=['UNITY_INCLUDE_TESTS']),
         'Tests/PlayMode/ClawMachine.PlayModeTests.asmdef':dict(name='ClawMachine.PlayModeTests',references=['ClawMachine.Runtime','UnityEngine.TestRunner','UnityEditor.TestRunner','Unity.TextMeshPro','Unity.ugui'],overrideReferences=True,precompiledReferences=['nunit.framework.dll'],autoReferenced=False,defineConstraints=['UNITY_INCLUDE_TESTS'])}

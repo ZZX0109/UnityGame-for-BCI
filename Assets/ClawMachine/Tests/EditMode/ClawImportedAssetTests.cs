@@ -36,7 +36,7 @@ namespace ClawMachine.Tests.EditMode
             Assert.IsTrue(task.Gripper.IsConfigured);
             foreach (SphereCollider pad in task.Gripper.ContactColliders) Assert.IsFalse(pad.isTrigger);
             var manager = root.GetComponentInChildren<ClawGameManager>(true);
-            Assert.AreEqual(4, manager.Challenges.Count);
+            Assert.AreEqual(3, manager.Challenges.Count);
             foreach (var challenge in manager.Challenges)
             {
                 Assert.NotNull(challenge);

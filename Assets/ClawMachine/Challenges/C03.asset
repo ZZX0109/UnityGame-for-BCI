@@ -8,30 +8,35 @@ MonoBehaviour:
   m_Name: C03
   m_EditorClassIdentifier:
   challengeId: "C03"
-  title: "C03 · 偏心小狐狸"
-  instructions: "狐狸的右侧有铜色配重。居中外形不等于居中重心。"
-  gripHint: "对准右侧配重点，偏心力矩过大会真实滑落。"
-  prizeId: "amber-fox"
-  targetId: "amber-fox"
-  seed: 20261115
-  attemptLimit: 4
+  title: "C03 · 旋转玩偶圆盘"
+  instructions: "三件奖品随圆盘旋转。先把爪子移到云朵兔将要经过的位置，等它转到爪下再抓；下爪时圆盘刹停。"
+  gripHint: "按住右键环绕观察，等待云朵兔进入容易抓取的位置。"
+  prizeId: "cloud-bunny"
+  targetId: "cloud-bunny"
+  seed: 20261116
+  attemptLimit: 5
   failedAttemptResetPolicy: 0
   cameraPolicy: RightDragContinuousOrbit
   successRule: ReleasedTargetFullyInsideChuteAndStable
-  graspProfile: {fileID: 11400000, guid: 780c974b742b34de7cbf3099a0eb45ef, type: 2}
+  graspProfile: {fileID: 11400000, guid: 6e3727786cba334fe901a67cfb77b5f3, type: 2}
   spawns:
   - prizeId: mint-parcel
     displayName: "薄荷礼盒"
-    spawnPosition: {x: 0.29, y: 0.92, z: 0.3}
+    spawnPosition: {x: 0.2, y: 0.94, z: 0.33}
     spawnEuler: {x: 0, y: 0, z: 0}
     graspProfile: {fileID: 11400000, guid: dae489ae8ee4405788fd5ecc70c92ef7, type: 2}
   - prizeId: cloud-bunny
     displayName: "云朵兔"
-    spawnPosition: {x: -0.22, y: 0.94, z: 0.25}
+    spawnPosition: {x: 0.38, y: 0.95, z: 0.015}
     spawnEuler: {x: 0, y: 0, z: 0}
     graspProfile: {fileID: 11400000, guid: 6e3727786cba334fe901a67cfb77b5f3, type: 2}
   - prizeId: amber-fox
     displayName: "偏心狐狸"
-    spawnPosition: {x: 0.1, y: 0.9, z: -0.08}
+    spawnPosition: {x: 0.018, y: 0.91, z: 0.015}
     spawnEuler: {x: 0, y: 0, z: 0}
     graspProfile: {fileID: 11400000, guid: 780c974b742b34de7cbf3099a0eb45ef, type: 2}
+  carouselEnabled: 1
+  carouselCenter: {x: 0.2, y: 0.8, z: 0.12}
+  carouselRadius: 0.21
+  carouselDegreesPerSecond: 14
+  carouselStartDegrees: 0

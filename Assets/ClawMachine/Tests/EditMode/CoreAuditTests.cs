@@ -51,14 +51,67 @@ namespace ClawMachine.Tests.EditMode
                 Assert.AreEqual(task.TaskSpace.HomePose.position, driver.LastCommand.position);
                 Assert.AreEqual(GraspState.Returning, task.Session.State);
                 Assert.IsFalse(task.StartGrab()); Tick(task);
-                Assert.AreEqual(GraspState.Result, task.Session.State);
+                Assert.AreEqual(GraspState.Aiming, task.Session.State, "Returning home automatically unlocks the next grab.");
                 Assert.AreEqual(attempts, task.Session.AttemptId);
                 Assert.AreEqual(resetCalls, driver.ResetCalls, "Recovery moves, never teleports.");
                 Assert.IsFalse(task.Session.Released); Assert.IsFalse(task.Session.Awarded);
                 Assert.AreEqual(GraspFailure.NoContact, task.Session.Failure);
                 Assert.IsFalse(task.Session.TryAward(task.Session.SessionId, attempts, task.Challenge.targetId, task.Challenge.targetId, true));
-                task.Retry(); Assert.AreEqual(GraspState.Aiming, task.Session.State);
+                Assert.IsTrue(task.StartGrab()); Assert.IsFalse(task.StartGrab());
+                attempts++;
                 Assert.AreEqual(attempts, task.Session.AttemptId);
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
+        [TestCase(1)]
+        [TestCase(3)]
+        public void ConsecutiveMisses_AutoContinueUntilLimitAndNeverResetTheExecutor(int limit)
+        {
+            GameObject root = CloneMachine(out GraspTaskController task, out AuditManipulatorStub driver);
+            try
+            {
+                Assert.IsTrue(task.StartChallenge()); task.Session.Reset(limit, true);
+                int epoch = task.Session.SessionId, resets = driver.ResetCalls;
+                for (int attempt = 1; attempt <= limit; attempt++)
+                {
+                    Assert.IsTrue(task.StartGrab()); Assert.IsFalse(task.StartGrab());
+                    Assert.IsTrue(task.Session.Advance(GraspState.ContactDescent));
+                    Assert.IsTrue(task.Session.Advance(GraspState.Closing));
+                    Set(task, "plan", new GraspPlan()); Set(task, "phaseTime", 1f);
+                    Tick(task); Assert.AreEqual(GraspState.Returning, task.Session.State);
+                    Tick(task); Tick(task);
+                    Assert.AreEqual(attempt == limit ? GraspState.Result : GraspState.Aiming, task.Session.State);
+                    Assert.AreEqual(attempt, task.Session.AttemptId);
+                    Assert.AreEqual(limit - attempt, task.Session.Remaining);
+                    Assert.AreEqual(epoch, task.Session.SessionId);
+                    Assert.AreEqual(resets, driver.ResetCalls);
+                }
+                Assert.IsFalse(task.StartGrab()); Tick(task);
+                Assert.AreEqual(GraspState.Result, task.Session.State, "Exhaustion waits for the player's restart choice.");
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
+        [Test]
+        public void FailedDelivery_ReturnsBeforeAutoContinueAndPauseFreezesRecovery()
+        {
+            GameObject root = CloneMachine(out GraspTaskController task, out AuditManipulatorStub driver);
+            try
+            {
+                Assert.IsTrue(task.StartChallenge()); Assert.IsTrue(task.StartGrab());
+                foreach (GraspState state in new[] { GraspState.ContactDescent, GraspState.Closing,
+                    GraspState.Lifting, GraspState.Transporting, GraspState.Releasing, GraspState.Settling })
+                    Assert.IsTrue(task.Session.Advance(state));
+                driver.TryReset(task.TaskSpace.ReleasePose); Set(task, "phaseTime", 100f);
+                Tick(task); Assert.AreEqual(GraspState.Returning, task.Session.State);
+                Assert.IsFalse(task.StartGrab());
+                int moves = driver.MoveCalls, resets = driver.ResetCalls;
+                task.SetPaused(true); Tick(task); Assert.AreEqual(moves, driver.MoveCalls);
+                task.SetPaused(false); Tick(task); Tick(task);
+                Assert.AreEqual(GraspState.Aiming, task.Session.State);
+                Assert.AreEqual(task.TaskSpace.HomePose.position, driver.CurrentToolPose.position);
+                Assert.AreEqual(1, task.Session.AttemptId); Assert.AreEqual(resets, driver.ResetCalls);
             }
             finally { Object.DestroyImmediate(root); }
         }
@@ -374,7 +427,7 @@ namespace ClawMachine.Tests.EditMode
         public void ChallengeCatalog_HasThreeBoundTargetsAndAnOffsetMassProfile()
         {
             string[] ids = { "C01", "C02", "C03" };
-            string[] targets = { "mint-parcel", "cloud-bunny", "amber-fox" };
+            string[] targets = { "mint-parcel", "cloud-bunny", "cloud-bunny" };
             for (int i = 0; i < ids.Length; i++)
             {
                 ClawChallengeDefinition challenge = AssetDatabase.LoadAssetAtPath<ClawChallengeDefinition>("Assets/ClawMachine/Challenges/" + ids[i] + ".asset");
@@ -389,7 +442,13 @@ namespace ClawMachine.Tests.EditMode
                     if (spawn.prizeId == challenge.targetId) targetProfile = spawn.graspProfile;
                 }
                 Assert.NotNull(targetProfile, "Every target ID must have a configured spawn/profile.");
-                if (i == 2) Assert.Greater(targetProfile.centerOfMass.sqrMagnitude, 0.0001f);
+                if (i == 1)
+                {
+                    Assert.AreEqual("amber-fox", challenge.followUpTargetId);
+                    var fox = System.Array.Find(challenge.spawns, spawn => spawn.prizeId == challenge.followUpTargetId);
+                    Assert.Greater(fox.graspProfile.centerOfMass.x, 0.05f);
+                }
+                if (i == 2) Assert.IsTrue(challenge.carouselEnabled);
             }
         }
 

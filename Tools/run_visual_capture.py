@@ -24,7 +24,7 @@ from validate_project import ROOT, check_project
 
 GAMES = {
     "claw": {"namespace": "ClawMachine.Tests.PlayMode.VisualCaptureTests",
-             "scenarios": ["C01", "C02", "C03", "C04"], "views": ["front", "left", "right", "pip"],
+             "scenarios": ["C01", "C02", "C03"], "views": ["front", "left", "right", "pip"],
              "scene": "Assets/ClawMachine/Scenes/ClawMachineScene.unity",
              "prepare": "ClawMachine.Editor.ClawSceneBuilder.PrepareForValidation"},
 

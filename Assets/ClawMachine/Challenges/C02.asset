@@ -8,13 +8,14 @@ MonoBehaviour:
   m_Name: C02
   m_EditorClassIdentifier:
   challengeId: "C02"
-  title: "C02 · 云朵兔的邀请"
-  instructions: "三个物品中只有云朵兔是目标，抓错物体不会得分。"
+  title: "C02 · 兔子与狐狸"
+  instructions: "共 5 次机会。先抓云朵兔的躯干，再对准狐狸右侧的铜色配重。两件都送进出口才过关。"
   gripHint: "观察头部与躯干，选择躯干抓持带。"
   prizeId: "cloud-bunny"
   targetId: "cloud-bunny"
+  followUpTargetId: amber-fox
   seed: 20261114
-  attemptLimit: 4
+  attemptLimit: 5
   failedAttemptResetPolicy: 0
   cameraPolicy: RightDragContinuousOrbit
   successRule: ReleasedTargetFullyInsideChuteAndStable

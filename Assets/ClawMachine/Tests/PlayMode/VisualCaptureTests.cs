@@ -79,7 +79,7 @@ namespace ClawMachine.Tests.PlayMode
             Assert.NotNull(ui);
             Assert.IsTrue(ui.IsReady, ui.BootstrapError);
             Assert.AreEqual(RenderMode.ScreenSpaceOverlay, ui.OwnedCanvas.renderMode);
-            Assert.AreEqual(4, game.Challenges.Count);
+            Assert.AreEqual(3, game.Challenges.Count);
             var manifest = new Manifest { renderer = SystemInfo.graphicsDeviceType.ToString() };
             string[] names = { "front", "left", "right", "pip" };
             for (int index = 0; index < game.Challenges.Count; index++)
@@ -117,7 +117,7 @@ namespace ClawMachine.Tests.PlayMode
                     WriteShot(directory, manifest, scenario, names[view]);
                 }
             }
-            Assert.AreEqual(12, manifest.screenshots.Count);
+            Assert.AreEqual(game.Challenges.Count * names.Length, manifest.screenshots.Count);
             File.WriteAllText(manifestPath, JsonUtility.ToJson(manifest, true));
             LogAssert.NoUnexpectedReceived();
         }
