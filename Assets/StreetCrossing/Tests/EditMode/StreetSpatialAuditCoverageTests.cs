@@ -1,3 +1,4 @@
+using System.Linq;
 using NUnit.Framework;
 using StreetCrossing.Core;
 using StreetCrossing.Presentation;
