@@ -1,7 +1,7 @@
 {
   "name": "FirstPersonSokoban.PlayModeTests",
   "rootNamespace": "FirstPersonSokoban.Tests.PlayMode",
-  "references": ["FirstPersonSokoban.Runtime", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+  "references": ["FirstPersonSokoban.Runtime", "Neuralife.VirtualHand.Runtime", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,

@@ -92,6 +92,10 @@ namespace FirstPersonSokoban.Integration
             GameObject hands = prefab != null ? Instantiate(prefab) : new GameObject("FirstPersonHands");
             hands.name = "SokobanVirtualHandRoot";
             DontDestroyOnLoad(hands);
+            // This prefab supplies tracking and gesture events. The visible hands come
+            // from the avatar; drawing both rigs puts detached hands above the view.
+            foreach (Renderer renderer in hands.GetComponentsInChildren<Renderer>(true))
+                renderer.enabled = false;
 
             if (hands.GetComponent<HandGestureRecognizer>() == null)
                 hands.AddComponent<HandGestureRecognizer>();   // Awake 自动收集子级 HandRigDriver
@@ -129,8 +133,8 @@ namespace FirstPersonSokoban.Integration
                 _pushPoseActive = false;
                 if (_bodyAdapter != null && _bodyAdapter.poseController != null)
                 {
-                    _bodyAdapter.gesturePosesEnabled = true; // 恢复手势姿态映射
-                    _bodyAdapter.poseController.ApplyPose(FullBodyPoseController.PoseStanding);
+                    _bodyAdapter.gesturePosesEnabled = false;
+                    _bodyAdapter.poseController.ApplyPose(IdlePose);
                 }
             }
             float dt = Time.deltaTime;
@@ -158,9 +162,11 @@ namespace FirstPersonSokoban.Integration
                 _lastYaw = yaw;
                 _bodyInstance.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f));
                 _pushPoseActive = false;                  // SetSeated(false) 已回站立,推箱标志随之清除
-                _bodyAdapter.gesturePosesEnabled = true;  // 推箱窗口若被关卡重建截断,同样恢复手势姿态
+                _bodyAdapter.gesturePosesEnabled = false;
                 _bodyAdapter.SetSeated(false);            // 站立为默认姿态
-                _bodyAdapter.SetFirstPerson(true);        // 只隐藏头部渲染,身体可见
+                _bodyAdapter.poseController.ApplyPose(IdlePose);
+                AlignFirstPersonCamera(player);
+                _bodyAdapter.SetFirstPerson(true);
                 _bodyAdapter.SetAppearanceMode(_appearance);
                 return;
             }
@@ -219,6 +225,8 @@ namespace FirstPersonSokoban.Integration
             _bodyAdapter = _bodyInstance.GetComponent<GameIntegrationAdapter>();
             if (_bodyAdapter == null) _bodyAdapter = _bodyInstance.AddComponent<GameIntegrationAdapter>();
             _bodyAdapter.SetSeated(false);
+            _bodyAdapter.gesturePosesEnabled = false;
+            _bodyAdapter.poseController.ApplyPose(IdlePose);
             _bodyAdapter.SetFirstPerson(true);
             _bodyAdapter.SetAppearanceMode(_appearance);
 
@@ -230,6 +238,26 @@ namespace FirstPersonSokoban.Integration
             if (wristAligned > 0)
                 Debug.Log($"[SokobanFullBodyBinding] Elena 腕部地标对齐 {wristAligned}/2 只手（目标 <2 cm 残差）。");
         }
+
+        void AlignFirstPersonCamera(FirstPersonController player)
+        {
+            if (player == null || player.PlayerCamera == null || _bodyInstance == null) return;
+            var camera = player.PlayerCamera;
+            var visibility = _bodyInstance.GetComponent<FirstPersonVisibility>();
+            if (visibility != null) visibility.FirstPersonCamera = camera;
+            var eye = _bodyInstance.transform.Find("BodyRoot/EyeCenter");
+            if (eye != null)
+            {
+                // The avatar eye marker is measured from the actual FBX geometry.
+                // A small forward offset keeps the near plane clear of the face.
+                Vector3 local = camera.transform.localPosition;
+                local.y = eye.localPosition.y;
+                local.z = eye.localPosition.z + 0.05f;
+                camera.transform.localPosition = local;
+            }
+        }
+
+        static string IdlePose => FullBodyPoseController.PoseDesktopHandsVisible;
 
         // ------------------------------------------------------------------
         // IGameHandActionAdapter:手势 → 游戏动作的唯一入口。

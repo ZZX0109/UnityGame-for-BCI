@@ -7,6 +7,7 @@
 // exercises the same CreateBody() path the game uses at runtime, without any
 // scene bootstrap.
 using System.Reflection;
+using System.Linq;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -46,8 +47,9 @@ namespace Game01Integration.Tests
                 Assert.IsNotNull(adapter.visibility, "visibility not wired on the body instance.");
                 Assert.IsNotNull(adapter.appearance, "appearance not wired on the body instance.");
 
-                Assert.AreEqual("Standing", adapter.poseController.CurrentPoseName,
-                    "SetSeated(false) during CreateBody should apply the Standing idle pose.");
+                Assert.AreEqual(FullBodyPoseController.PoseDesktopHandsVisible,
+                    adapter.poseController.CurrentPoseName,
+                    "Desktop first person should place both hands in the lower view.");
                 Assert.IsTrue(adapter.visibility.FirstPersonActive,
                     "SetFirstPerson(true) during CreateBody should leave first-person visibility active.");
                 Assert.AreEqual(FullBodyAppearanceMode.Realistic, adapter.appearance.Mode,
@@ -56,7 +58,7 @@ namespace Game01Integration.Tests
             finally
             {
                 // Awake() -> SetupGestureStack() also instantiated the gesture stack root.
-                GameObject handsRoot = GameObject.Find("SokobanVirtualHandRoot");
+                GameObject handsRoot = FindGestureRoot();
                 if (handsRoot != null) Object.DestroyImmediate(handsRoot);
                 // Re-find the body even if CreateBody() threw midway, so a failure here
                 // can never leak the instance into unrelated tests (e.g. render tests).
@@ -65,6 +67,9 @@ namespace Game01Integration.Tests
                 Object.DestroyImmediate(holder);
             }
         }
+
+        static GameObject FindGestureRoot() => Resources.FindObjectsOfTypeAll<GameObject>()
+            .FirstOrDefault(go => go.name == "SokobanVirtualHandRoot" && go.scene.IsValid());
     }
 }
 #endif

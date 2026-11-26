@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Neuralife.VirtualHand.Body
@@ -37,7 +38,7 @@ namespace Neuralife.VirtualHand.Body
             if (mode == FullBodyAppearanceMode.Blue)
             {
                 EnsureStyle();
-                style.targets = BodyRenderers != null ? BodyRenderers : new Renderer[0];
+                style.targets = ResolveAppearanceRenderers();
                 // Snapshot (kept per renderer reference), material configuration and the
                 // per-slot fill are all owned by AvatarVisualStyle; the generated material
                 // is cached there, so repeated Blue calls reuse the identical instance.
@@ -73,6 +74,18 @@ namespace Neuralife.VirtualHand.Body
                 style = GetComponent<AvatarVisualStyle>();
             if (style == null)
                 style = gameObject.AddComponent<AvatarVisualStyle>();
+        }
+
+        Renderer[] ResolveAppearanceRenderers()
+        {
+            var renderers = new List<Renderer>();
+            if (BodyRenderers != null)
+                foreach (Renderer renderer in BodyRenderers)
+                    if (renderer != null && !renderers.Contains(renderer)) renderers.Add(renderer);
+            // The builder's list does not include the nested Elena hand prefabs.
+            foreach (Renderer renderer in GetComponentsInChildren<Renderer>(true))
+                if (renderer != null && !renderers.Contains(renderer)) renderers.Add(renderer);
+            return renderers.ToArray();
         }
     }
 }

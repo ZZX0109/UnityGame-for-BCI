@@ -297,6 +297,13 @@ namespace Game01Integration.Tests
                 Assert.IsNotNull(visibility.HiddenRenderers, "HiddenRenderers list not wired in prefab.");
                 Assert.GreaterOrEqual(visibility.HiddenRenderers.Length, 1,
                     "HiddenRenderers not wired in prefab; first person would hide nothing.");
+                foreach (Renderer hidden in visibility.HiddenRenderers)
+                {
+                    var skinned = hidden as SkinnedMeshRenderer;
+                    Assert.IsNotNull(skinned, "Head should be a skinned renderer.");
+                    Assert.IsNotNull(skinned.sharedMesh, "Hidden head has no mesh; the face may remain in visible body geometry.");
+                    Assert.Greater(skinned.sharedMesh.triangles.Length, 0, "Hidden head mesh is empty.");
+                }
                 Assert.IsFalse(visibility.FirstPersonActive, "Prefab must start in third person.");
 
                 Renderer[] all = root.GetComponentsInChildren<Renderer>(true);

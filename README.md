@@ -2,6 +2,8 @@
 
 Unity **2022.3.62f3c1 中国版**，目标 Windows x64。八关空间规划游戏，使用 WASD 和鼠标操作。
 
+2026-11-26 第一人称修复版：打开 `Assets/FirstPersonSokoban/Scenes/PuzzleScene.unity` 后先退出旧 Play，再等脚本编译完成并重新按 Play。场景内的玩家和相机在运行时创建，编辑状态的 Scene 视图不会显示完整关卡；进入 Play 后看 **Game** 标签。电脑端默认显示双手，按 **V** 切换写实／蓝色透明。已修复脸部进入镜头和手臂被错误放大到画面顶部的问题。可直接运行的 Windows 包位于 `BuildOutput/Windows-FaceHands-20261126/FirstPersonSokoban.exe`，须保留同目录的 Data、DLL 和其他文件。
+
 2026-11-16 本机许可已恢复：真实 Unity EditMode **80/80**、PlayMode **48/48**（含八关完整行走）通过，Windows x64包已构建。四个实际分辨率HUD截图与连续600秒1080p High采样已完成：平均 **197.59FPS**、P95 **6.97ms**；测试有已记录的外部Unity编辑器背景负载。完整证据与视觉/CPU/GPU限制见 [当前状态](Validation/CurrentStatus.md) 和 [原生验收报告](Validation/Review-20261116-NativeSokoban.md)。菜单按钮与设置页四分辨率截图未覆盖，不声明全面人工验收通过。
 
 ## 打开与操作
@@ -15,6 +17,7 @@ Unity **2022.3.62f3c1 中国版**，目标 Windows x64。八关空间规划游�
 | Z | 撤销上次推动 |
 | R | 连按两次确认重置 |
 | Esc | 暂停／继续；设置页先返回上一层 |
+| V | 写实／蓝色透明虚拟手切换 |
 
 失焦自动暂停，返回后手动继续。详细关卡与人工检查见 [八关说明](Validation/LevelRedesign-20261113.md) 和 [测试清单](Validation/ManualTest-20261112.md)。
 
