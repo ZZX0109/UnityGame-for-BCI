@@ -16,6 +16,7 @@ namespace FirstPersonSokoban.UI
             if (group == null) group = GetComponent<CanvasGroup>();
             if (routine != null) StopCoroutine(routine);
             if (!isActiveAndEnabled) return;
+            if (Neuralife.XR.PicoXR.Requested) { group.alpha = 1; group.interactable = true; routine = null; return; }
             routine = StartCoroutine(FadeIn());
         }
 

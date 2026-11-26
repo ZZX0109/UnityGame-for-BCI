@@ -51,7 +51,7 @@ namespace FirstPersonSokoban.Tests.PlayMode
 
             Assert.IsTrue(game.Loader.Interactor.TryGetAimedBox(out _),
                 "平视准星应能命中箱体，新手无需开发者设置相机");
-            Assert.IsTrue(game.CurrentGuidance.Contains("教学"), "首关应显示分步教学提示");
+            Assert.IsEmpty(game.CurrentGuidance, "首关不再叠加教学提示");
 
             game.TryPush();
             yield return WaitForAnimation(game);
@@ -212,7 +212,7 @@ namespace FirstPersonSokoban.Tests.PlayMode
             Assert.AreEqual(new Vector2Int(5, 7), game.Board.Boxes[0]);
 
             Assert.IsTrue(game.DeadlockActive, "A legal wrong-way push onto the lower wall line must report deadlock");
-            Assert.IsTrue(game.CurrentDeadlockHint.Contains("Z 撤销"));
+            Assert.IsEmpty(game.CurrentDeadlockHint, "死锁不再叠加说明面板");
             game.Undo();
             Assert.IsFalse(game.DeadlockActive, "撤销后应恢复为可玩状态");
         }
@@ -564,8 +564,7 @@ namespace FirstPersonSokoban.Tests.PlayMode
             Assert.LessOrEqual(game.Loader.Interactor.AssistAngleDegrees, 15f);
             GameUIController ui = Object.FindObjectOfType<GameUIController>();
             Assert.NotNull(ui);
-            Assert.IsTrue(ui.CurrentPrompt.Contains("1 号箱"),
-                "多箱场景必须明确显示当前选中的箱子编号");
+            Assert.IsEmpty(ui.CurrentPrompt, "箱体高亮已经标明选中对象，无需重复文字提示");
         }
 
         /// <summary>撤销必须作废旧搜索；搜索结果分帧回来且局面可解时不误报。</summary>

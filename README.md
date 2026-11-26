@@ -1,5 +1,7 @@
 # 第一人称三维推箱子
 
+PICO VR：左摇杆移动、头显瞄准、右扳机推箱，A 撤销。[串流、一体机构建与手柄操作](Packages/com.neuralife.pico-xr/README.md)。
+
 Unity **2022.3.62f3c1 中国版**，目标 Windows x64。八关空间规划游戏，使用 WASD 和鼠标操作。
 
 2026-11-16 本机许可已恢复：真实 Unity EditMode **80/80**、PlayMode **48/48**（含八关完整行走）通过，Windows x64包已构建。四个实际分辨率HUD截图与连续600秒1080p High采样已完成：平均 **197.59FPS**、P95 **6.97ms**；测试有已记录的外部Unity编辑器背景负载。完整证据与视觉/CPU/GPU限制见 [当前状态](Validation/CurrentStatus.md) 和 [原生验收报告](Validation/Review-20261116-NativeSokoban.md)。菜单按钮与设置页四分辨率截图未覆盖，不声明全面人工验收通过。
@@ -15,6 +17,8 @@ Unity **2022.3.62f3c1 中国版**，目标 Windows x64。八关空间规划游�
 | Z | 撤销上次推动 |
 | R | 连按两次确认重置 |
 | Esc | 暂停／继续；设置页先返回上一层 |
+
+游戏中只保留底部操作栏；推箱失败时短暂提示靠近、站正或避开障碍，随后自动消失。关卡直接开始，不再弹教学说明。
 
 失焦自动暂停，返回后手动继续。详细关卡与人工检查见 [八关说明](Validation/LevelRedesign-20261113.md) 和 [测试清单](Validation/ManualTest-20261112.md)。
 

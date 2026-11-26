@@ -117,6 +117,23 @@ namespace FirstPersonSokoban.UI
             sessionTime.text = $"{seconds / 60:00}:{seconds % 60:00}";
         }
 
+        private readonly Neuralife.XR.PicoQuietHints vrHints = new Neuralife.XR.PicoQuietHints();
+        private void LateUpdate()
+        {
+            if (!Neuralife.XR.PicoXR.Requested || !hud || game == null) return;
+            var view = Camera.main;
+            if (!view) return;
+            vrHints.Tick(game.Phase == GamePhase.Playing, Time.unscaledTime, view.transform.position, view.transform.rotation,
+                Neuralife.XR.PicoXR.Controls.Move.sqrMagnitude > 0.01f || Mathf.Abs(Neuralife.XR.PicoXR.Controls.TurnDegrees) > 0);
+            foreach (Transform child in hud.transform)
+            {
+                bool controls = child.name == "Control Plate" || child.name == "Control Labels";
+                bool message = child.name == "Movement Assist Plate" || child.name == "Movement Assist";
+                child.gameObject.SetActive((controls && vrHints.ControlsVisible) || (message && vrHints.MessageVisible));
+            }
+            movementAssist.text = vrHints.Message ?? "";
+        }
+
         private void BuildCanvas()
         {
             GameObject canvasObject = new GameObject("Game UI · Canvas",
@@ -131,15 +148,16 @@ namespace FirstPersonSokoban.UI
             scaler.referenceResolution = new Vector2(1920, 1080);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
             scaler.matchWidthOrHeight = 0.5f;
+            Neuralife.XR.PicoCanvas.Configure(canvas, new Vector2(1920, 1080));
         }
 
         private void BuildHUD()
         {
             hud = Group(canvasRoot, "HUD");
             PanelImage(hud.transform, "Level Plate", new Vector2(0, 1), new Vector2(0, 1),
-                new Vector2(32, -28), new Vector2(320, 126), Hex("FBF7EF", 0.95f));
+                new Vector2(32, -28), new Vector2(320, 92), Hex("FBF7EF", 0.95f));
             LineImage(hud.transform, "Level Accent", new Vector2(0, 1), new Vector2(0, 1),
-                new Vector2(32, -28), new Vector2(3, 126), Accent);
+                new Vector2(32, -28), new Vector2(3, 92), Accent);
             levelNumber = Label(hud.transform, "Level Number", "LAB / 01", 14, Muted,
                 new Vector2(0, 1), new Vector2(0, 1), new Vector2(54, -40), new Vector2(260, 24));
             levelTitle = Label(hud.transform, "Level Title", "初次接触", 25, White,
@@ -172,7 +190,7 @@ namespace FirstPersonSokoban.UI
             interaction = Group(hud.transform, "Interaction");
             PanelImage(interaction.transform, "Prompt Plate", new Vector2(0.5f, 0), new Vector2(0.5f, 0),
                 new Vector2(0, 124), new Vector2(460, 52), Hex("FBF7EF", 0.97f));
-            interactionText = Label(interaction.transform, "Prompt", "E  推动模块", 19, Accent,
+            interactionText = Label(interaction.transform, "Prompt", "", 19, Accent,
                 new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 125), new Vector2(436, 48), TextAnchor.MiddleCenter, FontStyle.Bold);
             interaction.alpha = 0;
             interaction.gameObject.SetActive(false);
@@ -195,7 +213,7 @@ namespace FirstPersonSokoban.UI
             deadlock.gameObject.SetActive(false);
             PanelImage(hud.transform, "Control Plate", new Vector2(0.5f, 0), new Vector2(0.5f, 0),
                 new Vector2(0, 28), new Vector2(1000, 38), Panel);
-            Label(hud.transform, "Control Labels", "WASD  移动    E  推动    Z  撤销    R  重置    ESC  暂停", 16, Muted,
+            Label(hud.transform, "Control Labels", Neuralife.XR.PicoXR.Requested ? "左摇杆 移动 · 右摇杆 转向 · 右扳机 推动 · A 撤销 · B 重置 · X 暂停" : "WASD 移动 · 鼠标 观察 · E 推动 · Z 撤销 · R 重置 · ESC 暂停", 16, Muted,
                 new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 28), new Vector2(980, 36), TextAnchor.MiddleCenter);
             movementAssistPlate = PanelImage(hud.transform, "Movement Assist Plate", new Vector2(0.5f, 0), new Vector2(0.5f, 0),
                 new Vector2(0, 76), new Vector2(880, 40), Panel);
@@ -213,9 +231,9 @@ namespace FirstPersonSokoban.UI
 
             toast = Group(hud.transform, "Toast");
             PanelImage(toast.transform, "Toast Plate", new Vector2(0.5f, 0), new Vector2(0.5f, 0),
-                new Vector2(0, 250), new Vector2(780, 48), Panel);
+                new Vector2(0, 82), new Vector2(780, 48), Panel);
             toastText = Label(toast.transform, "Toast Text", "", 18, White,
-                new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 251), new Vector2(748, 44), TextAnchor.MiddleCenter);
+                new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 83), new Vector2(748, 44), TextAnchor.MiddleCenter);
             toast.alpha = 0;
             toast.gameObject.SetActive(false);
         }
@@ -254,8 +272,8 @@ namespace FirstPersonSokoban.UI
                 new Vector2(-64, 0), new Vector2(520, 670), Panel).rectTransform;
             Border(levelPanel.GetComponent<Image>(), Line);
             SoftShadow(levelPanel.GetComponent<Image>());
-            Label(levelPanel, "Select Eyebrow", "TRAINING PROGRAM", 15, Accent,
-                new Vector2(0, 1), new Vector2(0, 1), new Vector2(28, -22), new Vector2(280, 26), style: FontStyle.Bold);
+            Label(levelPanel, "Select Eyebrow", Neuralife.XR.PicoXR.Requested ? "左摇杆选择 · A 确认" : "TRAINING PROGRAM", 15, Accent,
+                new Vector2(0, 1), new Vector2(0, 1), new Vector2(28, -22), new Vector2(450, 32), style: FontStyle.Bold);
             Label(levelPanel, "Select Title", "训练关卡", 32, White,
                 new Vector2(0, 1), new Vector2(0, 1), new Vector2(28, -50), new Vector2(230, 52), style: FontStyle.Bold);
             menuProgress = Label(levelPanel, "Chapter Progress Label", "0 / 8 已完成", 15, Muted,
@@ -349,8 +367,8 @@ namespace FirstPersonSokoban.UI
             continueButtonRect.offsetMax = new Vector2(-28, 82);
             Button(levelPanel, "Settings", "设置", new Vector2(1, 1), new Vector2(1, 1),
                 new Vector2(-24, -16), new Vector2(90, 34), ShowSettings, false)
-                .GetComponentInChildren<Text>().fontSize = 16;
-            Label(levelPanel, "Scroll Hint", "滚动查看全部关卡", 14, Muted,
+                .GetComponentInChildren<Text>().fontSize = Neuralife.XR.PicoXR.Requested ? 24 : 16;
+            Label(levelPanel, "Scroll Hint", Neuralife.XR.PicoXR.Requested ? "摇杆上下选择 · A 开始" : "滚动查看全部关卡", 14, Muted,
                 new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 88), new Vector2(330, 22), TextAnchor.MiddleCenter);
             Button(menu.transform, "Exit", "退出", new Vector2(1, 0), new Vector2(1, 0),
                 new Vector2(-56, 22), new Vector2(100, 38), game.RequestExit, false, true);
@@ -359,6 +377,27 @@ namespace FirstPersonSokoban.UI
             menuLayout.identityContent = identityContent;
             menuLayout.levelPanel = levelPanel;
             menuLayout.Apply(Screen.width, Screen.height, true);
+            if (Neuralife.XR.PicoXR.Requested)
+            {
+                foreach (string decorative in new[] { "Brand", "Edition", "Footer" }) menu.transform.Find(decorative)?.gameObject.SetActive(false);
+                levelPanel.Find("Select Title").GetComponent<RectTransform>().anchoredPosition = new Vector2(28, -64);
+                chapterTrack.anchoredPosition = new Vector2(28, -140);
+                viewport.offsetMin = new Vector2(24, 140); viewport.offsetMax = new Vector2(-24, -160);
+                var settingsButton = levelPanel.Find("Settings").GetComponent<RectTransform>(); settingsButton.sizeDelta = new Vector2(120, 48);
+                foreach (Button card in levelButtons)
+                {
+                    card.transform.Find("Room Layout").gameObject.SetActive(false);
+                    card.transform.Find("Number").GetComponent<RectTransform>().anchoredPosition = new Vector2(14, 0);
+                    foreach (string textName in new[] { "Title", "Subtitle" })
+                    {
+                        var textRect = card.transform.Find(textName).GetComponent<RectTransform>();
+                        textRect.anchorMax = new Vector2(1, 0.5f);
+                        textRect.sizeDelta = new Vector2(-276, textName == "Title" ? 46 : 40);
+                        textRect.GetComponent<Text>().horizontalOverflow = HorizontalWrapMode.Wrap;
+                    }
+                    card.transform.Find("Note").GetComponent<RectTransform>().sizeDelta = new Vector2(160, 80);
+                }
+            }
             menu.gameObject.AddComponent<PanelMotion>();
         }
 
@@ -384,7 +423,7 @@ namespace FirstPersonSokoban.UI
                 Vector2.one * 0.5f, Vector2.one * 0.5f, new Vector2(0, 252), new Vector2(440, 32), TextAnchor.MiddleCenter, FontStyle.Bold);
             Label(card, "Pause Title", "暂停一下", 42, White,
                 Vector2.one * 0.5f, Vector2.one * 0.5f, new Vector2(0, 184), new Vector2(440, 70), TextAnchor.MiddleCenter, FontStyle.Bold);
-            Label(card, "Pause Description", "进度仍在这里，准备好再继续。", 18, Muted,
+            Label(card, "Pause Description", Neuralife.XR.PicoXR.Requested ? "左摇杆移动 · 右扳机推动 · A 撤销 · B 重置" : "进度仍在这里，准备好再继续。", 18, Muted,
                 Vector2.one * 0.5f, Vector2.one * 0.5f, new Vector2(0, 130), new Vector2(460, 34), TextAnchor.MiddleCenter);
             Button(card, "Resume", "继续探索  →", Vector2.one * 0.5f, Vector2.one * 0.5f,
                 new Vector2(0, 62), new Vector2(400, 58), () => game.Resume());
@@ -396,7 +435,7 @@ namespace FirstPersonSokoban.UI
                 new Vector2(0, -146), new Vector2(400, 54), () => game.ShowMenu(), false);
             Button(card, "Exit", "退出游戏", Vector2.one * 0.5f, Vector2.one * 0.5f,
                 new Vector2(0, -214), new Vector2(400, 50), game.RequestExit, false, true);
-            Label(card, "Pause Hint", "ESC 继续  ·  切出窗口后会自动暂停", 16, Muted,
+            Label(card, "Pause Hint", Neuralife.XR.PicoXR.Requested ? "A 确认 · X 继续" : "ESC 继续  ·  切出窗口后会自动暂停", 16, Muted,
                 Vector2.one * 0.5f, Vector2.one * 0.5f, new Vector2(0, -284), new Vector2(490, 30), TextAnchor.MiddleCenter);
         }
 
@@ -408,7 +447,7 @@ namespace FirstPersonSokoban.UI
                 Vector2.one * 0.5f, Vector2.one * 0.5f, new Vector2(0, 350), new Vector2(560, 32), TextAnchor.MiddleCenter, FontStyle.Bold);
             Label(settingsCard, "Settings Title", "设置与舒适度", 38, White,
                 Vector2.one * 0.5f, Vector2.one * 0.5f, new Vector2(0, 294), new Vector2(560, 62), TextAnchor.MiddleCenter, FontStyle.Bold);
-            Label(settingsCard, "Settings Note", "点击数值切换 · 自动保存", 17, Muted,
+            Label(settingsCard, "Settings Note", Neuralife.XR.PicoXR.Requested ? "PICO 视角由头显控制 · 桌面相机设置已停用" : "点击数值切换 · 自动保存", 17, Muted,
                 Vector2.one * 0.5f, Vector2.one * 0.5f, new Vector2(0, 244), new Vector2(560, 30), TextAnchor.MiddleCenter);
             settingButtons = new Button[8];
             settingButtons[0] = CycleRow("鼠标灵敏度", 180, CycleSensitivity);
@@ -464,10 +503,12 @@ namespace FirstPersonSokoban.UI
         private void RefreshSettings()
         {
             if (settingButtons == null) return;
+            if (Neuralife.XR.PicoXR.Requested)
+                foreach (int index in new[] { 0, 1, 2, 3, 4 }) settingButtons[index].interactable = false;
             SetButtonText(0, GameSettings.MouseSensitivity.ToString("0.0"));
             SetButtonText(1, GameSettings.FieldOfView.ToString("0"));
             SetButtonText(2, GameSettings.InvertY ? "开" : "关");
-            SetButtonText(3, GameSettings.ComfortMode ? "开 · 0.55 秒" : "关 · 0.38 秒");
+            SetButtonText(3, Neuralife.XR.PicoXR.Requested ? "VR 固定慢速" : GameSettings.ComfortMode ? "开 · 0.55 秒" : "关 · 0.38 秒");
             SetButtonText(4, GameSettings.FullScreen ? "开" : "关");
             SetButtonText(5, $"{Mathf.RoundToInt(GameSettings.MasterVolume * 100f)} %");
             SetButtonText(6, GameSettings.AmbientAudio ? "开" : "关");
@@ -509,6 +550,7 @@ namespace FirstPersonSokoban.UI
         public void ShowMenu()
         {
             ClearDialogCallbacks();
+            ClearMessage();
             RefreshLevelCards();
             SetOnly(menu);
             hud.gameObject.SetActive(false);
@@ -616,6 +658,11 @@ namespace FirstPersonSokoban.UI
 
         public void SetMovementAssist(string message)
         {
+            if (Neuralife.XR.PicoXR.Requested)
+            {
+                if (vrHints.Notify(message, Time.unscaledTime)) Neuralife.XR.PicoCanvas.RecenterAll();
+                return;
+            }
             movementAssist.text = message;
             movementAssistPlate.gameObject.SetActive(!string.IsNullOrEmpty(message));
         }
@@ -678,7 +725,7 @@ namespace FirstPersonSokoban.UI
         {
             levelNumber.text = $"LAB / {number:00}";
             levelTitle.text = title;
-            levelFocus.text = LevelCatalog.Get(number - 1).Subtitle;
+            levelFocus.text = string.Empty;
         }
 
         public void SetStats(int completed, int total, int pushes)
@@ -712,8 +759,18 @@ namespace FirstPersonSokoban.UI
             deadlock.gameObject.SetActive(active && hud.gameObject.activeSelf);
         }
 
+        public void ClearMessage()
+        {
+            if (toastRoutine != null) StopCoroutine(toastRoutine);
+            toastRoutine = null;
+            toastText.text = string.Empty;
+            toast.alpha = 0f;
+            toast.gameObject.SetActive(false);
+        }
+
         public void FlashMessage(string message)
         {
+            if (Neuralife.XR.PicoXR.Requested) { SetMovementAssist(message); return; }
             if (toastRoutine != null) StopCoroutine(toastRoutine);
             toastRoutine = StartCoroutine(ShowToast(message));
         }
@@ -785,6 +842,16 @@ namespace FirstPersonSokoban.UI
                 }
             }
             if (visible != null && visible != victory) LabAudio.Play(SoundCue.PanelOpen);
+            if (Neuralife.XR.PicoXR.Requested)
+            {
+                Selectable primary = null;
+                string name = visible == menu ? "Continue" : visible == victory ? "Next" : visible == pause ? "Resume" :
+                    visible == confirmation ? "Cancel" : visible == mechanism ? "Begin" : "Settings Back";
+                if (visible)
+                    foreach (Button button in visible.GetComponentsInChildren<Button>(true))
+                        if (button.name == name) { primary = button; break; }
+                Neuralife.XR.PicoMenuNavigation.SetPage(visible ? visible.transform : null, primary);
+            }
         }
 
         private static CanvasGroup Group(Transform parent, string name)

@@ -1,5 +1,6 @@
 using FirstPersonSokoban.UI;
 using FirstPersonSokoban.Presentation;
+using Neuralife.XR;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
@@ -10,8 +11,8 @@ namespace FirstPersonSokoban.Core
         private void Awake()
         {
             // 默认质量配置开启 VSync，这里只是给出桌面端的帧率上限，不等于"已锁定 60FPS"。
-            Application.targetFrameRate = 60;
-            if (Application.isPlaying) Screen.fullScreen = GameSettings.FullScreen;
+            Application.targetFrameRate = PicoXR.Requested ? -1 : 60;
+            if (Application.isPlaying && !PicoXR.Requested) Screen.fullScreen = GameSettings.FullScreen;
             ConfigureEnvironment();
             EnsureEventSystem();
             gameObject.AddComponent<LabAudio>();
