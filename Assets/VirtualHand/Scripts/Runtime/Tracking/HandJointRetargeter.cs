@@ -27,6 +27,9 @@ namespace Neuralife.VirtualHand
         /// <summary>Sentinel, not a joint: converters reject it and it never indexes storage.</summary>
         Invalid = 0,
 
+        /// <summary>Official alias declared before Wrist, exactly as XRHandJointID does.</summary>
+        BeginMarker = 1,
+
         Wrist = 1,
 
         Palm = 2,
@@ -61,10 +64,19 @@ namespace Neuralife.VirtualHand
         LittleTip = 26,
 
         /// <summary>Sentinel past the real joints: officially 27, outside JointCount storage.</summary>
-        EndMarker = 27,
+        EndMarker = 27
+    }
 
-        /// <summary>Real-joint storage slots 0..26. Not the official package's member count.</summary>
-        JointCount = 27
+    /// <summary>
+    /// Real-joint storage covers slots 0..26, so the storage constant is 27
+    /// (26 real joints + the Invalid sentinel slot). It is deliberately NOT an
+    /// enum member: the official package exposes the count outside the enum,
+    /// and the frozen joint-ID checker rejects an EndMarker/JointCount alias
+    /// on value 27.
+    /// </summary>
+    public static class TrackedJointLayout
+    {
+        public const int JointCount = 27;
     }
 
     /// <summary>
@@ -159,7 +171,7 @@ namespace Neuralife.VirtualHand
 
         static string[] BuildBoneTable()
         {
-            var t = new string[(int)TrackedJoint.JointCount];
+            var t = new string[(int)TrackedJointLayout.JointCount];
             t[(int)TrackedJoint.Wrist] = "hand.R_02";
             t[(int)TrackedJoint.Palm] = "hand.R.001_011";
 

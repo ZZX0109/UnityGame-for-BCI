@@ -60,7 +60,7 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(2, (int)TrackedJoint.Palm, "official XR Hands 1.4.3 Palm=2");
             Assert.AreEqual(26, (int)TrackedJoint.LittleTip);
             Assert.AreEqual(27, (int)TrackedJoint.EndMarker, "EndMarker is its own sentinel, not LittleTip");
-            Assert.AreEqual(27, (int)TrackedJoint.JointCount, "27 storage slots, indexed 0..26");
+            Assert.AreEqual(27, (int)TrackedJointLayout.JointCount, "27 storage slots, indexed 0..26");
         }
 
         [Test]
@@ -114,7 +114,7 @@ namespace Neuralife.VirtualHand.Tests
         [Test]
         public void JointIds_EndMarkerCannotIndexStorage()
         {
-            Assert.GreaterOrEqual((int)TrackedJoint.EndMarker, (int)TrackedJoint.JointCount,
+            Assert.GreaterOrEqual((int)TrackedJoint.EndMarker, (int)TrackedJointLayout.JointCount,
                 "EndMarker=27 sits one past the last storage slot (0..26) and must never index a pose array");
         }
 
@@ -173,7 +173,7 @@ namespace Neuralife.VirtualHand.Tests
                 if (!string.IsNullOrEmpty(b.name)) known.Add(b.name);
 
             var missing = new List<string>();
-            for (int i = 0; i < (int)TrackedJoint.JointCount; i++)
+            for (int i = 0; i < (int)TrackedJointLayout.JointCount; i++)
             {
                 string bone = HandJointRetargeter.ElenaBoneName((TrackedJoint)i);
                 if (string.IsNullOrEmpty(bone)) continue;
@@ -187,8 +187,8 @@ namespace Neuralife.VirtualHand.Tests
         [Test]
         public void FingerCurl_AllJointsInvalidFallsBackInsteadOfReportingStraight()
         {
-            var poses = new Pose[(int)TrackedJoint.JointCount];
-            var validity = new bool[(int)TrackedJoint.JointCount];   // all false
+            var poses = new Pose[(int)TrackedJointLayout.JointCount];
+            var validity = new bool[(int)TrackedJointLayout.JointCount];   // all false
 
             float curl = HandJointRetargeter.FingerCurl(poses, validity, 1, 90f, 0.42f);
 
@@ -203,8 +203,8 @@ namespace Neuralife.VirtualHand.Tests
             var fallback = new float[20];
             for (int i = 0; i < 20; i++) fallback[i] = 0.25f;
 
-            var poses = new Pose[(int)TrackedJoint.JointCount];
-            var validity = new bool[(int)TrackedJoint.JointCount];
+            var poses = new Pose[(int)TrackedJointLayout.JointCount];
+            var validity = new bool[(int)TrackedJointLayout.JointCount];
 
             HandJointRetargeter.FillControls(destination, poses, validity, fallback);
 
@@ -230,7 +230,7 @@ namespace Neuralife.VirtualHand.Tests
             side = side,
             wristPositionValid = true,
             wristRotationValid = true,
-            jointValidity = new bool[(int)TrackedJoint.JointCount]
+            jointValidity = new bool[(int)TrackedJointLayout.JointCount]
         };
 
         // NOTE: jointValidity is all-false above, so wrist validity drives AnyValid.
