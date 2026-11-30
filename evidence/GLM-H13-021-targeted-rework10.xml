@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="35" result="Passed" total="35" passed="35" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-01 03:00:36Z" end-time="2026-12-01 03:00:37Z" duration="0.0614518">
+  <test-suite type="TestSuite" id="1263" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="220" result="Passed" start-time="2026-12-01 03:00:36Z" end-time="2026-12-01 03:00:37Z" duration="0.061452" total="35" passed="35" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1513" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h13-021/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="195" result="Passed" start-time="2026-12-01 03:00:36Z" end-time="2026-12-01 03:00:37Z" duration="0.052622" total="35" passed="35" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="36400" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1514" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="193" result="Passed" start-time="2026-12-01 03:00:36Z" end-time="2026-12-01 03:00:37Z" duration="0.051960" total="35" passed="35" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1515" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="193" result="Passed" start-time="2026-12-01 03:00:36Z" end-time="2026-12-01 03:00:37Z" duration="0.048406" total="35" passed="35" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1517" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="168" result="Passed" start-time="2026-12-01 03:00:36Z" end-time="2026-12-01 03:00:37Z" duration="0.044870" total="35" passed="35" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1360" name="GLM_H13_021Tests" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" testcasecount="35" result="Passed" start-time="2026-12-01 03:00:36Z" end-time="2026-12-01 03:00:37Z" duration="0.040997" total="35" passed="35" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1364" name="Edge_ControllerToHandSwitch_AlwaysSegmented" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests.Edge_ControllerToHandSwitch_AlwaysSegmented" methodname="Edge_ControllerToHandSwitch_AlwaysSegmented" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" seed="348486553" result="Passed" start-time="2026-12-01 03:00:36Z" end-time="2026-12-01 03:00:37Z" duration="0.010648" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1363" name="Edge_DualSourceSameFrame_SingleDeterministicWinner" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests.Edge_DualSourceSameFrame_SingleDeterministicWinner" methodname="Edge_DualSourceSameFrame_SingleDeterministicWinner" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" seed="541636410" result="Passed" start-time="2026-12-01 03:00:37Z" end-time="2026-12-01 03:00:37Z" duration="0.000299" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1371" name="Fault_NoCandidateEver_StartupIsTypedNoDriver" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests.Fault_NoCandidateEver_StartupIsTypedNoDriver" methodname="Fault_NoCandidateEver_StartupIsTypedNoDriver" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" seed="1844952631" result="Passed" start-time="2026-12-01 03:00:37Z" end-time="2026-12-01 03:00:37Z" duration="0.000679" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1365" name="Fault_OneHandMixedMode_IndependentArbiters" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests.Fault_OneHandMixedMode_IndependentArbiters" methodname="Fault_OneHandMixedMode_IndependentArbiters" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" seed="1293787873" result="Passed" start-time="2026-12-01 03:00:37Z" end-time="2026-12-01 03:00:37Z" duration="0.000136" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1370" name="Fault_RecoveryAfterTotalLoss_OpensFreshSegment" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests.Fault_RecoveryAfterTotalLoss_OpensFreshSegment" methodname="Fault_RecoveryAfterTotalLoss_OpensFreshSegment" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" seed="1387363172" result="Passed" start-time="2026-12-01 03:00:37Z" end-time="2026-12-01 03:00:37Z" duration="0.000137" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1366" name="Fault_StaleReplay_FallsBackToLiveSource" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests.Fault_StaleReplay_FallsBackToLiveSource" methodname="Fault_StaleReplay_FallsBackToLiveSource" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" seed="1849745818" result="Passed" start-time="2026-12-01 03:00:37Z" end-time="2026-12-01 03:00:37Z" duration="0.000110" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1369" name="Fault_TotalLoss_ReleasesDriver_TypedNoDriver" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests.Fault_TotalLoss_ReleasesDriver_TypedNoDriver" methodname="Fault_TotalLoss_ReleasesDriver_TypedNoDriver" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" seed="150282795" result="Passed" start-time="2026-12-01 03:00:37Z" end-time="2026-12-01 03:00:37Z" duration="0.000408" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1368" name="Fault_UndefinedSourceValue_HigherPriority_CannotWin" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests.Fault_UndefinedSourceValue_HigherPriority_CannotWin" methodname="Fault_UndefinedSourceValue_HigherPriority_CannotWin" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" seed="1336981670" result="Passed" start-time="2026-12-01 03:00:37Z" end-time="2026-12-01 03:00:37Z" duration="0.001102" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1367" name="Fault_UndefinedSourceValue_IsRejectedTyped_NeverActive" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests.Fault_UndefinedSourceValue_IsRejectedTyped_NeverActive" methodname="Fault_UndefinedSourceValue_IsRejectedTyped_NeverActive" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" seed="1711617925" result="Passed" start-time="2026-12-01 03:00:37Z" end-time="2026-12-01 03:00:37Z" duration="0.000203" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1361" name="Nominal_HighestPriorityAvailableWins" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests.Nominal_HighestPriorityAvailableWins" methodname="Nominal_HighestPriorityAvailableWins" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" seed="1124567569" result="Passed" start-time="2026-12-01 03:00:37Z" end-time="2026-12-01 03:00:37Z" duration="0.000110" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1362" name="Nominal_UnchangedDriver_NoNewSegment" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests.Nominal_UnchangedDriver_NoNewSegment" methodname="Nominal_UnchangedDriver_NoNewSegment" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" seed="1739640993" result="Passed" start-time="2026-12-01 03:00:37Z" end-time="2026-12-01 03:00:37Z" duration="0.000090" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1376" name="Replay_DecisionStream_ByteStable" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests.Replay_DecisionStream_ByteStable" methodname="Replay_DecisionStream_ByteStable" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" seed="1415316833" result="Passed" start-time="2026-12-01 03:00:37Z" end-time="2026-12-01 03:00:37Z" duration="0.000726" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1391" name="Rework10_AuthorityGate_RejectsDirectSetControlsWrite" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests.Rework10_AuthorityGate_RejectsDirectSetControlsWrite" methodname="Rework10_AuthorityGate_RejectsDirectSetControlsWrite" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" seed="227605279" result="Passed" start-time="2026-12-01 03:00:37Z" end-time="2026-12-01 03:00:37Z" duration="0.005573" asserts="0">
+                <properties />
+                <output><![CDATA[Assertion failed on expression: 'ShouldRunBehaviour()'
+Assertion failed on expression: 'ShouldRunBehaviour()'
+Assertion failed on expression: 'ShouldRunBehaviour()'
+[HandRigDriver] SetControls rejected: authority gate closed on 'left-driver-write' (pose held).
+Assertion failed on expression: 'ShouldRunBehaviour()'
+]]></output>
+              </test-case>
+              <test-case id="1392" name="Rework10_CompositionRoot_SelfWiresFromHierarchy" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests.Rework10_CompositionRoot_SelfWiresFromHierarchy" methodname="Rework10_CompositionRoot_SelfWiresFromHierarchy" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" seed="300639914" result="Passed" start-time="2026-12-01 03:00:37Z" end-time="2026-12-01 03:00:37Z" duration="0.001801" asserts="0">
+                <properties />
+                <output><![CDATA[
+IgnoreFailingMessages:true
+Assertion failed on expression: 'ShouldRunBehaviour()'
+Assertion failed on expression: 'ShouldRunBehaviour()'
+Assertion failed on expression: 'ShouldRunBehaviour()'
+
+IgnoreFailingMessages:false
+]]></output>
+              </test-case>
+              <test-case id="1372" name="Rework4_DecisionCarriesIdentityAndProvenance" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests.Rework4_DecisionCarriesIdentityAndProvenance" methodname="Rework4_DecisionCarriesIdentityAndProvenance" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" seed="1740059474" result="Passed" start-time="2026-12-01 03:00:37Z" end-time="2026-12-01 03:00:37Z" duration="0.000167" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1374" name="Rework4_DriverlessDecision_CarriesNoIdentity" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests.Rework4_DriverlessDecision_CarriesNoIdentity" methodname="Rework4_DriverlessDecision_CarriesNoIdentity" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" seed="2081822785" result="Passed" start-time="2026-12-01 03:00:37Z" end-time="2026-12-01 03:00:37Z" duration="0.000118" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1375" name="Rework4_ReportFresh_KeepsCandidateAlive" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests.Rework4_ReportFresh_KeepsCandidateAlive" methodname="Rework4_ReportFresh_KeepsCandidateAlive" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" seed="1814110826" result="Passed" start-time="2026-12-01 03:00:37Z" end-time="2026-12-01 03:00:37Z" duration="0.000146" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1373" name="Rework4_StaleReplay_AgesOutWithoutManualToggle" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests.Rework4_StaleReplay_AgesOutWithoutManualToggle" methodname="Rework4_StaleReplay_AgesOutWithoutManualToggle" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" seed="1506753713" result="Passed" start-time="2026-12-01 03:00:37Z" end-time="2026-12-01 03:00:37Z" duration="0.000125" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1377" name="Rework5_AcceptedSample_MonotonicArrivalClock" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests.Rework5_AcceptedSample_MonotonicArrivalClock" methodname="Rework5_AcceptedSample_MonotonicArrivalClock" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" seed="483236420" result="Passed" start-time="2026-12-01 03:00:37Z" end-time="2026-12-01 03:00:37Z" duration="0.000130" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1378" name="Rework5_DuplicateAndOutOfOrder_RejectedNeverExtendLease" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests.Rework5_DuplicateAndOutOfOrder_RejectedNeverExtendLease" methodname="Rework5_DuplicateAndOutOfOrder_RejectedNeverExtendLease" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" seed="943079729" result="Passed" start-time="2026-12-01 03:00:37Z" end-time="2026-12-01 03:00:37Z" duration="0.000204" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1379" name="Rework5_FutureAndNonFinite_TimestampsRejected" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests.Rework5_FutureAndNonFinite_TimestampsRejected" methodname="Rework5_FutureAndNonFinite_TimestampsRejected" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" seed="1808911624" result="Passed" start-time="2026-12-01 03:00:37Z" end-time="2026-12-01 03:00:37Z" duration="0.000090" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1381" name="Rework5_H03Ingestion_WiresArbiterOverAcceptedFrames" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests.Rework5_H03Ingestion_WiresArbiterOverAcceptedFrames" methodname="Rework5_H03Ingestion_WiresArbiterOverAcceptedFrames" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" seed="1707131907" result="Passed" start-time="2026-12-01 03:00:37Z" end-time="2026-12-01 03:00:37Z" duration="0.000381" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1380" name="Rework5_NoAcceptedSample_NeverEffectiveWithAgeing" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests.Rework5_NoAcceptedSample_NeverEffectiveWithAgeing" methodname="Rework5_NoAcceptedSample_NeverEffectiveWithAgeing" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" seed="1739770011" result="Passed" start-time="2026-12-01 03:00:37Z" end-time="2026-12-01 03:00:37Z" duration="0.000116" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1383" name="Rework6_NonMonotonicClockReadings_Refused" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests.Rework6_NonMonotonicClockReadings_Refused" methodname="Rework6_NonMonotonicClockReadings_Refused" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" seed="2074343318" result="Passed" start-time="2026-12-01 03:00:37Z" end-time="2026-12-01 03:00:37Z" duration="0.000597" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1382" name="Rework6_SilentStream_ExpiresWithRealElapsedTime" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests.Rework6_SilentStream_ExpiresWithRealElapsedTime" methodname="Rework6_SilentStream_ExpiresWithRealElapsedTime" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" seed="670922703" result="Passed" start-time="2026-12-01 03:00:37Z" end-time="2026-12-01 03:00:37Z" duration="0.000181" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1385" name="Rework7_HeldDisplayState_NeverDrivesArbiter" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests.Rework7_HeldDisplayState_NeverDrivesArbiter" methodname="Rework7_HeldDisplayState_NeverDrivesArbiter" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" seed="1587121596" result="Passed" start-time="2026-12-01 03:00:37Z" end-time="2026-12-01 03:00:37Z" duration="0.000161" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1387" name="Rework7_RealTick_DuplicateFloodAtMatchedClock_DoesNotExtend" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests.Rework7_RealTick_DuplicateFloodAtMatchedClock_DoesNotExtend" methodname="Rework7_RealTick_DuplicateFloodAtMatchedClock_DoesNotExtend" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" seed="1259510513" result="Passed" start-time="2026-12-01 03:00:37Z" end-time="2026-12-01 03:00:37Z" duration="0.000309" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1384" name="Rework7_RealTick_SilenceExpiresLease_AndLostFiresOnce" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests.Rework7_RealTick_SilenceExpiresLease_AndLostFiresOnce" methodname="Rework7_RealTick_SilenceExpiresLease_AndLostFiresOnce" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" seed="77399643" result="Passed" start-time="2026-12-01 03:00:37Z" end-time="2026-12-01 03:00:37Z" duration="0.000147" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1386" name="Rework7_RuntimeHook_RealTickOnceOnlyBoundaries" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests.Rework7_RuntimeHook_RealTickOnceOnlyBoundaries" methodname="Rework7_RuntimeHook_RealTickOnceOnlyBoundaries" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" seed="575618918" result="Passed" start-time="2026-12-01 03:00:37Z" end-time="2026-12-01 03:00:37Z" duration="0.000396" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1394" name="Rework8_DuplicateFramesVersusSilence_SameClockDomain" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests.Rework8_DuplicateFramesVersusSilence_SameClockDomain" methodname="Rework8_DuplicateFramesVersusSilence_SameClockDomain" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" seed="2022423925" result="Passed" start-time="2026-12-01 03:00:37Z" end-time="2026-12-01 03:00:37Z" duration="0.000315" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1393" name="Rework8_OneHandFreshFrame_NeverRenewsOtherHandsLease" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests.Rework8_OneHandFreshFrame_NeverRenewsOtherHandsLease" methodname="Rework8_OneHandFreshFrame_NeverRenewsOtherHandsLease" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" seed="1411167268" result="Passed" start-time="2026-12-01 03:00:37Z" end-time="2026-12-01 03:00:37Z" duration="0.000405" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1395" name="Rework8_ProductionHost_TicksHooksAndDrivesAuthorityConsumer" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests.Rework8_ProductionHost_TicksHooksAndDrivesAuthorityConsumer" methodname="Rework8_ProductionHost_TicksHooksAndDrivesAuthorityConsumer" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" seed="463448693" result="Passed" start-time="2026-12-01 03:00:37Z" end-time="2026-12-01 03:00:37Z" duration="0.002250" asserts="0">
+                <properties />
+                <output><![CDATA[Assertion failed on expression: 'ShouldRunBehaviour()'
+Assertion failed on expression: 'ShouldRunBehaviour()'
+Assertion failed on expression: 'ShouldRunBehaviour()'
+Assertion failed on expression: 'ShouldRunBehaviour()'
+]]></output>
+              </test-case>
+              <test-case id="1390" name="Rework9_AuthorityLoss_GatesDriveNotGameObject" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests.Rework9_AuthorityLoss_GatesDriveNotGameObject" methodname="Rework9_AuthorityLoss_GatesDriveNotGameObject" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" seed="1586518500" result="Passed" start-time="2026-12-01 03:00:37Z" end-time="2026-12-01 03:00:37Z" duration="0.001072" asserts="0">
+                <properties />
+                <output><![CDATA[Assertion failed on expression: 'ShouldRunBehaviour()'
+Assertion failed on expression: 'ShouldRunBehaviour()'
+Assertion failed on expression: 'ShouldRunBehaviour()'
+]]></output>
+              </test-case>
+              <test-case id="1388" name="Rework9_CompositionRoot_PollsSharedProviderExactlyOncePerFrame" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests.Rework9_CompositionRoot_PollsSharedProviderExactlyOncePerFrame" methodname="Rework9_CompositionRoot_PollsSharedProviderExactlyOncePerFrame" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" seed="300948390" result="Passed" start-time="2026-12-01 03:00:37Z" end-time="2026-12-01 03:00:37Z" duration="0.000958" asserts="0">
+                <properties />
+                <output><![CDATA[Assertion failed on expression: 'ShouldRunBehaviour()'
+Assertion failed on expression: 'ShouldRunBehaviour()'
+Assertion failed on expression: 'ShouldRunBehaviour()'
+]]></output>
+              </test-case>
+              <test-case id="1389" name="Rework9_MalformedSample_NeverRenewsReporting" fullname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests.Rework9_MalformedSample_NeverRenewsReporting" methodname="Rework9_MalformedSample_NeverRenewsReporting" classname="Neuralife.VirtualHand.Tests.GLM_H13_021Tests" runstate="Runnable" seed="537180173" result="Passed" start-time="2026-12-01 03:00:37Z" end-time="2026-12-01 03:00:37Z" duration="0.000428" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

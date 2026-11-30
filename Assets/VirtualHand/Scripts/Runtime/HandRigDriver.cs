@@ -513,9 +513,38 @@ namespace Neuralife.VirtualHand
             return true;
         }
 
+        // ------------------------------------------------------------------
+        // GLM-H13-021 rework 10/11: source-authority write gate. The
+        // arbiter's runtime host sets this flag from the per-hand authority
+        // decision: while the hand's source holds the lease the driver
+        // accepts control writes; on authority loss the gate CLOSES — and
+        // rework 11 closes it for EVERY write route: SetControls (direct),
+        // UpdateControls (HandInputRouter / ReplayController /
+        // VirtualHandShowcase / GuidanceHandController all funnel here) and
+        // the mirrored path share this one boolean, so the rig pose stays
+        // frozen at the last trusted state and the held display stays
+        // readable. Rejections are logged, not hidden by disabling the
+        // component or the GameObject.
+        // ------------------------------------------------------------------
+        bool _authorityOpen = true;
+
+        /// <summary>Open (accept control writes) or close (reject them) the authority write gate.</summary>
+        public void SetAuthorityOpen(bool open) => _authorityOpen = open;
+
+        /// <summary>Whether the authority write gate currently accepts SetControls.</summary>
+        public bool IsAuthorityOpen => _authorityOpen;
+
         /// <summary>Apply 20 controls instantly. Invalid length is rejected visibly.</summary>
         public void SetControls(float[] c)
         {
+            // rework 10: the authority gate is checked FIRST — a closed gate
+            // rejects the write outright, so real commands cannot mutate the
+            // rig while the hand's source has lost its lease.
+            if (!_authorityOpen)
+            {
+                Debug.Log($"[HandRigDriver] SetControls rejected: authority gate closed on '{name}' (pose held).");
+                return;
+            }
             if (c == null || c.Length != 20)
             {
                 Debug.LogWarning("[HandRigDriver] SetControls expects 20 values; ignoring frame.");
@@ -539,6 +568,15 @@ namespace Neuralife.VirtualHand
         /// <summary>Smooth-approach toward the 20-control target. Call once per frame.</summary>
         public void UpdateControls(float[] target, float smooth, float dt)
         {
+            // rework 11: the SAME authority gate guards the smooth path —
+            // HandInputRouter / ReplayController / showcase / guidance
+            // callers all funnel here, so a closed gate rejects every
+            // write route, not only the direct SetControls one.
+            if (!_authorityOpen)
+            {
+                Debug.Log($"[HandRigDriver] UpdateControls rejected: authority gate closed on '{name}' (pose held).");
+                return;
+            }
             if (target == null || target.Length != 20)
                 return;
             if (!IsValidControlArray(target))
@@ -839,6 +877,15 @@ namespace Neuralife.VirtualHand
         /// (flex=0, twist/spread=0.5) so spread/opposition don't sweep from 0.</summary>
         public void ResetControls()
         {
+            // rework 11: the reset write route obeys the same gate — while
+            // the authority is closed no caller (replay teardown, UI reset,
+            // router re-init) may move the bones out from under the held
+            // display either.
+            if (!_authorityOpen)
+            {
+                Debug.Log($"[HandRigDriver] ResetControls rejected: authority gate closed on '{name}' (pose held).");
+                return;
+            }
             if (_nativeTransforms != null)
             {
                 for (int c = 0; c < 20; c++)

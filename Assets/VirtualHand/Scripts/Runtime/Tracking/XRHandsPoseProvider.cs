@@ -150,6 +150,10 @@ namespace Neuralife.VirtualHand
         /// </summary>
         public bool UpdateFromSource()
         {
+            // rework 9: bilateral poll observability — the composition root
+            // must pull the shared provider exactly once per frame; tests
+            // assert this count
+            ++PollCount;
             if (_source == null || !_source.IsRunning)
                 return false;
 
@@ -174,8 +178,31 @@ namespace Neuralife.VirtualHand
         private HandTrackingFrame _lastLeftFrame;
         private HandTrackingFrame _lastRightFrame;
 
+        /// <summary>rework 9: how many times the bilateral provider has been pulled (composition-root single-poll evidence).</summary>
+        public long PollCount { get; private set; }
+
+        // rework 9: test-only malformed-frame injection (a non-finite
+        // timestamp the source seam would never produce); production never
+        // calls this.
+        HandTrackingFrame? _leftOverride, _rightOverride;
+
+        /// <summary>Test-only: force the side's held snapshot (e.g. a malformed frame) for the next GetFrame.</summary>
+        public void SetNextFrameOverrideForTest(SeatedHandSide side, HandTrackingFrame frame)
+        {
+            if (side == SeatedHandSide.Left) _leftOverride = frame;
+            else _rightOverride = frame;
+        }
+
         /// <summary>Latest assembled snapshot for one hand (invalid frame when none yet).</summary>
         public HandTrackingFrame GetFrame(SeatedHandSide side)
-            => side == SeatedHandSide.Left ? _lastLeftFrame : _lastRightFrame;
+        {
+            if (side == SeatedHandSide.Left)
+            {
+                if (_leftOverride.HasValue) { var f = _leftOverride.Value; _leftOverride = null; return f; }
+                return _lastLeftFrame;
+            }
+            if (_rightOverride.HasValue) { var f = _rightOverride.Value; _rightOverride = null; return f; }
+            return _lastRightFrame;
+        }
     }
 }

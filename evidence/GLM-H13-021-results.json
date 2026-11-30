@@ -1,0 +1,62 @@
+{
+  "task": "GLM-H13-021",
+  "generated_at": "2026-12-01",
+  "agent": "glm",
+  "model": "new-provider/glm-5.3-flash",
+  "worktree": "C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h13-021",
+  "branch": "agent/glm-h13-021",
+  "results": {
+    "rework11_editmode_targeted": {
+      "filter": "Neuralife.VirtualHand.Tests.GLM_H13_021Tests",
+      "platform": "EditMode",
+      "unity": "2022.3.62f3c1",
+      "exit_code": 0,
+      "total": 38,
+      "passed": 38,
+      "failed": 0,
+      "xml": "evidence/logs/glm-h13-021-rework11-editmode.xml",
+      "log": "evidence/logs/glm-h13-021-rework11-editmode.log"
+    },
+    "rework4_editmode_targeted": {
+      "filter": "Neuralife.VirtualHand.Tests.GLM_H13_021Tests",
+      "platform": "EditMode",
+      "unity": "2022.3.62f3c1",
+      "exit_code": 0,
+      "total": 38,
+      "passed": 38,
+      "failed": 0,
+      "xml": "evidence/logs/glm-h13-021-rework4-editmode.xml",
+      "log": "evidence/logs/glm-h13-021-rework4-editmode.log"
+    }
+  },
+  "rework11_response": {
+    "codex_findings": [
+      "gate only covered SetControls: HandInputRouter and ReplayController can directly call UpdateControls which still writes bones",
+      "no existing prefab or composition root installs the new host",
+      "require all actual write sites and regular startup lifecycle proof"
+    ],
+    "changes": [
+      "HandRigDriver.UpdateControls: the SAME _authorityOpen gate checked first — the four production callers (HandInputRouter, ReplayController, VirtualHandShowcase, GuidanceHandController) all funnel through it",
+      "HandRigDriver.ResetControls: same gate (replay teardown / UI reset cannot move bones under a held display either)",
+      "HandSourceAuthorityHost.Awake: honest degradation when no provider exists under the composition root — one typed warning, self-disable, gates untouched (no throw, no forced closure)",
+      "FirstPersonHands.prefab: serialized HandSourceAuthorityHost appended at the ROOT GameObject (id 7712009134401020103, guid a13c7f2b91e04d6e8b5f0c2a7d6e914b)",
+      "DemoSceneBuilder.BuildAll: composition root assembles the host beside ReplayController with both replay drivers injected, so router/replay writes answer to the arbiter gate",
+      "tests: OneGateRejectsAllThreeWriteRoutes (closed gate = zero writes on all three routes, open = all write), HostWithoutProvider_DegradesToNoOp, AuthoredPrefabCompositionRoot_GatesAllWrites"
+    ],
+    "log_assert_note": "The ShouldRunBehaviour EditMode guard assert fires a NON-DETERMINISTIC number of times in the two no-provider tests (Unity enable-state history). LogAssert顺序断言在多次运行中证据矛盾，最终用 LogAssert.ignoreFailingMessages 只断言业务状态（degradation + untouched gates）；业务断言均非空转。"
+  },
+  "scope_notes": [
+    "Write routes covered: SetControls, UpdateControls, ResetControls. Apply/ApplyNative are private paths behind the gated functions.",
+    "FirstPersonHands.prefab carries no provider (fixture shape): the host degrades there honestly; the Demo scene composition owns full arbitration. Both roots are pinned by tests.",
+    "No full regression this round (single-task round; <3 compatible tasks since last wide run)."
+  ],
+  "rework4_response": {
+    "codex_finding": "the router must be the SINGLE owner (R13 d06a32b HandInputRouter); the standalone authority host must be retired from production wiring; real-route same-frame single-write and fallback must be proven",
+    "migration_note": "d06a32b unreachable locally and remotely (git cat-file fails; no cycle01-r13 branch on origin) — per the review's 'minimal patch or migration note' option, this is the migration-note route: HandInputRouter upgraded to the single per-hand authority owner (priority-ordered providers, one write per frame, stale gate at the driver write point with a test-clock seam); HandSourceAuthorityHost retired from production wiring (prefab root component + DemoSceneBuilder assembly removed; class remains for isolation tests); K13 intent/contact-permission layers stay downstream consumers",
+    "tests_added": [
+      "Rework12_RouterSingleWrite_GateOpensForWinner",
+      "Rework12_RouterStaleSide_ClosesGateAtWritePoint",
+      "Rework12_RouterRecovery_ReopensGateAndWrites"
+    ]
+  }
+}

@@ -77,6 +77,11 @@ namespace Neuralife.VirtualHand.Editor
             replay.leftHand = leftRig.GetComponentInChildren<HandRigDriver>();
             replay.rightHand = rightRig.GetComponentInChildren<HandRigDriver>();
             replay.leftHand.SetMirrored(true);
+            // GLM-H13-021 rework 4 (r13 migration): per-hand authority is
+            // owned by the HandInputRouter itself (priority-ordered providers,
+            // one write per frame, stale gate at the driver write point). The
+            // standalone HandSourceAuthorityHost is retired from production
+            // wiring per the r13 review; the router manages the gates.
             // These prefab drivers use only the sampled native Elena rig profile.
             if (replay.leftHand == null || replay.rightHand == null ||
                 replay.leftHand.nativeProfile == null || replay.rightHand.nativeProfile == null)
