@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="13" result="Passed" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-30 09:13:58Z" end-time="2026-11-30 09:13:58Z" duration="0.0448938">
+  <test-suite type="TestSuite" id="1241" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="198" result="Passed" start-time="2026-11-30 09:13:58Z" end-time="2026-11-30 09:13:58Z" duration="0.044894" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1469" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h01-021/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="173" result="Passed" start-time="2026-11-30 09:13:58Z" end-time="2026-11-30 09:13:58Z" duration="0.035390" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="45164" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1470" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="171" result="Passed" start-time="2026-11-30 09:13:58Z" end-time="2026-11-30 09:13:58Z" duration="0.034727" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1471" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="171" result="Passed" start-time="2026-11-30 09:13:58Z" end-time="2026-11-30 09:13:58Z" duration="0.031676" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1473" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="146" result="Passed" start-time="2026-11-30 09:13:58Z" end-time="2026-11-30 09:13:58Z" duration="0.027523" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1338" name="GLM_H01_021Tests" fullname="Neuralife.VirtualHand.Tests.GLM_H01_021Tests" classname="Neuralife.VirtualHand.Tests.GLM_H01_021Tests" runstate="Runnable" testcasecount="13" result="Passed" start-time="2026-11-30 09:13:58Z" end-time="2026-11-30 09:13:58Z" duration="0.024076" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1350" name="BoneLengthDrift_ExactReporting" fullname="Neuralife.VirtualHand.Tests.GLM_H01_021Tests.BoneLengthDrift_ExactReporting" methodname="BoneLengthDrift_ExactReporting" classname="Neuralife.VirtualHand.Tests.GLM_H01_021Tests" runstate="Runnable" seed="2070734741" result="Passed" start-time="2026-11-30 09:13:58Z" end-time="2026-11-30 09:13:58Z" duration="0.010912" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1340" name="CountMismatch_Rejected" fullname="Neuralife.VirtualHand.Tests.GLM_H01_021Tests.CountMismatch_Rejected" methodname="CountMismatch_Rejected" classname="Neuralife.VirtualHand.Tests.GLM_H01_021Tests" runstate="Runnable" seed="26502739" result="Passed" start-time="2026-11-30 09:13:58Z" end-time="2026-11-30 09:13:58Z" duration="0.001152" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1341" name="Cycle_Rejected" fullname="Neuralife.VirtualHand.Tests.GLM_H01_021Tests.Cycle_Rejected" methodname="Cycle_Rejected" classname="Neuralife.VirtualHand.Tests.GLM_H01_021Tests" runstate="Runnable" seed="369067981" result="Passed" start-time="2026-11-30 09:13:58Z" end-time="2026-11-30 09:13:58Z" duration="0.001213" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1351" name="DuplicateName_Rejected" fullname="Neuralife.VirtualHand.Tests.GLM_H01_021Tests.DuplicateName_Rejected" methodname="DuplicateName_Rejected" classname="Neuralife.VirtualHand.Tests.GLM_H01_021Tests" runstate="Runnable" seed="623160224" result="Passed" start-time="2026-11-30 09:13:58Z" end-time="2026-11-30 09:13:58Z" duration="0.000114" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1345" name="LeftRightSwap_Rejected" fullname="Neuralife.VirtualHand.Tests.GLM_H01_021Tests.LeftRightSwap_Rejected" methodname="LeftRightSwap_Rejected" classname="Neuralife.VirtualHand.Tests.GLM_H01_021Tests" runstate="Runnable" seed="273664814" result="Passed" start-time="2026-11-30 09:13:58Z" end-time="2026-11-30 09:13:58Z" duration="0.000573" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1339" name="NominalRig_Passes" fullname="Neuralife.VirtualHand.Tests.GLM_H01_021Tests.NominalRig_Passes" methodname="NominalRig_Passes" classname="Neuralife.VirtualHand.Tests.GLM_H01_021Tests" runstate="Runnable" seed="1637730179" result="Passed" start-time="2026-11-30 09:13:58Z" end-time="2026-11-30 09:13:58Z" duration="0.000197" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1346" name="NonFiniteBoneData_Refused" fullname="Neuralife.VirtualHand.Tests.GLM_H01_021Tests.NonFiniteBoneData_Refused" methodname="NonFiniteBoneData_Refused" classname="Neuralife.VirtualHand.Tests.GLM_H01_021Tests" runstate="Runnable" seed="2109596417" result="Passed" start-time="2026-11-30 09:13:58Z" end-time="2026-11-30 09:13:58Z" duration="0.000135" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1344" name="NonNormalizedWeights_Rejected" fullname="Neuralife.VirtualHand.Tests.GLM_H01_021Tests.NonNormalizedWeights_Rejected" methodname="NonNormalizedWeights_Rejected" classname="Neuralife.VirtualHand.Tests.GLM_H01_021Tests" runstate="Runnable" seed="1565597551" result="Passed" start-time="2026-11-30 09:13:58Z" end-time="2026-11-30 09:13:58Z" duration="0.000106" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1342" name="NullVertexInfluenceArray_RejectedWithoutThrowing" fullname="Neuralife.VirtualHand.Tests.GLM_H01_021Tests.NullVertexInfluenceArray_RejectedWithoutThrowing" methodname="NullVertexInfluenceArray_RejectedWithoutThrowing" classname="Neuralife.VirtualHand.Tests.GLM_H01_021Tests" runstate="Runnable" seed="750141301" result="Passed" start-time="2026-11-30 09:13:58Z" end-time="2026-11-30 09:13:58Z" duration="0.000755" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1343" name="OrphanBone_Rejected" fullname="Neuralife.VirtualHand.Tests.GLM_H01_021Tests.OrphanBone_Rejected" methodname="OrphanBone_Rejected" classname="Neuralife.VirtualHand.Tests.GLM_H01_021Tests" runstate="Runnable" seed="1342479611" result="Passed" start-time="2026-11-30 09:13:58Z" end-time="2026-11-30 09:13:58Z" duration="0.000115" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1349" name="ReflectionMismatch_AxisCheck" fullname="Neuralife.VirtualHand.Tests.GLM_H01_021Tests.ReflectionMismatch_AxisCheck" methodname="ReflectionMismatch_AxisCheck" classname="Neuralife.VirtualHand.Tests.GLM_H01_021Tests" runstate="Runnable" seed="772315092" result="Passed" start-time="2026-11-30 09:13:58Z" end-time="2026-11-30 09:13:58Z" duration="0.000132" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1347" name="VertexInfluences_NominalPass_DefectsRefused" fullname="Neuralife.VirtualHand.Tests.GLM_H01_021Tests.VertexInfluences_NominalPass_DefectsRefused" methodname="VertexInfluences_NominalPass_DefectsRefused" classname="Neuralife.VirtualHand.Tests.GLM_H01_021Tests" runstate="Runnable" seed="987057922" result="Passed" start-time="2026-11-30 09:13:58Z" end-time="2026-11-30 09:13:58Z" duration="0.000201" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1348" name="ZeroLengthBone_Rejected" fullname="Neuralife.VirtualHand.Tests.GLM_H01_021Tests.ZeroLengthBone_Rejected" methodname="ZeroLengthBone_Rejected" classname="Neuralife.VirtualHand.Tests.GLM_H01_021Tests" runstate="Runnable" seed="707664617" result="Passed" start-time="2026-11-30 09:13:58Z" end-time="2026-11-30 09:13:58Z" duration="0.000094" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

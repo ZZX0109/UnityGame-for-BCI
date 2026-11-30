@@ -1,0 +1,63 @@
+{
+  "task": "GLM-H01-021",
+  "phase": "P2-RIG-TOPOLOGY-SKINNING-GATE",
+  "route": "new-provider/glm-5.3-flash",
+  "effort": "max",
+  "date": "2026-11-30",
+  "baseline": "agent/glm-h01-021@e1a8405 (accepted H03 seam + H18 contract head)",
+  "deliverables": [
+    "Assets/VirtualHand/Scripts/Runtime/Rig/HandRigAdmissionValidator.cs",
+    "Assets/VirtualHand/Tests/GLM-H01-021Tests.cs",
+    "evidence/GLM-H01-021-targeted.xml",
+    "evidence/GLM-H01-021-unity-targeted.log",
+    "evidence/GLM-H01-021-results.json",
+    "evidence/GLM-H01-021.md"
+  ],
+  "classes": [
+    "HandRigAdmissionValidator",
+    "HandRigValidationResult",
+    "RigBone"
+  ],
+  "gates": [
+    "COUNT: exactly 26 official joint names",
+    "NAME: null/empty/duplicate/non-official names rejected",
+    "ROOT: only Wrist may be root",
+    "TOPOLOGY: parent graph must equal the frozen H18 graph",
+    "ORPHAN: parent must exist in rig",
+    "CYCLE: parent walk detects cycles",
+    "AXIS: axis triples must be orthonormal",
+    "ZERO_BONE: non-positive bone lengths rejected",
+    "WEIGHTS: skin weight sums normalized to 1 (+-0.01)",
+    "MIRROR: right-hand mirrored-from-left bones must flip +X (reflection mismatch gate)",
+    "DRIFT: worst per-bone bone-length delta reported exactly"
+  ],
+  "results": {
+    "targeted": {
+      "total": 13,
+      "passed": 13,
+      "failed": 0,
+      "exit_code": 0
+    },
+    "full_regression": "deferred to the 3-to-5-task integration checkpoint per spec; no frozen contract changed"
+  },
+  "iteration_log": [
+    "original run: 10/10 PASS accepted to review",
+    "Codex rework review of 6e2a392 found 4 defects (non-finite acceptance, world-axis-dependent mirror heuristic, no per-vertex influence validation, unproven CYCLE branch)",
+    "rework run 1: compile error - missing using UnityEngine after adding the Determinant signature",
+    "rework run 2: 11/12 - LeftRightSwap scenario was itself asserting the OLD world-axis behavior; corrected to inject an unreflected det=+1 frame on mirrored-from-left bones",
+    "rework run 3: 12/12 PASS exit 0",
+    "rework round 3 (Codex review v8): exact CYCLE assertion required — cycle detection moved BEFORE the frozen-graph contradiction gate so a closed parent cycle (Palm->IndexProximal->IndexMetacarpal->Palm) is reachable and reported exactly as CYCLE; null per-vertex influence arrays now a typed VERTEX rejection without throwing",
+    "rework round 3 result: 13/13 PASS exit 0"
+  ],
+  "honest_limitations": [
+    "the validator checks declared rig descriptions, not skinned meshes at runtime; weight sums are per-bone declared values",
+    "handedness gate uses the declared mirror flag plus axis cross checks, not a full determinants analysis of every skin matrix"
+  ],
+  "no_claims": "no device, patient or clinical performance implied anywhere",
+  "rework2_addressed": [
+    "NaN bone length/weight/axis passing comparisons -> NON_FINITE gate with finite-only guards on all length/weight/axis inputs",
+    "mirror gate AxisX.x>0.5 world-axis heuristic -> determinant-based reflection proof: mirrored-from-left right-rig bones must declare det=-1 frames, native left bones det=+1",
+    "per-bone SkinWeightSum cannot validate per-vertex influences -> ValidateVertexInfluences checks every vertex's influences are finite, non-negative, sum to 1 (+-tol) and reference existing bones",
+    "CYCLE branch unproven -> cycle test now injects a real parent cycle (Wrist reparented under ThumbTip) and asserts the exact refusal family"
+  ]
+}
