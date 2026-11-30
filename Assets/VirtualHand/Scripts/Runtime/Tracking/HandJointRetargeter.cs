@@ -266,9 +266,104 @@ namespace Neuralife.VirtualHand
         }
 
         /// <summary>
-        /// Writes a full 20-control array from tracked joints. Each finger gets its
-        /// own curl; spread comes from the lateral splay between adjacent proximal
-        /// joints. Unmeasured fingers keep <paramref name="fallbackPose"/> values.
+        /// The three joint IDs (segment start, pivot, segment end) of one
+        /// anatomical bend channel, or null when the channel is anatomically
+        /// missing (the thumb has two hinge joints, so its DIP channel does
+        /// not exist). Channel 0 = MCP, 1 = PIP/IP, 2 = DIP.
+        /// </summary>
+        public static TrackedJoint[] ChannelTriple(int finger, int channel)
+        {
+            switch (finger)
+            {
+                case 0:
+                    switch (channel)
+                    {
+                        case 0: return new[] { TrackedJoint.ThumbMetacarpal, TrackedJoint.ThumbProximal, TrackedJoint.ThumbDistal };
+                        case 1: return new[] { TrackedJoint.ThumbProximal, TrackedJoint.ThumbDistal, TrackedJoint.ThumbTip };
+                        default: return null;   // thumb DIP: no third hinge joint
+                    }
+                case 1:
+                    switch (channel)
+                    {
+                        case 0: return new[] { TrackedJoint.IndexMetacarpal, TrackedJoint.IndexProximal, TrackedJoint.IndexIntermediate };
+                        case 1: return new[] { TrackedJoint.IndexProximal, TrackedJoint.IndexIntermediate, TrackedJoint.IndexDistal };
+                        default: return new[] { TrackedJoint.IndexIntermediate, TrackedJoint.IndexDistal, TrackedJoint.IndexTip };
+                    }
+                case 2:
+                    switch (channel)
+                    {
+                        case 0: return new[] { TrackedJoint.MiddleMetacarpal, TrackedJoint.MiddleProximal, TrackedJoint.MiddleIntermediate };
+                        case 1: return new[] { TrackedJoint.MiddleProximal, TrackedJoint.MiddleIntermediate, TrackedJoint.MiddleDistal };
+                        default: return new[] { TrackedJoint.MiddleIntermediate, TrackedJoint.MiddleDistal, TrackedJoint.MiddleTip };
+                    }
+                case 3:
+                    switch (channel)
+                    {
+                        case 0: return new[] { TrackedJoint.RingMetacarpal, TrackedJoint.RingProximal, TrackedJoint.RingIntermediate };
+                        case 1: return new[] { TrackedJoint.RingProximal, TrackedJoint.RingIntermediate, TrackedJoint.RingDistal };
+                        default: return new[] { TrackedJoint.RingIntermediate, TrackedJoint.RingDistal, TrackedJoint.RingTip };
+                    }
+                case 4:
+                    switch (channel)
+                    {
+                        case 0: return new[] { TrackedJoint.LittleMetacarpal, TrackedJoint.LittleProximal, TrackedJoint.LittleIntermediate };
+                        case 1: return new[] { TrackedJoint.LittleProximal, TrackedJoint.LittleIntermediate, TrackedJoint.LittleDistal };
+                        default: return new[] { TrackedJoint.LittleIntermediate, TrackedJoint.LittleDistal, TrackedJoint.LittleTip };
+                    }
+                default:
+                    return null;
+            }
+        }
+
+        /// <summary>
+        /// Normalized flexion of one anatomical bend channel: the angle
+        /// between the two joint segments meeting at the channel's pivot,
+        /// normalized by <paramref name="maxAngleDeg"/> (0 = straight chain).
+        /// Per-channel validity: any missing, invalid or non-finite joint and
+        /// any degenerate segment reports <paramref name="fallback"/> — the
+        /// per-channel fallback — instead of a fabricated value.
+        /// </summary>
+        public static float ChannelFlexion(Pose[] joints, bool[] validity,
+                                           int finger, int channel, float maxAngleDeg, float fallback)
+        {
+            var triple = ChannelTriple(finger, channel);
+            if (triple == null || joints == null)
+                return fallback;
+
+            int a = (int)triple[0], b = (int)triple[1], c = (int)triple[2];
+            if (!IsValid(validity, a) || !IsValid(validity, b) || !IsValid(validity, c))
+                return fallback;
+
+            Vector3 dIn = joints[b].position - joints[a].position;
+            Vector3 dOut = joints[c].position - joints[b].position;
+            if (dIn.sqrMagnitude < 1e-10f || dOut.sqrMagnitude < 1e-10f)
+                return fallback;
+            if (!IsFinite(dIn) || !IsFinite(dOut))
+                return fallback;
+
+            // 0 when the chain is straight, up to 180 when fully folded.
+            float flexionDeg = Vector3.Angle(dIn, dOut);
+            return Mathf.Clamp01(flexionDeg / Mathf.Max(1f, maxAngleDeg));
+        }
+
+        /// <summary>
+        /// Writes a full 20-control array from tracked joints with
+        /// independently derived anatomical channels (GLM-H02-011): each
+        /// finger's MCP/PIP/DIP flexion comes from its own joint-segment bend,
+        /// never from a replicated scalar curl. Per-channel fallback: a
+        /// channel that cannot be measured (invalid joints, degenerate or
+        /// non-finite segments, or the anatomically missing thumb DIP) keeps
+        /// the caller's fallback value for exactly that control.
+        ///
+        /// Spread preserves a neutral 0.5: aligned fingers read 0.5, splay
+        /// magnitude pushes toward 1 (25° full scale, the legacy full-scale),
+        /// unmeasurable spread reads 0.5; the middle finger is the spread
+        /// reference and reads 0.5. Spread is measured in the palm plane
+        /// spanned by the thumb and middle segment directions, so curl (out of
+        /// that plane) does not leak into spread controls.
+        ///
+        /// Thumb opposition is not recoverable from the chain alone and takes
+        /// the explicit fallback (fallbackPose[3], or neutral 0.5 without one).
         /// </summary>
         public static void FillControls(float[] destination, Pose[] joints, bool[] validity,
                                         float[] fallbackPose, float maxAngleDeg = 90f)
@@ -283,50 +378,75 @@ namespace Neuralife.VirtualHand
 
             for (int finger = 0; finger < 5; finger++)
             {
-                float curl = FingerCurl(joints, validity, finger, maxAngleDeg,
-                                        fallbackPose != null && fallbackPose.Length == 20
-                                            ? fallbackPose[Mathf.Min(19, finger * 4)]
-                                            : 0f);
-                if (finger == 0)
-                {
-                    destination[0] = curl;
-                    destination[1] = curl;
-                    destination[2] = curl;
-                    // opposition is not recoverable from the chain alone
-                    if (fallbackPose != null) destination[3] = fallbackPose[3];
-                    continue;
-                }
-
                 int o = finger * 4;
-                destination[o] = curl;
-                destination[o + 1] = curl;
-                destination[o + 2] = curl * 0.9f;
+                for (int channel = 0; channel < 3; channel++)
+                {
+                    // destination already holds the per-channel fallback value
+                    destination[o + channel] = ChannelFlexion(joints, validity, finger, channel,
+                        maxAngleDeg, destination[o + channel]);
+                }
             }
+
+            // thumb opposition: explicit fallback, never derived from the chain
+            destination[3] = fallbackPose != null && fallbackPose.Length == 20 ? fallbackPose[3] : 0.5f;
 
             ApplySpread(destination, joints, validity);
         }
 
-        /// <summary>Lateral splay of index/ring/little relative to middle.</summary>
+        /// <summary>
+        /// Lateral splay of index/ring/little relative to the middle finger,
+        /// measured in the palm plane so curl cannot leak into spread.
+        /// </summary>
+        /// <summary>
+        /// Lateral splay of index/ring/little relative to the middle finger,
+        /// measured in the palm plane so curl cannot leak into spread. The
+        /// plane is spanned by the thumb and middle METACARPAL segments — the
+        /// two segments proximal of every bend pivot, so no single-channel
+        /// curl can rotate the reference frame (a curled middle finger must
+        /// not make the index look splayed).
+        /// </summary>
         static void ApplySpread(float[] c, Pose[] joints, bool[] validity)
         {
-            var reference = SegmentDirection(joints, validity, TrackedJoint.MiddleProximal, TrackedJoint.MiddleIntermediate);
-            if (reference == Vector3.zero)
-                return;
+            // middle defines the reference: its own spread control is neutral
+            c[2 * 4 + 3] = 0.5f;
 
-            SetSpread(c, 1, joints, validity, reference, TrackedJoint.IndexProximal, TrackedJoint.IndexIntermediate, +1f);
-            SetSpread(c, 3, joints, validity, reference, TrackedJoint.RingProximal, TrackedJoint.RingIntermediate, -1f);
-            SetSpread(c, 4, joints, validity, reference, TrackedJoint.LittleProximal, TrackedJoint.LittleIntermediate, -1f);
+            Vector3 normal = Vector3.zero, reference = Vector3.zero;
+            Vector3 thumbDir = SegmentDirection(joints, validity, TrackedJoint.ThumbMetacarpal, TrackedJoint.ThumbProximal);
+            Vector3 middleDir = SegmentDirection(joints, validity, TrackedJoint.MiddleMetacarpal, TrackedJoint.MiddleProximal);
+            if (thumbDir != Vector3.zero && middleDir != Vector3.zero)
+            {
+                Vector3 n = Vector3.Cross(thumbDir, middleDir);
+                if (n.sqrMagnitude >= 1e-6f)
+                {
+                    normal = n.normalized;
+                    reference = middleDir - normal * Vector3.Dot(normal, middleDir);
+                    if (reference.sqrMagnitude < 1e-10f)
+                        reference = Vector3.zero;
+                    else
+                        reference.Normalize();
+                }
+            }
+
+            SetSpread(c, 1, joints, validity, normal, reference, TrackedJoint.IndexProximal, TrackedJoint.IndexIntermediate);
+            SetSpread(c, 3, joints, validity, normal, reference, TrackedJoint.RingProximal, TrackedJoint.RingIntermediate);
+            SetSpread(c, 4, joints, validity, normal, reference, TrackedJoint.LittleProximal, TrackedJoint.LittleIntermediate);
         }
 
         static void SetSpread(float[] c, int finger, Pose[] joints, bool[] validity,
-                              Vector3 reference, TrackedJoint a, TrackedJoint b, float sign)
+                              Vector3 normal, Vector3 reference, TrackedJoint a, TrackedJoint b)
         {
-            Vector3 dir = SegmentDirection(joints, validity, a, b);
-            if (dir == Vector3.zero)
-                return;
-
-            float angle = Vector3.Angle(reference, dir) * sign;
-            c[finger * 4 + 3] = Mathf.Clamp01(Mathf.Abs(angle) / 25f);
+            float spread = 0.5f;
+            if (normal != Vector3.zero && reference != Vector3.zero)
+            {
+                Vector3 dir = SegmentDirection(joints, validity, a, b);
+                if (dir != Vector3.zero)
+                {
+                    Vector3 inPlane = dir - normal * Vector3.Dot(normal, dir);
+                    if (inPlane.sqrMagnitude >= 1e-10f)
+                        spread = Mathf.Clamp01(0.5f + Vector3.Angle(reference, inPlane) / 50f);
+                }
+            }
+            c[finger * 4 + 3] = spread;
         }
 
         static Vector3 SegmentDirection(Pose[] joints, bool[] validity, TrackedJoint a, TrackedJoint b)
@@ -336,8 +456,14 @@ namespace Neuralife.VirtualHand
                 return Vector3.zero;
 
             Vector3 d = joints[ib].position - joints[ia].position;
-            return d.sqrMagnitude < 1e-10f ? Vector3.zero : d.normalized;
+            if (d.sqrMagnitude < 1e-10f || !IsFinite(d))
+                return Vector3.zero;
+            return d.normalized;
         }
+
+        static bool IsFinite(Vector3 v)
+            => !float.IsNaN(v.x) && !float.IsNaN(v.y) && !float.IsNaN(v.z)
+               && !float.IsInfinity(v.x) && !float.IsInfinity(v.y) && !float.IsInfinity(v.z);
 
         static bool IsValid(bool[] validity, int joint)
         {

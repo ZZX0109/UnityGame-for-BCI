@@ -222,6 +222,197 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         // ------------------------------------------------------------------
+        // GLM-H02-011: independent MCP/PIP/DIP channels
+        // ------------------------------------------------------------------
+
+        static TrackedJoint[] FingerChainWithMetacarpal(int finger)
+        {
+            switch (finger)
+            {
+                case 0: return new[] { TrackedJoint.ThumbMetacarpal, TrackedJoint.ThumbProximal, TrackedJoint.ThumbDistal, TrackedJoint.ThumbTip };
+                case 1: return new[] { TrackedJoint.IndexMetacarpal, TrackedJoint.IndexProximal, TrackedJoint.IndexIntermediate, TrackedJoint.IndexDistal, TrackedJoint.IndexTip };
+                case 2: return new[] { TrackedJoint.MiddleMetacarpal, TrackedJoint.MiddleProximal, TrackedJoint.MiddleIntermediate, TrackedJoint.MiddleDistal, TrackedJoint.MiddleTip };
+                case 3: return new[] { TrackedJoint.RingMetacarpal, TrackedJoint.RingProximal, TrackedJoint.RingIntermediate, TrackedJoint.RingDistal, TrackedJoint.RingTip };
+                default: return new[] { TrackedJoint.LittleMetacarpal, TrackedJoint.LittleProximal, TrackedJoint.LittleIntermediate, TrackedJoint.LittleDistal, TrackedJoint.LittleTip };
+            }
+        }
+
+        static Vector3 FingerOrigin(int finger) => new Vector3(0.04f * (finger - 2), 0f, 0f);
+
+        /// <summary>
+        /// Places one finger chain: segments point +Y with a lateral splay
+        /// (X-Y plane) and, from the given bend channel onward, a curl
+        /// (Y-Z plane, out of the palm plane spanned by thumb and middle).
+        /// </summary>
+        static void PlaceFinger(Pose[] poses, bool[] validity, int finger,
+                                float splayDeg, int curlFromChannel, float curlDeg)
+        {
+            var chain = FingerChainWithMetacarpal(finger);
+            var p = FingerOrigin(finger);
+            poses[(int)chain[0]] = new Pose(p, Quaternion.identity);
+            validity[(int)chain[0]] = true;
+            for (int i = 1; i < chain.Length; i++)
+            {
+                float curl = (i - 1) > curlFromChannel ? curlDeg : 0f;
+                float sc = Mathf.Cos(curl * Mathf.Deg2Rad);
+                var dir = new Vector3(
+                    Mathf.Sin(splayDeg * Mathf.Deg2Rad) * sc,
+                    Mathf.Cos(splayDeg * Mathf.Deg2Rad) * sc,
+                    Mathf.Sin(curl * Mathf.Deg2Rad));
+                p += dir * 0.04f;
+                poses[(int)chain[i]] = new Pose(p, Quaternion.identity);
+                validity[(int)chain[i]] = true;
+            }
+        }
+
+        /// <summary>Straight synthetic hand: thumb splayed 35° (palm plane), fingers aligned.</summary>
+        static (Pose[] poses, bool[] validity) SynthHand()
+        {
+            var poses = new Pose[(int)TrackedJointLayout.JointCount];
+            var validity = new bool[(int)TrackedJointLayout.JointCount];
+            poses[(int)TrackedJoint.Wrist] = new Pose(Vector3.zero, Quaternion.identity);
+            validity[(int)TrackedJoint.Wrist] = true;
+            poses[(int)TrackedJoint.Palm] = new Pose(Vector3.zero, Quaternion.identity);
+            validity[(int)TrackedJoint.Palm] = true;
+            for (int finger = 0; finger < 5; finger++)
+                PlaceFinger(poses, validity, finger, finger == 0 ? 35f : 0f, curlFromChannel: -1, curlDeg: 0f);
+            return (poses, validity);
+        }
+
+        static float[] Filled(float v)
+        {
+            var a = new float[20];
+            for (int i = 0; i < 20; i++) a[i] = v;
+            return a;
+        }
+
+        static void BendOneChannel(Pose[] poses, bool[] validity, int finger, int channel, float deg)
+            => PlaceFinger(poses, validity, finger, finger == 0 ? 35f : 0f, channel, deg);
+
+        [Test]
+        public void FillControls_IndependentChannels_DiagonalResponse()
+        {
+            for (int finger = 0; finger < 5; finger++)
+                for (int channel = 0; channel < 3; channel++)
+                {
+                    if (finger == 0 && channel == 2)
+                        continue;   // thumb DIP is anatomically missing: covered by its own test
+
+                    var (poses, validity) = SynthHand();
+                    BendOneChannel(poses, validity, finger, channel, 45f);
+
+                    var dest = new float[20];
+                    HandJointRetargeter.FillControls(dest, poses, validity, null);
+
+                    int target = finger * 4 + channel;
+                    Assert.AreEqual(0.5f, dest[target], 1e-3f,
+                        $"finger {finger} channel {channel}: 45° bend on 90° scale");
+
+                    for (int i = 0; i < 20; i++)
+                    {
+                        if (i == target) continue;
+                        if (i % 4 == 3)
+                            Assert.AreEqual(0.5f, dest[i], 1e-3f, $"off-diagonal spread/opposition control {i}");
+                        else
+                            Assert.AreEqual(0f, dest[i], 1e-3f, $"off-diagonal flexion control {i}");
+                    }
+                }
+        }
+
+        [Test]
+        public void FillControls_ThumbDipChannelTakesExplicitFallback()
+        {
+            var (poses, validity) = SynthHand();
+            var dest = new float[20];
+            HandJointRetargeter.FillControls(dest, poses, validity, Filled(0.3f));
+            Assert.AreEqual(0.3f, dest[2], 1e-4f,
+                "thumb DIP is anatomically missing and must take the per-channel fallback");
+
+            BendOneChannel(poses, validity, 0, 1, 70f);   // curl the thumb IP joint
+            HandJointRetargeter.FillControls(dest, poses, validity, Filled(0.3f));
+            Assert.AreEqual(0.3f, dest[2], 1e-4f, "thumb DIP stays fallback even with a curled chain");
+            Assert.AreEqual(Mathf.Clamp01(70f / 90f), dest[1], 1e-3f, "thumb IP is still measured");
+        }
+
+        [Test]
+        public void FillControls_PartialFingerValidity_PerChannelFallback()
+        {
+            var (poses, validity) = SynthHand();
+            validity[(int)TrackedJoint.IndexTip] = false;   // only the DIP channel needs the tip
+
+            var dest = new float[20];
+            HandJointRetargeter.FillControls(dest, poses, validity, Filled(0.3f));
+
+            Assert.AreEqual(0f, dest[4], 1e-3f, "index MCP still measured");
+            Assert.AreEqual(0f, dest[5], 1e-3f, "index PIP still measured");
+            Assert.AreEqual(0.3f, dest[6], 1e-4f, "index DIP falls back per channel");
+        }
+
+        [Test]
+        public void FillControls_NaNPosition_ChannelFallsBackNotFabricates()
+        {
+            var (poses, validity) = SynthHand();
+            var p = poses[(int)TrackedJoint.IndexTip].position;
+            poses[(int)TrackedJoint.IndexTip] = new Pose(new Vector3(float.NaN, p.y, p.z), Quaternion.identity);
+
+            var dest = new float[20];
+            HandJointRetargeter.FillControls(dest, poses, validity, Filled(0.3f));
+
+            Assert.AreEqual(0.3f, dest[6], 1e-4f, "NaN must not fabricate a flexion value");
+            Assert.AreEqual(0f, dest[4], 1e-3f, "index MCP unaffected");
+            Assert.AreEqual(0f, dest[5], 1e-3f, "index PIP unaffected");
+        }
+
+        [Test]
+        public void FillControls_SpreadPreservesNeutralHalf()
+        {
+            var (poses, validity) = SynthHand();   // all fingers aligned
+            var dest = new float[20];
+            HandJointRetargeter.FillControls(dest, poses, validity, null);
+
+            Assert.AreEqual(0.5f, dest[7], 1e-3f, "aligned index: neutral");
+            Assert.AreEqual(0.5f, dest[11], 1e-3f, "middle is the reference: neutral");
+            Assert.AreEqual(0.5f, dest[15], 1e-3f, "aligned ring: neutral");
+            Assert.AreEqual(0.5f, dest[19], 1e-3f, "aligned little: neutral");
+
+            // unmeasurable spread reads neutral 0.5, not zero and not the stale fallback
+            validity[(int)TrackedJoint.IndexProximal] = false;
+            var dest2 = new float[20];
+            HandJointRetargeter.FillControls(dest2, poses, validity, Filled(0.1f));
+            Assert.AreEqual(0.5f, dest2[7], 1e-3f, "unmeasurable spread reads neutral 0.5");
+        }
+
+        [Test]
+        public void FillControls_SplayDrivesSpreadOnly()
+        {
+            var (poses, validity) = SynthHand();
+            PlaceFinger(poses, validity, 1, splayDeg: 25f, curlFromChannel: -1, curlDeg: 0f);
+
+            var dest = new float[20];
+            HandJointRetargeter.FillControls(dest, poses, validity, null);
+
+            Assert.AreEqual(1f, dest[7], 1e-3f, "25° splay on the 25° full scale");
+            Assert.AreEqual(0f, dest[4], 1e-3f, "uniform splay must not fabricate MCP flexion");
+            Assert.AreEqual(0f, dest[5], 1e-3f, "uniform splay must not fabricate PIP flexion");
+            Assert.AreEqual(0f, dest[6], 1e-3f, "uniform splay must not fabricate DIP flexion");
+            Assert.AreEqual(0.5f, dest[11], 1e-3f, "middle reference stays neutral");
+        }
+
+        [Test]
+        public void FillControls_ThumbOppositionIsExplicitFallback()
+        {
+            var (poses, validity) = SynthHand();
+            var dest = new float[20];
+            HandJointRetargeter.FillControls(dest, poses, validity, null);
+            Assert.AreEqual(0.5f, dest[3], 1e-4f, "opposition reads neutral without a fallback");
+
+            var fallback = Filled(0.1f);
+            fallback[3] = 0.83f;
+            HandJointRetargeter.FillControls(dest, poses, validity, fallback);
+            Assert.AreEqual(0.83f, dest[3], 1e-4f, "opposition keeps the explicit fallback");
+        }
+
+        // ------------------------------------------------------------------
         // Tracking validity
         // ------------------------------------------------------------------
 
