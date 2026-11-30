@@ -1,0 +1,59 @@
+{
+  "task": "GLM-H03-023",
+  "phase": "P2-PROVIDER-CAPABILITY-MUX",
+  "route": "new-provider/glm-5.3-flash",
+  "effort": "max",
+  "date": "2026-11-30",
+  "baseline": "agent/glm-h03-023@e1a8405 (accepted H03 seam + H18 contract head)",
+  "deliverables": [
+    "Assets/VirtualHand/Scripts/Runtime/Tracking/HandProviderMultiplexer.cs",
+    "Assets/VirtualHand/Tests/GLM-H03-023Tests.cs",
+    "evidence/GLM-H03-023-targeted.xml",
+    "evidence/GLM-H03-023-unity-targeted.log",
+    "evidence/GLM-H03-023.md"
+  ],
+  "classes": ["HandProviderCapabilities", "ProviderDecision", "SwitchReason", "HandProviderMultiplexer"],
+  "design_decisions": [
+    "capability declarations are provider-authored and never inferred; Register refuses foreign layouts loudly (silent inertness would hide mis-declared providers)",
+    "selection: full-coverage scan (highest priority, ordinal tie-break) runs first; sticky retention keeps the active provider when it still serves part of the request after degradation, checked against the LIVE registry entry, never a cached snapshot",
+    "SwitchProvider re-classifies against live state so a stale decision cannot miss a transition; every enacted provider/clock/origin/layout/hand transition opens exactly one segment (H18-024-aligned boundary semantics via a lightweight local recorder, because the H18-024 branch was still in review and must not be coupled pre-acceptance)",
+    "same-provider same-everything re-selection is refused with false (no ghost segments); rapid-switch test enacts 10 forced alternations => exactly 10 segments"
+  ],
+  "scenario_matrix": {
+    "comparators": [
+      "manual deterministic selection with ordinal tie-break",
+      "hostile registry (foreign layout refused, unregistered decision refused)",
+      "segment-log audit trail (1:p2 / 2:p3 prefixes)"
+    ],
+    "fault_families": [
+      "one-hand provider loss: degraded bimanual retained over right-only fallback (surviving hand preserved)",
+      "rapid switching: 10 forced alternations, 10 segments, zero ghost state",
+      "provenance carryover: origin re-declaration visible, never cached",
+      "provider recovery: degrade -> retain -> recover -> restore, 3 segments total"
+    ]
+  },
+  "edge_cases_covered": [
+    "one-hand provider loss (asymmetric availability preserved)",
+    "clock-domain change forces a segment",
+    "origin change forces a segment",
+    "rapid switch (10x)",
+    "provider recovery (re-register then re-select)"
+  ],
+  "results": {
+    "targeted": {"total": 14, "passed": 14, "failed": 0, "exit_code": 0},
+    "full_regression": "deferred to the 3-to-5-task integration checkpoint per spec; no frozen contract changed"
+  },
+  "iteration_log": [
+    "run 1: compile error - SegmentController referenced from the H18-024 branch which is still REVIEW_PENDING; decoupled into a self-contained lightweight segment recorder on this task's accepted baseline",
+    "run 2: compile error - using StreamTime remained; removed",
+    "run 3: 9/13 - SwitchProvider trusted stale decision reasons; fixed to live re-classification",
+    "run 4: 11/13 - retention semantics clarified: sticky retention must use the live registry declaration, not the cached active snapshot (a degraded active provider was invisible to the coverage check)",
+    "run 5: 13/14 - recovery test expectation corrected (no-op re-selection correctly refuses); OneHandLoss semantics pinned to sticky retention over migration",
+    "run 6: 14/14 PASS exit 0"
+  ],
+  "honest_limitations": [
+    "the mux records segment boundaries locally; wiring to the H18-024 SegmentController is deliberately deferred until that branch is accepted",
+    "selection is priority+ordinal deterministic, not quality-aware; no latency or accuracy estimation exists at this layer"
+  ],
+  "no_claims": "no device, patient or clinical performance implied anywhere"
+}
