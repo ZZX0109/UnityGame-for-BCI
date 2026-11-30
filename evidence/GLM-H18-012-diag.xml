@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-30 05:02:54Z" end-time="2026-11-30 05:02:54Z" duration="0.0446631">
+  <test-suite type="TestSuite" id="1227" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="185" result="Failed" site="Child" start-time="2026-11-30 05:02:54Z" end-time="2026-11-30 05:02:54Z" duration="0.044663" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1441" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h18-frame-contract/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="160" result="Failed" site="Child" start-time="2026-11-30 05:02:54Z" end-time="2026-11-30 05:02:54Z" duration="0.036107" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="8704" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1442" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="158" result="Failed" site="Child" start-time="2026-11-30 05:02:54Z" end-time="2026-11-30 05:02:54Z" duration="0.035045" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1443" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="158" result="Failed" site="Child" start-time="2026-11-30 05:02:54Z" end-time="2026-11-30 05:02:54Z" duration="0.031965" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1445" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="133" result="Failed" site="Child" start-time="2026-11-30 05:02:54Z" end-time="2026-11-30 05:02:54Z" duration="0.028349" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1372" name="HandTrackingFrameContractTests" fullname="Neuralife.VirtualHand.Tests.HandTrackingFrameContractTests" classname="Neuralife.VirtualHand.Tests.HandTrackingFrameContractTests" runstate="Runnable" testcasecount="18" result="Failed" site="Child" start-time="2026-11-30 05:02:54Z" end-time="2026-11-30 05:02:54Z" duration="0.024283" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1382" name="RejectionPaths_AllFire" fullname="Neuralife.VirtualHand.Tests.HandTrackingFrameContractTests.RejectionPaths_AllFire" methodname="RejectionPaths_AllFire" classname="Neuralife.VirtualHand.Tests.HandTrackingFrameContractTests" runstate="Runnable" seed="2103180145" result="Failed" start-time="2026-11-30 05:02:54Z" end-time="2026-11-30 05:02:54Z" duration="0.016070" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[  minimal frame must be valid: hands.missing $.hands.right: required field is missing
+  Expected: <empty>
+  But was:  < <hands.missing $.hands.right: required field is missing> >
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.Tests.HandTrackingFrameContractTests.RejectionPaths_AllFire () [0x00017] in C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h18-frame-contract\Assets\VirtualHand\Tests\HandTrackingFrameContractTests.cs:130
+]]></stack-trace>
+                </failure>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
