@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="20" result="Passed" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-30 02:26:29Z" end-time="2026-11-30 02:26:29Z" duration="0.0470769">
+  <test-suite type="TestSuite" id="1214" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="173" result="Passed" start-time="2026-11-30 02:26:29Z" end-time="2026-11-30 02:26:29Z" duration="0.047077" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1415" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h08-contact-core/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="148" result="Passed" start-time="2026-11-30 02:26:29Z" end-time="2026-11-30 02:26:29Z" duration="0.038780" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="9280" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1416" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="146" result="Passed" start-time="2026-11-30 02:26:29Z" end-time="2026-11-30 02:26:29Z" duration="0.038236" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1417" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="146" result="Passed" start-time="2026-11-30 02:26:29Z" end-time="2026-11-30 02:26:29Z" duration="0.035744" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1419" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="121" result="Passed" start-time="2026-11-30 02:26:29Z" end-time="2026-11-30 02:26:29Z" duration="0.032715" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1304" name="FingerContactStateMachineTests" fullname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests" classname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests" runstate="Runnable" testcasecount="20" result="Passed" start-time="2026-11-30 02:26:29Z" end-time="2026-11-30 02:26:29Z" duration="0.028522" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1314" name="CancelHand_FingerExplicit_ClearsOnlyThatFinger" fullname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests.CancelHand_FingerExplicit_ClearsOnlyThatFinger" methodname="CancelHand_FingerExplicit_ClearsOnlyThatFinger" classname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests" runstate="Runnable" seed="1045426080" result="Passed" start-time="2026-11-30 02:26:29Z" end-time="2026-11-30 02:26:29Z" duration="0.010964" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1321" name="CoreTypes_ExposeNoKeyboardVocabulary" fullname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests.CoreTypes_ExposeNoKeyboardVocabulary" methodname="CoreTypes_ExposeNoKeyboardVocabulary" classname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests" runstate="Runnable" seed="880330578" result="Passed" start-time="2026-11-30 02:26:29Z" end-time="2026-11-30 02:26:29Z" duration="0.001387" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1323" name="DownFollowedByCleanUp_LifecycleHasNoDuplicates" fullname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests.DownFollowedByCleanUp_LifecycleHasNoDuplicates" methodname="DownFollowedByCleanUp_LifecycleHasNoDuplicates" classname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests" runstate="Runnable" seed="1992491080" result="Passed" start-time="2026-11-30 02:26:29Z" end-time="2026-11-30 02:26:29Z" duration="0.000810" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1305" name="EnterExit_RequireDebounceSamples_BeforeEdges" fullname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests.EnterExit_RequireDebounceSamples_BeforeEdges" methodname="EnterExit_RequireDebounceSamples_BeforeEdges" classname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests" runstate="Runnable" seed="2089971324" result="Passed" start-time="2026-11-30 02:26:29Z" end-time="2026-11-30 02:26:29Z" duration="0.000436" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1306" name="Hysteresis_BandBetweenThresholds_ContinuesAsHeld" fullname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests.Hysteresis_BandBetweenThresholds_ContinuesAsHeld" methodname="Hysteresis_BandBetweenThresholds_ContinuesAsHeld" classname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests" runstate="Runnable" seed="1818411666" result="Passed" start-time="2026-11-30 02:26:29Z" end-time="2026-11-30 02:26:29Z" duration="0.000142" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1324" name="InvalidConstructorArguments_AreRejected" fullname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests.InvalidConstructorArguments_AreRejected" methodname="InvalidConstructorArguments_AreRejected" classname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests" runstate="Runnable" seed="461327600" result="Passed" start-time="2026-11-30 02:26:29Z" end-time="2026-11-30 02:26:29Z" duration="0.001144" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1307" name="JitterAroundThresholds_ProducesExactlyOneDown" fullname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests.JitterAroundThresholds_ProducesExactlyOneDown" methodname="JitterAroundThresholds_ProducesExactlyOneDown" classname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests" runstate="Runnable" seed="12790783" result="Passed" start-time="2026-11-30 02:26:29Z" end-time="2026-11-30 02:26:29Z" duration="0.000192" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1316" name="LeftRightIsolation_SameFinger_SameObject_NoCrossTalk" fullname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests.LeftRightIsolation_SameFinger_SameObject_NoCrossTalk" methodname="LeftRightIsolation_SameFinger_SameObject_NoCrossTalk" classname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests" runstate="Runnable" seed="1837373496" result="Passed" start-time="2026-11-30 02:26:29Z" end-time="2026-11-30 02:26:29Z" duration="0.000115" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1313" name="LossThenReacquisition_StartsFreshContactEpisode" fullname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests.LossThenReacquisition_StartsFreshContactEpisode" methodname="LossThenReacquisition_StartsFreshContactEpisode" classname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests" runstate="Runnable" seed="2003857052" result="Passed" start-time="2026-11-30 02:26:29Z" end-time="2026-11-30 02:26:29Z" duration="0.000136" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1318" name="NonFiniteInputs_AreIgnoredDefensively" fullname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests.NonFiniteInputs_AreIgnoredDefensively" methodname="NonFiniteInputs_AreIgnoredDefensively" classname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests" runstate="Runnable" seed="234589733" result="Passed" start-time="2026-11-30 02:26:29Z" end-time="2026-11-30 02:26:29Z" duration="0.000284" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1309" name="ObjectSwitch_WhileDown_UpDownInOrder" fullname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests.ObjectSwitch_WhileDown_UpDownInOrder" methodname="ObjectSwitch_WhileDown_UpDownInOrder" classname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests" runstate="Runnable" seed="1724242189" result="Passed" start-time="2026-11-30 02:26:29Z" end-time="2026-11-30 02:26:29Z" duration="0.001195" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1310" name="ObjectSwitch_WhilePendingDown_CancelsPendingThenRestarts" fullname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests.ObjectSwitch_WhilePendingDown_CancelsPendingThenRestarts" methodname="ObjectSwitch_WhilePendingDown_CancelsPendingThenRestarts" classname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests" runstate="Runnable" seed="1374262663" result="Passed" start-time="2026-11-30 02:26:29Z" end-time="2026-11-30 02:26:29Z" duration="0.000173" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1319" name="OutOfOrderTime_IsRejected" fullname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests.OutOfOrderTime_IsRejected" methodname="OutOfOrderTime_IsRejected" classname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests" runstate="Runnable" seed="871946317" result="Passed" start-time="2026-11-30 02:26:29Z" end-time="2026-11-30 02:26:29Z" duration="0.000152" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1322" name="PlaneAndSphere_Fixtures_BothProduceSameLifecycle" fullname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests.PlaneAndSphere_Fixtures_BothProduceSameLifecycle" methodname="PlaneAndSphere_Fixtures_BothProduceSameLifecycle" classname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests" runstate="Runnable" seed="1229814293" result="Passed" start-time="2026-11-30 02:26:29Z" end-time="2026-11-30 02:26:29Z" duration="0.000241" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1308" name="SameFrame_MultipleSamples_EmitAtMostOneEvent" fullname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests.SameFrame_MultipleSamples_EmitAtMostOneEvent" methodname="SameFrame_MultipleSamples_EmitAtMostOneEvent" classname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests" runstate="Runnable" seed="89595143" result="Passed" start-time="2026-11-30 02:26:29Z" end-time="2026-11-30 02:26:29Z" duration="0.000149" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1317" name="Sequence_IsGloballyMonotonic_AcrossHandsAndEvents" fullname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests.Sequence_IsGloballyMonotonic_AcrossHandsAndEvents" methodname="Sequence_IsGloballyMonotonic_AcrossHandsAndEvents" classname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests" runstate="Runnable" seed="1370454733" result="Passed" start-time="2026-11-30 02:26:29Z" end-time="2026-11-30 02:26:29Z" duration="0.001141" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1315" name="TenFingers_BothHands_SameObject_IsolatedStates" fullname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests.TenFingers_BothHands_SameObject_IsolatedStates" methodname="TenFingers_BothHands_SameObject_IsolatedStates" classname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests" runstate="Runnable" seed="352656638" result="Passed" start-time="2026-11-30 02:26:29Z" end-time="2026-11-30 02:26:29Z" duration="0.000882" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1311" name="TrackingLoss_WhileDown_EmitsCancelNotUp" fullname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests.TrackingLoss_WhileDown_EmitsCancelNotUp" methodname="TrackingLoss_WhileDown_EmitsCancelNotUp" classname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests" runstate="Runnable" seed="1777220445" result="Passed" start-time="2026-11-30 02:26:29Z" end-time="2026-11-30 02:26:29Z" duration="0.000624" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1312" name="TrackingLoss_WhilePendingUp_AlsoCancels" fullname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests.TrackingLoss_WhilePendingUp_AlsoCancels" methodname="TrackingLoss_WhilePendingUp_AlsoCancels" classname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests" runstate="Runnable" seed="1671053807" result="Passed" start-time="2026-11-30 02:26:29Z" end-time="2026-11-30 02:26:29Z" duration="0.000148" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1320" name="TruthSources_AreCarriedThrough_AndKeptDistinct" fullname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests.TruthSources_AreCarriedThrough_AndKeptDistinct" methodname="TruthSources_AreCarriedThrough_AndKeptDistinct" classname="Neuralife.VirtualHand.Tests.FingerContactStateMachineTests" runstate="Runnable" seed="1419365143" result="Passed" start-time="2026-11-30 02:26:29Z" end-time="2026-11-30 02:26:29Z" duration="0.000172" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
