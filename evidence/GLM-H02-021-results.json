@@ -1,0 +1,94 @@
+{
+  "task": "GLM-H02-021",
+  "phase": "P2-PUBLIC26-LEGACY27-BRIDGE",
+  "route": "new-provider/glm-5.3-flash",
+  "effort": "max",
+  "date": "2026-11-30",
+  "baseline": "agent/glm-h02-layout-bridge@3311ccd (accepted GLM-H02-003 joint-ID contract head)",
+  "deliverables": [
+    "Assets/VirtualHand/Scripts/Runtime/Tracking/JointLayoutBridge.cs",
+    "Assets/VirtualHand/Tests/JointLayoutBridgeTests.cs",
+    "evidence/GLM-H02-021-targeted.xml",
+    "evidence/GLM-H02-021-full.xml",
+    "evidence/GLM-H02-021-results.json",
+    "evidence/GLM-H02-021.md"
+  ],
+  "design_decisions": [
+    "single typed boundary JointLayoutBridge with ToLegacySlots / ToPublicPayload / ValidatePayload; direct array reuse across the layout boundary is replaced by checked deep-copying remaps",
+    "canonical payload invariant: object i carries official ID i+1 (Wrist=1..LittleTip=26); sentinels Invalid=0 and EndMarker=27 are refused as SERIALIZABLE content (SENTINEL_ID)",
+    "legacy invariant: slot 0 stays empty (SLOT0) and every populated slot must hold the joint its enum position names; the swapped Palm=1/Wrist=2 table is refused as LAYOUT_MISMATCH, never reinterpreted",
+    "deep-copy semantics: outputs are fresh PublicJointSample objects; identical source/destination array references are refused (ALIAS); provenance is carried verbatim",
+    "duplicate/missing IDs are caught by the canonical-sequence check (ID_MISMATCH / MISSING_JOINT / PAYLOAD_LENGTH), so a dropped LittleTip cannot pass silently",
+    "rework 2: HandTrackingFrame.TryGetLegacyJointTable is the wired production consumer — retargeting paths obtain the legacy table ONLY through the bridge (no direct public-array enum indexing)",
+    "rework 2: ToPublicPayload and ToLegacySlots are atomic — every slot validates before any destination write, so late failures leave the destination untouched"
+  ],
+  "edge_cases_covered": [
+    "slot0 nonempty -> SLOT0",
+    "id 27 serialized -> SENTINEL_ID",
+    "missing LittleTip (25 objects or null member) -> PAYLOAD_LENGTH / MISSING_JOINT",
+    "duplicate ID -> ID_MISMATCH (canonical sequence broken)",
+    "array alias -> ALIAS",
+    "legacy Palm=1/Wrist=2 mutation -> LAYOUT_MISMATCH (refused, not reinterpreted)",
+    "deep copy: source mutation after the bridge leaves output stable"
+  ],
+  "results": {
+    "targeted": {
+      "filter": "JointLayoutBridgeTests",
+      "total": 27,
+      "passed": 27,
+      "failed": 0,
+      "exit_code": 0
+    },
+    "full_editmode": {
+      "total": 194,
+      "passed": 194,
+      "failed": 0,
+      "exit_code": 0
+    }
+  },
+  "integration": "XRHandsPoseProvider.SubmitTypedJointPayload is the production ingress: explicit 26-object typed payload (each sample declares its own official ID/validity/provenance) -> JointLayoutBridge.ToLegacySlots -> enum-indexed Pose[27]/bool[27] -> LIVE HandJointRetargeter.FillControls -> SetCalibratedPose sink + TryGetRetargetedControls view",
+  "rework4_design": [
+    "explicit typed payload replaces parallel unlabeled lists: no IDs manufactured from i+1 at the ingress; a mislabelled Palm/Wrist sequence is refused by the bridge, never reinterpreted",
+    "validity is a typed non-nullable field per sample; the BuildTypedPayload helper fails CLOSED (null/unmatched validity array marks every joint INVALID, never valid)",
+    "refusal invalidates the side AND invalidates the retargeted-control view: TryGetRetargetedControls returns false after a refusal (fail closed) until a new acceptance",
+    "asymmetric-sample proof: bending only the index chain 90 deg at the proximal joint must move the retargeter output; the provider output is asserted equal (<=1e-5) to direct enum-indexed FillControls consumption of the same declared payload - no slot shift, no dropped joint",
+    "swapped-declared-IDs rejection proof: accepted baseline controls are the reference; a swapped Palm/Wrist payload is refused and produces NO fresh output (destination untouched)"
+  ],
+  "iteration_log": [
+    "run 1: compile error - missing using UnityEngine (Pose); fixed",
+    "run 2: targeted 12/12, full EditMode 165/165 PASS exit 0",
+    "rework round 2 (Codex review v5): wired a real consumer (HandTrackingFrame.TryGetLegacyJointTable feeding 27-slot tables from the frame's public payload) and made both bridge directions atomic with preservation tests",
+    "rework round 2 result: 169/169 full PASS exit 0",
+    "rework round 3: SubmitPublicJointPayload facade + slot cache on the provider",
+    "rework round 4 (Codex review v11): facade took unlabeled parallel lists and manufactured IDs from i+1; null validity marked joints valid; no live retargeter caller. Replaced with explicit typed payload ingress (SubmitTypedJointPayload + BuildTypedPayload fail-closed builder), wired to live HandJointRetargeter.FillControls -> SetCalibratedPose, added TryGetRetargetedControls fail-closed view, asymmetric-sample output-change proof and swapped-declared-IDs rejection proof. Run 1: compile errors (missing using System: Array/ArgumentException); run 2: targeted 20/20, full EditMode 173/173 PASS exit 0"
+  ],
+  "honest_limitations": [
+    "the bridge validates and copies layout, it does not resample or interpolate poses",
+    "only the swapped-Wrist/Palm legacy mutation exists as a fixture; other historical layouts would need their own declared adapters",
+    "no call site in this baseline indexed the public array directly (seam landed after H02-003); the adapter is the enforced path for new call sites"
+  ],
+  "no_claims": "no device, patient or clinical performance implied anywhere",
+  "rework5_design": [
+    "index-derived builder REMOVED: BuildTypedPayload now REQUIRES an explicit TrackedJoint[26] declaredIds array - the official-ID list can no longer be manufactured from i+1 inside the builder; wrong-length or null declaredIds throw ArgumentException",
+    "CanonicalDeclaredIds() helper exists only so sources that genuinely emit the official sequence can state it explicitly at the call site; the IDs still travel through the bridge's canonical-sequence validation",
+    "production caller wired: SyntheticHandFrameProducer (accepted H03 synthetic/replay producer, no XR package needed) emits declared-ID typed payloads over the normal consumer lifecycle (OnEnable bind + explicit Step) into the checked ingress of XRHandsPoseProvider.SubmitTypedJointPayload",
+    "lifecycle test producer->receiver->consumer: straight baseline then an asymmetric (index chain bent) frame through the REAL producer path must move the retargeted output; swapped declared IDs through the producer are refused with no retargeted controls; explicit-IDs contract tests pin the builder behavior (null/short ids throw, null validity fails closed)"
+  ],
+  "rework5_iterations": [
+    "run 1: CS0104 Object ambiguity in the new teardown - qualified UnityEngine.Object.DestroyImmediate",
+    "run 2: 22/23 - the producer Step passed null validity, so every joint was INVALID and both frames produced identical fallback controls; added syntheticJointValidity to the producer and set all-valid in the test",
+    "run 3: targeted 23/23 PASS, full EditMode 176/176 PASS exit 0"
+  ],
+  "rework6_design": [
+    "ACCEPTED H03 BASELINE applied: the accepted GLM-H03-011 commit f822f25 (ITrackedJointSource/TrackedJointSample/TrackedJointSourceSeam + provider SetSource/UpdateFromSource/GetFrame) is cherry-picked onto this branch (clean auto-merge of XRHandsPoseProvider) - no ad-hoc merge, no second synthetic lifecycle",
+    "the real Poll path consumes the typed adapter: PollFromSource() = UpdateFromSource (the H03 seam polling) + ConsumeTypedSide (assembles the declared-ID typed payload from the H03 frame) -> SubmitTypedJointPayload -> JointLayoutBridge -> HandJointRetargeter.FillControls -> SetCalibratedPose",
+    "BOTH sides verified: Rework6_PollFromSource_ConsumesTypedAdapterBothSides drives left and right through the real poll path and pins identical declared payloads -> identical controls",
+    "source-change reflection: Rework6_PollFromSource_MovesOutputWhenSourceChanges flexes the index chain in the source and polls again - the retargeted output must move (flex geometry corrected: the straight chain runs along +X, 90 deg off the identity up axis, so the flexed chain must reduce that angle)",
+    "wrong-declared-ID refusal through the poll ingress: swapped Palm/Wrist declared IDs are refused, the side is invalidated and no retargeted controls are produced; a stopped source returns false with no update"
+  ],
+  "rework6_iterations": [
+    "run 1: CS0234 - TrackedJoint lives in Neuralife.VirtualHand, not .Tracking; fixed the qualification",
+    "run 2: 26/27 - the mutation test's flex was expressed as a +Z lateral offset, which keeps the identity-up angle at 90 deg for both straight and flexed chains; corrected the flex geometry to a +Y component change (Rework6_PollFromSource_MovesOutputWhenSourceChanges)",
+    "run 3: targeted 27/27 PASS, full EditMode 194/194 PASS exit 0"
+  ]
+}

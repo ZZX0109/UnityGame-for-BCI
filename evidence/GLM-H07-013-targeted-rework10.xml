@@ -1,0 +1,306 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="85" result="Passed" total="85" passed="85" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.105036">
+  <test-suite type="TestSuite" id="1281" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="238" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.105036" total="85" passed="85" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1549" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h07-stability/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="213" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.096691" total="85" passed="85" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="8276" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1550" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="211" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.095447" total="85" passed="85" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1551" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="211" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.092889" total="85" passed="85" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1553" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="186" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.089425" total="85" passed="85" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1426" name="JointLayoutBridgeTests" fullname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests" classname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests" runstate="Runnable" testcasecount="27" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.052210" total="27" passed="27" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1435" name="ArrayAlias_Rejected" fullname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests.ArrayAlias_Rejected" methodname="ArrayAlias_Rejected" classname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests" runstate="Runnable" seed="428178544" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.008084" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1436" name="DeepCopy_NoAliasing_SourceMutationLeavesOutputStable" fullname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests.DeepCopy_NoAliasing_SourceMutationLeavesOutputStable" methodname="DeepCopy_NoAliasing_SourceMutationLeavesOutputStable" classname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests" runstate="Runnable" seed="1790765727" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.003463" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1433" name="DuplicateId_RejectedByIdMismatch" fullname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests.DuplicateId_RejectedByIdMismatch" methodname="DuplicateId_RejectedByIdMismatch" classname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests" runstate="Runnable" seed="384171887" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000187" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1440" name="HandTrackingFrame_TryGetLegacyJointTable_FailureLeavesDestinationUntouched" fullname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests.HandTrackingFrame_TryGetLegacyJointTable_FailureLeavesDestinationUntouched" methodname="HandTrackingFrame_TryGetLegacyJointTable_FailureLeavesDestinationUntouched" classname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests" runstate="Runnable" seed="1155934808" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000336" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1439" name="HandTrackingFrame_TryGetLegacyJointTable_RoutesThroughBridge" fullname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests.HandTrackingFrame_TryGetLegacyJointTable_RoutesThroughBridge" methodname="HandTrackingFrame_TryGetLegacyJointTable_RoutesThroughBridge" classname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests" runstate="Runnable" seed="255052667" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000311" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1431" name="Id27Serialized_Rejected" fullname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests.Id27Serialized_Rejected" methodname="Id27Serialized_Rejected" classname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests" runstate="Runnable" seed="2075738648" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000117" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1434" name="LegacyPalmFirstMutation_RejectedNotReinterpreted" fullname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests.LegacyPalmFirstMutation_RejectedNotReinterpreted" methodname="LegacyPalmFirstMutation_RejectedNotReinterpreted" classname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests" runstate="Runnable" seed="29612085" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000129" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1429" name="LegacyTable_PopulatesEnumIndexedSlots_WithSentinelZeroEmpty" fullname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests.LegacyTable_PopulatesEnumIndexedSlots_WithSentinelZeroEmpty" methodname="LegacyTable_PopulatesEnumIndexedSlots_WithSentinelZeroEmpty" classname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests" runstate="Runnable" seed="1394453424" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000130" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1432" name="MissingLittleTip_Rejected" fullname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests.MissingLittleTip_Rejected" methodname="MissingLittleTip_Rejected" classname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests" runstate="Runnable" seed="1553760110" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000127" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1437" name="Retargeter_ConsumesAdapterOutput_WithoutDirectPublicIndexing" fullname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests.Retargeter_ConsumesAdapterOutput_WithoutDirectPublicIndexing" methodname="Retargeter_ConsumesAdapterOutput_WithoutDirectPublicIndexing" classname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests" runstate="Runnable" seed="1568206428" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.001251" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1449" name="Rework5_BuildTypedPayload_RequiresExplicitIds" fullname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests.Rework5_BuildTypedPayload_RequiresExplicitIds" methodname="Rework5_BuildTypedPayload_RequiresExplicitIds" classname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests" runstate="Runnable" seed="664288484" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.001212" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1448" name="Rework5_SwappedDeclaredIdsThroughProducer_AreRefused" fullname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests.Rework5_SwappedDeclaredIdsThroughProducer_AreRefused" methodname="Rework5_SwappedDeclaredIdsThroughProducer_AreRefused" classname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests" runstate="Runnable" seed="1870881697" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.001012" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1447" name="Rework5_SyntheticProducerFeedsIngress_OutputDrivesConsumer" fullname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests.Rework5_SyntheticProducerFeedsIngress_OutputDrivesConsumer" methodname="Rework5_SyntheticProducerFeedsIngress_OutputDrivesConsumer" classname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests" runstate="Runnable" seed="67045063" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.001248" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1450" name="Rework6_PollFromSource_ConsumesTypedAdapterBothSides" fullname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests.Rework6_PollFromSource_ConsumesTypedAdapterBothSides" methodname="Rework6_PollFromSource_ConsumesTypedAdapterBothSides" classname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests" runstate="Runnable" seed="1822276825" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000875" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1451" name="Rework6_PollFromSource_MovesOutputWhenSourceChanges" fullname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests.Rework6_PollFromSource_MovesOutputWhenSourceChanges" methodname="Rework6_PollFromSource_MovesOutputWhenSourceChanges" classname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests" runstate="Runnable" seed="1258999592" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000306" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1453" name="Rework6_SourceStopped_PollReturnsFalseFreshnessCleared" fullname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests.Rework6_SourceStopped_PollReturnsFalseFreshnessCleared" methodname="Rework6_SourceStopped_PollReturnsFalseFreshnessCleared" classname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests" runstate="Runnable" seed="604010286" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000194" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1452" name="Rework6_WrongDeclaredID_InPollPayload_Refused" fullname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests.Rework6_WrongDeclaredID_InPollPayload_Refused" methodname="Rework6_WrongDeclaredID_InPollPayload_Refused" classname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests" runstate="Runnable" seed="2131658702" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000271" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1427" name="Roundtrip_AllTwentySixIds_ExactIdentity" fullname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests.Roundtrip_AllTwentySixIds_ExactIdentity" methodname="Roundtrip_AllTwentySixIds_ExactIdentity" classname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests" runstate="Runnable" seed="92270282" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000844" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1428" name="Roundtrip_RandomizedValidityMasks_ExactIdentity" fullname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests.Roundtrip_RandomizedValidityMasks_ExactIdentity" methodname="Roundtrip_RandomizedValidityMasks_ExactIdentity" classname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests" runstate="Runnable" seed="251270677" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.019220" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1444" name="RuntimeIngress_AsymmetricSample_DrivesLiveRetargeter" fullname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests.RuntimeIngress_AsymmetricSample_DrivesLiveRetargeter" methodname="RuntimeIngress_AsymmetricSample_DrivesLiveRetargeter" classname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests" runstate="Runnable" seed="1691320008" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.001516" asserts="0">
+                <properties />
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+]]></output>
+              </test-case>
+              <test-case id="1443" name="RuntimeIngress_MislabelledPayload_RefusedNotReinterpreted" fullname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests.RuntimeIngress_MislabelledPayload_RefusedNotReinterpreted" methodname="RuntimeIngress_MislabelledPayload_RefusedNotReinterpreted" classname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests" runstate="Runnable" seed="1664682525" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000883" asserts="0">
+                <properties />
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+]]></output>
+              </test-case>
+              <test-case id="1442" name="RuntimeIngress_RefusedPayload_InvalidatesSide" fullname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests.RuntimeIngress_RefusedPayload_InvalidatesSide" methodname="RuntimeIngress_RefusedPayload_InvalidatesSide" classname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests" runstate="Runnable" seed="1921762025" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000426" asserts="0">
+                <properties />
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+]]></output>
+              </test-case>
+              <test-case id="1441" name="RuntimeIngress_WristPalmAndValidity_EndToEnd" fullname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests.RuntimeIngress_WristPalmAndValidity_EndToEnd" methodname="RuntimeIngress_WristPalmAndValidity_EndToEnd" classname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests" runstate="Runnable" seed="1319379357" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000593" asserts="0">
+                <properties />
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+]]></output>
+              </test-case>
+              <test-case id="1430" name="Slot0NonEmpty_Rejected" fullname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests.Slot0NonEmpty_Rejected" methodname="Slot0NonEmpty_Rejected" classname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests" runstate="Runnable" seed="788918523" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000123" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1445" name="ToLegacySlots_FailureIsAtomic_DestinationPreserved" fullname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests.ToLegacySlots_FailureIsAtomic_DestinationPreserved" methodname="ToLegacySlots_FailureIsAtomic_DestinationPreserved" classname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests" runstate="Runnable" seed="942411429" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000165" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1446" name="ToPublicPayload_FailureIsAtomic_DestinationPreserved" fullname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests.ToPublicPayload_FailureIsAtomic_DestinationPreserved" methodname="ToPublicPayload_FailureIsAtomic_DestinationPreserved" classname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests" runstate="Runnable" seed="1900324784" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000164" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1438" name="ValidateLayout_CanonicalSequence_Accepted" fullname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests.ValidateLayout_CanonicalSequence_Accepted" methodname="ValidateLayout_CanonicalSequence_Accepted" classname="Neuralife.VirtualHand.Tests.JointLayoutBridgeTests" runstate="Runnable" seed="1604844272" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000072" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1489" name="TrackedJointSourceTests" fullname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests" classname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests" runstate="Runnable" testcasecount="14" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.005432" total="14" passed="14" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1491" name="All26Ids_Accepted_ZeroBased" fullname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests.All26Ids_Accepted_ZeroBased" methodname="All26Ids_Accepted_ZeroBased" classname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests" runstate="Runnable" seed="1663860610" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000369" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1502" name="FramesCarrySourceDeclaredProvenance_NotHardcoded" fullname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests.FramesCarrySourceDeclaredProvenance_NotHardcoded" methodname="FramesCarrySourceDeclaredProvenance_NotHardcoded" classname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests" runstate="Runnable" seed="1883993410" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000474" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1493" name="Full26Frame_Assembled_BothHandsIndependent" fullname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests.Full26Frame_Assembled_BothHandsIndependent" methodname="Full26Frame_Assembled_BothHandsIndependent" classname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests" runstate="Runnable" seed="1717393387" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000334" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1496" name="InvalidIds_AreDropped_FromFrameAssembly" fullname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests.InvalidIds_AreDropped_FromFrameAssembly" methodname="InvalidIds_AreDropped_FromFrameAssembly" classname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests" runstate="Runnable" seed="1170268874" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000453" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1495" name="MissingJoint_IsMarkedInvalid_OthersUnaffected" fullname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests.MissingJoint_IsMarkedInvalid_OthersUnaffected" methodname="MissingJoint_IsMarkedInvalid_OthersUnaffected" classname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests" runstate="Runnable" seed="578944538" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000175" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1499" name="PartialValidity_ThenRecovery_IsReflected" fullname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests.PartialValidity_ThenRecovery_IsReflected" methodname="PartialValidity_ThenRecovery_IsReflected" classname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests" runstate="Runnable" seed="1673105418" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000228" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1501" name="PerHandFalse_NonNullStaleSamples_AreNotIngested" fullname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests.PerHandFalse_NonNullStaleSamples_AreNotIngested" methodname="PerHandFalse_NonNullStaleSamples_AreNotIngested" classname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests" runstate="Runnable" seed="197381252" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000325" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1497" name="Provider_WithoutSource_ReturnsFalseAndStaysInert" fullname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests.Provider_WithoutSource_ReturnsFalseAndStaysInert" methodname="Provider_WithoutSource_ReturnsFalseAndStaysInert" classname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests" runstate="Runnable" seed="56391010" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000134" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1503" name="ProviderNameAndCategory_Unchanged" fullname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests.ProviderNameAndCategory_Unchanged" methodname="ProviderNameAndCategory_Unchanged" classname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests" runstate="Runnable" seed="415984219" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000249" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1500" name="PublicFrameFields_Unchanged_ByContract" fullname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests.PublicFrameFields_Unchanged_ByContract" methodname="PublicFrameFields_Unchanged_ByContract" classname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests" runstate="Runnable" seed="1190782730" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000102" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1492" name="Sentinels_AndOutOfRange_AreRejected" fullname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests.Sentinels_AndOutOfRange_AreRejected" methodname="Sentinels_AndOutOfRange_AreRejected" classname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests" runstate="Runnable" seed="1002710780" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000093" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1498" name="SourceStop_ReturnsFalse_FrameStale" fullname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests.SourceStop_ReturnsFalse_FrameStale" methodname="SourceStop_ReturnsFalse_FrameStale" classname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests" runstate="Runnable" seed="1708420080" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000196" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1490" name="WristIs1_PalmIs2_ExplicitConversion" fullname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests.WristIs1_PalmIs2_ExplicitConversion" methodname="WristIs1_PalmIs2_ExplicitConversion" classname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests" runstate="Runnable" seed="1458855217" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000096" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1494" name="WristPose_PromotedToFrameWrist" fullname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests.WristPose_PromotedToFrameWrist" methodname="WristPose_PromotedToFrameWrist" classname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests" runstate="Runnable" seed="439135455" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000234" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1504" name="TrackingStabilityFilterTests" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" testcasecount="44" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.025722" total="44" passed="44" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1507" name="AddedLag_AtMostTwoFrames_OnStep" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.AddedLag_AtMostTwoFrames_OnStep" methodname="AddedLag_AtMostTwoFrames_OnStep" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="180777693" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.002205" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1522" name="Determinism_SameStream_SameOutput" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Determinism_SameStream_SameOutput" methodname="Determinism_SameStream_SameOutput" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="1039713414" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000368" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1508" name="LossFrames_ZeroMeasuredLabels_ThroughAllLossDurations" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.LossFrames_ZeroMeasuredLabels_ThroughAllLossDurations" methodname="LossFrames_ZeroMeasuredLabels_ThroughAllLossDurations" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="1835528738" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000194" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1509" name="OneHandLoss_KeepsOtherHandMeasured" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.OneHandLoss_KeepsOtherHandMeasured" methodname="OneHandLoss_KeepsOtherHandMeasured" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="1501948232" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000125" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1511" name="QuaternionSign_QAndMinusQ_SameFilterPath" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.QuaternionSign_QAndMinusQ_SameFilterPath" methodname="QuaternionSign_QAndMinusQ_SameFilterPath" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="415886906" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000109" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1510" name="Reacquisition_PassesThroughUnfiltered_WithFreshBoundary" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Reacquisition_PassesThroughUnfiltered_WithFreshBoundary" methodname="Reacquisition_PassesThroughUnfiltered_WithFreshBoundary" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="585241286" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000161" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1546" name="Rework10_ABA_SameTextSwitches_ResetEachTime" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Rework10_ABA_SameTextSwitches_ResetEachTime" methodname="Rework10_ABA_SameTextSwitches_ResetEachTime" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="1928222939" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.002953" asserts="0">
+                <properties />
+                <output><![CDATA[[GameIntegrationAdapter] Right filter epoch 1 reset (host-notified): device-swap
+]]></output>
+              </test-case>
+              <test-case id="1547" name="Rework10_EpochBoundary_InvalidatesUnconsumedPending" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Rework10_EpochBoundary_InvalidatesUnconsumedPending" methodname="Rework10_EpochBoundary_InvalidatesUnconsumedPending" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="727123338" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000578" asserts="0">
+                <properties />
+                <output><![CDATA[[GameIntegrationAdapter] Right filter epoch 1 reset (host-notified): device-swap
+]]></output>
+              </test-case>
+              <test-case id="1548" name="Rework10_ProcessWithRotations_RejectionIsAtomic" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Rework10_ProcessWithRotations_RejectionIsAtomic" methodname="Rework10_ProcessWithRotations_RejectionIsAtomic" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="1079551907" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000949" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1517" name="Rework2_FrameConsumer_RoutesThroughFilter" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Rework2_FrameConsumer_RoutesThroughFilter" methodname="Rework2_FrameConsumer_RoutesThroughFilter" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="125736840" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000317" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1515" name="Rework2_ListLengthMismatch_IsRejectedTyped" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Rework2_ListLengthMismatch_IsRejectedTyped" methodname="Rework2_ListLengthMismatch_IsRejectedTyped" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="762162972" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000130" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1513" name="Rework2_NonFiniteDt_IsRejectedTyped" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Rework2_NonFiniteDt_IsRejectedTyped" methodname="Rework2_NonFiniteDt_IsRejectedTyped" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="1393158048" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000489" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1514" name="Rework2_NonFinitePosition_IsRejectedTyped" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Rework2_NonFinitePosition_IsRejectedTyped" methodname="Rework2_NonFinitePosition_IsRejectedTyped" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="1300738538" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000179" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1516" name="Rework2_QuaternionSignFlip_NeverAppearsAsSpike" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Rework2_QuaternionSignFlip_NeverAppearsAsSpike" methodname="Rework2_QuaternionSignFlip_NeverAppearsAsSpike" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="1389299359" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.001028" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1519" name="Rework3_FilterInto_GuardsAbsentArraysAndBounds" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Rework3_FilterInto_GuardsAbsentArraysAndBounds" methodname="Rework3_FilterInto_GuardsAbsentArraysAndBounds" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="124586108" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000296" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1521" name="Rework3_FilterInto_LossEmitsZeroFreshLabels_EndToEnd" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Rework3_FilterInto_LossEmitsZeroFreshLabels_EndToEnd" methodname="Rework3_FilterInto_LossEmitsZeroFreshLabels_EndToEnd" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="1043069877" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000168" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1520" name="Rework3_FilterInto_NegativeDtIsRejected_NotSubstituted" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Rework3_FilterInto_NegativeDtIsRejected_NotSubstituted" methodname="Rework3_FilterInto_NegativeDtIsRejected_NotSubstituted" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="1870327639" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000136" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1518" name="Rework3_FilterInto_RoutesQuaternionPath" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Rework3_FilterInto_RoutesQuaternionPath" methodname="Rework3_FilterInto_RoutesQuaternionPath" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="901245055" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000220" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1525" name="Rework4_BypassMode_RawEchoDetected" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Rework4_BypassMode_RawEchoDetected" methodname="Rework4_BypassMode_RawEchoDetected" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="867213142" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000327" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1524" name="Rework4_LossEpisode_ZeroFreshLabelsThroughProductionConsumer" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Rework4_LossEpisode_ZeroFreshLabelsThroughProductionConsumer" methodname="Rework4_LossEpisode_ZeroFreshLabelsThroughProductionConsumer" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="1300430378" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000254" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1523" name="Rework4_ProductionPipeline_FiltersFramesThroughPerHandFilter" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Rework4_ProductionPipeline_FiltersFramesThroughPerHandFilter" methodname="Rework4_ProductionPipeline_FiltersFramesThroughPerHandFilter" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="1445150708" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000392" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1526" name="Rework4_RotationMutation_MustBeVisibleInFilteredOutput" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Rework4_RotationMutation_MustBeVisibleInFilteredOutput" methodname="Rework4_RotationMutation_MustBeVisibleInFilteredOutput" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="3500152" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000388" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1530" name="Rework5_BypassAfterValidFrame_ClearsFilteredValidity" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Rework5_BypassAfterValidFrame_ClearsFilteredValidity" methodname="Rework5_BypassAfterValidFrame_ClearsFilteredValidity" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="54222271" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000440" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1529" name="Rework5_DuplicateTimestamp_RejectedAsStale" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Rework5_DuplicateTimestamp_RejectedAsStale" methodname="Rework5_DuplicateTimestamp_RejectedAsStale" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="38513843" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000265" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1527" name="Rework5_HostIngestsFrames_DerivesDtAndDrivesRig" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Rework5_HostIngestsFrames_DerivesDtAndDrivesRig" methodname="Rework5_HostIngestsFrames_DerivesDtAndDrivesRig" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="1357479931" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000250" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1528" name="Rework5_NullSubmission_ClearsFreshness" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Rework5_NullSubmission_ClearsFreshness" methodname="Rework5_NullSubmission_ClearsFreshness" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="1536312234" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000344" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1531" name="Rework5_TotalLossThroughHost_ZeroFreshLabels" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Rework5_TotalLossThroughHost_ZeroFreshLabels" methodname="Rework5_TotalLossThroughHost_ZeroFreshLabels" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="653241054" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000280" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1532" name="Rework6_AcceptedSample_RefreshesMeasuredOnlyOnce" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Rework6_AcceptedSample_RefreshesMeasuredOnlyOnce" methodname="Rework6_AcceptedSample_RefreshesMeasuredOnlyOnce" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="1483033750" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000212" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1535" name="Rework6_HeldDisplayState_TracksLastAcceptedFrame" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Rework6_HeldDisplayState_TracksLastAcceptedFrame" methodname="Rework6_HeldDisplayState_TracksLastAcceptedFrame" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="574908299" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000221" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1534" name="Rework6_NonFiniteTimestamps_RefusedNoWaterlinePoisoning" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Rework6_NonFiniteTimestamps_RefusedNoWaterlinePoisoning" methodname="Rework6_NonFiniteTimestamps_RefusedNoWaterlinePoisoning" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="1358794563" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000491" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1533" name="Rework6_NullDoesNotClearWaterline_ReplaysStayRefused" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Rework6_NullDoesNotClearWaterline_ReplaysStayRefused" methodname="Rework6_NullDoesNotClearWaterline_ReplaysStayRefused" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="1958409994" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000313" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1536" name="Rework7_InvalidSubmissionsBetweenValidAndTick_DoNotErasePending" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Rework7_InvalidSubmissionsBetweenValidAndTick_DoNotErasePending" methodname="Rework7_InvalidSubmissionsBetweenValidAndTick_DoNotErasePending" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="1650508430" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000264" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1537" name="Rework7_NewerSubmissionReplacesUnconsumedPending_BoundedOverrun" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Rework7_NewerSubmissionReplacesUnconsumedPending_BoundedOverrun" methodname="Rework7_NewerSubmissionReplacesUnconsumedPending_BoundedOverrun" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="945817744" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000542" asserts="0">
+                <properties />
+                <output><![CDATA[[VirtualHandHost] Right pending overrun #1: an accepted frame replaced an unconsumed one
+]]></output>
+              </test-case>
+              <test-case id="1543" name="Rework7_SourceSwitchResetsFilterEpoch" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Rework7_SourceSwitchResetsFilterEpoch" methodname="Rework7_SourceSwitchResetsFilterEpoch" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="835187005" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000733" asserts="0">
+                <properties />
+                <output><![CDATA[[GameIntegrationAdapter] Right filter epoch 1 reset: device swap
+]]></output>
+              </test-case>
+              <test-case id="1538" name="Rework8_DeclaredPayload_DrivesRigThroughBridge" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Rework8_DeclaredPayload_DrivesRigThroughBridge" methodname="Rework8_DeclaredPayload_DrivesRigThroughBridge" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="2062071637" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000383" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1542" name="Rework8_DisplayOnlyFrame_NeverDrivesRig" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Rework8_DisplayOnlyFrame_NeverDrivesRig" methodname="Rework8_DisplayOnlyFrame_NeverDrivesRig" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="495313483" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000345" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1540" name="Rework8_LowerTimestampNewSourceEpoch_AcceptedAsFreshEpisode" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Rework8_LowerTimestampNewSourceEpoch_AcceptedAsFreshEpisode" methodname="Rework8_LowerTimestampNewSourceEpoch_AcceptedAsFreshEpisode" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="796982190" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000525" asserts="0">
+                <properties />
+                <output><![CDATA[[GameIntegrationAdapter] Right filter epoch 1 reset (host-notified): device-swap
+]]></output>
+              </test-case>
+              <test-case id="1539" name="Rework8_MislabelledDeclaredID_FailsClosed" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Rework8_MislabelledDeclaredID_FailsClosed" methodname="Rework8_MislabelledDeclaredID_FailsClosed" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="367469850" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000191" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1541" name="Rework8_PumpExercisesBothSidesRealPath" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Rework8_PumpExercisesBothSidesRealPath" methodname="Rework8_PumpExercisesBothSidesRealPath" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="891900707" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000884" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1544" name="Rework9_DrivePayload_CarriesFilteredValuesOnDeclaredIDs" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Rework9_DrivePayload_CarriesFilteredValuesOnDeclaredIDs" methodname="Rework9_DrivePayload_CarriesFilteredValuesOnDeclaredIDs" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="1926894470" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000706" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1545" name="Rework9_SourceEpochChange_ThroughNormalIngress" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.Rework9_SourceEpochChange_ThroughNormalIngress" methodname="Rework9_SourceEpochChange_ThroughNormalIngress" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="1781860861" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000613" asserts="0">
+                <properties />
+                <output><![CDATA[[GameIntegrationAdapter] Right filter epoch 1 reset (host-notified): device-swap
+]]></output>
+              </test-case>
+              <test-case id="1512" name="SourceSwitch_ReacquisitionSemantics_IndependentOfProvider" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.SourceSwitch_ReacquisitionSemantics_IndependentOfProvider" methodname="SourceSwitch_ReacquisitionSemantics_IndependentOfProvider" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="737166905" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000129" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1506" name="StationaryJitter_ReducedByAtLeast30Percent" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.StationaryJitter_ReducedByAtLeast30Percent" methodname="StationaryJitter_ReducedByAtLeast30Percent" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="2056523039" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.002135" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1505" name="ZeroOrNegativeDt_IsRejectedTyped" fullname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests.ZeroOrNegativeDt_IsRejectedTyped" methodname="ZeroOrNegativeDt_IsRejectedTyped" classname="Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests" runstate="Runnable" seed="2086187684" result="Passed" start-time="2026-12-01 02:54:53Z" end-time="2026-12-01 02:54:53Z" duration="0.000199" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

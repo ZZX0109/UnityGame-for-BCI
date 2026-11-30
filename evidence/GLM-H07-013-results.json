@@ -1,0 +1,62 @@
+{
+  "task": "GLM-H07-013",
+  "generated_at": "2026-12-01",
+  "agent": "glm",
+  "model": "new-provider/glm-5.3-flash",
+  "results": {
+    "rework11_editmode_targeted": {
+      "filter": "Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests",
+      "platform": "EditMode",
+      "unity": "2022.3.62f3c1",
+      "exit_code": 0,
+      "total": 47,
+      "passed": 47,
+      "failed": 0,
+      "xml": "evidence/logs/glm-h07-013-rework11-editmode.xml",
+      "log": "evidence/logs/glm-h07-013-rework11-editmode.log"
+    },
+    "rework12_editmode_targeted": {
+      "filter": "Neuralife.VirtualHand.Tests.TrackingStabilityFilterTests",
+      "platform": "EditMode",
+      "unity": "2022.3.62f3c1",
+      "exit_code": 0,
+      "total": 49,
+      "passed": 49,
+      "failed": 0,
+      "xml": "evidence/logs/glm-h07-013-rework12-editmode.xml",
+      "log": "evidence/logs/glm-h07-013-rework12-editmode.log"
+    }
+  },
+  "rework11_response": {
+    "codex_findings": [
+      "PumpSide still remembers last nonempty reason: same-text switch with lower timestamp is discarded before AcceptFrame",
+      "ordinary frames never clear lastEpoch; the H03 seam lacks a distinguishable switch marker",
+      "require a real attached-provider test"
+    ],
+    "changes": [
+      "PumpSide (VirtualHandHost) is no longer a decision-maker: the watermark suppresses ONLY the exact held snapshot (same declared text AND identical timestamp); every other frame including a same-text lower-timestamp re-switch is submitted to the ingress whose saw-empty contract decides the epoch",
+      "empty-reason frames set the pump-side sawEmpty flag (explicit end-of-segment marker)",
+      "ITrackedJointSource gains a default-interface SourceSwitchReason (default empty = ordinary-frame marker, zero change for existing implementations); TrackedJointSourceSeam.BuildFrame overload carries it verbatim; XRHandsPoseProvider.UpdateFromSource forwards _source.SourceSwitchReason",
+      "3 new tests over the REAL attached-provider pump path (PumpableH03Source: controllable Timestamp + explicit switch marker): same-text no-gap reswitch refused by the INGRESS, empty-marker A/B/A opens a fresh epoch through the real pump, and verbatim seam-marker passthrough with the default staying empty"
+    ],
+    "honest_intermediates": [
+      "CS0311: the pump fake must be a MonoBehaviour for AddComponent — fixed",
+      "one assertion mis-written for the no-gap scenario (expected measurement where the ingress contract refuses) — rewritten to the ingress-decides semantics before any passing run",
+      "one Unity instance-lock crash (HandleProjectAlreadyOpenInAnotherInstance) — cleaned and rerun"
+    ]
+  },
+  "scope_notes": [
+    "No filter re-implementation: the epoch/A-B-A decision stays solely in AcceptFrame; the pump only hands frames over.",
+    "Behavior change, pinned by tests: older different-timestamp frames now REACH the ingress and are refused by ITS waterline, instead of being silently dropped by the pump.",
+    "No full regression this round (single-task round; <3 compatible tasks since last wide run)."
+  ],
+  "rework12_response": {
+    "codex_finding": "PumpSide overwrote lastEpoch with the new reason BEFORE the duplicate check, so a frame (same timestamp, new reason) after an ordinary frame compared equal to itself and was dropped before AcceptFrame",
+    "fix": "the duplicate check now compares the LAST UNTOUCHED identity (previousEpoch/previousPumped captured before any state update); state updates happen only after the check passes",
+    "tests_added": [
+      "Rework12_Pump_SameTimestampNewReason_SubmittedNotDropped (the r13 repro: 1.0-empty then 1.0-device-swap must reach the ingress verbatim)",
+      "Rework12_Pump_TrueHeldDuplicate_StillSuppressed (control: a true held duplicate is still pump-suppressed)"
+    ],
+    "no_failed_intermediates_this_round": true
+  }
+}
