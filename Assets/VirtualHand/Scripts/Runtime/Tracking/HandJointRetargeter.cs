@@ -4,22 +4,32 @@ using UnityEngine;
 namespace Neuralife.VirtualHand
 {
     /// <summary>
-    /// The joint identifiers this retargeter understands, in the same order as
-    /// Unity's <c>XRHandJointID</c> so the two can be mapped 1:1 without a
-    /// compile-time dependency on the XR Hands package.
+    /// The tracked-joint numeric contract, mirroring the official Unity XR Hands
+    /// 1.4.3 <c>XRHandJointID</c> integers (Wrist=1, Palm=2, ..., LittleTip=26,
+    /// EndMarker=27) so provider data can be converted through the explicit
+    /// adapters in <see cref="HandJointRetargeter"/> without a compile-time
+    /// dependency on the package.
     ///
-    /// IMPORTANT: this mirror must stay in the same order as XRHandJointID. When
-    /// the package becomes available, convert with
-    /// <c>(TrackedJoint)(int)xrJointId</c> and verify the count matches.
+    /// Storage stays 27 slots indexed 0..26 (sized by <see cref="JointCount"/>):
+    /// slot 0 is the Invalid sentinel and is never written, and EndMarker=27 is
+    /// an out-of-storage sentinel that must never index a pose array. Convert
+    /// official IDs only through
+    /// <see cref="HandJointRetargeter.TryFromOfficialXRJointId"/>, never with
+    /// unchecked casts.
+    ///
+    /// Versions before GLM-H02-003 wrote a Palm=1/Wrist=2 layout with EndMarker
+    /// aliased onto 26; persisted or replayed records from those versions must
+    /// declare that layout and go through
+    /// <see cref="HandJointRetargeter.TryFromLegacyJointId"/>.
     /// </summary>
     public enum TrackedJoint
     {
+        /// <summary>Sentinel, not a joint: converters reject it and it never indexes storage.</summary>
         Invalid = 0,
-        BeginMarker = 1,
 
-        Palm = 1,
+        Wrist = 1,
 
-        Wrist = 2,
+        Palm = 2,
 
         ThumbMetacarpal = 3,
         ThumbProximal = 4,
@@ -50,8 +60,29 @@ namespace Neuralife.VirtualHand
         LittleDistal = 25,
         LittleTip = 26,
 
-        EndMarker = 26,
+        /// <summary>Sentinel past the real joints: officially 27, outside JointCount storage.</summary>
+        EndMarker = 27,
+
+        /// <summary>Real-joint storage slots 0..26. Not the official package's member count.</summary>
         JointCount = 27
+    }
+
+    /// <summary>
+    /// Versioned numeric layouts that stored or incoming joint IDs may use. Data
+    /// must declare the layout it was written with; conversion adapters refuse
+    /// to run across versions so old records cannot be silently reinterpreted.
+    /// </summary>
+    public enum TrackedJointIdLayout
+    {
+        /// <summary>
+        /// Pre-GLM-H02-003 Neuralife layout: Palm=1, Wrist=2, IDs 3..26
+        /// unchanged, EndMarker aliased onto 26 (indistinguishable from LittleTip
+        /// in stored data, so 26 converts to LittleTip).
+        /// </summary>
+        LegacyPalmFirstV1 = 1,
+
+        /// <summary>Unity XR Hands 1.4.3 <c>XRHandJointID</c> integers: Wrist=1, Palm=2, EndMarker=27. Current layout.</summary>
+        OfficialXRHandsV143 = 2
     }
 
     /// <summary>
@@ -72,6 +103,57 @@ namespace Neuralife.VirtualHand
     /// </summary>
     public static class HandJointRetargeter
     {
+        /// <summary>First real joint ID (Wrist); anything below is a sentinel or out of range.</summary>
+        public const int FirstRealJointId = (int)TrackedJoint.Wrist;
+
+        /// <summary>Last real joint ID (LittleTip); the official EndMarker=27 sits one past it.</summary>
+        public const int LastRealJointId = (int)TrackedJoint.LittleTip;
+
+        /// <summary>
+        /// Explicit, checked conversion of an official Unity XR Hands 1.4.3
+        /// <c>XRHandJointID</c> integer to <see cref="TrackedJoint"/>. Accepts
+        /// exactly the 26 real joints 1..26; Invalid=0, EndMarker=27, negative
+        /// and out-of-range values are rejected instead of silently aliasing.
+        /// Does not touch pose data; left/right identity stays with the caller.
+        /// </summary>
+        public static bool TryFromOfficialXRJointId(int officialId, out TrackedJoint joint)
+        {
+            if (officialId < FirstRealJointId || officialId > LastRealJointId)
+            {
+                joint = TrackedJoint.Invalid;
+                return false;
+            }
+
+            // Numeric layout is pinned to XRHandJointID for 1..26 (tested); the
+            // range check above makes this a checked, not unchecked, conversion.
+            joint = (TrackedJoint)officialId;
+            return true;
+        }
+
+        /// <summary>
+        /// Versioned conversion from the pre-GLM-H02-003 numeric layout
+        /// (Palm=1, Wrist=2). Only IDs 1 and 2 swap; 3..26 map unchanged and
+        /// Invalid=0, negative, 27 and out-of-range values are rejected. The
+        /// caller must declare <see cref="TrackedJointIdLayout.LegacyPalmFirstV1"/>
+        /// explicitly — any other version, including the current official
+        /// layout, is refused so stored or replayed data cannot be silently
+        /// reinterpreted.
+        /// </summary>
+        public static bool TryFromLegacyJointId(int legacyId, TrackedJointIdLayout layout, out TrackedJoint joint)
+        {
+            if (layout != TrackedJointIdLayout.LegacyPalmFirstV1)
+            {
+                joint = TrackedJoint.Invalid;
+                return false;
+            }
+
+            if (legacyId == 1) { joint = TrackedJoint.Palm; return true; }
+            if (legacyId == 2) { joint = TrackedJoint.Wrist; return true; }
+
+            // 3..26 pass through unchanged; sentinels and out-of-range stay rejected.
+            return TryFromOfficialXRJointId(legacyId, out joint);
+        }
+
         /// <summary>Elena bone name for each tracked joint, or null when unmapped.</summary>
         static readonly string[] ElenaBoneForJoint = BuildBoneTable();
 

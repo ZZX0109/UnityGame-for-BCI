@@ -48,6 +48,119 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsNull(HandJointRetargeter.ElenaBoneName(TrackedJoint.Invalid));
         }
 
+        // ------------------------------------------------------------------
+        // Joint ID contract (GLM-H02-003): official XR Hands 1.4.3 mapping
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void JointIds_OfficialLayoutMatchesXRHands143()
+        {
+            Assert.AreEqual(0, (int)TrackedJoint.Invalid);
+            Assert.AreEqual(1, (int)TrackedJoint.Wrist, "official XR Hands 1.4.3 Wrist=1");
+            Assert.AreEqual(2, (int)TrackedJoint.Palm, "official XR Hands 1.4.3 Palm=2");
+            Assert.AreEqual(26, (int)TrackedJoint.LittleTip);
+            Assert.AreEqual(27, (int)TrackedJoint.EndMarker, "EndMarker is its own sentinel, not LittleTip");
+            Assert.AreEqual(27, (int)TrackedJoint.JointCount, "27 storage slots, indexed 0..26");
+        }
+
+        [Test]
+        public void JointIds_All26OfficialRealJointsConvert()
+        {
+            for (int id = 1; id <= 26; id++)
+            {
+                Assert.IsTrue(HandJointRetargeter.TryFromOfficialXRJointId(id, out var joint),
+                              "official id " + id + " is a real joint and must convert");
+                Assert.AreEqual(id, (int)joint, "official id " + id + " must keep its numeric value");
+            }
+        }
+
+        [Test]
+        public void JointIds_OfficialRoundTripIsIdentity()
+        {
+            for (int id = 1; id <= 26; id++)
+            {
+                HandJointRetargeter.TryFromOfficialXRJointId(id, out var joint);
+                Assert.AreEqual(id, (int)joint);
+
+                // Conversion is a pure function of the integer: the same id
+                // always yields the same joint, whatever hand it belongs to
+                // (left/right identity is orthogonal and stays with the caller).
+                HandJointRetargeter.TryFromOfficialXRJointId(id, out var again);
+                Assert.AreEqual(joint, again, "id " + id + " must convert deterministically");
+            }
+        }
+
+        [Test]
+        public void JointIds_WristAndPalmExplicitlyCorrect()
+        {
+            Assert.IsTrue(HandJointRetargeter.TryFromOfficialXRJointId(1, out var one));
+            Assert.IsTrue(HandJointRetargeter.TryFromOfficialXRJointId(2, out var two));
+            Assert.AreEqual(TrackedJoint.Wrist, one, "the pre-fix layout had Palm=1/Wrist=2; official is Wrist=1");
+            Assert.AreEqual(TrackedJoint.Palm, two, "the pre-fix layout had Palm=1/Wrist=2; official is Palm=2");
+        }
+
+        [Test]
+        public void JointIds_SentinelsAndOutOfRangeReject()
+        {
+            foreach (var id in new[] { int.MinValue, -3, -1, 0, 27, 28, 100, int.MaxValue })
+            {
+                Assert.IsFalse(HandJointRetargeter.TryFromOfficialXRJointId(id, out var joint),
+                               "id " + id + " is a sentinel or out of range and must be rejected");
+                Assert.AreEqual(TrackedJoint.Invalid, joint,
+                                "a rejected id must yield Invalid, never a real joint");
+            }
+        }
+
+        [Test]
+        public void JointIds_EndMarkerCannotIndexStorage()
+        {
+            Assert.GreaterOrEqual((int)TrackedJoint.EndMarker, (int)TrackedJoint.JointCount,
+                "EndMarker=27 sits one past the last storage slot (0..26) and must never index a pose array");
+        }
+
+        [Test]
+        public void JointIds_LegacyConverterSwapsOnlyOneAndTwo()
+        {
+            for (int id = -2; id <= 30; id++)
+            {
+                bool legacyOk = HandJointRetargeter.TryFromLegacyJointId(
+                    id, TrackedJointIdLayout.LegacyPalmFirstV1, out var legacy);
+                bool officialOk = HandJointRetargeter.TryFromOfficialXRJointId(id, out var official);
+
+                Assert.AreEqual(officialOk, legacyOk,
+                                "legacy acceptance must match official acceptance for id " + id);
+                if (!officialOk)
+                    continue;
+
+                if (id == 1)
+                    Assert.AreEqual(TrackedJoint.Palm, legacy, "legacy layout stored Palm=1");
+                else if (id == 2)
+                    Assert.AreEqual(TrackedJoint.Wrist, legacy, "legacy layout stored Wrist=2");
+                else
+                    Assert.AreEqual(official, legacy, "legacy id " + id + " must map unchanged");
+            }
+        }
+
+        [Test]
+        public void JointIds_LegacyConverterRequiresExplicitLegacyVersion()
+        {
+            // Declaring any other version (including the current official one)
+            // must refuse to convert: no silent reinterpretation across layouts.
+            Assert.IsFalse(HandJointRetargeter.TryFromLegacyJointId(
+                1, TrackedJointIdLayout.OfficialXRHandsV143, out var joint));
+            Assert.AreEqual(TrackedJoint.Invalid, joint);
+        }
+
+        [Test]
+        public void JointIds_LegacyTwentySixBecomesLittleTipNotEndMarker()
+        {
+            // Legacy data aliased EndMarker onto 26, indistinguishable from
+            // LittleTip; a stored 26 therefore converts to LittleTip only.
+            Assert.IsTrue(HandJointRetargeter.TryFromLegacyJointId(
+                26, TrackedJointIdLayout.LegacyPalmFirstV1, out var joint));
+            Assert.AreEqual(TrackedJoint.LittleTip, joint);
+        }
+
         [Test]
         public void Retargeter_MappedBoneNamesExistInTheNativeRigProfile()
         {
