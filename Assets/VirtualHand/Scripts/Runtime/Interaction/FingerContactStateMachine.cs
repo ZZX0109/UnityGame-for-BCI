@@ -17,8 +17,8 @@ namespace Neuralife.VirtualHand.Interaction
     ///    fabricate Down/Up edges;
     ///  - same-frame idempotence: samples whose timestamp was already processed
     ///    for that finger are ignored — one timestamp, one decision;
-    ///  - explicit object-switch ordering: Up for the old object precedes
-    ///    Contact (and later Down) for the new object;
+    ///  - explicit object-switch ordering: Cancel(reason=OBJECT_SWITCH) for the
+    ///    old object precedes Contact (and later Down) for the new object;
     ///  - tracking-loss cancellation: an invalid sample on any active or pending
     ///    episode emits Cancel, never a fabricated Up.
     ///
@@ -118,7 +118,8 @@ namespace Neuralife.VirtualHand.Interaction
         }
 
         private void Emit(FingerState st, FingerContactEventType type, FingerContactHand hand,
-            FingerContactFinger finger, int objectId, double time)
+            FingerContactFinger finger, int objectId, double time,
+            FingerContactCancelReason reason = FingerContactCancelReason.None)
         {
             _sequence++;
             _events.Add(new FingerContactEvent
@@ -132,6 +133,7 @@ namespace Neuralife.VirtualHand.Interaction
                 Time = time,
                 Sequence = _sequence,
                 TruthSource = st.TruthSource,
+                CancelReason = reason,
             });
         }
 
@@ -178,8 +180,9 @@ namespace Neuralife.VirtualHand.Interaction
                     }
                     if (s.ObjectId != st.ObjectId)
                     {
-                        // Object switched before Down confirmed: Cancel pending, start fresh on new object.
-                        Emit(st, FingerContactEventType.Cancel, s.Hand, s.Finger, st.ObjectId, s.Time);
+                        // Object switched before Down confirmed: Cancel(OBJECT_SWITCH), fresh episode on new object.
+                        Emit(st, FingerContactEventType.Cancel, s.Hand, s.Finger, st.ObjectId, s.Time,
+                            FingerContactCancelReason.ObjectSwitch);
                         st.ObjectId = s.ObjectId;
                         st.DebounceCount = 0;
                         EnterOrPend(st, s, inZone);
@@ -191,7 +194,10 @@ namespace Neuralife.VirtualHand.Interaction
                         if (st.DebounceCount >= EnterDebounceSamples)
                         {
                             st.Phase = Phase.Down;
+                            // Differential contract: the Contact mirror belongs to the
+                            // confirmed state, emitted with (not before) its Down.
                             Emit(st, FingerContactEventType.Down, s.Hand, s.Finger, s.ObjectId, s.Time);
+                            Emit(st, FingerContactEventType.Contact, s.Hand, s.Finger, s.ObjectId, s.Time);
                         }
                     }
                     else if (outOfZone)
@@ -213,9 +219,12 @@ namespace Neuralife.VirtualHand.Interaction
                     }
                     if (s.ObjectId != st.ObjectId)
                     {
-                        // Object switch while down: Up(old) strictly precedes Contact(new);
-                        // the new object starts a fresh episode with its own enter debounce.
-                        Emit(st, FingerContactEventType.Up, s.Hand, s.Finger, st.ObjectId, s.Time);
+                        // Differential contract: an object switch CANCELS the old
+                        // episode (reason=OBJECT_SWITCH); the hand never reports the
+                        // old object as released by the finger. The new object starts
+                        // a fresh episode with its own enter debounce.
+                        Emit(st, FingerContactEventType.Cancel, s.Hand, s.Finger, st.ObjectId, s.Time,
+                            FingerContactCancelReason.ObjectSwitch);
                         st.ObjectId = s.ObjectId;
                         st.Phase = Phase.Free;
                         st.DebounceCount = 0;
@@ -232,11 +241,20 @@ namespace Neuralife.VirtualHand.Interaction
                             st.Phase = Phase.Free;
                             st.DebounceCount = 0;
                         }
+                        else
+                        {
+                            // DS canonical: latched from the first out-of-zone frame.
+                            Emit(st, FingerContactEventType.Held, s.Hand, s.Finger, st.ObjectId, s.Time);
+                            Emit(st, FingerContactEventType.Contact, s.Hand, s.Finger, st.ObjectId, s.Time);
+                        }
                     }
                     else if (inZone)
                     {
                         st.DebounceCount = 0;
+                        // DS canonical: every confirmed-contact frame (in-zone
+                        // included) carries Held plus its Contact mirror
                         Emit(st, FingerContactEventType.Held, s.Hand, s.Finger, s.ObjectId, s.Time);
+                        Emit(st, FingerContactEventType.Contact, s.Hand, s.Finger, s.ObjectId, s.Time);
                     }
                     // between thresholds (hysteresis band): remain Down without event
                     break;
@@ -252,7 +270,11 @@ namespace Neuralife.VirtualHand.Interaction
                     }
                     if (s.ObjectId != st.ObjectId)
                     {
-                        Emit(st, FingerContactEventType.Up, s.Hand, s.Finger, st.ObjectId, s.Time);
+                        // Differential contract: object switch during pending exit is a
+                        // Cancel(OBJECT_SWITCH), not a release — the contact was never
+                        // cleanly confirmed released.
+                        Emit(st, FingerContactEventType.Cancel, s.Hand, s.Finger, st.ObjectId, s.Time,
+                            FingerContactCancelReason.ObjectSwitch);
                         st.ObjectId = s.ObjectId;
                         st.Phase = Phase.Free;
                         st.DebounceCount = 0;
@@ -267,6 +289,14 @@ namespace Neuralife.VirtualHand.Interaction
                             Emit(st, FingerContactEventType.Up, s.Hand, s.Finger, st.ObjectId, s.Time);
                             st.Phase = Phase.Free;
                             st.DebounceCount = 0;
+                        }
+                        else
+                        {
+                            // DS canonical: every latched frame carries Held plus its
+                            // Contact mirror — the consumer sees an unbroken contact
+                            // until Up actually fires.
+                            Emit(st, FingerContactEventType.Held, s.Hand, s.Finger, st.ObjectId, s.Time);
+                            Emit(st, FingerContactEventType.Contact, s.Hand, s.Finger, st.ObjectId, s.Time);
                         }
                     }
                     else if (inZone)
@@ -287,7 +317,8 @@ namespace Neuralife.VirtualHand.Interaction
                 st.ObjectId = s.ObjectId;
                 st.DebounceCount = 1;
                 st.Phase = Phase.PendingDown;
-                Emit(st, FingerContactEventType.Contact, s.Hand, s.Finger, s.ObjectId, s.Time);
+                // No Contact emission here: the differential contract emits the
+                // Contact mirror with the confirmed Down, never during pending.
             }
         }
 

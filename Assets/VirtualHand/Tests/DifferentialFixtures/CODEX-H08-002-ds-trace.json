@@ -1,0 +1,77 @@
+{
+  "schema": "neuralife.virtual-hand.contact-trace/1.0.0",
+  "source": "DS-H08-001@ec87288/contact_oracle.py",
+  "scenario": "right-index-press-hold-release-debounce2",
+  "events": [
+    {
+      "kind": "Down",
+      "hand": "right",
+      "finger": "Index",
+      "object_id": "101",
+      "timestamp_s": 2.0,
+      "sequence": 1,
+      "truth_grade": "SYNTHETIC",
+      "reason": null
+    },
+    {
+      "kind": "Contact",
+      "hand": "right",
+      "finger": "Index",
+      "object_id": "101",
+      "timestamp_s": 2.0,
+      "sequence": 2,
+      "truth_grade": "SYNTHETIC",
+      "reason": null
+    },
+    {
+      "kind": "Held",
+      "hand": "right",
+      "finger": "Index",
+      "object_id": "101",
+      "timestamp_s": 3.0,
+      "sequence": 3,
+      "truth_grade": "SYNTHETIC",
+      "reason": null
+    },
+    {
+      "kind": "Contact",
+      "hand": "right",
+      "finger": "Index",
+      "object_id": "101",
+      "timestamp_s": 3.0,
+      "sequence": 4,
+      "truth_grade": "SYNTHETIC",
+      "reason": null
+    },
+    {
+      "kind": "Held",
+      "hand": "right",
+      "finger": "Index",
+      "object_id": "101",
+      "timestamp_s": 4.0,
+      "sequence": 5,
+      "truth_grade": "SYNTHETIC",
+      "reason": null
+    },
+    {
+      "kind": "Contact",
+      "hand": "right",
+      "finger": "Index",
+      "object_id": "101",
+      "timestamp_s": 4.0,
+      "sequence": 6,
+      "truth_grade": "SYNTHETIC",
+      "reason": null
+    },
+    {
+      "kind": "Up",
+      "hand": "right",
+      "finger": "Index",
+      "object_id": "101",
+      "timestamp_s": 5.0,
+      "sequence": 7,
+      "truth_grade": "SYNTHETIC",
+      "reason": null
+    }
+  ]
+}

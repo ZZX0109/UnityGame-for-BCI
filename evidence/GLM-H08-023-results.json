@@ -1,0 +1,105 @@
+{
+  "task": "GLM-H08-023",
+  "phase": "P2-CONTACT-DIFFERENTIAL-ALIGNMENT",
+  "route": "new-provider/glm-5.3-flash",
+  "effort": "max",
+  "date": "2026-11-30",
+  "baseline": "agent/glm-h08-023@3f7536e (GLM-H08-014 accepted core) + differential fixtures from CODEX-H08-002@e62b907",
+  "dependencies_verified": {
+    "GLM-H08-014": "ACCEPTED",
+    "DS-H08-001": "ACCEPTED",
+    "CODEX-H08-002": "REVIEW_PENDING (spec allows; its three divergences are the task input)"
+  },
+  "deliverables": [
+    "Assets/VirtualHand/Scripts/Runtime/Interaction/FingerContactStateMachine.cs",
+    "Assets/VirtualHand/Scripts/Runtime/Interaction/FingerContactEvent.cs",
+    "Assets/VirtualHand/Tests/FingerContactStateMachineTests.cs",
+    "Assets/VirtualHand/Tests/ContactDifferentialContractTests.cs",
+    "evidence/GLM-H08-023-full.xml",
+    "evidence/GLM-H08-023-unity-full.log",
+    "evidence/GLM-H08-023-results.json",
+    "evidence/GLM-H08-023-test-report.md"
+  ],
+  "three_divergences_fixed": [
+    "divergence 1 (Contact during pending enter): the Contact mirror now belongs to the confirmed state and is emitted with (never before) its Down; enter-pending is silent",
+    "divergence 2 (silence during pending release): Held stays latched from the first out-of-zone frame until Up actually fires, so consumers see an unbroken contact",
+    "divergence 3 (object switch reported as Up): all three object-switch paths (pending-down, confirmed down, pending-up) now emit Cancel(reason=OBJECT_SWITCH); the old object is never reported released by the finger"
+  ],
+  "new_api": [
+    "FingerContactCancelReason enum (None, ObjectSwitch) on FingerContactEvent.CancelReason; None for non-Cancel events"
+  ],
+  "metrics": {
+    "comparator_divergences": "0 on both canonical scenarios (press-confirm-release; cross-object drag)",
+    "grammar_violations": "0 across a 11-sample chaotic stream (debounce, rebound, switch, loss, re-acquire, release)",
+    "duplicate_down": "0 (each Down opens its own episode)",
+    "terminal_per_down": "at most one (Up or Cancel) per Down"
+  },
+  "edge_cases_covered": [
+    "enter debounce one and two",
+    "release rebound: restores Down without duplicate Down or fabricated Up",
+    "object switch while confirmed: Cancel(OBJECT_SWITCH)",
+    "object switch while pending: Cancel(OBJECT_SWITCH), replacement episode pends silently",
+    "tracking loss during pending exit: Cancel(reason=None)",
+    "same timestamp duplicate: ignored",
+    "ten simultaneous fingers: 10 Downs + 10 mirrors, unique sequences"
+  ],
+  "results": {
+    "targeted": {
+      "filter": "ContactTraceExportTests",
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "exit_code": 0
+    },
+    "full_editmode": {
+      "total": 188,
+      "passed": 188,
+      "failed": 0,
+      "exit_code": 0
+    }
+  },
+  "iteration_log": [
+    "run 1: 8/20 preexisting passed - all failures were tests asserting the OLD divergent semantics (Contact at pend, silent pending-up, Up on switch); updated to the aligned contract",
+    "run 2: 16/20 - remaining: Held latch needed on the Down->PendingUp transition frame too",
+    "run 3: 18/20 - cumulative-list assertions in two tests",
+    "run 4: 20/20 preexisting; differential suite compile fixes (IReadOnlyList clear -> DrainEvents, ulong comparison)",
+    "run 5: 184/185 - grammar test miscounted episodes (loss-cancel legitimately re-Downs 202); assertion corrected to per-episode semantics",
+    "run 6: 185/185 PASS exit 0",
+    "rework round 2: latched-frame Contact mirror implemented (both PendingUp sites), trace exporter + 2 export tests added; 187/187 full PASS exit 0"
+  ],
+  "honest_limitations": [
+    "the comparator here is a typed-stream equivalence against the reference grammar, not the Python compare_traces binary; consuming the immutable JSON fixtures directly is a Codex-side check",
+    "Held events now fire on every pending-release frame; consumers that treated Held as once-per-hold must drain at their previous cadence",
+    "CancelReason is additive to the frozen H08-014 event struct; serializers persisting events need the new field"
+  ],
+  "no_claims": "no device, patient or clinical performance implied anywhere; synthetic plane/sphere fixtures only",
+  "rework2_notes": [
+    "Contact mirror aligned to DS canonical semantics - every latched frame (including pending release) emits Held + Contact",
+    "frozen differential fixtures vendored read-only; actual revised Unity traces exported as evidence"
+  ],
+  "rework3_design": [
+    "ONE immutable input artifact per fixture (samples + debounce configuration, vendored under Tests/DifferentialFixtures): H08-023-input-press-hold-release.json (5 samples: in-zone x2, hysteresis-band -0.03 at t3, out-of-zone t4/t5) and H08-023-input-cross-object.json (4 samples across objects 101/202)",
+    "the Unity exporter (ExportTrace) is driven EXACTLY by the frozen samples - the state machine consumes the parsed artifact, nothing hardcoded in the test body",
+    "neutral comparator with the two accepted gates: full (kinds, timestamps, objects, reasons, counts) and edge-only (kinds + objects, per-event ordering) - both zero divergences against the frozen DS reference on the press-hold-release scenario",
+    "mismatch guard: feeding the cross-object input against the press-hold-release reference produces divergences (Rework3_InputArtifactMismatch_FailsTheComparison)",
+    "input consistency: re-driving the same artifact yields a byte-identical trace",
+    "semantic alignment found by the comparator: a confirmed-contact IN-ZONE frame also carries Held + Contact (DS canonical), so the Down-branch in-zone handler now emits the mirror; the pre-existing Hysteresis_BandBetweenThresholds test was migrated from the old divergent semantics (Held only) to the aligned contract"
+  ],
+  "rework3_iterations": [
+    "run 1: 3/3 failed - FormatException in the embedded JSON parser; diagnostics added to ParseNumber revealed s.StartsWith(\"true\") checked the STRING START not the parse position (the python port used startswith(pos)) - literals now matched at pos",
+    "run 2: 2/3 - full-gate divergence count 5 vs 7: the frozen input has t3 = -0.03 (hysteresis band, confirmed contact) and the reference carries Held+Contact for that frame; input artifact corrected to the frozen samples AND the Down-branch in-zone handler now emits the Contact mirror",
+    "run 3: targeted 3/3 PASS; full 187/188 - one pre-existing test still asserted the OLD divergent semantics; assertion migrated to the aligned contract",
+    "run 4: full EditMode 188/188 PASS exit 0"
+  ],
+  "rework4_design": [
+    "cross-object input artifact corrected to the FROZEN three samples (101 in-zone, 101 in-zone, 202 in-zone) with exit debounce 1, per the Codex comparator finding that the vendored Unity input had appended a surplus t4 on 202 and used exit debounce 2",
+    "expected_events embedded in the input artifact and VERIFIED BY EXECUTING the frozen DS-H08-001 contact_oracle.py on these exact three samples: Down(101,t2), Contact(101,t2), Cancel(101,t3,OBJECT_SWITCH) - the switch sample only OPENS a new pending episode, it does not confirm a Down on the new object",
+    "the cross-object test now compares the Unity trace against the embedded oracle reference with both comparator gates (full and edge-only) instead of asserting the surplus Down/Contact events",
+    "input artifact mismatch guard unchanged: wrong samples against a reference produce divergences"
+  ],
+  "rework4_iterations": [
+    "run 1: scenario mismatch - the vendored DS trace file covers press-hold-release, not cross-object; the cross-scenario reference attempt was wrong",
+    "run 2: full-gate count 3 vs 5 - the first embedded expected_events guess (Down+Contact on 202) contradicted the frozen oracle; EXECUTED the frozen contact_oracle.py on the three samples to get the authoritative output (3 events: the switch sample only opens a pending episode)",
+    "run 3: targeted 3/3 PASS, full EditMode 188/188 PASS exit 0"
+  ]
+}

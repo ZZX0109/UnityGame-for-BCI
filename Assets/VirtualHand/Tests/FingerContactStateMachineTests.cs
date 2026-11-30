@@ -73,21 +73,21 @@ namespace Neuralife.VirtualHand.Tests
         public void EnterExit_RequireDebounceSamples_BeforeEdges()
         {
             _m.Step(Sample(FingerContactHand.Left, FingerContactFinger.Index, PlaneId, -0.02f, 1.0));
-            CollectionAssert.AreEqual(new[] { FingerContactEventType.Contact }, Types(_m));
-            Drain();
+            Assert.IsEmpty(Types(_m), "enter pending is silent under the differential contract");
 
             _m.Step(Sample(FingerContactHand.Left, FingerContactFinger.Index, PlaneId, -0.02f, 2.0));
-            CollectionAssert.AreEqual(new[] { FingerContactEventType.Down }, Types(_m));
+            CollectionAssert.AreEqual(new[] { FingerContactEventType.Down, FingerContactEventType.Contact }, Types(_m));
             Drain();
 
             // Jitter into the hysteresis band: still Down, no event.
             _m.Step(Sample(FingerContactHand.Left, FingerContactFinger.Index, PlaneId, 0f, 3.0));
             _m.Step(Sample(FingerContactHand.Left, FingerContactFinger.Index, PlaneId, +0.02f, 4.0)); // exit debounce 1
-            Assert.IsEmpty(Types(_m));
+            CollectionAssert.AreEqual(new[] { FingerContactEventType.Held, FingerContactEventType.Contact }, Types(_m),
+                "Held + Contact mirror stay latched while the release debounce counts");
 
-            // Second out-of-zone sample: Up confirmed.
+            // Second out-of-zone sample: Up confirmed (list is cumulative).
             _m.Step(Sample(FingerContactHand.Left, FingerContactFinger.Index, PlaneId, +0.02f, 5.0));
-            CollectionAssert.AreEqual(new[] { FingerContactEventType.Up }, Types(_m));
+            CollectionAssert.AreEqual(new[] { FingerContactEventType.Held, FingerContactEventType.Contact, FingerContactEventType.Up }, Types(_m));
         }
 
         [Test]
@@ -101,9 +101,12 @@ namespace Neuralife.VirtualHand.Tests
             _m.Step(Sample(FingerContactHand.Right, FingerContactFinger.Thumb, PlaneId, 0f, 3.0));
             Assert.IsEmpty(Types(_m));
 
-            // Back deep in-zone: Held continuation (not a second Down).
+            // Back deep in-zone: Held continuation with its Contact mirror
+            // (DS canonical: every confirmed-contact frame carries both), still
+            // not a second Down.
             _m.Step(Sample(FingerContactHand.Right, FingerContactFinger.Thumb, PlaneId, -0.03f, 4.0));
-            CollectionAssert.AreEqual(new[] { FingerContactEventType.Held }, Types(_m));
+            CollectionAssert.AreEqual(
+                new[] { FingerContactEventType.Held, FingerContactEventType.Contact }, Types(_m));
         }
 
         [Test]
@@ -123,15 +126,17 @@ namespace Neuralife.VirtualHand.Tests
         public void SameFrame_MultipleSamples_EmitAtMostOneEvent()
         {
             _m.Step(Sample(FingerContactHand.Left, FingerContactFinger.Index, PlaneId, -0.02f, 1.0));
-            CollectionAssert.AreEqual(new[] { FingerContactEventType.Contact }, Types(_m));
+            Assert.IsEmpty(_m.Events.ToList(), "enter pending is silent under the differential contract");
 
             // Same timestamp resubmitted: ignored entirely.
             _m.Step(Sample(FingerContactHand.Left, FingerContactFinger.Index, PlaneId, -0.02f, 1.0));
-            Assert.AreEqual(1, _m.Events.Count, "same-frame duplicate adds nothing");
+            Assert.AreEqual(0, _m.Events.Count, "same-frame duplicate adds nothing");
 
-            // Next timestamp: Down confirms normally.
+            // Next timestamp: Down confirms with its Contact mirror.
             _m.Step(Sample(FingerContactHand.Left, FingerContactFinger.Index, PlaneId, -0.02f, 2.0));
-            Assert.AreEqual(FingerContactEventType.Down, _m.Events[1].Type);
+            Assert.AreEqual(FingerContactEventType.Down, _m.Events[0].Type);
+            Assert.AreEqual(FingerContactEventType.Contact, _m.Events[1].Type);
+            Assert.AreEqual(2, _m.Events.Count);
         }
 
         // ---------- Object switching ----------
@@ -141,16 +146,18 @@ namespace Neuralife.VirtualHand.Tests
         {
             _m.Step(DownSample(FingerContactHand.Left, FingerContactFinger.Index, PlaneId, 1.0));
             _m.Step(DownSample(FingerContactHand.Left, FingerContactFinger.Index, PlaneId, 2.0));
-            Drain(); // Contact + Down on plane consumed
+            Drain(); // Down + Contact(mirror) on plane consumed
 
-            // Switch to sphere while down: Up(plane) then Contact(sphere) in the same step.
+            // Switch to sphere while down: differential contract — the old episode is
+            // cancelled with reason=OBJECT_SWITCH (never a fabricated Up), then the new
+            // object starts its own episode.
             _m.Step(Sample(FingerContactHand.Left, FingerContactFinger.Index, SphereId, -0.02f, 3.0));
             var types = Types(_m);
-            Assert.AreEqual(FingerContactEventType.Up, types[0]);
+            Assert.AreEqual(FingerContactEventType.Cancel, types[0]);
             Assert.AreEqual(PlaneId, _m.Events[0].ObjectId);
-            Assert.AreEqual(FingerContactEventType.Contact, types[1]);
-            Assert.AreEqual(SphereId, _m.Events[1].ObjectId);
-            Assert.Less(_m.Events[0].Sequence, _m.Events[1].Sequence);
+            Assert.AreEqual(FingerContactCancelReason.ObjectSwitch, _m.Events[0].CancelReason);
+            Assert.AreEqual(1, types.Count,
+                "the replacement episode pends silently — no premature Contact mirror");
             Drain();
 
             // New object has a fresh episode: second in-zone sample confirms Down on sphere.
@@ -163,15 +170,15 @@ namespace Neuralife.VirtualHand.Tests
         [Test]
         public void ObjectSwitch_WhilePendingDown_CancelsPendingThenRestarts()
         {
-            _m.Step(Sample(FingerContactHand.Left, FingerContactFinger.Thumb, PlaneId, -0.02f, 1.0)); // Contact
+            _m.Step(Sample(FingerContactHand.Left, FingerContactFinger.Thumb, PlaneId, -0.02f, 1.0)); // silent pend
             Drain();
 
             _m.Step(Sample(FingerContactHand.Left, FingerContactFinger.Thumb, SphereId, -0.02f, 2.0)); // switch pre-Down
             var types = Types(_m);
             Assert.AreEqual(FingerContactEventType.Cancel, types[0]);
             Assert.AreEqual(PlaneId, _m.Events[0].ObjectId);
-            Assert.AreEqual(FingerContactEventType.Contact, types[1]);
-            Assert.AreEqual(SphereId, _m.Events[1].ObjectId);
+            Assert.AreEqual(FingerContactCancelReason.ObjectSwitch, _m.Events[0].CancelReason);
+            Assert.AreEqual(1, types.Count, "the new episode stays pending (silent) under the differential contract");
         }
 
         // ---------- Tracking loss → Cancel, never Up ----------
@@ -198,9 +205,10 @@ namespace Neuralife.VirtualHand.Tests
             Drain();
 
             _m.Step(UpSample(FingerContactHand.Right, FingerContactFinger.Thumb, PlaneId, 3.0)); // exit debounce 1
-            Assert.IsEmpty(Types(_m));
+            CollectionAssert.AreEqual(new[] { FingerContactEventType.Held, FingerContactEventType.Contact }, Types(_m),
+                "Held + Contact mirror latch on the first out-of-zone frame while release is pending");
             _m.Step(Sample(FingerContactHand.Right, FingerContactFinger.Thumb, PlaneId, +0.02f, 4.0, valid: false));
-            CollectionAssert.AreEqual(new[] { FingerContactEventType.Cancel }, Types(_m));
+            CollectionAssert.AreEqual(new[] { FingerContactEventType.Held, FingerContactEventType.Contact, FingerContactEventType.Cancel }, Types(_m));
         }
 
         [Test]
@@ -214,9 +222,9 @@ namespace Neuralife.VirtualHand.Tests
             CollectionAssert.AreEqual(new[] { FingerContactEventType.Cancel }, Types(_m));
             Drain();
 
-            _m.Step(Sample(FingerContactHand.Left, FingerContactFinger.Little, PlaneId, -0.02f, 4.0)); // fresh Contact
+            _m.Step(Sample(FingerContactHand.Left, FingerContactFinger.Little, PlaneId, -0.02f, 4.0)); // fresh pend, silent
             _m.Step(Sample(FingerContactHand.Left, FingerContactFinger.Little, PlaneId, -0.02f, 5.0)); // fresh Down
-            CollectionAssert.AreEqual(new[] { FingerContactEventType.Contact, FingerContactEventType.Down }, Types(_m));
+            CollectionAssert.AreEqual(new[] { FingerContactEventType.Down, FingerContactEventType.Contact }, Types(_m));
         }
 
         [Test]
@@ -232,9 +240,10 @@ namespace Neuralife.VirtualHand.Tests
             CollectionAssert.AreEqual(new[] { FingerContactEventType.Cancel }, Types(_m));
             Drain();
 
-            // Index free again; Thumb untouched (no event from it).
+            // Index free again; Thumb untouched (no event from it). The fresh
+            // episode stays pending and silent until its debounce completes.
             _m.Step(Sample(FingerContactHand.Left, FingerContactFinger.Index, PlaneId, -0.02f, 6.0));
-            CollectionAssert.AreEqual(new[] { FingerContactEventType.Contact }, Types(_m));
+            Assert.IsEmpty(Types(_m), "fresh episode pends silently under the differential contract");
         }
 
         // ---------- Bimanual + ten-finger ----------
@@ -245,14 +254,14 @@ namespace Neuralife.VirtualHand.Tests
             foreach (var hand in new[] { FingerContactHand.Left, FingerContactHand.Right })
                 foreach (var f in Fingers())
                     _m.Step(Sample(hand, f, PlaneId, -0.02f, 1.0));
-            Assert.AreEqual(10, _m.Events.Count, "ten Contact events, one per finger");
-            Drain();
+            Assert.AreEqual(0, _m.Events.Count, "enter pending is silent under the differential contract");
 
             foreach (var hand in new[] { FingerContactHand.Left, FingerContactHand.Right })
                 foreach (var f in Fingers())
                     _m.Step(Sample(hand, f, PlaneId, -0.02f, 2.0));
             Assert.AreEqual(10, _m.Events.Count(e => e.Type == FingerContactEventType.Down), "ten Downs");
-            Assert.AreEqual(10, _m.Events.Select(e => e.Sequence).Distinct().Count(), "unique sequences");
+            Assert.AreEqual(10, _m.Events.Count(e => e.Type == FingerContactEventType.Contact), "ten Contact mirrors");
+            Assert.AreEqual(20, _m.Events.Select(e => e.Sequence).Distinct().Count(), "unique sequences");
         }
 
         [Test]
@@ -262,9 +271,10 @@ namespace Neuralife.VirtualHand.Tests
             _m.Step(Sample(FingerContactHand.Left, FingerContactFinger.Index, PlaneId, -0.02f, 2.0)); // Left Down
             Drain();
 
-            // Right same finger, same object, later time: independent lifecycle.
+            // Right same finger, same object, later time: independent lifecycle,
+            // and its first in-zone sample pends silently.
             _m.Step(Sample(FingerContactHand.Right, FingerContactFinger.Index, PlaneId, -0.02f, 3.0));
-            CollectionAssert.AreEqual(new[] { FingerContactEventType.Contact }, Types(_m));
+            Assert.IsEmpty(Types(_m), "right hand pend is silent under the differential contract");
         }
 
         // ---------- Event order & sequence ----------
@@ -298,24 +308,30 @@ namespace Neuralife.VirtualHand.Tests
             _m.Step(s);
             Assert.IsEmpty(_m.Events.ToList());
 
-            // Machine still works afterwards.
+            // Machine still works afterwards: the valid sample pends silently
+            // (differential contract — no Contact before confirmation).
             _m.Step(Sample(FingerContactHand.Left, FingerContactFinger.Index, PlaneId, -0.02f, 4.0));
-            CollectionAssert.AreEqual(new[] { FingerContactEventType.Contact }, Types(_m));
+            Assert.IsEmpty(_m.Events.ToList(), "a single in-zone sample stays pending and silent");
+            _m.Step(Sample(FingerContactHand.Left, FingerContactFinger.Index, PlaneId, -0.02f, 5.0));
+            CollectionAssert.AreEqual(
+                new[] { FingerContactEventType.Down, FingerContactEventType.Contact },
+                Types(_m), "confirmation emits Down with its Contact mirror");
         }
 
         [Test]
         public void OutOfOrderTime_IsRejected()
         {
             _m.Step(Sample(FingerContactHand.Left, FingerContactFinger.Index, PlaneId, -0.02f, 5.0));
-            CollectionAssert.AreEqual(new[] { FingerContactEventType.Contact }, Types(_m));
+            Assert.IsEmpty(_m.Events.ToList(), "enter pending is silent under the differential contract");
 
             // Earlier timestamp: rejected.
             _m.Step(Sample(FingerContactHand.Left, FingerContactFinger.Index, PlaneId, -0.02f, 4.0));
-            Assert.AreEqual(1, _m.Events.Count, "out-of-order sample adds nothing");
+            Assert.AreEqual(0, _m.Events.Count, "out-of-order sample adds nothing");
 
-            // Monotonic flow resumes.
+            // Monotonic flow resumes: Down confirms with its Contact mirror.
             _m.Step(Sample(FingerContactHand.Left, FingerContactFinger.Index, PlaneId, -0.02f, 6.0));
-            Assert.AreEqual(FingerContactEventType.Down, _m.Events[1].Type);
+            Assert.AreEqual(FingerContactEventType.Down, _m.Events[0].Type);
+            Assert.AreEqual(FingerContactEventType.Contact, _m.Events[1].Type);
         }
 
         // ---------- Provenance ----------
@@ -325,15 +341,20 @@ namespace Neuralife.VirtualHand.Tests
         {
             _m.Step(Sample(FingerContactHand.Left, FingerContactFinger.Index, PlaneId, -0.02f, 1.0,
                 FingerContactTruthSource.ExternalTruth));
-            Assert.AreEqual(FingerContactTruthSource.ExternalTruth, _m.Events[_m.Events.Count - 1].TruthSource);
-
             _m.Step(Sample(FingerContactHand.Left, FingerContactFinger.Index, PlaneId, -0.02f, 2.0,
                 FingerContactTruthSource.InferredContact));
-            Assert.AreEqual(FingerContactTruthSource.InferredContact, _m.Events[_m.Events.Count - 1].TruthSource);
-
             _m.Step(Sample(FingerContactHand.Left, FingerContactFinger.Index, PlaneId, -0.02f, 3.0,
                 FingerContactTruthSource.EngineCollision));
-            Assert.AreEqual(FingerContactTruthSource.EngineCollision, _m.Events[_m.Events.Count - 1].TruthSource);
+
+            // Confirmation happens at t=2.0 (EnterDebounceSamples=2) and emits
+            // Down + Contact carrying THAT confirming sample's provenance.
+            var events = _m.Events;
+            Assert.AreEqual(FingerContactEventType.Down, events[0].Type);
+            Assert.AreEqual(FingerContactEventType.Contact, events[1].Type);
+            Assert.AreEqual(FingerContactTruthSource.InferredContact, events[0].TruthSource);
+            Assert.AreEqual(FingerContactTruthSource.InferredContact, events[1].TruthSource);
+            Assert.AreEqual(FingerContactEventType.Held, events[2].Type);
+            Assert.AreEqual(FingerContactTruthSource.EngineCollision, events[2].TruthSource);
         }
 
         [Test]
@@ -361,13 +382,13 @@ namespace Neuralife.VirtualHand.Tests
                 _m.Reset();
                 _m.Step(Sample(FingerContactHand.Left, FingerContactFinger.Ring, objId, -0.02f, 1.0));
                 _m.Step(Sample(FingerContactHand.Left, FingerContactFinger.Ring, objId, -0.02f, 2.0)); // Down
-                _m.Step(Sample(FingerContactHand.Left, FingerContactFinger.Ring, objId, +0.02f, 3.0));
+                _m.Step(Sample(FingerContactHand.Left, FingerContactFinger.Ring, objId, +0.02f, 3.0)); // Held + Contact latch
                 _m.Step(Sample(FingerContactHand.Left, FingerContactFinger.Ring, objId, +0.02f, 4.0)); // Up
                 CollectionAssert.AreEqual(new[]
                 {
-                    FingerContactEventType.Contact, FingerContactEventType.Down,
-                    FingerContactEventType.Up,
-                }, Types(_m), $"fixture objectId={objId}");
+                    FingerContactEventType.Down, FingerContactEventType.Contact,
+                    FingerContactEventType.Held, FingerContactEventType.Contact, FingerContactEventType.Up,
+                }, Types(_m), "fixture objectId=" + objId);
             }
         }
 

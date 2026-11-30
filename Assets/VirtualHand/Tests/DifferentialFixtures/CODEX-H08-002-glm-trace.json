@@ -1,0 +1,11 @@
+{
+  "schema": "neuralife.virtual-hand.contact-trace/1.0.0",
+  "source": "GLM-H08-014@3f7536e/Unity-2022.3.62f3c1",
+  "scenario": "right-index-press-hold-release-debounce2",
+  "events": [
+    {"kind":"Contact","hand":"right","finger":"Index","object_id":"101","timestamp_s":1.0,"sequence":1,"truth_grade":"EngineCollision","reason":""},
+    {"kind":"Down","hand":"right","finger":"Index","object_id":"101","timestamp_s":2.0,"sequence":2,"truth_grade":"EngineCollision","reason":""},
+    {"kind":"Held","hand":"right","finger":"Index","object_id":"101","timestamp_s":3.0,"sequence":3,"truth_grade":"EngineCollision","reason":""},
+    {"kind":"Up","hand":"right","finger":"Index","object_id":"101","timestamp_s":5.0,"sequence":4,"truth_grade":"EngineCollision","reason":""}
+  ]
+}

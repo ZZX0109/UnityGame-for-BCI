@@ -93,6 +93,15 @@ namespace Neuralife.VirtualHand.Interaction
     /// An emitted generic contact event with explicit provenance and a globally
     /// monotonic sequence number that makes cross-hand event order unambiguous.
     /// </summary>
+    /// <summary>Typed reason for a Cancel event (differential contract: OBJECT_SWITCH mirrors DS-H08-001).</summary>
+    public enum FingerContactCancelReason
+    {
+        /// <summary>Tracking loss or out-of-band cancellation; no object switch involved.</summary>
+        None = 0,
+        /// <summary>The finger moved to a different object id; the old episode is cancelled, not released.</summary>
+        ObjectSwitch = 1,
+    }
+
     public struct FingerContactEvent
     {
         public FingerContactEventType Type;
@@ -105,5 +114,7 @@ namespace Neuralife.VirtualHand.Interaction
         /// <summary>Globally monotonic sequence (1-based); defines exact event order.</summary>
         public ulong Sequence;
         public FingerContactTruthSource TruthSource;
+        /// <summary>Typed cancel reason; None for non-Cancel events.</summary>
+        public FingerContactCancelReason CancelReason;
     }
 }
