@@ -1,0 +1,1 @@
+{"fixture":"H05-001","path":"driven-rig://HandRigDriver.SetControls","input":"production://HandJointRetargeter.FillControls","units":{"rotation":"quaternion_xyzw_local"},"bones":[{"id":1,"name":"wrist.R","local_rotation_xyzw":[0,0,0,1]},{"id":2,"name":"index1.R","local_rotation_xyzw":[0,0,0,1]},{"id":3,"name":"middle1.R","local_rotation_xyzw":[0,0,0,1]}]}

@@ -1,0 +1,308 @@
+{
+  "$id": "neuralife.h05.golden-fixture/1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One deterministic reference pose for cross-language parity testing of the H05 hand-kinematics oracle. Synthetic values only; no device, patient or clinical data.",
+  "properties": {
+    "contract_version": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "coordinate_frame": {
+      "type": "object"
+    },
+    "corpus_version": {
+      "const": "H05-GOLDEN-1.0.0"
+    },
+    "description": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "duplicate_of": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "pattern": "^H05-[0-9]{3}$",
+          "type": "string"
+        }
+      ]
+    },
+    "duplicate_reason": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "minLength": 1,
+          "type": "string"
+        }
+      ]
+    },
+    "expected": {
+      "additionalProperties": false,
+      "properties": {
+        "joint_count": {
+          "const": 26
+        },
+        "joints": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "index": {
+                "maximum": 26,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "invalid_ancestors": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "name": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "orientation_wxyz": {
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 4,
+                "minItems": 4,
+                "type": "array"
+              },
+              "position_m": {
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 3,
+                "minItems": 3,
+                "type": "array"
+              },
+              "valid": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "name",
+              "index",
+              "position_m",
+              "orientation_wxyz",
+              "valid",
+              "invalid_ancestors"
+            ],
+            "type": "object"
+          },
+          "maxItems": 26,
+          "minItems": 26,
+          "type": "array"
+        },
+        "valid_count": {
+          "maximum": 26,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "joint_count",
+        "valid_count",
+        "joints"
+      ],
+      "type": "object"
+    },
+    "family": {
+      "enum": [
+        "neutral",
+        "open",
+        "fist",
+        "pinch",
+        "finger",
+        "thumb-opposition",
+        "spread",
+        "all-flex",
+        "root-transform",
+        "quaternion-sign",
+        "partial-invalid",
+        "limits"
+      ],
+      "type": "string"
+    },
+    "handedness": {
+      "enum": [
+        "right",
+        "left"
+      ],
+      "type": "string"
+    },
+    "id": {
+      "pattern": "^H05-[0-9]{3}$",
+      "type": "string"
+    },
+    "inputs": {
+      "additionalProperties": false,
+      "properties": {
+        "clamp_applied": {
+          "type": "boolean"
+        },
+        "mirrored": {
+          "type": "boolean"
+        },
+        "mirrored_scope": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "minLength": 1,
+              "type": "string"
+            }
+          ]
+        },
+        "params_clamped_rad": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 21,
+              "minItems": 21,
+              "type": "array"
+            }
+          ]
+        },
+        "params_rad": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 21,
+              "minItems": 21,
+              "type": "array"
+            }
+          ]
+        },
+        "root_position_m": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "root_rotation_wxyz": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "type": "array"
+        },
+        "source": {
+          "enum": [
+            "params_rad",
+            "unity_controls_20"
+          ],
+          "type": "string"
+        },
+        "unity_controls_20": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 20,
+              "minItems": 20,
+              "type": "array"
+            }
+          ]
+        },
+        "validity_in": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "additionalProperties": {
+                "type": "boolean"
+              },
+              "type": "object"
+            }
+          ]
+        }
+      },
+      "required": [
+        "source",
+        "params_rad",
+        "params_clamped_rad",
+        "unity_controls_20",
+        "root_position_m",
+        "root_rotation_wxyz",
+        "validity_in",
+        "clamp_applied",
+        "mirrored",
+        "mirrored_scope"
+      ],
+      "type": "object"
+    },
+    "invariants": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "schema": {
+      "const": "neuralife.h05.golden-fixture/1"
+    },
+    "tolerances": {
+      "type": "object"
+    },
+    "units": {
+      "additionalProperties": false,
+      "properties": {
+        "angle": {
+          "const": "rad"
+        },
+        "length": {
+          "const": "m"
+        }
+      },
+      "required": [
+        "length",
+        "angle"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema",
+    "corpus_version",
+    "id",
+    "family",
+    "description",
+    "handedness",
+    "contract_version",
+    "units",
+    "coordinate_frame",
+    "inputs",
+    "expected",
+    "invariants",
+    "tolerances",
+    "duplicate_of",
+    "duplicate_reason"
+  ],
+  "title": "Neuralife H05 golden hand-kinematics fixture",
+  "type": "object"
+}

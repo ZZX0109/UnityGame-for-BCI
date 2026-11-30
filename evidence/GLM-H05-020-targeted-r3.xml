@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="10" result="Passed" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-30 14:08:09Z" end-time="2026-11-30 14:08:09Z" duration="0.1638455">
+  <test-suite type="TestSuite" id="1204" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="163" result="Passed" start-time="2026-11-30 14:08:09Z" end-time="2026-11-30 14:08:09Z" duration="0.163846" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1395" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h05-unity-parity/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="138" result="Passed" start-time="2026-11-30 14:08:09Z" end-time="2026-11-30 14:08:09Z" duration="0.157124" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="35924" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1396" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="136" result="Passed" start-time="2026-11-30 14:08:09Z" end-time="2026-11-30 14:08:09Z" duration="0.156594" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1397" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="136" result="Passed" start-time="2026-11-30 14:08:09Z" end-time="2026-11-30 14:08:09Z" duration="0.152847" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1399" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="111" result="Passed" start-time="2026-11-30 14:08:09Z" end-time="2026-11-30 14:08:09Z" duration="0.149715" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1301" name="GoldenFixtureParityTests" fullname="Neuralife.VirtualHand.Tests.GoldenFixtureParityTests" classname="Neuralife.VirtualHand.Tests.GoldenFixtureParityTests" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-11-30 14:08:09Z" end-time="2026-11-30 14:08:09Z" duration="0.145526" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1302" name="AllTwentySixFixtures_MatchOracleWithinTolerance" fullname="Neuralife.VirtualHand.Tests.GoldenFixtureParityTests.AllTwentySixFixtures_MatchOracleWithinTolerance" methodname="AllTwentySixFixtures_MatchOracleWithinTolerance" classname="Neuralife.VirtualHand.Tests.GoldenFixtureParityTests" runstate="Runnable" seed="553460157" result="Passed" start-time="2026-11-30 14:08:09Z" end-time="2026-11-30 14:08:09Z" duration="0.020681" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1308" name="Export_ContainsAllTwentySixJointsAndStableHeader" fullname="Neuralife.VirtualHand.Tests.GoldenFixtureParityTests.Export_ContainsAllTwentySixJointsAndStableHeader" methodname="Export_ContainsAllTwentySixJointsAndStableHeader" classname="Neuralife.VirtualHand.Tests.GoldenFixtureParityTests" runstate="Runnable" seed="2013348672" result="Passed" start-time="2026-11-30 14:08:09Z" end-time="2026-11-30 14:08:09Z" duration="0.001586" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1307" name="Export_SameRun_ByteIdentical" fullname="Neuralife.VirtualHand.Tests.GoldenFixtureParityTests.Export_SameRun_ByteIdentical" methodname="Export_SameRun_ByteIdentical" classname="Neuralife.VirtualHand.Tests.GoldenFixtureParityTests" runstate="Runnable" seed="1978119495" result="Passed" start-time="2026-11-30 14:08:09Z" end-time="2026-11-30 14:08:09Z" duration="0.017938" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1310" name="PartialValidity_PropagatesToDescendants" fullname="Neuralife.VirtualHand.Tests.GoldenFixtureParityTests.PartialValidity_PropagatesToDescendants" methodname="PartialValidity_PropagatesToDescendants" classname="Neuralife.VirtualHand.Tests.GoldenFixtureParityTests" runstate="Runnable" seed="867813635" result="Passed" start-time="2026-11-30 14:08:09Z" end-time="2026-11-30 14:08:09Z" duration="0.001088" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1309" name="QuaternionSignIsNormalized_InExportedZeros" fullname="Neuralife.VirtualHand.Tests.GoldenFixtureParityTests.QuaternionSignIsNormalized_InExportedZeros" methodname="QuaternionSignIsNormalized_InExportedZeros" classname="Neuralife.VirtualHand.Tests.GoldenFixtureParityTests" runstate="Runnable" seed="730572258" result="Passed" start-time="2026-11-30 14:08:09Z" end-time="2026-11-30 14:08:09Z" duration="0.000506" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1303" name="Rework2_CorpusHash_MatchesPinnedDigest" fullname="Neuralife.VirtualHand.Tests.GoldenFixtureParityTests.Rework2_CorpusHash_MatchesPinnedDigest" methodname="Rework2_CorpusHash_MatchesPinnedDigest" classname="Neuralife.VirtualHand.Tests.GoldenFixtureParityTests" runstate="Runnable" seed="1160702652" result="Passed" start-time="2026-11-30 14:08:09Z" end-time="2026-11-30 14:08:09Z" duration="0.006490" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1304" name="Rework2_FixturesRouteThroughProductionRetargeter" fullname="Neuralife.VirtualHand.Tests.GoldenFixtureParityTests.Rework2_FixturesRouteThroughProductionRetargeter" methodname="Rework2_FixturesRouteThroughProductionRetargeter" classname="Neuralife.VirtualHand.Tests.GoldenFixtureParityTests" runstate="Runnable" seed="946278271" result="Passed" start-time="2026-11-30 14:08:09Z" end-time="2026-11-30 14:08:09Z" duration="0.012346" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1306" name="Rework3_ComparatorMutation_ChangesAssertionsNotExport" fullname="Neuralife.VirtualHand.Tests.GoldenFixtureParityTests.Rework3_ComparatorMutation_ChangesAssertionsNotExport" methodname="Rework3_ComparatorMutation_ChangesAssertionsNotExport" classname="Neuralife.VirtualHand.Tests.GoldenFixtureParityTests" runstate="Runnable" seed="30191721" result="Passed" start-time="2026-11-30 14:08:09Z" end-time="2026-11-30 14:08:09Z" duration="0.019829" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1305" name="Rework3_ExportObservedProductionOutputs_MutationSensitive" fullname="Neuralife.VirtualHand.Tests.GoldenFixtureParityTests.Rework3_ExportObservedProductionOutputs_MutationSensitive" methodname="Rework3_ExportObservedProductionOutputs_MutationSensitive" classname="Neuralife.VirtualHand.Tests.GoldenFixtureParityTests" runstate="Runnable" seed="1134651923" result="Passed" start-time="2026-11-30 14:08:09Z" end-time="2026-11-30 14:08:09Z" duration="0.025861" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1311" name="WriteExportFile_DeterministicArtifact" fullname="Neuralife.VirtualHand.Tests.GoldenFixtureParityTests.WriteExportFile_DeterministicArtifact" methodname="WriteExportFile_DeterministicArtifact" classname="Neuralife.VirtualHand.Tests.GoldenFixtureParityTests" runstate="Runnable" seed="1115338277" result="Passed" start-time="2026-11-30 14:08:09Z" end-time="2026-11-30 14:08:09Z" duration="0.030448" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

@@ -1,0 +1,549 @@
+{
+  "contract_version": "PROVISIONAL-0.1.0",
+  "coordinate_frame": {
+    "handedness": "right-handed",
+    "origin": "wrist joint centre",
+    "quaternion_order": "w, x, y, z",
+    "source": "reference_kinematics.HandKinematicModel + default_bone_offsets()",
+    "x": "+X radial, little finger towards thumb",
+    "y": "+Y distal, wrist towards fingertip",
+    "z": "+Z dorsal, palm towards back of hand"
+  },
+  "corpus_version": "H05-GOLDEN-1.0.0",
+  "description": "Out-of-range parameters with clamp_params applied before FK.",
+  "duplicate_of": null,
+  "duplicate_reason": null,
+  "expected": {
+    "joint_count": 26,
+    "joints": [
+      {
+        "index": 1,
+        "invalid_ancestors": [],
+        "name": "Wrist",
+        "orientation_wxyz": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "valid": true
+      },
+      {
+        "index": 2,
+        "invalid_ancestors": [],
+        "name": "Palm",
+        "orientation_wxyz": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          0.0,
+          0.022,
+          0.0
+        ],
+        "valid": true
+      },
+      {
+        "index": 3,
+        "invalid_ancestors": [],
+        "name": "ThumbMetacarpal",
+        "orientation_wxyz": [
+          0.707732781992,
+          0.245984168757,
+          0.593858316341,
+          -0.293152516837
+        ],
+        "position_m": [
+          0.024,
+          0.031,
+          -0.006
+        ],
+        "valid": true
+      },
+      {
+        "index": 4,
+        "invalid_ancestors": [],
+        "name": "ThumbProximal",
+        "orientation_wxyz": [
+          0.326505575622,
+          0.674379723207,
+          0.212631109972,
+          -0.627211375126
+        ],
+        "position_m": [
+          0.047334523779,
+          0.054334523779,
+          -0.006
+        ],
+        "valid": true
+      },
+      {
+        "index": 5,
+        "invalid_ancestors": [],
+        "name": "ThumbDistal",
+        "orientation_wxyz": [
+          0.326505575622,
+          0.674379723207,
+          0.212631109972,
+          -0.627211375126
+        ],
+        "position_m": [
+          0.068921815229,
+          0.032747232329,
+          -0.000616906492
+        ],
+        "valid": true
+      },
+      {
+        "index": 6,
+        "invalid_ancestors": [],
+        "name": "ThumbTip",
+        "orientation_wxyz": [
+          0.326505575622,
+          0.674379723207,
+          0.212631109972,
+          -0.627211375126
+        ],
+        "position_m": [
+          0.084938192756,
+          0.016730854802,
+          0.003377001594
+        ],
+        "valid": true
+      },
+      {
+        "index": 7,
+        "invalid_ancestors": [],
+        "name": "IndexMetacarpal",
+        "orientation_wxyz": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          0.017,
+          0.085,
+          0.0
+        ],
+        "valid": true
+      },
+      {
+        "index": 8,
+        "invalid_ancestors": [],
+        "name": "IndexProximal",
+        "orientation_wxyz": [
+          0.793353340291,
+          0.608761429009,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          0.017,
+          0.093,
+          0.0
+        ],
+        "valid": true
+      },
+      {
+        "index": 9,
+        "invalid_ancestors": [],
+        "name": "IndexIntermediate",
+        "orientation_wxyz": [
+          0.745508279548,
+          0.572048622659,
+          0.208208671201,
+          -0.271342823154
+        ],
+        "position_m": [
+          0.017,
+          0.103093942759,
+          0.037671107225
+        ],
+        "valid": true
+      },
+      {
+        "index": 10,
+        "invalid_ancestors": [],
+        "name": "IndexDistal",
+        "orientation_wxyz": [
+          -0.03279479952,
+          0.939120185431,
+          -0.099997012354,
+          -0.327075489697
+        ],
+        "position_m": [
+          0.031784115023,
+          0.107654081258,
+          0.054689775794
+        ],
+        "valid": true
+      },
+      {
+        "index": 11,
+        "invalid_ancestors": [],
+        "name": "IndexTip",
+        "orientation_wxyz": [
+          -0.03279479952,
+          0.939120185431,
+          -0.099997012354,
+          -0.327075489697
+        ],
+        "position_m": [
+          0.028017233859,
+          0.090052777707,
+          0.054758475083
+        ],
+        "valid": true
+      },
+      {
+        "index": 12,
+        "invalid_ancestors": [],
+        "name": "MiddleMetacarpal",
+        "orientation_wxyz": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          0.003,
+          0.088,
+          0.0
+        ],
+        "valid": true
+      },
+      {
+        "index": 13,
+        "invalid_ancestors": [],
+        "name": "MiddleProximal",
+        "orientation_wxyz": [
+          0.793353340291,
+          0.608761429009,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          0.003,
+          0.095,
+          0.0
+        ],
+        "valid": true
+      },
+      {
+        "index": 14,
+        "invalid_ancestors": [],
+        "name": "MiddleIntermediate",
+        "orientation_wxyz": [
+          0.745508279548,
+          0.572048622659,
+          0.208208671201,
+          -0.271342823154
+        ],
+        "position_m": [
+          0.003,
+          0.106129218939,
+          0.04153481053
+        ],
+        "valid": true
+      },
+      {
+        "index": 15,
+        "invalid_ancestors": [],
+        "name": "MiddleDistal",
+        "orientation_wxyz": [
+          0.122654499648,
+          0.931653420149,
+          -0.044642586971,
+          -0.339094113587
+        ],
+        "position_m": [
+          0.019712477852,
+          0.111284158113,
+          0.060773305434
+        ],
+        "valid": true
+      },
+      {
+        "index": 16,
+        "invalid_ancestors": [],
+        "name": "MiddleTip",
+        "orientation_wxyz": [
+          0.122654499648,
+          0.931653420149,
+          -0.044642586971,
+          -0.339094113587
+        ],
+        "position_m": [
+          0.019712477852,
+          0.092931567413,
+          0.065690867291
+        ],
+        "valid": true
+      },
+      {
+        "index": 17,
+        "invalid_ancestors": [],
+        "name": "RingMetacarpal",
+        "orientation_wxyz": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          -0.01,
+          0.084,
+          0.0
+        ],
+        "valid": true
+      },
+      {
+        "index": 18,
+        "invalid_ancestors": [],
+        "name": "RingProximal",
+        "orientation_wxyz": [
+          0.793353340291,
+          0.608761429009,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          -0.01,
+          0.09,
+          0.0
+        ],
+        "valid": true
+      },
+      {
+        "index": 19,
+        "invalid_ancestors": [],
+        "name": "RingIntermediate",
+        "orientation_wxyz": [
+          0.745508279548,
+          0.572048622659,
+          0.208208671201,
+          -0.271342823154
+        ],
+        "position_m": [
+          -0.01,
+          0.100093942759,
+          0.037671107225
+        ],
+        "valid": true
+      },
+      {
+        "index": 20,
+        "invalid_ancestors": [],
+        "name": "RingDistal",
+        "orientation_wxyz": [
+          0.147000312435,
+          0.928123445294,
+          -0.035750839988,
+          -0.340146521194
+        ],
+        "position_m": [
+          0.005426902632,
+          0.10485234815,
+          0.055429717906
+        ],
+        "valid": true
+      },
+      {
+        "index": 21,
+        "invalid_ancestors": [],
+        "name": "RingTip",
+        "orientation_wxyz": [
+          0.147000312435,
+          0.928123445294,
+          -0.035750839988,
+          -0.340146521194
+        ],
+        "position_m": [
+          0.006032438908,
+          0.087676287869,
+          0.060779136476
+        ],
+        "valid": true
+      },
+      {
+        "index": 22,
+        "invalid_ancestors": [],
+        "name": "LittleMetacarpal",
+        "orientation_wxyz": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          -0.021,
+          0.076,
+          -0.002
+        ],
+        "valid": true
+      },
+      {
+        "index": 23,
+        "invalid_ancestors": [],
+        "name": "LittleProximal",
+        "orientation_wxyz": [
+          0.573576436351,
+          0.819152044289,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          -0.021,
+          0.081,
+          -0.002
+        ],
+        "valid": true
+      },
+      {
+        "index": 24,
+        "invalid_ancestors": [],
+        "name": "LittleIntermediate",
+        "orientation_wxyz": [
+          0.486420404848,
+          0.694680331622,
+          0.434084448605,
+          -0.303949203133
+        ],
+        "position_m": [
+          -0.021,
+          0.070397375557,
+          0.027130471244
+        ],
+        "valid": true
+      },
+      {
+        "index": 25,
+        "invalid_ancestors": [],
+        "name": "LittleDistal",
+        "orientation_wxyz": [
+          -0.351679814924,
+          0.771690923343,
+          -0.041576986281,
+          -0.528285699993
+        ],
+        "position_m": [
+          -0.00392291312,
+          0.06754867207,
+          0.034957219749
+        ],
+        "valid": true
+      },
+      {
+        "index": 26,
+        "invalid_ancestors": [],
+        "name": "LittleTip",
+        "orientation_wxyz": [
+          -0.351679814924,
+          0.771690923343,
+          -0.041576986281,
+          -0.528285699993
+        ],
+        "position_m": [
+          -0.010894817125,
+          0.055561706887,
+          0.026975664747
+        ],
+        "valid": true
+      }
+    ],
+    "valid_count": 26
+  },
+  "family": "limits",
+  "handedness": "right",
+  "id": "H05-026",
+  "inputs": {
+    "clamp_applied": true,
+    "mirrored": false,
+    "mirrored_scope": null,
+    "params_clamped_rad": [
+      0.0,
+      1.396263401595,
+      -0.785398163397,
+      1.570796326795,
+      0.0,
+      1.308996938996,
+      0.0,
+      1.902408884674,
+      -0.698131700798,
+      1.308996938996,
+      0.0,
+      1.570796326795,
+      -0.698131700798,
+      1.308996938996,
+      0.0,
+      1.518436449235,
+      -0.698131700798,
+      1.919862177194,
+      0.0,
+      2.076941809873,
+      -1.117010721276
+    ],
+    "params_rad": [
+      -0.5,
+      1.896263401595,
+      -1.285398163397,
+      2.070796326795,
+      -0.5,
+      1.808996938996,
+      -0.5,
+      2.402408884674,
+      -1.198131700798,
+      1.808996938996,
+      -0.5,
+      2.070796326795,
+      -1.198131700798,
+      1.808996938996,
+      -0.5,
+      2.018436449235,
+      -1.198131700798,
+      2.419862177194,
+      -0.5,
+      2.576941809873,
+      -1.617010721276
+    ],
+    "root_position_m": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "root_rotation_wxyz": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "source": "params_rad",
+    "unity_controls_20": null,
+    "validity_in": null
+  },
+  "invariants": [
+    "clamping precedes FK; forward_kinematics rejects clamp_to_bounds for quaternion input, so clamping is an explicit parameter step",
+    "clamped parameters report no bounds violation",
+    "expected pose equals the pose of params_clamped_rad"
+  ],
+  "schema": "neuralife.h05.golden-fixture/1",
+  "tolerances": {
+    "invalid_ancestors": "exact set of joint names",
+    "orientation_compare": "sign-insensitive: min(|a-b|, |a+b|) per component",
+    "orientation_rad": 1e-06,
+    "position_m": 1e-06,
+    "validity": "exact boolean"
+  },
+  "units": {
+    "angle": "rad",
+    "length": "m"
+  }
+}

@@ -1,0 +1,176 @@
+{
+  "task": "GLM-H05-020",
+  "phase": "P2-UNITY-FK-PARITY-EXPORT",
+  "route": "new-provider/glm-5.3-flash",
+  "effort": "max",
+  "date": "2026-11-30",
+  "baseline": "agent/glm-h05-unity-parity@3311ccd (accepted H02-003 head)",
+  "dependencies_verified": {
+    "DS-H05-002": "ACCEPTED v4",
+    "CODEX-H18-001": "ACCEPTED",
+    "CODEX-H02-001": "ACCEPTED"
+  },
+  "golden_corpus": {
+    "source": "agent/deepseek-h02-independence@7463ccd research/virtual_hand/fixtures/h05",
+    "corpus_version": "H05-GOLDEN-1.0.0",
+    "fixtures": 26,
+    "immutable": true,
+    "copy_location": "Assets/VirtualHand/Tests/GoldenFixtures/ (read-only fixtures + metas)"
+  },
+  "deliverables": [
+    "Assets/VirtualHand/Scripts/Runtime/Retargeting/GoldenFixtureAdapter.cs",
+    "Assets/VirtualHand/Tests/GoldenFixtureParityTests.cs",
+    "Assets/VirtualHand/Tests/GoldenFixtures/ (26 fixtures + manifest + schema, immutable)",
+    "Assets/VirtualHand/evidence/GLM-H05-020-unity-output.json",
+    "evidence/GLM-H05-020-targeted.xml",
+    "evidence/GLM-H05-020-full.xml",
+    "evidence/GLM-H05-020-results.json",
+    "evidence/GLM-H05-020.md",
+    "Assets/VirtualHand/evidence/GLM-H05-020-production-controls.jsonl"
+  ],
+  "design_decisions": [
+    "double-precision FK identical to reference_kinematics.py: explicit parent graph, BFS topological order, synthetic rest offsets (metacarpal anchors + +Y phalanx lengths), Rz*Ry*Rx local composition",
+    "21-parameter DOF layout in default_dof_specs order with anatomical bounds transcribed for clamp fixtures",
+    "20-control adapter tables (rest/scale/axis/joint) transcribed verbatim from UNITY_CONTROL_* with [0,1] clamping",
+    "mirror semantics: fixture root transform used verbatim (already mirrored); adapter mirrors joint rotations (w,x,-y,-z) and offsets (-x,y,z) only",
+    "validity propagates self AND all ancestors; invalid_ancestors nearest-first, compared as order-insensitive sets",
+    "export: fixed field order, invariant culture, 17-digit double round-trip, -0 normalized to +0 for byte stability",
+    "sign-insensitive quaternion comparison min(|a-b|,|a+b|) per corpus tolerance declaration",
+    "rework 3: the exported artifact records OBSERVED PRODUCTION-PATH OUTPUT - the runtime joint stream from GoldenFixtureAdapter.Evaluate (fixture inputs only) feeds HandJointRetargeter.FillControls and the returned 20-control vector is written verbatim, tagged production://HandJointRetargeter.FillControls + input runtime://GoldenFixtureAdapter.Evaluate; the fixture expected section is comparator-only and never reaches the exporter",
+    "rework 3: production-path mutation guard - altering one runtime joint (IndexProximal +5cm Y) must move the observed FillControls output or the test fails (the exporter sees the runtime result)",
+    "rework 3 (Chrome-R05): comparator-mutation isolation test - in an isolated in-memory copy, changing the comparator expectation flips the comparison outcome while the export digest stays byte-identical, proving assertions and export are independently mutable"
+  ],
+  "metrics": {
+    "fixtures_exported": "26/26",
+    "joints_checked": "676 (26 fixtures x 26 joints), all within 1e-06 tolerance",
+    "python_prevalidation_max_delta": "position <= 4.97e-13, orientation <= 4.76e-13 across all fixtures",
+    "same_run_byte_identical": "Export_SameRun_ByteIdentical asserts per-fixture byte equality across two evaluations",
+    "no_componentwise_quaternion_false_failure": "sign-insensitive compare used throughout"
+  },
+  "results": {
+    "targeted": {
+      "filter": "GoldenFixtureParityTests",
+      "total": 15,
+      "passed": 15,
+      "failed": 0,
+      "exit_code": 0
+    },
+    "full_editmode": {
+      "total": 168,
+      "passed": 168,
+      "failed": 0,
+      "exit_code": 0
+    },
+    "rework7_targeted": {
+      "filter": "Neuralife.VirtualHand.Tests.GoldenFixtureParityTests",
+      "total": 19,
+      "passed": 19,
+      "failed": 0,
+      "exit_code": 0,
+      "xml": "evidence/GLM-H05-021-targeted-rework7.xml",
+      "log": "evidence/unity-rework7.log"
+    },
+    "rework7_full": {
+      "xml": "evidence/GLM-H05-021-full-rework7.xml",
+      "log": "evidence/unity-rework7-full.log",
+      "total": 172,
+      "passed": 172,
+      "failed": 0,
+      "exit_code": 0
+    }
+  },
+  "rework3_export": {
+    "artifact": "Assets/VirtualHand/evidence/GLM-H05-020-production-controls.jsonl",
+    "content": "per-fixture observed 20-control output of production HandJointRetargeter.FillControls fed with the runtime joint stream of GoldenFixtureAdapter.Evaluate (fixture inputs only)",
+    "source_tag": "production://HandJointRetargeter.FillControls",
+    "input_tag": "runtime://GoldenFixtureAdapter.Evaluate",
+    "expected_section_role": "comparator-only (MSG-CHROME-R05-GLM-H05-020): never read by the exporter",
+    "non_degenerate": "26 control vectors, distribution includes zeros, ones and fractional values (e.g. 0.119998455, 0.2398989, 0.6999997) - not a constant echo",
+    "mutation_guards": [
+      "runtime mutation: altered retarget input must change the observed output (Rework3_ExportObservedProductionOutputs_MutationSensitive)",
+      "comparator isolation: mutated expectation changes assertions but not the export digest (Rework3_ComparatorMutation_ChangesAssertionsNotExport)"
+    ],
+    "corpus_hash_still_pinned": "Rework2_CorpusHash_MatchesPinnedDigest remains in the suite (CorpusSha256 = 4879d5f6...)"
+  },
+  "edge_cases_covered": [
+    "q/-q quaternion sign: sign-insensitive comparison, no false failures",
+    "left/right: H05-002/012/018 mirrored fixtures pass with verbatim root transform",
+    "missing joint / partial validity: H05-021/022/023 invalid-ancestor propagation exact",
+    "float tolerance: 1e-06 corpus tolerance with measured max delta <= 5e-13",
+    "root transform: H05-015/016/017 composite root pose",
+    "invalid ancestry: exact set comparison per joint",
+    "limits + clamping: H05-024/025/026 bound fixtures"
+  ],
+  "iteration_log": [
+    "run 1-3: compile fixes - missing using UnityEngine, QuaternionD property case, chained JSON dictionary cast, test namespace using",
+    "run 4: targeted 6/6 PASS; full EditMode 159/159 PASS exit 0",
+    "rework 2: corpus hash pinned + production retargeter routing test; targeted 8/8, full 161/161",
+    "rework 3 run 1: first insertion attempt had heredoc-mangled string literals (CS1010); rewrote literals via editor tooling",
+    "rework 3 run 2: targeted 9/9 PASS, full 162/162; export still fed fixture expected joints",
+    "rework 3 run 3 (Chrome-R05 pivot): reworked exporter to consume the runtime joint stream (GoldenFixtureAdapter.Evaluate output) instead of the expected section; added comparator-isolation mutation test; targeted 10/10, full EditMode 163/163 PASS exit 0"
+  ],
+  "honest_limitations": [
+    "export wraps each fixture independently rather than emitting a corpus-level manifest schema",
+    "the adapter validates parity; it does not feed retargeting gameplay paths yet (H05 parity consumers are downstream)",
+    "golden corpus copied into the test tree is read-only by convention (git-tracked immutable fixtures), not enforced by Unity import settings",
+    "the pinned rig uses a programmatically constructed 3-bone profile (wrist/index/middle) rather than the full Elena prefab; the SetControls-to-bone-transform proof does not depend on the full mesh",
+    "the pinned rig uses a programmatically constructed 3-bone profile (wrist/index/middle) rather than the full Elena prefab; the SetControls-to-bone-transform proof does not depend on the full mesh",
+    "the quaternion gate is 2*acos(|dot|) with a 1e-4 deg frozen tolerance on unit-normalized quaternions; per-component flips are rejected as genuinely different rotations"
+  ],
+  "no_claims": "no device, patient or clinical performance implied anywhere; synthetic placeholder bone offsets only",
+  "rework4_export": {
+    "format": "valid NDJSON - one complete single-line JSON object per fixture, 26 lines",
+    "artifact": "Assets/VirtualHand/evidence/GLM-H05-020-production-controls.jsonl",
+    "per_line_content": "fixture id + production path tag + input tag + corpus version + units block (position=m, rotation=quaternion_wxyz) + 26 observed runtime joint transforms (official id 1..26, name, position_m, rotation_wxyz, valid) + the 20-control vector actually returned by HandJointRetargeter.FillControls",
+    "parse_validation": "every NDJSON line is parsed standalone with the adapter's own JSON parser in-test",
+    "joint_parity_gate": "Rework4_NdjsonJointParityGate: all 26x26=676 exported runtime joints compared against the oracle expectation within the corpus tolerance, official IDs and names verified",
+    "observed_output_mutation": "altering the retarget input (IndexProximal +5cm) must change the exported controls20 line",
+    "comparator_only_mutation": "corrupting the expectation flips the comparison outcome while the export digest stays byte-identical",
+    "non_degenerate": "8 distinct control vectors across 26 fixtures",
+    "corpus_hash_still_pinned": "CorpusSha256 = 4879d5f6... retained in the suite"
+  },
+  "rework4_iterations": [
+    "run 1: heredoc-mangled char literals ('\n' split literals) CS1010/CS1011 - rewritten via editor tooling",
+    "run 2: duplicate ExportDigest (inserted block coexisted with old one referencing a missing helper) - removed the stale one; misplaced class close CS0116 - brace restored",
+    "run 3: CS1503 expected[i] object->IDictionary cast (recurring JSON-tree pitfall) - explicit cast",
+    "run 4: targeted 11/11 PASS, full EditMode 164/164 PASS exit 0"
+  ],
+  "rework5_design": [
+    "THREE SEPARATED artifacts: (A) fixture FK = GLM-H05-020-unity-output.json tagged unity://GoldenFixtureAdapter; (B) production controls = GLM-H05-020-production-controls.jsonl tagged production://HandJointRetargeter.FillControls; (C) driven rig pose = GLM-H05-020-driven-rig-pose.json tagged driven-rig://HandRigDriver.SetControls",
+    "serialized-value parity gate: Rework5_SerializedValuesMatchFrozenOracle parses artifact B back and compares the SERIALIZED position/rotation/validity per joint against the frozen oracle expectation (sign-insensitive rotation), not a recomputed structure - 26 fixtures x 26 joints",
+    "driven rig pose proof: a PINNED rig (real Transforms + programmatically constructed ElenaNativeRigProfile with an index binding) is driven by HandRigDriver.SetControls with the FillControls output; real bone local rotations are exported with IDs and units; a control mutation (fist vector) must move the same bones > 1 deg, proving the artifact reflects runtime",
+    "Rework5_ThreeArtifacts_OnDiskAndDistinct pins the three on-disk artifacts as distinct with their source tags"
+  ],
+  "rework5_iterations": [
+    "run 1: CS0019 - NUnit constraint combined with || operator; rewrote as a boolean sign-tolerant check",
+    "run 2: 12/14 - CacheBones false: ElenaNativeRigProfile.IsValid requires >=1 binding; added an explicit index1 flex binding (empty bindings array is not Valid)",
+    "run 3: targeted 14/14 PASS, full EditMode 167/167 PASS exit 0"
+  ],
+  "rework6_design": [
+    "GLOBAL-sign quaternion gate replaces the per-axis abs check: normalized (unit-norm asserted on both sides) |dot| with a frozen 1e-4 deg tolerance - q/-q aliases pass while INDEPENDENT per-component flips (the H05-004 ThumbMetacarpal case, 134.85 deg away) fail",
+    "Rework6_QuaternionGate_DistinguishesGlobalFlipFromComponentFlip pins the distinction: q vs -q -> 0 deg; one-component flip -> >90 deg; the gate applied to the DISK-READ artifact accepts the true q/-q alias of the serialized quaternion",
+    "rig before/after archived separately: GLM-H05-020-rig-baseline.json (FillControls-driven) and GLM-H05-020-rig-mutation.json (fist vector) persist the observed transform identity (instance id), local position (m) and local rotation per bone as non-neutral, distinct archives",
+    "synthetic three-bone rig scope kept explicit in the honest limitations"
+  ],
+  "rework6_iterations": [
+    "run 1: CS0841 - the fist vector was declared after its first use; moved the declaration",
+    "run 2: 14/15 - the disk-read q/-q alias check computed 180 deg: the Quaternion ctor is (x,y,z,w) but the artifact stores (w,x,y,z), so the alias was built with rotated components; fixed the component order",
+    "run 3: targeted 15/15 PASS, full EditMode 168/168 PASS exit 0"
+  ],
+  "rework7_design": {
+    "review_anchor": "Codex REWORK v20: the Unity 1e-4-degree tolerance is looser than the frozen 1e-6 rad; the new disk branch checks only q/-q from the first neutral joint; use ONE production comparator for both real disk mutations at the frozen radian threshold; record the manifest legacy per-component descriptor as a contract conflict without rewriting the frozen corpus; rig artifacts lack a pinned existing asset and isolated observed binding - supply the scoped existing-asset Before/After and single-binding negative control.",
+    "changes": [
+      "rework 7 (ONE production comparator at the frozen radian threshold): FrozenRadianComparator — global-sign quaternion angle in RADIANS, pass <= 1e-6 rad, fail >= 2e-6 rad; positions in metres at 1e-6. The retired 1e-4-degree gate (0.555e-5 rad) no longer decides parity. Boundary semantics pinned: 0.5e-6 passes, 4e-6 fails, W-only flip (H05-004 style) fails, q/-q alias passes; the exact 2e-6 point is honest documented gray-zone (double rounding of cos(2e-6) computes ~1.9998e-6).",
+      "rework 7 (whole corpus re-adjudicated): Rework7_FullCorpus_PassesAtFrozenRadianGate re-runs the ONE comparator over all 26 fixtures x 26 joints of the serialized disk artifact at the frozen 1e-6 rad threshold — no per-component shortcut, no first-joint-only branch.",
+      "rework 7 (contract conflict recorded, corpus untouched): GLM-H05-020-contract-conflict.json records CC-H05-MANIFEST-ORIENTATION-COMPARE — the frozen manifest's legacy per-component orientation descriptor vs the production global-sign radian comparator — with an explicit resolution that the frozen corpus is NOT rewritten and reviewers adjudicating per-component must re-run the production comparator.",
+      "rework 7 (scoped EXISTING asset Before/After): the shipped Resources/Rig/ElenaFF/ElenaNativeRig_R profile loads as the pinned asset; its real bone-path hierarchy is built as a real Transform tree; the open (before) and fist (after) drives are archived with instance ids and full rotations as GLM-H05-020-existing-asset-before/after.json — replacing the retired synthetic-neutral evidence.",
+      "rework 7 (single-binding negative control): the asset's own binding table drives thumb_01.R_08 from control 1 (centered=false, influence=1). Mutating ONLY control 1 must move the observed bone >0.05 deg; mutating an unrelated control (control 0, bound to a DIFFERENT bone) must not move it — the observed binding is proven live and specific."
+    ],
+    "tests_added": [
+      "Rework7_RadianComparator_BoundarySemantics",
+      "Rework7_FullCorpus_PassesAtFrozenRadianGate",
+      "Rework7_ManifestLegacyDescriptor_RecordedAsContractConflict",
+      "Rework7_ScopedExistingAsset_BeforeAfterAndSingleBindingNegativeControl"
+    ]
+  }
+}
