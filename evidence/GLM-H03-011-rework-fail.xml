@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="14" result="Failed(Child)" total="14" passed="12" failed="2" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-30 03:57:47Z" end-time="2026-11-30 03:57:47Z" duration="0.0436443">
+  <test-suite type="TestSuite" id="1208" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="167" result="Failed" site="Child" start-time="2026-11-30 03:57:47Z" end-time="2026-11-30 03:57:47Z" duration="0.043644" total="14" passed="12" failed="2" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1403" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h03-source-seam/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="142" result="Failed" site="Child" start-time="2026-11-30 03:57:47Z" end-time="2026-11-30 03:57:47Z" duration="0.036361" total="14" passed="12" failed="2" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="31876" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1404" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="140" result="Failed" site="Child" start-time="2026-11-30 03:57:47Z" end-time="2026-11-30 03:57:47Z" duration="0.035385" total="14" passed="12" failed="2" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1405" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="140" result="Failed" site="Child" start-time="2026-11-30 03:57:47Z" end-time="2026-11-30 03:57:47Z" duration="0.031171" total="14" passed="12" failed="2" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1407" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="115" result="Failed" site="Child" start-time="2026-11-30 03:57:47Z" end-time="2026-11-30 03:57:47Z" duration="0.028055" total="14" passed="12" failed="2" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1388" name="TrackedJointSourceTests" fullname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests" classname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests" runstate="Runnable" testcasecount="14" result="Failed" site="Child" start-time="2026-11-30 03:57:47Z" end-time="2026-11-30 03:57:47Z" duration="0.024685" total="14" passed="12" failed="2" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1390" name="All26Ids_Accepted_ZeroBased" fullname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests.All26Ids_Accepted_ZeroBased" methodname="All26Ids_Accepted_ZeroBased" classname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests" runstate="Runnable" seed="1337570077" result="Passed" start-time="2026-11-30 03:57:47Z" end-time="2026-11-30 03:57:47Z" duration="0.007174" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1401" name="FramesCarrySourceDeclaredProvenance_NotHardcoded" fullname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests.FramesCarrySourceDeclaredProvenance_NotHardcoded" methodname="FramesCarrySourceDeclaredProvenance_NotHardcoded" classname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests" runstate="Runnable" seed="1710328684" result="Failed" start-time="2026-11-30 03:57:47Z" end-time="2026-11-30 03:57:47Z" duration="0.004263" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[  trackingOriginId comes from the source declaration
+  String lengths are both 11. Strings differ at index 0.
+  Expected: "fake-origin"
+  But was:  "source-seam"
+  -----------^
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.Tests.TrackedJointSourceTests.FramesCarrySourceDeclaredProvenance_NotHardcoded () [0x00036] in C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h03-source-seam\Assets\VirtualHand\Tests\TrackedJointSourceTests.cs:349
+]]></stack-trace>
+                </failure>
+              </test-case>
+              <test-case id="1392" name="Full26Frame_Assembled_BothHandsIndependent" fullname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests.Full26Frame_Assembled_BothHandsIndependent" methodname="Full26Frame_Assembled_BothHandsIndependent" classname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests" runstate="Runnable" seed="513507380" result="Passed" start-time="2026-11-30 03:57:47Z" end-time="2026-11-30 03:57:47Z" duration="0.001558" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1395" name="InvalidIds_AreDropped_FromFrameAssembly" fullname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests.InvalidIds_AreDropped_FromFrameAssembly" methodname="InvalidIds_AreDropped_FromFrameAssembly" classname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests" runstate="Runnable" seed="1715813745" result="Passed" start-time="2026-11-30 03:57:47Z" end-time="2026-11-30 03:57:47Z" duration="0.000438" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1394" name="MissingJoint_IsMarkedInvalid_OthersUnaffected" fullname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests.MissingJoint_IsMarkedInvalid_OthersUnaffected" methodname="MissingJoint_IsMarkedInvalid_OthersUnaffected" classname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests" runstate="Runnable" seed="182396677" result="Passed" start-time="2026-11-30 03:57:47Z" end-time="2026-11-30 03:57:47Z" duration="0.000248" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1398" name="PartialValidity_ThenRecovery_IsReflected" fullname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests.PartialValidity_ThenRecovery_IsReflected" methodname="PartialValidity_ThenRecovery_IsReflected" classname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests" runstate="Runnable" seed="905563380" result="Passed" start-time="2026-11-30 03:57:47Z" end-time="2026-11-30 03:57:47Z" duration="0.000272" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1400" name="PerHandFalse_NonNullStaleSamples_AreNotIngested" fullname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests.PerHandFalse_NonNullStaleSamples_AreNotIngested" methodname="PerHandFalse_NonNullStaleSamples_AreNotIngested" classname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests" runstate="Runnable" seed="724059807" result="Failed" start-time="2026-11-30 03:57:47Z" end-time="2026-11-30 03:57:47Z" duration="0.001483" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[  right hand false: stale non-null samples must not be ingested
+  Expected: 10.0d
+  But was:  20.0d
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.Tests.TrackedJointSourceTests.PerHandFalse_NonNullStaleSamples_AreNotIngested () [0x000ae] in C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h03-source-seam\Assets\VirtualHand\Tests\TrackedJointSourceTests.cs:328
+]]></stack-trace>
+                </failure>
+              </test-case>
+              <test-case id="1396" name="Provider_WithoutSource_ReturnsFalseAndStaysInert" fullname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests.Provider_WithoutSource_ReturnsFalseAndStaysInert" methodname="Provider_WithoutSource_ReturnsFalseAndStaysInert" classname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests" runstate="Runnable" seed="486514852" result="Passed" start-time="2026-11-30 03:57:47Z" end-time="2026-11-30 03:57:47Z" duration="0.000263" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1402" name="ProviderNameAndCategory_Unchanged" fullname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests.ProviderNameAndCategory_Unchanged" methodname="ProviderNameAndCategory_Unchanged" classname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests" runstate="Runnable" seed="1434731897" result="Passed" start-time="2026-11-30 03:57:47Z" end-time="2026-11-30 03:57:47Z" duration="0.000197" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1399" name="PublicFrameFields_Unchanged_ByContract" fullname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests.PublicFrameFields_Unchanged_ByContract" methodname="PublicFrameFields_Unchanged_ByContract" classname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests" runstate="Runnable" seed="1998308003" result="Passed" start-time="2026-11-30 03:57:47Z" end-time="2026-11-30 03:57:47Z" duration="0.000086" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1391" name="Sentinels_AndOutOfRange_AreRejected" fullname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests.Sentinels_AndOutOfRange_AreRejected" methodname="Sentinels_AndOutOfRange_AreRejected" classname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests" runstate="Runnable" seed="2104193850" result="Passed" start-time="2026-11-30 03:57:47Z" end-time="2026-11-30 03:57:47Z" duration="0.000089" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1397" name="SourceStop_ReturnsFalse_FrameStale" fullname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests.SourceStop_ReturnsFalse_FrameStale" methodname="SourceStop_ReturnsFalse_FrameStale" classname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests" runstate="Runnable" seed="280385721" result="Passed" start-time="2026-11-30 03:57:47Z" end-time="2026-11-30 03:57:47Z" duration="0.000232" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1389" name="WristIs1_PalmIs2_ExplicitConversion" fullname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests.WristIs1_PalmIs2_ExplicitConversion" methodname="WristIs1_PalmIs2_ExplicitConversion" classname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests" runstate="Runnable" seed="90449539" result="Passed" start-time="2026-11-30 03:57:47Z" end-time="2026-11-30 03:57:47Z" duration="0.000073" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1393" name="WristPose_PromotedToFrameWrist" fullname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests.WristPose_PromotedToFrameWrist" methodname="WristPose_PromotedToFrameWrist" classname="Neuralife.VirtualHand.Tests.TrackedJointSourceTests" runstate="Runnable" seed="211380979" result="Passed" start-time="2026-11-30 03:57:47Z" end-time="2026-11-30 03:57:47Z" duration="0.000641" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
