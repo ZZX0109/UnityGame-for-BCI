@@ -123,5 +123,59 @@ namespace Neuralife.VirtualHand
                 _lastRightRot = worldRot * Quaternion.Euler(wristRotationOffsetEuler);
             }
         }
+
+        // ---- GLM-H03-011: injectable source seam (package-free) ----
+
+        private Tracking.ITrackedJointSource _source;
+
+        /// <summary>
+        /// Attach an injectable joint source (test fake now; real XR Hands
+        /// adapter later without installing the package). Null detaches.
+        /// </summary>
+        public void SetSource(Tracking.ITrackedJointSource source)
+        {
+            _source = source;
+        }
+
+        /// <summary>
+        /// Pull the latest data from the attached source once and store the
+        /// resulting HandTrackingFrame snapshot. Returns false (and leaves the
+        /// previous state untouched) when no source is attached, the source has
+        /// stopped, or it has no newer data. The per-hand TryGetJoints boolean
+        /// is authoritative: false with non-null samples is treated as "no
+        /// newer data" and never ingested. Frame provenance (tracking origin,
+        /// input source) is passed through verbatim from what the source
+        /// declares — never hardcoded, and a device label appears only when
+        /// the source itself declares one. Does not claim device capability.
+        /// </summary>
+        public bool UpdateFromSource()
+        {
+            if (_source == null || !_source.IsRunning)
+                return false;
+
+            bool updated = false;
+            if (_source.TryGetJoints(SeatedHandSide.Left, out var left))
+            {
+                _lastLeftFrame = Tracking.TrackedJointSourceSeam.BuildFrame(
+                    SeatedHandSide.Left, left, _source.Timestamp,
+                    _source.TrackingOriginId, _source.InputSource);
+                updated = true;
+            }
+            if (_source.TryGetJoints(SeatedHandSide.Right, out var right))
+            {
+                _lastRightFrame = Tracking.TrackedJointSourceSeam.BuildFrame(
+                    SeatedHandSide.Right, right, _source.Timestamp,
+                    _source.TrackingOriginId, _source.InputSource);
+                updated = true;
+            }
+            return updated;
+        }
+
+        private HandTrackingFrame _lastLeftFrame;
+        private HandTrackingFrame _lastRightFrame;
+
+        /// <summary>Latest assembled snapshot for one hand (invalid frame when none yet).</summary>
+        public HandTrackingFrame GetFrame(SeatedHandSide side)
+            => side == SeatedHandSide.Left ? _lastLeftFrame : _lastRightFrame;
     }
 }
