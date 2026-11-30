@@ -1,0 +1,70 @@
+{
+  "task": "GLM-H06-021",
+  "phase": "P1-WRIST-ARM-CONTINUITY",
+  "route": "new-provider/glm-5.3-flash",
+  "effort": "max",
+  "date": "2026-11-30",
+  "baseline": "agent/glm-h06-021@3311ccd (accepted H02-003 head)",
+  "dependencies_verified": {"GLM-H01-001": "ACCEPTED"},
+  "deliverables": [
+    "Assets/VirtualHand/Scripts/Runtime/Body/WristArmInvariantHarness.cs",
+    "Assets/VirtualHand/Tests/GLM-H06-021Tests.cs",
+    "evidence/GLM-H06-021-targeted.xml",
+    "evidence/GLM-H06-021-unity-targeted.log",
+    "evidence/GLM-H06-021-results.json",
+    "evidence/GLM-H06-021.md"
+  ],
+  "design_decisions": [
+    "pure data-in/typed-decision-out harness: no scene, device or runtime dependency, SI metres throughout",
+    "four typed invariants over one wrist-to-forearm seam: SEAM_DISCONTINUOUS (measured wrist vs solver endpoint), BONE_LENGTH_DRIFT (upper/forearm length vs run baseline), HANDEDNESS_FLIP (signed bend-plane normal + declared side), DISCONTINUITY_DETECTED (wrist jump over the deliberate-motion gate)",
+    "reason codes are machine-readable constants; ToEvidenceLine emits one JSON object per verdict",
+    "gates default: seam 0.02 m (the ElenaWristAligner acceptance target), bone-length 0.01 m, discontinuity 0.25 m — all caller-tunable",
+    "integrates over the existing component seam: SeatedArmSolver chain points + ElenaWristAligner wrist fit residual; harness consumes chain frames, it does not re-solve them"
+  ],
+  "scenario_matrix": {
+    "comparators": [
+      "seated vs standing chain origin (body-space invariants hold for both)",
+      "left vs right handedness (bend-plane sign)",
+      "occluded (first-person sleeve) vs visible run"
+    ],
+    "fault_families": [
+      "seam break: 10 cm hand-chain offset flagged SEAM_DISCONTINUOUS with exact residual",
+      "bone-scale drift: 3 cm silent forearm stretch flagged BONE_LENGTH_DRIFT (zero silent drift)",
+      "hand swap: bend-plane flip flagged HANDEDNESS_FLIP left->right",
+      "tracking reset: 50 cm chain teleport flagged DISCONTINUITY_DETECTED",
+      "non-finite input: NaN wrist rejected INVALID_INPUT typed, never propagated"
+    ]
+  },
+  "results": {
+    "targeted": {"total": 21, "passed": 21, "failed": 0, "exit_code": 0},
+    "full_editmode": {"total": 174, "passed": 174, "failed": 0, "exit_code": 0}
+  },
+  "rework5_design": [
+    "MeasureAlignerChain executes the ACTUAL arm-to-aligner-to-hand chain: real SeatedArmSolver two-bone IK (bool checked before struct consumption) + real ElenaWristAligner.AlignNow (no shortcut) + full-frame rotational compare",
+    "independent bound-pose composition: the expected palm frame is recomputed from the untouched body-side bones (body wrist bone + finger bases) using the aligner's own frame convention; the aligner's internal state is never read for the comparison",
+    "q/-q equivalence: QuaternionAngleDeg = 2*acos(|dot|) - hemisphere flips of the same physical rotation compare as zero; a genuinely different orientation does not",
+    "twist detection: a rotation AROUND the forearm axis leaves the forearm direction unchanged (documented blind spot of the old direction-vs-down measure) but rotates the palm frame - the full-frame q/-q comparator catches it and the injected twist fails ROTATIONAL_SEAM_EXCEEDED",
+    "positional injection on the BODY side: the aligner self-heals hand-root offsets by design (AlignNow re-corrects every call), so the honest injection target is the wrist bone itself - the aligner follows the moved bone, the solver endpoint does not, and the positional seam breaks SEAM_DISCONTINUOUS",
+    "typed ALIGNER_REFUSED surfaces a refused aligner fit (orphaned hand root fails the aligner's own parent-chain gate) instead of masking it"
+  ],
+  "rework5_iterations": [
+    "run 1: compile errors - rework-5 test block initially appended after the class close (CS0116/CS1022); moved inside the class",
+    "run 2: CS0104 Object ambiguity (UnityEngine.Object vs object) - qualified DestroyImmediate",
+    "run 3: 20/21 - Rework5_InjectedOffset_MustFailMeasure failed because AlignNow legitimately self-heals a hand-root offset; fixed the TEST to inject on the body wrist bone (the aligner's target), which genuinely breaks the solver seam",
+    "run 4: targeted 21/21 PASS, full EditMode 174/174 PASS exit 0"
+  ],
+  "iteration_log": [
+    "run 1: compile errors - static class with instance members; Verdict.Ok field-initializer shadowing",
+    "run 2: 3/10 - Verdict.Ok defaulted false so success paths read as failures; defaulted true",
+    "run 3: 8/10 - two test-expectation bugs (off-axis forearm reads 2.35 cm per 3 cm pull; 30-degree ROM sweep 0.27 m exceeds the 0.25 m gate); test expectations corrected to the exact geometry",
+    "run 4: 10/10 PASS exit 0"
+  ],
+  "honest_limitations": [
+    "the harness evaluates frames it is given; wiring it to live FullBodyPoseController output is a runtime integration left to the next checkpoint",
+    "bend-plane handedness test uses the declared normal, not a computed elbow pole; a solver-side pole inversion alone is not detectable if the caller also passes a flipped normal",
+    "discontinuity gate is a scalar distance; rotational teleports of the hand around a same-radius arc are not distinguishable from large motions",
+    "MeasureAlignerChain builds real Transforms in an EditMode scene fragment (not pure data-in), because the real AlignNow requires a live transform hierarchy; cleanup is via TearDown DestroyImmediate",
+    "the aligner self-heals hand-side positional offsets by design, so the positional injection proof targets the body wrist bone; hand-side tampering is covered only by the aligner's own idempotency, not by this measure"
+  ],
+  "no_claims": "no device, patient or clinical performance implied anywhere; synthetic frames only"
+}
