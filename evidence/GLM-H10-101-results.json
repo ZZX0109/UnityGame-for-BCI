@@ -1,0 +1,26 @@
+{
+  "task": "GLM-H10-101",
+  "title": "指尖与掌之间平移、指间传递",
+  "generatedAt": "2026-12-01T22:16+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.GLMH10101Tests",
+    "resultsXml": "Logs/glm-h10-101-editmode-results.xml",
+    "resultsXmlSha256": "49ee70a1e744fdf48553f47af780376032c8d129c1d97f1d4ae834740b8763fb",
+    "total": 6, "passed": 6, "failed": 0, "exitCode": 0
+  },
+  "cases": [
+    { "name": "Acquire_OnFingertip_ThenSlideToPalm", "result": "Passed" },
+    { "name": "PassOff_BetweenFingers_ResetsTravel", "result": "Passed" },
+    { "name": "CancelMidSlide_IsDrop", "result": "Passed" },
+    { "name": "TranslationOnEmptyHand_IsRefused", "result": "Passed" },
+    { "name": "BothHands_IndependentScenarios", "result": "Passed" },
+    { "name": "InvalidConstruction_AndNonFiniteTranslation", "result": "Passed" }
+  ],
+  "deliverables": [
+    "Assets/VirtualHand/Scripts/H10/glm-h10-101.cs",
+    "Assets/VirtualHand/Tests/GLMH10101Tests.cs"
+  ],
+  "provenance": "translation distances are caller-supplied simulated observations; scenario layer emits logs only, never contact events; shared contact/grasp owners untouched"
+}
