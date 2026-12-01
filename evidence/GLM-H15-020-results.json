@@ -1,0 +1,61 @@
+{
+  "task": "GLM-H15-020",
+  "route": "new-provider/glm-5.3-flash max",
+  "cost_cny": 0,
+  "baseline": "0c08e82 (Publish verified offline intent replay and provenance checks; dependency-accepted head per dispatch record hb0307-ready-glm-h15-020)",
+  "branch": "agent/glm-h15-020 (worktree glm-h15-020, isolated, clean at submission)",
+  "dependencies_verified": {
+    "GLM-H02-022": "ACCEPTED (JointCommandComposer seam reused as the sole safety projection)",
+    "GLM-H14-021": "ACCEPTED @ 40546ec (intent provenance discipline informs channel separation)",
+    "DS-H15-022": "ACCEPTED (synergy/intent seam contract)"
+  },
+  "test_filter": "Neuralife.VirtualHand.Tests.GLMH15_020Tests",
+  "test_platform": "EditMode",
+  "test_total": 14,
+  "test_passed": 14,
+  "test_failed": 0,
+  "unity_exit_code": 0,
+  "evidence_files": [
+    "evidence/GLM-H15-020-targeted.xml",
+    "evidence/GLM-H15-020-unity.log",
+    "evidence/GLM-H15-020.md",
+    "evidence/GLM-H15-020-results.json"
+  ],
+  "deliverables": {
+    "production": "Assets/VirtualHand/Scripts/Runtime/Control/SharedControlArbiter.cs",
+    "tests": "Assets/VirtualHand/Tests/GLM-H15-020Tests.cs",
+    "classes": ["SharedControlArbiter", "SharedControlDecision", "SharedControlRefusal", "AuthorityLedger", "AuthorityLedgerEntry"],
+    "frozen_functions": ["Arbitrate", "ProjectSafety", "RecordCounterfactual"]
+  },
+  "design": {
+    "channel_separation": "measurement / inference (intent) / assistance stay separate provenance classes end to end; the composed post command is a projection of the arbitrated blend and is never relabelled as a source channel",
+    "selection_gate": "intent confidence >= 0.5 selects the inference channel per channel-provenance table; below the gate falls back to measurement — low confidence can never silently promote inferred intent",
+    "blend": "pre = user + authority*(assist - user), authority clamped to [0,1] and the clamped value recorded",
+    "safety": "ProjectSafety delegates to the accepted JointCommandComposer.ProjectLimits (ROM + braking-bounded temporal projection) — a comparator test pins arbiter output to a raw composer over identical limits, so no second projection implementation exists",
+    "counterfactual": "a dedicated user-only composer instance (same limits, isolated state) projects the no-assistance command so the counterfactual can never advance the real temporal state; when assistance is absent the entry records an explicit UNKNOWN (CounterfactualKnown=false), never a silent omission",
+    "ledger": "AuthorityLedger is append-only; AuthorityLedgerEntry getters return defensive copies so caller-side mutation cannot rewrite recorded authority; refusal paths are ledgered too (denominator = valid + refused)"
+  },
+  "comparators": [
+    "zero-authority arbitration == user-only accepted projection (Comparator_ZeroAuthorityEqualsUserOnlyProjection)",
+    "authority sweep monotone toward assistance, ending exactly on the assistance channel (Comparator_AuthoritySweepIsMonotoneTowardAssistance)"
+  ],
+  "fault_families": [
+    "non-finite command sample -> NON_FINITE_COMMAND fail-closed (NonFiniteCommand_IsTypedRefusal_FailClosed)",
+    "out-of-range/NaN authority and confidence -> typed refusals (OutOfRangeAuthorityAndConfidence_AreTypedRefusals)",
+    "tracking loss: measurement missing with low confidence -> MISSING_MEASUREMENT with UNKNOWN counterfactual (TrackingLoss_BothUserChannelsMissing_IsTypedRefusal)"
+  ],
+  "edge_cases_covered": [
+    "zero authority (ZeroAuthority_ReturnsUserContributionExactly)",
+    "full assistance (FullAuthority_MatchesAssistance)",
+    "low confidence (LowConfidence_FallsBackToMeasurement_NeverIntent)",
+    "constraint violation (SafetyProjectionClips_AndWitnessesChannels)",
+    "authority clamp recording (BlendIsReproducible_AuthorityClampedAndRecorded)",
+    "ledger immutability and append-only indexing (LedgerIsAppendOnlyAndImmutableToCallers)"
+  ],
+  "limitations": [
+    "isolated pure-state arbiter per frozen scope: production Router wiring is intentionally out of scope (spec change_plan modifies only spec-named files)",
+    "synthetic normalized 0..1 command fixtures only; no device, patient or clinical data",
+    "dt is an explicit per-call parameter (16 ms in tests); no internal clock, no .Time namespace",
+    "broad full regression deferred to the configured 3-5 task integration checkpoint per spec steps"
+  ]
+}
