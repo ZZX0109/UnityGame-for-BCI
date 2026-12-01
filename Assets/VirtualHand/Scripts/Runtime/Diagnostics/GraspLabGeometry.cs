@@ -213,6 +213,43 @@ namespace Neuralife.VirtualHand
             return path;
         }
 
+        // ------------------------------------------------------------------
+        // ASTRA-DEV-GLM-H09-151-V1 (adopted subset): object-local <-> world
+        // conversion pure functions. Normals MUST use the inverse-transpose
+        // (correct under non-uniform scale); points use the matrix directly.
+        // These stay authored-fixture helpers — contact events remain owned by
+        // the existing contact state machine, Elena surface descriptors are
+        // deferred to H09-022.
+        // ------------------------------------------------------------------
+
+        /// <summary>Object-local point → world point.</summary>
+        public static Vector3 PointToWorld(Transform obj, Vector3 pointLocalM)
+        {
+            return obj.localToWorldMatrix.MultiplyPoint3x4(pointLocalM);
+        }
+
+        /// <summary>
+        /// Object-local normal → world normal via inverse-transpose, then
+        /// normalize. Correct under non-uniform scale where
+        /// TransformDirection is not.
+        /// </summary>
+        public static Vector3 NormalToWorld(Transform obj, Vector3 normalLocalUnit)
+        {
+            return obj.localToWorldMatrix.inverse.transpose.MultiplyVector(normalLocalUnit).normalized;
+        }
+
+        /// <summary>World point → object-local point.</summary>
+        public static Vector3 PointToLocal(Transform obj, Vector3 pointWorldM)
+        {
+            return obj.worldToLocalMatrix.MultiplyPoint3x4(pointWorldM);
+        }
+
+        /// <summary>World normal → object-local normal via transpose of local-to-world.</summary>
+        public static Vector3 NormalToLocal(Transform obj, Vector3 normalWorldUnit)
+        {
+            return obj.localToWorldMatrix.transpose.MultiplyVector(normalWorldUnit).normalized;
+        }
+
         private static string F(float v)
         {
             return v.ToString("R", CultureInfo.InvariantCulture);
