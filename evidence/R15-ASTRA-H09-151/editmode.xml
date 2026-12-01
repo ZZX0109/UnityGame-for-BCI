@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="9" result="Passed" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-01 08:42:01Z" end-time="2026-12-01 08:42:01Z" duration="0.3056259">
+  <test-suite type="TestSuite" id="1493" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="425" result="Passed" start-time="2026-12-01 08:42:01Z" end-time="2026-12-01 08:42:01Z" duration="0.305626" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1971" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261201/astra-grasp-geometry-r15/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="399" result="Passed" start-time="2026-12-01 08:42:01Z" end-time="2026-12-01 08:42:01Z" duration="0.294788" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="38104" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1972" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="397" result="Passed" start-time="2026-12-01 08:42:01Z" end-time="2026-12-01 08:42:01Z" duration="0.292371" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1973" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="397" result="Passed" start-time="2026-12-01 08:42:01Z" end-time="2026-12-01 08:42:01Z" duration="0.288610" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1975" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="372" result="Passed" start-time="2026-12-01 08:42:01Z" end-time="2026-12-01 08:42:01Z" duration="0.285008" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1976" name="R14" fullname="Neuralife.VirtualHand.Tests.R14" runstate="Runnable" testcasecount="14" result="Passed" start-time="2026-12-01 08:42:01Z" end-time="2026-12-01 08:42:01Z" duration="0.281863" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1953" name="GraspGeometryLabTests" fullname="Neuralife.VirtualHand.Tests.R14.GraspGeometryLabTests" classname="Neuralife.VirtualHand.Tests.R14.GraspGeometryLabTests" runstate="Runnable" testcasecount="9" result="Passed" start-time="2026-12-01 08:42:01Z" end-time="2026-12-01 08:42:01Z" duration="0.277286" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1960" name="ActualElenaAssetsResolveTenTipsAndTwoPalmsFromSkin" fullname="Neuralife.VirtualHand.Tests.R14.GraspGeometryLabTests.ActualElenaAssetsResolveTenTipsAndTwoPalmsFromSkin" methodname="ActualElenaAssetsResolveTenTipsAndTwoPalmsFromSkin" classname="Neuralife.VirtualHand.Tests.R14.GraspGeometryLabTests" runstate="Runnable" seed="1951815030" result="Passed" start-time="2026-12-01 08:42:01Z" end-time="2026-12-01 08:42:01Z" duration="0.045068" asserts="0">
+                  <properties />
+                  <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1958" name="AllShapesUseOneProjectionComponent" fullname="Neuralife.VirtualHand.Tests.R14.GraspGeometryLabTests.AllShapesUseOneProjectionComponent" classname="Neuralife.VirtualHand.Tests.R14.GraspGeometryLabTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-01 08:42:01Z" end-time="2026-12-01 08:42:01Z" duration="0.005887" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1954" name="AllShapesUseOneProjectionComponent(Sphere,0.03f,0.0f,0.0f)" fullname="Neuralife.VirtualHand.Tests.R14.GraspGeometryLabTests.AllShapesUseOneProjectionComponent(Sphere,0.03f,0.0f,0.0f)" methodname="AllShapesUseOneProjectionComponent" classname="Neuralife.VirtualHand.Tests.R14.GraspGeometryLabTests" runstate="Runnable" seed="458294471" result="Passed" start-time="2026-12-01 08:42:01Z" end-time="2026-12-01 08:42:01Z" duration="0.003429" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1955" name="AllShapesUseOneProjectionComponent(Box,0.02f,0.0f,0.0f)" fullname="Neuralife.VirtualHand.Tests.R14.GraspGeometryLabTests.AllShapesUseOneProjectionComponent(Box,0.02f,0.0f,0.0f)" methodname="AllShapesUseOneProjectionComponent" classname="Neuralife.VirtualHand.Tests.R14.GraspGeometryLabTests" runstate="Runnable" seed="1386657144" result="Passed" start-time="2026-12-01 08:42:01Z" end-time="2026-12-01 08:42:01Z" duration="0.000442" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1956" name="AllShapesUseOneProjectionComponent(Cylinder,0.02f,0.0f,0.0f)" fullname="Neuralife.VirtualHand.Tests.R14.GraspGeometryLabTests.AllShapesUseOneProjectionComponent(Cylinder,0.02f,0.0f,0.0f)" methodname="AllShapesUseOneProjectionComponent" classname="Neuralife.VirtualHand.Tests.R14.GraspGeometryLabTests" runstate="Runnable" seed="1083060959" result="Passed" start-time="2026-12-01 08:42:01Z" end-time="2026-12-01 08:42:01Z" duration="0.000409" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1957" name="AllShapesUseOneProjectionComponent(Plane,0.01f,0.0f,0.0f)" fullname="Neuralife.VirtualHand.Tests.R14.GraspGeometryLabTests.AllShapesUseOneProjectionComponent(Plane,0.01f,0.0f,0.0f)" methodname="AllShapesUseOneProjectionComponent" classname="Neuralife.VirtualHand.Tests.R14.GraspGeometryLabTests" runstate="Runnable" seed="606208762" result="Passed" start-time="2026-12-01 08:42:01Z" end-time="2026-12-01 08:42:01Z" duration="0.000276" asserts="0">
+                    <properties />
+                  </test-case>
+                </test-suite>
+                <test-case id="1961" name="GeneratedExperimentAssetsArePresentAndReusable" fullname="Neuralife.VirtualHand.Tests.R14.GraspGeometryLabTests.GeneratedExperimentAssetsArePresentAndReusable" methodname="GeneratedExperimentAssetsArePresentAndReusable" classname="Neuralife.VirtualHand.Tests.R14.GraspGeometryLabTests" runstate="Runnable" seed="578427004" result="Passed" start-time="2026-12-01 08:42:01Z" end-time="2026-12-01 08:42:01Z" duration="0.001076" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1962" name="GeneratedSceneOpensWithRealHandsFourTargetsAndExporter" fullname="Neuralife.VirtualHand.Tests.R14.GraspGeometryLabTests.GeneratedSceneOpensWithRealHandsFourTargetsAndExporter" methodname="GeneratedSceneOpensWithRealHandsFourTargetsAndExporter" classname="Neuralife.VirtualHand.Tests.R14.GraspGeometryLabTests" runstate="Runnable" seed="898959552" result="Passed" start-time="2026-12-01 08:42:01Z" end-time="2026-12-01 08:42:01Z" duration="0.211846" asserts="0">
+                  <properties />
+                  <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+                <test-case id="1963" name="NdjsonIsDeterministicCompleteAndExplicitAboutInvalidSamples" fullname="Neuralife.VirtualHand.Tests.R14.GraspGeometryLabTests.NdjsonIsDeterministicCompleteAndExplicitAboutInvalidSamples" methodname="NdjsonIsDeterministicCompleteAndExplicitAboutInvalidSamples" classname="Neuralife.VirtualHand.Tests.R14.GraspGeometryLabTests" runstate="Runnable" seed="843320732" result="Passed" start-time="2026-12-01 08:42:01Z" end-time="2026-12-01 08:42:01Z" duration="0.004484" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1959" name="ProjectionRejectsNonUnitTargetScaleExplicitly" fullname="Neuralife.VirtualHand.Tests.R14.GraspGeometryLabTests.ProjectionRejectsNonUnitTargetScaleExplicitly" methodname="ProjectionRejectsNonUnitTargetScaleExplicitly" classname="Neuralife.VirtualHand.Tests.R14.GraspGeometryLabTests" runstate="Runnable" seed="70619713" result="Passed" start-time="2026-12-01 08:42:01Z" end-time="2026-12-01 08:42:01Z" duration="0.000561" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
