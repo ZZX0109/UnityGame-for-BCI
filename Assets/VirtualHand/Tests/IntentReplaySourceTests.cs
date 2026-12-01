@@ -274,5 +274,86 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsTrue(r.Ok,
                 "after ResetSegment the anchor is cleared — the segment restarts at t=1.0 even though the previous pass admitted up to t=1.1");
         }
+
+        // ---- r5 rework: schema-level enum domain + frozen label vocabulary ----
+
+        /// <summary>
+        /// r5 review: ValidateSchema must reject an undefined enum cast
+        /// ((IntentModality)99) even when every other field is valid and the
+        /// class id is in the allow-list — the known class must not rescue an
+        /// unknown modality.
+        /// </summary>
+        [Test]
+        public void R5_UndefinedModalityCast_IsSchemaRefusal()
+        {
+            var fixture = new[] { P(0, 0.9f, 1.0) };
+            fixture[0].Modality = (IntentModality)99;
+            var src = new IntentReplaySource(new[] { fixture[0] }, IntentModality.MI, Classes);
+
+            var read = src.TryRead();
+            Assert.IsFalse(read.Ok, "an undefined modality cast must not be admitted");
+            Assert.AreEqual(IntentRefusalCode.SchemaMismatch, read.Refusal);
+        }
+
+        /// <summary>r5 review: empty and unknown modality labels are schema refusals.</summary>
+        [Test]
+        public void R5_UnknownOrEmptyModalityLabel_IsSchemaRefusal()
+        {
+            var unknown = P(0, 0.9f, 1.0);
+            unknown.ModalityLabel = "fMRI";
+            Assert.AreEqual(IntentRefusalCode.SchemaMismatch, unknown.ValidateSchema(),
+                "an undocumented signal label is a schema mismatch");
+
+            var empty = P(0, 0.9f, 1.0);
+            empty.ModalityLabel = "";
+            Assert.AreEqual(IntentRefusalCode.SchemaMismatch, empty.ValidateSchema(),
+                "an empty modality label is a schema mismatch");
+
+            var nullLabel = P(0, 0.9f, 1.0);
+            nullLabel.ModalityLabel = null;
+            Assert.AreEqual(IntentRefusalCode.SchemaMismatch, nullLabel.ValidateSchema(),
+                "a null modality label is a schema mismatch");
+        }
+
+        /// <summary>
+        /// r5 review: all four legal modalities with their documented signal
+        /// classes are schema-valid and are each retained (the seam refuses
+        /// neither replay nor binding for the AO action-observation protocol).
+        /// </summary>
+        [Test]
+        public void R5_LegalModalitiesAndLabels_ValidateAndStayDistinct()
+        {
+            var cases = new[]
+            {
+                (IntentModality.MI, IntentPacket.SignalLabelEeg),
+                (IntentModality.ME, IntentPacket.SignalLabelEegEmg),
+                (IntentModality.MA, IntentPacket.SignalLabelEmg),
+                (IntentModality.AO, IntentPacket.SignalLabelEeg),
+            };
+            foreach (var (modality, label) in cases)
+            {
+                var packet = P(0, 0.9f, 1.0);
+                packet.Modality = modality;
+                packet.ModalityLabel = label;
+                Assert.AreEqual(IntentRefusalCode.None, packet.ValidateSchema(),
+                    $"{modality} with label {label} is schema-valid");
+            }
+
+            // Each declared modality replays distinctly: a segment bound to
+            // one modality refuses packets of another (no silent coalescing).
+            var fixture = new[] { P(0, 0.9f, 1.0) };
+            fixture[0].Modality = IntentModality.AO;
+            fixture[0].ModalityLabel = IntentPacket.SignalLabelEeg;
+            var aoSource = new IntentReplaySource(fixture, IntentModality.AO, Classes);
+            Assert.IsTrue(aoSource.TryRead().Ok, "an AO segment admits its own AO packets");
+
+            var meFixture = new[] { P(0, 0.9f, 1.0) };
+            meFixture[0].Modality = IntentModality.MA;
+            meFixture[0].ModalityLabel = IntentPacket.SignalLabelEmg;
+            var meSource = new IntentReplaySource(meFixture, IntentModality.AO, Classes);
+            var refused = meSource.TryRead();
+            Assert.IsFalse(refused.Ok, "an AO segment refuses MA packets (modalities stay distinct)");
+            Assert.AreEqual(IntentRefusalCode.ProvenanceChanged, refused.Refusal);
+        }
     }
 }

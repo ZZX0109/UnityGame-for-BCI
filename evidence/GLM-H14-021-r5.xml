@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="17" result="Passed" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-01 18:27:16Z" end-time="2026-12-01 18:27:16Z" duration="0.0434511">
+  <test-suite type="TestSuite" id="1500" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="433" result="Passed" start-time="2026-12-01 18:27:16Z" end-time="2026-12-01 18:27:16Z" duration="0.043451" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1985" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h14-intent-seam/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="407" result="Passed" start-time="2026-12-01 18:27:16Z" end-time="2026-12-01 18:27:16Z" duration="0.032334" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="49372" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1986" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="405" result="Passed" start-time="2026-12-01 18:27:16Z" end-time="2026-12-01 18:27:16Z" duration="0.030120" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1987" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="405" result="Passed" start-time="2026-12-01 18:27:16Z" end-time="2026-12-01 18:27:16Z" duration="0.027568" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1989" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="380" result="Passed" start-time="2026-12-01 18:27:16Z" end-time="2026-12-01 18:27:16Z" duration="0.024519" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1861" name="IntentReplaySourceTests" fullname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests" classname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests" runstate="Runnable" testcasecount="17" result="Passed" start-time="2026-12-01 18:27:16Z" end-time="2026-12-01 18:27:16Z" duration="0.020218" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1870" name="CalibrationOrVersionChange_MidSegment_IsRefused" fullname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests.CalibrationOrVersionChange_MidSegment_IsRefused" methodname="CalibrationOrVersionChange_MidSegment_IsRefused" classname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests" runstate="Runnable" seed="216508209" result="Passed" start-time="2026-12-01 18:27:16Z" end-time="2026-12-01 18:27:16Z" duration="0.006889" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1869" name="ClassMismatch_UnknownClassRefused_NoImplicitMapping" fullname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests.ClassMismatch_UnknownClassRefused_NoImplicitMapping" methodname="ClassMismatch_UnknownClassRefused_NoImplicitMapping" classname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests" runstate="Runnable" seed="296684688" result="Passed" start-time="2026-12-01 18:27:16Z" end-time="2026-12-01 18:27:16Z" duration="0.000985" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1868" name="LatePacket_NonMonotonicTime_IsRefused" fullname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests.LatePacket_NonMonotonicTime_IsRefused" methodname="LatePacket_NonMonotonicTime_IsRefused" classname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests" runstate="Runnable" seed="942493067" result="Passed" start-time="2026-12-01 18:27:16Z" end-time="2026-12-01 18:27:16Z" duration="0.000224" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1866" name="NaNConfidence_IsRefusedWithType" fullname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests.NaNConfidence_IsRefusedWithType" methodname="NaNConfidence_IsRefusedWithType" classname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests" runstate="Runnable" seed="2055679457" result="Passed" start-time="2026-12-01 18:27:16Z" end-time="2026-12-01 18:27:16Z" duration="0.000104" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1867" name="OutOfRangeConfidence_IsRefused" fullname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests.OutOfRangeConfidence_IsRefused" methodname="OutOfRangeConfidence_IsRefused" classname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests" runstate="Runnable" seed="528693294" result="Passed" start-time="2026-12-01 18:27:16Z" end-time="2026-12-01 18:27:16Z" duration="0.000074" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1873" name="R3_ModalityChangeMidSegment_IsRefused" fullname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests.R3_ModalityChangeMidSegment_IsRefused" methodname="R3_ModalityChangeMidSegment_IsRefused" classname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests" runstate="Runnable" seed="346724802" result="Passed" start-time="2026-12-01 18:27:16Z" end-time="2026-12-01 18:27:16Z" duration="0.000130" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1874" name="R3_RefusedFutureTimestamp_DoesNotSuppressValidFollower" fullname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests.R3_RefusedFutureTimestamp_DoesNotSuppressValidFollower" methodname="R3_RefusedFutureTimestamp_DoesNotSuppressValidFollower" classname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests" runstate="Runnable" seed="1238855373" result="Passed" start-time="2026-12-01 18:27:16Z" end-time="2026-12-01 18:27:16Z" duration="0.000130" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1875" name="R3_ResetSegment_ClearsTheAdmittedAnchor" fullname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests.R3_ResetSegment_ClearsTheAdmittedAnchor" methodname="R3_ResetSegment_ClearsTheAdmittedAnchor" classname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests" runstate="Runnable" seed="275699367" result="Passed" start-time="2026-12-01 18:27:16Z" end-time="2026-12-01 18:27:16Z" duration="0.000362" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1878" name="R5_LegalModalitiesAndLabels_ValidateAndStayDistinct" fullname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests.R5_LegalModalitiesAndLabels_ValidateAndStayDistinct" methodname="R5_LegalModalitiesAndLabels_ValidateAndStayDistinct" classname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests" runstate="Runnable" seed="1616480559" result="Passed" start-time="2026-12-01 18:27:16Z" end-time="2026-12-01 18:27:16Z" duration="0.000419" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1876" name="R5_UndefinedModalityCast_IsSchemaRefusal" fullname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests.R5_UndefinedModalityCast_IsSchemaRefusal" methodname="R5_UndefinedModalityCast_IsSchemaRefusal" classname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests" runstate="Runnable" seed="162767285" result="Passed" start-time="2026-12-01 18:27:16Z" end-time="2026-12-01 18:27:16Z" duration="0.000145" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1877" name="R5_UnknownOrEmptyModalityLabel_IsSchemaRefusal" fullname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests.R5_UnknownOrEmptyModalityLabel_IsSchemaRefusal" methodname="R5_UnknownOrEmptyModalityLabel_IsSchemaRefusal" classname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests" runstate="Runnable" seed="317863944" result="Passed" start-time="2026-12-01 18:27:16Z" end-time="2026-12-01 18:27:16Z" duration="0.000113" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1865" name="Replay_IsDeterministicAcrossResets" fullname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests.Replay_IsDeterministicAcrossResets" methodname="Replay_IsDeterministicAcrossResets" classname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests" runstate="Runnable" seed="1410377404" result="Passed" start-time="2026-12-01 18:27:16Z" end-time="2026-12-01 18:27:16Z" duration="0.000704" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1862" name="Rework4_ModalityMismatch_PreservedAndRefused" fullname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests.Rework4_ModalityMismatch_PreservedAndRefused" methodname="Rework4_ModalityMismatch_PreservedAndRefused" classname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests" runstate="Runnable" seed="680368" result="Passed" start-time="2026-12-01 18:27:16Z" end-time="2026-12-01 18:27:16Z" duration="0.000124" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1864" name="Rework4_RefusedFuturePacket_DoesNotSuppressFollower" fullname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests.Rework4_RefusedFuturePacket_DoesNotSuppressFollower" methodname="Rework4_RefusedFuturePacket_DoesNotSuppressFollower" classname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests" runstate="Runnable" seed="284391841" result="Passed" start-time="2026-12-01 18:27:16Z" end-time="2026-12-01 18:27:16Z" duration="0.000141" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1863" name="Rework4_ValidateIsPure_AnchorUnmoved" fullname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests.Rework4_ValidateIsPure_AnchorUnmoved" methodname="Rework4_ValidateIsPure_AnchorUnmoved" classname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests" runstate="Runnable" seed="387366344" result="Passed" start-time="2026-12-01 18:27:16Z" end-time="2026-12-01 18:27:16Z" duration="0.000106" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1871" name="SchemaMismatch_Refused" fullname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests.SchemaMismatch_Refused" methodname="SchemaMismatch_Refused" classname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests" runstate="Runnable" seed="240070153" result="Passed" start-time="2026-12-01 18:27:16Z" end-time="2026-12-01 18:27:16Z" duration="0.000097" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1872" name="SegmentProvenance_BoundAtStart" fullname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests.SegmentProvenance_BoundAtStart" methodname="SegmentProvenance_BoundAtStart" classname="Neuralife.VirtualHand.Tests.IntentReplaySourceTests" runstate="Runnable" seed="1789519054" result="Passed" start-time="2026-12-01 18:27:16Z" end-time="2026-12-01 18:27:16Z" duration="0.000090" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

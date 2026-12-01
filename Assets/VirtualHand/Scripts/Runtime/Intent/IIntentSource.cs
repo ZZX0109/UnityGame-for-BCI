@@ -12,7 +12,7 @@ namespace Neuralife.VirtualHand.Intent
         ME = 1,
         /// <summary>Movement attempt (EMG/behavioural).</summary>
         MA = 2,
-        /// <summary>Assisted movement (exo/robot, declared separately).</summary>
+        /// <summary>Action observation (EEG; observation-primed imagery protocols).</summary>
         AO = 3,
     }
 
@@ -45,6 +45,11 @@ namespace Neuralife.VirtualHand.Intent
         /// <summary>Schema version of this packet layout.</summary>
         public const int SchemaVersion = 1;
 
+        /// <summary>r5: frozen signal-class label vocabulary (documented contract).</summary>
+        public const string SignalLabelEeg = "EEG";
+        public const string SignalLabelEmg = "EMG";
+        public const string SignalLabelEegEmg = "EEG+EMG";
+
         public int Schema;
         public IntentModality Modality;
         public string ModalityLabel;   // "EEG" | "EMG" | "EEG+EMG"
@@ -62,6 +67,19 @@ namespace Neuralife.VirtualHand.Intent
                 Confidence < 0f || Confidence > 1f) return IntentRefusalCode.BadConfidence;
             if (double.IsNaN(Time) || double.IsInfinity(Time)) return IntentRefusalCode.NonMonotonicTime;
             if (string.IsNullOrEmpty(DecoderVersion)) return IntentRefusalCode.ProvenanceChanged;
+            // r5 review: the modality ENUM DOMAIN is part of the schema — a
+            // cast-through (IntentModality)99 is not a known intent modality
+            // and must be refused even when every other field is valid and
+            // the class id is known. Enum.IsDefined rejects undefined casts
+            // but accepts the four legal values MI/ME/MA/AO.
+            if (!Enum.IsDefined(typeof(IntentModality), Modality)) return IntentRefusalCode.SchemaMismatch;
+            // The modality LABEL vocabulary is frozen by the seam contract:
+            // only the documented signal classes are schema-valid. Empty and
+            // unknown labels (e.g. "fMRI") are schema mismatches, not
+            // provenance changes — the segment-level binding still applies
+            // in Validate.
+            if (ModalityLabel != SignalLabelEeg && ModalityLabel != SignalLabelEmg && ModalityLabel != SignalLabelEegEmg)
+                return IntentRefusalCode.SchemaMismatch;
             return IntentRefusalCode.None;
         }
     }
