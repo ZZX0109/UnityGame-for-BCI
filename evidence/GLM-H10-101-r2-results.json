@@ -1,0 +1,23 @@
+{
+  "task": "GLM-H10-101",
+  "title": "fingertip-to-palm transfer — rework 2 (object binding, palm-pose trajectory)",
+  "generatedAt": "2026-12-02T03:25+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.GLMH10101Tests",
+    "resultsXml": "Logs/glm-h10-101-r2-results.xml",
+    "resultsXmlSha256": "6538e0f3908819e14c0c6fd796b9fb8c8f5dbf37e2da5121868341b0c82338a6",
+    "total": 9, "passed": 9, "failed": 0, "exitCode": 0
+  },
+  "newCases": [
+    { "name": "R2_StaleForeignObjectCancel_DoesNotDropActiveCarry", "result": "Passed" },
+    { "name": "R2_Trajectory_RecordsCoordinatePoseSamples", "result": "Passed" },
+    { "name": "R2_FeedWithWrongObjectId_IsRefused", "result": "Passed" }
+  ],
+  "fixes": [
+    "Carry bound to (hand, ObjectId): foreign-object Down never disturbs the active carry; Cancel/Up terminals require BOTH finger and object match",
+    "FeedTranslation(hand, objectId, metres, palmLocalPos, palmLocalRot, time): object identity checked; palm-relative pose appended to a TransferPoseSample coordinate trajectory",
+    "TrajectoryOf/ObjectIdOf exposed for evidence"
+  ]
+}
