@@ -119,9 +119,10 @@ namespace Neuralife.VirtualHand.Control
                     throw new ArgumentException($"ROM bounds at channel {i} must be finite");
                 if (!(romMin[i] <= romMax[i]))
                     throw new ArgumentException($"ROM min must not exceed max at channel {i}");
-                if (float.IsNaN(maxVelocity[i]) || maxVelocity[i] < 0f ||
-                    float.IsNaN(maxAcceleration[i]) || maxAcceleration[i] < 0f)
-                    throw new ArgumentException($"temporal bounds at channel {i} must be non-negative");
+                if (float.IsNaN(maxVelocity[i]) || float.IsInfinity(maxVelocity[i]) || maxVelocity[i] < 0f)
+                    throw new ArgumentException($"velocity bound at channel {i} must be finite and non-negative");
+                if (float.IsNaN(maxAcceleration[i]) || float.IsInfinity(maxAcceleration[i]) || maxAcceleration[i] < 0f)
+                    throw new ArgumentException($"acceleration bound at channel {i} must be finite and non-negative");
             }
 
             RomMin = (float[])romMin.Clone();
@@ -157,9 +158,10 @@ namespace Neuralife.VirtualHand.Control
         {
             switch (code)
             {
-                case Codes.NanCommand: return "layer command value is NaN and cannot be driven";
+                case Codes.NanCommand: return "layer command value is non-finite and cannot be driven";
                 case Codes.UnsupportedDof: return "layer does not declare support for this channel's DOF";
                 case Codes.OutOfContract: return "command value outside the declared normalized 0..1 contract";
+                case Codes.DuplicateSourceKey: return "two layers share authority and name; source identity is ambiguous";
                 default: return "unspecified refusal";
             }
         }
@@ -169,6 +171,7 @@ namespace Neuralife.VirtualHand.Control
             public const string NanCommand = "NAN_COMMAND";
             public const string UnsupportedDof = "UNSUPPORTED_DOF";
             public const string OutOfContract = "OUT_OF_CONTRACT";
+            public const string DuplicateSourceKey = "DUPLICATE_SOURCE_KEY";
         }
     }
 
@@ -202,9 +205,9 @@ namespace Neuralife.VirtualHand.Control
     /// projects the winner of every channel onto anatomical ROM and temporal
     /// (velocity/acceleration) bounds. All state is per instance: two hands,
     /// or two profiles, never share a cache. Composition order is total: sort
-    /// by authority descending, then layer name ordinal, then list index, so
-    /// the same layer set always yields the same winner regardless of the
-    /// order the caller passed.
+    /// by authority descending, then layer name ordinal — the caller's list
+    /// order is never consulted, and layers sharing both authority and name
+    /// are refused as ambiguous duplicate source keys.
     /// </summary>
     public sealed class JointCommandComposer
     {
@@ -254,7 +257,7 @@ namespace Neuralife.VirtualHand.Control
                 throw new ArgumentOutOfRangeException(nameof(dt), "dt must be a positive finite time in seconds");
 
             var refusals = new List<JointCommandRefusal>();
-            var ordered = OrderDeterministically(layers);
+            var ordered = OrderDeterministically(layers, refusals);
 
             var target = new float[ChannelCount];
             var winner = new JointCommandLayer[ChannelCount];
@@ -302,15 +305,18 @@ namespace Neuralife.VirtualHand.Control
         }
 
         /// <summary>
-        /// Validates one layer write on one channel: NaN commands and DOF
-        /// support are refused with a typed code, out-of-contract values are
-        /// clamped and flagged. Returns a refusal code or null when acceptable.
+        /// Validates one layer write on one channel: non-finite commands, DOF
+        /// support and the normalized 0..1 contract are enforced with typed
+        /// codes. Returns a refusal code or null when acceptable.
         /// </summary>
         private string ValidateWrite(JointCommandLayer layer, int channel)
         {
             float value = layer.Values[channel];
-            if (float.IsNaN(value))
+            if (float.IsNaN(value) || float.IsInfinity(value))
                 return JointCommandRefusal.Codes.NanCommand;
+
+            if (value < 0f || value > 1f)
+                return JointCommandRefusal.Codes.OutOfContract;
 
             JointDofKind channelDof = _limits.ChannelDof[channel];
             bool supported = false;
@@ -419,11 +425,14 @@ namespace Neuralife.VirtualHand.Control
         }
 
         /// <summary>
-        /// Total deterministic order: authority descending, then name ordinal,
-        /// then original list index. Shuffling the input list cannot change the
-        /// winner set.
+        /// Total deterministic order: authority descending, then name ordinal.
+        /// The input list order is never consulted: two layers sharing both
+        /// authority and name are ambiguous source identities and are refused
+        /// wholesale (typed DUPLICATE_SOURCE_KEY refusal for both keys) rather
+        /// than resolved by caller order.
         /// </summary>
-        private static List<JointCommandLayer> OrderDeterministically(IReadOnlyList<JointCommandLayer> layers)
+        private List<JointCommandLayer> OrderDeterministically(
+            IReadOnlyList<JointCommandLayer> layers, List<JointCommandRefusal> refusals)
         {
             var indexed = new List<(JointCommandLayer layer, int index)>(layers.Count);
             for (int i = 0; i < layers.Count; i++)
@@ -432,13 +441,36 @@ namespace Neuralife.VirtualHand.Control
                 indexed.Add((layers[i], i));
             }
 
+            // Ambiguous duplicate source identities: same authority + name.
+            // Rejecting them keeps the composition order-independent, because
+            // caller list index is no longer consulted anywhere.
+            var seen = new HashSet<(int, string)>();
+            var ambiguous = new HashSet<string>();
+            foreach (var (layer, _) in indexed)
+            {
+                var key = (layer.Authority, layer.Name);
+                if (!seen.Add(key)) ambiguous.Add(layer.Name);
+            }
+            if (ambiguous.Count > 0)
+            {
+                // One typed refusal per ambiguous layer, so every duplicated
+                // source identity is individually accounted for.
+                for (int i = indexed.Count - 1; i >= 0; i--)
+                {
+                    if (!ambiguous.Contains(indexed[i].layer.Name)) continue;
+                    refusals.Add(new JointCommandRefusal(
+                        JointCommandRefusal.Codes.DuplicateSourceKey, indexed[i].layer.Name, -1,
+                        "two or more layers share authority and name; " +
+                        "give each source a unique stable identity"));
+                    indexed.RemoveAt(i);
+                }
+            }
+
             indexed.Sort((a, b) =>
             {
                 int byAuthority = b.layer.Authority.CompareTo(a.layer.Authority);
                 if (byAuthority != 0) return byAuthority;
-                int byName = string.CompareOrdinal(a.layer.Name, b.layer.Name);
-                if (byName != 0) return byName;
-                return a.index.CompareTo(b.index);
+                return string.CompareOrdinal(a.layer.Name, b.layer.Name);
             });
 
             var ordered = new List<JointCommandLayer>(indexed.Count);

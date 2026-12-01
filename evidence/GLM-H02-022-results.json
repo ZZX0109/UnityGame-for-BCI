@@ -4,44 +4,49 @@
   "filter": "Neuralife.VirtualHand.Tests.GLMH02022Tests",
   "unity": "2022.3.62f3c1",
   "unity_exit_code": 0,
-  "total": 18,
-  "passed": 18,
+  "total": 21,
+  "passed": 21,
   "failed": 0,
   "cases": [
     {
       "name": "Compose_AllLayersNan_ChannelHoldsPreviousClampedOutput",
       "result": "Passed",
-      "duration_ms": "0.010175"
+      "duration_ms": "0.011217"
+    },
+    {
+      "name": "Compose_AmbiguousDuplicateSourceKey_RefusedWholeAndOrderIndependent",
+      "result": "Passed",
+      "duration_ms": "0.001310"
     },
     {
       "name": "Compose_AuthorityTieBreaksByNameOrdinal",
       "result": "Passed",
-      "duration_ms": "0.000531"
+      "duration_ms": "0.000171"
     },
     {
       "name": "Compose_BoundaryValues_ReproducedExactlyAtRomEdges",
       "result": "Passed",
-      "duration_ms": "0.000168"
+      "duration_ms": "0.000127"
     },
     {
       "name": "Compose_ConflictingMasks_HigherAuthorityWinsRegardlessOfListOrder",
       "result": "Passed",
-      "duration_ms": "0.000215"
+      "duration_ms": "0.000202"
     },
     {
       "name": "Compose_DeterministicReplay_SameInputsBitIdenticalOutputs",
       "result": "Passed",
-      "duration_ms": "0.000280"
+      "duration_ms": "0.000305"
     },
     {
       "name": "Compose_DisjointLayers_UnionWinsPerChannel",
       "result": "Passed",
-      "duration_ms": "0.000142"
+      "duration_ms": "0.000140"
     },
     {
       "name": "Compose_EmptyLayerList_HoldsRestPose",
       "result": "Passed",
-      "duration_ms": "0.000227"
+      "duration_ms": "0.000210"
     },
     {
       "name": "Compose_NanCommand_RefusedAndLowerAuthorityFillsChannel",
@@ -51,54 +56,65 @@
     {
       "name": "Compose_OneFingerMask_OffTargetChannelsStayAtRest",
       "result": "Passed",
-      "duration_ms": "0.000130"
+      "duration_ms": "0.000127"
+    },
+    {
+      "name": "Compose_OutOfContractValue_RefusedAndFallsThrough",
+      "result": "Passed",
+      "duration_ms": "0.000213"
     },
     {
       "name": "Compose_RomClamped_UnprojectedComparatorViolatesWhereComposerEnforces",
       "result": "Passed",
-      "duration_ms": "0.002111"
+      "duration_ms": "0.002106"
     },
     {
       "name": "Compose_SingleLayerFullMask_DrivesAllChannels",
       "result": "Passed",
-      "duration_ms": "0.000351"
+      "duration_ms": "0.000208"
     },
     {
       "name": "Compose_TwoHandConcurrency_InstancesDoNotShareState",
       "result": "Passed",
-      "duration_ms": "0.000504"
+      "duration_ms": "0.000429"
     },
     {
       "name": "Compose_UnsupportedDof_RefusedAndFallsThrough",
       "result": "Passed",
-      "duration_ms": "0.000204"
+      "duration_ms": "0.000216"
+    },
+    {
+      "name": "Limits_InfiniteVelocityOrAcceleration_AreRejectedAtConstruction",
+      "result": "Passed",
+      "duration_ms": "0.000604"
     },
     {
       "name": "Mutation_AuthoritySwap_FlipsWinnerAndIsDetectable",
       "result": "Passed",
-      "duration_ms": "0.000151"
+      "duration_ms": "0.000193"
     },
     {
       "name": "Mutation_MaskFlip_ChangesComposedOutputAndIsDetectable",
       "result": "Passed",
-      "duration_ms": "0.001126"
+      "duration_ms": "0.001164"
     },
     {
       "name": "ProjectLimits_AccelerationBound_BrakingInvariantAndExactConvergence",
       "result": "Passed",
-      "duration_ms": "0.000297"
+      "duration_ms": "0.000339"
     },
     {
       "name": "ProjectLimits_VelocityBound_StepNeverExceedsVmaxTimesDt",
       "result": "Passed",
-      "duration_ms": "0.000792"
+      "duration_ms": "0.000901"
     },
     {
       "name": "RejectUnsupportedDofs_StaticAudit_ReturnsOneRefusalPerOffendingChannel",
       "result": "Passed",
-      "duration_ms": "0.000281"
+      "duration_ms": "0.000314"
     }
   ],
-  "results_xml_sha256": "f20fed80b1d4dfce22049d30f4acd07e5b456fe3bb191686d0c5df3723f09353",
-  "generated_at": "2026-12-01T15:05:00+08:00"
+  "results_xml_sha256": "06cfcea8a7a63b71cade3cbd5ca042c39a9c4140cb449311939d8af971810d14",
+  "generated_at": "2026-12-01T15:05:00+08:00",
+  "rework1": "Codex review codex-glm-dhs-20261201-1512 fixes: finite-only limits (Infinity refused at construction), OUT_OF_CONTRACT now emitted for values outside normalized 0..1 (fall-through, no silent clamp), ambiguous duplicate source keys (same authority+name) refused wholesale with DUPLICATE_SOURCE_KEY so composition never consults caller list order"
 }

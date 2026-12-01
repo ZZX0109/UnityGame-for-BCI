@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Neuralife.VirtualHand.Control;
 using NUnit.Framework;
 using UnityEngine;
@@ -238,6 +239,81 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(1, refusals[0].Channel);
             Assert.AreEqual(JointCommandRefusal.Codes.UnsupportedDof, refusals[0].Code);
             Assert.AreEqual("audit-target", refusals[0].LayerName);
+        }
+
+        // ------------------------------------------------------------------
+        // Fault family 5 (review 1512): Infinity limits, out-of-contract
+        // values and ambiguous duplicate source keys
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void Limits_InfiniteVelocityOrAcceleration_AreRejectedAtConstruction()
+        {
+            Assert.Throws<ArgumentException>(() => new JointCommandLimits(
+                Filled(0f), Filled(1f), Filled(float.PositiveInfinity), Filled(1000f),
+                Filled(JointDofKind.Flexion)), "infinite velocity bound must be refused");
+            Assert.Throws<ArgumentException>(() => new JointCommandLimits(
+                Filled(0f), Filled(1f), Filled(1000f), Filled(float.PositiveInfinity),
+                Filled(JointDofKind.Flexion)), "infinite acceleration bound must be refused");
+            Assert.Throws<ArgumentException>(() => new JointCommandLimits(
+                Filled(0f), Filled(1f), Filled(float.NegativeInfinity), Filled(1000f),
+                Filled(JointDofKind.Flexion)), "negative-infinite velocity bound must be refused");
+        }
+
+        [Test]
+        public void Compose_OutOfContractValue_RefusedAndFallsThrough()
+        {
+            var composer = new JointCommandComposer(DefaultLimits());
+            // 1.5 is outside the declared normalized 0..1 contract: refused,
+            // never silently clamped into a winner.
+            var over = Layer("over", 10, Mask(0), 1.5f);
+            var legal = Layer("legal", 1, Mask(0), 0.4f);
+
+            var result = ComposeSettled(composer, new[] { over, legal });
+
+            Assert.AreEqual(1, result.Refusals.Count, "exactly one out-of-contract refusal expected");
+            Assert.AreEqual(JointCommandRefusal.Codes.OutOfContract, result.Refusals[0].Code);
+            Assert.AreEqual("over", result.Refusals[0].LayerName);
+            Assert.AreEqual(0.4f, result.Controls[0], Eps, "channel must fall through to the legal layer");
+            Assert.AreEqual("legal", result.Winner[0]);
+
+            // Negative out-of-contract values are refused the same way.
+            var under = Layer("under", 10, Mask(1), -0.2f);
+            var result2 = ComposeSettled(composer, new JointCommandLayer[] { under, Layer("legal2", 1, Mask(1), 0.6f) });
+            Assert.AreEqual(JointCommandRefusal.Codes.OutOfContract, result2.Refusals[0].Code);
+            Assert.AreEqual(0.6f, result2.Controls[1], Eps);
+        }
+
+        [Test]
+        public void Compose_AmbiguousDuplicateSourceKey_RefusedWholeAndOrderIndependent()
+        {
+            // Two layers with identical authority AND name are ambiguous
+            // source identities: both refused regardless of list order.
+            var first = Layer("twin", 5, Mask(0), 1f);
+            var second = Layer("twin", 5, Mask(0), 0f);
+
+            var forward = new JointCommandComposer(DefaultLimits())
+                .Compose(new[] { first, second }, Dt);
+            var reversed = new JointCommandComposer(DefaultLimits())
+                .Compose(new[] { second, first }, Dt);
+
+            Assert.AreEqual(2, forward.Refusals.Count, "both ambiguous layers must be refused");
+            Assert.IsTrue(forward.Refusals.All(r => r.Code == JointCommandRefusal.Codes.DuplicateSourceKey),
+                "refusal code must be DUPLICATE_SOURCE_KEY");
+
+            // Order independence: shuffled inputs must yield identical output.
+            for (int c = 0; c < JointCommandComposer.ChannelCount; c++)
+            {
+                Assert.AreEqual(forward.Controls[c], reversed.Controls[c], Eps,
+                    $"channel {c} must not depend on caller list order");
+                Assert.AreEqual(forward.Winner[c], reversed.Winner[c]);
+            }
+
+            // Distinct names at equal authority still compose deterministically.
+            var a = Layer("alpha", 5, Mask(0), 0.1f);
+            var b = Layer("beta", 5, Mask(0), 0.9f);
+            var ok = new JointCommandComposer(DefaultLimits()).Compose(new[] { a, b }, Dt);
+            Assert.AreEqual("alpha", ok.Winner[0], "equal authority still tie-breaks by name ordinal");
         }
 
         // ------------------------------------------------------------------
