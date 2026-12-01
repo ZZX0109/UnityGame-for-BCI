@@ -114,10 +114,13 @@ namespace Neuralife.VirtualHand.Interaction
         private void OnHandoverPending(in GraspTransition t, double time)
         {
             if (!t.ReceiverHand.HasValue || !t.HasOwner) return;
-            SetContacts(t);
+            // Rework r2: the receiver's contact contribution is tracked on the
+            // receiver slot; the previous owner's remembered contacts are NOT
+            // overwritten by the pending transition's finger set.
+            _contacts[(int)t.ReceiverHand.Value] = t.ParticipatingFingers?.Length ?? 0;
+            _object[(int)t.ReceiverHand.Value] = t.ObjectId;
             _roles[(int)t.OwnerHand] = HandRole.HandoverSource;
             _roles[(int)t.ReceiverHand.Value] = HandRole.HandoverReceiver;
-            _object[(int)t.ReceiverHand.Value] = t.ObjectId;
             _log.Add(new HandAccountingEntry
             {
                 Time = time, Hand = t.OwnerHand, Role = HandRole.HandoverSource,
@@ -147,8 +150,10 @@ namespace Neuralife.VirtualHand.Interaction
             _object[(int)previousOwner] = t.ObjectId;
             _log.Add(new HandAccountingEntry
             {
+                // Rework r2: the previous hand is credited from ITS OWN
+                // remembered contribution, not the new owner's contacts.
                 Time = time, Hand = previousOwner, Role = HandRole.Stable,
-                ObjectId = t.ObjectId, ContactFingers = _contacts[(int)newOwner],
+                ObjectId = t.ObjectId, ContactFingers = _contacts[(int)previousOwner],
                 Reason = "stable_hold",
             });
             _log.Add(new HandAccountingEntry
@@ -175,18 +180,22 @@ namespace Neuralife.VirtualHand.Interaction
 
         private void OnReleased(in GraspTransition t, double time)
         {
-            var hand = t.HasOwner ? t.OwnerHand :
-                (t.ReceiverHand.HasValue ? t.ReceiverHand.Value : (FingerContactHand)0);
-            _roles[(int)hand] = HandRole.Idle;
-            _contacts[(int)hand] = 0;
-            var objectId = _object[(int)hand];
-            _object[(int)hand] = -1;
-            _log.Add(new HandAccountingEntry
+            // Rework r2: a terminal invalidates EVERY hand whose accounting
+            // still references this object (past owners included), using the
+            // exact object id - no stale role/object survives.
+            for (int i = 0; i < 2; i++)
             {
-                Time = time, Hand = hand, Role = HandRole.Idle,
-                ObjectId = objectId, ContactFingers = 0,
-                Reason = "released",
-            });
+                if (_object[i] != t.ObjectId) continue;
+                _roles[i] = HandRole.Idle;
+                _contacts[i] = 0;
+                _object[i] = -1;
+                _log.Add(new HandAccountingEntry
+                {
+                    Time = time, Hand = (FingerContactHand)i, Role = HandRole.Idle,
+                    ObjectId = t.ObjectId, ContactFingers = 0,
+                    Reason = "released",
+                });
+            }
         }
 
         /// <summary>Clears all accounting state (evidence log kept).</summary>

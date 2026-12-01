@@ -137,5 +137,66 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(-1, rt.ObjectOf(FingerContactHand.Right));
             Assert.AreEqual(lines, rt.Log.Count, "reset keeps the evidence log");
         }
+        // ------------------------------------------------------------------
+        // Rework r2: per-hand contribution + exact-object terminal clearing
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void R2_StableHold_CreditedFromItsOwnContacts()
+        {
+            var rt = new GLMH11101Runtime();
+            // Original owner had 2 fingers at acquire.
+            rt.Consume(new[] { T(GraspTransitionType.GraspAcquired, FingerContactHand.Left, 1,
+                FingerContactFinger.Thumb, FingerContactFinger.Index) }, 1.0);
+
+            // Receiver joins with 1 finger; completion transition carries the
+            // NEW owner's finger set (2 fingers at completion).
+            rt.Consume(new[] { TReceiver(GraspTransitionType.HandoverPending, FingerContactHand.Left,
+                FingerContactHand.Right, 1, FingerContactFinger.Index) }, 1.5);
+            rt.Consume(new[] { TReceiver(GraspTransitionType.HandoverCompleted, FingerContactHand.Right,
+                FingerContactHand.Right, 1,
+                FingerContactFinger.Thumb, FingerContactFinger.Index) }, 2.0);
+
+            var stable = FindLog(rt, FingerContactHand.Left, "stable_hold");
+            Assert.AreEqual(2, stable.ContactFingers,
+                "the previous owner is credited from ITS OWN acquired contacts (2), not the new owner's completion set");
+        }
+
+        [Test]
+        public void R2_TerminalClearsExactObject_PastOwnerRolesDoNotSurvive()
+        {
+            var rt = new GLMH11101Runtime();
+            rt.Consume(new[] { T(GraspTransitionType.GraspAcquired, FingerContactHand.Left, 2,
+                FingerContactFinger.Thumb, FingerContactFinger.Index) }, 1.0);
+            rt.Consume(new[] { TReceiver(GraspTransitionType.HandoverPending, FingerContactHand.Left,
+                FingerContactHand.Right, 2, FingerContactFinger.Index) }, 1.5);
+            rt.Consume(new[] { TReceiver(GraspTransitionType.HandoverCompleted, FingerContactHand.Right,
+                FingerContactHand.Right, 2,
+                FingerContactFinger.Thumb, FingerContactFinger.Index) }, 2.0);
+
+            // Both hands now reference object 2 (Stable + Operating). A
+            // release transition must clear BOTH (exact object id), leaving
+            // no stale role/object behind.
+            rt.Consume(new[] { T(GraspTransitionType.GraspReleased, FingerContactHand.Right, 2,
+                FingerContactFinger.Thumb, FingerContactFinger.Index) }, 3.0);
+
+            Assert.AreEqual(HandRole.Idle, rt.RoleOf(FingerContactHand.Left),
+                "the past owner's Stable role must not survive the terminal");
+            Assert.AreEqual(HandRole.Idle, rt.RoleOf(FingerContactHand.Right));
+            Assert.AreEqual(-1, rt.ObjectOf(FingerContactHand.Left));
+            Assert.AreEqual(-1, rt.ObjectOf(FingerContactHand.Right));
+            int releaseLines = 0;
+            foreach (var l in rt.Log)
+                if (l.Reason == "released") releaseLines++;
+            Assert.AreEqual(2, releaseLines, "both hands get one exact released line");
+        }
+
+        private static HandAccountingEntry FindLog(GLMH11101Runtime rt, FingerContactHand hand, string reason)
+        {
+            foreach (var l in rt.Log)
+                if (l.Hand == hand && l.Reason == reason)
+                    return l;
+            return default;
+        }
     }
 }
