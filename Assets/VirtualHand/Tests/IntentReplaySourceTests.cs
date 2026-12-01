@@ -12,6 +12,9 @@ namespace Neuralife.VirtualHand.Tests
     /// </summary>
     public class IntentReplaySourceTests
     {
+        /// <summary>Rework r2: the class allow-list comes from INDEPENDENT scenario metadata.</summary>
+        private static readonly int[] Classes = { 0, 1 };
+
         private static IntentPacket P(int classId, float confidence, double time, string version = "v1",
             int calibration = 1, int schema = IntentPacket.SchemaVersion)
         {
@@ -32,7 +35,7 @@ namespace Neuralife.VirtualHand.Tests
         public void Replay_IsDeterministicAcrossResets()
         {
             var fixture = new[] { P(0, 0.9f, 1.0), P(1, 0.8f, 1.1), P(0, 0.7f, 1.2) };
-            var src = new IntentReplaySource(fixture, IntentModality.MI);
+            var src = new IntentReplaySource(fixture, IntentModality.MI, Classes);
 
             var firstPass = ReadAll(src);
             src.ResetSegment();
@@ -51,7 +54,7 @@ namespace Neuralife.VirtualHand.Tests
         public void NaNConfidence_IsRefusedWithType()
         {
             var fixture = new[] { P(0, float.NaN, 1.0), P(0, 0.9f, 1.1) };
-            var src = new IntentReplaySource(fixture, IntentModality.MI);
+            var src = new IntentReplaySource(fixture, IntentModality.MI, Classes);
 
             var r = src.TryRead();
             Assert.IsFalse(r.Ok);
@@ -64,7 +67,7 @@ namespace Neuralife.VirtualHand.Tests
         [Test]
         public void OutOfRangeConfidence_IsRefused()
         {
-            var src = new IntentReplaySource(new[] { P(0, 1.2f, 1.0) }, IntentModality.ME);
+            var src = new IntentReplaySource(new[] { P(0, 1.2f, 1.0) }, IntentModality.ME, Classes);
             var r = src.TryRead();
             Assert.IsFalse(r.Ok);
             Assert.AreEqual(IntentRefusalCode.BadConfidence, r.Refusal);
@@ -74,7 +77,7 @@ namespace Neuralife.VirtualHand.Tests
         public void LatePacket_NonMonotonicTime_IsRefused()
         {
             var fixture = new[] { P(0, 0.9f, 2.0), P(1, 0.8f, 1.5) }; // second is late
-            var src = new IntentReplaySource(fixture, IntentModality.MI);
+            var src = new IntentReplaySource(fixture, IntentModality.MI, Classes);
 
             Assert.IsTrue(src.TryRead().Ok);
             var r = src.TryRead();
@@ -85,22 +88,31 @@ namespace Neuralife.VirtualHand.Tests
         [Test]
         public void ClassMismatch_UnknownClassRefused_NoImplicitMapping()
         {
-            var fixture = new[] { P(0, 0.9f, 1.0), P(7, 0.9f, 1.1) }; // 7 never declared
-            var src = new IntentReplaySource(fixture, IntentModality.MI);
+            var fixture = new[] { P(0, 0.9f, 1.0), P(0, 0.9f, 1.1) };
+            var src = new IntentReplaySource(fixture, IntentModality.MI, Classes);
 
-            Assert.AreEqual(new[] { 0, 7 }, src.DeclaredClasses, "declared set comes from the fixture");
+            Assert.AreEqual(2, src.DeclaredClasses.Count, "the allow-list comes from the INDEPENDENT metadata");
+            Assert.AreEqual(0, src.DeclaredClasses[0]);
+            Assert.AreEqual(1, src.DeclaredClasses[1]);
             Assert.IsTrue(src.TryRead().Ok);
 
             var unknown = P(9, 0.9f, 1.2);
             Assert.AreEqual(IntentRefusalCode.ClassMismatch, src.Validate(unknown),
                 "unknown classes are refused, never silently mapped");
+
+            // A MISSPELLED class in the fixture itself is NOT adopted: with an
+            // allow-list of {0,1}, replaying a 7 is refused.
+            var misspelled = new IntentReplaySource(
+                new[] { P(7, 0.9f, 1.0) }, IntentModality.MI, Classes);
+            Assert.AreEqual(IntentRefusalCode.ClassMismatch, misspelled.TryRead().Refusal,
+                "a fixture class outside the metadata allow-list never becomes known");
         }
 
         [Test]
         public void CalibrationOrVersionChange_MidSegment_IsRefused()
         {
             var fixture = new[] { P(0, 0.9f, 1.0) };
-            var src = new IntentReplaySource(fixture, IntentModality.MI);
+            var src = new IntentReplaySource(fixture, IntentModality.MI, Classes);
 
             Assert.AreEqual(IntentRefusalCode.ProvenanceChanged,
                 src.Validate(P(0, 0.9f, 1.1, version: "v2")));
@@ -109,7 +121,7 @@ namespace Neuralife.VirtualHand.Tests
         [Test]
         public void SchemaMismatch_Refused()
         {
-            var src = new IntentReplaySource(new[] { P(0, 0.9f, 1.0, schema: 99) }, IntentModality.MI);
+            var src = new IntentReplaySource(new[] { P(0, 0.9f, 1.0, schema: 99) }, IntentModality.MI, Classes);
             var r = src.TryRead();
             Assert.IsFalse(r.Ok);
             Assert.AreEqual(IntentRefusalCode.SchemaMismatch, r.Refusal);
@@ -119,7 +131,7 @@ namespace Neuralife.VirtualHand.Tests
         public void SegmentProvenance_BoundAtStart()
         {
             var src = new IntentReplaySource(
-                new[] { P(0, 0.9f, 1.0, version: "dec-3.1", calibration: 4) }, IntentModality.MI);
+                new[] { P(0, 0.9f, 1.0, version: "dec-3.1", calibration: 4) }, IntentModality.MI, Classes);
             Assert.AreEqual("dec-3.1", src.DecoderVersion);
             Assert.AreEqual(4, src.CalibrationEpoch);
             Assert.AreEqual("EEG", src.ModalityLabel);

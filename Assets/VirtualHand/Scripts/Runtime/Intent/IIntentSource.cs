@@ -107,17 +107,27 @@ namespace Neuralife.VirtualHand.Intent
     /// Deterministic replay adapter over an offline fixture of intent packets.
     /// Immutable: the fixture is never modified; ResetSegment restarts the
     /// cursor. Replay is byte-for-byte deterministic across resets.
+    ///
+    /// Rework r2: the class ALLOW-LIST is frozen from independent scenario
+    /// metadata (a constructor parameter) — a misspelled/unknown class inside
+    /// the fixture can never become "known" by being replayed. The declared
+    /// view is genuinely immutable (ReadOnlyCollection over a private copy).
     /// </summary>
     public sealed class IntentReplaySource : IIntentSource
     {
         private readonly IntentPacket[] _packets;
-        private readonly List<int> _classes;
+        private readonly System.Collections.ObjectModel.ReadOnlyCollection<int> _classes;
+        private readonly HashSet<int> _classSet;
         private int _cursor;
 
-        public IntentReplaySource(IReadOnlyList<IntentPacket> fixture, IntentModality modality)
+        public IntentReplaySource(IReadOnlyList<IntentPacket> fixture, IntentModality modality,
+            IReadOnlyList<int> declaredClasses)
         {
             if (fixture == null || fixture.Count == 0)
                 throw new ArgumentException("fixture must contain at least one packet");
+            if (declaredClasses == null || declaredClasses.Count == 0)
+                throw new ArgumentException("the class allow-list must come from independent scenario metadata");
+
             _packets = new IntentPacket[fixture.Count];
             for (int i = 0; i < fixture.Count; i++)
             {
@@ -126,15 +136,16 @@ namespace Neuralife.VirtualHand.Intent
                 _packets[i] = p;
             }
 
-            // Declared classes: sorted unique class ids present in the fixture.
-            var set = new HashSet<int>();
-            foreach (var p in _packets) set.Add(p.ClassId);
-            _classes = new List<int>(set);
-            _classes.Sort();
-            _classes.AsReadOnly();
+            // Independent allow-list: private sorted copy + a true read-only view.
+            var sorted = new List<int>(declaredClasses);
+            sorted.Sort();
+            _classes = new System.Collections.ObjectModel.ReadOnlyCollection<int>(sorted);
+            _classSet = new HashSet<int>(sorted);
         }
 
         public IReadOnlyList<int> DeclaredClasses => _classes;
+        // Rework r2: _classes is a ReadOnlyCollection wrapping a private list
+        // — a cast-back to List<T> fails, the allow-list cannot be mutated.
         public string ModalityLabel => _packets[0].ModalityLabel;
         public string DecoderVersion => _packets[0].DecoderVersion;
         public int CalibrationEpoch => _packets[0].CalibrationEpoch;
@@ -172,8 +183,10 @@ namespace Neuralife.VirtualHand.Intent
                 packet.CalibrationEpoch != _packets[0].CalibrationEpoch)
                 return IntentRefusalCode.ProvenanceChanged;
 
-            // Implicit class mapping is forbidden: unknown classes are refused.
-            if (!_classes.Contains(packet.ClassId)) return IntentRefusalCode.ClassMismatch;
+            // Implicit class mapping is forbidden: classes outside the
+            // INDEPENDENT allow-list are refused (a fixture class id that is
+            // not in the metadata is simply a mismatch).
+            if (!_classSet.Contains(packet.ClassId)) return IntentRefusalCode.ClassMismatch;
 
             return IntentRefusalCode.None;
         }

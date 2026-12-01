@@ -17,9 +17,10 @@ namespace Neuralife.VirtualHand.Intent
         /// itself is copied defensively — external mutation cannot affect
         /// replay determinism.
         /// </summary>
-        public static IntentReplaySource FromFixture(IReadOnlyList<IntentPacket> fixture, IntentModality modality)
+        public static IntentReplaySource FromFixture(IReadOnlyList<IntentPacket> fixture, IntentModality modality,
+            IReadOnlyList<int> declaredClasses)
         {
-            return new IntentReplaySource(fixture, modality);
+            return new IntentReplaySource(fixture, modality, declaredClasses);
         }
     }
 }
