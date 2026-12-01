@@ -33,9 +33,10 @@ namespace Neuralife.VirtualHand.Editor
 
             GameObject left = (GameObject)PrefabUtility.InstantiatePrefab(leftPrefab, scene);
             left.name = "ElenaHand_L";
+            left.transform.SetPositionAndRotation(new Vector3(-0.25f, 0.06f, 0f), Quaternion.identity);
             GameObject right = (GameObject)PrefabUtility.InstantiatePrefab(rightPrefab, scene);
             right.name = "ElenaHand_R";
-            right.transform.SetPositionAndRotation(new Vector3(0f, 0f, -0.3f), Quaternion.identity);
+            right.transform.SetPositionAndRotation(new Vector3(0.25f, 0.06f, 0f), Quaternion.identity);
 
             lab.leftDriver = left.GetComponentInChildren<HandRigDriver>();
             lab.rightDriver = right.GetComponentInChildren<HandRigDriver>();
@@ -45,9 +46,47 @@ namespace Neuralife.VirtualHand.Editor
                 return;
             }
 
+            var focus = new GameObject("JointLabCameraFocus");
+            focus.transform.position = new Vector3(0f, 0.08f, 0f);
+
+            var cameraGo = new GameObject("Main Camera");
+            cameraGo.tag = "MainCamera";
+            var camera = cameraGo.AddComponent<Camera>();
+            camera.fieldOfView = 42f;
+            camera.nearClipPlane = 0.02f;
+            camera.farClipPlane = 20f;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0.035f, 0.045f, 0.07f, 1f);
+            var orbit = cameraGo.AddComponent<HandJointLabOrbitCamera>();
+            orbit.target = focus.transform;
+            orbit.distance = 0.75f;
+            orbit.pitch = 32f;
+
+            var keyLightGo = new GameObject("Key Light");
+            var keyLight = keyLightGo.AddComponent<Light>();
+            keyLight.type = LightType.Directional;
+            keyLight.intensity = 1.15f;
+            keyLight.color = new Color(0.92f, 0.96f, 1f);
+            keyLightGo.transform.rotation = Quaternion.Euler(48f, -32f, 0f);
+
+            var fillLightGo = new GameObject("Fill Light");
+            var fillLight = fillLightGo.AddComponent<Light>();
+            fillLight.type = LightType.Point;
+            fillLight.range = 3f;
+            fillLight.intensity = 0.65f;
+            fillLight.color = new Color(0.45f, 0.65f, 1f);
+            fillLightGo.transform.position = new Vector3(0f, 0.55f, -0.2f);
+
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.24f, 0.27f, 0.34f);
+
+            var display = labGo.AddComponent<HandJointLabDisplay>();
+            display.lab = lab;
+            display.orbitCamera = orbit;
+
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
             EditorSceneManager.SaveScene(scene, ScenePath);
-            Debug.Log($"[HandJointLabSceneBuilder] wrote {ScenePath} with both hand drivers wired.");
+            Debug.Log($"[HandJointLabSceneBuilder] wrote {ScenePath} with both hand drivers, camera, lighting and controls wired.");
         }
     }
 }

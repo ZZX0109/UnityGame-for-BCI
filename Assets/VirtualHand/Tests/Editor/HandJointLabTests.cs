@@ -19,6 +19,7 @@ namespace Neuralife.VirtualHand.Tests
         private const float MoveThresholdDeg = 2f;
         private const float OppositeHandMaxDeg = 0.5f;
         private const string LeftPrefabPath = "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab";
+        private const string RightPrefabPath = "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab";
 
         private GameObject _root;
         private HandJointLab _lab;
@@ -31,14 +32,16 @@ namespace Neuralife.VirtualHand.Tests
             // Build the real driver pair exactly as the demo scene would: two
             // prefab instances with their accepted native profiles.
             GameObject leftPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(LeftPrefabPath);
+            GameObject rightPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(RightPrefabPath);
             Assert.IsNotNull(leftPrefab, "test setup requires the Elena hand prefab to resolve");
+            Assert.IsNotNull(rightPrefab, "test setup requires the right Elena hand prefab to resolve");
 
             _root = new GameObject("HandJointLabTestRoot");
             _lab = _root.AddComponent<HandJointLab>();
 
             GameObject left = UnityEngine.Object.Instantiate(leftPrefab, _root.transform);
             left.name = "ElenaHand_L";
-            GameObject right = UnityEngine.Object.Instantiate(leftPrefab, _root.transform);
+            GameObject right = UnityEngine.Object.Instantiate(rightPrefab, _root.transform);
             right.name = "ElenaHand_R";
             _left = left.GetComponentInChildren<HandRigDriver>(true);
             _right = right.GetComponentInChildren<HandRigDriver>(true);
@@ -144,6 +147,77 @@ namespace Neuralife.VirtualHand.Tests
             Assert.Throws<ArgumentOutOfRangeException>(() =>
                 _lab.SetFlexionControl(HandSide.Left, HandJointLab.FlexionChannelCount, 0.5f));
         }
+
+        [Test]
+        public void PublicEntries_RejectInvalidHandSide()
+        {
+            var invalid = (HandSide)99;
+            Assert.Throws<ArgumentOutOfRangeException>(() => _lab.SetFlexionControl(invalid, 0, 0.5f));
+            Assert.Throws<ArgumentOutOfRangeException>(() => _lab.GetFlexionControl(invalid, 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => _lab.SetControl(invalid, 0, 0.5f));
+            Assert.Throws<ArgumentOutOfRangeException>(() => _lab.GetControl(invalid, 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => _lab.ReadDrivenJoint(invalid, 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => _lab.GetCoupledPaths(invalid, 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => _lab.ResetControls(invalid));
+            Assert.Throws<ArgumentOutOfRangeException>(() => _lab.SweepOneFinger(invalid, 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => _lab.SwapBindingsForDiagnostics(invalid, 0, 1));
+        }
+
+        [Test]
+        public void CoupledMovers_AreResolvableFullBonePaths()
+        {
+            foreach (HandSide side in new[] { HandSide.Left, HandSide.Right })
+            {
+                Transform root = side == HandSide.Left ? _left.transform : _right.transform;
+                for (int channel = 0; channel < HandJointLab.FlexionChannelCount; channel++)
+                {
+                    var paths = _lab.GetCoupledPaths(side, channel);
+                    Assert.GreaterOrEqual(paths.Count, 1, $"{side} channel {channel} must report its mover");
+                    foreach (string path in paths)
+                    {
+                        Assert.IsFalse(string.IsNullOrWhiteSpace(path));
+                        Assert.IsNotNull(root.Find(path), $"{side} channel {channel} path must resolve: {path}");
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void TwentyControlSurface_PreservesIndependentFlexionAndSpread()
+        {
+            Assert.AreEqual(HandJointLab.NeutralSpread, _lab.GetControl(HandSide.Left, 7), 1e-6f);
+            Assert.IsTrue(_lab.SetControl(HandSide.Left, 7, 0.9f));
+            Assert.IsTrue(_lab.SetControl(HandSide.Left, 4, 0.65f));
+            Assert.AreEqual(0.9f, _lab.GetControl(HandSide.Left, 7), 1e-6f,
+                "a later flexion update must not erase the spread channel");
+            Assert.AreEqual(0.65f, _lab.GetControl(HandSide.Left, 4), 1e-6f);
+            Assert.AreEqual(HandJointLab.NeutralSpread, _lab.GetControl(HandSide.Right, 7), 1e-6f,
+                "left controls must not leak to the right hand");
+            Assert.IsFalse(_lab.SetControl(HandSide.Left, 0, float.PositiveInfinity));
+            Assert.Throws<ArgumentOutOfRangeException>(() => _lab.SetControl(HandSide.Left, 20, 0.5f));
+        }
+
+        [Test]
+        public void DisplayPresets_AreBoundedAndKeyboardPoseUsesAllFingerGroups()
+        {
+            foreach (JointDemoPreset preset in Enum.GetValues(typeof(JointDemoPreset)))
+            {
+                float[] pose = JointDemoPoses.Build(preset);
+                Assert.AreEqual(HandJointLab.ControlChannelCount, pose.Length);
+                foreach (float value in pose)
+                    Assert.That(value, Is.InRange(0f, 1f), $"{preset} must remain normalized");
+            }
+
+            float[] keyboard = JointDemoPoses.Build(JointDemoPreset.Keyboard);
+            for (int finger = 0; finger < 5; finger++)
+            {
+                int offset = finger == 0 ? 0 : finger * 4;
+                Assert.Greater(keyboard[offset], 0f, $"finger group {finger} must participate");
+                Assert.Greater(keyboard[offset + 1], 0f);
+                Assert.Greater(keyboard[offset + 2], 0f);
+            }
+        }
+
 
         [Test]
         public void ValidateBindings_SwappedBinding_TripsTheCheck()

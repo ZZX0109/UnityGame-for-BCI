@@ -31,6 +31,7 @@ namespace Neuralife.VirtualHand.Diagnostics
     /// </summary>
     public class HandJointLab : MonoBehaviour
     {
+        public const int ControlChannelCount = 20;
         public const int FlexionChannelCount = 15;
         public const float NeutralSpread = 0.5f;
 
@@ -44,11 +45,20 @@ namespace Neuralife.VirtualHand.Diagnostics
         public static readonly int[] FlexionControlIndices =
             { 0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18 };
 
+        public static readonly string[] ControlLabels =
+        {
+            "Thumb MCP", "Thumb PIP", "Thumb DIP", "Thumb Opposition",
+            "Index MCP", "Index PIP", "Index DIP", "Index Spread",
+            "Middle MCP", "Middle PIP", "Middle DIP", "Middle Spread",
+            "Ring MCP", "Ring PIP", "Ring DIP", "Ring Spread",
+            "Little MCP", "Little PIP", "Little DIP", "Little Spread",
+        };
+
         public HandRigDriver leftDriver;
         public HandRigDriver rightDriver;
 
-        private readonly float[] _flexion = new float[2 * FlexionChannelCount];
-        private readonly float[] _baseline = new float[20];
+        private readonly float[] _controls = new float[2 * ControlChannelCount];
+        private readonly float[] _baseline = new float[ControlChannelCount];
 
         private readonly Dictionary<HandSide, Dictionary<int, Transform>> _boundBones =
             new Dictionary<HandSide, Dictionary<int, Transform>>();
@@ -64,17 +74,30 @@ namespace Neuralife.VirtualHand.Diagnostics
 
         private HandRigDriver Driver(HandSide side)
         {
+            ValidateSide(side);
             return side == HandSide.Left ? leftDriver : rightDriver;
         }
 
         private float Flex(HandSide side, int channel)
         {
-            return _flexion[(int)side * FlexionChannelCount + channel];
+            return Control(side, FlexionControlIndices[channel]);
         }
 
         private void SetFlex(HandSide side, int channel, float value)
         {
-            _flexion[(int)side * FlexionChannelCount + channel] = value;
+            SetStoredControl(side, FlexionControlIndices[channel], value);
+        }
+
+        private float Control(HandSide side, int controlIndex)
+        {
+            ValidateSide(side);
+            return _controls[(int)side * ControlChannelCount + controlIndex];
+        }
+
+        private void SetStoredControl(HandSide side, int controlIndex, float value)
+        {
+            ValidateSide(side);
+            _controls[(int)side * ControlChannelCount + controlIndex] = value;
         }
 
         /// <summary>
@@ -97,7 +120,7 @@ namespace Neuralife.VirtualHand.Diagnostics
                 throw new InvalidOperationException(
                     $"[HandJointLab] driver '{driver.name}' could not cache its bones; cannot bind.");
 
-            CaptureBaseline(driver);
+            CaptureBaseline(side, driver);
             var rest = new Dictionary<Transform, Quaternion>();
             foreach (Transform t in WalkBones(driver)) rest[t] = t.localRotation;
             _restRotations[side] = rest;
@@ -113,15 +136,18 @@ namespace Neuralife.VirtualHand.Diagnostics
             return driver;
         }
 
-        private void CaptureBaseline(HandRigDriver driver)
+        private void CaptureBaseline(HandSide side, HandRigDriver driver)
         {
-            for (int i = 0; i < 20; i++) _baseline[i] = 0f;
+            for (int i = 0; i < ControlChannelCount; i++) _baseline[i] = 0f;
             // Non-flexion channels sit at the neutral center for the baseline pose.
             _baseline[3] = NeutralSpread;
             _baseline[7] = NeutralSpread;
             _baseline[11] = NeutralSpread;
             _baseline[15] = NeutralSpread;
             _baseline[19] = NeutralSpread;
+
+            for (int i = 0; i < ControlChannelCount; i++)
+                SetStoredControl(side, i, _baseline[i]);
 
             driver.SetControls((float[])_baseline.Clone());
         }
@@ -155,7 +181,7 @@ namespace Neuralife.VirtualHand.Diagnostics
                     float angle = Quaternion.Angle(rest[t], t.localRotation);
                     if (angle > 2f)
                     {
-                        moved.Add(t.name);
+                        moved.Add(BonePath(driver.transform, t));
                         if (angle > bestAngle)
                         {
                             bestAngle = angle;
@@ -200,6 +226,7 @@ namespace Neuralife.VirtualHand.Diagnostics
         /// </summary>
         public bool SetFlexionControl(HandSide side, int channel, float value)
         {
+            ValidateSide(side);
             if (channel < 0 || channel >= FlexionChannelCount)
                 throw new ArgumentOutOfRangeException(nameof(channel), channel,
                     $"channel must be 0..{FlexionChannelCount - 1}");
@@ -212,9 +239,36 @@ namespace Neuralife.VirtualHand.Diagnostics
             return true;
         }
 
+        /// <summary>
+        /// Sets one of the frozen 20 per-hand controls. This is a manual
+        /// diagnostics entry point only and always routes through
+        /// <see cref="HandRigDriver.SetControls"/>. Values are finite and
+        /// clamped to the declared normalized 0..1 display range.
+        /// </summary>
+        public bool SetControl(HandSide side, int controlIndex, float value)
+        {
+            ValidateSide(side);
+            ValidateControlIndex(controlIndex);
+            if (float.IsNaN(value) || float.IsInfinity(value)) return false;
+            if (!IsBound) return false;
+
+            SetStoredControl(side, controlIndex, Mathf.Clamp01(value));
+            ApplySide(side);
+            return true;
+        }
+
+        /// <summary>Current normalized value of one frozen control channel.</summary>
+        public float GetControl(HandSide side, int controlIndex)
+        {
+            ValidateSide(side);
+            ValidateControlIndex(controlIndex);
+            return Control(side, controlIndex);
+        }
+
         /// <summary>Current manual channel value, normalized 0..1.</summary>
         public float GetFlexionControl(HandSide side, int channel)
         {
+            ValidateSide(side);
             if (channel < 0 || channel >= FlexionChannelCount)
                 throw new ArgumentOutOfRangeException(nameof(channel), channel,
                     $"channel must be 0..{FlexionChannelCount - 1}");
@@ -228,6 +282,7 @@ namespace Neuralife.VirtualHand.Diagnostics
         /// </summary>
         public DrivenJointReading ReadDrivenJoint(HandSide side, int channel)
         {
+            ValidateSide(side);
             if (channel < 0 || channel >= FlexionChannelCount)
                 throw new ArgumentOutOfRangeException(nameof(channel), channel,
                     $"channel must be 0..{FlexionChannelCount - 1}");
@@ -251,6 +306,9 @@ namespace Neuralife.VirtualHand.Diagnostics
         /// </summary>
         public IReadOnlyList<string> GetCoupledPaths(HandSide side, int channel)
         {
+            ValidateSide(side);
+            if (channel < 0 || channel >= FlexionChannelCount)
+                throw new ArgumentOutOfRangeException(nameof(channel));
             if (_coupled.TryGetValue(side, out var perChannel) &&
                 perChannel.TryGetValue(channel, out var list))
                 return list;
@@ -263,11 +321,33 @@ namespace Neuralife.VirtualHand.Diagnostics
         /// <summary>Deterministic reset of the given side(s) only; safe during a sweep.</summary>
         public void ResetControls(params HandSide[] sides)
         {
+            if (sides == null) throw new ArgumentNullException(nameof(sides));
             foreach (HandSide side in sides)
             {
-                for (int c = 0; c < FlexionChannelCount; c++) SetFlex(side, c, 0f);
+                ValidateSide(side);
+                for (int c = 0; c < ControlChannelCount; c++)
+                    SetStoredControl(side, c, _baseline[c]);
                 if (_boundBones.ContainsKey(side)) ApplySide(side);
             }
+        }
+
+        /// <summary>Applies a full manual 20-channel pose to one hand.</summary>
+        public void ApplyPose(HandSide side, IReadOnlyList<float> controls)
+        {
+            ValidateSide(side);
+            if (controls == null || controls.Count != ControlChannelCount)
+                throw new ArgumentException($"pose must contain {ControlChannelCount} controls", nameof(controls));
+            if (!IsBound)
+                throw new InvalidOperationException("HandJointLab must be bound before a pose is applied.");
+
+            for (int c = 0; c < ControlChannelCount; c++)
+            {
+                float value = controls[c];
+                if (float.IsNaN(value) || float.IsInfinity(value))
+                    throw new ArgumentException($"pose channel {c} must be finite", nameof(controls));
+                SetStoredControl(side, c, Mathf.Clamp01(value));
+            }
+            ApplySide(side);
         }
 
         /// <summary>
@@ -279,6 +359,7 @@ namespace Neuralife.VirtualHand.Diagnostics
         /// </summary>
         public float[] SweepOneFinger(HandSide side, int channel)
         {
+            ValidateSide(side);
             float[] pattern = { 0f, 0.25f, 0.5f, 0.75f, 1f, 0.75f, 0.5f, 0.25f, 0f };
             var applied = new float[pattern.Length];
             for (int i = 0; i < pattern.Length; i++)
@@ -327,6 +408,11 @@ namespace Neuralife.VirtualHand.Diagnostics
         /// </summary>
         public void SwapBindingsForDiagnostics(HandSide side, int channelA, int channelB)
         {
+            ValidateSide(side);
+            if (channelA < 0 || channelA >= FlexionChannelCount)
+                throw new ArgumentOutOfRangeException(nameof(channelA));
+            if (channelB < 0 || channelB >= FlexionChannelCount)
+                throw new ArgumentOutOfRangeException(nameof(channelB));
             var bones = _boundBones[side];
             (bones[channelA], bones[channelB]) = (bones[channelB], bones[channelA]);
             var paths = _boundPaths[side];
@@ -338,10 +424,37 @@ namespace Neuralife.VirtualHand.Diagnostics
             HandRigDriver driver = Driver(side);
             if (driver == null) return;
 
-            float[] controls = (float[])_baseline.Clone();
-            for (int c = 0; c < FlexionChannelCount; c++)
-                controls[FlexionControlIndices[c]] = Mathf.Clamp01(Flex(side, c));
+            float[] controls = new float[ControlChannelCount];
+            for (int c = 0; c < ControlChannelCount; c++)
+                controls[c] = Mathf.Clamp01(Control(side, c));
             driver.SetControls(controls);
+        }
+
+        public static bool TryGetFlexionChannel(int controlIndex, out int flexionChannel)
+        {
+            for (int i = 0; i < FlexionControlIndices.Length; i++)
+            {
+                if (FlexionControlIndices[i] == controlIndex)
+                {
+                    flexionChannel = i;
+                    return true;
+                }
+            }
+            flexionChannel = -1;
+            return false;
+        }
+
+        private static void ValidateSide(HandSide side)
+        {
+            if (side != HandSide.Left && side != HandSide.Right)
+                throw new ArgumentOutOfRangeException(nameof(side), side, "side must be Left or Right");
+        }
+
+        private static void ValidateControlIndex(int controlIndex)
+        {
+            if (controlIndex < 0 || controlIndex >= ControlChannelCount)
+                throw new ArgumentOutOfRangeException(nameof(controlIndex), controlIndex,
+                    $"control index must be 0..{ControlChannelCount - 1}");
         }
     }
 }
