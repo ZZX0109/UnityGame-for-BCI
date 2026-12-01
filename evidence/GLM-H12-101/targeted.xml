@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="10" result="Passed" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-01 09:53:52Z" end-time="2026-12-01 09:53:52Z" duration="0.0480198">
+  <test-suite type="TestSuite" id="1252" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="208" result="Passed" start-time="2026-12-01 09:53:52Z" end-time="2026-12-01 09:53:52Z" duration="0.048020" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1491" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h12-101/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="183" result="Passed" start-time="2026-12-01 09:53:52Z" end-time="2026-12-01 09:53:52Z" duration="0.040352" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="43308" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1492" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="181" result="Passed" start-time="2026-12-01 09:53:52Z" end-time="2026-12-01 09:53:52Z" duration="0.035784" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1493" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="181" result="Passed" start-time="2026-12-01 09:53:52Z" end-time="2026-12-01 09:53:52Z" duration="0.031365" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1495" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="156" result="Passed" start-time="2026-12-01 09:53:52Z" end-time="2026-12-01 09:53:52Z" duration="0.027744" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1340" name="KeyboardLabTests" fullname="Neuralife.VirtualHand.Tests.KeyboardLabTests" classname="Neuralife.VirtualHand.Tests.KeyboardLabTests" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-12-01 09:53:52Z" end-time="2026-12-01 09:53:52Z" duration="0.023635" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1347" name="AimThenConfirmAppendsLetter" fullname="Neuralife.VirtualHand.Tests.KeyboardLabTests.AimThenConfirmAppendsLetter" methodname="AimThenConfirmAppendsLetter" classname="Neuralife.VirtualHand.Tests.KeyboardLabTests" runstate="Runnable" seed="1236628193" result="Passed" start-time="2026-12-01 09:53:52Z" end-time="2026-12-01 09:53:52Z" duration="0.008459" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1349" name="BackspaceAndResetBehaveDeterministically" fullname="Neuralife.VirtualHand.Tests.KeyboardLabTests.BackspaceAndResetBehaveDeterministically" methodname="BackspaceAndResetBehaveDeterministically" classname="Neuralife.VirtualHand.Tests.KeyboardLabTests" runstate="Runnable" seed="2121153775" result="Passed" start-time="2026-12-01 09:53:52Z" end-time="2026-12-01 09:53:52Z" duration="0.000299" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1345" name="EveryLetterHasAFingerAndFingersHaveKeys" fullname="Neuralife.VirtualHand.Tests.KeyboardLabTests.EveryLetterHasAFingerAndFingersHaveKeys" methodname="EveryLetterHasAFingerAndFingersHaveKeys" classname="Neuralife.VirtualHand.Tests.KeyboardLabTests" runstate="Runnable" seed="1628107476" result="Passed" start-time="2026-12-01 09:53:52Z" end-time="2026-12-01 09:53:52Z" duration="0.002764" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1344" name="HomeRowMapsToStandardTouchTypingFingers" fullname="Neuralife.VirtualHand.Tests.KeyboardLabTests.HomeRowMapsToStandardTouchTypingFingers" methodname="HomeRowMapsToStandardTouchTypingFingers" classname="Neuralife.VirtualHand.Tests.KeyboardLabTests" runstate="Runnable" seed="1170723410" result="Passed" start-time="2026-12-01 09:53:52Z" end-time="2026-12-01 09:53:52Z" duration="0.000599" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1348" name="InvalidLetterAndConfirmWithoutAimAreCountedRejections" fullname="Neuralife.VirtualHand.Tests.KeyboardLabTests.InvalidLetterAndConfirmWithoutAimAreCountedRejections" methodname="InvalidLetterAndConfirmWithoutAimAreCountedRejections" classname="Neuralife.VirtualHand.Tests.KeyboardLabTests" runstate="Runnable" seed="1454314030" result="Passed" start-time="2026-12-01 09:53:52Z" end-time="2026-12-01 09:53:52Z" duration="0.000120" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1342" name="KeyCentersAreDistinctAndOnPitchGrid" fullname="Neuralife.VirtualHand.Tests.KeyboardLabTests.KeyCentersAreDistinctAndOnPitchGrid" methodname="KeyCentersAreDistinctAndOnPitchGrid" classname="Neuralife.VirtualHand.Tests.KeyboardLabTests" runstate="Runnable" seed="595303694" result="Passed" start-time="2026-12-01 09:53:52Z" end-time="2026-12-01 09:53:52Z" duration="0.000973" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1341" name="LayoutContainsExactlyTwentySixLetters" fullname="Neuralife.VirtualHand.Tests.KeyboardLabTests.LayoutContainsExactlyTwentySixLetters" methodname="LayoutContainsExactlyTwentySixLetters" classname="Neuralife.VirtualHand.Tests.KeyboardLabTests" runstate="Runnable" seed="353364071" result="Passed" start-time="2026-12-01 09:53:52Z" end-time="2026-12-01 09:53:52Z" duration="0.000189" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1350" name="LowercaseAimIsNormalizedToUpper" fullname="Neuralife.VirtualHand.Tests.KeyboardLabTests.LowercaseAimIsNormalizedToUpper" methodname="LowercaseAimIsNormalizedToUpper" classname="Neuralife.VirtualHand.Tests.KeyboardLabTests" runstate="Runnable" seed="1919437548" result="Passed" start-time="2026-12-01 09:53:52Z" end-time="2026-12-01 09:53:52Z" duration="0.000083" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1346" name="PressTargetUsesKeyCenterAtHoverHeight" fullname="Neuralife.VirtualHand.Tests.KeyboardLabTests.PressTargetUsesKeyCenterAtHoverHeight" methodname="PressTargetUsesKeyCenterAtHoverHeight" classname="Neuralife.VirtualHand.Tests.KeyboardLabTests" runstate="Runnable" seed="181738492" result="Passed" start-time="2026-12-01 09:53:52Z" end-time="2026-12-01 09:53:52Z" duration="0.001095" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1343" name="RowsAreStaggeredAndOrderedTopToBottom" fullname="Neuralife.VirtualHand.Tests.KeyboardLabTests.RowsAreStaggeredAndOrderedTopToBottom" methodname="RowsAreStaggeredAndOrderedTopToBottom" classname="Neuralife.VirtualHand.Tests.KeyboardLabTests" runstate="Runnable" seed="1841336471" result="Passed" start-time="2026-12-01 09:53:52Z" end-time="2026-12-01 09:53:52Z" duration="0.001297" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
