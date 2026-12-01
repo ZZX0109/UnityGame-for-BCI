@@ -1,0 +1,35 @@
+{
+  "task": "GLM-H07-101",
+  "title": "Unity实时One Euro/Kalman候选滤波及参数调试",
+  "generatedAt": "2026-12-01T13:48:00+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.GLMH07101Tests",
+    "resultsXml": "Logs/glm-h07-101-editmode-results.xml",
+    "resultsXmlSha256": "fd965916d3bb26a3ea920574716bf69717e156c0699e2f9dcd7a44c6afa18e87",
+    "total": 8,
+    "passed": 8,
+    "failed": 0,
+    "skipped": 0,
+    "durationSeconds": 0.042,
+    "exitCode": 0
+  },
+  "cases": [
+    { "name": "Candidates_Differ_OnTheSameMovingStream", "result": "Passed" },
+    { "name": "Jitter_And_Lag_AreReportedForBothCandidates", "result": "Passed" },
+    { "name": "Tuning_HigherBeta_ReducesLagOnFastMotion", "result": "Passed" },
+    { "name": "Kalman_Tuning_ChangesTheOutput", "result": "Passed" },
+    { "name": "Tuning_RejectsNonFiniteAndNonPositive", "result": "Passed" },
+    { "name": "NonFiniteSample_IsTypedRefused", "result": "Passed" },
+    { "name": "ContractBounds_OutputsStayInsideDeclared01", "result": "Passed" },
+    { "name": "Reset_AllowsASeamRestart", "result": "Passed" }
+  ],
+  "deliverables": [
+    "Assets/VirtualHand/Scripts/H07/glm-h07-101.cs",
+    "Assets/VirtualHand/Tests/GLMH07101Tests.cs",
+    "Assets/VirtualHand/Tests/GLMH07101Tests.cs.meta",
+    "Assets/VirtualHand/Scripts/H07/glm-h07-101.cs.meta"
+  ],
+  "notes": "Both candidates run side-by-side over the same sample stream; jitter and lag are reported simultaneously for both; live tuning is observable and refuses non-finite/non-positive values while preserving prior config; outputs are clamped to the declared 0..1 control contract; Reset() allows a seam restart."
+}
