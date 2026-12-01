@@ -1,0 +1,14 @@
+{
+  "task": "GLM-H02-022",
+  "base_commit": "31d8770",
+  "test_platform": "EditMode",
+  "filter": "Neuralife.VirtualHand.Tests.GLMH02022Tests",
+  "unity": "2022.3.62f3c1",
+  "result": "Passed",
+  "total": 23,
+  "passed": 23,
+  "failed": 0,
+  "duration_seconds": 0.047055,
+  "results_xml_sha256": "84b37242ac0741a17ce0fca1259cc60e2c83b729e2deb6d928420e6e1f8169ec",
+  "provenance": "synthetic_software_only"
+}

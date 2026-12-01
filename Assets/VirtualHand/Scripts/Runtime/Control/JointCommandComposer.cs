@@ -48,7 +48,7 @@ namespace Neuralife.VirtualHand.Control
 
         public string Name { get; }
         public string Provenance { get; }
-        /// <summary>Higher authority wins a contested channel; ties break by name then list order.</summary>
+        /// <summary>Higher authority wins a contested channel; ties break by stable ordinal name.</summary>
         public int Authority { get; }
         /// <summary>True for every channel this layer drives.</summary>
         public bool[] Mask { get; }
@@ -253,8 +253,7 @@ namespace Neuralife.VirtualHand.Control
         public JointCommandComposition Compose(IReadOnlyList<JointCommandLayer> layers, float dt)
         {
             if (layers == null) throw new ArgumentNullException(nameof(layers));
-            if (dt <= 0f || float.IsNaN(dt) || float.IsInfinity(dt))
-                throw new ArgumentOutOfRangeException(nameof(dt), "dt must be a positive finite time in seconds");
+            ValidateDeltaTime(dt);
 
             var refusals = new List<JointCommandRefusal>();
             var ordered = OrderDeterministically(layers, refusals);
@@ -347,6 +346,19 @@ namespace Neuralife.VirtualHand.Control
         {
             if (target == null || target.Length != ChannelCount)
                 throw new ArgumentException($"target must hold {ChannelCount} channels", nameof(target));
+            ValidateDeltaTime(dt);
+
+            // Validate the complete frame before mutating any channel state.
+            // ProjectLimits is public, so callers are not required to pass
+            // through Compose's layer validation first. A late NaN must not
+            // partially advance earlier channels and poison deterministic
+            // replay.
+            for (int c = 0; c < ChannelCount; c++)
+            {
+                if (float.IsNaN(target[c]) || float.IsInfinity(target[c]))
+                    throw new ArgumentException(
+                        $"target at channel {c} must be finite", nameof(target));
+            }
 
             float[] result = new float[ChannelCount];
             for (int c = 0; c < ChannelCount; c++)
@@ -444,12 +456,12 @@ namespace Neuralife.VirtualHand.Control
             // Ambiguous duplicate source identities: same authority + name.
             // Rejecting them keeps the composition order-independent, because
             // caller list index is no longer consulted anywhere.
-            var seen = new HashSet<(int, string)>();
-            var ambiguous = new HashSet<string>();
+            var seen = new HashSet<(int authority, string name)>();
+            var ambiguous = new HashSet<(int authority, string name)>();
             foreach (var (layer, _) in indexed)
             {
                 var key = (layer.Authority, layer.Name);
-                if (!seen.Add(key)) ambiguous.Add(layer.Name);
+                if (!seen.Add(key)) ambiguous.Add(key);
             }
             if (ambiguous.Count > 0)
             {
@@ -457,7 +469,8 @@ namespace Neuralife.VirtualHand.Control
                 // source identity is individually accounted for.
                 for (int i = indexed.Count - 1; i >= 0; i--)
                 {
-                    if (!ambiguous.Contains(indexed[i].layer.Name)) continue;
+                    var key = (indexed[i].layer.Authority, indexed[i].layer.Name);
+                    if (!ambiguous.Contains(key)) continue;
                     refusals.Add(new JointCommandRefusal(
                         JointCommandRefusal.Codes.DuplicateSourceKey, indexed[i].layer.Name, -1,
                         "two or more layers share authority and name; " +
@@ -492,6 +505,13 @@ namespace Neuralife.VirtualHand.Control
             if (delta > maxDelta) return current + maxDelta;
             if (delta < -maxDelta) return current - maxDelta;
             return target;
+        }
+
+        private static void ValidateDeltaTime(float dt)
+        {
+            if (dt <= 0f || float.IsNaN(dt) || float.IsInfinity(dt))
+                throw new ArgumentOutOfRangeException(nameof(dt),
+                    "dt must be a positive finite time in seconds");
         }
 
         /// <summary>Diagnostic dump used by evidence fixtures; stable and unit-labeled.</summary>

@@ -316,6 +316,26 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual("alpha", ok.Winner[0], "equal authority still tie-breaks by name ordinal");
         }
 
+        [Test]
+        public void Compose_DuplicateIdentity_IsScopedByAuthorityAndNameTogether()
+        {
+            var duplicateA = Layer("shared-name", 5, Mask(0), 0.1f);
+            var duplicateB = Layer("shared-name", 5, Mask(0), 0.2f);
+            var legalSameName = Layer("shared-name", 10, Mask(0), 0.8f);
+
+            JointCommandComposition result = ComposeSettled(
+                new JointCommandComposer(DefaultLimits()),
+                new[] { duplicateA, legalSameName, duplicateB });
+
+            Assert.AreEqual(2, result.Refusals.Count,
+                "only the two layers sharing the complete source key are ambiguous");
+            Assert.IsTrue(result.Refusals.All(r =>
+                r.Code == JointCommandRefusal.Codes.DuplicateSourceKey));
+            Assert.AreEqual("shared-name", result.Winner[0]);
+            Assert.AreEqual(0.8f, result.Controls[0], Eps,
+                "same name at a distinct authority remains a legal deterministic source");
+        }
+
         // ------------------------------------------------------------------
         // Temporal bounds: velocity and acceleration projection
         // ------------------------------------------------------------------
@@ -339,6 +359,30 @@ namespace Neuralife.VirtualHand.Tests
             }
             float[] final = composer.Compose(new[] { layer }, step).Controls;
             Assert.AreEqual(1f, final[0], 1e-3f, "velocity-limited drive must still converge to the target");
+        }
+
+        [Test]
+        public void ProjectLimits_InvalidPublicInput_IsRejectedBeforeStateMutation()
+        {
+            var subject = new JointCommandComposer(DefaultLimits(velocity: 0.5f, acceleration: 20f));
+            var target = Filled(0.5f);
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => subject.ProjectLimits(target, 0f));
+            Assert.Throws<ArgumentOutOfRangeException>(() => subject.ProjectLimits(target, -Dt));
+            Assert.Throws<ArgumentOutOfRangeException>(() => subject.ProjectLimits(target, float.NaN));
+            Assert.Throws<ArgumentOutOfRangeException>(() => subject.ProjectLimits(target, float.PositiveInfinity));
+
+            float[] nonFinite = Filled(0.5f);
+            nonFinite[19] = float.NaN; // late channel catches partial-update implementations
+            Assert.Throws<ArgumentException>(() => subject.ProjectLimits(nonFinite, Dt));
+            nonFinite[19] = float.NegativeInfinity;
+            Assert.Throws<ArgumentException>(() => subject.ProjectLimits(nonFinite, Dt));
+
+            var fresh = new JointCommandComposer(DefaultLimits(velocity: 0.5f, acceleration: 20f));
+            float[] actual = subject.ProjectLimits(target, Dt);
+            float[] expected = fresh.ProjectLimits(target, Dt);
+            CollectionAssert.AreEqual(expected, actual,
+                "rejected public calls must leave every temporal channel bit-identical to fresh state");
         }
 
         [Test]
