@@ -1,0 +1,69 @@
+{
+  "task_id": "GLM-H15-020",
+  "state_at_dispatch": "READY",
+  "authorized_role": "glm",
+  "route": "new-provider/glm-5.3-flash max",
+  "spec_sha256": "eaa1c319d9d0434df340ed8c54f61a89ee62642c8f251c522ad9d8d4e3fe45b9",
+  "board_operation": "hb0307-ready-glm-h15-020",
+  "board_version_at_dispatch": 1036,
+  "baseline": "0c08e82483e4bcb3275bf373b15536161467571f",
+  "task_branch": "agent/glm-h15-020",
+  "dependency_proofs": {
+    "GLM-H02-022": {
+      "state": "ACCEPTED",
+      "unity": "7bbbdce153270ed9e25899a9add3e6c1632e3e55"
+    },
+    "GLM-H14-021": {
+      "state": "ACCEPTED",
+      "source": "40546ec6879f3eab9da8ea8e97a6d9cb296bc0c4",
+      "tests": "17/17"
+    },
+    "DS-H15-022": {
+      "state": "ACCEPTED",
+      "source": "80bce34e247a04c15be32b4a01e955707b7ae44f",
+      "bci_game_research": "74233407632e603e2b43624ef4c59151e2b1ebbb",
+      "tests": "164/164"
+    }
+  },
+  "frozen_scope": {
+    "targets": {
+      "files": [
+        "PLANNED:Assets/VirtualHand/Scripts/Runtime/Control/SharedControlArbiter.cs",
+        "PLANNED:Assets/VirtualHand/Tests/GLM-H15-020Tests.cs",
+        "PLANNED:evidence/GLM-H15-020.md",
+        "PLANNED:evidence/GLM-H15-020-results.json"
+      ],
+      "classes": [
+        "SharedControlArbiter",
+        "AuthorityLedger"
+      ],
+      "functions": [
+        "Arbitrate",
+        "ProjectSafety",
+        "RecordCounterfactual"
+      ]
+    },
+    "steps": [
+      "verify every dependency and establish an isolated clean baseline",
+      "implement the scoped production or validation code",
+      "build a scenario matrix with at least two meaningful comparators and three fault or mutation families",
+      "run targeted tests and necessary local integration tests; defer broad regression to a 3-to-5-task integration checkpoint unless a frozen contract changes",
+      "write machine-readable results and an honest method/limitations report",
+      "create one reviewable local commit and submit exact evidence to Blackboard"
+    ],
+    "acceptance": [
+      "actual new-provider/glm-5.3-flash route and effort evidence recorded",
+      "existing or new session is allowed and session age is not an acceptance gate",
+      "implementation, scenario matrix, comparators and fault tests are present; grouped regression receipt is required only at the configured checkpoint",
+      "no simulated result presented as device, patient or clinical performance"
+    ],
+    "forbidden_scope": [
+      "no push or merge",
+      "no dependency install or Unity upgrade",
+      "no dirty main-worktree edit",
+      "no real-device, human or clinical claim",
+      "no task-specific animation or scripted success"
+    ]
+  },
+  "integration_boundary": "Reuse accepted JointCommandComposer projection and Synergy contract; existing HandInputRouter retains the sole production writer. Synthetic and offline only."
+}
