@@ -150,6 +150,25 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void MalformedMaskIsTypedRefusal()
+        {
+            // Codex r3: a short validity mask with a complete pose array must
+            // be a TYPED refusal, never an IndexOutOfRangeException.
+            var frame = FrameWith(Wrist, Wrist + IndexMc, Wrist + LittleMc);
+            frame.jointValidity = new bool[] { true, true, true, true, true, true };
+            Assert.IsFalse(PalmCalibrationProfile.TryEstimate(
+                frame, SeatedHandSide.Left, out _, out var refusal));
+            Assert.AreEqual(PalmCalibrationProfile.RefusalReason.MalformedFrame, refusal);
+
+            // Empty mask: same typed path.
+            var empty = FrameWith(Wrist, Wrist + IndexMc, Wrist + LittleMc);
+            empty.jointValidity = new bool[] { };
+            Assert.IsFalse(PalmCalibrationProfile.TryEstimate(
+                empty, SeatedHandSide.Left, out _, out var refusalEmpty));
+            Assert.AreEqual(PalmCalibrationProfile.RefusalReason.MalformedFrame, refusalEmpty);
+        }
+
+        [Test]
         public void NonFiniteJointsAreRefused()
         {
             var frame = FrameWith(new Vector3(float.NaN, 0f, 0f), Wrist + IndexMc, Wrist + LittleMc);

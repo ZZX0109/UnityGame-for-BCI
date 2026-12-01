@@ -32,6 +32,7 @@ namespace Neuralife.VirtualHand.Tracking
             MissingLittleMetacarpal = 3,
             DegeneratePalmSpan = 4,
             NonFiniteJoint = 5,
+            MalformedFrame = 6,
         }
 
         /// <summary>Estimated palm-local calibration for one hand.</summary>
@@ -66,6 +67,14 @@ namespace Neuralife.VirtualHand.Tracking
             if (frame.jointPoses.Length < (int)TrackedJoint.LittleTip + 1)
             {
                 refusal = RefusalReason.MissingWrist;
+                return false;
+            }
+            // Malformed mask/frame (r3 review): a short or empty validity mask
+            // with a complete pose array must be a TYPED refusal, never an
+            // IndexOutOfRangeException from direct indexing.
+            if (frame.jointValidity.Length < (int)TrackedJoint.LittleTip + 1)
+            {
+                refusal = RefusalReason.MalformedFrame;
                 return false;
             }
 
