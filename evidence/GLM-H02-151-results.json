@@ -1,0 +1,53 @@
+{
+  "task": "GLM-H02-151",
+  "test_platform": "EditMode",
+  "filter": "Neuralife.VirtualHand.Tests.HandJointLabTests",
+  "unity": "2022.3.62f3c1",
+  "unity_exit_code": 0,
+  "total": 7,
+  "passed": 7,
+  "failed": 0,
+  "metrics": {
+    "flexion_targets_moved_over_2deg": "30/30 asserted by Sweep_EveryChannelOnEveryHand_MovesBoneByMoreThanTwoDegrees",
+    "opposite_hand_max_change_deg": 0.5
+  },
+  "cases": [
+    {
+      "name": "Bind_AllFifteenFlexionChannelsResolveOnBothHands",
+      "result": "Passed",
+      "duration_ms": "0.029872"
+    },
+    {
+      "name": "ResetControls_ReturnsDrivenBoneToBaseline",
+      "result": "Passed",
+      "duration_ms": "0.009656"
+    },
+    {
+      "name": "SetFlexionControl_NaNAndInvalidChannels_AreRejectedWithoutThrowing",
+      "result": "Passed",
+      "duration_ms": "0.006059"
+    },
+    {
+      "name": "Sweep_EveryChannelOnEveryHand_MovesBoneByMoreThanTwoDegrees",
+      "result": "Passed",
+      "duration_ms": "0.008690"
+    },
+    {
+      "name": "Sweep_OneHand_KeepsOppositeHandStationary",
+      "result": "Passed",
+      "duration_ms": "0.005103"
+    },
+    {
+      "name": "UnboundLab_SideWithoutDriver_FailsWithTypedError",
+      "result": "Passed",
+      "duration_ms": "0.005247"
+    },
+    {
+      "name": "ValidateBindings_SwappedBinding_TripsTheCheck",
+      "result": "Passed",
+      "duration_ms": "0.006585"
+    }
+  ],
+  "results_xml_sha256": "404cda366f817771b4a12b4a912d6feeb4c550fb5f80c92b7ed373876c251fee",
+  "generated_at": "2026-12-01T15:35:00+08:00"
+}
