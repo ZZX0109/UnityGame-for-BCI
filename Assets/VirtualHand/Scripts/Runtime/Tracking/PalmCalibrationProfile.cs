@@ -69,21 +69,27 @@ namespace Neuralife.VirtualHand.Tracking
                 return false;
             }
 
+            // The validity mask is authoritative: a finite position at an
+            // INVALID slot is still an untrusted landmark (r1 review).
+            bool wristValid = frame.jointValidity[(int)TrackedJoint.Wrist];
+            bool indexValid = frame.jointValidity[(int)TrackedJoint.IndexMetacarpal];
+            bool littleValid = frame.jointValidity[(int)TrackedJoint.LittleMetacarpal];
+
             Vector3 wrist = frame.jointPoses[(int)TrackedJoint.Wrist].position;
             Vector3 indexMc = frame.jointPoses[(int)TrackedJoint.IndexMetacarpal].position;
             Vector3 littleMc = frame.jointPoses[(int)TrackedJoint.LittleMetacarpal].position;
 
-            if (!IsFinite(wrist))
+            if (!wristValid || !IsFinite(wrist))
             {
                 refusal = RefusalReason.MissingWrist;
                 return false;
             }
-            if (!IsFinite(indexMc))
+            if (!indexValid || !IsFinite(indexMc))
             {
                 refusal = RefusalReason.MissingIndexMetacarpal;
                 return false;
             }
-            if (!IsFinite(littleMc))
+            if (!littleValid || !IsFinite(littleMc))
             {
                 refusal = RefusalReason.MissingLittleMetacarpal;
                 return false;
@@ -98,18 +104,17 @@ namespace Neuralife.VirtualHand.Tracking
                 return false;
             }
 
-            // Orthonormal palm frame: X across the palm, Z out of the back of
-            // the hand (sign fixed by handedness), Y completes right-handed.
+            // Orthonormal palm frame from ALL THREE trusted landmarks: the
+            // plane is spanned by the knuckle span (index→little) AND the
+            // wrist offset — rotation of the whole hand about the span axis
+            // now changes the calibration (r1 review blind spot removed).
             Vector3 xAxis = span / palmSpan;
-            Vector3 seedZ = Vector3.up;
-            Vector3 zAxis = Vector3.Cross(xAxis, seedZ);
+            Vector3 wristOffset = wrist - indexMc;      // third landmark vector
+            Vector3 zAxis = Vector3.Cross(wristOffset, xAxis);
             if (zAxis.sqrMagnitude < 1e-10f)
             {
-                // span ∥ up: use a different seed for the plane normal
-                zAxis = Vector3.Cross(xAxis, Vector3.right);
-            }
-            if (zAxis.sqrMagnitude < 1e-10f)
-            {
+                // Wrist collinear with the knuckle span: the palm plane (and
+                // therefore rotation about the span axis) is underdetermined.
                 refusal = RefusalReason.DegeneratePalmSpan;
                 return false;
             }

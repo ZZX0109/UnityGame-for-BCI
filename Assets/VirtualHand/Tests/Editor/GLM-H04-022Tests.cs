@@ -68,6 +68,52 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void InvalidMaskedLandmarksAreRefusedEvenWhenFinite()
+        {
+            // Three FINITE landmarks, but the validity mask marks them
+            // untrusted: estimation must refuse (r1 review: mask ignored).
+            var frame = FrameWith(Wrist, Wrist + IndexMc, Wrist + LittleMc);
+            frame.jointValidity[(int)TrackedJoint.Wrist] = false;
+            Assert.IsFalse(PalmCalibrationProfile.TryEstimate(
+                frame, SeatedHandSide.Left, out _, out var refusalWrist));
+            Assert.AreEqual(PalmCalibrationProfile.RefusalReason.MissingWrist, refusalWrist);
+
+            var frame2 = FrameWith(Wrist, Wrist + IndexMc, Wrist + LittleMc);
+            frame2.jointValidity[(int)TrackedJoint.LittleMetacarpal] = false;
+            Assert.IsFalse(PalmCalibrationProfile.TryEstimate(
+                frame2, SeatedHandSide.Left, out _, out var refusalLittle));
+            Assert.AreEqual(PalmCalibrationProfile.RefusalReason.MissingLittleMetacarpal, refusalLittle);
+        }
+
+        [Test]
+        public void RotationAboutKnuckleSpanChangesCalibration()
+        {
+            // Rigid rotation of the whole hand about the knuckle-span axis:
+            // the span direction is unchanged, so only the third landmark
+            // (wrist) pins the rotation — the calibration MUST differ.
+            var frameA = FrameWith(Wrist, Wrist + IndexMc, Wrist + LittleMc);
+
+            var rotated = Quaternion.AngleAxis(45f, (LittleMc - IndexMc).normalized)
+                * (Wrist - IndexMc);
+            // frameB: index/little landmarks unchanged (same span), wrist
+            // rotated 45° about the span axis — only the third landmark pins
+            // the new rotation.
+            var frameB = FrameWith(
+                IndexMc + rotated,
+                IndexMc,
+                IndexMc + (LittleMc - IndexMc));
+
+            Assert.IsTrue(PalmCalibrationProfile.TryEstimate(
+                frameA, SeatedHandSide.Left, out var calA, out _));
+            Assert.IsTrue(PalmCalibrationProfile.TryEstimate(
+                frameB, SeatedHandSide.Left, out var calB, out _));
+
+            Assert.That(Quaternion.Angle(calA.RotationWorldToPalm, calB.RotationWorldToPalm),
+                Is.GreaterThanOrEqualTo(30f),
+                "rotation about the knuckle span must change the calibration");
+        }
+
+        [Test]
         public void NonFiniteJointsAreRefused()
         {
             var frame = FrameWith(new Vector3(float.NaN, 0f, 0f), Wrist + IndexMc, Wrist + LittleMc);
