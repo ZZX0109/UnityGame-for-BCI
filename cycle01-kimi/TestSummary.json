@@ -1,0 +1,144 @@
+{
+  "baseline_commit": "34457cc26c26af2785824053ca2e6cb9390220d4",
+  "scope": "K12 20-channel real-Elena independence audit",
+  "production_files_modified": false,
+  "unity_version": "2022.3.62f3c1",
+  "real_assets": [
+    "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab",
+    "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab"
+  ],
+  "bones_per_hand": 69,
+  "channels_per_hand": 20,
+  "levels_per_channel": [
+    "Neutral",
+    "Low=0",
+    "Mid=0.5",
+    "High=1"
+  ],
+  "channel_runs_including_neutral": 160,
+  "active_channels": {
+    "left": 20,
+    "right": 20
+  },
+  "direct_binding_readback_complete": true,
+  "unlisted_crosstalk": [
+    {
+      "side": "left",
+      "control": 2,
+      "semantic": "Thumb.IP.flexion",
+      "bones": [
+        "thumb_Ctrl_03.R_07",
+        "thumb_tip.R_048"
+      ]
+    },
+    {
+      "side": "left",
+      "control": 6,
+      "semantic": "Index.DIP.flexion",
+      "bones": [
+        "index_tip.R_044"
+      ]
+    },
+    {
+      "side": "left",
+      "control": 10,
+      "semantic": "Middle.DIP.flexion",
+      "bones": [
+        "middle_tip.R_045"
+      ]
+    },
+    {
+      "side": "left",
+      "control": 14,
+      "semantic": "Ring.DIP.flexion",
+      "bones": [
+        "ring_tip.R_046"
+      ]
+    },
+    {
+      "side": "left",
+      "control": 18,
+      "semantic": "Little.DIP.flexion",
+      "bones": [
+        "pinky_tip.R_047"
+      ]
+    },
+    {
+      "side": "right",
+      "control": 2,
+      "semantic": "Thumb.IP.flexion",
+      "bones": [
+        "thumb_Ctrl_03.R_07",
+        "thumb_tip.R_048"
+      ]
+    },
+    {
+      "side": "right",
+      "control": 6,
+      "semantic": "Index.DIP.flexion",
+      "bones": [
+        "index_tip.R_044"
+      ]
+    },
+    {
+      "side": "right",
+      "control": 10,
+      "semantic": "Middle.DIP.flexion",
+      "bones": [
+        "middle_tip.R_045"
+      ]
+    },
+    {
+      "side": "right",
+      "control": 14,
+      "semantic": "Ring.DIP.flexion",
+      "bones": [
+        "ring_tip.R_046"
+      ]
+    },
+    {
+      "side": "right",
+      "control": 18,
+      "semantic": "Little.DIP.flexion",
+      "bones": [
+        "pinky_tip.R_047"
+      ]
+    }
+  ],
+  "negative_controls": {
+    "total": 8,
+    "passed": 8,
+    "failed": []
+  },
+  "determinism": {
+    "max_local_difference_deg": 0.0,
+    "max_world_difference_deg": 0.0,
+    "max_world_position_difference_m": 0.0
+  },
+  "control_audit_test_run": {
+    "status": "passed",
+    "xml": "TestResults\\ControlAudit-mirrorfix.xml",
+    "total": 6,
+    "passed": 6,
+    "failed": 0,
+    "skipped": 0,
+    "duration_seconds": 0.3368904,
+    "failed_tests": []
+  },
+  "r11_regression_test_run": {
+    "status": "passed",
+    "xml": "TestResults\\ControlAudit-r11-full.xml",
+    "total": 352,
+    "passed": 352,
+    "failed": 0,
+    "skipped": 0,
+    "duration_seconds": 1.5344738,
+    "failed_tests": []
+  },
+  "claims_excluded": [
+    "optical tracking",
+    "physical-device recognition",
+    "clinical validation"
+  ],
+  "formal_acceptance_note": "Only actual Transform measurements and executed Unity tests are eligible. Reports do not convert pre-existing production defects into passes."
+}

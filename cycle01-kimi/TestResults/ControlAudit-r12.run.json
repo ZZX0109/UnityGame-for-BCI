@@ -1,0 +1,10 @@
+﻿{
+    "audit":  "R12-KIMI-ELENA-AUDIT",
+    "unity":  "D:\\SoftwareManagement\\Unity\\2022.3.62f3c1\\Editor\\Unity.exe",
+    "projectPath":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\kimi-k3-control-audit",
+    "xml":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\kimi-k3-control-audit\\cycle01-kimi\\TestResults\\ControlAudit-r12.xml",
+    "log":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\kimi-k3-control-audit\\cycle01-kimi\\TestResults\\ControlAudit-r12.log",
+    "exitCode":  140063,
+    "startedLocal":  "2026-12-01T12:29:12+08:00",
+    "finishedLocal":  "2026-12-01T12:29:42+08:00"
+}

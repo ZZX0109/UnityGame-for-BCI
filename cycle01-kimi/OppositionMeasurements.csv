@@ -1,0 +1,3 @@
+side,control_id,neutral_tip_distance_m,low_tip_distance_m,high_tip_distance_m,neutral_tip_separation_deg,low_tip_separation_deg,high_tip_separation_deg,low_thumb_base_local_delta_deg,high_thumb_base_local_delta_deg
+left,3,0.1061597,0.1813383,0.05494536,35.92556,71.85111,0,35.92554,35.92554
+right,3,0.1061597,0.1813383,0.05494536,35.92556,71.85111,0,35.92554,35.92554

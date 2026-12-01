@@ -1,0 +1,27 @@
+﻿{
+    "audit":  "R12-KIMI-ELENA-AUDIT",
+    "unity":  "D:\\SoftwareManagement\\Unity\\2022.3.62f3c1\\Editor\\Unity.exe",
+    "projectPath":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\kimi-k3-control-audit",
+    "arguments":  [
+                      "-batchmode",
+                      "-force-d3d11",
+                      "-projectPath",
+                      "\"C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\kimi-k3-control-audit\"",
+                      "-runTests",
+                      "-testPlatform",
+                      "EditMode",
+                      "-assemblyNames",
+                      "Neuralife.VirtualHand.Tests",
+                      "-testFilter",
+                      "ControlChannelIndependenceTests",
+                      "-testResults",
+                      "\"C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\kimi-k3-control-audit\\cycle01-kimi\\TestResults\\ControlAudit-mirrorfix.xml\"",
+                      "-logFile",
+                      "\"C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\kimi-k3-control-audit\\cycle01-kimi\\TestResults\\ControlAudit-mirrorfix.log\""
+                  ],
+    "xml":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\kimi-k3-control-audit\\cycle01-kimi\\TestResults\\ControlAudit-mirrorfix.xml",
+    "log":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\kimi-k3-control-audit\\cycle01-kimi\\TestResults\\ControlAudit-mirrorfix.log",
+    "exitCode":  0,
+    "startedLocal":  "2026-12-01T12:37:09+08:00",
+    "finishedLocal":  "2026-12-01T12:37:24+08:00"
+}

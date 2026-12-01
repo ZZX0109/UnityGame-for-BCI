@@ -1,0 +1,25 @@
+﻿{
+    "audit":  "R12-KIMI-ELENA-AUDIT-R11-REGRESSION",
+    "unity":  "D:\\SoftwareManagement\\Unity\\2022.3.62f3c1\\Editor\\Unity.exe",
+    "projectPath":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\kimi-k3-control-audit",
+    "arguments":  [
+                      "-batchmode",
+                      "-force-d3d11",
+                      "-projectPath",
+                      "\"C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\kimi-k3-control-audit\"",
+                      "-runTests",
+                      "-testPlatform",
+                      "EditMode",
+                      "-assemblyNames",
+                      "Neuralife.VirtualHand.Tests",
+                      "-testResults",
+                      "\"C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\kimi-k3-control-audit\\cycle01-kimi\\TestResults\\ControlAudit-r11-full.xml\"",
+                      "-logFile",
+                      "\"C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\kimi-k3-control-audit\\cycle01-kimi\\TestResults\\ControlAudit-r11-full.log\""
+                  ],
+    "xml":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\kimi-k3-control-audit\\cycle01-kimi\\TestResults\\ControlAudit-r11-full.xml",
+    "log":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\kimi-k3-control-audit\\cycle01-kimi\\TestResults\\ControlAudit-r11-full.log",
+    "exitCode":  0,
+    "startedLocal":  "2026-12-01T12:39:23+08:00",
+    "finishedLocal":  "2026-12-01T12:39:40+08:00"
+}
