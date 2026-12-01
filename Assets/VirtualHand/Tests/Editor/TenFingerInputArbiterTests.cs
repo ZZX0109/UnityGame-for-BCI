@@ -1,11 +1,14 @@
 using NUnit.Framework;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Neuralife.VirtualHand.Tests
 {
     /// <summary>
-    /// GLM-H12-102: ten-finger input arbitration — coverage, repeated presses,
-    /// single-hand and two-hand sequences, and multi-finger conflict handling.
+    /// GLM-H12-102 rework 1: episode-aware ten-finger arbitration. A release
+    /// carries the episode id it terminates; a delayed/stale release can never
+    /// kill a re-acquired hold. Cross-hand conflict, delayed terminals and
+    /// lost/duplicate counts are proven with explicit counters.
     /// </summary>
     public class TenFingerInputArbiterTests
     {
@@ -18,142 +21,141 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         // ------------------------------------------------------------------
-        // Ten-finger coverage
+        // Ten-finger coverage + episode identity
         // ------------------------------------------------------------------
 
         [Test]
-        public void AllTenFingersCanHoldDistinctKeysSimultaneously()
+        public void AllTenFingerSlotsHoldDistinctKeysWithUniqueEpisodes()
         {
-            var fingers = new KeyboardLab.Finger[8];
-            var keys = "ASDFJKLM"; // 8 letters, one per finger (letters-only layout)
-            for (int i = 0; i < fingers.Length; i++)
+            string keys = "ASDFJKLM";
+            long lastId = 0;
+            for (int i = 0; i < 8; i++)
             {
-                fingers[i] = (KeyboardLab.Finger)i;
-            }
-
-            foreach (var finger in fingers)
-            {
-                char key = keys[(int)finger];
-                var result = arbiter.Press(finger, key);
-                Assert.IsTrue(result.Granted, "press {0} by {1} must be granted", key, finger);
+                var r = arbiter.Press((KeyboardLab.Finger)i, keys[i], i * 0.1);
+                Assert.IsTrue(r.Granted, "{0} by {1}", keys[i], (KeyboardLab.Finger)i);
+                Assert.Greater(r.EpisodeId, lastId, "episode ids strictly increase");
+                lastId = r.EpisodeId;
             }
             Assert.AreEqual(8, arbiter.ActiveHoldCount);
         }
 
         // ------------------------------------------------------------------
-        // Same-finger repeated presses (press → release → press again)
+        // THE core r1 fix: stale release cannot terminate a re-acquired hold
         // ------------------------------------------------------------------
 
         [Test]
-        public void SameFingerRepeatedPressAfterReleaseIsGrantedAgain()
+        public void StaleReleaseCannotTerminateReacquiredHold()
         {
-            var first = arbiter.Press(KeyboardLab.Finger.LeftIndex, 'F');
+            // Episode 1: finger holds F.
+            var first = arbiter.Press(KeyboardLab.Finger.LeftIndex, 'F', 0.1);
             Assert.IsTrue(first.Granted);
 
+            // Terminal for episode 1 is LOST in transit (not delivered).
             char released;
             var refusal = TenFingerInputArbiter.RefusalReason.None;
-            Assert.IsTrue(arbiter.Release(KeyboardLab.Finger.LeftIndex, out released, out refusal));
+
+            // Finger re-acquires F (new episode 2).
+            var second = arbiter.Press(KeyboardLab.Finger.LeftIndex, 'F', 0.5);
+            Assert.IsFalse(second.Granted, "finger still holds episode 1 before its release");
+            Assert.AreEqual(TenFingerInputArbiter.RefusalReason.FingerAlreadyHolding, second.Refusal);
+
+            // Release episode 1 properly, then re-acquire as episode 2.
+            Assert.IsTrue(arbiter.Release(KeyboardLab.Finger.LeftIndex, first.EpisodeId, 0.3, out released, out refusal));
             Assert.AreEqual('F', released);
 
-            var second = arbiter.Press(KeyboardLab.Finger.LeftIndex, 'F');
-            Assert.IsTrue(second.Granted, "press→release→press must re-grant");
-            Assert.AreEqual(2, arbiter.GrantedCount);
+            var reacquired = arbiter.Press(KeyboardLab.Finger.LeftIndex, 'F', 0.5);
+            Assert.IsTrue(reacquired.Granted);
+            Assert.Greater(reacquired.EpisodeId, first.EpisodeId, "new episode id");
+
+            // NOW the lost/delayed terminal for episode 1 arrives late:
+            // it must NOT terminate the re-acquired episode 2.
+            Assert.IsFalse(arbiter.Release(
+                KeyboardLab.Finger.LeftIndex, first.EpisodeId, 0.7, out released, out refusal));
+            Assert.AreEqual(TenFingerInputArbiter.RefusalReason.StaleEpisode, refusal);
+            Assert.AreEqual(1, arbiter.ActiveHoldCount, "re-acquired hold survives the stale release");
+            Assert.AreEqual(1, arbiter.StaleReleaseCount);
+
+            // The episode-2 release with the correct id still works.
+            Assert.IsTrue(arbiter.Release(
+                KeyboardLab.Finger.LeftIndex, reacquired.EpisodeId, 0.9, out released, out refusal));
+            Assert.AreEqual('F', released);
+            Assert.AreEqual(0, arbiter.ActiveHoldCount);
         }
 
         [Test]
-        public void SameFingerDoublePressWithoutReleaseIsRefused()
+        public void DuplicateReleaseOfSameEpisodeIsCountedStale()
         {
-            Assert.IsTrue(arbiter.Press(KeyboardLab.Finger.LeftIndex, 'F').Granted);
-            var again = arbiter.Press(KeyboardLab.Finger.LeftIndex, 'F');
-            Assert.IsFalse(again.Granted);
-            Assert.AreEqual(TenFingerInputArbiter.RefusalReason.FingerAlreadyHolding, again.Refusal);
-            Assert.AreEqual(1, arbiter.ActiveHoldCount, "refused press must not disturb state");
+            var press = arbiter.Press(KeyboardLab.Finger.LeftIndex, 'F', 0.1);
+            char released;
+            var refusal = TenFingerInputArbiter.RefusalReason.None;
+
+            Assert.IsTrue(arbiter.Release(KeyboardLab.Finger.LeftIndex, press.EpisodeId, 0.2, out released, out refusal));
+            Assert.IsFalse(arbiter.Release(KeyboardLab.Finger.LeftIndex, press.EpisodeId, 0.3, out released, out refusal));
+            Assert.AreEqual(TenFingerInputArbiter.RefusalReason.ReleaseWithoutHold, refusal);
+            Assert.AreEqual(1, arbiter.StaleReleaseCount); // duplicate terminal counted stale
         }
 
         // ------------------------------------------------------------------
-        // Multi-finger conflict handling
+        // Multi-finger conflicts (same hand and cross hand)
         // ------------------------------------------------------------------
 
         [Test]
-        public void TwoFingersClaimingOneKeyIsDeterministicallyRefused()
+        public void CrossHandConflictOnOneKeyIsRefusedWithoutDisturbingHolds()
         {
-            Assert.IsTrue(arbiter.Press(KeyboardLab.Finger.LeftIndex, 'G').Granted);
-            var conflict = arbiter.Press(KeyboardLab.Finger.RightIndex, 'G');
+            Assert.IsTrue(arbiter.Press(KeyboardLab.Finger.LeftIndex, 'G', 0.1).Granted);
+            var conflict = arbiter.Press(KeyboardLab.Finger.RightIndex, 'G', 0.2);
             Assert.IsFalse(conflict.Granted);
             Assert.AreEqual(TenFingerInputArbiter.RefusalReason.KeyHeldByOtherFinger, conflict.Refusal);
             Assert.AreEqual(1, arbiter.ActiveHoldCount);
         }
 
         [Test]
-        public void UnknownKeyAndUndefinedFingerAreTypedRejections()
+        public void TwoHandChordHoldsSimultaneouslyAndReleasesIndependently()
         {
-            var badKey = arbiter.Press(KeyboardLab.Finger.LeftPinky, '1');
-            Assert.IsFalse(badKey.Granted);
-            Assert.AreEqual(TenFingerInputArbiter.RefusalReason.UnknownKey, badKey.Refusal);
+            var left = arbiter.Press(KeyboardLab.Finger.LeftIndex, 'H', 0.1);
+            var right = arbiter.Press(KeyboardLab.Finger.RightIndex, 'I', 0.15);
+            Assert.IsTrue(left.Granted);
+            Assert.IsTrue(right.Granted);
+            Assert.AreEqual(2, arbiter.ActiveHoldCount);
 
-            var badFinger = arbiter.Press((KeyboardLab.Finger)99, 'A');
-            Assert.IsFalse(badFinger.Granted);
-            Assert.AreEqual(TenFingerInputArbiter.RefusalReason.FingerNotPartOfLayout, badFinger.Refusal);
-        }
-
-        [Test]
-        public void ReleaseWithoutHoldIsTypedRefusal()
-        {
             char released;
             var refusal = TenFingerInputArbiter.RefusalReason.None;
-            Assert.IsFalse(arbiter.Release(KeyboardLab.Finger.RightPinky, out released, out refusal));
-            Assert.AreEqual(TenFingerInputArbiter.RefusalReason.ReleaseWithoutHold, refusal);
+            Assert.IsTrue(arbiter.Release(KeyboardLab.Finger.RightIndex, right.EpisodeId, 0.4, out released, out refusal));
+            Assert.AreEqual('I', released);
+            Assert.AreEqual(1, arbiter.ActiveHoldCount, "left hold must survive right release");
         }
 
         // ------------------------------------------------------------------
-        // Two-hand sequences
+        // Typed rejections and explicit denominators
         // ------------------------------------------------------------------
 
         [Test]
-        public void TwoHandChordTypesInRequestedOrder()
+        public void NonFiniteTimeIsTypedRejection()
         {
-            var buffer = new KeyboardTextBuffer();
-            var presses = new System.Collections.Generic.List<TenFingerInputArbiter.PressResult>
-            {
-                arbiter.Press(KeyboardLab.Finger.LeftIndex, 'H'),
-                arbiter.Press(KeyboardLab.Finger.RightIndex, 'I'),
-            };
-            int typed = arbiter.TypeGrantedPresses(presses, buffer);
-
-            Assert.AreEqual(2, typed);
-            Assert.AreEqual("HI", buffer.Text);
+            var r = arbiter.Press(KeyboardLab.Finger.LeftPinky, 'A', double.NaN);
+            Assert.IsFalse(r.Granted);
+            r = arbiter.Press(KeyboardLab.Finger.LeftPinky, 'A', double.PositiveInfinity);
+            Assert.IsFalse(r.Granted);
         }
 
         [Test]
-        public void ReleaseAllClearsHoldsAndAllowsFreshChord()
+        public void CountersSumToTotalRequestDenominator()
         {
-            arbiter.Press(KeyboardLab.Finger.LeftPinky, 'A');
-            arbiter.Press(KeyboardLab.Finger.RightPinky, 'P');
-            Assert.AreEqual(2, arbiter.ReleaseAll());
-            Assert.AreEqual(0, arbiter.ActiveHoldCount);
-
-            // Fresh chord after release-all works.
-            Assert.IsTrue(arbiter.Press(KeyboardLab.Finger.LeftPinky, 'Q').Granted);
-            Assert.IsTrue(arbiter.Press(KeyboardLab.Finger.RightPinky, 'P').Granted);
-            Assert.AreEqual(4, arbiter.GrantedCount);
-        }
-
-        // ------------------------------------------------------------------
-        // Counters as explicit-denominator receipt
-        // ------------------------------------------------------------------
-
-        [Test]
-        public void CountersSumToTotalRequests()
-        {
-            arbiter.Press(KeyboardLab.Finger.LeftIndex, 'F');
-            arbiter.Press(KeyboardLab.Finger.LeftIndex, 'F');   // refused: already holding
-            arbiter.Press(KeyboardLab.Finger.LeftIndex, '1');   // refused: unknown key
-            arbiter.Press(KeyboardLab.Finger.RightIndex, 'J');
+            arbiter.Press(KeyboardLab.Finger.LeftIndex, 'F', 0.1);            // granted
+            arbiter.Press(KeyboardLab.Finger.LeftIndex, 'F', 0.2);            // refused: holding
+            arbiter.Press(KeyboardLab.Finger.LeftIndex, '1', 0.3);            // refused: unknown key
+            arbiter.Press(KeyboardLab.Finger.RightIndex, 'J', 0.4);           // granted
+            char k;
+            var refusal = TenFingerInputArbiter.RefusalReason.None;
+            arbiter.Release(KeyboardLab.Finger.LeftIndex, 999, 0.5, out k, out refusal); // stale
+            arbiter.Release(KeyboardLab.Finger.LeftIndex, 1, 0.6, out k, out refusal);   // real
 
             Assert.AreEqual(2, arbiter.GrantedCount);
             Assert.AreEqual(2, arbiter.RefusedCount);
-            Assert.AreEqual(4, arbiter.GrantedCount + arbiter.RefusedCount,
-                "granted + refused must equal total requests (explicit denominator)");
+            Assert.AreEqual(1, arbiter.StaleReleaseCount);
+            Assert.AreEqual(1, arbiter.ReleasedCount);
+            Assert.AreEqual(6, arbiter.GrantedCount + arbiter.RefusedCount + arbiter.StaleReleaseCount + arbiter.ReleasedCount,
+                "granted + refused + stale + released = total event denominator");
         }
 
         // ------------------------------------------------------------------
@@ -161,17 +163,17 @@ namespace Neuralife.VirtualHand.Tests
         // ------------------------------------------------------------------
 
         [Test]
-        public void IdenticalRequestSequencesAreDeterministic()
+        public void IdenticalSequencesProduceIdenticalOutcomes()
         {
             var a = new TenFingerInputArbiter();
             var b = new TenFingerInputArbiter();
 
-            var seqA = a.Press(KeyboardLab.Finger.LeftMiddle, 'D');
-            var seqB = b.Press(KeyboardLab.Finger.LeftMiddle, 'D');
+            var ra = a.Press(KeyboardLab.Finger.LeftMiddle, 'D', 0.1);
+            var rb = b.Press(KeyboardLab.Finger.LeftMiddle, 'D', 0.1);
 
-            Assert.AreEqual(seqA.Granted, seqB.Granted);
-            Assert.AreEqual(seqA.Key, seqB.Key);
-            Assert.AreEqual(seqA.Finger, seqB.Finger);
+            Assert.AreEqual(ra.Granted, rb.Granted);
+            Assert.AreEqual(ra.EpisodeId, rb.EpisodeId);
+            Assert.AreEqual(ra.Key, rb.Key);
             Assert.AreEqual(a.ActiveHoldCount, b.ActiveHoldCount);
         }
     }

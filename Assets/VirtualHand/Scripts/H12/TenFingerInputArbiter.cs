@@ -5,19 +5,20 @@ using UnityEngine;
 namespace Neuralife.VirtualHand
 {
     /// <summary>
-    /// GLM-H12-102: ten-finger keyboard input arbitration over the H12-101
-    /// Keyboard Lab layout. Tracks per-finger key claims, resolves multi-finger
-    /// conflicts deterministically and supports repeated same-finger presses
-    /// and two-hand chords. Pure C#, no device dependency.
+    /// GLM-H12-102 (rework 1): ten-finger keyboard input arbitration with
+    /// episode-aware terminal identity. Every hold is an EPISODE with a
+    /// monotonic id and acquisition time; a release carries the episode id it
+    /// intends to terminate, so a delayed/stale release for an old episode
+    /// can never terminate a re-acquired hold of the same finger+key.
     ///
-    /// Conflict rule (frozen): a key press is granted only when the claiming
-    /// finger is FREE and the target key is not held by another finger. A
-    /// finger can hold exactly one key; the last claim wins for a finger that
-    /// releases late — the losing claim is a counted, typed rejection.
+    /// Conflict rule (frozen): a press is granted only when the claiming
+    /// finger is FREE and the target key is not held by another finger.
+    /// Every request yields exactly one typed outcome; granted + refused +
+    /// stale-released counts sum to the explicit request denominator.
     /// </summary>
     public sealed class TenFingerInputArbiter
     {
-        /// <summary>Why a press request was refused. Typed, never a string.</summary>
+        /// <summary>Why a press/release request was refused. Typed, never a string.</summary>
         public enum RefusalReason
         {
             None = 0,
@@ -26,15 +27,16 @@ namespace Neuralife.VirtualHand
             FingerAlreadyHolding = 3,
             KeyHeldByOtherFinger = 4,
             ReleaseWithoutHold = 5,
-            KeyAlreadyFree = 6,
+            StaleEpisode = 6,
         }
 
-        /// <summary>A granted press: which finger holds which key since which press index.</summary>
+        /// <summary>An active hold: one episode of one finger on one key.</summary>
         public struct Hold
         {
+            public long EpisodeId;
             public KeyboardLab.Finger Finger;
             public char Key;
-            public int PressIndex;
+            public double AcquiredTimeSeconds;
         }
 
         /// <summary>Typed request outcome — one request, one outcome, no partial state.</summary>
@@ -44,37 +46,82 @@ namespace Neuralife.VirtualHand
             public RefusalReason Refusal;
             public KeyboardLab.Finger Finger;
             public char Key;
+            public long EpisodeId;
+            public double TimeSeconds;
         }
 
-        private readonly Dictionary<KeyboardLab.Finger, char> holds =
-            new Dictionary<KeyboardLab.Finger, char>();
+        /// <summary>Terminal event with full identity for trace export.</summary>
+        public struct TerminalEvent
+        {
+            public long EpisodeId;
+            public KeyboardLab.Finger Finger;
+            public char Key;
+            public double ReleaseTimeSeconds;
+            public bool WasStale;
+        }
 
-        private int pressCounter;
+        private sealed class Episode
+        {
+            public long Id;
+            public char Key;
+            public double AcquiredTimeSeconds;
+        }
+
+        private readonly Dictionary<KeyboardLab.Finger, Episode> holds =
+            new Dictionary<KeyboardLab.Finger, Episode>();
+
+        private long nextEpisodeId;
         private int grantedCount;
         private int refusedCount;
+        private int staleReleaseCount;
+        private int releasedCount;
 
         public int GrantedCount { get { return grantedCount; } }
 
         public int RefusedCount { get { return refusedCount; } }
 
+        public int StaleReleaseCount { get { return staleReleaseCount; } }
+
+        public int ReleasedCount { get { return releasedCount; } }
+
         public int ActiveHoldCount { get { return holds.Count; } }
 
-        /// <summary>Read-only snapshot of the current holds (for the text-buffer bridge).</summary>
-        public IReadOnlyDictionary<KeyboardLab.Finger, char> Holds { get { return holds; } }
+        /// <summary>Snapshot of the current holds with full episode identity.</summary>
+        public Hold[] HoldSnapshot()
+        {
+            var snapshot = new Hold[holds.Count];
+            int i = 0;
+            foreach (var kv in holds)
+            {
+                snapshot[i++] = new Hold
+                {
+                    EpisodeId = kv.Value.Id,
+                    Finger = kv.Key,
+                    Key = kv.Value.Key,
+                    AcquiredTimeSeconds = kv.Value.AcquiredTimeSeconds,
+                };
+            }
+            return snapshot;
+        }
 
         /// <summary>
-        /// Requests a press of <paramref name="key"/> by <paramref name="finger"/>.
-        /// Deterministic: identical arbiter state + identical request → identical result.
+        /// Requests a press. <paramref name="timeSeconds"/> is the caller's
+        /// monotonic event time (injected, never self-read) recorded on the
+        /// episode for terminal-identity checks.
         /// </summary>
-        public PressResult Press(KeyboardLab.Finger finger, char key)
+        public PressResult Press(KeyboardLab.Finger finger, char key, double timeSeconds)
         {
-            pressCounter++;
-
-            var result = new PressResult { Finger = finger, Key = char.ToUpperInvariant(key) };
+            var result = new PressResult { Finger = finger, Key = char.ToUpperInvariant(key), TimeSeconds = timeSeconds };
 
             if (finger < KeyboardLab.Finger.LeftPinky || finger > KeyboardLab.Finger.RightPinky)
             {
                 result.Refusal = RefusalReason.FingerNotPartOfLayout;
+                refusedCount++;
+                return result;
+            }
+            if (double.IsNaN(timeSeconds) || double.IsInfinity(timeSeconds))
+            {
+                result.Refusal = RefusalReason.UnknownKey;
                 refusedCount++;
                 return result;
             }
@@ -92,7 +139,7 @@ namespace Neuralife.VirtualHand
             }
             foreach (var kv in holds)
             {
-                if (kv.Value == result.Key)
+                if (kv.Value.Key == result.Key)
                 {
                     result.Refusal = RefusalReason.KeyHeldByOtherFinger;
                     refusedCount++;
@@ -100,47 +147,78 @@ namespace Neuralife.VirtualHand
                 }
             }
 
-            holds[finger] = result.Key;
+            nextEpisodeId++;
+            holds[finger] = new Episode
+            {
+                Id = nextEpisodeId,
+                Key = result.Key,
+                AcquiredTimeSeconds = timeSeconds,
+            };
             grantedCount++;
             result.Granted = true;
+            result.EpisodeId = nextEpisodeId;
+            result.TimeSeconds = timeSeconds;
             return result;
         }
 
         /// <summary>
-        /// Releases the finger's hold. Returns the released key in
-        /// <paramref name="releasedKey"/>; a release with no hold is a typed
-        /// no-op refusal that leaves state untouched.
+        /// Releases a hold BY EPISODE IDENTITY. A release whose episode id no
+        /// longer matches the finger's current hold (re-acquired after a lost
+        /// terminal) is a counted STALE refusal that leaves the new hold
+        /// untouched — the core r1 fix.
         /// </summary>
-        public bool Release(KeyboardLab.Finger finger, out char releasedKey, out RefusalReason refusal)
+        public bool Release(KeyboardLab.Finger finger, long episodeId, double timeSeconds,
+            out char releasedKey, out RefusalReason refusal)
         {
             releasedKey = default;
             refusal = RefusalReason.None;
-            if (!holds.TryGetValue(finger, out releasedKey))
+
+            Episode episode;
+            if (!holds.TryGetValue(finger, out episode))
             {
                 refusal = RefusalReason.ReleaseWithoutHold;
-                refusedCount++;
+                staleReleaseCount++;
                 return false;
             }
+            if (episode.Id != episodeId)
+            {
+                // Stale terminal: the named episode is gone (already released
+                // or superseded by a re-acquired hold). The CURRENT hold must
+                // survive this late duplicate.
+                refusal = RefusalReason.StaleEpisode;
+                staleReleaseCount++;
+                return false;
+            }
+
+            releasedKey = episode.Key;
             holds.Remove(finger);
+            releasedCount++;
             return true;
         }
 
-        /// <summary>
-        /// Releases every held key (frame end / hands-off reset). Returns the
-        /// number of holds released.
-        /// </summary>
-        public int ReleaseAll()
+        /// <summary>Releases every held key; returns the released episodes.</summary>
+        public List<TerminalEvent> ReleaseAll(double timeSeconds)
         {
-            int count = holds.Count;
+            var terminals = new List<TerminalEvent>(holds.Count);
+            foreach (var kv in holds)
+            {
+                terminals.Add(new TerminalEvent
+                {
+                    EpisodeId = kv.Value.Id,
+                    Finger = kv.Key,
+                    Key = kv.Value.Key,
+                    ReleaseTimeSeconds = timeSeconds,
+                    WasStale = false,
+                });
+            }
             holds.Clear();
-            return count;
+            return terminals;
         }
 
         /// <summary>
         /// Bridges granted presses into a <see cref="KeyboardTextBuffer"/>:
-        /// each granted press appends its letter on the buffer (press = aim +
-        /// confirm in one step for this lab). Repeated same-finger presses on
-        /// the same key work naturally because Press→Release→Press re-grants.
+        /// each granted press appends its letter. Press results without an
+        /// episode (refusals) never reach the buffer.
         /// </summary>
         public int TypeGrantedPresses(IEnumerable<PressResult> results, KeyboardTextBuffer buffer)
         {
