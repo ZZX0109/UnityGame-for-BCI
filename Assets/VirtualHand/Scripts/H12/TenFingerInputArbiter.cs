@@ -130,7 +130,16 @@ namespace Neuralife.VirtualHand
                 refusedCount++;
                 return result;
             }
-            if (!KeyboardLab.TryGetKey(result.Key, out _))
+            bool knownKey = false;
+            foreach (var letter in KeyboardLab.ExpectedLetters)
+            {
+                if (letter == result.Key)
+                {
+                    knownKey = true;
+                    break;
+                }
+            }
+            if (!knownKey)
             {
                 result.Refusal = RefusalReason.UnknownKey;
                 refusedCount++;
@@ -215,6 +224,7 @@ namespace Neuralife.VirtualHand
             releasedKey = episode.Key;
             releasedEpisodeKeys[episode.Id] = episode.Key;
             releasedEpisodeProbes[episode.Id] = episode.ProbePositionMeters;
+            releasedEpisodeFingers[episode.Id] = finger;
             holds.Remove(finger);
             releasedCount++;
             return true;
@@ -269,22 +279,21 @@ namespace Neuralife.VirtualHand
         }
 
         /// <summary>
-        /// Bridges granted presses into a <see cref="KeyboardTextBuffer"/> by
-        /// EPISODE REFERENCE through the CANONICAL positioned-contact path:
-        /// the arbiter re-resolves each episode id against its own episode
-        /// table, re-classifies the episode's recorded fingertip position via
-        /// the frozen <see cref="VirtualKeyboardGeometry"/> seam, and only
-        /// then types. Caller-constructed results, replayed ids (idempotent)
-        /// and fabricated ids (nothing to resolve) type nothing. Each episode
-        /// types at most once.
+        /// Bridges granted presses into a <see cref="KeyboardContactIngress"/>
+        /// (the real scene caller) by EPISODE REFERENCE: the arbiter
+        /// re-resolves each episode id against its own episode table and
+        /// re-feeds the episode's recorded board-local probe position as a
+        /// typed, authorized contact DOWN. Caller-constructed results, replayed
+        /// ids (idempotent) and fabricated ids (nothing to resolve) type
+        /// nothing. Each episode types at most once.
         /// </summary>
-        public int TypeGrantedPresses(IEnumerable<long> episodeIds, KeyboardTextBuffer buffer)
+        public int TypeGrantedPresses(IEnumerable<long> episodeIds, KeyboardContactIngress ingress)
         {
-            if (buffer == null)
+            if (ingress == null)
             {
-                throw new ArgumentNullException(nameof(buffer));
+                throw new ArgumentNullException(nameof(ingress));
             }
-            int typed = 0;
+            int typedBefore = ingress.ConfirmedCount;
             foreach (long episodeId in episodeIds)
             {
                 if (typedEpisodes.Contains(episodeId))
@@ -296,20 +305,38 @@ namespace Neuralife.VirtualHand
                 {
                     continue; // unknown/fabricated episode: nothing to type
                 }
-                VirtualKeyboardGeometry.Candidate candidate;
-                if (!VirtualKeyboardGeometry.TryGetCandidate(
-                    probePosition.x, probePosition.y, probePosition.z, out candidate))
+                char key;
+                if (!TryGetEpisodeKey(episodeId, out key))
                 {
-                    continue; // canonical seam refuses: not typed
+                    continue; // unknown/fabricated episode: nothing to type
                 }
                 typedEpisodes.Add(episodeId);
-                if (buffer.ConsumeTypedEpisode(episodeId, candidate.Key))
+                // Route through the real scene caller's typed contact path:
+                // the canonical seam re-classifies the positioned probe.
+                ingress.HandleContactDown(episodeId, fingerOfEpisode(episodeId), key, probePosition);
+            }
+            return ingress.ConfirmedCount - typedBefore;
+        }
+
+        private KeyboardLab.Finger fingerOfEpisode(long episodeId)
+        {
+            foreach (var kv in holds)
+            {
+                if (kv.Value.Id == episodeId)
                 {
-                    typed++;
+                    return kv.Key;
                 }
             }
-            return typed;
+            KeyboardLab.Finger finger;
+            if (releasedEpisodeFingers.TryGetValue(episodeId, out finger))
+            {
+                return finger;
+            }
+            return KeyboardLab.Finger.LeftPinky; // unreachable for validated ids
         }
+
+        private readonly Dictionary<long, KeyboardLab.Finger> releasedEpisodeFingers =
+            new Dictionary<long, KeyboardLab.Finger>();
 
         private readonly Dictionary<long, Vector3> episodeProbePositions = new Dictionary<long, Vector3>();
 

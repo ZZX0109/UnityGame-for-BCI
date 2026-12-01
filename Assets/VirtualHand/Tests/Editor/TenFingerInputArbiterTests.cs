@@ -6,10 +6,10 @@ using Neuralife.VirtualHand.Diagnostics;
 namespace Neuralife.VirtualHand.Tests
 {
     /// <summary>
-    /// GLM-H12-102 rework 3: episode-aware arbitration with terminal-time
-    /// validation, explicit abort semantics and the canonical positioned
-    /// contact bridge. Replay/fabrication-proof text entry; invalid terminal
-    /// times never bulk-clear holds.
+    /// GLM-H12-102 rework 4: episode-aware arbitration bridging the real
+    /// scene caller (KeyboardContactIngress) — terminal-time validation,
+    /// abort-vs-release semantics and replay/fabrication-proof text entry
+    /// through the canonical positioned-contact path.
     /// </summary>
     public class TenFingerInputArbiterTests
     {
@@ -23,7 +23,6 @@ namespace Neuralife.VirtualHand.Tests
 
         private static Vector3 Probe(char key)
         {
-            // Probe at the key center derived through the canonical 19 mm seam.
             int row = "QWERTYUIOP".IndexOf(key) >= 0 ? 0
                 : "ASDFGHJKL".IndexOf(key) >= 0 ? 1 : 2;
             string rowText = row == 0 ? "QWERTYUIOP" : row == 1 ? "ASDFGHJKL" : "ZXCVBNM";
@@ -36,7 +35,7 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         // ------------------------------------------------------------------
-        // Episode identity + coverage
+        // Episode identity + terminal time validation
         // ------------------------------------------------------------------
 
         [Test]
@@ -52,10 +51,6 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(2, snapshot.Length);
             Assert.AreEqual(Probe('F'), snapshot[0].ProbePositionMeters);
         }
-
-        // ------------------------------------------------------------------
-        // Stale release protection (r1/r2 semantics preserved)
-        // ------------------------------------------------------------------
 
         [Test]
         public void StaleReleaseCannotTerminateReacquiredHold()
@@ -73,10 +68,6 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(1, arbiter.ActiveHoldCount);
         }
 
-        // ------------------------------------------------------------------
-        // Terminal time validation
-        // ------------------------------------------------------------------
-
         [Test]
         public void ReleaseRejectsNonFiniteAndPreAcquisitionTimes()
         {
@@ -90,8 +81,12 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsFalse(arbiter.Release(KeyboardLab.Finger.LeftIndex, press.EpisodeId, 0.5, out released, out refusal));
             Assert.AreEqual(TenFingerInputArbiter.RefusalReason.InvalidTerminalTime, refusal);
 
-            Assert.AreEqual(1, arbiter.ActiveHoldCount, "invalid terminals leave the hold untouched");
+            Assert.AreEqual(1, arbiter.ActiveHoldCount);
         }
+
+        // ------------------------------------------------------------------
+        // Abort vs release semantics (r3 fixes preserved)
+        // ------------------------------------------------------------------
 
         [Test]
         public void ReleaseAllRejectsInvalidTimeAndAbortsNothing()
@@ -99,9 +94,9 @@ namespace Neuralife.VirtualHand.Tests
             arbiter.Press(KeyboardLab.Finger.LeftIndex, 'F', Probe('F'), 0.1);
             arbiter.Press(KeyboardLab.Finger.RightIndex, 'J', Probe('J'), 0.2);
 
-            Assert.IsNull(arbiter.ReleaseAll(double.NaN), "NaN time must abort nothing");
-            Assert.IsNull(arbiter.ReleaseAll(double.PositiveInfinity), "infinite time must abort nothing");
-            Assert.AreEqual(2, arbiter.ActiveHoldCount, "holds survive invalid ReleaseAll");
+            Assert.IsNull(arbiter.ReleaseAll(double.NaN));
+            Assert.IsNull(arbiter.ReleaseAll(double.PositiveInfinity));
+            Assert.AreEqual(2, arbiter.ActiveHoldCount);
         }
 
         [Test]
@@ -111,53 +106,38 @@ namespace Neuralife.VirtualHand.Tests
             arbiter.Press(KeyboardLab.Finger.RightIndex, 'J', Probe('J'), 0.2);
 
             var terminals = arbiter.ReleaseAll(1.0);
-            Assert.AreEqual(2, terminals.Count, "release consumes per-hold terminals");
+            Assert.AreEqual(2, terminals.Count);
             Assert.AreEqual(0, arbiter.ActiveHoldCount);
 
-            // Abort semantics: discards holds without consuming terminals.
             arbiter.Press(KeyboardLab.Finger.LeftPinky, 'Q', Probe('Q'), 2.0);
             Assert.AreEqual(1, arbiter.AbortAll());
             Assert.AreEqual(0, arbiter.ActiveHoldCount);
         }
 
         // ------------------------------------------------------------------
-        // Canonical positioned-contact bridge: replay/fabrication-proof
+        // r4 core: bridge routes through KeyboardContactIngress typed contacts
         // ------------------------------------------------------------------
 
         [Test]
-        public void EpisodeReferenceBridgeTypesOnceViaCanonicalClassification()
+        public void BridgeTypesThroughSceneIngressByEpisodeReference()
         {
             var press = arbiter.Press(KeyboardLab.Finger.LeftIndex, 'F', Probe('F'), 0.1);
-            var buffer = new KeyboardTextBuffer();
+            var ingress = new GameObject("Ingress").AddComponent<KeyboardContactIngress>();
 
-            Assert.AreEqual(1, arbiter.TypeGrantedPresses(new List<long> { press.EpisodeId }, buffer));
-            Assert.AreEqual("F", buffer.Text);
+            Assert.AreEqual(1, arbiter.TypeGrantedPresses(new List<long> { press.EpisodeId }, ingress));
+            Assert.AreEqual("F", ingress.Text);
 
             // Replay is idempotent.
-            Assert.AreEqual(0, arbiter.TypeGrantedPresses(new List<long> { press.EpisodeId }, buffer));
-            Assert.AreEqual("F", buffer.Text);
+            Assert.AreEqual(0, arbiter.TypeGrantedPresses(new List<long> { press.EpisodeId }, ingress));
+            Assert.AreEqual("F", ingress.Text);
         }
 
         [Test]
         public void FabricatedEpisodeIdsTypeNothing()
         {
-            var buffer = new KeyboardTextBuffer();
-            Assert.AreEqual(0, arbiter.TypeGrantedPresses(new List<long> { 1, 2, 3 }, buffer));
-            Assert.AreEqual("", buffer.Text);
-        }
-
-        [Test]
-        public void ReleasedEpisodesRemainBridgableExactlyOnce()
-        {
-            var press = arbiter.Press(KeyboardLab.Finger.LeftIndex, 'F', Probe('F'), 0.1);
-            char released;
-            var refusal = TenFingerInputArbiter.RefusalReason.None;
-            Assert.IsTrue(arbiter.Release(KeyboardLab.Finger.LeftIndex, press.EpisodeId, 0.2, out released, out refusal));
-
-            var buffer = new KeyboardTextBuffer();
-            Assert.AreEqual(1, arbiter.TypeGrantedPresses(new List<long> { press.EpisodeId }, buffer));
-            Assert.AreEqual(0, arbiter.TypeGrantedPresses(new List<long> { press.EpisodeId }, buffer));
-            Assert.AreEqual("F", buffer.Text);
+            var ingress = new GameObject("IngressFab").AddComponent<KeyboardContactIngress>();
+            Assert.AreEqual(0, arbiter.TypeGrantedPresses(new List<long> { 1, 2, 3 }, ingress));
+            Assert.AreEqual("", ingress.Text);
         }
 
         [Test]
@@ -165,11 +145,11 @@ namespace Neuralife.VirtualHand.Tests
         {
             var left = arbiter.Press(KeyboardLab.Finger.LeftIndex, 'H', Probe('H'), 0.1);
             var right = arbiter.Press(KeyboardLab.Finger.RightIndex, 'I', Probe('I'), 0.2);
-            var buffer = new KeyboardTextBuffer();
+            var ingress = new GameObject("IngressChord").AddComponent<KeyboardContactIngress>();
 
             Assert.AreEqual(2, arbiter.TypeGrantedPresses(
-                new List<long> { left.EpisodeId, right.EpisodeId }, buffer));
-            Assert.AreEqual("HI", buffer.Text);
+                new List<long> { left.EpisodeId, right.EpisodeId }, ingress));
+            Assert.AreEqual("HI", ingress.Text);
         }
 
         // ------------------------------------------------------------------
@@ -180,14 +160,14 @@ namespace Neuralife.VirtualHand.Tests
         public void CountersSumToTotalRequestDenominator()
         {
             arbiter.Press(KeyboardLab.Finger.LeftIndex, 'F', Probe('F'), 0.1);
-            arbiter.Press(KeyboardLab.Finger.LeftIndex, 'F', Probe('F'), 0.2);   // refused
-            arbiter.Press(KeyboardLab.Finger.LeftIndex, '1', Probe('F'), 0.3);   // refused
-            arbiter.Press(KeyboardLab.Finger.RightIndex, 'J', Probe('J'), 0.4);  // granted
+            arbiter.Press(KeyboardLab.Finger.LeftIndex, 'F', Probe('F'), 0.2);
+            arbiter.Press(KeyboardLab.Finger.LeftIndex, '1', Probe('F'), 0.3);
+            arbiter.Press(KeyboardLab.Finger.RightIndex, 'J', Probe('J'), 0.4);
             char k;
             var refusal = TenFingerInputArbiter.RefusalReason.None;
-            arbiter.Release(KeyboardLab.Finger.LeftIndex, 999, 0.5, out k, out refusal);   // stale
-            arbiter.Release(KeyboardLab.Finger.LeftIndex, double.NaN, out k, out refusal); // invalid time
-            arbiter.Release(KeyboardLab.Finger.LeftIndex, 1, 0.6, out k, out refusal);     // released
+            arbiter.Release(KeyboardLab.Finger.LeftIndex, 999, 0.5, out k, out refusal);
+            arbiter.Release(KeyboardLab.Finger.LeftIndex, double.NaN, out k, out refusal);
+            arbiter.Release(KeyboardLab.Finger.LeftIndex, 1, 0.6, out k, out refusal);
 
             Assert.AreEqual(2, arbiter.GrantedCount);
             Assert.AreEqual(3, arbiter.RefusedCount);

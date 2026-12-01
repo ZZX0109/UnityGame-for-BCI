@@ -2,22 +2,25 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
+using Neuralife.VirtualHand.Diagnostics;
 
 namespace Neuralife.VirtualHand
 {
     /// <summary>
-    /// GLM-H12-101: Keyboard Lab — deterministic QWERTY A–Z key geometry,
-    /// per-key home fingertip mapping and a text buffer component.
+    /// GLM-H12-101 (rework 1): Keyboard Lab rebuilt on the H12-151 canonical
+    /// geometry seam <see cref="VirtualKeyboardGeometry"/> (frozen 19 mm pitch,
+    /// micrometre integer grid, slab normal required). This file no longer
+    /// owns a second layout — every key center, row offset and extent comes
+    /// from the frozen contract.
     ///
-    /// Pure C# (no scene, no device): the layout is a metric plane where each
-    /// key occupies one 18 mm pitch cell; positions are body-space plane
-    /// coordinates (metres, +X right, +Y up the keyboard). The finger
-    /// mapping follows standard QWERTY home-row touch typing columns.
+    /// Text entry is event-driven: a letter lands in the buffer only via a
+    /// positioned fingertip probe that the canonical seam classifies onto a
+    /// key and an authorized contact acknowledges. Direct character insertion
+    /// is deliberately absent.
     /// </summary>
     public static class KeyboardLab
     {
-        public const float KeyPitchMeters = 0.018f;
-
+        /// <summary>Standard touch-typing finger assignment (8 fingers).</summary>
         public enum Finger
         {
             LeftPinky = 0,
@@ -30,218 +33,236 @@ namespace Neuralife.VirtualHand
             RightPinky = 7,
         }
 
-        /// <summary>One key: character, plane cell center (metres) and owning finger.</summary>
-        public struct KeyInfo
+        /// <summary>Candidate key + the fingertip probe that classified it.</summary>
+        public struct FingertipProbe
         {
-            public char Character;
-            public Vector2 CenterMeters;
-            public Finger Finger;
-            public int Row;
-            public int Column;
+            public KeyboardLab.Finger Finger;
+            public Vector3 FingertipPositionMeters;
+            public bool ContactAuthorized;
+
+            public static FingertipProbe Create(KeyboardLab.Finger finger, Vector3 positionMeters, bool contactAuthorized)
+            {
+                return new FingertipProbe
+                {
+                    Finger = finger,
+                    FingertipPositionMeters = positionMeters,
+                    ContactAuthorized = contactAuthorized,
+                };
+            }
         }
 
-        // Row-major QWERTY letter rows. Row 0 is the top letter row.
-        private static readonly string[] Rows =
+        /// <summary>All 26 expected letters traced from positioned probes.</summary>
+        public static IReadOnlyCollection<char> ExpectedLetters
         {
-            "QWERTYUIOP",
-            "ASDFGHJKL",
-            "ZXCVBNM",
-        };
-
-        // Standard touch-typing finger columns for the letters, by row/col.
-        private static readonly Finger[] HomeFingers =
-        {
-            Finger.LeftPinky, Finger.LeftRing, Finger.LeftMiddle, Finger.LeftIndex,
-            Finger.RightIndex, Finger.RightMiddle, Finger.RightRing, Finger.RightPinky,
-        };
-
-        private static readonly Dictionary<char, KeyInfo> Layout = BuildLayout();
-
-        public static IReadOnlyDictionary<char, KeyInfo> Keys { get { return Layout; } }
-
-        private static Dictionary<char, KeyInfo> BuildLayout()
-        {
-            var layout = new Dictionary<char, KeyInfo>(26);
-            for (int row = 0; row < Rows.Length; row++)
+            get
             {
-                // Stagger the rows like a real keyboard: lower rows shift right.
-                float rowOffset = row * 0.5f;
-                for (int col = 0; col < Rows[row].Length; col++)
+                var letters = new List<char>(26);
+                foreach (var row in VirtualKeyboardGeometry.Rows)
                 {
-                    char c = Rows[row][col];
-                    var info = new KeyInfo
+                    foreach (var c in row)
                     {
-                        Character = c,
-                        CenterMeters = new Vector2(
-                            (col + rowOffset) * KeyPitchMeters,
-                            -row * KeyPitchMeters),
-                        Row = row,
-                        Column = col,
-                        Finger = FingerFor(row, col),
-                    };
-                    layout[c] = info;
-                }
-            }
-            return layout;
-        }
-
-        private static Finger FingerFor(int row, int col)
-        {
-            // Standard touch-typing columns, spelled out per row so the
-            // letter-only layout stays deterministic and readable.
-            if (row == 0)
-            {
-                // Q W E R T Y U I O P
-                switch (col)
-                {
-                    case 0: return Finger.LeftPinky;
-                    case 1: return Finger.LeftRing;
-                    case 2: return Finger.LeftMiddle;
-                    case 3: case 4: return Finger.LeftIndex;   // R T
-                    case 5: case 6: return Finger.RightIndex;  // Y U
-                    case 7: return Finger.RightMiddle;
-                    case 8: return Finger.RightRing;
-                    default: return Finger.RightPinky;         // P
-                }
-            }
-            if (row == 1)
-            {
-                // A S D F G H J K L
-                switch (col)
-                {
-                    case 0: return Finger.LeftPinky;
-                    case 1: return Finger.LeftRing;
-                    case 2: return Finger.LeftMiddle;
-                    case 3: case 4: return Finger.LeftIndex;   // F G
-                    case 5: case 6: return Finger.RightIndex;  // H J
-                    case 7: return Finger.RightMiddle;
-                    default: return Finger.RightRing;          // L
-                }
-            }
-            // Z X C V B N M
-            switch (col)
-            {
-                case 0: return Finger.LeftPinky;
-                case 1: return Finger.LeftRing;
-                case 2: return Finger.LeftMiddle;
-                case 3: case 4: return Finger.LeftIndex;       // V B
-                default: return Finger.RightIndex;             // N M
-            }
-        }
-
-        /// <summary>Lookup a key by character (case-insensitive). False for non A–Z.</summary>
-        public static bool TryGetKey(char c, out KeyInfo info)
-        {
-            c = char.ToUpperInvariant(c);
-            return Layout.TryGetValue(c, out info);
-        }
-
-        /// <summary>All keys owned by one finger, ordered row-major.</summary>
-        public static IReadOnlyList<KeyInfo> KeysForFinger(Finger finger)
-        {
-            var result = new List<KeyInfo>();
-            foreach (var row in Rows)
-            {
-                foreach (var c in row)
-                {
-                    if (Layout[c].Finger == finger)
-                    {
-                        result.Add(Layout[c]);
+                        letters.Add(c);
                     }
                 }
+                return letters;
             }
-            return result;
         }
 
         /// <summary>
-        /// Target pose for pressing a key: the key center projected onto the
-        /// press plane, at the given hover height (metres above the plane).
+        /// Classifies a positioned fingertip probe onto a key through the
+        /// canonical seam. The board transform must carry the frozen
+        /// unit-scale contract (the seam itself refuses others). Returns
+        /// false — typed, counted by the caller — for off-board probes.
         /// </summary>
-        public static Vector3 PressTargetPositionMeters(char c, float hoverHeightMeters)
+        public static bool TryClassifyFingertip(
+            FingertipProbe probe, Transform board, out VirtualKeyboardGeometry.Candidate candidate)
         {
-            if (!TryGetKey(c, out var info))
+            candidate = default;
+            if (board == null || !probe.ContactAuthorized)
             {
-                throw new ArgumentException("not a letter key: " + c);
+                return false;
             }
-            if (float.IsNaN(hoverHeightMeters) || float.IsInfinity(hoverHeightMeters) || hoverHeightMeters < 0f)
+            // The seam requires an explicit signed slab normal (metres).
+            return VirtualKeyboardGeometry.TryGetCandidate(
+                probe.FingertipPositionMeters.x,
+                probe.FingertipPositionMeters.y,
+                probe.FingertipPositionMeters.z,
+                out candidate);
+        }
+
+        /// <summary>Key center in board-local metres via the frozen contract.</summary>
+        public static Vector2 KeyCenterMeters(char c)
+        {
+            c = char.ToUpperInvariant(c);
+            int row, col;
+            FindLetter(c, out row, out col);
+            float x = (VirtualKeyboardGeometry.KeyLeftUM(row, col)
+                + VirtualKeyboardGeometry.KeyExtentUM * 0.5f) * 1e-6f;
+            float y = (VirtualKeyboardGeometry.KeyBottomUM(row)
+                + VirtualKeyboardGeometry.KeyExtentUM * 0.5f) * 1e-6f;
+            return new Vector2(x, y);
+        }
+
+        /// <summary>Standard touch-typing finger for a letter (layout topology only).</summary>
+        public static KeyboardLab.Finger FingerFor(char c)
+        {
+            c = char.ToUpperInvariant(c);
+            FindLetter(c, out var row, out var col);
+            if (row == 0)
             {
-                throw new ArgumentException("hover height must be finite and non-negative");
+                // Q W E R T Y U I O P: R T left index, Y U right index
+                if (col <= 3) return (KeyboardLab.Finger)col;
+                if (col == 4) return KeyboardLab.Finger.LeftIndex;
+                if (col == 5 || col == 6) return KeyboardLab.Finger.RightIndex;
+                return (KeyboardLab.Finger)Mathf.Min(col - 4, 7);   // I O P → middle ring pinky
             }
-            return new Vector3(info.CenterMeters.x, info.CenterMeters.y, hoverHeightMeters);
+            if (row == 1)
+            {
+                // A S D F G H J K L: F G left index, H J right index
+                if (col <= 3) return (KeyboardLab.Finger)col;
+                if (col == 4) return KeyboardLab.Finger.LeftIndex;   // G
+                if (col == 5 || col == 6) return KeyboardLab.Finger.RightIndex; // H J
+                if (col == 7) return KeyboardLab.Finger.RightMiddle; // K
+                return KeyboardLab.Finger.RightRing;                 // L
+            }
+            // Z X C V B N M: V B left index, N M right index
+            if (col <= 3) return (KeyboardLab.Finger)col;
+            if (col == 4) return KeyboardLab.Finger.LeftIndex;      // B
+            return KeyboardLab.Finger.RightIndex;                   // N M
+        }
+
+        private static void FindLetter(char c, out int row, out int col)
+        {
+            for (row = 0; row < VirtualKeyboardGeometry.Rows.Length; row++)
+            {
+                col = VirtualKeyboardGeometry.Rows[row].IndexOf(c);
+                if (col >= 0)
+                {
+                    return;
+                }
+            }
+            throw new ArgumentException("not a letter key: " + c);
         }
     }
 
     /// <summary>
-    /// GLM-H12-101: typed text buffer over the Keyboard Lab layout —
-    /// deterministic press/commit semantics with an explicit cursor and a
-    /// typed-text readback for the seated keyboard demo.
+    /// GLM-H12-101 (rework 2): episode-aware event-driven text buffer. A
+    /// character enters ONLY through a typed Down event carrying an explicit
+    /// episode id, key identity, positioned fingertip probe and authorization
+    /// flag from the canonical seam. Duplicate Down events for the same
+    /// episode are idempotent (appended once); a new episode on the same
+    /// finger+key is a fresh, distinct press. Missed and cancelled events
+    /// never reach the text but are counted for the explicit denominators.
     /// </summary>
     public sealed class KeyboardTextBuffer
     {
         private readonly StringBuilder typed = new StringBuilder();
-        private char? pendingKey;
-        private int confirmedPresses;
-        private int rejectedPresses;
+        private readonly Dictionary<long, KeyboardLab.Finger> episodeFinger =
+            new Dictionary<long, KeyboardLab.Finger>();
+        private readonly Dictionary<KeyboardLab.Finger, char> heldByFinger =
+            new Dictionary<KeyboardLab.Finger, char>();
+        private readonly Dictionary<KeyboardLab.Finger, long> fingerLiveEpisode =
+            new Dictionary<KeyboardLab.Finger, long>();
+        private int staleUpCount;
+        private readonly HashSet<long> confirmedEpisodes = new HashSet<long>();
+        private int confirmedCount;
+        private int duplicateCount;
+        private int missedCount;
+        private int cancelledCount;
 
-        public int ConfirmedPresses { get { return confirmedPresses; } }
+        public int ConfirmedCount { get { return confirmedCount; } }
 
-        public int RejectedPresses { get { return rejectedPresses; } }
+        public int DuplicateCount { get { return duplicateCount; } }
+
+        public int StaleUpCount { get { return staleUpCount; } }
+
+        public int MissedCount { get { return missedCount; } }
+
+        public int CancelledCount { get { return cancelledCount; } }
 
         public string Text { get { return typed.ToString(); } }
 
+        /// <summary>Per-finger held keys (episode-aware Down state).</summary>
+        public IReadOnlyDictionary<KeyboardLab.Finger, char> HeldByFinger { get { return heldByFinger; } }
+
         /// <summary>
-        /// Press flow: aim at a key (hover), then confirm. Only valid letters
-        /// confirm; everything else is a counted rejection that leaves the
-        /// buffer untouched.
+        /// Applies a typed authorized Down event. The event carries its
+        /// episode id, the intended key identity and the positioned fingertip
+        /// probe; the canonical seam re-classifies the probe and the key
+        /// identity must agree. Exactly one of confirmed/duplicate/missed/
+        /// cancelled is counted per event.
         /// </summary>
-        public bool Aim(char c)
+        public KeyboardLab.FingertipProbe Down(
+            long episodeId, char key, KeyboardLab.Finger finger, Vector3 fingertipPositionMeters, bool contactAuthorized)
         {
-            if (!KeyboardLab.TryGetKey(c, out _))
+            var probe = KeyboardLab.FingertipProbe.Create(finger, fingertipPositionMeters, contactAuthorized);
+
+            if (!contactAuthorized)
             {
-                rejectedPresses++;
+                cancelledCount++;
+                return probe;
+            }
+            if (confirmedEpisodes.Contains(episodeId))
+            {
+                // Duplicate terminal for an episode we already consumed.
+                duplicateCount++;
+                return probe;
+            }
+            if (heldByFinger.ContainsKey(finger))
+            {
+                // The finger already has an ACTIVE episode: a second Down must
+                // not silently overwrite it — the active hold survives until
+                // its own Up arrives.
+                duplicateCount++;
+                return probe;
+            }
+
+            if (!VirtualKeyboardGeometry.TryGetCandidate(
+                fingertipPositionMeters.x, fingertipPositionMeters.y, fingertipPositionMeters.z,
+                out var candidate))
+            {
+                missedCount++;
+                return probe;
+            }
+            if (candidate.Key != char.ToUpperInvariant(key))
+            {
+                // Probe and declared key identity disagree: treat as missed.
+                missedCount++;
+                return probe;
+            }
+
+            confirmedEpisodes.Add(episodeId);
+            episodeFinger[episodeId] = finger;
+            fingerLiveEpisode[finger] = episodeId;
+            heldByFinger[finger] = candidate.Key;
+            typed.Append(candidate.Key);
+            confirmedCount++;
+            return probe;
+        }
+
+        /// <summary>
+        /// Up event WITH episode identity: only the Up matching the finger's
+        /// CURRENT live episode releases it. An Up from an older episode
+        /// (delayed duplicate) is a counted no-op that leaves the newer hold
+        /// intact — text is never touched by terminals.
+        /// </summary>
+        public bool Up(KeyboardLab.Finger finger, long episodeId)
+        {
+            char held;
+            if (!heldByFinger.TryGetValue(finger, out held))
+            {
                 return false;
             }
-            pendingKey = char.ToUpperInvariant(c);
-            return true;
-        }
-
-        /// <summary>Confirms the pending key press, appending its letter.</summary>
-        /// <summary>
-        /// GLM-H12-102 rework 3: the ONLY entry point the arbiter bridge
-        /// uses. The caller (arbiter) has already validated the episode,
-        /// re-classified the positioned probe through the canonical seam and
-        /// deduplicated by episode id — this method appends exactly the
-        /// validated key. Aim/Confirm remain for the pure-layout lab but the
-        /// arbiter bridge never calls them.
-        /// </summary>
-        public bool ConsumeTypedEpisode(long episodeId, char validatedKey)
-        {
-            if (typedEpisodes.Contains(episodeId))
+            long liveEpisode;
+            if (!fingerLiveEpisode.TryGetValue(finger, out liveEpisode) || liveEpisode != episodeId)
             {
-                return false; // idempotent at the buffer level too
-            }
-            typedEpisodes.Add(episodeId);
-            typed.Append(validatedKey);
-            confirmedPresses++;
-            return true;
-        }
-
-        private readonly HashSet<long> typedEpisodes = new HashSet<long>();
-
-        public bool Confirm()
-        {
-            if (pendingKey == null)
-            {
-                rejectedPresses++;
+                staleUpCount++;
                 return false;
             }
-            typed.Append(pendingKey.Value);
-            pendingKey = null;
-            confirmedPresses++;
-            return true;
+            fingerLiveEpisode.Remove(finger);
+            return heldByFinger.Remove(finger);
         }
 
-        /// <summary>Removes the last confirmed letter (backspace).</summary>
         public bool Backspace()
         {
             if (typed.Length == 0)
@@ -252,11 +273,13 @@ namespace Neuralife.VirtualHand
             return true;
         }
 
-        /// <summary>Clears the text and the pending aim; counters are kept for the receipt.</summary>
         public void Reset()
         {
             typed.Length = 0;
-            pendingKey = null;
+            episodeFinger.Clear();
+            heldByFinger.Clear();
+            fingerLiveEpisode.Clear();
+            confirmedEpisodes.Clear();
         }
     }
 }
