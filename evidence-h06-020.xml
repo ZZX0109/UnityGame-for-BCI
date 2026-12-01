@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="8" result="Failed(Child)" total="8" passed="7" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-01 13:05:54Z" end-time="2026-12-01 13:05:54Z" duration="0.0540409">
+  <test-suite type="TestSuite" id="1193" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="152" result="Failed" site="Child" start-time="2026-12-01 13:05:54Z" end-time="2026-12-01 13:05:54Z" duration="0.054041" total="8" passed="7" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1373" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h06-wrist-arm/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="127" result="Failed" site="Child" start-time="2026-12-01 13:05:54Z" end-time="2026-12-01 13:05:54Z" duration="0.032181" total="8" passed="7" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="46772" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1374" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="125" result="Failed" site="Child" start-time="2026-12-01 13:05:54Z" end-time="2026-12-01 13:05:54Z" duration="0.030124" total="8" passed="7" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1375" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="125" result="Failed" site="Child" start-time="2026-12-01 13:05:54Z" end-time="2026-12-01 13:05:54Z" duration="0.028590" total="8" passed="7" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1377" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="100" result="Failed" site="Child" start-time="2026-12-01 13:05:54Z" end-time="2026-12-01 13:05:54Z" duration="0.025481" total="8" passed="7" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1364" name="WristArmContinuityTests" fullname="Neuralife.VirtualHand.Tests.WristArmContinuityTests" classname="Neuralife.VirtualHand.Tests.WristArmContinuityTests" runstate="Runnable" testcasecount="8" result="Failed" site="Child" start-time="2026-12-01 13:05:54Z" end-time="2026-12-01 13:05:54Z" duration="0.021172" total="8" passed="7" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1367" name="CollapsedBone_Breaks" fullname="Neuralife.VirtualHand.Tests.WristArmContinuityTests.CollapsedBone_Breaks" methodname="CollapsedBone_Breaks" classname="Neuralife.VirtualHand.Tests.WristArmContinuityTests" runstate="Runnable" seed="1872131256" result="Passed" start-time="2026-12-01 13:05:54Z" end-time="2026-12-01 13:05:54Z" duration="0.006335" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1365" name="ContinuousChain_Accepted" fullname="Neuralife.VirtualHand.Tests.WristArmContinuityTests.ContinuousChain_Accepted" methodname="ContinuousChain_Accepted" classname="Neuralife.VirtualHand.Tests.WristArmContinuityTests" runstate="Runnable" seed="906863051" result="Passed" start-time="2026-12-01 13:05:54Z" end-time="2026-12-01 13:05:54Z" duration="0.000821" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1369" name="DegenerateInputs_Typed" fullname="Neuralife.VirtualHand.Tests.WristArmContinuityTests.DegenerateInputs_Typed" methodname="DegenerateInputs_Typed" classname="Neuralife.VirtualHand.Tests.WristArmContinuityTests" runstate="Runnable" seed="1531206614" result="Passed" start-time="2026-12-01 13:05:54Z" end-time="2026-12-01 13:05:54Z" duration="0.000227" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1372" name="FirstPerson_SameBodySpacePath_AcceptsBentArm" fullname="Neuralife.VirtualHand.Tests.WristArmContinuityTests.FirstPerson_SameBodySpacePath_AcceptsBentArm" methodname="FirstPerson_SameBodySpacePath_AcceptsBentArm" classname="Neuralife.VirtualHand.Tests.WristArmContinuityTests" runstate="Runnable" seed="827206491" result="Passed" start-time="2026-12-01 13:05:54Z" end-time="2026-12-01 13:05:54Z" duration="0.000179" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1368" name="FoldedElbow_OutsideRom" fullname="Neuralife.VirtualHand.Tests.WristArmContinuityTests.FoldedElbow_OutsideRom" methodname="FoldedElbow_OutsideRom" classname="Neuralife.VirtualHand.Tests.WristArmContinuityTests" runstate="Runnable" seed="1228483169" result="Failed" start-time="2026-12-01 13:05:54Z" end-time="2026-12-01 13:05:54Z" duration="0.003147" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[  a fully folded arm also collapses the forearm segment
+  Expected: BoneLengthBreak
+  But was:  ElbowAngleOutsideRom
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.Tests.WristArmContinuityTests.FoldedElbow_OutsideRom () [0x000ae] in C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h06-wrist-arm\Assets\VirtualHand\Tests\WristArmContinuityTests.cs:67
+]]></stack-trace>
+                </failure>
+              </test-case>
+              <test-case id="1371" name="LeftAndRight_Independent_NoMirroring" fullname="Neuralife.VirtualHand.Tests.WristArmContinuityTests.LeftAndRight_Independent_NoMirroring" methodname="LeftAndRight_Independent_NoMirroring" classname="Neuralife.VirtualHand.Tests.WristArmContinuityTests" runstate="Runnable" seed="1026217571" result="Passed" start-time="2026-12-01 13:05:54Z" end-time="2026-12-01 13:05:54Z" duration="0.000308" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1370" name="OptInCalibration_FromLiveSample" fullname="Neuralife.VirtualHand.Tests.WristArmContinuityTests.OptInCalibration_FromLiveSample" methodname="OptInCalibration_FromLiveSample" classname="Neuralife.VirtualHand.Tests.WristArmContinuityTests" runstate="Runnable" seed="2068070748" result="Passed" start-time="2026-12-01 13:05:54Z" end-time="2026-12-01 13:05:54Z" duration="0.000854" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1366" name="StretchedBone_Breaks" fullname="Neuralife.VirtualHand.Tests.WristArmContinuityTests.StretchedBone_Breaks" methodname="StretchedBone_Breaks" classname="Neuralife.VirtualHand.Tests.WristArmContinuityTests" runstate="Runnable" seed="1557712695" result="Passed" start-time="2026-12-01 13:05:54Z" end-time="2026-12-01 13:05:54Z" duration="0.000148" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
