@@ -1,0 +1,13 @@
+{
+  "schema_version": "neuralife.grasp-geometry-validation/1.0.0",
+  "data_file": "Assets/VirtualHand/Experiments/GraspGeometry/GraspGeometrySamples.ndjson",
+  "sha256": "e72e573951b80fcbee5fa3fe6fc8f6ec7c3eed733bb20edb306c8db399fe383f",
+  "records": 40,
+  "valid_records": 14,
+  "invalid_records": 26,
+  "maximum_palm_local_m": 0.20755703345424645,
+  "metadata_errors": 0,
+  "coordinate_frame": "contact_position=unity_world; object_local=target; palm_local=elena_palm",
+  "unit": "m",
+  "provenance": "synthetic_scene_asset_readback"
+}
