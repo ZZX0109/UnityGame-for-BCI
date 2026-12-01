@@ -1,0 +1,15 @@
+{
+  "schema": "neuralife.grasp-geometry-validation/1.0.0",
+  "records": 40,
+  "valid": 14,
+  "invalid": 26,
+  "shapes": ["box", "cylinder", "plane", "sphere"],
+  "hands": ["left", "right"],
+  "source_types": ["REPLAY"],
+  "data_schema": "neuralife.grasp-geometry/1.1.0",
+  "all_surface_distance_nonnegative": true,
+  "max_world_recompute_error_m": 9.404807274515777e-09,
+  "max_normal_norm_error": 5.755474230539903e-08,
+  "max_distance_parity_error_m": 0.0,
+  "ndjson_sha256": "77bcde99eb3e1308650a22e88ef49053d168eacc0bfa322601049791554e8e50"
+}
