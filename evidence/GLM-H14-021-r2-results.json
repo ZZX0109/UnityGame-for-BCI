@@ -1,0 +1,23 @@
+{
+  "task": "GLM-H14-021",
+  "title": "intent stream seam — rework 2 (independent frozen allow-list, immutable view)",
+  "generatedAt": "2026-12-02T04:05+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.IntentReplaySourceTests",
+    "resultsXml": "Logs/glm-h14-021-r2-results.xml",
+    "resultsXmlSha256": "85c0785d0fe6e6f321805453729d8b7bf94c889ed600a6e91cc54d7440101312",
+    "total": 8, "passed": 8, "failed": 0, "exitCode": 0
+  },
+  "newCases": [
+    { "name": "R2_DeclaredClasses_AreTrulyImmutable", "result": "Passed" },
+    { "name": "R2_EmptyAllowList_IsRefusedAtConstruction", "result": "Passed" },
+    { "name": "ClassMismatch_UnknownClassRefused_NoImplicitMapping (rewritten: misspelled fixture class refused)", "result": "Passed" }
+  ],
+  "fixes": [
+    "Class allow-list frozen from INDEPENDENT scenario metadata (constructor parameter separate from the fixture); empty allow-list refused",
+    "DeclaredClasses backed by ReadOnlyCollection over a private sorted copy - cast-back to List<T> fails (verified)",
+    "A misspelled fixture class outside the metadata is refused (ClassMismatch), never adopted (zero implicit mapping)"
+  ]
+}
