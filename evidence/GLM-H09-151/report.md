@@ -20,6 +20,10 @@
 
 目标点为**人工授权的夹具数据**，非抓握分类、非实测手接触或力证据；场景仅_stock collider_的诊断用途；验证全部离线合成（Unity EditMode + 场景构建），无真机/人体声明。分组回归按规格推迟至集成检查点。
 
+## ASTRA-DEV 增补（ASTRA-DEV-GLM-H09-151-V1，部分采纳）
+
+Astra 建议二选一：本任务内补 object/world 纯函数或留给 H09-022。**采纳最小零依赖子集**：`PointToWorld`/`NormalToWorld`/`PointToLocal`/`NormalToLocal` 四个纯函数——法线走 inverse-transpose（非均匀缩放下唯一正确路径），附 3 个定向测试（34 目标往返一致性、非均匀缩放下 world 法线保持 + naive TransformDirection 路径至少一目标分歧防抽水、刚体变换距离保持）。**Elena 指垫/掌面 surface descriptor 留给 H09-022**（涉及真实资产 Transform 导出，超出本任务 change_plan 的 6 文件边界）；接触事件仍由现有状态机产生，34 目标表未动。**20/20 PASS**（`targeted.xml`、`unity-targeted-astra.log`）。迭代 2 轮：CS0019（NUnit 约束不能与 `||` 组合）→ 首版 guard 对轴对齐法线零分歧（轴对齐法线在对角缩放下两条路径归一化后同向）→ 改为全 34 目标扫描 + 累计分歧计数。
+
 ## Commit
 
 单一本地提交（`git log` 首行，含实现、测试、场景、.meta 与证据）。回滚：revert 该孤立提交，不影响其他 worktree。
