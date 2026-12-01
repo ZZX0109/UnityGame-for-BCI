@@ -1,0 +1,163 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Neuralife.VirtualHand.Interaction
+{
+    /// <summary>How the object is currently oriented relative to the grasp.</summary>
+    public enum ObjectOrientation
+    {
+        /// <summary>Initial grasp orientation.</summary>
+        Upright = 0,
+        /// <summary>Rotated around the grasp axis (still upright-ish).</summary>
+        Rotated = 1,
+        /// <summary>Flipped beyond 90° from the initial orientation.</summary>
+        Flipped = 2,
+        /// <summary>Returned to within the flip tolerance of upright.</summary>
+        Restored = 3,
+    }
+
+    /// <summary>One logged rotate/flip event.</summary>
+    public struct RotationLogEntry
+    {
+        public double Time;
+        public int ObjectId;
+        /// <summary>Cumulative rotation around the grasp axis (radians, signed).</summary>
+        public float CumulativeRotationRad;
+        /// <summary>Cumulative flip angle from the initial orientation (radians, 0..π).</summary>
+        public float FlipAngleRad;
+        public ObjectOrientation Orientation;
+        /// <summary>"rotate", "flip_start", "flip_complete", "flip_restored", "refused_not_held".</summary>
+        public string Reason;
+    }
+
+    /// <summary>
+    /// H10-102: single-hand sphere/cylinder rotate-and-flip scenario layer.
+    ///
+    /// Deterministic software-only simulation: while an object is held
+    /// (caller-declared, e.g. from an accepted grasp layer), caller-supplied
+    /// twist and flip observations accumulate into rotation/flip state.
+    /// Rotation is signed and unbounded (a cylinder can be spun); flip is the
+    /// tilt away from the initial orientation, bounded to 0..π, and the
+    /// object is Flipped once past 90° and Restored when it comes back.
+    /// Sphere fixtures rotate without a preferred axis; cylinder fixtures
+    /// rotate about their long axis only (twists about other axes are flips).
+    ///
+    /// Emits scenario logs only — never contact events — and touches no
+    /// shared contact/grasp/routing owner.
+    /// </summary>
+    public sealed class GLMH10102Runtime
+    {
+        /// <summary>Flip angle (rad) beyond which the object counts as flipped.</summary>
+        public const float FlipThresholdRad = Mathf.PI / 2f;
+
+        private sealed class State
+        {
+            public bool IsSphere;
+            public float CumulativeRotation;
+            public float FlipAngle;
+            public ObjectOrientation Orientation = ObjectOrientation.Upright;
+            public bool FlipLogged;
+        }
+
+        private readonly Dictionary<int, State> _held = new Dictionary<int, State>();
+        private readonly List<RotationLogEntry> _log = new List<RotationLogEntry>();
+
+        /// <summary>Scenario log (rotate/flip transitions).</summary>
+        public IReadOnlyList<RotationLogEntry> Log => _log;
+
+        /// <summary>Whether the object is currently simulated as held for rotation.</summary>
+        public bool IsHeld(int objectId) => _held.ContainsKey(objectId);
+
+        /// <summary>Cumulative signed rotation around the grasp axis (radians).</summary>
+        public float CumulativeRotation(int objectId) =>
+            _held.TryGetValue(objectId, out var s) ? s.CumulativeRotation : 0f;
+
+        /// <summary>Current flip angle away from the initial orientation (radians, 0..π).</summary>
+        public float FlipAngle(int objectId) =>
+            _held.TryGetValue(objectId, out var s) ? s.FlipAngle : 0f;
+
+        /// <summary>
+        /// Marks the object as held for rotation. <paramref name="isSphere"/>
+        /// selects the sphere (axis-free) versus cylinder (long-axis) model.
+        /// </summary>
+        public bool BeginRotate(int objectId, bool isSphere, double time)
+        {
+            if (_held.ContainsKey(objectId)) return false;
+            _held[objectId] = new State { IsSphere = isSphere };
+            _log.Add(Entry(objectId, 0f, 0f, ObjectOrientation.Upright, "rotate_ready", time));
+            return true;
+        }
+
+        /// <summary>Ends the rotation scenario for the object (idempotent).</summary>
+        public void EndRotate(int objectId, double time)
+        {
+            if (_held.Remove(objectId))
+                _log.Add(Entry(objectId, 0f, 0f, ObjectOrientation.Upright, "rotate_ended", time));
+        }
+
+        /// <summary>
+        /// Applies one twist observation: signed radians around the grasp
+        /// axis (cylinder long axis; any axis for a sphere). Refused when the
+        /// object is not held.
+        /// </summary>
+        public bool Rotate(int objectId, float deltaRadians, double time)
+        {
+            if (float.IsNaN(deltaRadians) || float.IsInfinity(deltaRadians))
+                throw new ArgumentException("rotation must be finite");
+            if (!_held.TryGetValue(objectId, out var s)) return false;
+
+            s.CumulativeRotation += deltaRadians;
+            _log.Add(Entry(objectId, s.CumulativeRotation, s.FlipAngle, s.Orientation, "rotate", time));
+            return true;
+        }
+
+        /// <summary>
+        /// Applies one tilt observation: radians away from the initial
+        /// orientation (0..π). Crossing 90° logs a flip; coming back logs a
+        /// restore. Refused when the object is not held.
+        /// </summary>
+        public bool Tilt(int objectId, float angleRadFromInitial, double time)
+        {
+            if (float.IsNaN(angleRadFromInitial) || float.IsInfinity(angleRadFromInitial))
+                throw new ArgumentException("tilt must be finite");
+            if (angleRadFromInitial < 0f) angleRadFromInitial = 0f;
+            if (angleRadFromInitial > Mathf.PI) angleRadFromInitial = Mathf.PI;
+            if (!_held.TryGetValue(objectId, out var s)) return false;
+
+            s.FlipAngle = angleRadFromInitial;
+            var previous = s.Orientation;
+            if (angleRadFromInitial >= FlipThresholdRad)
+            {
+                s.Orientation = ObjectOrientation.Flipped;
+                if (!s.FlipLogged)
+                {
+                    s.FlipLogged = true;
+                    _log.Add(Entry(objectId, s.CumulativeRotation, s.FlipAngle, s.Orientation, "flip_complete", time));
+                    return true;
+                }
+            }
+            else if (s.FlipLogged && previous == ObjectOrientation.Flipped)
+            {
+                s.Orientation = ObjectOrientation.Restored;
+                s.FlipLogged = false;
+                _log.Add(Entry(objectId, s.CumulativeRotation, s.FlipAngle, s.Orientation, "flip_restored", time));
+                return true;
+            }
+            else
+            {
+                s.Orientation = ObjectOrientation.Rotated;
+            }
+            return true;
+        }
+
+        private static RotationLogEntry Entry(int objectId, float rotation, float flip,
+            ObjectOrientation orientation, string reason, double time) =>
+            new RotationLogEntry
+            {
+                Time = time, ObjectId = objectId,
+                CumulativeRotationRad = rotation, FlipAngleRad = flip,
+                Orientation = orientation, Reason = reason,
+            };
+    }
+}

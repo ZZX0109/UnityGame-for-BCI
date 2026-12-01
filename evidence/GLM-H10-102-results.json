@@ -1,0 +1,26 @@
+{
+  "task": "GLM-H10-102",
+  "title": "单手球体/圆柱旋转和翻转",
+  "generatedAt": "2026-12-01T22:18+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.GLMH10102Tests",
+    "resultsXml": "Logs/glm-h10-102-editmode-results.xml",
+    "resultsXmlSha256": "4dbe441bab0aab872720b7c0b43e20421a7226ca15941b1b594ec8604619dfe7",
+    "total": 6, "passed": 6, "failed": 0, "exitCode": 0
+  },
+  "cases": [
+    { "name": "BeginRotate_OncePerObject", "result": "Passed" },
+    { "name": "CylinderRotation_AccumulatesSigned", "result": "Passed" },
+    { "name": "FlipPast90Degrees_ThenRestore", "result": "Passed" },
+    { "name": "Tilt_ClampedToPi", "result": "Passed" },
+    { "name": "NotHeld_Refused", "result": "Passed" },
+    { "name": "NonFinite_Throws", "result": "Passed" }
+  ],
+  "deliverables": [
+    "Assets/VirtualHand/Scripts/H10/glm-h10-102.cs",
+    "Assets/VirtualHand/Tests/GLMH10102Tests.cs"
+  ],
+  "provenance": "twist/tilt are caller-supplied simulated observations; scenario layer emits logs only; shared contact/grasp owners untouched"
+}
