@@ -1,0 +1,38 @@
+{
+  "task": "GLM-H07-022",
+  "generated_at": "2026-12-01",
+  "agent": "glm",
+  "model": "new-provider/glm-5.3-flash",
+  "worktree": "C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h07-022",
+  "branch": "agent/glm-h07-022",
+  "baseline_commit": "6bfe118",
+  "results": {
+    "targeted": {
+      "filter": "Neuralife.VirtualHand.Tests.GLM_H07_022Tests",
+      "platform": "EditMode",
+      "unity": "2022.3.62f3c1",
+      "exit_code": 0,
+      "total": 9,
+      "passed": 9,
+      "failed": 0,
+      "xml": "evidence/logs/glm-h07-022-targeted.xml",
+      "log": "evidence/logs/glm-h07-022-targeted.log"
+    }
+  },
+  "files_added": [
+    "Assets/VirtualHand/Scripts/Runtime/Tracking/CanonicalFrameBuffer.cs",
+    "Assets/VirtualHand/Tests/GLM-H07-022Tests.cs"
+  ],
+  "metrics": {
+    "predicted_frames_never_labelled_measured": true,
+    "bounded_latency_documented": true,
+    "fixed_traces_reproduce_exactly": true
+  },
+  "honest_intermediates": [
+    "CS0102: _segmentStartTimestamp declared twice — duplicate removed"
+  ],
+  "scope_notes": [
+    "Pure C# bounded buffer; production callers of Sample belong to downstream tasks.",
+    "No full regression this round (single-task round; <3 compatible tasks since last wide run)."
+  ]
+}
