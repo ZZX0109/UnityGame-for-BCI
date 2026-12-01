@@ -68,6 +68,19 @@ namespace Neuralife.VirtualHand.Diagnostics
             return side == HandSide.Left ? leftDriver : rightDriver;
         }
 
+        /// <summary>
+        /// Guards every public entry point: only the two explicitly declared
+        /// sides are accepted. Anything else (including an out-of-range cast
+        /// like (HandSide)7) is typed-refused instead of aliasing the right
+        /// driver or indexing outside the two-hand storage.
+        /// </summary>
+        private static void ValidateSide(HandSide side)
+        {
+            if (side != HandSide.Left && side != HandSide.Right)
+                throw new ArgumentOutOfRangeException(nameof(side), (int)side,
+                    "side must be exactly HandSide.Left or HandSide.Right");
+        }
+
         private float Flex(HandSide side, int channel)
         {
             return _flexion[(int)side * FlexionChannelCount + channel];
@@ -203,6 +216,7 @@ namespace Neuralife.VirtualHand.Diagnostics
         /// </summary>
         public bool SetFlexionControl(HandSide side, int channel, float value)
         {
+            ValidateSide(side);
             if (channel < 0 || channel >= FlexionChannelCount)
                 throw new ArgumentOutOfRangeException(nameof(channel), channel,
                     $"channel must be 0..{FlexionChannelCount - 1}");
@@ -218,6 +232,7 @@ namespace Neuralife.VirtualHand.Diagnostics
         /// <summary>Current manual channel value, normalized 0..1.</summary>
         public float GetFlexionControl(HandSide side, int channel)
         {
+            ValidateSide(side);
             if (channel < 0 || channel >= FlexionChannelCount)
                 throw new ArgumentOutOfRangeException(nameof(channel), channel,
                     $"channel must be 0..{FlexionChannelCount - 1}");
@@ -231,6 +246,7 @@ namespace Neuralife.VirtualHand.Diagnostics
         /// </summary>
         public DrivenJointReading ReadDrivenJoint(HandSide side, int channel)
         {
+            ValidateSide(side);
             if (channel < 0 || channel >= FlexionChannelCount)
                 throw new ArgumentOutOfRangeException(nameof(channel), channel,
                     $"channel must be 0..{FlexionChannelCount - 1}");
@@ -254,6 +270,7 @@ namespace Neuralife.VirtualHand.Diagnostics
         /// </summary>
         public IReadOnlyList<string> GetCoupledPaths(HandSide side, int channel)
         {
+            ValidateSide(side);
             if (_coupled.TryGetValue(side, out var perChannel) &&
                 perChannel.TryGetValue(channel, out var list))
                 return list;
@@ -266,6 +283,8 @@ namespace Neuralife.VirtualHand.Diagnostics
         /// <summary>Deterministic reset of the given side(s) only; safe during a sweep.</summary>
         public void ResetControls(params HandSide[] sides)
         {
+            if (sides == null) throw new ArgumentNullException(nameof(sides));
+            foreach (HandSide listed in sides) ValidateSide(listed);
             foreach (HandSide side in sides)
             {
                 for (int c = 0; c < FlexionChannelCount; c++) SetFlex(side, c, 0f);
@@ -282,6 +301,7 @@ namespace Neuralife.VirtualHand.Diagnostics
         /// </summary>
         public float[] SweepOneFinger(HandSide side, int channel)
         {
+            ValidateSide(side);
             float[] pattern = { 0f, 0.25f, 0.5f, 0.75f, 1f, 0.75f, 0.5f, 0.25f, 0f };
             var applied = new float[pattern.Length];
             for (int i = 0; i < pattern.Length; i++)
@@ -311,6 +331,7 @@ namespace Neuralife.VirtualHand.Diagnostics
         /// </summary>
         public SweepResult SweepWithPeakSampling(HandSide side, int channel)
         {
+            ValidateSide(side);
             float[] pattern = { 0f, 0.25f, 0.5f, 0.75f, 1f, 0.75f, 0.5f, 0.25f, 0f };
             var result = new SweepResult { PeakDeg = 0f, Values = (float[])pattern.Clone() };
             foreach (float value in pattern)
@@ -366,6 +387,7 @@ namespace Neuralife.VirtualHand.Diagnostics
         /// </summary>
         public void SwapBindingsForDiagnostics(HandSide side, int channelA, int channelB)
         {
+            ValidateSide(side);
             var bones = _boundBones[side];
             (bones[channelA], bones[channelB]) = (bones[channelB], bones[channelA]);
             var paths = _boundPaths[side];

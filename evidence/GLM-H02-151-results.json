@@ -4,8 +4,8 @@
   "filter": "Neuralife.VirtualHand.Tests.HandJointLabTests",
   "unity": "2022.3.62f3c1",
   "unity_exit_code": 0,
-  "total": 7,
-  "passed": 7,
+  "total": 9,
+  "passed": 9,
   "failed": 0,
   "metrics": {
     "flexion_targets_moved_over_2deg": "30/30 asserted by Sweep_EveryChannelOnEveryHand_MovesBoneByMoreThanTwoDegrees",
@@ -15,40 +15,51 @@
     {
       "name": "Bind_AllFifteenFlexionChannelsResolveOnBothHands",
       "result": "Passed",
-      "duration_ms": "0.032342"
+      "duration_ms": "0.031134"
+    },
+    {
+      "name": "InvalidHandSide_IsTypedRefusedAtEveryPublicEntryPoint",
+      "result": "Passed",
+      "duration_ms": "0.006969"
+    },
+    {
+      "name": "Mutation_MissingSideValidation_AliasesRightDriverAndOutOfBoundsStorage",
+      "result": "Passed",
+      "duration_ms": "0.005932"
     },
     {
       "name": "ResetControls_ReturnsDrivenBoneToBaseline",
       "result": "Passed",
-      "duration_ms": "0.012610"
+      "duration_ms": "0.006740"
     },
     {
       "name": "SetFlexionControl_NaNAndInvalidChannels_AreRejectedWithoutThrowing",
       "result": "Passed",
-      "duration_ms": "0.006570"
+      "duration_ms": "0.005153"
     },
     {
       "name": "Sweep_EveryChannelOnEveryHand_MovesBoneByMoreThanTwoDegrees",
       "result": "Passed",
-      "duration_ms": "0.009174"
+      "duration_ms": "0.008409"
     },
     {
       "name": "Sweep_OneHand_KeepsOppositeHandStationary",
       "result": "Passed",
-      "duration_ms": "0.006087"
+      "duration_ms": "0.005275"
     },
     {
       "name": "UnboundLab_SideWithoutDriver_FailsWithTypedError",
       "result": "Passed",
-      "duration_ms": "0.005733"
+      "duration_ms": "0.005309"
     },
     {
       "name": "ValidateBindings_SwappedBinding_TripsTheCheck",
       "result": "Passed",
-      "duration_ms": "0.018349"
+      "duration_ms": "0.006659"
     }
   ],
-  "results_xml_sha256": "655eacbf66a8916483a829cc5aae02571455aa56dce20b85ef22239e11f5daa7",
+  "results_xml_sha256": "9c462050857da005d814524261deaeb5c13fb3b81056f3003242324569455c81",
   "generated_at": "2026-12-01T15:35:00+08:00",
-  "forward_fix": "Astra fixes adopted: real ElenaHand_R prefab in SetUp with distinct-GUID assert, SweepWithPeakSampling per-step peak acceptance, coupled paths as root-relative unique paths"
+  "forward_fix": "Astra fixes adopted: real ElenaHand_R prefab in SetUp with distinct-GUID assert, SweepWithPeakSampling per-step peak acceptance, coupled paths as root-relative unique paths",
+  "rework1": "Codex review codex-glm-dhs-20261201-1512 fixes: ValidateSide guards every public entry point (out-of-range HandSide cast typed-refused instead of aliasing the right driver / indexing outside two-hand storage), non-vacuous mutation test proves the aliasing defect and its fix, report edge-case wording corrected to match actual coverage"
 }

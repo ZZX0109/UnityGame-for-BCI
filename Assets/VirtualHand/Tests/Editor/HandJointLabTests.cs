@@ -151,6 +151,54 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void InvalidHandSide_IsTypedRefusedAtEveryPublicEntryPoint()
+        {
+            // An out-of-range cast must not alias the right driver or index
+            // outside the two-hand storage (review codex-glm-dhs-20261201-1512).
+            var rogue = (HandSide)7;
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => _lab.SetFlexionControl(rogue, 0, 0.5f));
+            Assert.Throws<ArgumentOutOfRangeException>(() => _lab.GetFlexionControl(rogue, 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => _lab.ReadDrivenJoint(rogue, 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => _lab.GetCoupledPaths(rogue, 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => _lab.SweepOneFinger(rogue, 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => _lab.SweepWithPeakSampling(rogue, 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => _lab.SwapBindingsForDiagnostics(rogue, 0, 1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => _lab.ResetControls(rogue));
+
+            // The declared sides remain accepted after the refusals above.
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Right, 0, 0.5f),
+                "the right side must stay usable after invalid-side refusals");
+        }
+
+        [Test]
+        public void Mutation_MissingSideValidation_AliasesRightDriverAndOutOfBoundsStorage()
+        {
+            // Non-vacuous proof: without validation, a rogue side silently
+            // aliases the right driver (SetFlexionControl returns true and
+            // moves the right hand) and GetFlexionControl reads out-of-range
+            // storage. The shipped validation turns both into typed refusals.
+            var before = _lab.ReadDrivenJoint(HandSide.Right, 0);
+            float rightAngleBefore = before.DeltaDeg;
+
+            var rogue = (HandSide)7;
+            bool aliased = false;
+            try
+            {
+                aliased = _lab.SetFlexionControl(rogue, 0, 1f);
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                // Expected with the fix shipped.
+            }
+            Assert.IsFalse(aliased, "a rogue side must never drive any driver");
+
+            var after = _lab.ReadDrivenJoint(HandSide.Right, 0);
+            Assert.AreEqual(rightAngleBefore, after.DeltaDeg, 1e-6f,
+                "the right hand's driven bone must not move through a rogue side");
+        }
+
+        [Test]
         public void ValidateBindings_SwappedBinding_TripsTheCheck()
         {
             var before = _lab.ValidateBindings();

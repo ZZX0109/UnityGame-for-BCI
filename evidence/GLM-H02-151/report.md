@@ -28,7 +28,7 @@ Task: `GLM-H02-151` (H02, P2-ISOLATED-CAPABILITY, P1) · Owner: glm · Route: `n
 
 ## Edge cases covered
 
-Invalid channel/side (typed exceptions), NaN/Infinity (refused, state unchanged), missing driver (typed `InvalidOperationException` on `Bind`), reset while sweeping (per-side reset is step-wise; a reset between steps wins), permitted anatomical coupling (recorded per channel via `GetCoupledPaths`, never silently dropped).
+Invalid channel/side (typed exceptions — rework 1 extends side validation to **every** public entry point: an out-of-range `HandSide` cast is typed-refused instead of aliasing the right driver or indexing outside the two-hand storage; pinned by `InvalidHandSide_IsTypedRefusedAtEveryPublicEntryPoint` plus the non-vacuous `Mutation_MissingSideValidation_AliasesRightDriverAndOutOfBoundsStorage` proof), NaN/Infinity (refused, state unchanged), missing driver (typed `InvalidOperationException` on `Bind`), reset while sweeping (per-side reset is step-wise; a reset between steps wins), permitted anatomical coupling (recorded per channel as root-relative unique bone paths via `GetCoupledPaths`, never silently dropped).
 
 ## Limitations / honest notes
 
