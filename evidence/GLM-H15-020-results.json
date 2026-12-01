@@ -11,8 +11,8 @@
   },
   "test_filter": "Neuralife.VirtualHand.Tests.GLMH15_020Tests",
   "test_platform": "EditMode",
-  "test_total": 14,
-  "test_passed": 14,
+  "test_total": 19,
+  "test_passed": 19,
   "test_failed": 0,
   "unity_exit_code": 0,
   "evidence_files": [
@@ -24,8 +24,18 @@
   "deliverables": {
     "production": "Assets/VirtualHand/Scripts/Runtime/Control/SharedControlArbiter.cs",
     "tests": "Assets/VirtualHand/Tests/GLM-H15-020Tests.cs",
-    "classes": ["SharedControlArbiter", "SharedControlDecision", "SharedControlRefusal", "AuthorityLedger", "AuthorityLedgerEntry"],
-    "frozen_functions": ["Arbitrate", "ProjectSafety", "RecordCounterfactual"]
+    "classes": [
+      "SharedControlArbiter",
+      "SharedControlDecision",
+      "SharedControlRefusal",
+      "AuthorityLedger",
+      "AuthorityLedgerEntry"
+    ],
+    "frozen_functions": [
+      "Arbitrate",
+      "ProjectSafety",
+      "RecordCounterfactual"
+    ]
   },
   "design": {
     "channel_separation": "measurement / inference (intent) / assistance stay separate provenance classes end to end; the composed post command is a projection of the arbitrated blend and is never relabelled as a source channel",
@@ -57,5 +67,17 @@
     "synthetic normalized 0..1 command fixtures only; no device, patient or clinical data",
     "dt is an explicit per-call parameter (16 ms in tests); no internal clock, no .Time namespace",
     "broad full regression deferred to the configured 3-5 task integration checkpoint per spec steps"
-  ]
+  ],
+  "rework_r2": {
+    "fixes": [
+      "array-length gate: CHANNEL_COUNT typed refusal for short channels (no exception on valid-finite 1-element arrays)",
+      "additive blend frozen to R13 HandSynergyDecoder.Arbitrate (zero-shortcut + double arithmetic + per-channel 0..1 clamp), bit-for-bit parity test",
+      "continuous unassisted history: the isolated projector advances on every valid step; no-assistance steps record their real projection instead of skipping",
+      "Entries is a true ReadOnlyCollection (cast-back write tested as NotSupportedException)",
+      "Clipped duplicated between decision and ledger (no shared storage)",
+      "RecordCounterfactual validates shape/finiteness, refuses to rewrite recorded evidence, UNKNOWN stays UNKNOWN",
+      "timeSeconds finite gate (NON_FINITE_TIME); ledger records audited inputs (UserProvenance/UserCommand/AssistanceCommand)"
+    ],
+    "tests": 19
+  }
 }

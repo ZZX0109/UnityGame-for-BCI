@@ -1,16 +1,19 @@
 using NUnit.Framework;
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using Neuralife.VirtualHand.Control;
+using Neuralife.VirtualHand.Control.Synergy;
 using UnityEngine;
 
 namespace Neuralife.VirtualHand.Tests
 {
     /// <summary>
     /// GLM-H15-020 targeted EditMode tests: shared-control arbitration with
-    /// explicit authority, accepted-composer safety projection, append-only
-    /// ledger and recorded counterfactuals. All inputs are synthetic;
-    /// no device, patient or clinical claim.
+    /// explicit authority, R13-parity additive blend, the accepted-composer
+    /// safety projection, an append-only ledger with audited inputs and a
+    /// continuous unassisted counterfactual history. All inputs are
+    /// synthetic; no device, patient or clinical claim.
     /// </summary>
     public class GLMH15_020Tests
     {
@@ -53,7 +56,31 @@ namespace Neuralife.VirtualHand.Tests
         private static JointCommandLimits InstantLimits() => Limits(velocity: 1e6f, acceleration: 1e6f);
 
         // ------------------------------------------------------------------
-        // Nominal arbitration semantics
+        // R13 numeric parity (frozen additive semantics)
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void R2_PreCommandMatchesR13ArbitrateBitForBit()
+        {
+            var arb = new SharedControlArbiter(InstantLimits());
+            var r13 = new HandSynergyDecoder(); // default 0..1 bounds; Arbitrate needs no basis
+            var user = Ramp();
+            var assist = Vec(0.5f);
+
+            foreach (var a in new[] { 0f, 0.25f, 0.5f, 1f })
+            {
+                var d = arb.Arbitrate(user, null, assist, a, 0f, 0.016f, 1.0 + a);
+                float[] r13out = r13.Arbitrate(user, assist, a);
+                for (int c = 0; c < SharedControlArbiter.ChannelCount; c++)
+                {
+                    Assert.AreEqual(r13out[c], d.PreCommand[c], 1e-6f,
+                        "the declared blend must be numerically identical to the R13 additive contract");
+                }
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // Nominal arbitration semantics (additive)
         // ------------------------------------------------------------------
 
         [Test]
@@ -69,27 +96,18 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(0f, d.AuthorityApplied, 1e-6f);
             for (int c = 0; c < SharedControlArbiter.ChannelCount; c++)
             {
-                Assert.AreEqual(m[c], d.PreCommand[c], 1e-6f, "zero authority passes the user through unblended");
-            }
-            // The post command is the user-only command through the accepted
-            // projection (the temporal layer may transiently approach the
-            // target, so pre==post is NOT asserted here — see the clipping
-            // test for the ROM witness).
-            var reference = new JointCommandComposer(InstantLimits());
-            float[] userOnly = reference.ProjectLimits(m, 0.016f);
-            for (int c = 0; c < SharedControlArbiter.ChannelCount; c++)
-            {
-                Assert.AreEqual(userOnly[c], d.PostCommand[c], 1e-6f);
+                Assert.AreEqual(m[c], d.PreCommand[c], 1e-6f,
+                    "zero authority passes the user through unblended (R13 zero shortcut)");
             }
             Assert.AreEqual(JointCommandProvenance.Measurement, d.UserProvenance[0]);
         }
 
         [Test]
-        public void FullAuthority_MatchesAssistance()
+        public void FullAuthority_AddsAssistanceOnTop()
         {
             var arb = new SharedControlArbiter(InstantLimits());
             var m = Vec(0.2f);
-            var assist = Vec(0.8f);
+            var assist = Vec(0.5f);
 
             var d = arb.Arbitrate(m, null, assist, authority01: 1f, intentConfidence: 0f, dt: 0.016f, timeSeconds: 1.0);
 
@@ -97,8 +115,8 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(1f, d.AuthorityApplied, 1e-6f);
             for (int c = 0; c < SharedControlArbiter.ChannelCount; c++)
             {
-                Assert.AreEqual(assist[c], d.PreCommand[c], 1e-6f,
-                    "full assistance must reproduce the assistance channel exactly");
+                Assert.AreEqual(0.7f, d.PreCommand[c], 1e-5f,
+                    "additive semantics: full authority yields user + assistance");
             }
         }
 
@@ -106,13 +124,11 @@ namespace Neuralife.VirtualHand.Tests
         public void BlendIsReproducible_AuthorityClampedAndRecorded()
         {
             var arb = new SharedControlArbiter(InstantLimits());
-            var m = Vec(0.2f);
-            var assist = Vec(0.8f);
 
-            // Declared authority 0.7: final = 0.3·user + 0.7·assist = 0.62.
-            var d1 = arb.Arbitrate(m, null, assist, 0.7f, 0f, 0.016f, 1.0);
+            // Declared authority 0.7: pre = 0.2 + 0.7·0.8 = 0.76.
+            var d1 = arb.Arbitrate(Vec(0.2f), null, Vec(0.8f), 0.7f, 0f, 0.016f, 1.0);
             Assert.AreEqual(0.7f, d1.AuthorityApplied, 1e-6f);
-            Assert.AreEqual(0.62f, d1.PreCommand[0], 1e-5f);
+            Assert.AreEqual(0.76f, d1.PreCommand[0], 1e-5f);
 
             // Declared authority 2.0 clamps to 1.0 and the clamp is recorded.
             var d2 = arb.Arbitrate(Vec(0.2f), null, Vec(0.8f), 2f, 0f, 0.016f, 1.1);
@@ -120,7 +136,7 @@ namespace Neuralife.VirtualHand.Tests
 
             // Reproducibility: identical inputs → identical pre/post commands.
             var arb2 = new SharedControlArbiter(InstantLimits());
-            var d3 = arb2.Arbitrate(m, null, assist, 0.7f, 0f, 0.016f, 1.0);
+            var d3 = arb2.Arbitrate(Vec(0.2f), null, Vec(0.8f), 0.7f, 0f, 0.016f, 1.0);
             for (int c = 0; c < SharedControlArbiter.ChannelCount; c++)
             {
                 Assert.AreEqual(d1.PostCommand[c], d3.PostCommand[c], 1e-6f);
@@ -134,7 +150,7 @@ namespace Neuralife.VirtualHand.Tests
         [Test]
         public void LowConfidence_FallsBackToMeasurement_NeverIntent()
         {
-            var arb = new SharedControlArbiter(Limits());
+            var arb = new SharedControlArbiter(InstantLimits());
             var measurement = Vec(0.1f);
             var intent = Vec(0.9f);
 
@@ -189,44 +205,59 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         // ------------------------------------------------------------------
-        // Counterfactual (no-assistance) recording
+        // Counterfactual: continuous unassisted history + isolation
         // ------------------------------------------------------------------
 
         [Test]
-        public void Counterfactual_IsRecordedAndIsolatedFromRealState()
+        public void R2_UnassistedHistoryAdvancesEveryValidStep()
         {
             var arb = new SharedControlArbiter(InstantLimits());
             var m = Ramp();
             var assist = Vec(1f);
 
-            var d = arb.Arbitrate(m, null, assist, 0.5f, 0f, 0.016f, 1.0);
-            Assert.IsTrue(d.LedgerEntry.CounterfactualKnown, "the no-assistance counterfactual is recorded");
-            Assert.IsNotNull(d.LedgerEntry.CounterfactualNoAssistance);
+            arb.Arbitrate(m, null, assist, 0.5f, 0f, 0.016f, 1.0);  // assisted step
+            arb.Arbitrate(m, null, assist, 0.5f, 0f, 0.016f, 1.1);  // assisted step
+            var d3 = arb.Arbitrate(m, null, null, 0.5f, 0f, 0.016f, 1.2); // no assistance declared
 
-            // The counterfactual must equal a fresh user-only projection.
+            Assert.IsTrue(d3.LedgerEntry.CounterfactualKnown,
+                "a valid no-assistance step still records its unassisted projection (no UNKNOWN)");
+
+            // The unassisted history is the deterministic projection of the
+            // same user sequence through the same accepted limits.
             var reference = new JointCommandComposer(InstantLimits());
+            reference.ProjectLimits(m, 0.016f);
+            reference.ProjectLimits(m, 0.016f);
             float[] expected = reference.ProjectLimits(m, 0.016f);
             for (int c = 0; c < SharedControlArbiter.ChannelCount; c++)
             {
-                Assert.AreEqual(expected[c], d.LedgerEntry.CounterfactualNoAssistance[c], 1e-6f,
-                    "the counterfactual is the user-only command through the same accepted projection");
+                Assert.AreEqual(expected[c], d3.LedgerEntry.CounterfactualNoAssistance[c], 1e-6f,
+                    "the unassisted history is continuous and reproducible");
             }
+        }
 
-            // Isolation: the counterfactual's projections never advance the
-            // REAL temporal state. Proof by replay: two identical real calls
-            // on one arbiter reproduce a fresh arbiter's trajectory exactly —
-            // if the counterfactual polluted the real composer, the second
-            // real call would drift from the fresh second call.
+        [Test]
+        public void R2_CounterfactualProjectorIsolatedFromRealState()
+        {
+            var arb = new SharedControlArbiter(InstantLimits());
+            var m = Ramp();
+            var assist = Vec(1f);
+
+            // Two identical real steps: if the counterfactual polluted the
+            // real composer, the second step would drift from a fresh arbiter.
+            var d1 = arb.Arbitrate(m, null, assist, 0.5f, 0f, 0.016f, 1.0);
             var d2 = arb.Arbitrate(m, null, assist, 0.5f, 0f, 0.016f, 1.1);
+
             var fresh = new SharedControlArbiter(InstantLimits());
-            fresh.Arbitrate(m, null, assist, 0.5f, 0f, 0.016f, 1.1); // first call: same as d (state parity)
-            var dFresh2 = fresh.Arbitrate(m, null, assist, 0.5f, 0f, 0.016f, 1.2);
-            Assert.AreEqual(dFresh2.PostCommand[0], d2.PostCommand[0], 1e-5f,
-                "counterfactual projections must not advance the real temporal state");
+            var f1 = fresh.Arbitrate(m, null, assist, 0.5f, 0f, 0.016f, 1.0);
+            var f2 = fresh.Arbitrate(m, null, assist, 0.5f, 0f, 0.016f, 1.1);
+
+            Assert.AreEqual(f1.PostCommand[0], d1.PostCommand[0], 1e-5f);
+            Assert.AreEqual(f2.PostCommand[0], d2.PostCommand[0], 1e-5f,
+                "the counterfactual projector must never advance the real temporal state");
         }
 
         // ------------------------------------------------------------------
-        // Fault families (≥3): non-finite, out-of-range, tracking loss
+        // Fault families (≥3): non-finite, out-of-range/shape, tracking loss
         // ------------------------------------------------------------------
 
         [Test]
@@ -240,6 +271,38 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsFalse(d.Valid);
             Assert.AreEqual(SharedControlRefusal.NonFiniteCommand, d.Refusal);
             Assert.IsNull(d.PostCommand, "a refused arbitration produces no command");
+        }
+
+        [Test]
+        public void R2_ShortCommandArrays_AreTypedRefusalsNotThrows()
+        {
+            var arb = new SharedControlArbiter(Limits());
+            var shortArray = new float[] { 0.5f }; // valid finite values, wrong shape
+
+            var d = arb.Arbitrate(shortArray, null, null, 0f, 0f, 0.016f, 1.0);
+            Assert.IsFalse(d.Valid, "a 1-element selected channel must be a typed refusal, never an exception");
+            Assert.AreEqual(SharedControlRefusal.ChannelCount, d.Refusal);
+
+            var dIntent = arb.Arbitrate(null, shortArray, null, 0f, 0.9f, 0.016f, 1.0);
+            Assert.AreEqual(SharedControlRefusal.ChannelCount, dIntent.Refusal,
+                "the length gate applies to the selected intent channel too");
+
+            var dAssist = arb.Arbitrate(Vec(0.5f), null, shortArray, 0.5f, 0f, 0.016f, 1.0);
+            Assert.AreEqual(SharedControlRefusal.ChannelCount, dAssist.Refusal,
+                "the length gate applies to the assistance channel too");
+        }
+
+        [Test]
+        public void R2_NonFiniteTime_IsTypedRefusal()
+        {
+            var arb = new SharedControlArbiter(Limits());
+
+            var d = arb.Arbitrate(Vec(0.5f), null, null, 0f, 0f, 0.016f, double.NaN);
+            Assert.IsFalse(d.Valid);
+            Assert.AreEqual(SharedControlRefusal.NonFiniteTime, d.Refusal);
+
+            var dInf = arb.Arbitrate(Vec(0.5f), null, null, 0f, 0f, 0.016f, double.PositiveInfinity);
+            Assert.AreEqual(SharedControlRefusal.NonFiniteTime, dInf.Refusal);
         }
 
         [Test]
@@ -274,13 +337,13 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         // ------------------------------------------------------------------
-        // Ledger invariants
+        // Ledger invariants (immutable evidence, audited inputs)
         // ------------------------------------------------------------------
 
         [Test]
         public void LedgerIsAppendOnlyAndImmutableToCallers()
         {
-            var arb = new SharedControlArbiter(Limits());
+            var arb = new SharedControlArbiter(InstantLimits());
             arb.Arbitrate(Vec(0.2f), null, Vec(0.8f), 0.5f, 0f, 0.016f, 1.0);
             arb.Arbitrate(Vec(0.3f), null, Vec(0.7f), 0.2f, 0f, 0.016f, 1.1);
 
@@ -288,25 +351,57 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(0, arb.Ledger.Entries[0].Index);
             Assert.AreEqual(1, arb.Ledger.Entries[1].Index);
 
-            // Caller mutation cannot rewrite history.
+            // Caller mutation cannot rewrite history: getters are copies.
             arb.Ledger.Entries[0].PreCommand[0] = 123f;
-            Assert.AreNotEqual(123f, arb.Ledger.Entries[0].PostCommand[0]);
             var again = arb.Ledger.Entries[0];
-            Assert.AreEqual(0.2f + 0.5f * (0.8f - 0.2f), again.PreCommand[0], 1e-5f,
+            Assert.AreEqual(0.2f + 0.5f * 0.8f, again.PreCommand[0], 1e-5f,
                 "the ledger hands back copies; recorded commands are reproducible");
+
+            // Audited inputs: the source contributions and applied authority
+            // are recorded with each entry.
+            Assert.AreEqual(JointCommandProvenance.Measurement, arb.Ledger.Entries[0].UserProvenance);
+            Assert.AreEqual(0.2f, arb.Ledger.Entries[0].UserCommand[0], 1e-6f);
+            Assert.AreEqual(0.8f, arb.Ledger.Entries[0].AssistanceCommand[0], 1e-6f);
         }
 
         [Test]
-        public void RecordCounterfactual_MarksUnknownExplicitly()
+        public void R2_EntriesViewIsTrulyReadOnly()
         {
-            var arb = new SharedControlArbiter(Limits());
-            var d = arb.Arbitrate(Vec(0.5f), null, null, 0f, 0f, 0.016f, 1.0);
+            var arb = new SharedControlArbiter(InstantLimits());
+            arb.Arbitrate(Vec(0.2f), null, Vec(0.8f), 0.5f, 0f, 0.016f, 1.0);
 
-            // A later explicit unknown marker re-affirms the UNKNOWN state.
-            arb.RecordCounterfactual(null, known: false);
-            Assert.IsFalse(d.LedgerEntry.CounterfactualKnown);
-            Assert.IsNull(d.LedgerEntry.CounterfactualNoAssistance,
-                "the missing counterfactual is an explicit UNKNOWN, not an omission");
+            // The view is a ReadOnlyCollection: no cast back to a mutable List.
+            Assert.IsInstanceOf<ReadOnlyCollection<AuthorityLedgerEntry>>(arb.Ledger.Entries);
+            Assert.Throws<NotSupportedException>(
+                () => ((IList<AuthorityLedgerEntry>)arb.Ledger.Entries).Add(arb.Ledger.Entries[0]),
+                "the public ledger view must not accept external writes");
+            Assert.AreEqual(1, arb.Ledger.Count, "the attempted write changed nothing");
+        }
+
+        [Test]
+        public void R2_RecordCounterfactualValidatesAndNeverRewritesEvidence()
+        {
+            var arb = new SharedControlArbiter(InstantLimits());
+            var d = arb.Arbitrate(Vec(0.2f), null, Vec(0.8f), 0.5f, 0f, 0.016f, 1.0);
+
+            // Valid steps record a KNOWN counterfactual; rewriting recorded
+            // evidence must be impossible.
+            Assert.IsTrue(d.LedgerEntry.CounterfactualKnown);
+            var before = d.LedgerEntry.CounterfactualNoAssistance[0];
+            Assert.Throws<InvalidOperationException>(() => arb.RecordCounterfactual(Vec(0f), known: false),
+                "an UNKNOWN marker must not erase recorded evidence");
+            Assert.Throws<InvalidOperationException>(() => arb.RecordCounterfactual(Vec(0.9f), known: true),
+                "recorded counterfactual evidence is immutable");
+            Assert.AreEqual(before, d.LedgerEntry.CounterfactualNoAssistance[0], 1e-6f);
+
+            // On a refused (UNKNOWN) entry, a known counterfactual must be
+            // well-formed: wrong shape and non-finite values are rejected.
+            var refused = arb.Arbitrate(null, null, Vec(0.5f), 0.5f, 0.2f, 0.016f, 1.5);
+            Assert.IsFalse(refused.LedgerEntry.CounterfactualKnown);
+            Assert.Throws<ArgumentException>(() => arb.RecordCounterfactual(new float[] { 0.1f }, known: true),
+                "shape is validated before any evidence is written");
+            Assert.Throws<ArgumentException>(() => arb.RecordCounterfactual(Vec(float.NaN), known: true),
+                "finiteness is validated before any evidence is written");
         }
 
         // ------------------------------------------------------------------
@@ -316,7 +411,7 @@ namespace Neuralife.VirtualHand.Tests
         [Test]
         public void Comparator_ZeroAuthorityEqualsUserOnlyProjection()
         {
-            var limits = Limits();
+            var limits = InstantLimits();
             var arb = new SharedControlArbiter(limits);
             var reference = new JointCommandComposer(limits);
             var user = Ramp();
@@ -336,7 +431,7 @@ namespace Neuralife.VirtualHand.Tests
         {
             var arb = new SharedControlArbiter(Limits(velocity: 100f, acceleration: 1000f));
             var m = Vec(0.2f);
-            var assist = Vec(0.8f);
+            var assist = Vec(0.5f);
 
             float prev = -1f;
             foreach (var a in new[] { 0f, 0.25f, 0.5f, 0.75f, 1f })
@@ -344,10 +439,10 @@ namespace Neuralife.VirtualHand.Tests
                 var d = arb.Arbitrate(m, null, assist, a, 0f, 0.016f, 1.0 + a);
                 Assert.AreEqual(a, d.AuthorityApplied, 1e-6f);
                 Assert.GreaterOrEqual(d.PreCommand[0], prev - 1e-5f,
-                    "raising authority moves the blend monotonically toward assistance");
+                    "raising authority moves the additive blend monotonically toward assistance");
                 prev = d.PreCommand[0];
             }
-            Assert.AreEqual(0.8f, prev, 1e-5f, "the sweep ends exactly on the assistance channel");
+            Assert.AreEqual(0.7f, prev, 1e-5f, "the sweep ends exactly on user + assistance (additive)");
         }
     }
 }
