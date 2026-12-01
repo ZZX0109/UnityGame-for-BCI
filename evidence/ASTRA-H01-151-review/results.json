@@ -1,0 +1,17 @@
+{
+  "task": "GLM-H01-151",
+  "base_commit": "fb180d5",
+  "schema": "bind-pose-inventory/v2",
+  "unity": "2022.3.62f3c1",
+  "result": "Passed",
+  "tests_total": 6,
+  "tests_passed": 6,
+  "tests_failed": 0,
+  "hands": 2,
+  "bones_per_hand": 83,
+  "renderer_bindings_per_hand": 69,
+  "negative_canonical_quaternion_w": 0,
+  "inventory_sha256": "5c5a30f6b01349614a9ce2c77a1e06da6c9ec45b40d280034dc834c2c4cab9e9",
+  "results_xml_sha256": "a9d84e7deec5be078c6aa3e93204fcc72ca2fa5fff7ee69627215d10ac7ddee3",
+  "provenance": "asset-derived"
+}
