@@ -1,0 +1,320 @@
+{
+  "contract_version": "PROVISIONAL-0.1.0",
+  "coordinate_frame": {
+    "handedness": "right-handed",
+    "origin": "wrist joint centre",
+    "quaternion_order": "w, x, y, z",
+    "source": "reference_kinematics.HandKinematicModel + default_bone_offsets()",
+    "x": "+X radial, little finger towards thumb",
+    "y": "+Y distal, wrist towards fingertip",
+    "z": "+Z dorsal, palm towards back of hand"
+  },
+  "corpus_sha256": "7db73ebce8d0e505e691237b11891b061d4ffa3e083890874f5ef518f983dbec",
+  "corpus_sha256_rule": "sha256 of UTF-8 bytes of '<id> <file_sha256>' lines, sorted by id, LF-joined, with a trailing LF",
+  "corpus_version": "H05-GOLDEN-1.0.0",
+  "families": [
+    "all-flex",
+    "finger",
+    "fist",
+    "limits",
+    "neutral",
+    "open",
+    "partial-invalid",
+    "pinch",
+    "quaternion-sign",
+    "root-transform",
+    "spread",
+    "thumb-opposition"
+  ],
+  "fixture_count": 26,
+  "fixtures": [
+    {
+      "family": "neutral",
+      "file": "H05-001.json",
+      "handedness": "right",
+      "id": "H05-001",
+      "joint_count": 26,
+      "sha256": "27a8f60e31511ca0b943e3818021d14be16e678f655e242585bdb39ea15b834e",
+      "synthetic_only": true,
+      "valid_count": 26
+    },
+    {
+      "family": "neutral",
+      "file": "H05-002.json",
+      "handedness": "left",
+      "id": "H05-002",
+      "joint_count": 26,
+      "sha256": "c4f20d048774a423888ce3931ff9bdaa75b17b072f278d810a4dd2f8dc844004",
+      "synthetic_only": true,
+      "valid_count": 26
+    },
+    {
+      "family": "open",
+      "file": "H05-003.json",
+      "handedness": "right",
+      "id": "H05-003",
+      "joint_count": 26,
+      "sha256": "2e99184c9eb4816a72bb8a878a69e796113b4f362ca13da6ac79a0cd71237a3d",
+      "synthetic_only": true,
+      "valid_count": 26
+    },
+    {
+      "family": "fist",
+      "file": "H05-004.json",
+      "handedness": "right",
+      "id": "H05-004",
+      "joint_count": 26,
+      "sha256": "7fc59511af05fc654024cf334e9650a3459fb617981f69e2a4cb30b795c614f9",
+      "synthetic_only": true,
+      "valid_count": 26
+    },
+    {
+      "family": "pinch",
+      "file": "H05-005.json",
+      "handedness": "right",
+      "id": "H05-005",
+      "joint_count": 26,
+      "sha256": "9c66a34b29612382b34b4b60b220511778ee2c4dc9de9c7f1ec15a329d375296",
+      "synthetic_only": true,
+      "valid_count": 26
+    },
+    {
+      "family": "finger",
+      "file": "H05-006.json",
+      "handedness": "right",
+      "id": "H05-006",
+      "joint_count": 26,
+      "sha256": "99afbcc13eb74c9986273064fb0940d31413419bb9905313ba104888eeb6f156",
+      "synthetic_only": true,
+      "valid_count": 26
+    },
+    {
+      "family": "finger",
+      "file": "H05-007.json",
+      "handedness": "right",
+      "id": "H05-007",
+      "joint_count": 26,
+      "sha256": "a106ece547e79d441d7b3f014ae68bb430c2279c9e585fc6b9c684d730bc46be",
+      "synthetic_only": true,
+      "valid_count": 26
+    },
+    {
+      "family": "finger",
+      "file": "H05-008.json",
+      "handedness": "right",
+      "id": "H05-008",
+      "joint_count": 26,
+      "sha256": "bdfb42ea347662ed7be455be26b676cc4a6b7b1744677504af32a2fd2c4ccf86",
+      "synthetic_only": true,
+      "valid_count": 26
+    },
+    {
+      "family": "finger",
+      "file": "H05-009.json",
+      "handedness": "right",
+      "id": "H05-009",
+      "joint_count": 26,
+      "sha256": "830ca64bdd6b01f1b277d26e32a50b344708fb3152437bc027e7cf570d7a1410",
+      "synthetic_only": true,
+      "valid_count": 26
+    },
+    {
+      "family": "finger",
+      "file": "H05-010.json",
+      "handedness": "right",
+      "id": "H05-010",
+      "joint_count": 26,
+      "sha256": "91b0d7f608084a9b76c78a3383cd24e0fdd3a702ac323b497220ca12da25345f",
+      "synthetic_only": true,
+      "valid_count": 26
+    },
+    {
+      "family": "thumb-opposition",
+      "file": "H05-011.json",
+      "handedness": "right",
+      "id": "H05-011",
+      "joint_count": 26,
+      "sha256": "5d920764a48a66209fc9ae60eb658f2e1336ab8188d2cd5da3a7e0ba71e92182",
+      "synthetic_only": true,
+      "valid_count": 26
+    },
+    {
+      "family": "thumb-opposition",
+      "file": "H05-012.json",
+      "handedness": "left",
+      "id": "H05-012",
+      "joint_count": 26,
+      "sha256": "fbe89b0bf635ac61271f5ca3de1b32c4f3b05bdc397b071347641726690f13e6",
+      "synthetic_only": true,
+      "valid_count": 26
+    },
+    {
+      "family": "spread",
+      "file": "H05-013.json",
+      "handedness": "right",
+      "id": "H05-013",
+      "joint_count": 26,
+      "sha256": "5757e6f88cebe6b8e6f4f8bcba65b9b7b0b6548549d425d69da5c4877e793d7c",
+      "synthetic_only": true,
+      "valid_count": 26
+    },
+    {
+      "family": "all-flex",
+      "file": "H05-014.json",
+      "handedness": "right",
+      "id": "H05-014",
+      "joint_count": 26,
+      "sha256": "5fcb4feb3e706f0d35daff53dac07d5fb2b9799fc88a9b2878a7c55ebc6a3d30",
+      "synthetic_only": true,
+      "valid_count": 26
+    },
+    {
+      "family": "root-transform",
+      "file": "H05-015.json",
+      "handedness": "right",
+      "id": "H05-015",
+      "joint_count": 26,
+      "sha256": "d5a0e5eef5ff2c635912992d08984658d6847ca5a83d4cfe1b9d088f856e1df7",
+      "synthetic_only": true,
+      "valid_count": 26
+    },
+    {
+      "family": "root-transform",
+      "file": "H05-016.json",
+      "handedness": "right",
+      "id": "H05-016",
+      "joint_count": 26,
+      "sha256": "ba77066923b40092cfef7bebf5ccc669fa789c9b676362630dede6c548ca46a5",
+      "synthetic_only": true,
+      "valid_count": 26
+    },
+    {
+      "family": "root-transform",
+      "file": "H05-017.json",
+      "handedness": "right",
+      "id": "H05-017",
+      "joint_count": 26,
+      "sha256": "727b3292a6476001ea51edafbb600cb49d2be59f31460eb2ba8d20976d8beb52",
+      "synthetic_only": true,
+      "valid_count": 26
+    },
+    {
+      "family": "root-transform",
+      "file": "H05-018.json",
+      "handedness": "left",
+      "id": "H05-018",
+      "joint_count": 26,
+      "sha256": "4dcfc57b9ba796899c12a64f4702499fb0c281f80b59cb2063b96dd745cc4db9",
+      "synthetic_only": true,
+      "valid_count": 26
+    },
+    {
+      "family": "quaternion-sign",
+      "file": "H05-019.json",
+      "handedness": "right",
+      "id": "H05-019",
+      "joint_count": 26,
+      "sha256": "92f124059319d9d5e2c36064a9bc809096d3ba78178d3b380e53bf11718b9bbe",
+      "synthetic_only": true,
+      "valid_count": 26
+    },
+    {
+      "family": "quaternion-sign",
+      "file": "H05-020.json",
+      "handedness": "right",
+      "id": "H05-020",
+      "joint_count": 26,
+      "sha256": "bc53846553760db8fc3210c012d0f106b389a9eb2b62ea289559b5a96a9e4543",
+      "synthetic_only": true,
+      "valid_count": 26
+    },
+    {
+      "family": "partial-invalid",
+      "file": "H05-021.json",
+      "handedness": "right",
+      "id": "H05-021",
+      "joint_count": 26,
+      "sha256": "e69e36f24eacbeb63074707243fdb1f8c5a9c7c734bfad9aa10846500f7f62d7",
+      "synthetic_only": true,
+      "valid_count": 0
+    },
+    {
+      "family": "partial-invalid",
+      "file": "H05-022.json",
+      "handedness": "right",
+      "id": "H05-022",
+      "joint_count": 26,
+      "sha256": "4ed1bf147d5a77a7a233a805ec51209ee0ddc8f4bcf70c7d5a7da7a84f6b02f5",
+      "synthetic_only": true,
+      "valid_count": 23
+    },
+    {
+      "family": "partial-invalid",
+      "file": "H05-023.json",
+      "handedness": "right",
+      "id": "H05-023",
+      "joint_count": 26,
+      "sha256": "cec5b805bf69ef30e27059da2a9ae2078b220ef2d3c79c99ea85fddcef39ada6",
+      "synthetic_only": true,
+      "valid_count": 22
+    },
+    {
+      "family": "limits",
+      "file": "H05-024.json",
+      "handedness": "right",
+      "id": "H05-024",
+      "joint_count": 26,
+      "sha256": "26c2ffa635fb0c436cb4256d268e1b77370dee34fdebf40c6bab6007dc6a21e9",
+      "synthetic_only": true,
+      "valid_count": 26
+    },
+    {
+      "family": "limits",
+      "file": "H05-025.json",
+      "handedness": "right",
+      "id": "H05-025",
+      "joint_count": 26,
+      "sha256": "0918b9b0702cf0ba7160b911d1e853311ae43bef5cc102460bce9f94a1218788",
+      "synthetic_only": true,
+      "valid_count": 26
+    },
+    {
+      "family": "limits",
+      "file": "H05-026.json",
+      "handedness": "right",
+      "id": "H05-026",
+      "joint_count": 26,
+      "sha256": "75fb4eea4645cd9b4e7a088a7227963e2156d31deac08b1f094844843acfbbba",
+      "synthetic_only": true,
+      "valid_count": 26
+    }
+  ],
+  "generator": {
+    "canonical_encoding": "json.dumps(sort_keys=True, indent=2, ensure_ascii=True, separators=(',', ': ')) + '\\n'",
+    "float_digits": 12,
+    "module": "research/virtual_hand/golden_fixtures.py",
+    "sha256": "7df9c23caf223d16165afd07acb570c78cce771e5a9e4c7c019c6f4a0e36e0c5"
+  },
+  "oracle": {
+    "dof_count": 21,
+    "joint_count": 27,
+    "module": "research/virtual_hand/reference_kinematics.py",
+    "real_joint_count": 26,
+    "sha256": "29f39390fb3fa2c815fe5b94e66e3931291f0ea44023bc02bf3ca06334ac4ce5"
+  },
+  "schema": "neuralife.h05.golden-corpus/1",
+  "schema_file": "schema.json",
+  "schema_sha256": "4b8ff14a18815268ca77d77144913ab231b5648c21e64df8ef441f2d325905c0",
+  "synthetic_only": true,
+  "tolerances": {
+    "invalid_ancestors": "exact set of joint names",
+    "orientation_compare": "sign-insensitive: min(|a-b|, |a+b|) per component",
+    "orientation_rad": 1e-06,
+    "position_m": 1e-06,
+    "validity": "exact boolean"
+  },
+  "units": {
+    "angle": "rad",
+    "length": "m"
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "schema": "neuralife.virtual-hand.contact-trace/1.0.0",
+  "source": "unity://FingerContactStateMachine",
+  "scenario": "right-index-cross-object-drag",
+  "events": [
+    {
+      "kind": "Down",
+      "hand": "right",
+      "finger": "Index",
+      "object_id": "101",
+      "timestamp_s": 2.0,
+      "sequence": 1,
+      "truth_grade": "SYNTHETIC",
+      "reason": null
+    },
+    {
+      "kind": "Contact",
+      "hand": "right",
+      "finger": "Index",
+      "object_id": "101",
+      "timestamp_s": 2.0,
+      "sequence": 2,
+      "truth_grade": "SYNTHETIC",
+      "reason": null
+    },
+    {
+      "kind": "Cancel",
+      "hand": "right",
+      "finger": "Index",
+      "object_id": "101",
+      "timestamp_s": 3.0,
+      "sequence": 3,
+      "truth_grade": "SYNTHETIC",
+      "reason": "OBJECT_SWITCH"
+    }
+  ]
+}

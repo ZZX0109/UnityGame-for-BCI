@@ -1,0 +1,16 @@
+{
+  "schema": "neuralife.virtual-hand.contact-input/1.0.0",
+  "scenario": "right-index-press-hold-release-debounce2",
+  "debounce": {
+    "enterSamples": 2,
+    "exitSamples": 2
+  },
+  "samples": [
+    { "t": 1.0, "object_id": 101, "signed_distance_m": -0.02, "valid": true },
+    { "t": 2.0, "object_id": 101, "signed_distance_m": -0.02, "valid": true },
+    { "t": 3.0, "object_id": 101, "signed_distance_m": -0.03, "valid": true },
+    { "t": 4.0, "object_id": 101, "signed_distance_m": 0.02, "valid": true },
+    { "t": 5.0, "object_id": 101, "signed_distance_m": 0.02, "valid": true }
+  ],
+  "expected_reference": "CODEX-H08-002-ds-trace.json"
+}

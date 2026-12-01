@@ -1,0 +1,381 @@
+using System;
+using System.Collections.Generic;
+using NUnit.Framework;
+using UnityEngine;
+using Neuralife.VirtualHand;
+using Neuralife.VirtualHand.Tracking;
+
+namespace Neuralife.VirtualHand.Tests
+{
+    /// <summary>
+    /// GLM-H03-011: package-free injectable 26-joint source seam tests.
+    /// Official XR Hands semantics: Wrist=1, Palm=2, ..., LittleTip=26;
+    /// Invalid=0 and EndMarker=27 are sentinels and must be rejected, along
+    /// with negative and out-of-range values. No XR package installed; all
+    /// inputs are synthetic fake sources. Real device capability remains
+    /// BLOCKED/UNVERIFIED.
+    /// </summary>
+    public class TrackedJointSourceTests
+    {
+        private static TrackedJointSample J(int officialId, bool valid = true)
+        {
+            return new TrackedJointSample
+            {
+                JointId = officialId,
+                Pose = new Pose(new Vector3(0.01f * officialId, 0, 0), Quaternion.identity),
+                IsValid = valid,
+            };
+        }
+
+        /// <summary>Fake source returning a full 26-joint frame for both hands.</summary>
+        private sealed class FakeFullSource : ITrackedJointSource
+        {
+            public double Timestamp { get; set; } = 10.0;
+            public bool IsRunning { get; set; } = true;
+            public string TrackingOriginId => "fake-origin";
+            public string InputSource => "synthetic-fake";
+            public bool LeftAvailable = true;
+            public bool RightAvailable = true;
+            public int Calls;
+
+            public bool TryGetJoints(SeatedHandSide side, out TrackedJointSample[] samples)
+            {
+                Calls++;
+                if ((side == SeatedHandSide.Left && !LeftAvailable)
+                    || (side == SeatedHandSide.Right && !RightAvailable))
+                {
+                    samples = null;
+                    return false;
+                }
+                samples = new TrackedJointSample[TrackedJointSourceSeam.JointCount];
+                for (int id = 1; id <= 26; id++)
+                    samples[id - 1] = J(id);
+                return true;
+            }
+        }
+
+        /// <summary>Source that stopped running (e.g. subsystem shut down).</summary>
+        private sealed class StoppedSource : ITrackedJointSource
+        {
+            public double Timestamp => 5.0;
+            public bool IsRunning => false;
+            public string TrackingOriginId => "stopped-origin";
+            public string InputSource => "synthetic-stopped";
+            public bool TryGetJoints(SeatedHandSide side, out TrackedJointSample[] samples)
+            {
+                samples = null;
+                return false;
+            }
+        }
+
+        private static TrackedJointSample[] Full26(
+            int skipId = -1,
+            bool skipValid = false,
+            int overrideId = -1)
+        {
+            var list = new List<TrackedJointSample>();
+            for (int id = 1; id <= 26; id++)
+            {
+                if (id == skipId && skipValid) continue;
+                int useId = id;
+                if (id == skipId && !skipValid) useId = overrideId;
+                list.Add(J(useId));
+            }
+            return list.ToArray();
+        }
+
+        // ---------- Explicit ID conversion ----------
+
+        [Test]
+        public void WristIs1_PalmIs2_ExplicitConversion()
+        {
+            Assert.That(TrackedJointSourceSeam.TryGetJointIndex(1, out int wristIdx));
+            Assert.AreEqual(0, wristIdx);
+            Assert.That(TrackedJointSourceSeam.TryGetJointIndex(2, out int palmIdx));
+            Assert.AreEqual(1, palmIdx);
+        }
+
+        [Test]
+        public void All26Ids_Accepted_ZeroBased()
+        {
+            for (int id = 1; id <= 26; id++)
+            {
+                Assert.That(TrackedJointSourceSeam.TryGetJointIndex(id, out int idx),
+                    $"id {id} must be accepted");
+                Assert.AreEqual(id - 1, idx);
+            }
+        }
+
+        [Test]
+        public void Sentinels_AndOutOfRange_AreRejected()
+        {
+            Assert.IsFalse(TrackedJointSourceSeam.TryGetJointIndex(0, out _), "Invalid=0 rejected");
+            Assert.IsFalse(TrackedJointSourceSeam.TryGetJointIndex(27, out _), "EndMarker=27 rejected");
+            Assert.IsFalse(TrackedJointSourceSeam.TryGetJointIndex(-1, out _), "negative rejected");
+            Assert.IsFalse(TrackedJointSourceSeam.TryGetJointIndex(int.MinValue, out _), "min rejected");
+            Assert.IsFalse(TrackedJointSourceSeam.TryGetJointIndex(int.MaxValue, out _), "max rejected");
+            Assert.IsFalse(TrackedJointSourceSeam.TryGetJointIndex(100, out _), "far out-of-range rejected");
+        }
+
+        // ---------- Frame assembly ----------
+
+        [Test]
+        public void Full26Frame_Assembled_BothHandsIndependent()
+        {
+            var fake = new FakeFullSource();
+            var providerGo = new GameObject("provider");
+            try
+            {
+                var provider = providerGo.AddComponent<XRHandsPoseProvider>();
+                provider.SetSource(fake);
+                Assert.That(provider.UpdateFromSource());
+
+                var left = provider.GetFrame(SeatedHandSide.Left);
+                var right = provider.GetFrame(SeatedHandSide.Right);
+
+                Assert.AreEqual(26, left.jointPoses.Length, "26/26 IDs accepted (left)");
+                Assert.AreEqual(26, right.jointPoses.Length, "26/26 IDs accepted (right)");
+                for (int i = 0; i < 26; i++)
+                {
+                    Assert.IsTrue(left.jointValidity[i], $"left joint {i + 1} valid");
+                    Assert.IsTrue(right.jointValidity[i], $"right joint {i + 1} valid");
+                }
+                // Left/right independence: distinct side labels, no shared array.
+                Assert.AreEqual(SeatedHandSide.Left, left.side);
+                Assert.AreEqual(SeatedHandSide.Right, right.side);
+                Assert.AreNotSame(left.jointPoses, right.jointPoses);
+                Assert.AreEqual(2, fake.Calls, "one call per hand");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(providerGo);
+            }
+        }
+
+        [Test]
+        public void WristPose_PromotedToFrameWrist()
+        {
+            var samples = new TrackedJointSample[26];
+            for (int id = 1; id <= 26; id++)
+                samples[id - 1] = J(id);
+            samples[0] = new TrackedJointSample
+            {
+                JointId = 1, // Wrist
+                Pose = new Pose(new Vector3(1, 2, 3), Quaternion.Euler(10, 20, 30)),
+                IsValid = true,
+            };
+            var frame = TrackedJointSourceSeam.BuildFrame(SeatedHandSide.Left, samples, 1.0, "origin", "device");
+            Assert.AreEqual(new Vector3(1, 2, 3), frame.wristPosition);
+            Assert.AreEqual(Quaternion.Euler(10, 20, 30), frame.wristRotation);
+            Assert.IsTrue(frame.wristPositionValid);
+            Assert.IsTrue(frame.wristRotationValid);
+        }
+
+        [Test]
+        public void MissingJoint_IsMarkedInvalid_OthersUnaffected()
+        {
+            var frame = TrackedJointSourceSeam.BuildFrame(
+                SeatedHandSide.Right, Full26(skipId: 5, skipValid: true), 1.0, "origin", "device");
+            Assert.IsFalse(frame.jointValidity[4], "joint id 5 (index 4) missing -> invalid");
+            Assert.IsTrue(frame.jointValidity[3], "joint id 4 stays valid");
+            Assert.IsTrue(frame.jointValidity[5], "joint id 6 stays valid");
+        }
+
+        [Test]
+        public void InvalidIds_AreDropped_FromFrameAssembly()
+        {
+            var samples = new List<TrackedJointSample>();
+            for (int id = 1; id <= 26; id++) samples.Add(J(id));
+            samples.Add(J(0));   // Invalid sentinel
+            samples.Add(J(27));  // EndMarker sentinel
+            samples.Add(J(-3));  // negative
+            samples.Add(J(99));  // out-of-range
+
+            var frame = TrackedJointSourceSeam.BuildFrame(
+                SeatedHandSide.Left, samples.ToArray(), 1.0, "origin", "device");
+
+            int valid = 0;
+            foreach (var v in frame.jointValidity) if (v) valid++;
+            Assert.AreEqual(26, valid, "sentinels/out-of-range never become joints");
+        }
+
+        // ---------- Provider lifecycle ----------
+
+        [Test]
+        public void Provider_WithoutSource_ReturnsFalseAndStaysInert()
+        {
+            var go = new GameObject("provider");
+            try
+            {
+                var provider = go.AddComponent<XRHandsPoseProvider>();
+                Assert.IsFalse(provider.UpdateFromSource());
+                Assert.IsNull(provider.GetFrame(SeatedHandSide.Left).jointPoses == null
+                    ? null
+                    : provider.GetFrame(SeatedHandSide.Left).jointPoses);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void SourceStop_ReturnsFalse_FrameStale()
+        {
+            var go = new GameObject("provider");
+            try
+            {
+                var provider = go.AddComponent<XRHandsPoseProvider>();
+                var fake = new FakeFullSource();
+                provider.SetSource(fake);
+                Assert.That(provider.UpdateFromSource());
+                var before = provider.GetFrame(SeatedHandSide.Left);
+
+                provider.SetSource(new StoppedSource());
+                Assert.IsFalse(provider.UpdateFromSource(), "stopped source: no update");
+                var after = provider.GetFrame(SeatedHandSide.Left);
+                Assert.AreEqual(before.timestamp, after.timestamp, "stale frame preserved");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void PartialValidity_ThenRecovery_IsReflected()
+        {
+            var go = new GameObject("provider");
+            try
+            {
+                var provider = go.AddComponent<XRHandsPoseProvider>();
+                var fake = new FakeFullSource();
+                provider.SetSource(fake);
+                Assert.That(provider.UpdateFromSource());
+                Assert.IsTrue(provider.GetFrame(SeatedHandSide.Left).jointValidity[10]);
+
+                // Simulate partial invalidity: rebuild a frame where id 11 is invalid.
+                var samples = Full26();
+                samples[10] = new TrackedJointSample { JointId = 11, Pose = samples[10].Pose, IsValid = false };
+                var degraded = TrackedJointSourceSeam.BuildFrame(SeatedHandSide.Left, samples, 2.0, "origin", "device");
+                Assert.IsFalse(degraded.jointValidity[10]);
+                Assert.IsTrue(degraded.jointValidity[9]);
+
+                // Recovery: full frame again.
+                Assert.That(provider.UpdateFromSource());
+                Assert.IsTrue(provider.GetFrame(SeatedHandSide.Left).jointValidity[10]);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void PublicFrameFields_Unchanged_ByContract()
+        {
+            // Frozen-contract spot check (fields must still exist with same meaning).
+            var f = new HandTrackingFrame();
+            Assert.AreEqual(0.0, f.timestamp);
+            Assert.AreEqual(0, (int)f.side);
+            Assert.IsNull(f.jointPoses);
+            Assert.IsNull(f.jointValidity);
+            Assert.IsFalse(f.isMirrored);
+        }
+
+        // ---------- Rework: per-hand success is authoritative; provenance is source-declared ----------
+
+        /// <summary>
+        /// Hostile source that violates its contract on the right hand:
+        /// returns false while outputting non-null stale samples. The provider
+        /// must treat the per-hand boolean as authoritative and not ingest
+        /// the stale data.
+        /// </summary>
+        private sealed class StaleRightOnFalseSource : ITrackedJointSource
+        {
+            public double Timestamp => 20.0;
+            public bool IsRunning => true;
+            public string TrackingOriginId => "fake-origin";
+            public string InputSource => "synthetic-fake";
+
+            public bool TryGetJoints(SeatedHandSide side, out TrackedJointSample[] samples)
+            {
+                samples = new TrackedJointSample[TrackedJointSourceSeam.JointCount];
+                for (int id = 1; id <= 26; id++)
+                    samples[id - 1] = J(id);
+                return side != SeatedHandSide.Right; // false on right, samples stay non-null
+            }
+        }
+
+        [Test]
+        public void PerHandFalse_NonNullStaleSamples_AreNotIngested()
+        {
+            var go = new GameObject("provider");
+            try
+            {
+                var provider = go.AddComponent<XRHandsPoseProvider>();
+                provider.SetSource(new FakeFullSource());
+                Assert.That(provider.UpdateFromSource());
+                Assert.AreEqual(10.0, provider.GetFrame(SeatedHandSide.Right).timestamp,
+                    "precondition: right frame from first source");
+
+                provider.SetSource(new StaleRightOnFalseSource());
+                Assert.That(provider.UpdateFromSource(), "left hand updated normally");
+                var leftNew = provider.GetFrame(SeatedHandSide.Left);
+                var rightNew = provider.GetFrame(SeatedHandSide.Right);
+
+                Assert.AreEqual(20.0, leftNew.timestamp, "left frame refreshed from source");
+                Assert.AreEqual(10.0, rightNew.timestamp,
+                    "right hand false: stale non-null samples must not be ingested");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void FramesCarrySourceDeclaredProvenance_NotHardcoded()
+        {
+            var go = new GameObject("provider");
+            try
+            {
+                var provider = go.AddComponent<XRHandsPoseProvider>();
+                provider.SetSource(new FakeFullSource());
+                Assert.That(provider.UpdateFromSource());
+
+                var left = provider.GetFrame(SeatedHandSide.Left);
+                var right = provider.GetFrame(SeatedHandSide.Right);
+                Assert.AreEqual("fake-origin", left.trackingOriginId,
+                    "trackingOriginId comes from the source declaration");
+                Assert.AreEqual("synthetic-fake", left.inputSource,
+                    "inputSource comes from the source declaration");
+                Assert.AreEqual("fake-origin", right.trackingOriginId, "right hand same origin");
+                Assert.AreEqual("synthetic-fake", right.inputSource, "right hand same source label");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        // ---------- Provider still inert without XR Hands (BLOCKED/UNVERIFIED marker) ----------
+
+        [Test]
+        public void ProviderNameAndCategory_Unchanged()
+        {
+            var go = new GameObject("provider");
+            try
+            {
+                var provider = go.AddComponent<XRHandsPoseProvider>();
+                Assert.AreEqual("XR Hands", provider.ProviderName);
+                Assert.AreEqual("device", provider.SourceCategory);
+                Assert.IsFalse(provider.IsActive, "no XR Hands package: provider stays inactive");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+    }
+}

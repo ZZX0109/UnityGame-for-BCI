@@ -1,0 +1,5673 @@
+{
+  "exporter": "unity://GoldenFixtureAdapter",
+  "corpus_version": "H05-GOLDEN-1.0.0",
+  "fixtures": [
+{
+  "exporter": "unity://GoldenFixtureAdapter",
+  "corpus_version": "H05-GOLDEN-1.0.0",
+  "fixture": "H05-001",
+  "family": "neutral",
+  "mirrored": false,
+  "joint_count": 26,
+  "joints": [
+    {
+      "index": 1,
+      "name": "Wrist",
+      "position_m": [0, 0, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 2,
+      "name": "Palm",
+      "position_m": [0, 0.022, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 3,
+      "name": "ThumbMetacarpal",
+      "position_m": [0.024, 0.031, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 4,
+      "name": "ThumbProximal",
+      "position_m": [0.024, 0.064, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 5,
+      "name": "ThumbDistal",
+      "position_m": [0.024, 0.095, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 6,
+      "name": "ThumbTip",
+      "position_m": [0.024, 0.118, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 7,
+      "name": "IndexMetacarpal",
+      "position_m": [0.017, 0.084999999999999992, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 8,
+      "name": "IndexProximal",
+      "position_m": [0.017, 0.093, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 9,
+      "name": "IndexIntermediate",
+      "position_m": [0.017, 0.132, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 10,
+      "name": "IndexDistal",
+      "position_m": [0.017, 0.155, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 11,
+      "name": "IndexTip",
+      "position_m": [0.017, 0.173, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 12,
+      "name": "MiddleMetacarpal",
+      "position_m": [0.003, 0.088, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 13,
+      "name": "MiddleProximal",
+      "position_m": [0.003, 0.095, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 14,
+      "name": "MiddleIntermediate",
+      "position_m": [0.003, 0.138, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 15,
+      "name": "MiddleDistal",
+      "position_m": [0.003, 0.164, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 16,
+      "name": "MiddleTip",
+      "position_m": [0.003, 0.183, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 17,
+      "name": "RingMetacarpal",
+      "position_m": [-0.01, 0.083999999999999991, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 18,
+      "name": "RingProximal",
+      "position_m": [-0.01, 0.09, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 19,
+      "name": "RingIntermediate",
+      "position_m": [-0.01, 0.129, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 20,
+      "name": "RingDistal",
+      "position_m": [-0.01, 0.153, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 21,
+      "name": "RingTip",
+      "position_m": [-0.01, 0.17099999999999999, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 22,
+      "name": "LittleMetacarpal",
+      "position_m": [-0.021, 0.076, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 23,
+      "name": "LittleProximal",
+      "position_m": [-0.021, 0.081, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 24,
+      "name": "LittleIntermediate",
+      "position_m": [-0.021, 0.112, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 25,
+      "name": "LittleDistal",
+      "position_m": [-0.021, 0.131, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 26,
+      "name": "LittleTip",
+      "position_m": [-0.021, 0.14700000000000002, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    }
+  ]
+}
+,{
+  "exporter": "unity://GoldenFixtureAdapter",
+  "corpus_version": "H05-GOLDEN-1.0.0",
+  "fixture": "H05-002",
+  "family": "neutral",
+  "mirrored": true,
+  "joint_count": 26,
+  "joints": [
+    {
+      "index": 1,
+      "name": "Wrist",
+      "position_m": [0, 0, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 2,
+      "name": "Palm",
+      "position_m": [0, 0.022, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 3,
+      "name": "ThumbMetacarpal",
+      "position_m": [-0.024, 0.031, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 4,
+      "name": "ThumbProximal",
+      "position_m": [-0.024, 0.064, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 5,
+      "name": "ThumbDistal",
+      "position_m": [-0.024, 0.095, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 6,
+      "name": "ThumbTip",
+      "position_m": [-0.024, 0.118, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 7,
+      "name": "IndexMetacarpal",
+      "position_m": [-0.017, 0.084999999999999992, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 8,
+      "name": "IndexProximal",
+      "position_m": [-0.017, 0.093, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 9,
+      "name": "IndexIntermediate",
+      "position_m": [-0.017, 0.132, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 10,
+      "name": "IndexDistal",
+      "position_m": [-0.017, 0.155, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 11,
+      "name": "IndexTip",
+      "position_m": [-0.017, 0.173, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 12,
+      "name": "MiddleMetacarpal",
+      "position_m": [-0.003, 0.088, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 13,
+      "name": "MiddleProximal",
+      "position_m": [-0.003, 0.095, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 14,
+      "name": "MiddleIntermediate",
+      "position_m": [-0.003, 0.138, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 15,
+      "name": "MiddleDistal",
+      "position_m": [-0.003, 0.164, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 16,
+      "name": "MiddleTip",
+      "position_m": [-0.003, 0.183, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 17,
+      "name": "RingMetacarpal",
+      "position_m": [0.01, 0.083999999999999991, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 18,
+      "name": "RingProximal",
+      "position_m": [0.01, 0.09, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 19,
+      "name": "RingIntermediate",
+      "position_m": [0.01, 0.129, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 20,
+      "name": "RingDistal",
+      "position_m": [0.01, 0.153, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 21,
+      "name": "RingTip",
+      "position_m": [0.01, 0.17099999999999999, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 22,
+      "name": "LittleMetacarpal",
+      "position_m": [0.021, 0.076, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 23,
+      "name": "LittleProximal",
+      "position_m": [0.021, 0.081, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 24,
+      "name": "LittleIntermediate",
+      "position_m": [0.021, 0.112, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 25,
+      "name": "LittleDistal",
+      "position_m": [0.021, 0.131, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 26,
+      "name": "LittleTip",
+      "position_m": [0.021, 0.14700000000000002, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    }
+  ]
+}
+,{
+  "exporter": "unity://GoldenFixtureAdapter",
+  "corpus_version": "H05-GOLDEN-1.0.0",
+  "fixture": "H05-003",
+  "family": "open",
+  "mirrored": false,
+  "joint_count": 26,
+  "joints": [
+    {
+      "index": 1,
+      "name": "Wrist",
+      "position_m": [0, 0, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 2,
+      "name": "Palm",
+      "position_m": [0, 0.022, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 3,
+      "name": "ThumbMetacarpal",
+      "position_m": [0.024, 0.031, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 4,
+      "name": "ThumbProximal",
+      "position_m": [0.024, 0.064, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 5,
+      "name": "ThumbDistal",
+      "position_m": [0.024, 0.095, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 6,
+      "name": "ThumbTip",
+      "position_m": [0.024, 0.118, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 7,
+      "name": "IndexMetacarpal",
+      "position_m": [0.017, 0.084999999999999992, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 8,
+      "name": "IndexProximal",
+      "position_m": [0.017, 0.093, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 9,
+      "name": "IndexIntermediate",
+      "position_m": [0.017, 0.132, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 10,
+      "name": "IndexDistal",
+      "position_m": [0.017, 0.155, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 11,
+      "name": "IndexTip",
+      "position_m": [0.017, 0.173, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 12,
+      "name": "MiddleMetacarpal",
+      "position_m": [0.003, 0.088, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 13,
+      "name": "MiddleProximal",
+      "position_m": [0.003, 0.095, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 14,
+      "name": "MiddleIntermediate",
+      "position_m": [0.003, 0.138, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 15,
+      "name": "MiddleDistal",
+      "position_m": [0.003, 0.164, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 16,
+      "name": "MiddleTip",
+      "position_m": [0.003, 0.183, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 17,
+      "name": "RingMetacarpal",
+      "position_m": [-0.01, 0.083999999999999991, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 18,
+      "name": "RingProximal",
+      "position_m": [-0.01, 0.09, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 19,
+      "name": "RingIntermediate",
+      "position_m": [-0.01, 0.129, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 20,
+      "name": "RingDistal",
+      "position_m": [-0.01, 0.153, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 21,
+      "name": "RingTip",
+      "position_m": [-0.01, 0.17099999999999999, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 22,
+      "name": "LittleMetacarpal",
+      "position_m": [-0.021, 0.076, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 23,
+      "name": "LittleProximal",
+      "position_m": [-0.021, 0.081, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 24,
+      "name": "LittleIntermediate",
+      "position_m": [-0.021, 0.112, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 25,
+      "name": "LittleDistal",
+      "position_m": [-0.021, 0.131, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 26,
+      "name": "LittleTip",
+      "position_m": [-0.021, 0.14700000000000002, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    }
+  ]
+}
+,{
+  "exporter": "unity://GoldenFixtureAdapter",
+  "corpus_version": "H05-GOLDEN-1.0.0",
+  "fixture": "H05-004",
+  "family": "fist",
+  "mirrored": false,
+  "joint_count": 26,
+  "joints": [
+    {
+      "index": 1,
+      "name": "Wrist",
+      "position_m": [0, 0, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 2,
+      "name": "Palm",
+      "position_m": [0, 0.022, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 3,
+      "name": "ThumbMetacarpal",
+      "position_m": [0.024, 0.031, -0.006],
+      "orientation_wxyz": [0.83182886602361039, 0.4610523124737021, -0.27027758246615441, 0.1498049773164343],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 4,
+      "name": "ThumbProximal",
+      "position_m": [0.0075512022184314673, 0.048489289439635708, 0.016639827880037275],
+      "orientation_wxyz": [0.44654528454337672, 0.83970578540316643, -0.14509135820807068, 0.27283694871821085],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 5,
+      "name": "ThumbDistal",
+      "position_m": [-0.0075562203410842292, 0.031157449428860153, 0.037433411155873023],
+      "orientation_wxyz": [0.17338972850112616, 0.93511737190460731, -0.056337737914492009, 0.3038380524213587],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 6,
+      "name": "ThumbTip",
+      "position_m": [-0.012403000903508059, 0.0096863946073588933, 0.04410443229448429],
+      "orientation_wxyz": [0.17338972850112616, 0.93511737190460731, -0.056337737914492009, 0.3038380524213587],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 7,
+      "name": "IndexMetacarpal",
+      "position_m": [0.017, 0.084999999999999992, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 8,
+      "name": "IndexProximal",
+      "position_m": [0.017, 0.093, 0],
+      "orientation_wxyz": [0.79335334029123517, 0.60876142900872066, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 9,
+      "name": "IndexIntermediate",
+      "position_m": [0.017, 0.1030939427589983, 0.037671107225273663],
+      "orientation_wxyz": [0.17322517943366056, 0.98240881082213483, -0.00607967728062675, -0.069491029301473661],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 10,
+      "name": "IndexDistal",
+      "position_m": [0.017278983904647396, 0.0814759633212187, 0.045518726801214208],
+      "orientation_wxyz": [-0.34122381093569221, 0.93739017768552924, -0.040012913519749491, -0.0571395868105107],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 11,
+      "name": "IndexTip",
+      "position_m": [0.015226800316139787, 0.067725213327540071, 0.034086079814168412],
+      "orientation_wxyz": [-0.34122381093569221, 0.93739017768552924, -0.040012913519749491, -0.0571395868105107],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 12,
+      "name": "MiddleMetacarpal",
+      "position_m": [0.003, 0.088, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 13,
+      "name": "MiddleProximal",
+      "position_m": [0.003, 0.095, 0],
+      "orientation_wxyz": [0.79335334029123517, 0.60876142900872066, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 14,
+      "name": "MiddleIntermediate",
+      "position_m": [0.003, 0.10612921893940838, 0.041534810530429934],
+      "orientation_wxyz": [0.14766872932209912, 0.98807453940796874, -0.0049378548323432588, -0.043338995648052783],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 15,
+      "name": "MiddleDistal",
+      "position_m": [0.0030790839804722739, 0.0812644016129657, 0.049133139626137037],
+      "orientation_wxyz": [-0.38232725721490379, 0.92299686751169507, -0.026554102574709242, -0.03460535494080437],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 16,
+      "name": "MiddleTip",
+      "position_m": [0.0016449668709230146, 0.067845813187940446, 0.035758357654236482],
+      "orientation_wxyz": [-0.38232725721490379, 0.92299686751169507, -0.026554102574709242, -0.03460535494080437],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 17,
+      "name": "RingMetacarpal",
+      "position_m": [-0.01, 0.083999999999999991, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 18,
+      "name": "RingProximal",
+      "position_m": [-0.01, 0.09, 0],
+      "orientation_wxyz": [0.79335334029123517, 0.60876142900872066, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 19,
+      "name": "RingIntermediate",
+      "position_m": [-0.01, 0.1000939427589983, 0.037671107225273663],
+      "orientation_wxyz": [0.17348290307907727, 0.983870434246872, -0.0038016801040236733, -0.04345340242735779],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 20,
+      "name": "RingDistal",
+      "position_m": [-0.0098176930361464961, 0.077539259739751454, 0.045871902191143107],
+      "orientation_wxyz": [-0.34172656672142182, 0.93878661187868606, -0.025020268809293665, -0.03573005881380438],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 21,
+      "name": "RingTip",
+      "position_m": [-0.011102842769741293, 0.063765769908913431, 0.034354985588074247],
+      "orientation_wxyz": [-0.34172656672142182, 0.93878661187868606, -0.025020268809293665, -0.03573005881380438],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 22,
+      "name": "LittleMetacarpal",
+      "position_m": [-0.021, 0.076, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 23,
+      "name": "LittleProximal",
+      "position_m": [-0.021, 0.081, -0.002],
+      "orientation_wxyz": [0.77714046957094263, 0.6293271729037726, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 24,
+      "name": "LittleIntermediate",
+      "position_m": [-0.021, 0.0874447331855866, 0.028322688109179879],
+      "orientation_wxyz": [0.1042963471767262, 0.9920969238619668, -0.0072887521330567279, -0.069374633127373755],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 25,
+      "name": "LittleDistal",
+      "position_m": [-0.02099983385442732, 0.068860105635385083, 0.032273842218131642],
+      "orientation_wxyz": [-0.36560196843019166, 0.92815366995490256, -0.038499756477638827, -0.058169875196508278],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 26,
+      "name": "LittleTip",
+      "position_m": [-0.022823856610980041, 0.057184810613588877, 0.021486793171353449],
+      "orientation_wxyz": [-0.36560196843019166, 0.92815366995490256, -0.038499756477638827, -0.058169875196508278],
+      "valid": true,
+      "invalid_ancestors": []
+    }
+  ]
+}
+,{
+  "exporter": "unity://GoldenFixtureAdapter",
+  "corpus_version": "H05-GOLDEN-1.0.0",
+  "fixture": "H05-005",
+  "family": "pinch",
+  "mirrored": false,
+  "joint_count": 26,
+  "joints": [
+    {
+      "index": 1,
+      "name": "Wrist",
+      "position_m": [0, 0, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 2,
+      "name": "Palm",
+      "position_m": [0, 0.022, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 3,
+      "name": "ThumbMetacarpal",
+      "position_m": [0.024, 0.031, -0.006],
+      "orientation_wxyz": [0.81047247571382641, 0.27905223077991426, -0.48698099346220908, 0.16767149612744089],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 4,
+      "name": "ThumbProximal",
+      "position_m": [0.006062106500357628, 0.057005064044287179, 0.0035377471578989864],
+      "orientation_wxyz": [0.49166322045387312, 0.70214176563274722, -0.29542106699499804, 0.42188933594319666],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 5,
+      "name": "ThumbDistal",
+      "position_m": [-0.019658899728179649, 0.046403456452922459, 0.017213848761435904],
+      "orientation_wxyz": [0.25061718761022556, 0.819711416699369, -0.15058599848642631, 0.4925323092619413],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 6,
+      "name": "ThumbTip",
+      "position_m": [-0.031015109446384227, 0.027335771865549849, 0.023252052576531023],
+      "orientation_wxyz": [0.25061718761022556, 0.819711416699369, -0.15058599848642631, 0.4925323092619413],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 7,
+      "name": "IndexMetacarpal",
+      "position_m": [0.017, 0.084999999999999992, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 8,
+      "name": "IndexProximal",
+      "position_m": [0.017, 0.093, 0],
+      "orientation_wxyz": [0.89880360986009067, 0.43835153804049781, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 9,
+      "name": "IndexIntermediate",
+      "position_m": [0.017, 0.11701213846960734, 0.030731371692724736],
+      "orientation_wxyz": [0.5297820618886504, 0.84772975309251541, -0.0027360089939881607, -0.026033572123277247],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 10,
+      "name": "IndexDistal",
+      "position_m": [0.017527745271287757, 0.10692325833644077, 0.051393800944563209],
+      "orientation_wxyz": [0.27557309022178067, 0.96092363865340791, -0.0098063539552009169, -0.024270724027485823],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 11,
+      "name": "IndexTip",
+      "position_m": [0.017429292510802056, 0.091660579271202719, 0.060935338284295044],
+      "orientation_wxyz": [0.27557309022178067, 0.96092363865340791, -0.0098063539552009169, -0.024270724027485823],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 12,
+      "name": "MiddleMetacarpal",
+      "position_m": [0.003, 0.088, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 13,
+      "name": "MiddleProximal",
+      "position_m": [0.003, 0.095, 0],
+      "orientation_wxyz": [0.98163134602056834, 0.19078757954816453, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 14,
+      "name": "MiddleIntermediate",
+      "position_m": [0.003, 0.13486960855615315, 0.016106343892364903],
+      "orientation_wxyz": [0.90631110624476308, 0.42261114360295071, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 15,
+      "name": "MiddleDistal",
+      "position_m": [0.003, 0.15158239926388867, 0.036023236892012943],
+      "orientation_wxyz": [0.85718482897052883, 0.51500890184808, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 16,
+      "name": "MiddleTip",
+      "position_m": [0.003, 0.16050350084254358, 0.052798633955072907],
+      "orientation_wxyz": [0.85718482897052883, 0.51500890184808, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 17,
+      "name": "RingMetacarpal",
+      "position_m": [-0.01, 0.083999999999999991, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 18,
+      "name": "RingProximal",
+      "position_m": [-0.01, 0.09, 0],
+      "orientation_wxyz": [0.97630072886746044, 0.21641831441184783, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 19,
+      "name": "RingIntermediate",
+      "position_m": [-0.01, 0.12534672282859649, 0.016480569931843232],
+      "orientation_wxyz": [0.88703500906316779, 0.46170216882348059, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 20,
+      "name": "RingDistal",
+      "position_m": [-0.01, 0.13911461597917382, 0.036138777332170607],
+      "orientation_wxyz": [0.8241642465283352, 0.56635085834170107, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 21,
+      "name": "RingTip",
+      "position_m": [-0.01, 0.1455674973683761, 0.052942357955861705],
+      "orientation_wxyz": [0.8241642465283352, 0.56635085834170107, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 22,
+      "name": "LittleMetacarpal",
+      "position_m": [-0.021, 0.076, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 23,
+      "name": "LittleProximal",
+      "position_m": [-0.021, 0.081, -0.002],
+      "orientation_wxyz": [0.9703062811863673, 0.24187955823153473, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 24,
+      "name": "LittleIntermediate",
+      "position_m": [-0.021, 0.10837264531720249, 0.012551229787843794],
+      "orientation_wxyz": [0.86604940106412642, 0.49995843318866828, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 25,
+      "name": "LittleDistal",
+      "position_m": [-0.021, 0.11787422479037671, 0.02900480044940399],
+      "orientation_wxyz": [0.788010753606722, 0.61566147532565829, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 26,
+      "name": "LittleTip",
+      "position_m": [-0.021, 0.1217449751199714, 0.044529532069819938],
+      "orientation_wxyz": [0.788010753606722, 0.61566147532565829, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    }
+  ]
+}
+,{
+  "exporter": "unity://GoldenFixtureAdapter",
+  "corpus_version": "H05-GOLDEN-1.0.0",
+  "fixture": "H05-006",
+  "family": "finger",
+  "mirrored": false,
+  "joint_count": 26,
+  "joints": [
+    {
+      "index": 1,
+      "name": "Wrist",
+      "position_m": [0, 0, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 2,
+      "name": "Palm",
+      "position_m": [0, 0.022, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 3,
+      "name": "ThumbMetacarpal",
+      "position_m": [0.024, 0.031, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 4,
+      "name": "ThumbProximal",
+      "position_m": [0.024, 0.064, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 5,
+      "name": "ThumbDistal",
+      "position_m": [0.024, 0.095, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 6,
+      "name": "ThumbTip",
+      "position_m": [0.024, 0.118, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 7,
+      "name": "IndexMetacarpal",
+      "position_m": [0.017, 0.084999999999999992, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 8,
+      "name": "IndexProximal",
+      "position_m": [0.017, 0.093, 0],
+      "orientation_wxyz": [0.94693012949508537, 0.32143946530322143, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 9,
+      "name": "IndexIntermediate",
+      "position_m": [0.017, 0.12394078027135516, 0.023741695731344017],
+      "orientation_wxyz": [0.76604444311880571, 0.64278760968674475, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 10,
+      "name": "IndexDistal",
+      "position_m": [0.017, 0.1279346883576824, 0.046392274050626944],
+      "orientation_wxyz": [0.38671096163653174, 0.922200971670573, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 11,
+      "name": "IndexTip",
+      "position_m": [0.017, 0.11531832160027704, 0.05923078213539431],
+      "orientation_wxyz": [0.38671096163653174, 0.922200971670573, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 12,
+      "name": "MiddleMetacarpal",
+      "position_m": [0.003, 0.088, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 13,
+      "name": "MiddleProximal",
+      "position_m": [0.003, 0.095, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 14,
+      "name": "MiddleIntermediate",
+      "position_m": [0.003, 0.138, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 15,
+      "name": "MiddleDistal",
+      "position_m": [0.003, 0.164, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 16,
+      "name": "MiddleTip",
+      "position_m": [0.003, 0.183, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 17,
+      "name": "RingMetacarpal",
+      "position_m": [-0.01, 0.083999999999999991, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 18,
+      "name": "RingProximal",
+      "position_m": [-0.01, 0.09, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 19,
+      "name": "RingIntermediate",
+      "position_m": [-0.01, 0.129, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 20,
+      "name": "RingDistal",
+      "position_m": [-0.01, 0.153, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 21,
+      "name": "RingTip",
+      "position_m": [-0.01, 0.17099999999999999, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 22,
+      "name": "LittleMetacarpal",
+      "position_m": [-0.021, 0.076, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 23,
+      "name": "LittleProximal",
+      "position_m": [-0.021, 0.081, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 24,
+      "name": "LittleIntermediate",
+      "position_m": [-0.021, 0.112, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 25,
+      "name": "LittleDistal",
+      "position_m": [-0.021, 0.131, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 26,
+      "name": "LittleTip",
+      "position_m": [-0.021, 0.14700000000000002, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    }
+  ]
+}
+,{
+  "exporter": "unity://GoldenFixtureAdapter",
+  "corpus_version": "H05-GOLDEN-1.0.0",
+  "fixture": "H05-007",
+  "family": "finger",
+  "mirrored": false,
+  "joint_count": 26,
+  "joints": [
+    {
+      "index": 1,
+      "name": "Wrist",
+      "position_m": [0, 0, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 2,
+      "name": "Palm",
+      "position_m": [0, 0.022, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 3,
+      "name": "ThumbMetacarpal",
+      "position_m": [0.024, 0.031, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 4,
+      "name": "ThumbProximal",
+      "position_m": [0.024, 0.064, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 5,
+      "name": "ThumbDistal",
+      "position_m": [0.024, 0.095, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 6,
+      "name": "ThumbTip",
+      "position_m": [0.024, 0.118, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 7,
+      "name": "IndexMetacarpal",
+      "position_m": [0.017, 0.084999999999999992, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 8,
+      "name": "IndexProximal",
+      "position_m": [0.017, 0.093, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 9,
+      "name": "IndexIntermediate",
+      "position_m": [0.017, 0.132, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 10,
+      "name": "IndexDistal",
+      "position_m": [0.017, 0.155, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 11,
+      "name": "IndexTip",
+      "position_m": [0.017, 0.173, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 12,
+      "name": "MiddleMetacarpal",
+      "position_m": [0.003, 0.088, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 13,
+      "name": "MiddleProximal",
+      "position_m": [0.003, 0.095, 0],
+      "orientation_wxyz": [0.94693012949508537, 0.32143946530322143, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 14,
+      "name": "MiddleIntermediate",
+      "position_m": [0.003, 0.1291141936325198, 0.0261767414473793],
+      "orientation_wxyz": [0.7575649843838469, 0.65275975246295781, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 15,
+      "name": "MiddleDistal",
+      "position_m": [0.003, 0.1329572383218737, 0.051891153894791528],
+      "orientation_wxyz": [0.45009844103735785, 0.89297894341117612, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 16,
+      "name": "MiddleTip",
+      "position_m": [0.003, 0.12165560537359556, 0.0671644342465167],
+      "orientation_wxyz": [0.45009844103735785, 0.89297894341117612, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 17,
+      "name": "RingMetacarpal",
+      "position_m": [-0.01, 0.083999999999999991, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 18,
+      "name": "RingProximal",
+      "position_m": [-0.01, 0.09, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 19,
+      "name": "RingIntermediate",
+      "position_m": [-0.01, 0.129, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 20,
+      "name": "RingDistal",
+      "position_m": [-0.01, 0.153, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 21,
+      "name": "RingTip",
+      "position_m": [-0.01, 0.17099999999999999, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 22,
+      "name": "LittleMetacarpal",
+      "position_m": [-0.021, 0.076, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 23,
+      "name": "LittleProximal",
+      "position_m": [-0.021, 0.081, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 24,
+      "name": "LittleIntermediate",
+      "position_m": [-0.021, 0.112, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 25,
+      "name": "LittleDistal",
+      "position_m": [-0.021, 0.131, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 26,
+      "name": "LittleTip",
+      "position_m": [-0.021, 0.14700000000000002, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    }
+  ]
+}
+,{
+  "exporter": "unity://GoldenFixtureAdapter",
+  "corpus_version": "H05-GOLDEN-1.0.0",
+  "fixture": "H05-008",
+  "family": "finger",
+  "mirrored": false,
+  "joint_count": 26,
+  "joints": [
+    {
+      "index": 1,
+      "name": "Wrist",
+      "position_m": [0, 0, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 2,
+      "name": "Palm",
+      "position_m": [0, 0.022, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 3,
+      "name": "ThumbMetacarpal",
+      "position_m": [0.024, 0.031, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 4,
+      "name": "ThumbProximal",
+      "position_m": [0.024, 0.064, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 5,
+      "name": "ThumbDistal",
+      "position_m": [0.024, 0.095, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 6,
+      "name": "ThumbTip",
+      "position_m": [0.024, 0.118, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 7,
+      "name": "IndexMetacarpal",
+      "position_m": [0.017, 0.084999999999999992, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 8,
+      "name": "IndexProximal",
+      "position_m": [0.017, 0.093, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 9,
+      "name": "IndexIntermediate",
+      "position_m": [0.017, 0.132, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 10,
+      "name": "IndexDistal",
+      "position_m": [0.017, 0.155, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 11,
+      "name": "IndexTip",
+      "position_m": [0.017, 0.173, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 12,
+      "name": "MiddleMetacarpal",
+      "position_m": [0.003, 0.088, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 13,
+      "name": "MiddleProximal",
+      "position_m": [0.003, 0.095, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 14,
+      "name": "MiddleIntermediate",
+      "position_m": [0.003, 0.138, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 15,
+      "name": "MiddleDistal",
+      "position_m": [0.003, 0.164, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 16,
+      "name": "MiddleTip",
+      "position_m": [0.003, 0.183, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 17,
+      "name": "RingMetacarpal",
+      "position_m": [-0.01, 0.083999999999999991, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 18,
+      "name": "RingProximal",
+      "position_m": [-0.01, 0.09, 0],
+      "orientation_wxyz": [0.94693012949508537, 0.32143946530322143, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 19,
+      "name": "RingIntermediate",
+      "position_m": [-0.01, 0.12094078027135516, 0.023741695731344017],
+      "orientation_wxyz": [0.76604444311880571, 0.64278760968674475, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 20,
+      "name": "RingDistal",
+      "position_m": [-0.01, 0.12510833653534881, 0.047377081803639247],
+      "orientation_wxyz": [0.47331966718440166, 0.88089073820562291, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 21,
+      "name": "RingTip",
+      "position_m": [-0.01, 0.11517347079971671, 0.062387026600838308],
+      "orientation_wxyz": [0.47331966718440166, 0.88089073820562291, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 22,
+      "name": "LittleMetacarpal",
+      "position_m": [-0.021, 0.076, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 23,
+      "name": "LittleProximal",
+      "position_m": [-0.021, 0.081, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 24,
+      "name": "LittleIntermediate",
+      "position_m": [-0.021, 0.112, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 25,
+      "name": "LittleDistal",
+      "position_m": [-0.021, 0.131, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 26,
+      "name": "LittleTip",
+      "position_m": [-0.021, 0.14700000000000002, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    }
+  ]
+}
+,{
+  "exporter": "unity://GoldenFixtureAdapter",
+  "corpus_version": "H05-GOLDEN-1.0.0",
+  "fixture": "H05-009",
+  "family": "finger",
+  "mirrored": false,
+  "joint_count": 26,
+  "joints": [
+    {
+      "index": 1,
+      "name": "Wrist",
+      "position_m": [0, 0, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 2,
+      "name": "Palm",
+      "position_m": [0, 0.022, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 3,
+      "name": "ThumbMetacarpal",
+      "position_m": [0.024, 0.031, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 4,
+      "name": "ThumbProximal",
+      "position_m": [0.024, 0.064, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 5,
+      "name": "ThumbDistal",
+      "position_m": [0.024, 0.095, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 6,
+      "name": "ThumbTip",
+      "position_m": [0.024, 0.118, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 7,
+      "name": "IndexMetacarpal",
+      "position_m": [0.017, 0.084999999999999992, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 8,
+      "name": "IndexProximal",
+      "position_m": [0.017, 0.093, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 9,
+      "name": "IndexIntermediate",
+      "position_m": [0.017, 0.132, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 10,
+      "name": "IndexDistal",
+      "position_m": [0.017, 0.155, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 11,
+      "name": "IndexTip",
+      "position_m": [0.017, 0.173, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 12,
+      "name": "MiddleMetacarpal",
+      "position_m": [0.003, 0.088, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 13,
+      "name": "MiddleProximal",
+      "position_m": [0.003, 0.095, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 14,
+      "name": "MiddleIntermediate",
+      "position_m": [0.003, 0.138, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 15,
+      "name": "MiddleDistal",
+      "position_m": [0.003, 0.164, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 16,
+      "name": "MiddleTip",
+      "position_m": [0.003, 0.183, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 17,
+      "name": "RingMetacarpal",
+      "position_m": [-0.01, 0.083999999999999991, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 18,
+      "name": "RingProximal",
+      "position_m": [-0.01, 0.09, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 19,
+      "name": "RingIntermediate",
+      "position_m": [-0.01, 0.129, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 20,
+      "name": "RingDistal",
+      "position_m": [-0.01, 0.153, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 21,
+      "name": "RingTip",
+      "position_m": [-0.01, 0.17099999999999999, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 22,
+      "name": "LittleMetacarpal",
+      "position_m": [-0.021, 0.076, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 23,
+      "name": "LittleProximal",
+      "position_m": [-0.021, 0.081, -0.002],
+      "orientation_wxyz": [0.88701083317819429, 0.46174861323508659, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 24,
+      "name": "LittleIntermediate",
+      "position_m": [-0.021, 0.098780869526879422, 0.02339371337296086],
+      "orientation_wxyz": [0.54829322951973147, 0.836286155847879, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 25,
+      "name": "LittleDistal",
+      "position_m": [-0.021, 0.091204637217292148, 0.040817854786274914],
+      "orientation_wxyz": [0.061048539534452662, 0.99813479842189157, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 26,
+      "name": "LittleTip",
+      "position_m": [-0.021, 0.075323898791029423, 0.042767764280744414],
+      "orientation_wxyz": [0.061048539534452662, 0.99813479842189157, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    }
+  ]
+}
+,{
+  "exporter": "unity://GoldenFixtureAdapter",
+  "corpus_version": "H05-GOLDEN-1.0.0",
+  "fixture": "H05-010",
+  "family": "finger",
+  "mirrored": false,
+  "joint_count": 26,
+  "joints": [
+    {
+      "index": 1,
+      "name": "Wrist",
+      "position_m": [0, 0, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 2,
+      "name": "Palm",
+      "position_m": [0, 0.022, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 3,
+      "name": "ThumbMetacarpal",
+      "position_m": [0.024, 0.031, -0.006],
+      "orientation_wxyz": [0.92387953251137256, 0.38268343236488267, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 4,
+      "name": "ThumbProximal",
+      "position_m": [0.024, 0.054334523779166533, 0.017334523779145607],
+      "orientation_wxyz": [0.70710678118686454, 0.70710678118623049, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 5,
+      "name": "ThumbDistal",
+      "position_m": [0.024, 0.05433452377919433, 0.048334523779145606],
+      "orientation_wxyz": [0.28401534470424111, 0.95881973486809868, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 6,
+      "name": "ThumbTip",
+      "position_m": [0.024, 0.0350451007164579, 0.060861221584504042],
+      "orientation_wxyz": [0.28401534470424111, 0.95881973486809868, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 7,
+      "name": "IndexMetacarpal",
+      "position_m": [0.017, 0.084999999999999992, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 8,
+      "name": "IndexProximal",
+      "position_m": [0.017, 0.093, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 9,
+      "name": "IndexIntermediate",
+      "position_m": [0.017, 0.132, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 10,
+      "name": "IndexDistal",
+      "position_m": [0.017, 0.155, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 11,
+      "name": "IndexTip",
+      "position_m": [0.017, 0.173, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 12,
+      "name": "MiddleMetacarpal",
+      "position_m": [0.003, 0.088, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 13,
+      "name": "MiddleProximal",
+      "position_m": [0.003, 0.095, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 14,
+      "name": "MiddleIntermediate",
+      "position_m": [0.003, 0.138, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 15,
+      "name": "MiddleDistal",
+      "position_m": [0.003, 0.164, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 16,
+      "name": "MiddleTip",
+      "position_m": [0.003, 0.183, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 17,
+      "name": "RingMetacarpal",
+      "position_m": [-0.01, 0.083999999999999991, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 18,
+      "name": "RingProximal",
+      "position_m": [-0.01, 0.09, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 19,
+      "name": "RingIntermediate",
+      "position_m": [-0.01, 0.129, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 20,
+      "name": "RingDistal",
+      "position_m": [-0.01, 0.153, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 21,
+      "name": "RingTip",
+      "position_m": [-0.01, 0.17099999999999999, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 22,
+      "name": "LittleMetacarpal",
+      "position_m": [-0.021, 0.076, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 23,
+      "name": "LittleProximal",
+      "position_m": [-0.021, 0.081, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 24,
+      "name": "LittleIntermediate",
+      "position_m": [-0.021, 0.112, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 25,
+      "name": "LittleDistal",
+      "position_m": [-0.021, 0.131, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 26,
+      "name": "LittleTip",
+      "position_m": [-0.021, 0.14700000000000002, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    }
+  ]
+}
+,{
+  "exporter": "unity://GoldenFixtureAdapter",
+  "corpus_version": "H05-GOLDEN-1.0.0",
+  "fixture": "H05-011",
+  "family": "thumb-opposition",
+  "mirrored": false,
+  "joint_count": 26,
+  "joints": [
+    {
+      "index": 1,
+      "name": "Wrist",
+      "position_m": [0, 0, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 2,
+      "name": "Palm",
+      "position_m": [0, 0.022, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 3,
+      "name": "ThumbMetacarpal",
+      "position_m": [0.024, 0.031, -0.006],
+      "orientation_wxyz": [0.85702209052989831, 0.25221618553109687, 0.44700514664604996, 0.045678561403019208],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 4,
+      "name": "ThumbProximal",
+      "position_m": [0.028857230189712216, 0.059663830675763405, 0.00961384404543972],
+      "orientation_wxyz": [0.69526621277366352, 0.56098552679678, 0.43045933457672758, -0.1288599758484647],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 5,
+      "name": "ThumbDistal",
+      "position_m": [0.049383783715132065, 0.070122632087393486, 0.030356892842570732],
+      "orientation_wxyz": [0.34333268715113996, 0.82475604504221212, 0.31680836320813716, -0.31864179434168244],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 6,
+      "name": "ThumbTip",
+      "position_m": [0.066435512498760271, 0.0571618962483854, 0.038738889740747],
+      "orientation_wxyz": [0.34333268715113996, 0.82475604504221212, 0.31680836320813716, -0.31864179434168244],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 7,
+      "name": "IndexMetacarpal",
+      "position_m": [0.017, 0.084999999999999992, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 8,
+      "name": "IndexProximal",
+      "position_m": [0.017, 0.093, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 9,
+      "name": "IndexIntermediate",
+      "position_m": [0.017, 0.132, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 10,
+      "name": "IndexDistal",
+      "position_m": [0.017, 0.155, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 11,
+      "name": "IndexTip",
+      "position_m": [0.017, 0.173, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 12,
+      "name": "MiddleMetacarpal",
+      "position_m": [0.003, 0.088, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 13,
+      "name": "MiddleProximal",
+      "position_m": [0.003, 0.095, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 14,
+      "name": "MiddleIntermediate",
+      "position_m": [0.003, 0.138, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 15,
+      "name": "MiddleDistal",
+      "position_m": [0.003, 0.164, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 16,
+      "name": "MiddleTip",
+      "position_m": [0.003, 0.183, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 17,
+      "name": "RingMetacarpal",
+      "position_m": [-0.01, 0.083999999999999991, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 18,
+      "name": "RingProximal",
+      "position_m": [-0.01, 0.09, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 19,
+      "name": "RingIntermediate",
+      "position_m": [-0.01, 0.129, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 20,
+      "name": "RingDistal",
+      "position_m": [-0.01, 0.153, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 21,
+      "name": "RingTip",
+      "position_m": [-0.01, 0.17099999999999999, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 22,
+      "name": "LittleMetacarpal",
+      "position_m": [-0.021, 0.076, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 23,
+      "name": "LittleProximal",
+      "position_m": [-0.021, 0.081, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 24,
+      "name": "LittleIntermediate",
+      "position_m": [-0.021, 0.112, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 25,
+      "name": "LittleDistal",
+      "position_m": [-0.021, 0.131, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 26,
+      "name": "LittleTip",
+      "position_m": [-0.021, 0.14700000000000002, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    }
+  ]
+}
+,{
+  "exporter": "unity://GoldenFixtureAdapter",
+  "corpus_version": "H05-GOLDEN-1.0.0",
+  "fixture": "H05-012",
+  "family": "thumb-opposition",
+  "mirrored": true,
+  "joint_count": 26,
+  "joints": [
+    {
+      "index": 1,
+      "name": "Wrist",
+      "position_m": [0, 0, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 2,
+      "name": "Palm",
+      "position_m": [0, 0.022, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 3,
+      "name": "ThumbMetacarpal",
+      "position_m": [-0.024, 0.031, -0.006],
+      "orientation_wxyz": [0.85702209052989831, 0.25221618553109687, -0.44700514664604996, -0.045678561403019208],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 4,
+      "name": "ThumbProximal",
+      "position_m": [-0.028857230189712216, 0.059663830675763405, 0.00961384404543972],
+      "orientation_wxyz": [0.69526621277366352, 0.56098552679678, -0.43045933457672758, 0.1288599758484647],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 5,
+      "name": "ThumbDistal",
+      "position_m": [-0.049383783715132065, 0.070122632087393486, 0.030356892842570732],
+      "orientation_wxyz": [0.34333268715113996, 0.82475604504221212, -0.31680836320813716, 0.31864179434168244],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 6,
+      "name": "ThumbTip",
+      "position_m": [-0.066435512498760271, 0.0571618962483854, 0.038738889740747],
+      "orientation_wxyz": [0.34333268715113996, 0.82475604504221212, -0.31680836320813716, 0.31864179434168244],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 7,
+      "name": "IndexMetacarpal",
+      "position_m": [-0.017, 0.084999999999999992, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 8,
+      "name": "IndexProximal",
+      "position_m": [-0.017, 0.093, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 9,
+      "name": "IndexIntermediate",
+      "position_m": [-0.017, 0.132, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 10,
+      "name": "IndexDistal",
+      "position_m": [-0.017, 0.155, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 11,
+      "name": "IndexTip",
+      "position_m": [-0.017, 0.173, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 12,
+      "name": "MiddleMetacarpal",
+      "position_m": [-0.003, 0.088, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 13,
+      "name": "MiddleProximal",
+      "position_m": [-0.003, 0.095, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 14,
+      "name": "MiddleIntermediate",
+      "position_m": [-0.003, 0.138, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 15,
+      "name": "MiddleDistal",
+      "position_m": [-0.003, 0.164, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 16,
+      "name": "MiddleTip",
+      "position_m": [-0.003, 0.183, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 17,
+      "name": "RingMetacarpal",
+      "position_m": [0.01, 0.083999999999999991, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 18,
+      "name": "RingProximal",
+      "position_m": [0.01, 0.09, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 19,
+      "name": "RingIntermediate",
+      "position_m": [0.01, 0.129, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 20,
+      "name": "RingDistal",
+      "position_m": [0.01, 0.153, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 21,
+      "name": "RingTip",
+      "position_m": [0.01, 0.17099999999999999, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 22,
+      "name": "LittleMetacarpal",
+      "position_m": [0.021, 0.076, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 23,
+      "name": "LittleProximal",
+      "position_m": [0.021, 0.081, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 24,
+      "name": "LittleIntermediate",
+      "position_m": [0.021, 0.112, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 25,
+      "name": "LittleDistal",
+      "position_m": [0.021, 0.131, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 26,
+      "name": "LittleTip",
+      "position_m": [0.021, 0.14700000000000002, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    }
+  ]
+}
+,{
+  "exporter": "unity://GoldenFixtureAdapter",
+  "corpus_version": "H05-GOLDEN-1.0.0",
+  "fixture": "H05-013",
+  "family": "spread",
+  "mirrored": false,
+  "joint_count": 26,
+  "joints": [
+    {
+      "index": 1,
+      "name": "Wrist",
+      "position_m": [0, 0, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 2,
+      "name": "Palm",
+      "position_m": [0, 0.022, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 3,
+      "name": "ThumbMetacarpal",
+      "position_m": [0.024, 0.031, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 4,
+      "name": "ThumbProximal",
+      "position_m": [0.024, 0.064, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 5,
+      "name": "ThumbDistal",
+      "position_m": [0.024, 0.095, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 6,
+      "name": "ThumbTip",
+      "position_m": [0.024, 0.118, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 7,
+      "name": "IndexMetacarpal",
+      "position_m": [0.017, 0.084999999999999992, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 8,
+      "name": "IndexProximal",
+      "position_m": [0.017, 0.093, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 9,
+      "name": "IndexIntermediate",
+      "position_m": [0.017, 0.132, 0],
+      "orientation_wxyz": [0.97814760073376816, 0, 0, 0.20791169081793584],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 10,
+      "name": "IndexDistal",
+      "position_m": [0.0076450572092490125, 0.15301154552577645, 0],
+      "orientation_wxyz": [0.97814760073376816, 0, 0, 0.20791169081793584],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 11,
+      "name": "IndexTip",
+      "position_m": [0.00032379763387867418, 0.16945536376334061, 0],
+      "orientation_wxyz": [0.97814760073376816, 0, 0, 0.20791169081793584],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 12,
+      "name": "MiddleMetacarpal",
+      "position_m": [0.003, 0.088, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 13,
+      "name": "MiddleProximal",
+      "position_m": [0.003, 0.095, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 14,
+      "name": "MiddleIntermediate",
+      "position_m": [0.003, 0.138, 0],
+      "orientation_wxyz": [0.97814760073376816, 0, 0, 0.20791169081793584],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 15,
+      "name": "MiddleDistal",
+      "position_m": [-0.0075751527199793773, 0.16175218189870383, 0],
+      "orientation_wxyz": [0.97814760073376816, 0, 0, 0.20791169081793584],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 16,
+      "name": "MiddleTip",
+      "position_m": [-0.015303148938425847, 0.17910954559391046, 0],
+      "orientation_wxyz": [0.97814760073376816, 0, 0, 0.20791169081793584],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 17,
+      "name": "RingMetacarpal",
+      "position_m": [-0.01, 0.083999999999999991, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 18,
+      "name": "RingProximal",
+      "position_m": [-0.01, 0.09, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 19,
+      "name": "RingIntermediate",
+      "position_m": [-0.01, 0.129, 0],
+      "orientation_wxyz": [0.97814760073376816, 0, 0, 0.20791169081793584],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 20,
+      "name": "RingDistal",
+      "position_m": [-0.019761679433827117, 0.15092509098341891, 0],
+      "orientation_wxyz": [0.97814760073376816, 0, 0, 0.20791169081793584],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 21,
+      "name": "RingTip",
+      "position_m": [-0.027082939009197456, 0.16736890922098308, 0],
+      "orientation_wxyz": [0.97814760073376816, 0, 0, 0.20791169081793584],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 22,
+      "name": "LittleMetacarpal",
+      "position_m": [-0.021, 0.076, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 23,
+      "name": "LittleProximal",
+      "position_m": [-0.021, 0.081, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 24,
+      "name": "LittleIntermediate",
+      "position_m": [-0.021, 0.112, -0.002],
+      "orientation_wxyz": [0.94437637023745191, 0, 0, 0.32886664673866706],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 25,
+      "name": "LittleDistal",
+      "position_m": [-0.03280180782529054, 0.12689017568918887, -0.002],
+      "orientation_wxyz": [0.94437637023745191, 0, 0, 0.32886664673866706],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 26,
+      "name": "LittleTip",
+      "position_m": [-0.042740172309745729, 0.13942927100640054, -0.002],
+      "orientation_wxyz": [0.94437637023745191, 0, 0, 0.32886664673866706],
+      "valid": true,
+      "invalid_ancestors": []
+    }
+  ]
+}
+,{
+  "exporter": "unity://GoldenFixtureAdapter",
+  "corpus_version": "H05-GOLDEN-1.0.0",
+  "fixture": "H05-014",
+  "family": "all-flex",
+  "mirrored": false,
+  "joint_count": 26,
+  "joints": [
+    {
+      "index": 1,
+      "name": "Wrist",
+      "position_m": [0, 0, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 2,
+      "name": "Palm",
+      "position_m": [0, 0.022, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 3,
+      "name": "ThumbMetacarpal",
+      "position_m": [0.024, 0.031, -0.006],
+      "orientation_wxyz": [0.92387953251137256, 0.38268343236488267, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 4,
+      "name": "ThumbProximal",
+      "position_m": [0.024, 0.054334523779166533, 0.017334523779145607],
+      "orientation_wxyz": [0.70710678118686454, 0.70710678118623049, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 5,
+      "name": "ThumbDistal",
+      "position_m": [0.024, 0.05433452377919433, 0.048334523779145606],
+      "orientation_wxyz": [0.28401534470424111, 0.95881973486809868, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 6,
+      "name": "ThumbTip",
+      "position_m": [0.024, 0.0350451007164579, 0.060861221584504042],
+      "orientation_wxyz": [0.28401534470424111, 0.95881973486809868, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 7,
+      "name": "IndexMetacarpal",
+      "position_m": [0.017, 0.084999999999999992, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 8,
+      "name": "IndexProximal",
+      "position_m": [0.017, 0.093, 0],
+      "orientation_wxyz": [0.94693012949508537, 0.32143946530322143, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 9,
+      "name": "IndexIntermediate",
+      "position_m": [0.017, 0.12394078027135516, 0.023741695731344017],
+      "orientation_wxyz": [0.76604444311880571, 0.64278760968674475, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 10,
+      "name": "IndexDistal",
+      "position_m": [0.017, 0.1279346883576824, 0.046392274050626944],
+      "orientation_wxyz": [0.38671096163653174, 0.922200971670573, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 11,
+      "name": "IndexTip",
+      "position_m": [0.017, 0.11531832160027704, 0.05923078213539431],
+      "orientation_wxyz": [0.38671096163653174, 0.922200971670573, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 12,
+      "name": "MiddleMetacarpal",
+      "position_m": [0.003, 0.088, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 13,
+      "name": "MiddleProximal",
+      "position_m": [0.003, 0.095, 0],
+      "orientation_wxyz": [0.94693012949508537, 0.32143946530322143, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 14,
+      "name": "MiddleIntermediate",
+      "position_m": [0.003, 0.1291141936325198, 0.0261767414473793],
+      "orientation_wxyz": [0.7575649843838469, 0.65275975246295781, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 15,
+      "name": "MiddleDistal",
+      "position_m": [0.003, 0.1329572383218737, 0.051891153894791528],
+      "orientation_wxyz": [0.45009844103735785, 0.89297894341117612, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 16,
+      "name": "MiddleTip",
+      "position_m": [0.003, 0.12165560537359556, 0.0671644342465167],
+      "orientation_wxyz": [0.45009844103735785, 0.89297894341117612, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 17,
+      "name": "RingMetacarpal",
+      "position_m": [-0.01, 0.083999999999999991, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 18,
+      "name": "RingProximal",
+      "position_m": [-0.01, 0.09, 0],
+      "orientation_wxyz": [0.94693012949508537, 0.32143946530322143, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 19,
+      "name": "RingIntermediate",
+      "position_m": [-0.01, 0.12094078027135516, 0.023741695731344017],
+      "orientation_wxyz": [0.76604444311880571, 0.64278760968674475, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 20,
+      "name": "RingDistal",
+      "position_m": [-0.01, 0.12510833653534881, 0.047377081803639247],
+      "orientation_wxyz": [0.47331966718440166, 0.88089073820562291, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 21,
+      "name": "RingTip",
+      "position_m": [-0.01, 0.11517347079971671, 0.062387026600838308],
+      "orientation_wxyz": [0.47331966718440166, 0.88089073820562291, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 22,
+      "name": "LittleMetacarpal",
+      "position_m": [-0.021, 0.076, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 23,
+      "name": "LittleProximal",
+      "position_m": [-0.021, 0.081, -0.002],
+      "orientation_wxyz": [0.88701083317819429, 0.46174861323508659, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 24,
+      "name": "LittleIntermediate",
+      "position_m": [-0.021, 0.098780869526879422, 0.02339371337296086],
+      "orientation_wxyz": [0.54829322951973147, 0.836286155847879, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 25,
+      "name": "LittleDistal",
+      "position_m": [-0.021, 0.091204637217292148, 0.040817854786274914],
+      "orientation_wxyz": [0.061048539534452662, 0.99813479842189157, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 26,
+      "name": "LittleTip",
+      "position_m": [-0.021, 0.075323898791029423, 0.042767764280744414],
+      "orientation_wxyz": [0.061048539534452662, 0.99813479842189157, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    }
+  ]
+}
+,{
+  "exporter": "unity://GoldenFixtureAdapter",
+  "corpus_version": "H05-GOLDEN-1.0.0",
+  "fixture": "H05-015",
+  "family": "root-transform",
+  "mirrored": false,
+  "joint_count": 26,
+  "joints": [
+    {
+      "index": 1,
+      "name": "Wrist",
+      "position_m": [0.1, -0.05, 0.2],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 2,
+      "name": "Palm",
+      "position_m": [0.1, -0.028000000000000004, 0.2],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 3,
+      "name": "ThumbMetacarpal",
+      "position_m": [0.124, -0.019000000000000003, 0.194],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 4,
+      "name": "ThumbProximal",
+      "position_m": [0.124, 0.013999999999999999, 0.194],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 5,
+      "name": "ThumbDistal",
+      "position_m": [0.124, 0.045, 0.194],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 6,
+      "name": "ThumbTip",
+      "position_m": [0.124, 0.068, 0.194],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 7,
+      "name": "IndexMetacarpal",
+      "position_m": [0.117, 0.034999999999999996, 0.2],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 8,
+      "name": "IndexProximal",
+      "position_m": [0.117, 0.043, 0.2],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 9,
+      "name": "IndexIntermediate",
+      "position_m": [0.117, 0.08199999999999999, 0.2],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 10,
+      "name": "IndexDistal",
+      "position_m": [0.117, 0.10499999999999998, 0.2],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 11,
+      "name": "IndexTip",
+      "position_m": [0.117, 0.12299999999999998, 0.2],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 12,
+      "name": "MiddleMetacarpal",
+      "position_m": [0.10300000000000001, 0.038, 0.2],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 13,
+      "name": "MiddleProximal",
+      "position_m": [0.10300000000000001, 0.045, 0.2],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 14,
+      "name": "MiddleIntermediate",
+      "position_m": [0.10300000000000001, 0.088, 0.2],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 15,
+      "name": "MiddleDistal",
+      "position_m": [0.10300000000000001, 0.11399999999999999, 0.2],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 16,
+      "name": "MiddleTip",
+      "position_m": [0.10300000000000001, 0.13299999999999998, 0.2],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 17,
+      "name": "RingMetacarpal",
+      "position_m": [0.090000000000000011, 0.033999999999999996, 0.2],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 18,
+      "name": "RingProximal",
+      "position_m": [0.090000000000000011, 0.039999999999999994, 0.2],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 19,
+      "name": "RingIntermediate",
+      "position_m": [0.090000000000000011, 0.078999999999999987, 0.2],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 20,
+      "name": "RingDistal",
+      "position_m": [0.090000000000000011, 0.10299999999999998, 0.2],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 21,
+      "name": "RingTip",
+      "position_m": [0.090000000000000011, 0.12099999999999998, 0.2],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 22,
+      "name": "LittleMetacarpal",
+      "position_m": [0.079, 0.025999999999999995, 0.198],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 23,
+      "name": "LittleProximal",
+      "position_m": [0.079, 0.030999999999999996, 0.198],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 24,
+      "name": "LittleIntermediate",
+      "position_m": [0.079, 0.062, 0.198],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 25,
+      "name": "LittleDistal",
+      "position_m": [0.079, 0.081, 0.198],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 26,
+      "name": "LittleTip",
+      "position_m": [0.079, 0.097, 0.198],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    }
+  ]
+}
+,{
+  "exporter": "unity://GoldenFixtureAdapter",
+  "corpus_version": "H05-GOLDEN-1.0.0",
+  "fixture": "H05-016",
+  "family": "root-transform",
+  "mirrored": false,
+  "joint_count": 26,
+  "joints": [
+    {
+      "index": 1,
+      "name": "Wrist",
+      "position_m": [0, 0, 0],
+      "orientation_wxyz": [0.707106781187, 0, 0.707106781187, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 2,
+      "name": "Palm",
+      "position_m": [0, 0.022, 0],
+      "orientation_wxyz": [0.707106781187, 0, 0.707106781187, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 3,
+      "name": "ThumbMetacarpal",
+      "position_m": [-0.0060000000000383913, 0.031, -0.024000000000023031],
+      "orientation_wxyz": [0.707106781187, 0, 0.707106781187, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 4,
+      "name": "ThumbProximal",
+      "position_m": [-0.0060000000000383913, 0.064, -0.024000000000023031],
+      "orientation_wxyz": [0.707106781187, 0, 0.707106781187, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 5,
+      "name": "ThumbDistal",
+      "position_m": [-0.0060000000000383913, 0.095, -0.024000000000023031],
+      "orientation_wxyz": [0.707106781187, 0, 0.707106781187, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 6,
+      "name": "ThumbTip",
+      "position_m": [-0.0060000000000383913, 0.118, -0.024000000000023031],
+      "orientation_wxyz": [0.707106781187, 0, 0.707106781187, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 7,
+      "name": "IndexMetacarpal",
+      "position_m": [-2.1756901835701115E-14, 0.084999999999999992, -0.017000000000021758],
+      "orientation_wxyz": [0.707106781187, 0, 0.707106781187, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 8,
+      "name": "IndexProximal",
+      "position_m": [-2.1756901835701115E-14, 0.093, -0.017000000000021758],
+      "orientation_wxyz": [0.707106781187, 0, 0.707106781187, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 9,
+      "name": "IndexIntermediate",
+      "position_m": [-2.1756901835701115E-14, 0.132, -0.017000000000021758],
+      "orientation_wxyz": [0.707106781187, 0, 0.707106781187, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 10,
+      "name": "IndexDistal",
+      "position_m": [-2.1756901835701115E-14, 0.155, -0.017000000000021758],
+      "orientation_wxyz": [0.707106781187, 0, 0.707106781187, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 11,
+      "name": "IndexTip",
+      "position_m": [-2.1756901835701115E-14, 0.173, -0.017000000000021758],
+      "orientation_wxyz": [0.707106781187, 0, 0.707106781187, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 12,
+      "name": "MiddleMetacarpal",
+      "position_m": [-3.8389430523366741E-15, 0.088, -0.003000000000003839],
+      "orientation_wxyz": [0.707106781187, 0, 0.707106781187, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 13,
+      "name": "MiddleProximal",
+      "position_m": [-3.8389430523366741E-15, 0.095, -0.003000000000003839],
+      "orientation_wxyz": [0.707106781187, 0, 0.707106781187, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 14,
+      "name": "MiddleIntermediate",
+      "position_m": [-3.8389430523366741E-15, 0.138, -0.003000000000003839],
+      "orientation_wxyz": [0.707106781187, 0, 0.707106781187, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 15,
+      "name": "MiddleDistal",
+      "position_m": [-3.8389430523366741E-15, 0.164, -0.003000000000003839],
+      "orientation_wxyz": [0.707106781187, 0, 0.707106781187, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 16,
+      "name": "MiddleTip",
+      "position_m": [-3.8389430523366741E-15, 0.183, -0.003000000000003839],
+      "orientation_wxyz": [0.707106781187, 0, 0.707106781187, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 17,
+      "name": "RingMetacarpal",
+      "position_m": [1.2798789805756883E-14, 0.083999999999999991, 0.010000000000012799],
+      "orientation_wxyz": [0.707106781187, 0, 0.707106781187, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 18,
+      "name": "RingProximal",
+      "position_m": [1.2798789805756883E-14, 0.09, 0.010000000000012799],
+      "orientation_wxyz": [0.707106781187, 0, 0.707106781187, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 19,
+      "name": "RingIntermediate",
+      "position_m": [1.2798789805756883E-14, 0.129, 0.010000000000012799],
+      "orientation_wxyz": [0.707106781187, 0, 0.707106781187, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 20,
+      "name": "RingDistal",
+      "position_m": [1.2798789805756883E-14, 0.153, 0.010000000000012799],
+      "orientation_wxyz": [0.707106781187, 0, 0.707106781187, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 21,
+      "name": "RingTip",
+      "position_m": [1.2798789805756883E-14, 0.17099999999999999, 0.010000000000012799],
+      "orientation_wxyz": [0.707106781187, 0, 0.707106781187, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 22,
+      "name": "LittleMetacarpal",
+      "position_m": [-0.0019999999999756844, 0.076, 0.021000000000029436],
+      "orientation_wxyz": [0.707106781187, 0, 0.707106781187, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 23,
+      "name": "LittleProximal",
+      "position_m": [-0.0019999999999756844, 0.081, 0.021000000000029436],
+      "orientation_wxyz": [0.707106781187, 0, 0.707106781187, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 24,
+      "name": "LittleIntermediate",
+      "position_m": [-0.0019999999999756844, 0.112, 0.021000000000029436],
+      "orientation_wxyz": [0.707106781187, 0, 0.707106781187, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 25,
+      "name": "LittleDistal",
+      "position_m": [-0.0019999999999756844, 0.131, 0.021000000000029436],
+      "orientation_wxyz": [0.707106781187, 0, 0.707106781187, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 26,
+      "name": "LittleTip",
+      "position_m": [-0.0019999999999756844, 0.14700000000000002, 0.021000000000029436],
+      "orientation_wxyz": [0.707106781187, 0, 0.707106781187, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    }
+  ]
+}
+,{
+  "exporter": "unity://GoldenFixtureAdapter",
+  "corpus_version": "H05-GOLDEN-1.0.0",
+  "fixture": "H05-017",
+  "family": "root-transform",
+  "mirrored": false,
+  "joint_count": 26,
+  "joints": [
+    {
+      "index": 1,
+      "name": "Wrist",
+      "position_m": [0.05, 0.02, -0.03],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, -0.184912110136, 0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 2,
+      "name": "Palm",
+      "position_m": [0.044355846004077423, 0.04040305524544148, -0.024011773023521175],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, -0.184912110136, 0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 3,
+      "name": "ThumbMetacarpal",
+      "position_m": [0.065846233949402921, 0.054139938722209971, -0.017495542648124869],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, -0.184912110136, 0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 4,
+      "name": "ThumbProximal",
+      "position_m": [0.057380002955519052, 0.084744521590372185, -0.0085132021834066363],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, -0.184912110136, 0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 5,
+      "name": "ThumbDistal",
+      "position_m": [0.049426876870355414, 0.11349428125440336, -7.524598927738553E-05],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, -0.184912110136, 0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 6,
+      "name": "ThumbTip",
+      "position_m": [0.043526170420072716, 0.13482474810191036, 0.0061851731224959287],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, -0.184912110136, 0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 7,
+      "name": "IndexMetacarpal",
+      "position_m": [0.04367525540142727, 0.10116989396783403, -0.00024355668070314904],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, -0.184912110136, 0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 8,
+      "name": "IndexProximal",
+      "position_m": [0.04162283576654633, 0.10858918678435821, 0.0019339804016527866],
+      "orientation_wxyz": [0.86127061721585907, 0.46213868033704009, -0.14224233268860492, 0.15623022386539864],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 9,
+      "name": "IndexIntermediate",
+      "position_m": [0.0260000453168047, 0.1290267434527681, 0.031246685769634758],
+      "orientation_wxyz": [0.63521435611070587, 0.742874119709328, -0.075947197552482582, 0.197161830082936],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 10,
+      "name": "IndexDistal",
+      "position_m": [0.017643720623095847, 0.12485294518389227, 0.052264564959148885],
+      "orientation_wxyz": [0.63521435611070587, 0.742874119709328, -0.075947197552482582, 0.197161830082936],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 11,
+      "name": "IndexTip",
+      "position_m": [0.011103988254106313, 0.12158649436477205, 0.0687133399770295],
+      "orientation_wxyz": [0.63521435611070587, 0.742874119709328, -0.075947197552482582, 0.197161830082936],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 12,
+      "name": "MiddleMetacarpal",
+      "position_m": [0.030155539431963307, 0.10202514588628323, -0.0048788370671555836],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, -0.184912110136, 0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 13,
+      "name": "MiddleProximal",
+      "position_m": [0.028359672251442487, 0.10851702710074188, -0.00297349212009414],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, -0.184912110136, 0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 14,
+      "name": "MiddleIntermediate",
+      "position_m": [0.017327916713957444, 0.1483957259895593, 0.0087307696975690123],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, -0.184912110136, 0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 15,
+      "name": "MiddleDistal",
+      "position_m": [0.010657552900594395, 0.17250842764326285, 0.0158077652152258],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, -0.184912110136, 0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 16,
+      "name": "MiddleTip",
+      "position_m": [0.0057830562677521659, 0.19012924808250775, 0.020979415785821146],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, -0.184912110136, 0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 17,
+      "name": "RingMetacarpal",
+      "position_m": [0.019342409114904716, 0.096526158225112832, -0.011030044058359757],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, -0.184912110136, 0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 18,
+      "name": "RingProximal",
+      "position_m": [0.017803094388744011, 0.10209062783750596, -0.0093968912465928062],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, -0.184912110136, 0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 19,
+      "name": "RingIntermediate",
+      "position_m": [0.0077975486686994357, 0.1382596803180613, 0.0012186020298923794],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, -0.184912110136, 0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 20,
+      "name": "RingDistal",
+      "position_m": [0.0016402897640566197, 0.16051755876763382, 0.0077512132769601855],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, -0.184912110136, 0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 21,
+      "name": "RingTip",
+      "position_m": [-0.0029776544144254919, 0.1772109676048132, 0.012650671712261041],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, -0.184912110136, 0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 22,
+      "name": "LittleMetacarpal",
+      "position_m": [0.012024297795501515, 0.088288400699372049, -0.019251029258684847],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, -0.184912110136, 0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 23,
+      "name": "LittleProximal",
+      "position_m": [0.010741535523700928, 0.092925458709699663, -0.017890068582212388],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, -0.184912110136, 0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 24,
+      "name": "LittleIntermediate",
+      "position_m": [0.0027884094385372919, 0.12167521837373084, -0.0094521123880831372],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, -0.184912110136, 0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 25,
+      "name": "LittleDistal",
+      "position_m": [-0.0020860871943049371, 0.13929603881297575, -0.0042804618174877912],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, -0.184912110136, 0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 26,
+      "name": "LittleTip",
+      "position_m": [-0.0061909264640668139, 0.1541346244460241, 7.461234722408016E-05],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, -0.184912110136, 0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    }
+  ]
+}
+,{
+  "exporter": "unity://GoldenFixtureAdapter",
+  "corpus_version": "H05-GOLDEN-1.0.0",
+  "fixture": "H05-018",
+  "family": "root-transform",
+  "mirrored": true,
+  "joint_count": 26,
+  "joints": [
+    {
+      "index": 1,
+      "name": "Wrist",
+      "position_m": [-0.05, 0.02, -0.03],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, 0.184912110136, -0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 2,
+      "name": "Palm",
+      "position_m": [-0.044355846004077423, 0.04040305524544148, -0.024011773023521175],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, 0.184912110136, -0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 3,
+      "name": "ThumbMetacarpal",
+      "position_m": [-0.065846233949402921, 0.054139938722209971, -0.017495542648124869],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, 0.184912110136, -0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 4,
+      "name": "ThumbProximal",
+      "position_m": [-0.057380002955519052, 0.084744521590372185, -0.0085132021834066363],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, 0.184912110136, -0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 5,
+      "name": "ThumbDistal",
+      "position_m": [-0.049426876870355414, 0.11349428125440336, -7.524598927738553E-05],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, 0.184912110136, -0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 6,
+      "name": "ThumbTip",
+      "position_m": [-0.043526170420072716, 0.13482474810191036, 0.0061851731224959287],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, 0.184912110136, -0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 7,
+      "name": "IndexMetacarpal",
+      "position_m": [-0.04367525540142727, 0.10116989396783403, -0.00024355668070314904],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, 0.184912110136, -0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 8,
+      "name": "IndexProximal",
+      "position_m": [-0.04162283576654633, 0.10858918678435821, 0.0019339804016527866],
+      "orientation_wxyz": [0.86127061721585907, 0.46213868033704009, 0.14224233268860492, -0.15623022386539864],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 9,
+      "name": "IndexIntermediate",
+      "position_m": [-0.0260000453168047, 0.1290267434527681, 0.031246685769634758],
+      "orientation_wxyz": [0.63521435611070587, 0.742874119709328, 0.075947197552482582, -0.197161830082936],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 10,
+      "name": "IndexDistal",
+      "position_m": [-0.017643720623095847, 0.12485294518389227, 0.052264564959148885],
+      "orientation_wxyz": [0.63521435611070587, 0.742874119709328, 0.075947197552482582, -0.197161830082936],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 11,
+      "name": "IndexTip",
+      "position_m": [-0.011103988254106313, 0.12158649436477205, 0.0687133399770295],
+      "orientation_wxyz": [0.63521435611070587, 0.742874119709328, 0.075947197552482582, -0.197161830082936],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 12,
+      "name": "MiddleMetacarpal",
+      "position_m": [-0.030155539431963307, 0.10202514588628323, -0.0048788370671555836],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, 0.184912110136, -0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 13,
+      "name": "MiddleProximal",
+      "position_m": [-0.028359672251442487, 0.10851702710074188, -0.00297349212009414],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, 0.184912110136, -0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 14,
+      "name": "MiddleIntermediate",
+      "position_m": [-0.017327916713957444, 0.1483957259895593, 0.0087307696975690123],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, 0.184912110136, -0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 15,
+      "name": "MiddleDistal",
+      "position_m": [-0.010657552900594395, 0.17250842764326285, 0.0158077652152258],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, 0.184912110136, -0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 16,
+      "name": "MiddleTip",
+      "position_m": [-0.0057830562677521659, 0.19012924808250775, 0.020979415785821146],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, 0.184912110136, -0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 17,
+      "name": "RingMetacarpal",
+      "position_m": [-0.019342409114904716, 0.096526158225112832, -0.011030044058359757],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, 0.184912110136, -0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 18,
+      "name": "RingProximal",
+      "position_m": [-0.017803094388744011, 0.10209062783750596, -0.0093968912465928062],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, 0.184912110136, -0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 19,
+      "name": "RingIntermediate",
+      "position_m": [-0.0077975486686994357, 0.1382596803180613, 0.0012186020298923794],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, 0.184912110136, -0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 20,
+      "name": "RingDistal",
+      "position_m": [-0.0016402897640566197, 0.16051755876763382, 0.0077512132769601855],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, 0.184912110136, -0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 21,
+      "name": "RingTip",
+      "position_m": [0.0029776544144254919, 0.1772109676048132, 0.012650671712261041],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, 0.184912110136, -0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 22,
+      "name": "LittleMetacarpal",
+      "position_m": [-0.012024297795501515, 0.088288400699372049, -0.019251029258684847],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, 0.184912110136, -0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 23,
+      "name": "LittleProximal",
+      "position_m": [-0.010741535523700928, 0.092925458709699663, -0.017890068582212388],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, 0.184912110136, -0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 24,
+      "name": "LittleIntermediate",
+      "position_m": [-0.0027884094385372919, 0.12167521837373084, -0.0094521123880831372],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, 0.184912110136, -0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 25,
+      "name": "LittleDistal",
+      "position_m": [0.0020860871943049371, 0.13929603881297575, -0.0042804618174877912],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, 0.184912110136, -0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 26,
+      "name": "LittleTip",
+      "position_m": [0.0061909264640668139, 0.1541346244460241, 7.461234722408016E-05],
+      "orientation_wxyz": [0.964112707394, 0.160766673737, 0.184912110136, -0.102216806753],
+      "valid": true,
+      "invalid_ancestors": []
+    }
+  ]
+}
+,{
+  "exporter": "unity://GoldenFixtureAdapter",
+  "corpus_version": "H05-GOLDEN-1.0.0",
+  "fixture": "H05-019",
+  "family": "quaternion-sign",
+  "mirrored": false,
+  "joint_count": 26,
+  "joints": [
+    {
+      "index": 1,
+      "name": "Wrist",
+      "position_m": [0, 0, 0],
+      "orientation_wxyz": [0.5, 0, 0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 2,
+      "name": "Palm",
+      "position_m": [0, 0.022, 0],
+      "orientation_wxyz": [0.5, 0, 0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 3,
+      "name": "ThumbMetacarpal",
+      "position_m": [-0.017196152422667532, 0.031, -0.017784609690825119],
+      "orientation_wxyz": [0.5, 0, 0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 4,
+      "name": "ThumbProximal",
+      "position_m": [-0.017196152422667532, 0.064, -0.017784609690825119],
+      "orientation_wxyz": [0.5, 0, 0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 5,
+      "name": "ThumbDistal",
+      "position_m": [-0.017196152422667532, 0.095, -0.017784609690825119],
+      "orientation_wxyz": [0.5, 0, 0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 6,
+      "name": "ThumbTip",
+      "position_m": [-0.017196152422667532, 0.118, -0.017784609690825119],
+      "orientation_wxyz": [0.5, 0, 0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 7,
+      "name": "IndexMetacarpal",
+      "position_m": [-0.0084999999999741671, 0.084999999999999992, -0.014722431864328001],
+      "orientation_wxyz": [0.5, 0, 0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 8,
+      "name": "IndexProximal",
+      "position_m": [-0.0084999999999741671, 0.093, -0.014722431864328001],
+      "orientation_wxyz": [0.5, 0, 0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 9,
+      "name": "IndexIntermediate",
+      "position_m": [-0.0084999999999741671, 0.132, -0.014722431864328001],
+      "orientation_wxyz": [0.5, 0, 0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 10,
+      "name": "IndexDistal",
+      "position_m": [-0.0084999999999741671, 0.155, -0.014722431864328001],
+      "orientation_wxyz": [0.5, 0, 0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 11,
+      "name": "IndexTip",
+      "position_m": [-0.0084999999999741671, 0.173, -0.014722431864328001],
+      "orientation_wxyz": [0.5, 0, 0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 12,
+      "name": "MiddleMetacarpal",
+      "position_m": [-0.0014999999999954416, 0.088, -0.002598076211352],
+      "orientation_wxyz": [0.5, 0, 0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 13,
+      "name": "MiddleProximal",
+      "position_m": [-0.0014999999999954416, 0.095, -0.002598076211352],
+      "orientation_wxyz": [0.5, 0, 0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 14,
+      "name": "MiddleIntermediate",
+      "position_m": [-0.0014999999999954416, 0.138, -0.002598076211352],
+      "orientation_wxyz": [0.5, 0, 0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 15,
+      "name": "MiddleDistal",
+      "position_m": [-0.0014999999999954416, 0.164, -0.002598076211352],
+      "orientation_wxyz": [0.5, 0, 0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 16,
+      "name": "MiddleTip",
+      "position_m": [-0.0014999999999954416, 0.183, -0.002598076211352],
+      "orientation_wxyz": [0.5, 0, 0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 17,
+      "name": "RingMetacarpal",
+      "position_m": [0.0049999999999848031, 0.083999999999999991, 0.00866025403784],
+      "orientation_wxyz": [0.5, 0, 0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 18,
+      "name": "RingProximal",
+      "position_m": [0.0049999999999848031, 0.09, 0.00866025403784],
+      "orientation_wxyz": [0.5, 0, 0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 19,
+      "name": "RingIntermediate",
+      "position_m": [0.0049999999999848031, 0.129, 0.00866025403784],
+      "orientation_wxyz": [0.5, 0, 0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 20,
+      "name": "RingDistal",
+      "position_m": [0.0049999999999848031, 0.153, 0.00866025403784],
+      "orientation_wxyz": [0.5, 0, 0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 21,
+      "name": "RingTip",
+      "position_m": [0.0049999999999848031, 0.17099999999999999, 0.00866025403784],
+      "orientation_wxyz": [0.5, 0, 0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 22,
+      "name": "LittleMetacarpal",
+      "position_m": [0.008767949192400086, 0.076, 0.019186533479460959],
+      "orientation_wxyz": [0.5, 0, 0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 23,
+      "name": "LittleProximal",
+      "position_m": [0.008767949192400086, 0.081, 0.019186533479460959],
+      "orientation_wxyz": [0.5, 0, 0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 24,
+      "name": "LittleIntermediate",
+      "position_m": [0.008767949192400086, 0.112, 0.019186533479460959],
+      "orientation_wxyz": [0.5, 0, 0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 25,
+      "name": "LittleDistal",
+      "position_m": [0.008767949192400086, 0.131, 0.019186533479460959],
+      "orientation_wxyz": [0.5, 0, 0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 26,
+      "name": "LittleTip",
+      "position_m": [0.008767949192400086, 0.14700000000000002, 0.019186533479460959],
+      "orientation_wxyz": [0.5, 0, 0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    }
+  ]
+}
+,{
+  "exporter": "unity://GoldenFixtureAdapter",
+  "corpus_version": "H05-GOLDEN-1.0.0",
+  "fixture": "H05-020",
+  "family": "quaternion-sign",
+  "mirrored": false,
+  "joint_count": 26,
+  "joints": [
+    {
+      "index": 1,
+      "name": "Wrist",
+      "position_m": [0, 0, 0],
+      "orientation_wxyz": [-0.5, 0, -0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 2,
+      "name": "Palm",
+      "position_m": [0, 0.022, 0],
+      "orientation_wxyz": [-0.5, 0, -0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 3,
+      "name": "ThumbMetacarpal",
+      "position_m": [-0.017196152422667532, 0.031, -0.017784609690825119],
+      "orientation_wxyz": [-0.5, 0, -0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 4,
+      "name": "ThumbProximal",
+      "position_m": [-0.017196152422667532, 0.064, -0.017784609690825119],
+      "orientation_wxyz": [-0.5, 0, -0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 5,
+      "name": "ThumbDistal",
+      "position_m": [-0.017196152422667532, 0.095, -0.017784609690825119],
+      "orientation_wxyz": [-0.5, 0, -0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 6,
+      "name": "ThumbTip",
+      "position_m": [-0.017196152422667532, 0.118, -0.017784609690825119],
+      "orientation_wxyz": [-0.5, 0, -0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 7,
+      "name": "IndexMetacarpal",
+      "position_m": [-0.0084999999999741671, 0.084999999999999992, -0.014722431864328001],
+      "orientation_wxyz": [-0.5, 0, -0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 8,
+      "name": "IndexProximal",
+      "position_m": [-0.0084999999999741671, 0.093, -0.014722431864328001],
+      "orientation_wxyz": [-0.5, 0, -0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 9,
+      "name": "IndexIntermediate",
+      "position_m": [-0.0084999999999741671, 0.132, -0.014722431864328001],
+      "orientation_wxyz": [-0.5, 0, -0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 10,
+      "name": "IndexDistal",
+      "position_m": [-0.0084999999999741671, 0.155, -0.014722431864328001],
+      "orientation_wxyz": [-0.5, 0, -0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 11,
+      "name": "IndexTip",
+      "position_m": [-0.0084999999999741671, 0.173, -0.014722431864328001],
+      "orientation_wxyz": [-0.5, 0, -0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 12,
+      "name": "MiddleMetacarpal",
+      "position_m": [-0.0014999999999954416, 0.088, -0.002598076211352],
+      "orientation_wxyz": [-0.5, 0, -0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 13,
+      "name": "MiddleProximal",
+      "position_m": [-0.0014999999999954416, 0.095, -0.002598076211352],
+      "orientation_wxyz": [-0.5, 0, -0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 14,
+      "name": "MiddleIntermediate",
+      "position_m": [-0.0014999999999954416, 0.138, -0.002598076211352],
+      "orientation_wxyz": [-0.5, 0, -0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 15,
+      "name": "MiddleDistal",
+      "position_m": [-0.0014999999999954416, 0.164, -0.002598076211352],
+      "orientation_wxyz": [-0.5, 0, -0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 16,
+      "name": "MiddleTip",
+      "position_m": [-0.0014999999999954416, 0.183, -0.002598076211352],
+      "orientation_wxyz": [-0.5, 0, -0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 17,
+      "name": "RingMetacarpal",
+      "position_m": [0.0049999999999848031, 0.083999999999999991, 0.00866025403784],
+      "orientation_wxyz": [-0.5, 0, -0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 18,
+      "name": "RingProximal",
+      "position_m": [0.0049999999999848031, 0.09, 0.00866025403784],
+      "orientation_wxyz": [-0.5, 0, -0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 19,
+      "name": "RingIntermediate",
+      "position_m": [0.0049999999999848031, 0.129, 0.00866025403784],
+      "orientation_wxyz": [-0.5, 0, -0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 20,
+      "name": "RingDistal",
+      "position_m": [0.0049999999999848031, 0.153, 0.00866025403784],
+      "orientation_wxyz": [-0.5, 0, -0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 21,
+      "name": "RingTip",
+      "position_m": [0.0049999999999848031, 0.17099999999999999, 0.00866025403784],
+      "orientation_wxyz": [-0.5, 0, -0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 22,
+      "name": "LittleMetacarpal",
+      "position_m": [0.008767949192400086, 0.076, 0.019186533479460959],
+      "orientation_wxyz": [-0.5, 0, -0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 23,
+      "name": "LittleProximal",
+      "position_m": [0.008767949192400086, 0.081, 0.019186533479460959],
+      "orientation_wxyz": [-0.5, 0, -0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 24,
+      "name": "LittleIntermediate",
+      "position_m": [0.008767949192400086, 0.112, 0.019186533479460959],
+      "orientation_wxyz": [-0.5, 0, -0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 25,
+      "name": "LittleDistal",
+      "position_m": [0.008767949192400086, 0.131, 0.019186533479460959],
+      "orientation_wxyz": [-0.5, 0, -0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 26,
+      "name": "LittleTip",
+      "position_m": [0.008767949192400086, 0.14700000000000002, 0.019186533479460959],
+      "orientation_wxyz": [-0.5, 0, -0.866025403784, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    }
+  ]
+}
+,{
+  "exporter": "unity://GoldenFixtureAdapter",
+  "corpus_version": "H05-GOLDEN-1.0.0",
+  "fixture": "H05-021",
+  "family": "partial-invalid",
+  "mirrored": false,
+  "joint_count": 26,
+  "joints": [
+    {
+      "index": 1,
+      "name": "Wrist",
+      "position_m": [0, 0, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": false,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 2,
+      "name": "Palm",
+      "position_m": [0, 0.022, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": false,
+      "invalid_ancestors": ["Wrist"]
+    },
+    {
+      "index": 3,
+      "name": "ThumbMetacarpal",
+      "position_m": [0.024, 0.031, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": false,
+      "invalid_ancestors": ["Wrist"]
+    },
+    {
+      "index": 4,
+      "name": "ThumbProximal",
+      "position_m": [0.024, 0.064, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": false,
+      "invalid_ancestors": ["Wrist"]
+    },
+    {
+      "index": 5,
+      "name": "ThumbDistal",
+      "position_m": [0.024, 0.095, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": false,
+      "invalid_ancestors": ["Wrist"]
+    },
+    {
+      "index": 6,
+      "name": "ThumbTip",
+      "position_m": [0.024, 0.118, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": false,
+      "invalid_ancestors": ["Wrist"]
+    },
+    {
+      "index": 7,
+      "name": "IndexMetacarpal",
+      "position_m": [0.017, 0.084999999999999992, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": false,
+      "invalid_ancestors": ["Wrist"]
+    },
+    {
+      "index": 8,
+      "name": "IndexProximal",
+      "position_m": [0.017, 0.093, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": false,
+      "invalid_ancestors": ["Wrist"]
+    },
+    {
+      "index": 9,
+      "name": "IndexIntermediate",
+      "position_m": [0.017, 0.132, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": false,
+      "invalid_ancestors": ["Wrist"]
+    },
+    {
+      "index": 10,
+      "name": "IndexDistal",
+      "position_m": [0.017, 0.155, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": false,
+      "invalid_ancestors": ["Wrist"]
+    },
+    {
+      "index": 11,
+      "name": "IndexTip",
+      "position_m": [0.017, 0.173, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": false,
+      "invalid_ancestors": ["Wrist"]
+    },
+    {
+      "index": 12,
+      "name": "MiddleMetacarpal",
+      "position_m": [0.003, 0.088, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": false,
+      "invalid_ancestors": ["Wrist"]
+    },
+    {
+      "index": 13,
+      "name": "MiddleProximal",
+      "position_m": [0.003, 0.095, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": false,
+      "invalid_ancestors": ["Wrist"]
+    },
+    {
+      "index": 14,
+      "name": "MiddleIntermediate",
+      "position_m": [0.003, 0.138, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": false,
+      "invalid_ancestors": ["Wrist"]
+    },
+    {
+      "index": 15,
+      "name": "MiddleDistal",
+      "position_m": [0.003, 0.164, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": false,
+      "invalid_ancestors": ["Wrist"]
+    },
+    {
+      "index": 16,
+      "name": "MiddleTip",
+      "position_m": [0.003, 0.183, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": false,
+      "invalid_ancestors": ["Wrist"]
+    },
+    {
+      "index": 17,
+      "name": "RingMetacarpal",
+      "position_m": [-0.01, 0.083999999999999991, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": false,
+      "invalid_ancestors": ["Wrist"]
+    },
+    {
+      "index": 18,
+      "name": "RingProximal",
+      "position_m": [-0.01, 0.09, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": false,
+      "invalid_ancestors": ["Wrist"]
+    },
+    {
+      "index": 19,
+      "name": "RingIntermediate",
+      "position_m": [-0.01, 0.129, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": false,
+      "invalid_ancestors": ["Wrist"]
+    },
+    {
+      "index": 20,
+      "name": "RingDistal",
+      "position_m": [-0.01, 0.153, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": false,
+      "invalid_ancestors": ["Wrist"]
+    },
+    {
+      "index": 21,
+      "name": "RingTip",
+      "position_m": [-0.01, 0.17099999999999999, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": false,
+      "invalid_ancestors": ["Wrist"]
+    },
+    {
+      "index": 22,
+      "name": "LittleMetacarpal",
+      "position_m": [-0.021, 0.076, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": false,
+      "invalid_ancestors": ["Wrist"]
+    },
+    {
+      "index": 23,
+      "name": "LittleProximal",
+      "position_m": [-0.021, 0.081, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": false,
+      "invalid_ancestors": ["Wrist"]
+    },
+    {
+      "index": 24,
+      "name": "LittleIntermediate",
+      "position_m": [-0.021, 0.112, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": false,
+      "invalid_ancestors": ["Wrist"]
+    },
+    {
+      "index": 25,
+      "name": "LittleDistal",
+      "position_m": [-0.021, 0.131, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": false,
+      "invalid_ancestors": ["Wrist"]
+    },
+    {
+      "index": 26,
+      "name": "LittleTip",
+      "position_m": [-0.021, 0.14700000000000002, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": false,
+      "invalid_ancestors": ["Wrist"]
+    }
+  ]
+}
+,{
+  "exporter": "unity://GoldenFixtureAdapter",
+  "corpus_version": "H05-GOLDEN-1.0.0",
+  "fixture": "H05-022",
+  "family": "partial-invalid",
+  "mirrored": false,
+  "joint_count": 26,
+  "joints": [
+    {
+      "index": 1,
+      "name": "Wrist",
+      "position_m": [0, 0, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 2,
+      "name": "Palm",
+      "position_m": [0, 0.022, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 3,
+      "name": "ThumbMetacarpal",
+      "position_m": [0.024, 0.031, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 4,
+      "name": "ThumbProximal",
+      "position_m": [0.024, 0.064, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 5,
+      "name": "ThumbDistal",
+      "position_m": [0.024, 0.095, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 6,
+      "name": "ThumbTip",
+      "position_m": [0.024, 0.118, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 7,
+      "name": "IndexMetacarpal",
+      "position_m": [0.017, 0.084999999999999992, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 8,
+      "name": "IndexProximal",
+      "position_m": [0.017, 0.093, 0],
+      "orientation_wxyz": [0.94693012949508537, 0.32143946530322143, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 9,
+      "name": "IndexIntermediate",
+      "position_m": [0.017, 0.12394078027135516, 0.023741695731344017],
+      "orientation_wxyz": [0.76604444311880571, 0.64278760968674475, 0, 0],
+      "valid": false,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 10,
+      "name": "IndexDistal",
+      "position_m": [0.017, 0.1279346883576824, 0.046392274050626944],
+      "orientation_wxyz": [0.76604444311880571, 0.64278760968674475, 0, 0],
+      "valid": false,
+      "invalid_ancestors": ["IndexIntermediate"]
+    },
+    {
+      "index": 11,
+      "name": "IndexTip",
+      "position_m": [0.017, 0.13106035555567763, 0.064118813604848363],
+      "orientation_wxyz": [0.76604444311880571, 0.64278760968674475, 0, 0],
+      "valid": false,
+      "invalid_ancestors": ["IndexIntermediate"]
+    },
+    {
+      "index": 12,
+      "name": "MiddleMetacarpal",
+      "position_m": [0.003, 0.088, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 13,
+      "name": "MiddleProximal",
+      "position_m": [0.003, 0.095, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 14,
+      "name": "MiddleIntermediate",
+      "position_m": [0.003, 0.138, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 15,
+      "name": "MiddleDistal",
+      "position_m": [0.003, 0.164, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 16,
+      "name": "MiddleTip",
+      "position_m": [0.003, 0.183, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 17,
+      "name": "RingMetacarpal",
+      "position_m": [-0.01, 0.083999999999999991, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 18,
+      "name": "RingProximal",
+      "position_m": [-0.01, 0.09, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 19,
+      "name": "RingIntermediate",
+      "position_m": [-0.01, 0.129, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 20,
+      "name": "RingDistal",
+      "position_m": [-0.01, 0.153, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 21,
+      "name": "RingTip",
+      "position_m": [-0.01, 0.17099999999999999, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 22,
+      "name": "LittleMetacarpal",
+      "position_m": [-0.021, 0.076, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 23,
+      "name": "LittleProximal",
+      "position_m": [-0.021, 0.081, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 24,
+      "name": "LittleIntermediate",
+      "position_m": [-0.021, 0.112, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 25,
+      "name": "LittleDistal",
+      "position_m": [-0.021, 0.131, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 26,
+      "name": "LittleTip",
+      "position_m": [-0.021, 0.14700000000000002, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    }
+  ]
+}
+,{
+  "exporter": "unity://GoldenFixtureAdapter",
+  "corpus_version": "H05-GOLDEN-1.0.0",
+  "fixture": "H05-023",
+  "family": "partial-invalid",
+  "mirrored": false,
+  "joint_count": 26,
+  "joints": [
+    {
+      "index": 1,
+      "name": "Wrist",
+      "position_m": [0, 0, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 2,
+      "name": "Palm",
+      "position_m": [0, 0.022, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 3,
+      "name": "ThumbMetacarpal",
+      "position_m": [0.024, 0.031, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 4,
+      "name": "ThumbProximal",
+      "position_m": [0.024, 0.064, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 5,
+      "name": "ThumbDistal",
+      "position_m": [0.024, 0.095, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 6,
+      "name": "ThumbTip",
+      "position_m": [0.024, 0.118, -0.006],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 7,
+      "name": "IndexMetacarpal",
+      "position_m": [0.017, 0.084999999999999992, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 8,
+      "name": "IndexProximal",
+      "position_m": [0.017, 0.093, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 9,
+      "name": "IndexIntermediate",
+      "position_m": [0.017, 0.132, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 10,
+      "name": "IndexDistal",
+      "position_m": [0.017, 0.155, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 11,
+      "name": "IndexTip",
+      "position_m": [0.017, 0.173, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": false,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 12,
+      "name": "MiddleMetacarpal",
+      "position_m": [0.003, 0.088, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 13,
+      "name": "MiddleProximal",
+      "position_m": [0.003, 0.095, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 14,
+      "name": "MiddleIntermediate",
+      "position_m": [0.003, 0.138, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 15,
+      "name": "MiddleDistal",
+      "position_m": [0.003, 0.164, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 16,
+      "name": "MiddleTip",
+      "position_m": [0.003, 0.183, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 17,
+      "name": "RingMetacarpal",
+      "position_m": [-0.01, 0.083999999999999991, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 18,
+      "name": "RingProximal",
+      "position_m": [-0.01, 0.09, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 19,
+      "name": "RingIntermediate",
+      "position_m": [-0.01, 0.129, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 20,
+      "name": "RingDistal",
+      "position_m": [-0.01, 0.153, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 21,
+      "name": "RingTip",
+      "position_m": [-0.01, 0.17099999999999999, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": false,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 22,
+      "name": "LittleMetacarpal",
+      "position_m": [-0.021, 0.076, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 23,
+      "name": "LittleProximal",
+      "position_m": [-0.021, 0.081, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 24,
+      "name": "LittleIntermediate",
+      "position_m": [-0.021, 0.112, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 25,
+      "name": "LittleDistal",
+      "position_m": [-0.021, 0.131, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": false,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 26,
+      "name": "LittleTip",
+      "position_m": [-0.021, 0.14700000000000002, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": false,
+      "invalid_ancestors": ["LittleDistal"]
+    }
+  ]
+}
+,{
+  "exporter": "unity://GoldenFixtureAdapter",
+  "corpus_version": "H05-GOLDEN-1.0.0",
+  "fixture": "H05-024",
+  "family": "limits",
+  "mirrored": false,
+  "joint_count": 26,
+  "joints": [
+    {
+      "index": 1,
+      "name": "Wrist",
+      "position_m": [0, 0, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 2,
+      "name": "Palm",
+      "position_m": [0, 0.022, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 3,
+      "name": "ThumbMetacarpal",
+      "position_m": [0.024, 0.031, -0.006],
+      "orientation_wxyz": [0.70773278199183376, -0.24598416875639542, -0.5938583163411385, -0.29315251683687266],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 4,
+      "name": "ThumbProximal",
+      "position_m": [0.047334523779145606, 0.054334523779166533, -0.006],
+      "orientation_wxyz": [0.70773278199183376, -0.24598416875639542, -0.5938583163411385, -0.29315251683687266],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 5,
+      "name": "ThumbDistal",
+      "position_m": [0.069254833995918752, 0.076254833995959337, -0.0059999999999999984],
+      "orientation_wxyz": [0.70773278199183376, -0.24598416875639542, -0.5938583163411385, -0.29315251683687266],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 6,
+      "name": "ThumbTip",
+      "position_m": [0.085518289963202057, 0.092518289963257228, -0.0059999999999999984],
+      "orientation_wxyz": [0.70773278199183376, -0.24598416875639542, -0.5938583163411385, -0.29315251683687266],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 7,
+      "name": "IndexMetacarpal",
+      "position_m": [0.017, 0.084999999999999992, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 8,
+      "name": "IndexProximal",
+      "position_m": [0.017, 0.093, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 9,
+      "name": "IndexIntermediate",
+      "position_m": [0.017, 0.132, 0],
+      "orientation_wxyz": [0.93969262078586246, 0, 0, -0.34202014332579472],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 10,
+      "name": "IndexDistal",
+      "position_m": [0.031784115022795129, 0.14961902219173254, 0],
+      "orientation_wxyz": [0.93969262078586246, 0, 0, -0.34202014332579472],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 11,
+      "name": "IndexTip",
+      "position_m": [0.043354291997156534, 0.16340782216787103, 0],
+      "orientation_wxyz": [0.93969262078586246, 0, 0, -0.34202014332579472],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 12,
+      "name": "MiddleMetacarpal",
+      "position_m": [0.003, 0.088, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 13,
+      "name": "MiddleProximal",
+      "position_m": [0.003, 0.095, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 14,
+      "name": "MiddleIntermediate",
+      "position_m": [0.003, 0.138, 0],
+      "orientation_wxyz": [0.93969262078586246, 0, 0, -0.34202014332579472],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 15,
+      "name": "MiddleDistal",
+      "position_m": [0.01971247785185536, 0.15791715552108895, 0],
+      "orientation_wxyz": [0.93969262078586246, 0, 0, -0.34202014332579472],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 16,
+      "name": "MiddleTip",
+      "position_m": [0.031925442435903506, 0.17247199994034626, 0],
+      "orientation_wxyz": [0.93969262078586246, 0, 0, -0.34202014332579472],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 17,
+      "name": "RingMetacarpal",
+      "position_m": [-0.01, 0.083999999999999991, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 18,
+      "name": "RingProximal",
+      "position_m": [-0.01, 0.09, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 19,
+      "name": "RingIntermediate",
+      "position_m": [-0.01, 0.129, 0],
+      "orientation_wxyz": [0.93969262078586246, 0, 0, -0.34202014332579472],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 20,
+      "name": "RingDistal",
+      "position_m": [0.005426902632481875, 0.14738506663485135, 0],
+      "orientation_wxyz": [0.93969262078586246, 0, 0, -0.34202014332579472],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 21,
+      "name": "RingTip",
+      "position_m": [0.016997079606843279, 0.16117386661098984, 0],
+      "orientation_wxyz": [0.93969262078586246, 0, 0, -0.34202014332579472],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 22,
+      "name": "LittleMetacarpal",
+      "position_m": [-0.021, 0.076, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 23,
+      "name": "LittleProximal",
+      "position_m": [-0.021, 0.081, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 24,
+      "name": "LittleIntermediate",
+      "position_m": [-0.021, 0.112, -0.002],
+      "orientation_wxyz": [0.84804809615652421, 0, 0, -0.52991926423304769],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 25,
+      "name": "LittleDistal",
+      "position_m": [-0.0039229131203189181, 0.1203290517889988, -0.002],
+      "orientation_wxyz": [0.84804809615652421, 0, 0, -0.52991926423304769],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 26,
+      "name": "LittleTip",
+      "position_m": [0.010457791620465151, 0.12734299013762937, -0.002],
+      "orientation_wxyz": [0.84804809615652421, 0, 0, -0.52991926423304769],
+      "valid": true,
+      "invalid_ancestors": []
+    }
+  ]
+}
+,{
+  "exporter": "unity://GoldenFixtureAdapter",
+  "corpus_version": "H05-GOLDEN-1.0.0",
+  "fixture": "H05-025",
+  "family": "limits",
+  "mirrored": false,
+  "joint_count": 26,
+  "joints": [
+    {
+      "index": 1,
+      "name": "Wrist",
+      "position_m": [0, 0, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 2,
+      "name": "Palm",
+      "position_m": [0, 0.022, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 3,
+      "name": "ThumbMetacarpal",
+      "position_m": [0.024, 0.031, -0.006],
+      "orientation_wxyz": [0.67437972320661255, 0.32650557562229776, 0.62721137512609015, -0.21263110997162116],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 4,
+      "name": "ThumbProximal",
+      "position_m": [0.046980019930571465, 0.053980019930546033, -0.00026961013697623416],
+      "orientation_wxyz": [0.2459841687563222, 0.70773278199185929, 0.29315251683681121, -0.59385831634116881],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 5,
+      "name": "ThumbDistal",
+      "position_m": [0.06890033014734015, 0.03205970971374876, -0.00026961013697734786],
+      "orientation_wxyz": [-0.45958207392642814, 0.59175858194888786, -0.33838918756286618, -0.56929680813778327],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 6,
+      "name": "ThumbTip",
+      "position_m": [0.047653697724376123, 0.024042964260711536, -0.0039182267275032628],
+      "orientation_wxyz": [-0.45958207392642814, 0.59175858194888786, -0.33838918756286618, -0.56929680813778327],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 7,
+      "name": "IndexMetacarpal",
+      "position_m": [0.017, 0.084999999999999992, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 8,
+      "name": "IndexProximal",
+      "position_m": [0.017, 0.093, 0],
+      "orientation_wxyz": [0.79335334029115823, 0.60876142900882091, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 9,
+      "name": "IndexIntermediate",
+      "position_m": [0.017, 0.10309394275898878, 0.037671107225276217],
+      "orientation_wxyz": [0.16317591116649321, 0.925416578398284, 0.029809019626146432, 0.340718653421742],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 10,
+      "name": "IndexDistal",
+      "position_m": [0.015711479474318831, 0.08135963071824881, 0.045084567616392041],
+      "orientation_wxyz": [-0.65863926350310242, 0.67023618384230288, 0.29469452894787285, 0.17358834364319634],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 11,
+      "name": "IndexTip",
+      "position_m": [0.026937972744798633, 0.082103050331758673, 0.031034187688215],
+      "orientation_wxyz": [-0.65863926350310242, 0.67023618384230288, 0.29469452894787285, 0.17358834364319634],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 12,
+      "name": "MiddleMetacarpal",
+      "position_m": [0.003, 0.088, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 13,
+      "name": "MiddleProximal",
+      "position_m": [0.003, 0.095, 0],
+      "orientation_wxyz": [0.79335334029115823, 0.60876142900882091, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 14,
+      "name": "MiddleIntermediate",
+      "position_m": [0.003, 0.10612921893939789, 0.041534810530432745],
+      "orientation_wxyz": [0.13889541292108615, 0.92937090864136884, 0.03871777939779536, 0.33982158848298738],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 15,
+      "name": "MiddleDistal",
+      "position_m": [0.0024167429343183826, 0.081210351052342714, 0.048931420187756938],
+      "orientation_wxyz": [-0.55895058338564862, 0.75537836008999193, 0.26766775397458165, 0.212912545245225],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 16,
+      "name": "MiddleTip",
+      "position_m": [0.014622267710325225, 0.076805078737370983, 0.03505270480148194],
+      "orientation_wxyz": [-0.55895058338564862, 0.75537836008999193, 0.26766775397458165, 0.212912545245225],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 17,
+      "name": "RingMetacarpal",
+      "position_m": [-0.01, 0.083999999999999991, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 18,
+      "name": "RingProximal",
+      "position_m": [-0.01, 0.09, 0],
+      "orientation_wxyz": [0.79335334029115823, 0.60876142900882091, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 19,
+      "name": "RingIntermediate",
+      "position_m": [-0.01, 0.10009394275898878, 0.037671107225276217],
+      "orientation_wxyz": [0.16317591116649321, 0.925416578398284, 0.029809019626146432, 0.340718653421742],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 20,
+      "name": "RingDistal",
+      "position_m": [-0.011344543157232528, 0.077414660629520987, 0.045406891981223163],
+      "orientation_wxyz": [-0.51865111223653826, 0.78359635357446911, 0.25615794296887179, 0.22662940386135549],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 21,
+      "name": "RingTip",
+      "position_m": [0.00011303365016612429, 0.0714608318764497, 0.032865924838228894],
+      "orientation_wxyz": [-0.51865111223653826, 0.78359635357446911, 0.25615794296887179, 0.22662940386135549],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 22,
+      "name": "LittleMetacarpal",
+      "position_m": [-0.021, 0.076, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 23,
+      "name": "LittleProximal",
+      "position_m": [-0.021, 0.081, -0.002],
+      "orientation_wxyz": [0.57357643635094879, 0.81915204428906, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 24,
+      "name": "LittleIntermediate",
+      "position_m": [-0.021, 0.070397375556897346, 0.027130471244360639],
+      "orientation_wxyz": [-0.33815838874619192, 0.77771105014348652, 0.032350797152653932, 0.52893085798512685],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 25,
+      "name": "LittleDistal",
+      "position_m": [-0.013247164793403493, 0.055782487015219, 0.017787100376538016],
+      "orientation_wxyz": [-0.8417268742468883, 0.10335106465474103, 0.47216152172464215, 0.24057831159097626],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 26,
+      "name": "LittleTip",
+      "position_m": [-0.0052055767554415478, 0.069588587284875533, 0.018638250875508168],
+      "orientation_wxyz": [-0.8417268742468883, 0.10335106465474103, 0.47216152172464215, 0.24057831159097626],
+      "valid": true,
+      "invalid_ancestors": []
+    }
+  ]
+}
+,{
+  "exporter": "unity://GoldenFixtureAdapter",
+  "corpus_version": "H05-GOLDEN-1.0.0",
+  "fixture": "H05-026",
+  "family": "limits",
+  "mirrored": false,
+  "joint_count": 26,
+  "joints": [
+    {
+      "index": 1,
+      "name": "Wrist",
+      "position_m": [0, 0, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 2,
+      "name": "Palm",
+      "position_m": [0, 0.022, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 3,
+      "name": "ThumbMetacarpal",
+      "position_m": [0.024, 0.031, -0.006],
+      "orientation_wxyz": [0.70773278199163037, 0.24598416875659648, 0.59385831634124731, -0.2931525168369743],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 4,
+      "name": "ThumbProximal",
+      "position_m": [0.047334523779156069, 0.054334523779156069, -0.0059999999999999984],
+      "orientation_wxyz": [0.32650557562197691, 0.67437972320662787, 0.21263110997159379, -0.62721137512625],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 5,
+      "name": "ThumbDistal",
+      "position_m": [0.068921815229076658, 0.032747232329235473, -0.00061690649232515153],
+      "orientation_wxyz": [0.32650557562197691, 0.67437972320662787, 0.21263110997159379, -0.62721137512625],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 6,
+      "name": "ThumbTip",
+      "position_m": [0.084938192756437089, 0.016730854801875035, 0.0033770015940142502],
+      "orientation_wxyz": [0.32650557562197691, 0.67437972320662787, 0.21263110997159379, -0.62721137512625],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 7,
+      "name": "IndexMetacarpal",
+      "position_m": [0.017, 0.084999999999999992, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 8,
+      "name": "IndexProximal",
+      "position_m": [0.017, 0.093, 0],
+      "orientation_wxyz": [0.79335334029123517, 0.60876142900872066, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 9,
+      "name": "IndexIntermediate",
+      "position_m": [0.017, 0.1030939427589983, 0.037671107225273663],
+      "orientation_wxyz": [0.74550827954752541, 0.57204862265857948, 0.20820867120070155, -0.2713428231543063],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 10,
+      "name": "IndexDistal",
+      "position_m": [0.03178411502279041, 0.10765408125830367, 0.054689775794232176],
+      "orientation_wxyz": [-0.0327947995204822, 0.93912018543097053, -0.09999701235364046, -0.32707548969749611],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 11,
+      "name": "IndexTip",
+      "position_m": [0.028017233858506085, 0.090052777707092413, 0.054758475083004417],
+      "orientation_wxyz": [-0.0327947995204822, 0.93912018543097053, -0.09999701235364046, -0.32707548969749611],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 12,
+      "name": "MiddleMetacarpal",
+      "position_m": [0.003, 0.088, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 13,
+      "name": "MiddleProximal",
+      "position_m": [0.003, 0.095, 0],
+      "orientation_wxyz": [0.79335334029123517, 0.60876142900872066, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 14,
+      "name": "MiddleIntermediate",
+      "position_m": [0.003, 0.10612921893940838, 0.041534810530429934],
+      "orientation_wxyz": [0.74550827954752541, 0.57204862265857948, 0.20820867120070155, -0.2713428231543063],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 15,
+      "name": "MiddleDistal",
+      "position_m": [0.019712477851850024, 0.11128415811253618, 0.060773305434469987],
+      "orientation_wxyz": [0.12265449964846548, 0.93165342014907759, -0.044642586970855824, -0.33909411358656844],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 16,
+      "name": "MiddleTip",
+      "position_m": [0.019712477851850024, 0.092931567413043883, 0.065690867291417876],
+      "orientation_wxyz": [0.12265449964846548, 0.93165342014907759, -0.044642586970855824, -0.33909411358656844],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 17,
+      "name": "RingMetacarpal",
+      "position_m": [-0.01, 0.083999999999999991, 0],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 18,
+      "name": "RingProximal",
+      "position_m": [-0.01, 0.09, 0],
+      "orientation_wxyz": [0.79335334029123517, 0.60876142900872066, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 19,
+      "name": "RingIntermediate",
+      "position_m": [-0.01, 0.1000939427589983, 0.037671107225273663],
+      "orientation_wxyz": [0.74550827954752541, 0.57204862265857948, 0.20820867120070155, -0.2713428231543063],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 20,
+      "name": "RingDistal",
+      "position_m": [0.0054269026324769449, 0.10485234814957781, 0.055429717905926018],
+      "orientation_wxyz": [0.1470003124348962, 0.92812344529353, -0.03575083998841469, -0.34014652119437261],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 21,
+      "name": "RingTip",
+      "position_m": [0.0060324389083300494, 0.087676287868547836, 0.060779136476298956],
+      "orientation_wxyz": [0.1470003124348962, 0.92812344529353, -0.03575083998841469, -0.34014652119437261],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 22,
+      "name": "LittleMetacarpal",
+      "position_m": [-0.021, 0.076, -0.002],
+      "orientation_wxyz": [1, 0, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 23,
+      "name": "LittleProximal",
+      "position_m": [-0.021, 0.081, -0.002],
+      "orientation_wxyz": [0.573576436351046, 0.8191520442889918, 0, 0],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 24,
+      "name": "LittleIntermediate",
+      "position_m": [-0.021, 0.070397375556904271, 0.027130471244363158],
+      "orientation_wxyz": [0.48642040484769206, 0.69468033162192377, 0.43408444860474821, -0.30394920313265],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 25,
+      "name": "LittleDistal",
+      "position_m": [-0.00392291312031583, 0.067548672070266158, 0.03495721974862305],
+      "orientation_wxyz": [-0.35167981492355821, 0.77169092334293432, -0.041576986280502132, -0.52828569999318753],
+      "valid": true,
+      "invalid_ancestors": []
+    },
+    {
+      "index": 26,
+      "name": "LittleTip",
+      "position_m": [-0.010894817124571313, 0.05556170688667695, 0.02697566474706687],
+      "orientation_wxyz": [-0.35167981492355821, 0.77169092334293432, -0.041576986280502132, -0.52828569999318753],
+      "valid": true,
+      "invalid_ancestors": []
+    }
+  ]
+}  ]
+}

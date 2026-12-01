@@ -58,7 +58,7 @@ namespace Neuralife.VirtualHand.PlayTests
             side = side,
             wristPositionValid = valid,
             wristRotationValid = valid,
-            jointValidity = new bool[(int)TrackedJoint.JointCount]
+            jointValidity = new bool[(int)TrackedJointLayout.JointCount]
         };
 
         /// <summary>

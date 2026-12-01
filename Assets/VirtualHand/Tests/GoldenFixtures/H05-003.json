@@ -1,0 +1,525 @@
+{
+  "contract_version": "PROVISIONAL-0.1.0",
+  "coordinate_frame": {
+    "handedness": "right-handed",
+    "origin": "wrist joint centre",
+    "quaternion_order": "w, x, y, z",
+    "source": "reference_kinematics.HandKinematicModel + default_bone_offsets()",
+    "x": "+X radial, little finger towards thumb",
+    "y": "+Y distal, wrist towards fingertip",
+    "z": "+Z dorsal, palm towards back of hand"
+  },
+  "corpus_version": "H05-GOLDEN-1.0.0",
+  "description": "Rig profile v2 'open' sample driven through the 20-control adapter.",
+  "duplicate_of": "H05-001",
+  "duplicate_reason": "the 'open' control sample equals the rest value on all 20 channels, so it resolves to zero rotation on every DOF and reproduces the neutral pose; the fixture exists to pin the 20-control adapter path, not to add a new pose",
+  "expected": {
+    "joint_count": 26,
+    "joints": [
+      {
+        "index": 1,
+        "invalid_ancestors": [],
+        "name": "Wrist",
+        "orientation_wxyz": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "valid": true
+      },
+      {
+        "index": 2,
+        "invalid_ancestors": [],
+        "name": "Palm",
+        "orientation_wxyz": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          0.0,
+          0.022,
+          0.0
+        ],
+        "valid": true
+      },
+      {
+        "index": 3,
+        "invalid_ancestors": [],
+        "name": "ThumbMetacarpal",
+        "orientation_wxyz": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          0.024,
+          0.031,
+          -0.006
+        ],
+        "valid": true
+      },
+      {
+        "index": 4,
+        "invalid_ancestors": [],
+        "name": "ThumbProximal",
+        "orientation_wxyz": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          0.024,
+          0.064,
+          -0.006
+        ],
+        "valid": true
+      },
+      {
+        "index": 5,
+        "invalid_ancestors": [],
+        "name": "ThumbDistal",
+        "orientation_wxyz": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          0.024,
+          0.095,
+          -0.006
+        ],
+        "valid": true
+      },
+      {
+        "index": 6,
+        "invalid_ancestors": [],
+        "name": "ThumbTip",
+        "orientation_wxyz": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          0.024,
+          0.118,
+          -0.006
+        ],
+        "valid": true
+      },
+      {
+        "index": 7,
+        "invalid_ancestors": [],
+        "name": "IndexMetacarpal",
+        "orientation_wxyz": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          0.017,
+          0.085,
+          0.0
+        ],
+        "valid": true
+      },
+      {
+        "index": 8,
+        "invalid_ancestors": [],
+        "name": "IndexProximal",
+        "orientation_wxyz": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          0.017,
+          0.093,
+          0.0
+        ],
+        "valid": true
+      },
+      {
+        "index": 9,
+        "invalid_ancestors": [],
+        "name": "IndexIntermediate",
+        "orientation_wxyz": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          0.017,
+          0.132,
+          0.0
+        ],
+        "valid": true
+      },
+      {
+        "index": 10,
+        "invalid_ancestors": [],
+        "name": "IndexDistal",
+        "orientation_wxyz": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          0.017,
+          0.155,
+          0.0
+        ],
+        "valid": true
+      },
+      {
+        "index": 11,
+        "invalid_ancestors": [],
+        "name": "IndexTip",
+        "orientation_wxyz": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          0.017,
+          0.173,
+          0.0
+        ],
+        "valid": true
+      },
+      {
+        "index": 12,
+        "invalid_ancestors": [],
+        "name": "MiddleMetacarpal",
+        "orientation_wxyz": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          0.003,
+          0.088,
+          0.0
+        ],
+        "valid": true
+      },
+      {
+        "index": 13,
+        "invalid_ancestors": [],
+        "name": "MiddleProximal",
+        "orientation_wxyz": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          0.003,
+          0.095,
+          0.0
+        ],
+        "valid": true
+      },
+      {
+        "index": 14,
+        "invalid_ancestors": [],
+        "name": "MiddleIntermediate",
+        "orientation_wxyz": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          0.003,
+          0.138,
+          0.0
+        ],
+        "valid": true
+      },
+      {
+        "index": 15,
+        "invalid_ancestors": [],
+        "name": "MiddleDistal",
+        "orientation_wxyz": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          0.003,
+          0.164,
+          0.0
+        ],
+        "valid": true
+      },
+      {
+        "index": 16,
+        "invalid_ancestors": [],
+        "name": "MiddleTip",
+        "orientation_wxyz": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          0.003,
+          0.183,
+          0.0
+        ],
+        "valid": true
+      },
+      {
+        "index": 17,
+        "invalid_ancestors": [],
+        "name": "RingMetacarpal",
+        "orientation_wxyz": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          -0.01,
+          0.084,
+          0.0
+        ],
+        "valid": true
+      },
+      {
+        "index": 18,
+        "invalid_ancestors": [],
+        "name": "RingProximal",
+        "orientation_wxyz": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          -0.01,
+          0.09,
+          0.0
+        ],
+        "valid": true
+      },
+      {
+        "index": 19,
+        "invalid_ancestors": [],
+        "name": "RingIntermediate",
+        "orientation_wxyz": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          -0.01,
+          0.129,
+          0.0
+        ],
+        "valid": true
+      },
+      {
+        "index": 20,
+        "invalid_ancestors": [],
+        "name": "RingDistal",
+        "orientation_wxyz": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          -0.01,
+          0.153,
+          0.0
+        ],
+        "valid": true
+      },
+      {
+        "index": 21,
+        "invalid_ancestors": [],
+        "name": "RingTip",
+        "orientation_wxyz": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          -0.01,
+          0.171,
+          0.0
+        ],
+        "valid": true
+      },
+      {
+        "index": 22,
+        "invalid_ancestors": [],
+        "name": "LittleMetacarpal",
+        "orientation_wxyz": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          -0.021,
+          0.076,
+          -0.002
+        ],
+        "valid": true
+      },
+      {
+        "index": 23,
+        "invalid_ancestors": [],
+        "name": "LittleProximal",
+        "orientation_wxyz": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          -0.021,
+          0.081,
+          -0.002
+        ],
+        "valid": true
+      },
+      {
+        "index": 24,
+        "invalid_ancestors": [],
+        "name": "LittleIntermediate",
+        "orientation_wxyz": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          -0.021,
+          0.112,
+          -0.002
+        ],
+        "valid": true
+      },
+      {
+        "index": 25,
+        "invalid_ancestors": [],
+        "name": "LittleDistal",
+        "orientation_wxyz": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          -0.021,
+          0.131,
+          -0.002
+        ],
+        "valid": true
+      },
+      {
+        "index": 26,
+        "invalid_ancestors": [],
+        "name": "LittleTip",
+        "orientation_wxyz": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "position_m": [
+          -0.021,
+          0.147,
+          -0.002
+        ],
+        "valid": true
+      }
+    ],
+    "valid_count": 26
+  },
+  "family": "open",
+  "handedness": "right",
+  "id": "H05-003",
+  "inputs": {
+    "clamp_applied": false,
+    "mirrored": false,
+    "mirrored_scope": null,
+    "params_clamped_rad": null,
+    "params_rad": null,
+    "root_position_m": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "root_rotation_wxyz": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "source": "unity_controls_20",
+    "unity_controls_20": [
+      0.0,
+      0.0,
+      0.0,
+      0.5,
+      0.0,
+      0.0,
+      0.0,
+      0.5,
+      0.0,
+      0.0,
+      0.0,
+      0.5,
+      0.0,
+      0.0,
+      0.0,
+      0.5,
+      0.0,
+      0.0,
+      0.0,
+      0.5
+    ],
+    "validity_in": null
+  },
+  "invariants": [
+    "20-control adapter is exercised end to end",
+    "every channel of the open sample sits at ITS rest value, so the resulting pose is exactly the neutral H05-001 pose; that equality is the assertion, and it is declared rather than hidden"
+  ],
+  "schema": "neuralife.h05.golden-fixture/1",
+  "tolerances": {
+    "invalid_ancestors": "exact set of joint names",
+    "orientation_compare": "sign-insensitive: min(|a-b|, |a+b|) per component",
+    "orientation_rad": 1e-06,
+    "position_m": 1e-06,
+    "validity": "exact boolean"
+  },
+  "units": {
+    "angle": "rad",
+    "length": "m"
+  }
+}
