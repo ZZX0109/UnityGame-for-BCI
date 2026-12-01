@@ -1,0 +1,76 @@
+{
+  "task": "GLM-H11-020",
+  "generated_at": "2026-12-01",
+  "agent": "glm",
+  "model": "new-provider/glm-5.3-flash",
+  "worktree": "C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h11-bimanual",
+  "branch": "agent/glm-h11-bimanual",
+  "baseline_commit": "34457cc",
+  "results": {
+    "targeted": {
+      "filter": "Neuralife.VirtualHand.Tests.BimanualCoordinatorTests",
+      "platform": "EditMode",
+      "unity": "2022.3.62f3c1",
+      "exit_code": 0,
+      "total": 10,
+      "passed": 10,
+      "failed": 0,
+      "xml": "evidence/logs/glm-h11-020-targeted.xml",
+      "log": "evidence/logs/glm-h11-020-targeted.log"
+    },
+    "rework2_editmode_targeted": {
+      "filter": "Neuralife.VirtualHand.Tests.BimanualCoordinatorTests",
+      "platform": "EditMode",
+      "unity": "2022.3.62f3c1",
+      "exit_code": 0,
+      "total": 14,
+      "passed": 14,
+      "failed": 0,
+      "xml": "evidence/logs/glm-h11-020-rework2-editmode.xml",
+      "log": "evidence/logs/glm-h11-020-rework2-editmode.log"
+    }
+  },
+  "files_added": [
+    "Assets/VirtualHand/Scripts/Runtime/Interaction/BimanualCoordinator.cs",
+    "Assets/VirtualHand/Tests/BimanualCoordinatorTests.cs"
+  ],
+  "metrics": {
+    "zero_duplicate_terminal_events": true,
+    "zero_identity_swaps": true,
+    "deterministic_same_time_ordering": true
+  },
+  "honest_intermediates": [
+    "CS0103 Equals/ToString referencing a non-existent Sequence property — fixed",
+    "authority-model iteration: the first draft rejected the spec's own shared-object bimanual case; corrected to per-(finger,object) episodes with Shared authority",
+    "Record() took the authority snapshot with the acting finger excluded — corrected to snapshot AFTER the state change"
+  ],
+  "scope_notes": [
+    "Pure C# state machine consuming H08 events only; no keyboard/letter logic (forbidden scope held).",
+    "PlayMode rendered two-hand-object evidence deferred to the H12-020 downstream integration (spec visual item).",
+    "No full regression this round (single-task round; <3 compatible tasks since last wide run)."
+  ],
+  "rework2_response": {
+    "codex_findings": [
+      "the candidate built a second ownership ledger; R13 BimanualGraspCoordinator is the single object-authority source",
+      "CurrentAuthorityFor reported Shared even when the two hands touched different objects",
+      "ProcessCancel lacked the ObjectId match ProcessUp has; a stale Cancel for an old object could terminate a newer episode",
+      "CancelHand terminals reused the same H08 Sequence"
+    ],
+    "changes": [
+      "re-positioned as an ORDERING/TERMINATION validator over the H08 streams; no second ownership definition (class doc states R13 owns object authority)",
+      "authority summary: both hands live on different objects -> 0 (no single-object Shared claim)",
+      "ProcessCancel now matches ObjectId exactly like ProcessUp; a stale Cancel for an old object is refused",
+      "CancelHand anchors synthetic terminals at the last real H08 sequence WITHOUT advancing the watermark — later real events are never misread as stale; uniqueness is per (finger, object) terminal"
+    ],
+    "tests_added": [
+      "Rework2_StaleCancelForOldObject_DoesNotKillNewEpisode",
+      "Rework2_CancelHandTerminals_UniqueSequences",
+      "Rework2_ReceiverSingleFingerSurvivesOneHandLoss",
+      "Rework2_DifferentObjects_CrossingHands_NotShared"
+    ],
+    "honest_intermediates": [
+      "CS0103 after removing HasLive with its caller — restored a simplified version",
+      "first rerun 11/14: CancelHand advancing the H08 watermark made later real events stale (the exact class of bug under review) — watermark no longer moves"
+    ]
+  }
+}
