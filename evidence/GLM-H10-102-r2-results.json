@@ -1,0 +1,23 @@
+{
+  "task": "GLM-H10-102",
+  "title": "sphere/cylinder rotate-flip — rework 2 (owner gate, actual orientation, angular error)",
+  "generatedAt": "2026-12-02T03:35+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.GLMH10102Tests",
+    "resultsXml": "Logs/glm-h10-102-r2-results.xml",
+    "resultsXmlSha256": "c749ab7ef1f7f7fe841c06b2114985b86f8e8e31cd869df8b557b54edf3f3a09",
+    "total": 9, "passed": 9, "failed": 0, "exitCode": 0
+  },
+  "newCases": [
+    { "name": "R2_BeginRotate_WithoutConfirmedTransition_IsRefused", "result": "Passed" },
+    { "name": "R2_AngularError_CylinderComputed_SphereUnobservable", "result": "Passed" },
+    { "name": "R2_RotateCarriesActualPalmRelativeRotation", "result": "Passed" }
+  ],
+  "fixes": [
+    "BeginRotate requires the authoritative GraspAcquired transition (object-id match enforced; non-acquire refused)",
+    "Rotate consumes an actual palm-relative Quaternion sample (ledgered, exposed via LastPalmRelativeRotationOf)",
+    "AngularError: computable for cylinder long-axis twist; defined 0 and LABELLED unobservable for a sphere's axis rotation"
+  ]
+}
