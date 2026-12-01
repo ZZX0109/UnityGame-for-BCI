@@ -28,6 +28,7 @@ namespace Neuralife.VirtualHand
             KeyHeldByOtherFinger = 4,
             ReleaseWithoutHold = 5,
             StaleEpisode = 6,
+            InvalidTerminalTime = 7,
         }
 
         /// <summary>An active hold: one episode of one finger on one key.</summary>
@@ -173,10 +174,26 @@ namespace Neuralife.VirtualHand
             releasedKey = default;
             refusal = RefusalReason.None;
 
+            if (double.IsNaN(timeSeconds) || double.IsInfinity(timeSeconds))
+            {
+                // A terminal without a valid monotonic time is not consumable.
+                refusal = RefusalReason.InvalidTerminalTime;
+                refusedCount++;
+                return false;
+            }
+
             Episode episode;
             if (!holds.TryGetValue(finger, out episode))
             {
                 refusal = RefusalReason.ReleaseWithoutHold;
+                staleReleaseCount++;
+                return false;
+            }
+            if (timeSeconds < episode.AcquiredTimeSeconds)
+            {
+                // Terminal pre-dates acquisition: causally impossible, never
+                // consume it (it cannot terminate a hold it precedes).
+                refusal = RefusalReason.InvalidTerminalTime;
                 staleReleaseCount++;
                 return false;
             }
@@ -191,9 +208,16 @@ namespace Neuralife.VirtualHand
             }
 
             releasedKey = episode.Key;
+            releasedEpisodeKeys[episode.Id] = episode.Key;
             holds.Remove(finger);
             releasedCount++;
             return true;
+        }
+
+        /// <summary>Convenience overload: release without episode identity (no episode = stale path).</summary>
+        public bool Release(KeyboardLab.Finger finger, double timeSeconds, out char releasedKey, out RefusalReason refusal)
+        {
+            return Release(finger, long.MinValue, timeSeconds, out releasedKey, out refusal);
         }
 
         /// <summary>Releases every held key; returns the released episodes.</summary>
@@ -216,25 +240,54 @@ namespace Neuralife.VirtualHand
         }
 
         /// <summary>
-        /// Bridges granted presses into a <see cref="KeyboardTextBuffer"/>:
-        /// each granted press appends its letter. Press results without an
-        /// episode (refusals) never reach the buffer.
+        /// Bridges granted presses into a <see cref="KeyboardTextBuffer"/> by
+        /// EPISODE REFERENCE — caller-constructed PressResult structs are not
+        /// trusted: the arbiter re-resolves each episode id against its own
+        /// live/released episode table, so a replayed or fabricated result
+        /// types nothing. Each episode types at most once for this buffer.
         /// </summary>
-        public int TypeGrantedPresses(IEnumerable<PressResult> results, KeyboardTextBuffer buffer)
+        public int TypeGrantedPresses(IEnumerable<long> episodeIds, KeyboardTextBuffer buffer)
         {
             if (buffer == null)
             {
                 throw new ArgumentNullException(nameof(buffer));
             }
             int typed = 0;
-            foreach (var r in results)
+            foreach (long episodeId in episodeIds)
             {
-                if (r.Granted && buffer.Aim(r.Key) && buffer.Confirm())
+                if (typedEpisodes.Contains(episodeId))
                 {
-                    typed++;
+                    continue; // replayed grant: idempotent, never double-typed
+                }
+                char key;
+                if (TryGetEpisodeKey(episodeId, out key))
+                {
+                    typedEpisodes.Add(episodeId);
+                    if (buffer.Aim(key) && buffer.Confirm())
+                    {
+                        typed++;
+                    }
                 }
             }
             return typed;
         }
+
+        private readonly HashSet<long> typedEpisodes = new HashSet<long>();
+
+        private bool TryGetEpisodeKey(long episodeId, out char key)
+        {
+            foreach (var kv in holds)
+            {
+                if (kv.Value.Id == episodeId)
+                {
+                    key = kv.Value.Key;
+                    return true;
+                }
+            }
+            // Released episodes keep their identity for the bridge.
+            return releasedEpisodeKeys.TryGetValue(episodeId, out key);
+        }
+
+        private readonly Dictionary<long, char> releasedEpisodeKeys = new Dictionary<long, char>();
     }
 }
