@@ -52,7 +52,80 @@ namespace Neuralife.VirtualHand.Feedback
         public Vector3 Position;
     }
 
+        /// <summary>
+    /// A recorded cue delivery (rework r2): separates the three timing
+    /// ledgers - requested (nominal schedule), injected (the jitter sample
+    /// actually drawn) and observed (the deterministic sink's delivery
+    /// stamp) - plus the cue payload.
+    /// </summary>
+    public sealed class RecordedDelivery
+    {
+        public FeedbackChannel Channel;
+        /// <summary>Source event time the cue reacts to (seconds).</summary>
+        public double SourceTime;
+        /// <summary>SourceTime + configured latency + configured jitter bound (nominal schedule).</summary>
+        public double RequestedTime;
+        /// <summary>The injected jitter sample actually drawn for this cue (seconds, signed).</summary>
+        public float InjectedJitter;
+        /// <summary>SourceTime + latency + injected jitter (the schedule handed to the sink).</summary>
+        public double InjectedTime;
+        /// <summary>The deterministic sink's actual delivery stamp (seconds).</summary>
+        public double ObservedTime;
+        /// <summary>ObservedTime - SourceTime: the TOTAL experienced latency.</summary>
+        public double TotalLatency;
+        /// <summary>ObservedTime - InjectedTime: delivery error beyond the injection (0 for the recording sink).</summary>
+        public double DeliveryError;
+        public float Intensity;
+        public Vector3 Position;
+    }
+
     /// <summary>
+    /// Deterministic recording delivery sink (rework r2): cues emitted by the
+    /// runtime are queued and delivered in strict scheduled-time order
+    /// whenever the caller advances the clock. Delivery stamps are exact (no
+    /// transport error) so DeliveryError isolates host-side lateness in real
+    /// integrations; here it stays 0 and TotalLatency equals the injected
+    /// schedule minus source time.
+    /// </summary>
+    public sealed class RecordingDeliverySink
+    {
+        private readonly List<RecordedDelivery> _delivered = new List<RecordedDelivery>();
+        private readonly List<RecordedDelivery> _pending = new List<RecordedDelivery>();
+
+        public IReadOnlyList<RecordedDelivery> Delivered => _delivered;
+        public int PendingCount => _pending.Count;
+
+        public void Enqueue(FeedbackChannel channel, Vector3 position, float intensity,
+            double sourceTime, double requestedTime, double injectedTime, float injectedJitter)
+        {
+            _pending.Add(new RecordedDelivery
+            {
+                Channel = channel, Position = position, Intensity = intensity,
+                SourceTime = sourceTime, RequestedTime = requestedTime,
+                InjectedTime = injectedTime, InjectedJitter = injectedJitter,
+                ObservedTime = injectedTime, DeliveryError = 0.0,
+                TotalLatency = injectedTime - sourceTime,
+            });
+        }
+
+        /// <summary>Delivers every cue whose injected schedule is due (<= now), in scheduled order.</summary>
+        public int DeliverDue(double now)
+        {
+            _pending.Sort((a, b) => a.InjectedTime.CompareTo(b.InjectedTime));
+            int delivered = 0;
+            for (int i = 0; i < _pending.Count; )
+            {
+                if (_pending[i].InjectedTime > now) { i++; continue; }
+                var d = _pending[i];
+                _delivered.Add(d);
+                _pending.RemoveAt(i);
+                delivered++;
+            }
+            return delivered;
+        }
+    }
+
+/// <summary>
     /// H16-101: visual/audio feedback layer with latency, jitter and spatial
     /// offset experiment parameters.
     ///
@@ -72,6 +145,13 @@ namespace Neuralife.VirtualHand.Feedback
         private FeedbackExperimentParams _params = FeedbackExperimentParams.Default();
         private System.Random _rng = new System.Random(0);
         private int _seed;
+        private readonly RecordingDeliverySink _sink = new RecordingDeliverySink();
+
+        /// <summary>Rework r2: the deterministic recording sink. Every emitted cue is enqueued into it with its injected jitter sample.</summary>
+        public RecordingDeliverySink Sink => _sink;
+
+        /// <summary>The injected jitter sample of the most recent emit (for ledgered comparison).</summary>
+        public float LastInjectedJitter { get; private set; }
 
         /// <summary>Active experiment parameters (read-only snapshot).</summary>
         public FeedbackExperimentParams Params => _params;
@@ -124,15 +204,23 @@ namespace Neuralife.VirtualHand.Feedback
             if (double.IsNaN(sourceTime) || double.IsInfinity(sourceTime))
                 throw new ArgumentException("source time must be finite");
             float jitter = SampleJitter();
-            return new FeedbackCue
+            LastInjectedJitter = jitter;
+            double injectedTime = sourceTime + _params.LatencySeconds + jitter;
+            double requestedTime = sourceTime + _params.LatencySeconds + _params.JitterSeconds;
+            var cue = new FeedbackCue
             {
                 Channel = channel,
                 Intensity = gain,
-                ScheduledTime = sourceTime + _params.LatencySeconds + jitter,
+                ScheduledTime = injectedTime,
                 Position = channel == FeedbackChannel.Visual
                     ? position + _params.SpatialOffsetMetres
                     : position,
             };
+            // Rework r2: ledger the cue into the deterministic recording sink
+            // when the Host attached one.
+            _sink?.Enqueue(channel, cue.Position, cue.Intensity,
+                sourceTime, requestedTime, injectedTime, jitter);
+            return cue;
         }
 
         /// <summary>Reproducible uniform jitter sample in [-J, +J] (0 when J = 0).</summary>
