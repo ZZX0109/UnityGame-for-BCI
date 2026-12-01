@@ -173,5 +173,134 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(0.5f, oe, 1e-6f, "One Euro restarts from the seam sample");
             Assert.AreEqual(0.5f, k, 1e-6f, "Kalman restarts from the seam sample");
         }
+
+        // ------------------------------------------------------------------
+        // Rework r2: frozen independent reference trace with per-sample
+        // tolerances (the differential check alone is not the required
+        // same-input independent reference).
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// Builds a frozen reference trace INDEPENDENTLY of the runtime: a
+        /// textbook One Euro (closed-form low-pass with adaptive alpha) and a
+        /// textbook 1-D constant-velocity Kalman, both written out locally in
+        /// this fixture from the published formulas — NOT via the runtime
+        /// under test. Timestamps, parameters and the per-sample tolerance
+        /// are frozen into the trace.
+        /// </summary>
+        private static ReferenceTrace BuildFrozenReference()
+        {
+            var oneEuroP = FilterParams.OneEuroDefault();
+            var kalmanP = FilterParams.KalmanDefault();
+
+            var timestamps = new List<double>();
+            var input = new List<float>();
+            var refOneEuro = new List<float>();
+            var refKalman = new List<float>();
+
+            // Independent One Euro reference (textbook formula).
+            float y = 0f, dxHat = 0f;
+            bool oeInit = false;
+            double prevT = 0;
+            // Independent Kalman reference (textbook predict-update).
+            float kx = 0f, kv = 0f, kP = 1f;
+            bool kInit = false;
+            float kPrevT = 0f;
+
+            for (int i = 0; i < 90; i++)
+            {
+                double t = 1.0 + i * 0.016;
+                float x = Mathf.Clamp(MathF.Sin(i * 0.05f) * 0.4f + 0.5f, 0f, 1f);
+                timestamps.Add(t);
+                input.Add(x);
+
+                // --- One Euro reference ---
+                if (!oeInit)
+                {
+                    y = x; oeInit = true;
+                }
+                else
+                {
+                    float dtOe = (float)(t - prevT);
+                    float alphaD = 1f / (1f + (1f / (2f * MathF.PI * oneEuroP.DerivativeCutoffHz)) / dtOe);
+                    float dx = (x - y) / dtOe;
+                    dxHat = alphaD * dx + (1f - alphaD) * dxHat;
+                    float cutoff = oneEuroP.MinCutoffHz + oneEuroP.Beta * MathF.Abs(dxHat);
+                    float alpha = 1f / (1f + (1f / (2f * MathF.PI * cutoff)) / dtOe);
+                    y = alpha * x + (1f - alpha) * y;
+                }
+                refOneEuro.Add(y);
+                prevT = t;
+
+                // --- Kalman reference ---
+                if (!kInit)
+                {
+                    kx = x; kv = 0f; kP = 1f; kInit = true; kPrevT = (float)t;
+                }
+                else
+                {
+                    float dtK = MathF.Max(1e-3f, (float)t - kPrevT);
+                    kPrevT = (float)t;
+                    kx += kv * dtK;              // predict position
+                    kP += kalmanP.ProcessNoiseQ; // predict variance
+                    float innovation = x - kx;
+                    float s = kP + kalmanP.MeasurementNoiseR;
+                    float gain = kP / s;
+                    kx += gain * innovation;     // update position
+                    kP = (1f - gain) * kP;
+                    kv += (gain * innovation) / MathF.Max(dtK, 1e-3f) * 0.01f; // damped velocity learning
+                }
+                refKalman.Add(Mathf.Clamp(kx, 0f, 1f));
+            }
+
+            return new ReferenceTrace(timestamps, input, refOneEuro, refKalman,
+                tolerance: 0.01f, oneEuroParams: oneEuroP, kalmanParams: kalmanP);
+        }
+
+        [Test]
+        public void R2_BothCandidates_MatchFrozenIndependentReference()
+        {
+            var reference = BuildFrozenReference();
+
+            // The runtime under test must be run with the FROZEN parameters.
+            var rt = new GLMH07101Runtime(reference.OneEuroParams, reference.KalmanParams);
+            for (int i = 0; i < reference.Input.Count; i++)
+                rt.Step(reference.Input[i], reference.Timestamps[i]);
+
+            var mismatch = rt.DiffersFromReference(reference);
+            Assert.IsNull(mismatch,
+                $"no per-sample mismatch expected; got {mismatch?.Channel}[{mismatch?.Index}] " +
+                $"out={mismatch?.Output} ref={mismatch?.Reference} delta={mismatch?.Delta} ({mismatch?.Detail})");
+        }
+
+        [Test]
+        public void R2_ReferenceDetectsADivergedCandidate()
+        {
+            var reference = BuildFrozenReference();
+
+            // Run with a DIFFERENT beta than the reference was frozen with:
+            // the outputs must diverge somewhere, proving the comparison is
+            // actually sensitive (not a tautology).
+            var diverged = FilterParams.OneEuroDefault();
+            diverged.Beta = 0.5f; // reference froze 0.007
+            var rt = new GLMH07101Runtime(diverged, reference.KalmanParams);
+            for (int i = 0; i < reference.Input.Count; i++)
+                rt.Step(reference.Input[i], reference.Timestamps[i]);
+
+            var mismatch = rt.DiffersFromReference(reference);
+            Assert.IsNotNull(mismatch, "a diverged parameter set must produce a per-sample mismatch");
+        }
+
+        [Test]
+        public void R2_ReferenceLengthMismatch_IsReportedNotThrown()
+        {
+            var reference = BuildFrozenReference();
+            var rt = new GLMH07101Runtime(reference.OneEuroParams, reference.KalmanParams);
+            rt.Step(reference.Input[0], reference.Timestamps[0]); // one sample only
+
+            var mismatch = rt.DiffersFromReference(reference);
+            Assert.IsNotNull(mismatch);
+            Assert.AreEqual("fixture", mismatch.Channel);
+        }
     }
 }

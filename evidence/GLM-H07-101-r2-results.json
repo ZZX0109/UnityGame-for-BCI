@@ -1,0 +1,20 @@
+{
+  "task": "GLM-H07-101",
+  "title": "One Euro/Kalman candidate filters — rework 2 (frozen independent reference trace)",
+  "generatedAt": "2026-12-02T01:00+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.GLMH07101Tests",
+    "resultsXml": "Logs/glm-h07-101-r2-results.xml",
+    "resultsXmlSha256": "d36df9bf601506c2999d295e19d4c1dc880a3a7eab6c99846dc97a3e3e5ddf0a",
+    "total": 11, "passed": 11, "failed": 0, "exitCode": 0
+  },
+  "newCases": [
+    { "name": "R2_BothCandidates_MatchFrozenIndependentReference", "result": "Passed" },
+    { "name": "R2_ReferenceDetectsADivergedCandidate", "result": "Passed" },
+    { "name": "R2_ReferenceLengthMismatch_IsReportedNotThrown", "result": "Passed" }
+  ],
+  "fix": "ReferenceTrace: frozen independent reference (textbook One Euro + textbook 1-D constant-velocity Kalman written out locally in the fixture, timestamps + parameters + per-sample tolerance frozen); DiffersFromReference compares BOTH candidates per sample against it with typed mismatch details; divergence-sensitivity proven by a beta-changed run producing a mismatch",
+  "note": "CandidatesDiffer (candidate-vs-candidate) retained as the differential metric; the reference comparison is the required same-input independent check"
+}

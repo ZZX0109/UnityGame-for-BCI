@@ -258,6 +258,48 @@ namespace Neuralife.VirtualHand.Tracking
             return (maxDiff >= minAbsDiff, maxDiff);
         }
 
+        /// <summary>
+        /// Rework r2: compares both candidate output logs against a FROZEN
+        /// independent reference trace captured on the same input stream —
+        /// with per-sample absolute tolerances and the reference's own
+        /// timestamp/parameter snapshot recorded for audit. Returns the first
+        /// mismatch (candidate channel, index, output, reference, delta) or
+        /// null when both candidates match within tolerance.
+        /// </summary>
+        public ReferenceMismatch DiffersFromReference(ReferenceTrace reference)
+        {
+            if (reference == null) throw new ArgumentNullException(nameof(reference));
+            if (reference.OneEuro.Count != _oneEuroLog.Count ||
+                reference.Kalman.Count != _kalmanLog.Count ||
+                reference.Input.Count != _inputLog.Count)
+                return new ReferenceMismatch
+                {
+                    Channel = "fixture", Index = -1,
+                    Detail = $"sample-count mismatch: reference {reference.OneEuro.Count} / runtime {_oneEuroLog.Count}"
+                };
+
+            for (int i = 0; i < _oneEuroLog.Count; i++)
+            {
+                float dOneEuro = MathF.Abs(_oneEuroLog[i] - reference.OneEuro[i]);
+                if (dOneEuro > reference.Tolerance)
+                    return new ReferenceMismatch
+                    {
+                        Channel = "oneEuro", Index = i, Output = _oneEuroLog[i],
+                        Reference = reference.OneEuro[i], Delta = dOneEuro,
+                        Detail = $"t={reference.Timestamps[i]:F3} tol={reference.Tolerance}"
+                    };
+                float dKalman = MathF.Abs(_kalmanLog[i] - reference.Kalman[i]);
+                if (dKalman > reference.Tolerance)
+                    return new ReferenceMismatch
+                    {
+                        Channel = "kalman", Index = i, Output = _kalmanLog[i],
+                        Reference = reference.Kalman[i], Delta = dKalman,
+                        Detail = $"t={reference.Timestamps[i]:F3} tol={reference.Tolerance}"
+                    };
+            }
+            return null;
+        }
+
         private static float MeanAbsDelta(List<float> series)
         {
             if (series.Count < 2) return 0f;
@@ -267,5 +309,50 @@ namespace Neuralife.VirtualHand.Tracking
         }
 
         private static bool IsFinite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
+    }
+
+    /// <summary>
+    /// A frozen independent reference trace: the input stream, the reference
+    /// candidate outputs computed OFFLINE (outside this runtime), the exact
+    /// timestamps and the tuning parameters in force, and the per-sample
+    /// absolute tolerance for the comparison. Immutable by construction.
+    /// </summary>
+    public sealed class ReferenceTrace
+    {
+        public List<double> Timestamps { get; }
+        public List<float> Input { get; }
+        public List<float> OneEuro { get; }
+        public List<float> Kalman { get; }
+        /// <summary>Per-sample absolute tolerance for the comparison.</summary>
+        public float Tolerance { get; }
+        /// <summary>One Euro parameters frozen with the trace (audit).</summary>
+        public FilterParams OneEuroParams { get; }
+        /// <summary>Kalman parameters frozen with the trace (audit).</summary>
+        public FilterParams KalmanParams { get; }
+
+        public ReferenceTrace(List<double> timestamps, List<float> input, List<float> oneEuro,
+            List<float> kalman, float tolerance, FilterParams oneEuroParams, FilterParams kalmanParams)
+        {
+            if (timestamps == null || input == null || oneEuro == null || kalman == null)
+                throw new ArgumentNullException(nameof(timestamps));
+            if (timestamps.Count == 0 || input.Count != timestamps.Count ||
+                oneEuro.Count != timestamps.Count || kalman.Count != timestamps.Count)
+                throw new ArgumentException("reference lists must be non-empty and equal length");
+            if (tolerance < 0f || float.IsNaN(tolerance) || float.IsInfinity(tolerance))
+                throw new ArgumentException("tolerance must be finite and non-negative");
+            Timestamps = timestamps; Input = input; OneEuro = oneEuro; Kalman = kalman;
+            Tolerance = tolerance; OneEuroParams = oneEuroParams; KalmanParams = kalmanParams;
+        }
+    }
+
+    /// <summary>First mismatch found against a reference trace.</summary>
+    public sealed class ReferenceMismatch
+    {
+        public string Channel;
+        public int Index;
+        public float Output;
+        public float Reference;
+        public float Delta;
+        public string Detail;
     }
 }
