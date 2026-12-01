@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="19" result="Passed" total="19" passed="19" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-01 15:34:02Z" end-time="2026-12-01 15:34:02Z" duration="0.0440157">
+  <test-suite type="TestSuite" id="1213" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="171" result="Passed" start-time="2026-12-01 15:34:02Z" end-time="2026-12-01 15:34:02Z" duration="0.044016" total="19" passed="19" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1413" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h12-021/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="146" result="Passed" start-time="2026-12-01 15:34:02Z" end-time="2026-12-01 15:34:02Z" duration="0.035703" total="19" passed="19" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="32024" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1414" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="144" result="Passed" start-time="2026-12-01 15:34:02Z" end-time="2026-12-01 15:34:02Z" duration="0.035059" total="19" passed="19" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1415" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="144" result="Passed" start-time="2026-12-01 15:34:02Z" end-time="2026-12-01 15:34:02Z" duration="0.031437" total="19" passed="19" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1417" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="119" result="Passed" start-time="2026-12-01 15:34:02Z" end-time="2026-12-01 15:34:02Z" duration="0.027464" total="19" passed="19" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1310" name="GLM_H12_021Tests" fullname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests" classname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests" runstate="Runnable" testcasecount="19" result="Passed" start-time="2026-12-01 15:34:02Z" end-time="2026-12-01 15:34:02Z" duration="0.023300" total="19" passed="19" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1316" name="Backspace_FullCycleLikeAnyKey" fullname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests.Backspace_FullCycleLikeAnyKey" methodname="Backspace_FullCycleLikeAnyKey" classname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests" runstate="Runnable" seed="1382120405" result="Passed" start-time="2026-12-01 15:34:02Z" end-time="2026-12-01 15:34:02Z" duration="0.007399" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1313" name="Bounce_DuplicatePressRefused_ReleaseStillMatches" fullname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests.Bounce_DuplicatePressRefused_ReleaseStillMatches" methodname="Bounce_DuplicatePressRefused_ReleaseStillMatches" classname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests" runstate="Runnable" seed="625099762" result="Passed" start-time="2026-12-01 15:34:02Z" end-time="2026-12-01 15:34:02Z" duration="0.000820" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1315" name="ChordWithoutBothMembers_Refused" fullname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests.ChordWithoutBothMembers_Refused" methodname="ChordWithoutBothMembers_Refused" classname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests" runstate="Runnable" seed="1520781353" result="Passed" start-time="2026-12-01 15:34:02Z" end-time="2026-12-01 15:34:02Z" duration="0.000134" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1318" name="ClockMismatch_BeyondSkewRefused" fullname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests.ClockMismatch_BeyondSkewRefused" methodname="ClockMismatch_BeyondSkewRefused" classname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests" runstate="Runnable" seed="1726391685" result="Passed" start-time="2026-12-01 15:34:02Z" end-time="2026-12-01 15:34:02Z" duration="0.000106" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1319" name="FingerAttribution_Refused_NeverPropagated" fullname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests.FingerAttribution_Refused_NeverPropagated" methodname="FingerAttribution_Refused_NeverPropagated" classname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests" runstate="Runnable" seed="901571900" result="Passed" start-time="2026-12-01 15:34:02Z" end-time="2026-12-01 15:34:02Z" duration="0.000127" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1317" name="ImeEvent_ProvenancePreserved_FinalOutputSeparate" fullname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests.ImeEvent_ProvenancePreserved_FinalOutputSeparate" methodname="ImeEvent_ProvenancePreserved_FinalOutputSeparate" classname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests" runstate="Runnable" seed="2116090448" result="Passed" start-time="2026-12-01 15:34:02Z" end-time="2026-12-01 15:34:02Z" duration="0.000191" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1321" name="Malformed_EmptyKeyAndNonFiniteTime_Refused" fullname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests.Malformed_EmptyKeyAndNonFiniteTime_Refused" methodname="Malformed_EmptyKeyAndNonFiniteTime_Refused" classname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests" runstate="Runnable" seed="1175461483" result="Passed" start-time="2026-12-01 15:34:02Z" end-time="2026-12-01 15:34:02Z" duration="0.000118" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1311" name="PressReleaseRepeat_AdmittedInOrder" fullname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests.PressReleaseRepeat_AdmittedInOrder" methodname="PressReleaseRepeat_AdmittedInOrder" classname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests" runstate="Runnable" seed="1892607186" result="Passed" start-time="2026-12-01 15:34:02Z" end-time="2026-12-01 15:34:02Z" duration="0.000157" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1312" name="RepeatWithoutPress_OrphanRefused" fullname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests.RepeatWithoutPress_OrphanRefused" methodname="RepeatWithoutPress_OrphanRefused" classname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests" runstate="Runnable" seed="608063670" result="Passed" start-time="2026-12-01 15:34:02Z" end-time="2026-12-01 15:34:02Z" duration="0.000107" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1322" name="Replay_IsDeterministic" fullname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests.Replay_IsDeterministic" methodname="Replay_IsDeterministic" classname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests" runstate="Runnable" seed="1140235392" result="Passed" start-time="2026-12-01 15:34:02Z" end-time="2026-12-01 15:34:02Z" duration="0.000484" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1324" name="Rework2_ChordKeys_ConfigurationEnforced" fullname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests.Rework2_ChordKeys_ConfigurationEnforced" methodname="Rework2_ChordKeys_ConfigurationEnforced" classname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests" runstate="Runnable" seed="923160380" result="Passed" start-time="2026-12-01 15:34:02Z" end-time="2026-12-01 15:34:02Z" duration="0.000490" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1323" name="Rework2_LoneModifier_DoesNotFabricatePartner" fullname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests.Rework2_LoneModifier_DoesNotFabricatePartner" methodname="Rework2_LoneModifier_DoesNotFabricatePartner" classname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests" runstate="Runnable" seed="1800168956" result="Passed" start-time="2026-12-01 15:34:02Z" end-time="2026-12-01 15:34:02Z" duration="0.000118" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1326" name="Rework2_ModifierPairChord_StillLegalWhenBothHeld" fullname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests.Rework2_ModifierPairChord_StillLegalWhenBothHeld" methodname="Rework2_ModifierPairChord_StillLegalWhenBothHeld" classname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests" runstate="Runnable" seed="751048166" result="Passed" start-time="2026-12-01 15:34:02Z" end-time="2026-12-01 15:34:02Z" duration="0.000106" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1325" name="Rework2_UnsupportedProvenance_Refused" fullname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests.Rework2_UnsupportedProvenance_Refused" methodname="Rework2_UnsupportedProvenance_Refused" classname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests" runstate="Runnable" seed="2014521244" result="Passed" start-time="2026-12-01 15:34:02Z" end-time="2026-12-01 15:34:02Z" duration="0.000093" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1329" name="Rework3_ModifierPairChord_LegalWhenBothConfigured" fullname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests.Rework3_ModifierPairChord_LegalWhenBothConfigured" methodname="Rework3_ModifierPairChord_LegalWhenBothConfigured" classname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests" runstate="Runnable" seed="840834073" result="Passed" start-time="2026-12-01 15:34:02Z" end-time="2026-12-01 15:34:02Z" duration="0.000098" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1327" name="Rework3_ModifierPairFastPath_EnforcesConfiguredMembership" fullname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests.Rework3_ModifierPairFastPath_EnforcesConfiguredMembership" methodname="Rework3_ModifierPairFastPath_EnforcesConfiguredMembership" classname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests" runstate="Runnable" seed="1507257429" result="Passed" start-time="2026-12-01 15:34:02Z" end-time="2026-12-01 15:34:02Z" duration="0.000123" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1328" name="Rework3_NaNClockSkew_RefusedInConstructor" fullname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests.Rework3_NaNClockSkew_RefusedInConstructor" methodname="Rework3_NaNClockSkew_RefusedInConstructor" classname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests" runstate="Runnable" seed="1634607213" result="Passed" start-time="2026-12-01 15:34:02Z" end-time="2026-12-01 15:34:02Z" duration="0.002279" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1314" name="ShiftChord_AdmittedWithBothMembers" fullname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests.ShiftChord_AdmittedWithBothMembers" methodname="ShiftChord_AdmittedWithBothMembers" classname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests" runstate="Runnable" seed="1596466818" result="Passed" start-time="2026-12-01 15:34:02Z" end-time="2026-12-01 15:34:02Z" duration="0.000232" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1320" name="TruthEvents_CarryNoFingerAndNoContact" fullname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests.TruthEvents_CarryNoFingerAndNoContact" methodname="TruthEvents_CarryNoFingerAndNoContact" classname="Neuralife.VirtualHand.Tests.GLM_H12_021Tests" runstate="Runnable" seed="986059" result="Passed" start-time="2026-12-01 15:34:02Z" end-time="2026-12-01 15:34:02Z" duration="0.000498" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
