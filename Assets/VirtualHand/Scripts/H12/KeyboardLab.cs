@@ -192,7 +192,7 @@ namespace Neuralife.VirtualHand
         /// identity must agree. Exactly one of confirmed/duplicate/missed/
         /// cancelled is counted per event.
         /// </summary>
-        public KeyboardLab.FingertipProbe Down(
+        public bool Down(
             long episodeId, char key, KeyboardLab.Finger finger, Vector3 fingertipPositionMeters, bool contactAuthorized)
         {
             var probe = KeyboardLab.FingertipProbe.Create(finger, fingertipPositionMeters, contactAuthorized);
@@ -200,13 +200,13 @@ namespace Neuralife.VirtualHand
             if (!contactAuthorized)
             {
                 cancelledCount++;
-                return probe;
+                return false;
             }
             if (confirmedEpisodes.Contains(episodeId))
             {
                 // Duplicate terminal for an episode we already consumed.
                 duplicateCount++;
-                return probe;
+                return false;
             }
             if (heldByFinger.ContainsKey(finger))
             {
@@ -214,7 +214,7 @@ namespace Neuralife.VirtualHand
                 // not silently overwrite it — the active hold survives until
                 // its own Up arrives.
                 duplicateCount++;
-                return probe;
+                return false;
             }
 
             if (!VirtualKeyboardGeometry.TryGetCandidate(
@@ -222,13 +222,13 @@ namespace Neuralife.VirtualHand
                 out var candidate))
             {
                 missedCount++;
-                return probe;
+                return false;
             }
             if (candidate.Key != char.ToUpperInvariant(key))
             {
                 // Probe and declared key identity disagree: treat as missed.
                 missedCount++;
-                return probe;
+                return false;
             }
 
             confirmedEpisodes.Add(episodeId);
@@ -237,7 +237,7 @@ namespace Neuralife.VirtualHand
             heldByFinger[finger] = candidate.Key;
             typed.Append(candidate.Key);
             confirmedCount++;
-            return probe;
+            return true;
         }
 
         /// <summary>

@@ -157,6 +157,38 @@ namespace Neuralife.VirtualHand.Tests
         // ------------------------------------------------------------------
 
         [Test]
+        public void BridgePropagatesAdmissionRefusalWithoutInflatingCount()
+        {
+            // Two granted episodes on the SAME finger: the second Down is
+            // transactionally refused by the ingress (finger busy) — the
+            // bridge must propagate that refusal without inflating the count.
+            arbiter.Press(KeyboardLab.Finger.LeftIndex, 'F', Probe('F'), 0.1);
+            arbiter.Press(KeyboardLab.Finger.LeftIndex, 'F', Probe('F'), 0.2); // refused: holding
+            char k;
+            var refusal = TenFingerInputArbiter.RefusalReason.None;
+            arbiter.Release(KeyboardLab.Finger.LeftIndex, 1, 0.3, out k, out refusal);
+            var second = arbiter.Press(KeyboardLab.Finger.LeftIndex, 'F', Probe('F'), 0.4);
+            Assert.IsTrue(second.Granted);
+
+            var ingress = new GameObject("IngressAdmission").AddComponent<KeyboardContactIngress>();
+            // Episode 1 (already released) types via its retained identity.
+            Assert.AreEqual(1, arbiter.TypeGrantedPresses(new List<long> { 1 }, ingress));
+
+            // The real contact flow: episode 1's hold ended with an Up, so the
+            // ingress finger state must be released before episode 2 lands
+            // (a second Down on a busy finger is transactionally refused and
+            // the refusal must NOT inflate the confirmed count).
+            ingress.HandleContactUp(1, KeyboardLab.Finger.LeftIndex);
+
+            Assert.AreEqual(1, arbiter.TypeGrantedPresses(new List<long> { second.EpisodeId }, ingress));
+            Assert.AreEqual("FF", ingress.Text);
+
+            // Replay both: zero further typing.
+            Assert.AreEqual(0, arbiter.TypeGrantedPresses(new List<long> { 1, second.EpisodeId }, ingress));
+            Assert.AreEqual("FF", ingress.Text);
+        }
+
+        [Test]
         public void CountersSumToTotalRequestDenominator()
         {
             arbiter.Press(KeyboardLab.Finger.LeftIndex, 'F', Probe('F'), 0.1);
