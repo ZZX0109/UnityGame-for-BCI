@@ -1,0 +1,36 @@
+{
+  "task": "GLM-H09-020",
+  "title": "non-keyboard physical baseline — rework 2 (non-owning metrics over coordinator authority)",
+  "generatedAt": "2026-12-02T01:10+08:00",
+  "testRuns": [
+    {
+      "platform": "EditMode (targeted)",
+      "filter": "Neuralife.VirtualHand.Tests.PhysicalHandInteractorTests",
+      "resultsXml": "Logs/glm-h09-020-r2-edit.xml",
+      "resultsXmlSha256": "ba04b67095198d74be094b601a71c05f07a042bdcaeca69dcffe16a395854f92",
+      "total": 7, "passed": 7, "failed": 0, "exitCode": 0
+    },
+    {
+      "platform": "PlayMode (targeted)",
+      "filter": "Neuralife.VirtualHand.PlayTests.PhysicalHandPlayModeTests",
+      "resultsXml": "Logs/glm-h09-020-r2-play.xml",
+      "resultsXmlSha256": "3a0bab82c4e3d649d7bc0274c64401c7dcc04b098f8ed6321a3dd89a02936b7c",
+      "total": 2, "passed": 2, "failed": 0, "exitCode": 0
+    }
+  ],
+  "architecture": {
+    "before": "PhysicalHandInteractor owned an independent held-object ledger and Release mutated it separately from the Host-owned BimanualGraspCoordinator",
+    "after": "PhysicalHandInteractor is a NON-OWNING metrics/preview layer: it consumes the coordinator's authorized GraspTransition stream (grasp opens a metrics episode, release/cancel closes it, Cancel => dropped) plus caller-supplied simulated observations (penetration/slip); zero self-invented terminals; push/grasp/hold/release/drop non-keyboard traces retained"
+  },
+  "cases": [
+    { "name": "GraspedTransition_OpensMetricsEpisode_NonKeyboardsLogged", "platform": "EditMode", "result": "Passed" },
+    { "name": "ReleaseTransition_ClosesEpisode_NoSelfInventedTerminal", "platform": "EditMode", "result": "Passed" },
+    { "name": "CancelTransition_IsMarkedDropped", "platform": "EditMode", "result": "Passed" },
+    { "name": "MetricsObservations_AreRefusedWhenNoOpenEpisode", "platform": "EditMode", "result": "Passed" },
+    { "name": "MetricsAccumulate_WhileEpisodeOpen", "platform": "EditMode", "result": "Passed" },
+    { "name": "EndToEnd_WithRealCoordinator_TransitionsDriveMetrics", "platform": "EditMode", "result": "Passed" },
+    { "name": "ClearLog_KeepsEpisodes", "platform": "EditMode", "result": "Passed" },
+    { "name": "PickHoldRelease_OnCubeThenCylinder", "platform": "PlayMode", "result": "Passed" },
+    { "name": "TrackingLossMidGrasp_AccountsACancelledEpisode", "platform": "PlayMode", "result": "Passed" }
+  ]
+}

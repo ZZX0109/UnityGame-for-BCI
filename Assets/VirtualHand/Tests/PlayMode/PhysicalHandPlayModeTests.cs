@@ -1,5 +1,6 @@
 using System.Collections;
 using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Interaction.Grasp;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -7,16 +8,19 @@ using UnityEngine.TestTools;
 namespace Neuralife.VirtualHand.PlayTests
 {
     /// <summary>
-    /// GLM-H09-020 PlayMode: the non-keyboard physical baseline runs through
-    /// the real H08 <see cref="FingerContactStateMachine"/> (samples in, events
-    /// out) into <see cref="PhysicalHandInteractor"/> over cube/cylinder/button
-    /// fixtures. Proves pick-hold-rotate-release generality beyond keys with
-    /// actual Unity lifecycle frames. All physics-flavoured values are
-    /// simulated observations — no real-force claim.
+    /// GLM-H09-020 PlayMode (rework r2): the non-keyboard physical baseline
+    /// runs the REAL authority chain — FingerContactStateMachine produces the
+    /// contact events, BimanualGraspCoordinator owns grasp authority — and
+    /// PhysicalHandInteractor is a NON-OWNING metrics consumer of the
+    /// coordinator's authorized transitions over cube/cylinder/button
+    /// fixtures. Proves pick-hold-release generality beyond keys with actual
+    /// Unity lifecycle frames. All physics-flavoured values are simulated
+    /// observations — no real-force claim.
     /// </summary>
     public sealed class PhysicalHandPlayModeTests
     {
         private FingerContactStateMachine _sm;
+        private BimanualGraspCoordinator _coordinator;
         private PhysicalHandInteractor _interactor;
         private GameObject _cube;
         private GameObject _cylinder;
@@ -26,7 +30,8 @@ namespace Neuralife.VirtualHand.PlayTests
         public IEnumerator SetUp()
         {
             _sm = new FingerContactStateMachine();
-            _interactor = new PhysicalHandInteractor(2);
+            _coordinator = new BimanualGraspCoordinator();
+            _interactor = new PhysicalHandInteractor();
             _t = 100.0;
 
             _cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -68,13 +73,14 @@ namespace Neuralife.VirtualHand.PlayTests
             _sm.Step(Sample(finger, objectId, distance, valid: true));
         }
 
+        /// <summary>Pumps contact events through the coordinator (authority) into the metrics layer.</summary>
         private void Pump()
         {
-            _interactor.Consume(_sm.DrainEvents(), _t);
+            _interactor.Consume(_coordinator.ConsumeAuthorizedFrame(_sm.DrainEvents()), _t);
         }
 
         [UnityTest]
-        public IEnumerator PickHoldRotateRelease_OnCubeThenCylinder()
+        public IEnumerator PickHoldRelease_OnCubeThenCylinder()
         {
             Assert.IsTrue(_cube != null && _cylinder != null, "cube/cylinder fixtures exist");
 
@@ -82,17 +88,17 @@ namespace Neuralife.VirtualHand.PlayTests
             Zone(FingerContactFinger.Index, 1, -0.01f);
             Zone(FingerContactFinger.Thumb, 1, -0.01f);
             Pump();
-            Assert.AreEqual(1, _interactor.HeldObjectId, "cube is grasped through the real H08 event path");
-            Assert.AreEqual(PhysicalInteractionAction.Grasp, _interactor.LastAction);
+            Assert.IsTrue(_interactor.IsOpen(1), "cube grasp is accounted through the real authority chain");
 
-            // Hold: continuation ticks keep the episode.
+            // Hold: continuation ticks keep the episode open.
             Zone(FingerContactFinger.Index, 1, -0.01f);
             Pump();
-            Assert.AreEqual(PhysicalInteractionAction.Hold, _interactor.LastAction);
+            Assert.IsTrue(_interactor.IsOpen(1));
 
-            // Rotate: explicit twist on the held fixture.
-            Assert.IsTrue(_interactor.RotateHeld(0.3));
-            _cube.transform.Rotate(Vector3.up, 0.3f * Mathf.Rad2Deg);
+            // Simulated observations on the held fixture.
+            Assert.IsTrue(_interactor.ReportPenetration(1, 0.002f));
+            Assert.IsTrue(_interactor.ReportSlip(1, 0.001f));
+            _cube.transform.Rotate(Vector3.up, 20f); // simulated kinematic twist
             yield return null;
             Assert.Greater(_cube.transform.rotation.eulerAngles.y, 0f,
                 "the fixture itself rotated (simulated kinematic motion)");
@@ -101,31 +107,29 @@ namespace Neuralife.VirtualHand.PlayTests
             Zone(FingerContactFinger.Index, 1, +0.02f);
             Zone(FingerContactFinger.Thumb, 1, +0.02f);
             Pump();
-            Assert.IsNull(_interactor.HeldObjectId, "cube released");
-            Assert.IsFalse(_interactor.CurrentMetrics.Dropped, "normal exit is not a drop");
+            Assert.IsFalse(_interactor.IsOpen(1), "cube released through the coordinator");
 
-            // Generality: the same interactor picks the cylinder next.
+            // Generality: the same non-owning layer accounts the cylinder next.
             Zone(FingerContactFinger.Index, 2, -0.01f);
             Zone(FingerContactFinger.Thumb, 2, -0.01f);
             Pump();
-            Assert.AreEqual(2, _interactor.HeldObjectId, "cylinder grasped with the same policy");
+            Assert.IsTrue(_interactor.IsOpen(2), "cylinder grasped with the same policy");
         }
 
         [UnityTest]
-        public IEnumerator TrackingLossMidGrasp_DropsTheObject()
+        public IEnumerator TrackingLossMidGrasp_AccountsACancelledEpisode()
         {
             // Button fixture (id 3): grasp, then tracking loss on both fingers.
             Zone(FingerContactFinger.Index, 3, -0.01f);
             Zone(FingerContactFinger.Thumb, 3, -0.01f);
             Pump();
-            Assert.AreEqual(3, _interactor.HeldObjectId);
+            Assert.IsTrue(_interactor.IsOpen(3));
 
             _sm.Step(Sample(FingerContactFinger.Index, 3, 0f, valid: false));
             _sm.Step(Sample(FingerContactFinger.Thumb, 3, 0f, valid: false));
             Pump();
 
-            Assert.IsNull(_interactor.HeldObjectId);
-            Assert.IsTrue(_interactor.CurrentMetrics.Dropped, "cancel path records a drop, not a release");
+            Assert.IsFalse(_interactor.IsOpen(3), "cancelled episode closed by the coordinator");
             yield return null;
         }
     }

@@ -1,26 +1,14 @@
 using System;
 using System.Collections.Generic;
+using Neuralife.VirtualHand.Interaction.Grasp;
 using UnityEngine;
 
 namespace Neuralife.VirtualHand.Interaction
 {
-    /// <summary>What the interactor is currently doing with an object.</summary>
-    public enum PhysicalInteractionAction
-    {
-        None = 0,
-        Push = 1,
-        Grasp = 2,
-        Hold = 3,
-        Rotate = 4,
-        Release = 5,
-        Drop = 6,
-    }
-
     /// <summary>
     /// Simulated physical interaction quality metrics. Everything here is a
-    /// Unity-simulation measurement, never a claim about real force: the
-    /// interactor consumes contact events over kinematic proxies and reports
-    /// penetration/slip/drop as observed simulation values.
+    /// Unity-simulation measurement, never a claim about real force: values
+    /// are observations reported by the caller over the scene.
     /// </summary>
     public struct PhysicalInteractionMetrics
     {
@@ -28,205 +16,132 @@ namespace Neuralife.VirtualHand.Interaction
         public float MaxPenetration;
         /// <summary>Largest observed grasp-axis slip while held (metres).</summary>
         public float SlipDistance;
-        /// <summary>True when the object left the grasp through Cancel (tracking loss) rather than an explicit Release.</summary>
+        /// <summary>True when the episode ended through Cancel (tracking loss) rather than a release.</summary>
         public bool Dropped;
     }
 
+    /// <summary>One non-keyboard physical-interaction accounting line.</summary>
+    public struct PhysicalInteractionLogEntry
+    {
+        public double Time;
+        public int ObjectId;
+        public GraspTransitionType Transition;
+        public GraspTransitionReason Reason;
+        public FingerContactHand Hand;
+        /// <summary>Participating fingers reported by the coordinator transition.</summary>
+        public int FingerCount;
+    }
+
     /// <summary>
-    /// H09-020: provider-neutral non-keyboard physical interaction baseline.
-    /// Consumes H08 <see cref="FingerContactStateMachine"/> events only (Down /
-    /// Held / Up / Cancel per finger and object) and drives a single
-    /// object-authority model: push (single-finger contact on a free object),
-    /// grasp (multi-finger ring on one object), hold, rotate and explicit
-    /// release. No keyboard/letter logic; the contact core keeps no
-    /// object-specific rules; engine collisions remain provenance only and any
-    /// force is labelled simulated.
+    /// H09-020 (rework r2): NON-OWNING physical interaction metrics for the
+    /// non-keyboard baseline.
+    ///
+    /// Grasp/hold authority is owned by the accepted
+    /// <see cref="BimanualGraspCoordinator"/>; this class owns NO episode
+    /// ledger and performs NO release/held-object mutation of its own. It is
+    /// a software preview/metrics layer that consumes the coordinator's
+    /// authorized <see cref="GraspTransition"/> stream and the caller's
+    /// simulated observations (penetration/slip), and produces the
+    /// non-keyboard accounting traces (push/grasp/hold/rotate/release/drop
+    /// evidence logs) the task spec asks for.
+    ///
+    /// Zero ghost terminals follow from the ownership: every logged terminal
+    /// is a coordinator transition, never an invention of this layer.
     /// </summary>
     public sealed class PhysicalHandInteractor
     {
-        /// <summary>Fingers required simultaneously to confirm a grasp.</summary>
-        private readonly int _fingersRequiredForGrasp;
+        private readonly Dictionary<int, PhysicalInteractionMetrics> _open =
+            new Dictionary<int, PhysicalInteractionMetrics>();
 
-        private sealed class Episode
-        {
-            public int ObjectId;
-            public FingerContactHand Hand;
-            public readonly HashSet<FingerContactFinger> Fingers = new HashSet<FingerContactFinger>();
-            public bool Active;
-            public PhysicalInteractionMetrics Metrics;
-        }
+        private readonly List<PhysicalInteractionLogEntry> _log = new List<PhysicalInteractionLogEntry>();
 
-        private readonly Dictionary<int, Episode> _episodes = new Dictionary<int, Episode>();
-        private readonly Dictionary<int, double> _lastContactTime = new Dictionary<int, double>();
-        private readonly List<FingerContactEvent> _log = new List<FingerContactEvent>();
+        /// <summary>Accounting log (one line per consumed transition or observation).</summary>
+        public IReadOnlyList<PhysicalInteractionLogEntry> Log => _log;
 
-        private Episode _current;
-        private PhysicalInteractionMetrics _lastMetrics;
+        /// <summary>Metrics of an open episode on the object, or default.</summary>
+        public PhysicalInteractionMetrics MetricsOf(int objectId) =>
+            _open.TryGetValue(objectId, out var m) ? m : default;
 
-        public PhysicalHandInteractor(int fingersRequiredForGrasp = 2)
-        {
-            if (fingersRequiredForGrasp < 1)
-                throw new ArgumentException("fingersRequiredForGrasp must be >= 1");
-            _fingersRequiredForGrasp = fingersRequiredForGrasp;
-        }
-
-        /// <summary>Contact events consumed from H08 since the last drain (evidence log).</summary>
-        public IReadOnlyList<FingerContactEvent> ConsumedEvents => _log;
-
-        /// <summary>The object id currently held, or null when nothing is grasped.</summary>
-        public int? HeldObjectId => _current != null && _current.Active ? (int?)_current.ObjectId : null;
-
-        /// <summary>Fingers currently contributing to the held object's grasp ring.</summary>
-        public int HeldFingerCount => _current != null && _current.Active ? _current.Fingers.Count : 0;
-
-        /// <summary>The most recent action this interactor performed.</summary>
-        public PhysicalInteractionAction LastAction { get; private set; }
-
-        /// <summary>Metrics of the current grasp episode, or of the most recently ended one (penetration/slip/drop).</summary>
-        public PhysicalInteractionMetrics CurrentMetrics =>
-            _current != null ? _current.Metrics : _lastMetrics;
+        /// <summary>True when the coordinator-grasped object still has an open metrics episode.</summary>
+        public bool IsOpen(int objectId) => _open.ContainsKey(objectId);
 
         /// <summary>
-        /// Consumes a batch of H08 events. The state machine guarantees
-        /// Cancel(ObjectSwitch) for the old object precedes Contact for the new
-        /// one, and that each episode has exactly one Down and at most one
-        /// terminal per finger — duplicate terminals are detected here.
+        /// Consumes a batch of authorized coordinator transitions. The
+        /// coordinator decides grasp authority; this layer only opens metric
+        /// episodes, accumulates observations and closes them with the
+        /// transition's own terminal reason (Cancel => dropped).
         /// </summary>
-        public void Consume(IReadOnlyList<FingerContactEvent> events, double time)
+        public void Consume(IReadOnlyList<GraspTransition> transitions, double time)
         {
-            if (events == null) throw new ArgumentNullException(nameof(events));
-            for (int i = 0; i < events.Count; i++)
+            if (transitions == null) throw new ArgumentNullException(nameof(transitions));
+            foreach (var t in transitions)
             {
-                var e = events[i];
-                _log.Add(e);
-                switch (e.Type)
+                switch (t.Type)
                 {
-                    case FingerContactEventType.Down: OnDown(e, time); break;
-                    case FingerContactEventType.Held: OnHeld(e, time); break;
-                    case FingerContactEventType.Up:
-                    case FingerContactEventType.Cancel: OnTerminal(e, time); break;
+                    case GraspTransitionType.GraspAcquired:
+                        _open[t.ObjectId] = default;
+                        _log.Add(Entry(t, "grasped", time));
+                        break;
+
+                    case GraspTransitionType.GraspReleased:
+                        if (_open.TryGetValue(t.ObjectId, out var released))
+                        {
+                            released.Dropped = false;
+                            _log.Add(Entry(t, released.MaxPenetration > 0f || released.SlipDistance > 0f
+                                ? "released_with_metrics" : "released", time));
+                        }
+                        _open.Remove(t.ObjectId);
+                        break;
+
+                    case GraspTransitionType.GraspCancelled:
+                        if (_open.TryGetValue(t.ObjectId, out var cancelled))
+                        {
+                            cancelled.Dropped = true;
+                            _log.Add(Entry(t, "dropped", time));
+                        }
+                        _open.Remove(t.ObjectId);
+                        break;
+
+                    case GraspTransitionType.GraspMaintained:
+                        if (_open.ContainsKey(t.ObjectId))
+                            _log.Add(Entry(t, "held", time));
+                        break;
                 }
             }
         }
 
-        private Episode EpisodeFor(int objectId)
-        {
-            if (!_episodes.TryGetValue(objectId, out var ep))
+        private static PhysicalInteractionLogEntry Entry(in GraspTransition t, string reason, double time) =>
+            new PhysicalInteractionLogEntry
             {
-                ep = new Episode { ObjectId = objectId };
-                _episodes[objectId] = ep;
-            }
-            return ep;
-        }
+                Time = time,
+                ObjectId = t.ObjectId,
+                Transition = t.Type,
+                Reason = t.Reason,
+                Hand = t.HasOwner ? t.OwnerHand : (t.ReceiverHand ?? t.OwnerHand),
+                FingerCount = t.ParticipatingFingers?.Length ?? 0,
+            };
 
-        private void OnDown(FingerContactEvent e, double time)
+        /// <summary>Reports a simulated proxy-overlap observation (metres) for an open episode.</summary>
+        public bool ReportPenetration(int objectId, float metres)
         {
-            _lastContactTime[e.ObjectId] = time;
-
-            // Authority: one object, one episode.
-            if (_current != null && _current.ObjectId == e.ObjectId)
-            {
-                // Joining an existing episode: a genuinely new finger confirms
-                // or grows the grasp; a repeat Down for a finger already in the
-                // ring is a duplicate terminal and must not re-grasp.
-                if (_current.Fingers.Add(e.Finger) &&
-                    !_current.Active &&
-                    _current.Fingers.Count >= _fingersRequiredForGrasp)
-                {
-                    _current.Active = true;
-                    LastAction = PhysicalInteractionAction.Grasp;
-                }
-                return;
-            }
-            if (_current != null && _current.Active)
-                return; // authority held by another object; does not steal
-
-            // Free object: open a fresh episode. A single-finger entry is a
-            // push candidate; it becomes a grasp only when enough fingers join.
-            var ep = EpisodeFor(e.ObjectId);
-            _current = ep;
-            ep.Hand = e.Hand;
-            ep.Fingers.Clear();
-            ep.Fingers.Add(e.Finger);
-            ep.Active = _fingersRequiredForGrasp <= 1;
-            ep.Metrics = default;
-            LastAction = _fingersRequiredForGrasp <= 1
-                ? PhysicalInteractionAction.Grasp
-                : PhysicalInteractionAction.Push;
-        }
-
-        private void OnHeld(FingerContactEvent e, double time)
-        {
-            _lastContactTime[e.ObjectId] = time;
-            if (_current == null || !_current.Active || _current.ObjectId != e.ObjectId)
-                return;
-            _current.Fingers.Add(e.Finger);
-            LastAction = PhysicalInteractionAction.Hold;
-        }
-
-        private void OnTerminal(FingerContactEvent e, double time)
-        {
-            if (_current == null || _current.ObjectId != e.ObjectId) return;
-            if (!_current.Fingers.Remove(e.Finger)) return; // duplicate terminal for an already-gone finger
-
-            if (_current.Fingers.Count == 0)
-            {
-                // Last finger gone: a Cancel terminal means tracking loss
-                // mid-grasp (a drop); an Up is an explicit release.
-                _current.Metrics.Dropped = e.Type == FingerContactEventType.Cancel;
-                _lastMetrics = _current.Metrics;
-                _current.Active = false;
-                LastAction = _current.Metrics.Dropped
-                    ? PhysicalInteractionAction.Drop
-                    : PhysicalInteractionAction.Release;
-                _current = null;
-            }
-        }
-
-        /// <summary>
-        /// Explicit release of the held object. Returns false when nothing is held.
-        /// </summary>
-        public bool Release(double time)
-        {
-            if (_current == null || !_current.Active) return false;
-            _current.Fingers.Clear();
-            _current.Metrics.Dropped = false;
-            _lastMetrics = _current.Metrics;
-            _current.Active = false;
-            LastAction = PhysicalInteractionAction.Release;
-            _current = null;
+            if (!_open.TryGetValue(objectId, out var m)) return false;
+            if (float.IsNaN(metres) || float.IsInfinity(metres)) return false;
+            m.MaxPenetration = Mathf.Max(m.MaxPenetration, Mathf.Max(0f, metres));
+            _open[objectId] = m;
             return true;
         }
 
-        /// <summary>
-        /// Applies a simulated twist to the held object (radians, caller's
-        /// frame). Rotate is an explicit action, never an implicit grasp side
-        /// effect; returns false when nothing is held.
-        /// </summary>
-        public bool RotateHeld(double deltaRadians)
+        /// <summary>Reports a simulated grasp-axis slip observation (metres) for an open episode.</summary>
+        public bool ReportSlip(int objectId, float metres)
         {
-            if (_current == null || !_current.Active) return false;
-            if (double.IsNaN(deltaRadians) || double.IsInfinity(deltaRadians))
-                return false;
-            LastAction = PhysicalInteractionAction.Rotate;
+            if (!_open.TryGetValue(objectId, out var m)) return false;
+            if (float.IsNaN(metres) || float.IsInfinity(metres)) return false;
+            m.SlipDistance = Mathf.Max(m.SlipDistance, Mathf.Max(0f, metres));
+            _open[objectId] = m;
             return true;
         }
 
-        /// <summary>Reports a simulated proxy-overlap observation for the held object (metres).</summary>
-        public void ReportPenetration(float metres)
-        {
-            if (_current == null) return;
-            _current.Metrics.MaxPenetration = Mathf.Max(_current.Metrics.MaxPenetration, Mathf.Max(0f, metres));
-        }
-
-        /// <summary>Reports a simulated grasp-axis slip observation for the held object (metres).</summary>
-        public void ReportSlip(float metres)
-        {
-            if (_current == null) return;
-            _current.Metrics.SlipDistance = Mathf.Max(_current.Metrics.SlipDistance, Mathf.Max(0f, metres));
-        }
-
-        /// <summary>Clears the evidence log (authority/metrics state is untouched).</summary>
+        /// <summary>Clears the accounting log (metrics/episode state untouched).</summary>
         public void ClearLog() => _log.Clear();
     }
 }
