@@ -313,6 +313,107 @@ namespace Neuralife.VirtualHand.Tests
             StringAssert.Contains("UNKNOWN_SHAPE", string.Join(";", errors.ToArray()));
         }
 
+        // ------------------------------------------------------------------
+        // ASTRA-DEV-GLM-H09-151-V1 (adopted subset): object<->world conversion
+        // pure functions — roundtrip, rigid-transform invariance, and the
+        // non-uniform-scale case where TransformDirection would be wrong.
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void PointAndNormalRoundtripThroughWorldTransform()
+        {
+            var root = new GameObject("GraspLab_ConversionProbe");
+            try
+            {
+                root.transform.position = new Vector3(1.5f, -0.25f, 3f);
+                root.transform.rotation = Quaternion.Euler(37f, 111f, -63f);
+                root.transform.localScale = Vector3.one; // unit scale per fixture contract
+
+                foreach (var t in GraspLabGeometry.Targets)
+                {
+                    Vector3 worldPoint = GraspLabGeometry.PointToWorld(root.transform, t.PointM);
+                    Vector3 localPoint = GraspLabGeometry.PointToLocal(root.transform, worldPoint);
+                    Assert.That((localPoint - t.PointM).magnitude, Is.LessThanOrEqualTo(1e-5f),
+                        "point roundtrip failed: " + t.RoleId);
+
+                    Vector3 worldNormal = GraspLabGeometry.NormalToWorld(root.transform, t.NormalUnit);
+                    Vector3 localNormal = GraspLabGeometry.NormalToLocal(root.transform, worldNormal);
+                    Assert.That((localNormal - t.NormalUnit).magnitude, Is.LessThanOrEqualTo(1e-4f),
+                        "normal roundtrip failed: " + t.RoleId);
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void WorldNormalsStayOutwardUnderNonUniformScale()
+        {
+            var root = new GameObject("GraspLab_NonUniformProbe");
+            try
+            {
+                root.transform.rotation = Quaternion.Euler(20f, 40f, 60f);
+                root.transform.localScale = new Vector3(2f, 1f, 3f);
+
+                int naivePathDiffersCount = 0;
+                // The naive TransformDirection path is WRONG under non-uniform
+                // scale; require at least one real divergence so the test
+                // cannot silently pass with a dewatertighted guard. Axis-
+                // aligned normals stay parallel under diagonal scale (both
+                // paths normalize to the same direction), so scan ALL targets
+                // — the √½ and 120° off-axis ones are where they diverge.
+                foreach (var t in GraspLabGeometry.Targets)
+                {
+                    // inverse-transpose must undo itself: recovered local
+                    // normal matches the authored one for every target.
+                    Vector3 worldNormal = GraspLabGeometry.NormalToWorld(root.transform, t.NormalUnit);
+                    Vector3 localNormal = GraspLabGeometry.NormalToLocal(root.transform, worldNormal);
+                    Assert.That((localNormal - t.NormalUnit).magnitude, Is.LessThanOrEqualTo(1e-4f),
+                        "inverse-transpose roundtrip failed under non-uniform scale: " + t.RoleId);
+
+                    Vector3 naive = root.transform.TransformDirection(t.NormalUnit).normalized;
+                    if ((naive - worldNormal).magnitude > 1e-3f)
+                    {
+                        naivePathDiffersCount++;
+                    }
+                }
+                Assert.That(naivePathDiffersCount, Is.GreaterThanOrEqualTo(1),
+                    "the naive TransformDirection normal path must diverge from inverse-transpose on at least one target");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void WorldPointsFollowRigidTransform()
+        {
+            var root = new GameObject("GraspLab_RigidProbe");
+            try
+            {
+                root.transform.position = new Vector3(-2f, 1f, 0.5f);
+                root.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+                root.transform.localScale = Vector3.one;
+
+                var t = GraspLabGeometry.TryGetTarget(
+                    GraspLabGeometry.ShapeSphere, GraspLabGeometry.AffordancePinch, "index_pad", out var target);
+                Assert.IsTrue(t);
+
+                Vector3 world = GraspLabGeometry.PointToWorld(root.transform, target.PointM);
+                float expectedDistance = target.PointM.magnitude; // rigid: preserved
+                Assert.AreEqual(expectedDistance,
+                    (world - root.transform.position).magnitude, SurfaceToleranceM,
+                    "rigid transform must preserve distance from origin");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+            }
+        }
+
         private static GraspLabGeometry.ContactTarget T1()
         {
             return new GraspLabGeometry.ContactTarget
