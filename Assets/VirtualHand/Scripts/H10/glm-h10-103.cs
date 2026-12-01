@@ -87,6 +87,7 @@ namespace Neuralife.VirtualHand.Interaction
                 switch (e.Type)
                 {
                     case FingerContactEventType.Down: OnDown(e, time); break;
+                    case FingerContactEventType.Up: OnUp(e, time); break;
                     case FingerContactEventType.Cancel: OnCancel(e, time); break;
                 }
             }
@@ -97,12 +98,19 @@ namespace Neuralife.VirtualHand.Interaction
         private void OnDown(FingerContactEvent e, double time)
         {
             var c = Hand(e.Hand);
+            // Rework r2: an episode-identity mismatch (different object on
+            // the same finger) is a foreign/stale event — it must not change
+            // or recover the previous carrier.
+            if (c.ObjectId >= 0 && c.ObjectId != e.ObjectId && c.Carrier != e.Finger)
+                return;
 
             // Recovery after a loss?
             if (c.AwaitingRecovery)
             {
                 if (time - c.LostAt <= RecoveryWindowSeconds && c.ObjectId >= 0)
                 {
+                    if (c.ObjectId != e.ObjectId)
+                        return; // a recovery Down for a foreign object never recovers
                     bool sameFinger = c.Carrier == e.Finger;
                     var strategy = sameFinger ? RecoveryStrategy.Regrasp : RecoveryStrategy.FingerGait;
                     _log.Add(new GaitLogEntry
@@ -159,7 +167,10 @@ namespace Neuralife.VirtualHand.Interaction
         private void OnCancel(FingerContactEvent e, double time)
         {
             var c = Hand(e.Hand);
-            if (c.ObjectId < 0 || c.Carrier != e.Finger || c.AwaitingRecovery) return;
+            // Rework r2: episode identity (finger AND object) must match; a
+            // cancel from an unrelated object never moves state into recovery.
+            if (c.ObjectId < 0 || c.Carrier != e.Finger || c.ObjectId != e.ObjectId ||
+                c.AwaitingRecovery) return;
             c.AwaitingRecovery = true;
             c.LostAt = time;
             _log.Add(new GaitLogEntry
@@ -168,6 +179,26 @@ namespace Neuralife.VirtualHand.Interaction
                 FromFinger = e.Finger, ToFinger = e.Finger,
                 Reason = "dropped", Strategy = RecoveryStrategy.Reset,
             });
+        }
+
+        /// <summary>
+        /// Rework r2: an ordinary Up on the carrying (finger, object) pair is
+        /// a NORMAL RELEASE — the scenario closes cleanly, which is distinct
+        /// from a transfer (gait switch), a loss (Cancel => recovery window)
+        /// and a recovery. Duplicate/mismatched Ups are ignored.
+        /// </summary>
+        private void OnUp(FingerContactEvent e, double time)
+        {
+            var c = Hand(e.Hand);
+            if (c.ObjectId < 0 || c.Carrier != e.Finger || c.ObjectId != e.ObjectId ||
+                c.AwaitingRecovery) return;
+            _log.Add(new GaitLogEntry
+            {
+                Time = time, ObjectId = c.ObjectId,
+                FromFinger = e.Finger, ToFinger = e.Finger,
+                Reason = "normal_release", Strategy = RecoveryStrategy.None,
+            });
+            _hands[(int)e.Hand] = new Carry();
         }
 
         /// <summary>
