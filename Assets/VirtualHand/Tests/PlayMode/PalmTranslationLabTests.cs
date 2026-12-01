@@ -242,6 +242,67 @@ namespace Neuralife.VirtualHand.PlayTests
             StringAssert.Contains("invalid_sample", result.RejectionReason);
         }
 
+        // ------------------------------------------------------------------
+        // ASTRA-DEV-GLM-H10-151-V1: finite t_s + unit-positive-scale gates
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void NanTimeFirstFrameRejectsTheTrial()
+        {
+            Assert.IsTrue(lab.BeginTrial("nan-time"));
+            Assert.IsFalse(lab.RecordPose(float.NaN), "NaN sample time must be flagged invalid");
+            var result = lab.CompleteTrial();
+            Assert.AreEqual("rejected", result.Status);
+            Assert.IsNull(result.RelativeDisplacementM, "rejected trial must have null scalars");
+            Assert.IsNull(result.RelativePathLengthM, "rejected trial must have null scalars");
+            Assert.IsNull(result.RelativeNetAngleRad, "rejected trial must have null scalars");
+            StringAssert.Contains("invalid_sample", result.RejectionReason);
+        }
+
+        [Test]
+        public void InfiniteTimeFirstFrameRejectsTheTrial()
+        {
+            Assert.IsTrue(lab.BeginTrial("infinite-time"));
+            Assert.IsFalse(lab.RecordPose(float.PositiveInfinity), "infinite sample time must be flagged invalid");
+            var result = lab.CompleteTrial();
+            Assert.AreEqual("rejected", result.Status);
+            Assert.IsNull(result.RelativeDisplacementM);
+        }
+
+        [Test]
+        public void NonUnitScaleFixtureRejectsTheTrial()
+        {
+            palmRoot.transform.localScale = new Vector3(2f, 1f, 1f);
+            Assert.IsTrue(lab.BeginTrial("non-unit-scale"));
+            Assert.IsFalse(lab.RecordPose(0f), "non-unit fixture scale must be flagged invalid");
+            var result = lab.CompleteTrial();
+            Assert.AreEqual("rejected", result.Status);
+            Assert.IsNull(result.RelativeDisplacementM);
+        }
+
+        [Test]
+        public void ReflectedScaleFixtureRejectsTheTrial()
+        {
+            palmRoot.transform.localScale = new Vector3(-1f, 1f, 1f);
+            Assert.IsTrue(lab.BeginTrial("reflected-scale"));
+            Assert.IsFalse(lab.RecordPose(0f), "reflected (negative) scale must be flagged invalid");
+            var result = lab.CompleteTrial();
+            Assert.AreEqual("rejected", result.Status);
+        }
+
+        [Test]
+        public void PureFixtureGateRejectsBadTimeAndScale()
+        {
+            Assert.IsFalse(PalmTranslationLab.IsFixtureFrameValid(
+                float.NaN, Vector3.one, Vector3.one), "NaN time must fail the fixture gate");
+            Assert.IsFalse(PalmTranslationLab.IsFixtureFrameValid(
+                0f, new Vector3(2f, 1f, 1f), Vector3.one), "non-unit palm scale must fail the fixture gate");
+            Assert.IsFalse(PalmTranslationLab.IsFixtureFrameValid(
+                0f, Vector3.one, new Vector3(1f, 1f, -1f)), "reflected object scale must fail the fixture gate");
+            Assert.IsTrue(PalmTranslationLab.IsFixtureFrameValid(
+                0f, Vector3.one, Vector3.one), "finite time + unit positive scale must pass");
+        }
+
         [Test]
         public void CompleteTrialIsIdempotentExactlyOneResultPerTrial()
         {
