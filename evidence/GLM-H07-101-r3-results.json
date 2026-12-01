@@ -1,0 +1,24 @@
+{
+  "task": "GLM-H07-101",
+  "title": "One Euro/Kalman candidates — rework 3 (monotonic time, clock init, double dt)",
+  "generatedAt": "2026-12-02T02:12+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.GLMH07101Tests",
+    "resultsXml": "Logs/glm-h07-101-r3-results.xml",
+    "resultsXmlSha256": "443f2846c2130b1cc8587d1791d624112689949a686c8369df110c9206d61ced",
+    "total": 14, "passed": 14, "failed": 0, "exitCode": 0
+  },
+  "newCases": [
+    { "name": "R3_DuplicateTimestamp_IsRefusedBeforeMutation", "result": "Passed" },
+    { "name": "R3_DescendingTimestamp_IsRefused_AndOutputStaysFinite", "result": "Passed" },
+    { "name": "R3_LargeAbsoluteTimestamp_DifferenceIsExact", "result": "Passed" }
+  ],
+  "fixes": [
+    "Step validates strictly monotonic (strictly increasing) timestamps BEFORE any state mutation; duplicates/decreases throw typed ArgumentException",
+    "One Euro dt can no longer go negative (no zero-denominator alpha, no non-finite output)",
+    "Kalman clock initializes on the first sample (_tPrev set), dt is a double difference of absolute seconds (float absolute-subtraction precision loss eliminated)",
+    "Reset clears the monotonic-time bookkeeping"
+  ]
+}
