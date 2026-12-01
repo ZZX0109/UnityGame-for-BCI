@@ -381,6 +381,27 @@ namespace Neuralife.VirtualHand.Tests
                 }
                 Assert.That(naivePathDiffersCount, Is.GreaterThanOrEqualTo(1),
                     "the naive TransformDirection normal path must diverge from inverse-transpose on at least one target");
+
+                // Explicit provable off-axis case (Codex review 2026-12-01-1512):
+                // sphere power index_pad has n = (√½, 0, √½). With R and
+                // S = diag(2,1,3), the correct world normal is
+                // normalize(R · S⁻¹ · n) — computed here independently — and it
+                // MUST diverge from the naive normalize(R · S · n) path. If the
+                // implementation is mutated to the naive path, both assertions fail.
+                Assert.IsTrue(GraspLabGeometry.TryGetTarget(
+                    GraspLabGeometry.ShapeSphere, GraspLabGeometry.AffordancePower, "index_pad", out var offAxis));
+                Vector3 n = offAxis.NormalUnit;
+                Vector3 scaledInverse = new Vector3(n.x / 2f, n.y / 1f, n.z / 3f); // S⁻¹·n
+                Vector3 expectedWorld = root.transform.rotation * scaledInverse;   // R·S⁻¹·n
+                expectedWorld = expectedWorld.normalized;
+
+                Vector3 properWorld = GraspLabGeometry.NormalToWorld(root.transform, n);
+                Assert.That((properWorld - expectedWorld).magnitude, Is.LessThanOrEqualTo(1e-5f),
+                    "NormalToWorld must equal the analytic inverse-transpose result normalize(R·S⁻¹·n)");
+
+                Vector3 naiveWorld = root.transform.TransformDirection(n).normalized;
+                Assert.That((naiveWorld - expectedWorld).magnitude, Is.GreaterThan(1e-3f),
+                    "the off-axis case must provably diverge from the naive TransformDirection path");
             }
             finally
             {
