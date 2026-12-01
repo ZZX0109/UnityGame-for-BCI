@@ -36,7 +36,7 @@ namespace Neuralife.VirtualHand
     {
         public string ProviderName => "XR Hands";
         public bool IsActive => isActiveAndEnabled && (_source != null
-            ? HasAuthority(_leftStream) || HasAuthority(_rightStream)
+            ? _source.IsRunning && (HasAuthority(_leftStream) || HasAuthority(_rightStream))
             : _subsystemRunning);
         public string SourceCategory => _source == null ? "device" : _source.InputSource;
 
@@ -71,7 +71,7 @@ namespace Neuralife.VirtualHand
                 return null;
             if (_source == null)
                 return side == SeatedHandSide.Left ? _leftPose : _rightPose;
-            if (!isActiveAndEnabled || !HasAuthority(Stream(side)))
+            if (!TryGetAcceptedFrame(side, out _, out _, out _))
                 return null;
             return side == SeatedHandSide.Left ? _leftLastControls : _rightLastControls;
         }
@@ -288,6 +288,7 @@ namespace Neuralife.VirtualHand
         // ---- GLM-H03-011: injectable source seam (package-free) ----
 
         private Tracking.ITrackedJointSource _source;
+        bool _measuredSource;
         IHandStreamClock _clock = new SystemHandStreamClock();
         readonly StreamSide _leftStream = new StreamSide();
         readonly StreamSide _rightStream = new StreamSide();
@@ -299,7 +300,9 @@ namespace Neuralife.VirtualHand
             internal double LatestSeen = double.NegativeInfinity;
             internal double LastAccepted = double.NegativeInfinity;
             internal string Source, Origin;
-            internal long Accepted;
+            internal long Accepted, Epoch;
+            internal long DeclaredEpoch = -1;
+            internal HandTrackingFrame AcceptedFrame;
         }
 
         StreamSide Stream(SeatedHandSide side) => side == SeatedHandSide.Left ? _leftStream : _rightStream;
@@ -308,6 +311,29 @@ namespace Neuralife.VirtualHand
 
         /// <summary>Number of distinct input samples accepted on the given side.</summary>
         public long AcceptedSamples(SeatedHandSide side) => Stream(side).Accepted;
+
+        internal bool TryGetAcceptedFrame(SeatedHandSide side, out HandTrackingFrame frame,
+                                          out long epoch, out long revision)
+        {
+            frame = default;
+            epoch = revision = 0;
+            if ((side != SeatedHandSide.Left && side != SeatedHandSide.Right) ||
+                !isActiveAndEnabled || _source == null || !_source.IsRunning)
+                return false;
+
+            var stream = Stream(side);
+            if (!HasAuthority(stream))
+                return false;
+
+            frame = stream.AcceptedFrame;
+            epoch = stream.Epoch;
+            revision = stream.Accepted;
+            return true;
+        }
+
+        internal bool IsMeasuredFrame(in HandTrackingFrame frame) =>
+            _measuredSource && !frame.isMirrored &&
+            string.Equals(frame.inputSource, "device", StringComparison.Ordinal);
 
         /// <summary>Use the replay clock before attaching the first source.</summary>
         public void SetStreamClock(IHandStreamClock clock)
@@ -322,22 +348,34 @@ namespace Neuralife.VirtualHand
             stream.Segment?.ResetSegment();
             stream.Filter = null;
             stream.LastAccepted = double.NegativeInfinity;
+            stream.AcceptedFrame = default;
         }
 
-        /// <summary>
-        /// Attach an injectable joint source (test fake now; real XR Hands
-        /// adapter later without installing the package). Null detaches.
-        /// </summary>
-        public void SetSource(Tracking.ITrackedJointSource source)
+        /// <summary>Attach a display/replay source. Its label alone cannot grant contact authority.</summary>
+        public void SetSource(ITrackedJointSource source) => AttachSource(source, false);
+
+        /// <summary>Called by the host's trusted device integration after it verifies source provenance.</summary>
+        internal void SetMeasuredSource(ITrackedJointSource source) => AttachSource(source, true);
+
+        void AttachSource(ITrackedJointSource source, bool measured)
         {
-            if (ReferenceEquals(_source, source)) return;
+            if (ReferenceEquals(_source, source) && _measuredSource == measured) return;
             _source = source;
+            _measuredSource = measured;
             ResetStream(_leftStream);
             ResetStream(_rightStream);
             _leftStream.Segment = new SegmentController(_clock, 0.25);
             _rightStream.Segment = new SegmentController(_clock, 0.25);
             _leftStream.LatestSeen = _rightStream.LatestSeen = double.NegativeInfinity;
+            _leftStream.DeclaredEpoch = _rightStream.DeclaredEpoch = -1;
             _leftStream.Source = _rightStream.Source = null;
+            _leftTypedValid = _rightTypedValid = _leftControlsValid = _rightControlsValid = false;
+        }
+
+        void OnDisable()
+        {
+            ResetStream(_leftStream);
+            ResetStream(_rightStream);
             _leftTypedValid = _rightTypedValid = _leftControlsValid = _rightControlsValid = false;
         }
 
@@ -368,38 +406,26 @@ namespace Neuralife.VirtualHand
                 return false;
             }
 
-            bool updated = false;
-            if (_source.TryGetJoints(SeatedHandSide.Left, out var left))
-            {
-                _lastLeftFrame = Tracking.TrackedJointSourceSeam.BuildFrame(
-                    SeatedHandSide.Left, left, _source.Timestamp,
-                    _source.TrackingOriginId, _source.InputSource);
-                _leftFreshThisPoll = true;
-                updated = true;
-            }
-            else
-            {
-                _leftFreshThisPoll = false;
-            }
-            if (_source.TryGetJoints(SeatedHandSide.Right, out var right))
-            {
-                _lastRightFrame = Tracking.TrackedJointSourceSeam.BuildFrame(
-                    SeatedHandSide.Right, right, _source.Timestamp,
-                    _source.TrackingOriginId, _source.InputSource);
-                _rightFreshThisPoll = true;
-                updated = true;
-            }
-            else
-            {
-                _rightFreshThisPoll = false;
-            }
-            return updated;
+            _leftFreshThisPoll = ReadSide(SeatedHandSide.Left, ref _lastLeftFrame, out _leftPolledEpoch);
+            _rightFreshThisPoll = ReadSide(SeatedHandSide.Right, ref _lastRightFrame, out _rightPolledEpoch);
+            return _leftFreshThisPoll || _rightFreshThisPoll;
+        }
+
+        bool ReadSide(SeatedHandSide side, ref HandTrackingFrame frame, out long? epoch)
+        {
+            bool fresh = _source.TryGetJoints(side, out var samples);
+            epoch = (_source as ITrackedJointEpochSource)?.GetSourceEpoch(side);
+            if (fresh)
+                frame = TrackedJointSourceSeam.BuildFrame(side, samples, _source.Timestamp,
+                                                          _source.TrackingOriginId, _source.InputSource);
+            return fresh;
         }
 
         // rework 7: per-side freshness from the source's OWN TryGetJoints
         // boolean — the authoritative "new data this poll" signal. A cached
         // frame without this flag is a stale snapshot, never recycled.
         private bool _leftFreshThisPoll, _rightFreshThisPoll;
+        private long? _leftPolledEpoch, _rightPolledEpoch;
 
         private HandTrackingFrame _lastLeftFrame;
         private HandTrackingFrame _lastRightFrame;
@@ -434,12 +460,12 @@ namespace Neuralife.VirtualHand
         {
             UpdateFromSource();
 
-            bool leftConsumed = ConsumeTypedSide(SeatedHandSide.Left, _lastLeftFrame, _leftFreshThisPoll);
-            bool rightConsumed = ConsumeTypedSide(SeatedHandSide.Right, _lastRightFrame, _rightFreshThisPoll);
+            bool leftConsumed = ConsumeTypedSide(SeatedHandSide.Left, _lastLeftFrame, _leftFreshThisPoll, _leftPolledEpoch);
+            bool rightConsumed = ConsumeTypedSide(SeatedHandSide.Right, _lastRightFrame, _rightFreshThisPoll, _rightPolledEpoch);
             return leftConsumed || rightConsumed;
         }
 
-        bool ConsumeTypedSide(SeatedHandSide side, HandTrackingFrame frame, bool freshThisPoll)
+        bool ConsumeTypedSide(SeatedHandSide side, HandTrackingFrame frame, bool freshThisPoll, long? polledEpoch)
         {
             bool isLeft = side == SeatedHandSide.Left;
             if (isLeft) _leftPayloadValid = _leftTypedValid = _leftControlsValid = false;
@@ -449,7 +475,21 @@ namespace Neuralife.VirtualHand
             if (_source == null || !_source.IsRunning)
             {
                 ResetStream(stream);
+                stream.LatestSeen = double.NegativeInfinity;
                 return false;
+            }
+
+            if (polledEpoch.HasValue)
+            {
+                long declaredEpoch = polledEpoch.Value;
+                if (declaredEpoch < 0 || declaredEpoch < stream.DeclaredEpoch)
+                    return false;
+                if (declaredEpoch != stream.DeclaredEpoch)
+                {
+                    ResetStream(stream);
+                    stream.DeclaredEpoch = declaredEpoch;
+                    stream.LatestSeen = double.NegativeInfinity;
+                }
             }
 
             // Poll the monotonic deadline even if the source produces no callback.
@@ -531,9 +571,13 @@ namespace Neuralife.VirtualHand
             }
 
             stream.LastAccepted = frame.timestamp;
+            stream.AcceptedFrame = frame;
             stream.Accepted++;
             if (stream.Segment.State != SegmentState.Open)
-                stream.Segment.TryOpen(side + "-" + stream.Accepted, stream.Source + ":" + stream.Origin);
+            {
+                stream.Epoch++;
+                stream.Segment.TryOpen(side + "-" + stream.Epoch, stream.Source + ":" + stream.Origin);
+            }
             stream.Segment.Touch();
             if (isLeft) _leftTypedValid = true;
             else _rightTypedValid = true;

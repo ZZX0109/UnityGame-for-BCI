@@ -30,6 +30,9 @@ namespace Neuralife.VirtualHand.PlayTests
             _pair = Object.Instantiate(prefab, _root.transform).GetComponent<ControllerHandPair>();
             Assert.IsNotNull(_pair);
             _pair.enabled = false;
+            // These fixture cases exercise direct, standalone rig controls on the
+            // authored bones. The R12 suite separately tests the intact routed prefab.
+            Object.DestroyImmediate(_pair.inputRouter);
         }
 
         [TearDown]

@@ -58,4 +58,14 @@ namespace Neuralife.VirtualHand.Tracking
         /// </summary>
         bool TryGetJoints(Neuralife.VirtualHand.SeatedHandSide side, out TrackedJointSample[] samples);
     }
+
+    /// <summary>Optional explicit restart/relocalization generation, independent for each hand.</summary>
+    public interface ITrackedJointEpochSource : ITrackedJointSource
+    {
+        /// <summary>
+        /// Non-negative generation of the most recent per-side read, including reads with no sample.
+        /// Increment on a trusted restart/relocalization before returning its new data.
+        /// </summary>
+        long GetSourceEpoch(SeatedHandSide side);
+    }
 }

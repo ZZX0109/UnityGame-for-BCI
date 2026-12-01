@@ -232,6 +232,7 @@ GameObject:
   - component: {fileID: 1230687195063698400}
   - component: {fileID: 7716112411074413157}
   - component: {fileID: 7244699229524444981}
+  - component: {fileID: 4116420631948920710}
   - component: {fileID: 8256265380787306563}
   m_Layer: 0
   m_Name: FirstPersonHands
@@ -273,6 +274,7 @@ MonoBehaviour:
   rightWrist: {fileID: 1723790969883425079}
   leftHand: {fileID: 1991049677296882354}
   rightHand: {fileID: 5588536438305472115}
+  inputRouter: {fileID: 7244699229524444981}
   trackingOrigin: {fileID: 0}
   sagittalPlane: {fileID: 0}
   seatedHandSettingsPlayerPrefsKey: Neuralife.VirtualHand.SeatedHandSettings
@@ -324,6 +326,24 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b393d3b6efe89ff4694dd89f6c48c4bc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  controllerPair: {fileID: 788353666912900428}
+  trackedSource: {fileID: 4116420631948920710}
+--- !u!114 &4116420631948920710
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7496087637423772821}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3fd4acdc56b0fa04281dc81805948194, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  maxMissingFrames: 5
+  smoothing: 0.08
+  wristPositionOffset: {x: 0, y: 0, z: 0}
+  wristRotationOffsetEuler: {x: 0, y: 0, z: 0}
 --- !u!114 &8256265380787306563
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -336,7 +356,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c7e730ab17a89cb48a858e714b1c7051, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  inputRouter: {fileID: 0}
+  inputRouter: {fileID: 7244699229524444981}
   interactionRouter: {fileID: 0}
   guidanceOverlayEnabled: 1
   guidance: {fileID: 0}

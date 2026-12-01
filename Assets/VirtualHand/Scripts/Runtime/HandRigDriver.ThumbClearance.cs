@@ -10,7 +10,11 @@ namespace Neuralife.VirtualHand
         int thumbSphereCount;
         float displayedThumbAngle;
 
-        public void ResetGloveThumbContact() => displayedThumbAngle = 0f;
+        public void ResetGloveThumbContact()
+        {
+            if (!_controlWriter)
+                displayedThumbAngle = 0f;
+        }
 
         void CacheThumbClearance()
         {
@@ -27,7 +31,7 @@ namespace Neuralife.VirtualHand
         // Apply only to the displayed data-glove pose, after restoring its unmodified bone rotations.
         public void ResolveGloveThumbContact(float deltaTime)
         {
-            if (thumbSphereCount == 0 || !clearanceIndex || !clearanceLittle || _nativeThumbBaseIndex < 0) return;
+            if (_controlWriter || thumbSphereCount == 0 || !clearanceIndex || !clearanceLittle || _nativeThumbBaseIndex < 0) return;
             var spheres = nativeProfile.fingerSpheres;
             for (int i = 0; i < spheres.Length; i++)
             {

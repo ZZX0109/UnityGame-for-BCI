@@ -128,7 +128,7 @@ namespace Neuralife.VirtualHand.Tests
             settings.operatingHand = SeatedHandSide.Right;
             Assert.IsTrue(settings.Save(playerPrefsKey));
 
-            InvokePrivate(pair, "Refresh");
+            pair.ApplyControllerSamples(default, default);
 
             Assert.IsTrue(ShouldDisplay(pair, SeatedHandSide.Right));
             Assert.IsFalse(ShouldDisplay(pair, SeatedHandSide.Left));

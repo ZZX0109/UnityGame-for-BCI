@@ -1,129 +1,241 @@
 using System;
 using UnityEngine;
-using Neuralife.VirtualHand.Tracking;
 
 namespace Neuralife.VirtualHand
 {
-    /// <summary>
-    /// Routes exactly one active pose provider per hand to the driver,
-    /// respecting the provider priority order. Two providers must not write
-    /// the same hand in the same frame.
-    /// </summary>
+    /// <summary>The only control writer on routed rigs. Tracked input precedes controller fallback.</summary>
     [AddComponentMenu("Neuralife/Virtual Hand/Hand Input Router")]
     [DisallowMultipleComponent]
+    [DefaultExecutionOrder(-5)]
     public sealed class HandInputRouter : MonoBehaviour
     {
-        [Header("Providers (priority top-to-bottom)")]
-        [Tooltip("Higher-index providers override lower ones for the same hand.")]
+        public ControllerHandPair controllerPair;
+        [SerializeField] XRHandsPoseProvider trackedSource;
+        public XRHandsPoseProvider TrackedSource => trackedSource;
+
+        [Tooltip("Additional providers in increasing priority order; untracked inputs have no contact authority.")]
         public IHandPoseProvider[] providers;
 
-        HandRigDriver _left, _right;
-        IHandPoseProvider _activeLeft, _activeRight;
-        XRHandsPoseProvider _trackedSource;
-        long _writtenLeft, _writtenRight;
-
-        /// <summary>Route an injected bilateral stream to two explicitly chosen rigs.</summary>
-        public void ConfigureTrackedReplay(XRHandsPoseProvider provider, HandRigDriver left, HandRigDriver right)
+        sealed class Side
         {
-            if (_trackedSource || !provider || !left || !right || left == right ||
-                !left.IsMirrored || right.IsMirrored)
-                throw new ArgumentException("Expected an unused router, a tracked source, and distinct left/right rigs.");
-            if (!left.TryClaimControlWriter(this))
-                throw new InvalidOperationException("The left rig already has a control writer.");
-            if (!right.TryClaimControlWriter(this))
-            {
-                left.ReleaseControlWriter(this);
-                throw new InvalidOperationException("The right rig already has a control writer.");
-            }
-
-            _left = left;
-            _right = right;
-            _trackedSource = provider;
+            public HandRigDriver Driver;
+            public IHandPoseProvider Provider;
+            public long Epoch, Revision, Writes;
+            public int WrittenFrame = -1;
+            public bool ControllerPose;
         }
 
-        void OnDisable() => _activeLeft = _activeRight = null;
+        readonly Side _left = new Side(), _right = new Side();
+
+        /// <summary>One notification per accepted/revoked hand epoch, including changes within one poll.</summary>
+        public event Action<SeatedHandSide, long, bool> TrackingChanged;
+
+        public IHandPoseProvider ActiveProviderLeft => _left.Provider;
+        public IHandPoseProvider ActiveProviderRight => _right.Provider;
+
+        public long ControlWrites(SeatedHandSide side) =>
+            side == SeatedHandSide.Left ? _left.Writes : side == SeatedHandSide.Right ? _right.Writes : 0;
+
+        public void ConfigureControllerSource(ControllerHandPair pair, XRHandsPoseProvider provider)
+        {
+            if (trackedSource || !pair || !provider || (controllerPair && controllerPair != pair))
+                throw new ArgumentException("Expected the owning pair and an unused tracked source slot.");
+            controllerPair = pair;
+            trackedSource = provider;
+        }
+
+        public void ConfigureTrackedReplay(XRHandsPoseProvider provider, HandRigDriver left, HandRigDriver right)
+        {
+            if (trackedSource || controllerPair || !provider || !left || !right || left == right ||
+                !left.IsMirrored || right.IsMirrored)
+                throw new ArgumentException("Expected an unused router, a tracked source, and distinct left/right rigs.");
+            if (!BindDrivers(left, right))
+                throw new InvalidOperationException("A rig already has a control writer.");
+            trackedSource = provider;
+        }
+
+        void Awake() => EnsureDrivers();
+
+        void OnDisable()
+        {
+            LoseTracked(SeatedHandSide.Left, _left);
+            LoseTracked(SeatedHandSide.Right, _right);
+            _left.Provider = _right.Provider = null;
+            _left.ControllerPose = _right.ControllerPose = false;
+        }
 
         void OnDestroy()
         {
-            if (_left) _left.ReleaseControlWriter(this);
-            if (_right) _right.ReleaseControlWriter(this);
+            if (_left.Driver) _left.Driver.ReleaseControlWriter(this);
+            if (_right.Driver) _right.Driver.ReleaseControlWriter(this);
         }
 
-        public IHandPoseProvider ActiveProviderLeft => _activeLeft;
-        public IHandPoseProvider ActiveProviderRight => _activeRight;
-
-        void Awake()
+        void EnsureDrivers()
         {
-            if (!ReferenceEquals(_trackedSource, null))
+            if (_left.Driver || _right.Driver)
                 return;
-            var drivers = GetComponentsInChildren<HandRigDriver>(true);
-            foreach (var d in drivers)
+            if (!controllerPair)
+                controllerPair = GetComponent<ControllerHandPair>();
+            if (controllerPair)
             {
-                if (d.IsMirrored) _left = d;
-                else _right = d;
+                if (controllerPair.leftHand && controllerPair.rightHand)
+                    BindDrivers(controllerPair.leftHand, controllerPair.rightHand);
+                return;
             }
+
+            HandRigDriver left = null, right = null;
+            foreach (var driver in GetComponentsInChildren<HandRigDriver>(true))
+            {
+                if (driver.IsMirrored) left = driver;
+                else right = driver;
+            }
+            BindDrivers(left, right);
+        }
+
+        bool BindDrivers(HandRigDriver left, HandRigDriver right)
+        {
+            if (left && (left == right || !left.TryClaimControlWriter(this)))
+                return false;
+            if (right && !right.TryClaimControlWriter(this))
+            {
+                if (left) left.ReleaseControlWriter(this);
+                return false;
+            }
+            _left.Driver = left;
+            _right.Driver = right;
+            return true;
         }
 
         void Update() => RouteInput(Time.deltaTime);
 
-        /// <summary>Run the same routing step used by Unity Update.</summary>
+        /// <summary>Route once per accepted tracking sample. BeforeRender only refreshes wrists.</summary>
         public void RouteInput(float deltaTime)
         {
             if (!isActiveAndEnabled)
                 return;
-            if (!ReferenceEquals(_trackedSource, null))
+            EnsureDrivers();
+            ApplySide(SeatedHandSide.Left, _left, deltaTime);
+            ApplySide(SeatedHandSide.Right, _right, deltaTime);
+        }
+
+        internal bool TryGetTrackedWrist(SeatedHandSide side, out Pose pose)
+        {
+            pose = default;
+            if (!isActiveAndEnabled || !trackedSource ||
+                !trackedSource.TryGetAcceptedFrame(side, out var frame, out _, out _) ||
+                !frame.wristPositionValid || !frame.wristRotationValid)
+                return false;
+            pose = new Pose(frame.wristPosition, frame.wristRotation);
+            return true;
+        }
+
+        internal bool TryGetRoutedFrame(SeatedHandSide side, out HandTrackingFrame frame,
+                                        out long epoch, out long revision, out bool measured)
+        {
+            frame = default;
+            epoch = revision = 0;
+            measured = false;
+            if (side != SeatedHandSide.Left && side != SeatedHandSide.Right)
+                return false;
+            var route = side == SeatedHandSide.Left ? _left : _right;
+            if (!isActiveAndEnabled || !route.Driver || !route.Driver.isActiveAndEnabled ||
+                !trackedSource || route.Epoch == 0 ||
+                (controllerPair && !controllerPair.CanRouteTracked(side)) ||
+                !trackedSource.TryGetAcceptedFrame(side, out frame, out epoch, out revision) ||
+                route.Epoch != epoch || route.Revision != revision)
+                return false;
+
+            measured = trackedSource.IsMeasuredFrame(frame);
+            return true;
+        }
+
+        internal bool IsFreshRoutedSample(SeatedHandSide side)
+        {
+            var route = side == SeatedHandSide.Left ? _left : _right;
+            return trackedSource && route.WrittenFrame == Time.frameCount &&
+                trackedSource.IsTypedPayloadValid(side);
+        }
+
+        void ApplySide(SeatedHandSide side, Side route, float dt)
+        {
+            var driver = route.Driver;
+            if (driver && driver.isActiveAndEnabled && trackedSource &&
+                (!controllerPair || controllerPair.CanRouteTracked(side)) &&
+                trackedSource.TryGetAcceptedFrame(side, out _, out long epoch, out long revision))
             {
-                if (!_trackedSource)
+                if (route.Epoch != epoch)
+                    LoseTracked(side, route);
+                if (route.Revision != revision &&
+                    driver.ApplyRoutedControls(this, trackedSource.GetPose(side)))
                 {
-                    _activeLeft = _activeRight = null;
+                    route.Writes++;
+                    route.Revision = revision;
+                    route.WrittenFrame = Time.frameCount;
+                    route.Provider = trackedSource;
+                    route.ControllerPose = false;
+                    if (route.Epoch == 0)
+                    {
+                        route.Epoch = epoch;
+                        TrackingChanged?.Invoke(side, epoch, true);
+                    }
+                }
+                if (route.Epoch != 0)
+                    return;
+            }
+
+            LoseTracked(side, route);
+            if (!driver || !driver.isActiveAndEnabled)
+            {
+                route.ControllerPose = false;
+                return;
+            }
+
+            if (controllerPair)
+            {
+                var controls = controllerPair.GetControlCandidate(side);
+                if (controllerPair.IsMirroringTracked(side, out var operating) && trackedSource)
+                    controls = trackedSource.GetPose(operating);
+
+                if (controls != null)
+                {
+                    if ((!route.ControllerPose || !SameControls(controls, driver.LastControls)) &&
+                        driver.ApplyRoutedControls(this, controls))
+                        route.Writes++;
+                    route.ControllerPose = true;
                     return;
                 }
-                ApplyTrackedSide(_left, SeatedHandSide.Left, ref _activeLeft, ref _writtenLeft);
-                ApplyTrackedSide(_right, SeatedHandSide.Right, ref _activeRight, ref _writtenRight);
-                return;
+                route.ControllerPose = false;
             }
-            if (!_left && !_right)
-                return;
 
-            float dt = deltaTime;
-            ApplySide(ref _left, ref _activeLeft, SeatedHandSide.Left, dt);
-            ApplySide(ref _right, ref _activeRight, SeatedHandSide.Right, dt);
-        }
-
-        void ApplyTrackedSide(HandRigDriver driver, SeatedHandSide side,
-                              ref IHandPoseProvider active, ref long lastWritten)
-        {
-            if (!driver)
-                return;
-            var controls = _trackedSource.GetPose(side);
-            active = controls == null ? null : _trackedSource;
-            long revision = _trackedSource.AcceptedSamples(side);
-            if (controls != null && revision != lastWritten && driver.ApplyRoutedControls(this, controls))
-                lastWritten = revision;
-        }
-
-        void ApplySide(ref HandRigDriver driver, ref IHandPoseProvider active,
-                        SeatedHandSide side, float dt)
-        {
-            if (!driver)
-                return;
-
-            for (int i = (providers != null ? providers.Length : 0) - 1; i >= 0; i--)
+            for (int i = (providers?.Length ?? 0) - 1; i >= 0; i--)
             {
-                var p = providers[i];
-                if (p == null || !p.IsActive)
+                var provider = providers[i];
+                if (provider == null || provider == trackedSource || !provider.IsActive)
                     continue;
-
-                float[] pose = p.GetPose(side);
-                if (pose == null || !HandRigDriver.IsValidControlArray(pose))
+                if (!driver.SmoothRoutedControls(this, provider.GetPose(side), 0.08f, dt))
                     continue;
-
-                active = p;
-                driver.UpdateControls(pose, 0.08f, dt);
-                return;  // highest-priority active provider wins
+                route.Provider = provider;
+                route.Writes++;
+                return;
             }
+        }
 
-            active = null; // No valid provider: hold last pose.
+        static bool SameControls(float[] first, float[] second)
+        {
+            for (int i = 0; i < first.Length; i++)
+                if (first[i] != second[i])
+                    return false;
+            return true;
+        }
+
+        void LoseTracked(SeatedHandSide side, Side route)
+        {
+            long epoch = route.Epoch;
+            route.Epoch = route.Revision = 0;
+            route.WrittenFrame = -1;
+            route.Provider = null;
+            if (epoch != 0)
+                TrackingChanged?.Invoke(side, epoch, false);
         }
     }
 }

@@ -4,15 +4,17 @@ using UnityEngine.XR;
 namespace Neuralife.VirtualHand
 {
     /// <summary>Displays grip poses from the host's active XR runtime. The prefab is a direct child of its tracking space.</summary>
+    [DefaultExecutionOrder(-10)]
     public sealed class ControllerHandPair : MonoBehaviour
     {
         public FirstPersonWrist leftWrist, rightWrist;
         public HandRigDriver leftHand, rightHand;
+        public HandInputRouter inputRouter;
         [Tooltip("Optional. Defaults to the parent of this prefab, which must be the tracking origin.")]
         public Transform trackingOrigin;
         [Tooltip("Seated body midline: position is a point on the plane and right is its normal.")]
         public Transform sagittalPlane;
-        public enum PoseSource { Hidden, Controller, Mirror }
+        public enum PoseSource { Hidden, Controller, Mirror, Tracked }
         public PoseSource LeftSource { get; private set; }
         public PoseSource RightSource { get; private set; }
 
@@ -33,6 +35,8 @@ namespace Neuralife.VirtualHand
         private SeatedHandDisplayMode displayMode = SeatedHandDisplayMode.MeasuredHands;
         private bool hasSavedSeatedSettings;
         private float leftPhysicalGrip, rightPhysicalGrip;
+        private PoseSource leftCandidate, rightCandidate;
+        private bool mirrorFromTracked;
         private double samplesAt = double.NegativeInfinity;
 
         public bool TryGetPhysicalGrip(SeatedHandSide side, float maxAgeSeconds, out float grip)
@@ -51,40 +55,91 @@ namespace Neuralife.VirtualHand
         {
             SeatedHandSettings.PreferencesChanged += OnSeatedHandPreferencesChanged;
             ApplySavedSeatedSettings();
-            Application.onBeforeRender += Refresh;
+            if (!inputRouter)
+                inputRouter = GetComponent<HandInputRouter>();
+            Application.onBeforeRender += RefreshWristBeforeRender;
         }
 
         void OnDisable()
         {
-            samplesAt = double.NegativeInfinity;
-            LeftSource = RightSource = PoseSource.Hidden;
-            Application.onBeforeRender -= Refresh;
+            Application.onBeforeRender -= RefreshWristBeforeRender;
             SeatedHandSettings.PreferencesChanged -= OnSeatedHandPreferencesChanged;
+            ClearInput();
+        }
+
+        internal void ClearInput()
+        {
+            samplesAt = double.NegativeInfinity;
+            LeftSource = RightSource = leftCandidate = rightCandidate = PoseSource.Hidden;
+            mirrorFromTracked = false;
             if (leftWrist) leftWrist.ApplyTrackedPose(Pose.identity, false);
             if (rightWrist) rightWrist.ApplyTrackedPose(Pose.identity, false);
         }
 
-        void Update() => Refresh();
+        bool CanRender => isActiveAndEnabled &&
+            (!inputRouter || inputRouter.controllerPair != this || inputRouter.isActiveAndEnabled);
 
-        void Refresh()
+        void Update() => CaptureSamples(ReadGrip(XRNode.LeftHand), ReadGrip(XRNode.RightHand));
+
+        void RefreshWristBeforeRender()
         {
-            ApplyControllerSamples(ReadGrip(XRNode.LeftHand), ReadGrip(XRNode.RightHand));
+            ApplyBeforeRenderWristSamples(ReadGrip(XRNode.LeftHand), ReadGrip(XRNode.RightHand));
+        }
+
+        /// <summary>Refresh only visual wrists, without committing or refreshing a finger candidate.</summary>
+        public void ApplyBeforeRenderWristSamples(GripSample left, GripSample right)
+        {
+            if (CanRender)
+                RenderWrists(left, right);
         }
 
         public void ApplyControllerSamples(GripSample left, GripSample right)
         {
-            if (!isActiveAndEnabled) return;
+            CaptureSamples(left, right);
+            if (inputRouter && inputRouter.controllerPair == this)
+                inputRouter.RouteInput(Time.deltaTime);
+        }
+
+        void CaptureSamples(GripSample left, GripSample right)
+        {
+            if (!CanRender) return;
             leftPhysicalGrip = left.grip;
             rightPhysicalGrip = right.grip;
             samplesAt = Time.realtimeSinceStartupAsDouble;
+            RenderWrists(left, right);
+            mirrorFromTracked = LeftSource == PoseSource.Tracked || RightSource == PoseSource.Tracked;
+            leftCandidate = CaptureCandidate(SeatedHandSide.Left, LeftSource, leftHand, leftControls, left.grip, right.grip);
+            rightCandidate = CaptureCandidate(SeatedHandSide.Right, RightSource, rightHand, rightControls, right.grip, left.grip);
+        }
+
+        internal bool CanRouteTracked(SeatedHandSide side) => CanRender && ShouldDisplayHand(side);
+
+        internal float[] GetControlCandidate(SeatedHandSide side)
+        {
+            if (!CanRender)
+                return null;
+            var source = side == SeatedHandSide.Left ? leftCandidate : rightCandidate;
+            return source == PoseSource.Controller || (source == PoseSource.Mirror && !mirrorFromTracked)
+                ? (side == SeatedHandSide.Left ? leftControls : rightControls) : null;
+        }
+
+        internal bool IsMirroringTracked(SeatedHandSide side, out SeatedHandSide other)
+        {
+            other = side == SeatedHandSide.Left ? SeatedHandSide.Right : SeatedHandSide.Left;
+            return CanRender && mirrorFromTracked &&
+                (side == SeatedHandSide.Left ? leftCandidate : rightCandidate) == PoseSource.Mirror;
+        }
+
+        void RenderWrists(GripSample left, GripSample right)
+        {
             var origin = trackingOrigin ? trackingOrigin : transform.parent;
-            LeftSource = RenderMeasured(SeatedHandSide.Left, left, origin, leftWrist, leftHand, leftControls);
-            RightSource = RenderMeasured(SeatedHandSide.Right, right, origin, rightWrist, rightHand, rightControls);
+            LeftSource = RenderMeasured(SeatedHandSide.Left, left, origin, leftWrist);
+            RightSource = RenderMeasured(SeatedHandSide.Right, right, origin, rightWrist);
             if (displayMode != SeatedHandDisplayMode.Mirror || !sagittalPlane || !origin) return;
-            if (LeftSource == PoseSource.Controller)
-                RightSource = RenderMirror(SeatedHandSide.Right, leftWrist, left.grip, origin, rightWrist, rightHand, rightControls);
-            else if (RightSource == PoseSource.Controller)
-                LeftSource = RenderMirror(SeatedHandSide.Left, rightWrist, right.grip, origin, leftWrist, leftHand, leftControls);
+            if (LeftSource != PoseSource.Hidden)
+                RightSource = RenderMirror(SeatedHandSide.Right, leftWrist, origin, rightWrist);
+            else if (RightSource != PoseSource.Hidden)
+                LeftSource = RenderMirror(SeatedHandSide.Left, rightWrist, origin, leftWrist);
             else
             {
                 if (leftWrist) leftWrist.ApplyTrackedPose(Pose.identity, false);
@@ -92,30 +147,30 @@ namespace Neuralife.VirtualHand
             }
         }
 
-        PoseSource RenderMeasured(SeatedHandSide side, GripSample sample, Transform origin, FirstPersonWrist wrist, HandRigDriver hand, float[] controls)
+        PoseSource RenderMeasured(SeatedHandSide side, GripSample sample, Transform origin, FirstPersonWrist wrist)
         {
             if (!wrist) return PoseSource.Hidden;
             wrist.trackingSpace = origin;
-            // A pending mirror is updated directly below. Avoid deactivating then reactivating its mesh every frame.
+            // A pending mirror is updated directly below. Avoid toggling its mesh twice.
             if (displayMode == SeatedHandDisplayMode.Mirror && sagittalPlane && origin &&
                 operatingHand != SeatedHandSide.Unspecified && side != operatingHand) return PoseSource.Hidden;
-            if (!wrist.ApplyTrackedPose(sample.pose, sample.tracked && ShouldDisplayHand(side))) return PoseSource.Hidden;
-            ApplyGrip(side, hand, controls, sample.grip);
-            return PoseSource.Controller;
+            bool permitted = ShouldDisplayHand(side);
+            if (permitted && inputRouter && inputRouter.controllerPair == this &&
+                inputRouter.TryGetTrackedWrist(side, out var pose) && wrist.ApplyCalibratedWristPose(pose))
+                return PoseSource.Tracked;
+            return wrist.ApplyTrackedPose(sample.pose, sample.tracked && permitted)
+                ? PoseSource.Controller : PoseSource.Hidden;
         }
 
-        PoseSource RenderMirror(SeatedHandSide side, FirstPersonWrist source, float grip, Transform origin, FirstPersonWrist target, HandRigDriver hand, float[] controls)
+        PoseSource RenderMirror(SeatedHandSide side, FirstPersonWrist source, Transform origin, FirstPersonWrist target)
         {
             if (!target) return PoseSource.Hidden;
             var localWrist = new Pose(origin.InverseTransformPoint(source.transform.position),
                 Quaternion.Inverse(origin.rotation) * source.transform.rotation);
-            if (ContralateralWristPoseMath.TryDeriveFromTrackedOperatingWrist(localWrist, true, grip, operatingHand, side,
+            if (ContralateralWristPoseMath.TryDeriveFromTrackedOperatingWrist(localWrist, true, 0f, operatingHand, side,
                 origin.InverseTransformPoint(sagittalPlane.position), origin.InverseTransformDirection(sagittalPlane.right),
-                out var pose, out var derivedGrip, out _) && target.ApplyMirroredWristPose(pose))
-            {
-                ApplyGrip(SeatedHandSide.Unspecified, hand, controls, derivedGrip);
+                out var pose, out _, out _) && target.ApplyCalibratedWristPose(pose))
                 return PoseSource.Mirror;
-            }
             target.ApplyTrackedPose(Pose.identity, false);
             return PoseSource.Hidden;
         }
@@ -203,15 +258,25 @@ namespace Neuralife.VirtualHand
             return new GripSample { pose = new Pose(position, rotation), tracked = true, grip = Mathf.Clamp01(grip) };
         }
 
-        void ApplyGrip(SeatedHandSide side, HandRigDriver hand, float[] controls, float grip)
+        PoseSource CaptureCandidate(SeatedHandSide side, PoseSource source, HandRigDriver hand,
+                                    float[] controls, float grip, float mirroredGrip)
         {
-            if (!hand) return;
+            if (source == PoseSource.Controller)
+                return BuildGrip(side, hand, controls, grip) ? source : PoseSource.Hidden;
+            if (source == PoseSource.Mirror && !mirrorFromTracked)
+                return BuildGrip(SeatedHandSide.Unspecified, hand, controls, mirroredGrip) ? source : PoseSource.Hidden;
+            return source;
+        }
+
+        bool BuildGrip(SeatedHandSide side, HandRigDriver hand, float[] controls, float grip)
+        {
+            if (!hand || float.IsNaN(grip) || float.IsInfinity(grip)) return false;
             var open = hand.ProfileOpen;
             var closed = hand.ProfileFist;
-            if (open == null || closed == null) return;
+            if (open == null || closed == null) return false;
             for (int i = 0; i < controls.Length; i++)
             {
-                float blend = grip;
+                float blend = Mathf.Clamp01(grip);
                 if (side != SeatedHandSide.Unspecified && side == pointingDisplayPresetSide)
                 {
                     int finger = i / 4;
@@ -220,7 +285,7 @@ namespace Neuralife.VirtualHand
                 }
                 controls[i] = Mathf.Lerp(open[i], closed[i], blend);
             }
-            hand.SetControls(controls);
+            return true;
         }
     }
 }

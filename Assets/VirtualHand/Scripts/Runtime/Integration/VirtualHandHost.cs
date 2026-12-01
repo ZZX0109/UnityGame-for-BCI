@@ -1,3 +1,6 @@
+using System;
+using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Tracking;
 using UnityEngine;
 
 namespace Neuralife.VirtualHand
@@ -10,7 +13,7 @@ namespace Neuralife.VirtualHand
     /// 
     /// Usage from a host:
     ///   1. Instantiate FirstPersonHands.prefab under the tracking origin.
-    ///   2. Add a VirtualHandHost component to that root.
+    ///   2. Use the host and input router already on the prefab root.
     ///   3. Assign the adapter in the Inspector.
     ///   4. The hands appear and follow the configured input providers.
     ///   5. Call SetEnabled(false) to hide hands and restore game input.
@@ -80,6 +83,18 @@ namespace Neuralife.VirtualHand
         HandGestureEvent _leftGesture, _rightGesture;
         HandRigDriver _leftHand, _rightHand;
 
+        readonly FingerContactStateMachine _contacts = new FingerContactStateMachine();
+        readonly ContactSide _leftContact = new ContactSide(), _rightContact = new ContactSide();
+        double _contactTime;
+
+        sealed class ContactSide
+        {
+            public long Epoch;
+            public readonly long[] LastSample = new long[5];
+            public readonly bool[] NeedsSeparation = new bool[5];
+            public readonly bool[] Eligible = new bool[5];
+        }
+
         void Awake()
         {
             if (!inputRouter)
@@ -101,10 +116,30 @@ namespace Neuralife.VirtualHand
             ApplyEnabled();
         }
 
+        void OnDisable() => RevokeContacts();
+
+        /// <summary>
+        /// Attach a source expressed in this host's tracking-origin space. Only the device
+        /// integration may opt into contact by attesting a measured source.
+        /// </summary>
+        public void SetTrackedSource(ITrackedJointSource source, bool trustedDevice = false)
+        {
+            if (!inputRouter || !inputRouter.TrackedSource)
+                throw new InvalidOperationException("The host has no tracked input provider.");
+
+            if (trustedDevice)
+                inputRouter.TrackedSource.SetMeasuredSource(source);
+            else
+                inputRouter.TrackedSource.SetSource(source);
+            SynchronizeContacts();
+        }
+
         void Update()
         {
             if (!_enabled)
                 return;
+
+            SynchronizeContacts();
 
             // The host is the single consumer of interaction events. Reading them from
             // the router here — rather than letting the router call the adapter itself —
@@ -126,12 +161,162 @@ namespace Neuralife.VirtualHand
         void ApplyEnabled()
         {
             if (inputRouter)
+            {
                 inputRouter.enabled = _enabled;
+                if (inputRouter.controllerPair)
+                {
+                    if (!_enabled)
+                    {
+                        inputRouter.controllerPair.ClearInput();
+                        RevokeContacts();
+                    }
+                    return;
+                }
+            }
+            if (!_enabled)
+                RevokeContacts();
             if (_leftHand)
                 _leftHand.gameObject.SetActive(_enabled);
             if (_rightHand)
                 _rightHand.gameObject.SetActive(_enabled);
         }
+
+        /// <summary>Get a freshly routed, explicitly trusted device frame for a contact query.</summary>
+        public bool TryGetContactFrame(SeatedHandSide side, out HandTrackingFrame frame,
+                                       out long epoch, out long revision)
+        {
+            if (_enabled && isActiveAndEnabled && inputRouter &&
+                inputRouter.TryGetRoutedFrame(side, out frame, out epoch, out revision, out bool measured) &&
+                measured && inputRouter.IsFreshRoutedSample(side))
+                return true;
+
+            frame = default;
+            epoch = revision = 0;
+            return false;
+        }
+
+        /// <summary>
+        /// Feed one collision observation per finger and accepted measurement. The caller supplies
+        /// world contact geometry; the host supplies its own monotonic decision timestamp.
+        /// </summary>
+        public bool SubmitFingerContact(in FingerContactSample sample, long epoch, long revision)
+        {
+            if ((uint)sample.Hand > (uint)FingerContactHand.Right ||
+                (uint)sample.Finger > (uint)FingerContactFinger.Little)
+                return false;
+
+            var side = sample.Hand == FingerContactHand.Left ? SeatedHandSide.Left : SeatedHandSide.Right;
+            var contact = side == SeatedHandSide.Left ? _leftContact : _rightContact;
+            SynchronizeContactSide(side, sample.Hand, contact, out _);
+            if (!TryGetContactFrame(side, out _, out long activeEpoch, out long activeRevision) ||
+                epoch != activeEpoch || revision != activeRevision)
+                return false;
+
+            int finger = (int)sample.Finger;
+            if (!contact.Eligible[finger] || contact.LastSample[finger] == revision)
+                return false;
+            if (!sample.Valid)
+            {
+                contact.LastSample[finger] = revision;
+                CancelFinger(sample.Hand, sample.Finger, contact);
+                return false;
+            }
+            if (!Finite(sample.SignedDistance) || !Finite(sample.Point) || !Finite(sample.Normal))
+                return false;
+
+            contact.LastSample[finger] = revision;
+            if (contact.NeedsSeparation[finger])
+            {
+                if (sample.SignedDistance >= _contacts.ExitThreshold)
+                    contact.NeedsSeparation[finger] = false;
+                return false;
+            }
+
+            var admitted = sample;
+            admitted.Time = NextContactTime();
+            _contacts.Step(admitted);
+            return true;
+        }
+
+        public FingerContactEvent[] DrainFingerContactEvents() => _contacts.DrainEvents();
+
+        void SynchronizeContacts()
+        {
+            SynchronizeContactSide(SeatedHandSide.Left, FingerContactHand.Left, _leftContact, out _leftFrame);
+            SynchronizeContactSide(SeatedHandSide.Right, FingerContactHand.Right, _rightContact, out _rightFrame);
+        }
+
+        void SynchronizeContactSide(SeatedHandSide side, FingerContactHand hand, ContactSide contact,
+                                    out HandTrackingFrame frame)
+        {
+            frame = default;
+            long epoch = 0;
+            if (_enabled && isActiveAndEnabled && inputRouter &&
+                inputRouter.TryGetRoutedFrame(side, out var accepted, out long routedEpoch, out _, out bool measured))
+            {
+                frame = accepted;
+                if (measured)
+                    epoch = routedEpoch;
+            }
+
+            if (contact.Epoch != 0 && epoch != contact.Epoch)
+                RevokeContactSide(hand, contact);
+            contact.Epoch = epoch;
+            if (epoch == 0)
+                return;
+
+            for (var finger = FingerContactFinger.Thumb; finger <= FingerContactFinger.Little; finger++)
+            {
+                int index = (int)finger;
+                bool eligible = HasContactJoints(frame, finger);
+                if (contact.Eligible[index] && !eligible)
+                    CancelFinger(hand, finger, contact);
+                contact.Eligible[index] = eligible;
+            }
+        }
+
+        void RevokeContacts()
+        {
+            RevokeContactSide(FingerContactHand.Left, _leftContact);
+            RevokeContactSide(FingerContactHand.Right, _rightContact);
+            _leftFrame = _rightFrame = default;
+        }
+
+        void RevokeContactSide(FingerContactHand hand, ContactSide contact)
+        {
+            if (contact.Epoch == 0)
+                return;
+            _contacts.CancelHand(hand, NextContactTime());
+            for (int i = 0; i < contact.Eligible.Length; i++)
+            {
+                contact.NeedsSeparation[i] = true;
+                contact.Eligible[i] = false;
+            }
+            contact.Epoch = 0;
+        }
+
+        void CancelFinger(FingerContactHand hand, FingerContactFinger finger, ContactSide contact)
+        {
+            _contacts.CancelHand(hand, finger, NextContactTime());
+            contact.NeedsSeparation[(int)finger] = true;
+        }
+
+        double NextContactTime()
+        {
+            _contactTime = Math.Max(Time.realtimeSinceStartupAsDouble, _contactTime + 1e-9);
+            return _contactTime;
+        }
+
+        static bool HasContactJoints(in HandTrackingFrame frame, FingerContactFinger finger)
+        {
+            int tip = (int)TrackedJoint.ThumbTip + 5 * (int)finger;
+            return frame.wristPositionValid && frame.wristRotationValid && frame.jointValidity != null &&
+                frame.jointValidity.Length >= tip &&
+                frame.jointValidity[tip - 2] && frame.jointValidity[tip - 1];
+        }
+
+        static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+        static bool Finite(Vector3 value) => Finite(value.x) && Finite(value.y) && Finite(value.z);
 
         public HandRigDriver GetHand(SeatedHandSide side) =>
             side == SeatedHandSide.Left ? _leftHand : _rightHand;

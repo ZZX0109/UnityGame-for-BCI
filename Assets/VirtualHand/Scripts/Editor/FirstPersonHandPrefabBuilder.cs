@@ -25,8 +25,10 @@ namespace Neuralife.VirtualHand.Editor
                 var appearance = root.AddComponent<HandAppearanceController>();
                 appearance.blueShader = AssetDatabase.LoadAssetAtPath<Shader>(
                     "Assets/VirtualHand/Shaders/AvatarBlueOutline.shader");
-                root.AddComponent<HandInputRouter>();
-                root.AddComponent<VirtualHandHost>();
+                var router = root.AddComponent<HandInputRouter>();
+                router.ConfigureControllerSource(pair, root.AddComponent<XRHandsPoseProvider>());
+                pair.inputRouter = router;
+                root.AddComponent<VirtualHandHost>().inputRouter = router;
 
                 PrefabUtility.SaveAsPrefabAsset(root, PrefabPath, out bool saved);
                 if (!saved) throw new InvalidOperationException("Could not save first-person hand prefab.");

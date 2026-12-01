@@ -194,7 +194,7 @@ namespace Neuralife.VirtualHand
             // Length tuning first: the native path derives spread axes, thumb
             // clearance and contact spheres from the current bone positions.
             ApplyProportionsOnce();
-            CacheBones();
+            CacheBonesCore();
         }
 
         /// <summary>
@@ -243,7 +243,9 @@ namespace Neuralife.VirtualHand
         }
 
         /// <summary>Find bones under this hand root (direct name or name.name.side suffix).</summary>
-        public bool CacheBones()
+        public bool CacheBones() => !_controlWriter && CacheBonesCore();
+
+        bool CacheBonesCore()
         {
             if (nativeProfile != null && CacheNativeBones())
             {
@@ -537,6 +539,15 @@ namespace Neuralife.VirtualHand
             return true;
         }
 
+        internal bool SmoothRoutedControls(HandInputRouter writer, float[] controls, float smooth, float dt)
+        {
+            if (!isActiveAndEnabled || !writer || _controlWriter != writer ||
+                !IsValidControlArray(controls))
+                return false;
+            ApplySmoothControls(controls, smooth, dt);
+            return true;
+        }
+
         /// <summary>Apply 20 controls instantly on a rig without an exclusive router.</summary>
         public void SetControls(float[] c)
         {
@@ -579,6 +590,11 @@ namespace Neuralife.VirtualHand
                                  "or out-of-range values; the last trusted pose is preserved.");
                 return;
             }
+            ApplySmoothControls(target, smooth, dt);
+        }
+
+        void ApplySmoothControls(float[] target, float smooth, float dt)
+        {
             Array.Copy(target, _target, 20);
             float k = 1f - Mathf.Exp(-Mathf.Max(0f, dt) / Mathf.Max(0.016f, smooth));
             if (float.IsNaN(k) || float.IsInfinity(k)) k = 1f;
