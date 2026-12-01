@@ -199,11 +199,12 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 Mathf.Clamp(p.y, -half.y, half.y),
                 Mathf.Clamp(p.z, -half.z, half.z));
             Vector3 outside = p - clamped;
-            if (outside.sqrMagnitude > Epsilon)
+            float outsideDistance = outside.magnitude;
+            if (outsideDistance > 0f)
             {
                 closest = clamped;
-                normal = outside.normalized;
-                signedDistance = outside.magnitude;
+                normal = outside / outsideDistance;
+                signedDistance = outsideDistance;
                 return;
             }
 
@@ -247,7 +248,8 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             {
                 closest = new Vector3(radialNormal.x * radius,
                     Mathf.Sign(p.y) * halfHeight, radialNormal.z * radius);
-                normal = (p - closest).normalized;
+                Vector3 offset = p - closest;
+                normal = offset / offset.magnitude;
             }
             else if (radialDelta >= axialDelta)
             {
@@ -279,8 +281,8 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             }
             else
             {
-                normal = delta.sqrMagnitude > Epsilon ? delta.normalized : Vector3.up;
                 signedDistance = delta.magnitude;
+                normal = signedDistance > 0f ? delta / signedDistance : Vector3.up;
             }
         }
 

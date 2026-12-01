@@ -200,6 +200,24 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void Edge_NewerSequenceWithOldTimestamp_CannotEndReopenedObject()
+        {
+            var c = new BimanualCoordinator();
+            const FingerContactHand hand = FingerContactHand.Left;
+            const FingerContactFinger finger = FingerContactFinger.Index;
+            c.Process(Evt(FingerContactEventType.Down, hand, finger, 1, 1.0, 1));
+            c.Process(Evt(FingerContactEventType.Up, hand, finger, 1, 1.1, 2));
+            c.Process(Evt(FingerContactEventType.Down, hand, finger, 1, 2.0, 3));
+
+            Assert.AreEqual(BimanualCoordinator.ActionKind.Ignored,
+                c.Process(Evt(FingerContactEventType.Up, hand, finger, 1, 1.1, 4)).Kind);
+            Assert.AreEqual(BimanualCoordinator.ActionKind.Ignored,
+                c.Process(Evt(FingerContactEventType.Cancel, hand, finger, 1, 1.2, 5)).Kind);
+            Assert.AreEqual(BimanualCoordinator.ActionKind.Continued,
+                c.Process(Evt(FingerContactEventType.Held, hand, finger, 1, 2.1, 6)).Kind);
+        }
+
+        [Test]
         public void Edge_SameTimestamp_TenFingersTwoObjects_Deterministic()
         {
             // the metrics: deterministic same-time ordering across both hands
@@ -304,8 +322,16 @@ namespace Neuralife.VirtualHand.Tests
             // later real events are never mistaken for stale duplicates
             Assert.AreNotEqual(cancelled[0].Event.Finger, cancelled[1].Event.Finger,
                 "each terminal records its own finger identity");
+            Assert.AreEqual(FingerContactFinger.Thumb, cancelled[0].Event.Finger);
+            Assert.AreEqual(3ul, cancelled[0].ActionSequence);
+            Assert.AreEqual(4ul, cancelled[1].ActionSequence);
+            Assert.AreNotEqual(cancelled[0], cancelled[1]);
             Assert.AreEqual(2ul, cancelled[1].Event.Sequence,
                 "the H08 watermark is not advanced by synthetic terminals");
+            var next = c.Process(Evt(FingerContactEventType.Down, FingerContactHand.Left,
+                FingerContactFinger.Index, 1, 2.1, 3));
+            Assert.AreEqual(BimanualCoordinator.ActionKind.Acquired, next.Kind);
+            Assert.AreEqual(5ul, next.ActionSequence);
         }
 
         /// <summary>

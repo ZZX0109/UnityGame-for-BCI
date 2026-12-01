@@ -21,7 +21,7 @@ R17 keeps one implementation for each production or experiment responsibility.
 | Independent source bind review | `Tools/verify_elena_bindposes.py` | Reads the source GLB and existing JSON inventory. It does not add a runtime bind-pose exporter. |
 | Contact state | `FingerContactStateMachine` | Unchanged and unique. |
 | Object ownership and handover | `BimanualGraspCoordinator` | Unchanged and remains the only ownership ledger. |
-| Event ordering and stale-terminal rejection | `BimanualCoordinator` | Retained as a validator. It does not own an object. |
+| Event ordering and stale-terminal rejection | `BimanualCoordinator` | One per-finger episode map now handles Down deduplication and Held/Up/Cancel validation. ActionSequence identifies recorded actions, including synthetic terminals. Production ownership remains with `BimanualGraspCoordinator`. |
 | Physical preview commands | `GraspConstraintCommandMapper` plus fake sink | Retained as software-only command generation. No Rigidbody joint or forced attach is enabled. |
 
 ## Removed or excluded duplicates
