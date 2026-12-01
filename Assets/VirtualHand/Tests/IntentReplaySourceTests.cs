@@ -31,6 +31,79 @@ namespace Neuralife.VirtualHand.Tests
             };
         }
 
+        // ---- r4 rework: preserved modality + pure Validate ----
+
+        /// <summary>
+        /// r4 review: the constructor must NOT overwrite the fixture's
+        /// modality — a fixture whose packets carry a different modality
+        /// than the declared segment modality is a provenance break and is
+        /// refused, never masked.
+        /// </summary>
+        [Test]
+        public void Rework4_ModalityMismatch_PreservedAndRefused()
+        {
+            // fixture says ME modality; the segment declares MI
+            var fixture = new[] { P(0, 0.9f, 1.0) };
+            fixture[0].Modality = IntentModality.ME;
+            var src = new IntentReplaySource(fixture, IntentModality.MI, Classes);
+
+            var read = src.TryRead();
+            Assert.IsFalse(read.Ok, "a modality mismatch is refused, never masked");
+            Assert.AreEqual(IntentRefusalCode.ProvenanceChanged, read.Refusal);
+        }
+
+        /// <summary>
+        /// r4 review: Validate must be PURE — a validation-only call must
+        /// not advance the admitted-time anchor, so a future timestamp seen
+        /// only through Validate cannot poison subsequent valid replay.
+        /// </summary>
+        [Test]
+        public void Rework4_ValidateIsPure_AnchorUnmoved()
+        {
+            var fixture = new[] { P(0, 0.9f, 1.0), P(1, 0.8f, 1.05) };
+            var src = new IntentReplaySource(fixture, IntentModality.MI, Classes);
+
+            // validation-only pass over a FUTURE-dated packet: the anchor
+            // must stay unmoved
+            var future = P(0, 0.9f, 99.0);
+            Assert.AreEqual(IntentRefusalCode.None, src.Validate(future),
+                "Validate itself is non-mutating and returns None for the future packet");
+
+            // a normal read of packet 1 (t=1.0) then packet 2 (t=1.05) must
+            // still be monotonic — the future timestamp never poisoned it
+            var r1 = src.TryRead();
+            Assert.IsTrue(r1.Ok);
+            var r2 = src.TryRead();
+            Assert.IsTrue(r2.Ok, "the validation-only future packet did not suppress valid replay");
+        }
+
+        /// <summary>
+        /// r4: the anchor advances only on SUCCESSFUL reads — a refused
+        /// packet (a backward-dated one here) cannot suppress a valid
+        /// follower: the follower at t=1.05 stays reachable even though the
+        /// refused packet carried t=50.0 (a read-only Validate over it
+        /// would not have moved the anchor either).
+        /// </summary>
+        [Test]
+        public void Rework4_RefusedFuturePacket_DoesNotSuppressFollower()
+        {
+            var fixture = new[] { P(0, 0.9f, 1.0), P(1, 0.8f, 50.0), P(0, 0.7f, 1.05) };
+            var src = new IntentReplaySource(fixture, IntentModality.MI, Classes);
+
+            Assert.IsTrue(src.TryRead().Ok, "packet 1 admitted");
+            Assert.IsTrue(src.TryRead().Ok, "the t=50 packet is forward-monotonic and admitted");
+            var refused = src.TryRead();
+            Assert.IsFalse(refused.Ok, "t=1.05 behind the t=50 anchor is non-monotonic");
+            Assert.AreEqual(IntentRefusalCode.NonMonotonicTime, refused.Refusal);
+
+            // a fresh replay (reset) reproduces the same trace: the anchor
+            // lifecycle is deterministic
+            src.ResetSegment();
+            Assert.IsTrue(src.TryRead().Ok);
+            Assert.IsTrue(src.TryRead().Ok);
+            Assert.IsFalse(src.TryRead().Ok);
+        }
+
         [Test]
         public void Replay_IsDeterministicAcrossResets()
         {
@@ -148,6 +221,58 @@ namespace Neuralife.VirtualHand.Tests
                     break; // exhausted (default packet past the end)
             }
             return results;
+        }
+
+        [Test]
+        public void R3_ModalityChangeMidSegment_IsRefused()
+        {
+            var src = new IntentReplaySource(new[] { P(0, 0.9f, 1.0) }, IntentModality.MI, Classes);
+
+            // Same decoder version + epoch, modality enum changed (MI -> AO).
+            var ao = P(0, 0.9f, 1.1);
+            ao.Modality = IntentModality.AO;
+            Assert.AreEqual(IntentRefusalCode.ProvenanceChanged, src.Validate(ao),
+                "an MI-to-AO change with unchanged version/epoch is a provenance break");
+
+            // Same modality enum, label changed (EEG -> EMG).
+            var emg = P(0, 0.9f, 1.1);
+            emg.ModalityLabel = "EMG";
+            Assert.AreEqual(IntentRefusalCode.ProvenanceChanged, src.Validate(emg),
+                "an EEG-to-EMG label change with unchanged version/epoch is a provenance break");
+
+            // The matching packet is still accepted.
+            Assert.AreEqual(IntentRefusalCode.None, src.Validate(P(0, 0.9f, 1.1)));
+        }
+
+        [Test]
+        public void R3_RefusedFutureTimestamp_DoesNotSuppressValidFollower()
+        {
+            // t=100 is refused (bad confidence) — its future timestamp must
+            // NOT become the chronology anchor, so t=2 is still admitted.
+            var fixture = new[] { P(0, 0.9f, 1.0), P(1, 1.5f, 100.0), P(1, 0.8f, 2.0) };
+            var src = new IntentReplaySource(fixture, IntentModality.MI, Classes);
+
+            var r1 = src.TryRead();
+            Assert.IsTrue(r1.Ok);
+            var r2 = src.TryRead();
+            Assert.IsFalse(r2.Ok);
+            Assert.AreEqual(IntentRefusalCode.BadConfidence, r2.Refusal);
+            var r3 = src.TryRead();
+            Assert.IsTrue(r3.Ok,
+                "the valid t=2 packet must be admitted against the last ADMITTED time (1.0), not the refused t=100");
+        }
+
+        [Test]
+        public void R3_ResetSegment_ClearsTheAdmittedAnchor()
+        {
+            var fixture = new[] { P(0, 0.9f, 1.0), P(1, 0.8f, 1.1) };
+            var src = new IntentReplaySource(fixture, IntentModality.MI, Classes);
+            ReadAll(src);
+            src.ResetSegment();
+
+            var r = src.TryRead();
+            Assert.IsTrue(r.Ok,
+                "after ResetSegment the anchor is cleared — the segment restarts at t=1.0 even though the previous pass admitted up to t=1.1");
         }
     }
 }

@@ -1,0 +1,23 @@
+{
+  "task": "GLM-H14-021",
+  "title": "intent stream seam — rework 3 (full segment provenance, last-admitted chronology anchor)",
+  "generatedAt": "2026-12-02T02:05+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.IntentReplaySourceTests",
+    "resultsXml": "Logs/glm-h14-021-r3-results.xml",
+    "resultsXmlSha256": "1ab4d07ca1993d3859987c4f65db5d84d9dda46c03a9130fcc0370efa1dd1b0c",
+    "total": 11, "passed": 11, "failed": 0, "exitCode": 0
+  },
+  "fixes": [
+    "FULL segment provenance binding: Validate now compares Modality enum, ModalityLabel, DecoderVersion AND CalibrationEpoch against the segment head - an EEG-to-EMG or MI-to-AO change with unchanged version/epoch is refused (ProvenanceChanged)",
+    "Chronology anchor moved from the previous RAW fixture entry to the last ADMITTED packet: a refused future-dated packet (e.g. bad confidence at t=100) can no longer suppress a valid follower (t=2 admitted)",
+    "ResetSegment clears the admitted anchor, so replay restarts judge chronology from a clean segment state"
+  ],
+  "newCases": [
+    { "name": "R3_ModalityChangeMidSegment_IsRefused", "result": "Passed" },
+    { "name": "R3_RefusedFutureTimestamp_DoesNotSuppressValidFollower", "result": "Passed" },
+    { "name": "R3_ResetSegment_ClearsTheAdmittedAnchor", "result": "Passed" }
+  ]
+}

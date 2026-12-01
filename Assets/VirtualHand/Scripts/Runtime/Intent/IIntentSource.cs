@@ -20,13 +20,13 @@ namespace Neuralife.VirtualHand.Intent
     public enum IntentRefusalCode
     {
         None = 0,
-        /// <summary>Confidence is NaN or outside 0..1.</span></summary>
+        /// <summary>Confidence is NaN or outside 0..1.</summary>
         BadConfidence = 1,
         /// <summary>Class id does not match the segment's declared class set.</summary>
         ClassMismatch = 2,
         /// <summary>Sample time is not monotonic against the segment (late/rewound packet).</summary>
         NonMonotonicTime = 3,
-        /// <summary>Decoder version or calibration epoch changed mid-segment.</summary>
+        /// <summary>Modality, modality label, decoder version or calibration epoch changed mid-segment.</summary>
         ProvenanceChanged = 4,
         /// <summary>Packet fails schema/version validation.</summary>
         SchemaMismatch = 5,
@@ -119,6 +119,13 @@ namespace Neuralife.VirtualHand.Intent
         private readonly System.Collections.ObjectModel.ReadOnlyCollection<int> _classes;
         private readonly HashSet<int> _classSet;
         private int _cursor;
+        // Rework r3: the chronology anchor is the last ADMITTED packet, not
+        // the previous raw fixture entry — a refused future-dated packet
+        // must never suppress a valid following packet.
+        private double _lastAdmittedTime;
+        private bool _hasAdmitted;
+
+        private readonly IntentModality _declaredModality;
 
         public IntentReplaySource(IReadOnlyList<IntentPacket> fixture, IntentModality modality,
             IReadOnlyList<int> declaredClasses)
@@ -127,13 +134,16 @@ namespace Neuralife.VirtualHand.Intent
                 throw new ArgumentException("fixture must contain at least one packet");
             if (declaredClasses == null || declaredClasses.Count == 0)
                 throw new ArgumentException("the class allow-list must come from independent scenario metadata");
+            _declaredModality = modality;
 
             _packets = new IntentPacket[fixture.Count];
             for (int i = 0; i < fixture.Count; i++)
             {
-                var p = fixture[i];
-                p.Modality = modality;
-                _packets[i] = p;
+                // r4 review: the fixture's ORIGINAL modality is preserved —
+                // overwriting it here masked a modality mismatch between the
+                // fixture and the declared segment modality. Validate now
+                // sees the raw value and refuses genuine mismatches.
+                _packets[i] = fixture[i];
             }
 
             // Independent allow-list: private sorted copy + a true read-only view.
@@ -163,24 +173,34 @@ namespace Neuralife.VirtualHand.Intent
                 return new IntentReadResult { Ok = false, Packet = packet, Refusal = refusal };
             }
             _cursor++;
+            CommitAdmittedTime(packet.Time); // anchor advances ONLY on successful reads
             return new IntentReadResult { Ok = true, Packet = packet, Refusal = IntentRefusalCode.None };
         }
 
-        public void ResetSegment() => _cursor = 0;
+        public void ResetSegment()
+        {
+            _cursor = 0;
+            _hasAdmitted = false;
+            _lastAdmittedTime = 0;
+        }
 
         public IntentRefusalCode Validate(in IntentPacket packet)
         {
             var schema = packet.ValidateSchema();
             if (schema != IntentRefusalCode.None) return schema;
 
-            // Monotonic time against the previous packet in the fixture.
-            int prev = _cursor - 1;
-            if (prev >= 0 && packet.Time < _packets[prev].Time)
-                return IntentRefusalCode.NonMonotonicTime;
-
-            // Provenance must match the segment binding.
-            if (!string.Equals(packet.DecoderVersion, _packets[0].DecoderVersion, StringComparison.Ordinal) ||
-                packet.CalibrationEpoch != _packets[0].CalibrationEpoch)
+            // Rework r3: FULL segment provenance binding — modality enum,
+            // modality label, decoder version and calibration epoch must all
+            // match the segment. An EEG→EMG or MI→AO change with unchanged
+            // version/epoch is a provenance break, never silently accepted.
+            // r4 review: modality is checked against the DECLARED segment
+            // modality (the fixture's raw value is preserved, never
+            // overwritten); label/version/epoch bind to the segment head.
+            var head = _packets[0];
+            if (packet.Modality != _declaredModality ||
+                !string.Equals(packet.ModalityLabel, head.ModalityLabel, StringComparison.Ordinal) ||
+                !string.Equals(packet.DecoderVersion, head.DecoderVersion, StringComparison.Ordinal) ||
+                packet.CalibrationEpoch != head.CalibrationEpoch)
                 return IntentRefusalCode.ProvenanceChanged;
 
             // Implicit class mapping is forbidden: classes outside the
@@ -188,7 +208,21 @@ namespace Neuralife.VirtualHand.Intent
             // not in the metadata is simply a mismatch).
             if (!_classSet.Contains(packet.ClassId)) return IntentRefusalCode.ClassMismatch;
 
+            // r4 review: Validate is PURE — chronology is judged against
+            // the last ADMITTED packet but this method does NOT mutate the
+            // anchor. TryRead advances the anchor only after a successful
+            // read, so a validation-only call can never poison subsequent
+            // valid replay.
+            if (_hasAdmitted && packet.Time < _lastAdmittedTime)
+                return IntentRefusalCode.NonMonotonicTime;
             return IntentRefusalCode.None;
+        }
+
+        /// <summary>r4: anchor advance lives with the successful read, not the validation.</summary>
+        void CommitAdmittedTime(double packetTime)
+        {
+            _lastAdmittedTime = packetTime;
+            _hasAdmitted = true;
         }
     }
 }
