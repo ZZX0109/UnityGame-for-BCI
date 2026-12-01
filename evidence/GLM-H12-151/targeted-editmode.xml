@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="9" result="Passed" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-01 09:39:02Z" end-time="2026-12-01 09:39:03Z" duration="0.2481365">
+  <test-suite type="TestSuite" id="1251" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="207" result="Passed" start-time="2026-12-01 09:39:02Z" end-time="2026-12-01 09:39:03Z" duration="0.248137" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1288" name="Neuralife.VirtualHand.Editor.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h12-151/Library/ScriptAssemblies/Neuralife.VirtualHand.Editor.Tests.dll" runstate="Runnable" testcasecount="33" result="Passed" start-time="2026-12-01 09:39:02Z" end-time="2026-12-01 09:39:03Z" duration="0.239141" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="42288" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1289" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="33" result="Passed" start-time="2026-12-01 09:39:02Z" end-time="2026-12-01 09:39:03Z" duration="0.238759" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1290" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="33" result="Passed" start-time="2026-12-01 09:39:02Z" end-time="2026-12-01 09:39:03Z" duration="0.236089" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1291" name="Editor" fullname="Neuralife.VirtualHand.Editor" runstate="Runnable" testcasecount="33" result="Passed" start-time="2026-12-01 09:39:02Z" end-time="2026-12-01 09:39:03Z" duration="0.233062" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1292" name="Tests" fullname="Neuralife.VirtualHand.Editor.Tests" runstate="Runnable" testcasecount="33" result="Passed" start-time="2026-12-01 09:39:02Z" end-time="2026-12-01 09:39:03Z" duration="0.229547" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1278" name="VirtualKeyboardGeometryTests" fullname="Neuralife.VirtualHand.Editor.Tests.VirtualKeyboardGeometryTests" classname="Neuralife.VirtualHand.Editor.Tests.VirtualKeyboardGeometryTests" runstate="Runnable" testcasecount="9" result="Passed" start-time="2026-12-01 09:39:02Z" end-time="2026-12-01 09:39:03Z" duration="0.225367" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1279" name="All26Centers_ClassifyToOwnKey" fullname="Neuralife.VirtualHand.Editor.Tests.VirtualKeyboardGeometryTests.All26Centers_ClassifyToOwnKey" methodname="All26Centers_ClassifyToOwnKey" classname="Neuralife.VirtualHand.Editor.Tests.VirtualKeyboardGeometryTests" runstate="Runnable" seed="1283012044" result="Passed" start-time="2026-12-01 09:39:02Z" end-time="2026-12-01 09:39:02Z" duration="0.006015" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1280" name="FourEdgesPerKey_LeftBottomOwned_RightTopExcluded" fullname="Neuralife.VirtualHand.Editor.Tests.VirtualKeyboardGeometryTests.FourEdgesPerKey_LeftBottomOwned_RightTopExcluded" methodname="FourEdgesPerKey_LeftBottomOwned_RightTopExcluded" classname="Neuralife.VirtualHand.Editor.Tests.VirtualKeyboardGeometryTests" runstate="Runnable" seed="445622552" result="Passed" start-time="2026-12-01 09:39:02Z" end-time="2026-12-01 09:39:02Z" duration="0.000410" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1281" name="GapsAndOffBoard_AreNone" fullname="Neuralife.VirtualHand.Editor.Tests.VirtualKeyboardGeometryTests.GapsAndOffBoard_AreNone" methodname="GapsAndOffBoard_AreNone" classname="Neuralife.VirtualHand.Editor.Tests.VirtualKeyboardGeometryTests" runstate="Runnable" seed="2080390336" result="Passed" start-time="2026-12-01 09:39:02Z" end-time="2026-12-01 09:39:02Z" duration="0.000134" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1284" name="MidpointRounding_AwayFromZero_Frozen" fullname="Neuralife.VirtualHand.Editor.Tests.VirtualKeyboardGeometryTests.MidpointRounding_AwayFromZero_Frozen" methodname="MidpointRounding_AwayFromZero_Frozen" classname="Neuralife.VirtualHand.Editor.Tests.VirtualKeyboardGeometryTests" runstate="Runnable" seed="43459198" result="Passed" start-time="2026-12-01 09:39:02Z" end-time="2026-12-01 09:39:02Z" duration="0.000257" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1283" name="NonfiniteProbe_RefusedBeforeConversion" fullname="Neuralife.VirtualHand.Editor.Tests.VirtualKeyboardGeometryTests.NonfiniteProbe_RefusedBeforeConversion" methodname="NonfiniteProbe_RefusedBeforeConversion" classname="Neuralife.VirtualHand.Editor.Tests.VirtualKeyboardGeometryTests" runstate="Runnable" seed="1311385964" result="Passed" start-time="2026-12-01 09:39:02Z" end-time="2026-12-01 09:39:02Z" duration="0.000088" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1286" name="ScaledBoard_Refused" fullname="Neuralife.VirtualHand.Editor.Tests.VirtualKeyboardGeometryTests.ScaledBoard_Refused" methodname="ScaledBoard_Refused" classname="Neuralife.VirtualHand.Editor.Tests.VirtualKeyboardGeometryTests" runstate="Runnable" seed="472320677" result="Passed" start-time="2026-12-01 09:39:02Z" end-time="2026-12-01 09:39:02Z" duration="0.000590" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1287" name="SceneBuilder_HighlightsExactlyOneCandidate" fullname="Neuralife.VirtualHand.Editor.Tests.VirtualKeyboardGeometryTests.SceneBuilder_HighlightsExactlyOneCandidate" methodname="SceneBuilder_HighlightsExactlyOneCandidate" classname="Neuralife.VirtualHand.Editor.Tests.VirtualKeyboardGeometryTests" runstate="Runnable" seed="192516502" result="Passed" start-time="2026-12-01 09:39:02Z" end-time="2026-12-01 09:39:03Z" duration="0.208560" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1282" name="SlabBoundary_PlusMinus6000Allowed_6001Refused" fullname="Neuralife.VirtualHand.Editor.Tests.VirtualKeyboardGeometryTests.SlabBoundary_PlusMinus6000Allowed_6001Refused" methodname="SlabBoundary_PlusMinus6000Allowed_6001Refused" classname="Neuralife.VirtualHand.Editor.Tests.VirtualKeyboardGeometryTests" runstate="Runnable" seed="853557984" result="Passed" start-time="2026-12-01 09:39:03Z" end-time="2026-12-01 09:39:03Z" duration="0.000226" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1285" name="TranslatedAndRotatedBoard_SameLocalProbe_SameClassification" fullname="Neuralife.VirtualHand.Editor.Tests.VirtualKeyboardGeometryTests.TranslatedAndRotatedBoard_SameLocalProbe_SameClassification" methodname="TranslatedAndRotatedBoard_SameLocalProbe_SameClassification" classname="Neuralife.VirtualHand.Editor.Tests.VirtualKeyboardGeometryTests" runstate="Runnable" seed="908955919" result="Passed" start-time="2026-12-01 09:39:03Z" end-time="2026-12-01 09:39:03Z" duration="0.000468" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
