@@ -6,5 +6,5 @@
     {"index": 0, "t_s": 0, "palm_position_m": [0, 0, 0], "palm_rotation_xyzw": [0, 0, 0, 1], "object_position_m": [0, 0, 0], "object_rotation_xyzw": [0, 0, 0, 1], "valid": true},
     {"index": 1, "t_s": 1, "palm_position_m": [0, 0, 0], "palm_rotation_xyzw": [0, 0, 0, 1], "object_position_m": [0, 0, 0], "object_rotation_xyzw": [0, 0.7071068, 0, 0.7071068], "valid": true}
   ],
-  "result": {"status": "completed", "relative_net_angle_rad": 1.57079625, "residual_angle_rad": 0}
+  "result": {"status": "completed", "relative_net_angle_rad": 1.57079625, "residual_angle_rad": 0, "cumulative_angle_rad": 1.57079637, "net_axis_palm_unit": [0, 1, 0], "observability": "marker-assisted"}
 }

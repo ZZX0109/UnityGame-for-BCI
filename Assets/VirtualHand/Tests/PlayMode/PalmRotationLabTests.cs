@@ -250,6 +250,98 @@ namespace Neuralife.VirtualHand.PlayTests
         }
 
         // ------------------------------------------------------------------
+        // ASTRA-DEV-GLM-H10-152-V1: cumulative angle, shortest axis-angle,
+        // per-segment q/-q stability, twist observability
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void OutAndBackRotationHasZeroNetButPiCumulative()
+        {
+            Assert.IsTrue(lab.BeginTrial("out-and-back-90"));
+            Assert.IsTrue(lab.RecordPose(0f));
+            objectRoot.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+            Assert.IsTrue(lab.RecordPose(1f));
+            objectRoot.transform.rotation = Quaternion.identity;
+            Assert.IsTrue(lab.RecordPose(2f));
+
+            var result = lab.CompleteTrial();
+            Assert.AreEqual("completed", result.Status);
+            Assert.AreEqual(0f, result.RelativeNetAngleRad.Value, ToleranceRad,
+                "out-and-back must return to the start orientation");
+            Assert.AreEqual(Mathf.PI, result.CumulativeAngleRad.Value, ToleranceRad,
+                "out 90° + back 90° must accumulate π of path rotation");
+        }
+
+        [Test]
+        public void SignFlipBetweenSegmentsDoesNotJumpCumulativeAngle()
+        {
+            Assert.IsTrue(lab.BeginTrial("q-minus-q-segments"));
+            Assert.IsTrue(lab.RecordPose(0f));
+            objectRoot.transform.rotation = Quaternion.Euler(0f, 45f, 0f);
+            Assert.IsTrue(lab.RecordPose(1f));
+            objectRoot.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+            Assert.IsTrue(lab.RecordPose(2f));
+
+            var result = lab.CompleteTrial();
+            Assert.AreEqual("completed", result.Status);
+            Assert.AreEqual(Mathf.PI / 2f, result.CumulativeAngleRad.Value, ToleranceRad,
+                "45° + 45° segments must accumulate 90° regardless of q/−q representation");
+            Assert.AreEqual(Mathf.PI / 2f, result.RelativeNetAngleRad.Value, ToleranceRad);
+        }
+
+        [Test]
+        public void ShortestAxisAngleMatchesExpectedAxisAndAngle()
+        {
+            Quaternion q = Quaternion.Euler(0f, 90f, 0f);
+            Assert.IsTrue(PalmRotationLab.TryShortestAxisAngle(q, out var axis, out var angle));
+            Assert.AreEqual(Mathf.PI / 2f, angle, ToleranceRad);
+            Assert.That(Vector3.Dot(axis, Vector3.up), Is.GreaterThan(0.999f), "axis must be +Y");
+
+            // −q is the same rotation: angle unchanged, axis equivalent.
+            var minusQ = new Quaternion(-q.x, -q.y, -q.z, -q.w);
+            Assert.IsTrue(PalmRotationLab.TryShortestAxisAngle(minusQ, out var axis2, out var angle2));
+            Assert.AreEqual(angle, angle2, ToleranceRad);
+            Assert.That(Vector3.Dot(axis, axis2), Is.GreaterThan(0.999f), "axis must survive sign flip");
+
+            Assert.IsFalse(PalmRotationLab.TryShortestAxisAngle(Quaternion.identity, out _, out float zero),
+                "identity has no axis");
+            Assert.AreEqual(0f, zero, ToleranceRad);
+        }
+
+        [Test]
+        public void GeometryOnlyObservabilityWhenNoMarkerAxisConfigured()
+        {
+            lab.markerLocalAxis = Vector3.zero; // no marker: twist unobservable
+            Assert.IsTrue(lab.BeginTrial("geometry-only"));
+            Assert.IsTrue(lab.RecordPose(0f));
+            objectRoot.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+            Assert.IsTrue(lab.RecordPose(1f));
+
+            var result = lab.CompleteTrial();
+            Assert.AreEqual("completed", result.Status);
+            Assert.AreEqual("geometry-only", result.Observability,
+                "without a marker axis, cylinder/sphere twist must be declared unobservable");
+            // The mathematical net axis of q_rel is still reported — the
+            // observability label is about shape-appearance verification.
+            Assert.IsTrue(result.NetAxisPalmUnit.HasValue);
+            Assert.That(Vector3.Dot(result.NetAxisPalmUnit.Value, Vector3.up), Is.GreaterThan(0.999f));
+        }
+
+        [Test]
+        public void MarkerAssistedObservabilityWithConfiguredMarker()
+        {
+            Assert.IsTrue(lab.BeginTrial("marker-assisted"));
+            Assert.IsTrue(lab.RecordPose(0f));
+            objectRoot.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+            Assert.IsTrue(lab.RecordPose(1f));
+
+            var result = lab.CompleteTrial();
+            Assert.AreEqual("marker-assisted", result.Observability,
+                "a configured marker axis makes roll observable");
+            Assert.IsTrue(result.NetAxisPalmUnit.HasValue);
+        }
+
+        // ------------------------------------------------------------------
         // Trace contract
         // ------------------------------------------------------------------
 
@@ -269,6 +361,8 @@ namespace Neuralife.VirtualHand.PlayTests
             StringAssert.Contains("\"fixture_kind\": \"synthetic\"", json);
             StringAssert.Contains("\"status\": \"completed\"", json);
             StringAssert.Contains("\"residual_angle_rad\":", json);
+            StringAssert.Contains("\"cumulative_angle_rad\":", json);
+            StringAssert.Contains("\"observability\": \"marker-assisted\"", json);
         }
 
         [Test]
