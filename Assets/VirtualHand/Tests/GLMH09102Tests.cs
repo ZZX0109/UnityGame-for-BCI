@@ -133,5 +133,90 @@ namespace Neuralife.VirtualHand.Tests
             Assert.Throws<ArgumentException>(() => rt.EndHold(6, FingerContactEventType.Held, 1.2),
                 "only Up/Cancel are terminals");
         }
+        // ------------------------------------------------------------------
+        // Rework r2: finite-only registration + owner-transition authority
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void R2_Register_RejectsNonFiniteValues()
+        {
+            var rt = new GLMH09102Runtime();
+            Assert.Throws<ArgumentException>(() => rt.Register(1, Cfg(mass: float.NaN)));
+            Assert.Throws<ArgumentException>(() => rt.Register(1, Cfg(mass: float.PositiveInfinity)));
+            Assert.Throws<ArgumentException>(() => rt.Register(1, Cfg(friction: float.NaN)));
+            Assert.Throws<ArgumentException>(() => rt.Register(1, Cfg(friction: float.NegativeInfinity)));
+            Assert.Throws<ArgumentException>(() => rt.Register(1, Cfg(maxSlip: float.NaN)));
+            Assert.Throws<ArgumentException>(() => rt.Register(1, Cfg(mass: 0.2f, friction: float.PositiveInfinity)));
+            // A valid config registers after all refusals.
+            rt.Register(1, Cfg());
+            Assert.IsTrue(rt.BeginHold(1, FingerContactHand.Left, 1.0, 1f));
+        }
+
+        [Test]
+        public void R2_BeginHold_DoesNotOverwriteAnOpenEpisode()
+        {
+            var rt = new GLMH09102Runtime();
+            rt.Register(2, Cfg());
+            Assert.IsTrue(rt.BeginHold(2, FingerContactHand.Left, 1.0, 1f));
+            Assert.IsFalse(rt.BeginHold(2, FingerContactHand.Right, 1.5, 1f),
+                "a second acquire without a confirmed terminal must not overwrite the episode");
+            Assert.IsTrue(rt.IsHeld(2));
+        }
+
+        [Test]
+        public void R2_OwnerTransitions_DriveTheSimulatorEpisodes()
+        {
+            var rt = new GLMH09102Runtime();
+            rt.Register(3, Cfg(mass: 0.2f, friction: 0.8f));
+
+            ulong seq = 0;
+            GraspTransition Acquire() => new GraspTransition
+            {
+                Type = GraspTransitionType.GraspAcquired, ObjectId = 3,
+                OwnerHand = FingerContactHand.Left, HasOwner = true,
+                ParticipatingFingers = new[] { FingerContactFinger.Thumb, FingerContactFinger.Index },
+                Mode = GraspMode.Pinch, Time = 1.0, TransitionSequence = ++seq,
+            };
+            GraspTransition Release() => new GraspTransition
+            {
+                Type = GraspTransitionType.GraspReleased, ObjectId = 3,
+                OwnerHand = FingerContactHand.Left, HasOwner = true,
+                ParticipatingFingers = new[] { FingerContactFinger.Thumb, FingerContactFinger.Index },
+                Mode = GraspMode.Pinch, Time = 2.0, TransitionSequence = ++seq,
+            };
+
+            Assert.AreEqual(1, rt.ConsumeOwnerTransitions(new[] { Acquire() }, 1f));
+            Assert.IsTrue(rt.IsHeld(3));
+
+            // A duplicate acquire changes nothing (episode already open).
+            Assert.AreEqual(0, rt.ConsumeOwnerTransitions(new[] { Acquire() }, 1f));
+            Assert.IsTrue(rt.IsHeld(3));
+
+            Assert.AreEqual(1, rt.ConsumeOwnerTransitions(new[] { Release() }, 1f));
+            Assert.IsFalse(rt.IsHeld(3));
+        }
+
+        [Test]
+        public void R2_OwnerCancel_MarksTheDrop()
+        {
+            var rt = new GLMH09102Runtime();
+            rt.Register(4, Cfg());
+            rt.ConsumeOwnerTransitions(new[]
+            {
+                new GraspTransition { Type = GraspTransitionType.GraspAcquired, ObjectId = 4,
+                    OwnerHand = FingerContactHand.Right, HasOwner = true,
+                    ParticipatingFingers = new[] { FingerContactFinger.Index },
+                    Mode = GraspMode.Pinch, Time = 1.0, TransitionSequence = 1 },
+            }, 1f);
+            rt.ConsumeOwnerTransitions(new[]
+            {
+                new GraspTransition { Type = GraspTransitionType.GraspCancelled, ObjectId = 4,
+                    OwnerHand = FingerContactHand.Right, HasOwner = true,
+                    ParticipatingFingers = System.Array.Empty<FingerContactFinger>(),
+                    Mode = GraspMode.Pinch, Time = 1.5, TransitionSequence = 2 },
+            }, 1f);
+            Assert.IsFalse(rt.IsHeld(4));
+            StringAssert.Contains("drop", rt.Log[rt.Log.Count - 1]);
+        }
     }
 }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Interaction.Grasp;
 using UnityEngine;
 
 namespace Neuralife.VirtualHand.Interaction.Grasp
@@ -113,11 +114,21 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
         /// <summary>Registers (or replaces) the physics config for one fixture id.</summary>
         public void Register(int objectId, GraspPhysicsConfig config)
         {
-            if (config.MassKg <= 0f) throw new ArgumentException("mass must be positive");
-            if (config.FrictionCoefficient < 0f) throw new ArgumentException("friction must be non-negative");
-            if (config.GravityMetresPerS2 <= 0f) throw new ArgumentException("gravity must be positive");
+            // Rework r2: reject EVERY non-finite value, then range-check.
+            if (!IsFinite(config.MassKg) || config.MassKg <= 0f)
+                throw new ArgumentException("mass must be finite and positive");
+            if (!IsFinite(config.FrictionCoefficient) || config.FrictionCoefficient < 0f)
+                throw new ArgumentException("friction must be finite and non-negative");
+            if (!IsFinite(config.GravityMetresPerS2) || config.GravityMetresPerS2 <= 0f)
+                throw new ArgumentException("gravity must be finite and positive");
+            if (!IsFinite(config.MaxSlipMetres) || config.MaxSlipMetres <= 0f)
+                throw new ArgumentException("max slip must be finite and positive");
+            if (!IsFinite(config.SizeMetres) || config.SizeMetres < 0f)
+                throw new ArgumentException("size must be finite and non-negative");
             _configs[objectId] = config;
         }
+
+        private static bool IsFinite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
 
         /// <summary>Simulation log lines (acquire/slip/drop/release diagnostics).</summary>
         public IReadOnlyList<string> Log => _log;
@@ -135,6 +146,11 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
         /// </summary>
         public bool BeginHold(int objectId, FingerContactHand hand, double time, float aperture01)
         {
+            if (_held.ContainsKey(objectId))
+            {
+                _log.Add($"{time:F3} object {objectId}: acquire refused (episode already open — requires a confirmed terminal first)");
+                return false;
+            }
             if (!_configs.TryGetValue(objectId, out var cfg))
             {
                 _log.Add($"{time:F3} object {objectId}: acquire refused (no physics config)");
@@ -242,6 +258,47 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
             ep.Diagnostics.GripForceAvailableN = ep.SqueezeN * cfg.FrictionCoefficient;
             ep.Diagnostics.InertiaProxyKgM2PerS = cfg.MassKg * velocity.magnitude;
             ep.Diagnostics.SlipMetres = ep.SlipMetres;
+        }
+
+        /// <summary>
+        /// Rework r2: opens/closes simulator episodes ONLY from the accepted
+        /// owner transition stream (BimanualGraspCoordinator). GraspAcquired
+        /// opens a hold (with the reported aperture); GraspReleased /
+        /// GraspCancelled close it (Cancel = drop). No episode is ever
+        /// opened or overwritten without a confirmed owner transition.
+        /// </summary>
+        public int ConsumeOwnerTransitions(IReadOnlyList<GraspTransition> transitions, float aperture01)
+        {
+            if (transitions == null) throw new ArgumentNullException(nameof(transitions));
+            int changed = 0;
+            foreach (var t in transitions)
+            {
+                switch (t.Type)
+                {
+                    case GraspTransitionType.GraspAcquired:
+                        if (t.HasOwner &&
+                            BeginHold(t.ObjectId, t.OwnerHand, t.Time, aperture01))
+                            changed++;
+                        break;
+
+                    case GraspTransitionType.GraspReleased:
+                        if (IsHeld(t.ObjectId))
+                        {
+                            EndHold(t.ObjectId, FingerContactEventType.Up, t.Time);
+                            changed++;
+                        }
+                        break;
+
+                    case GraspTransitionType.GraspCancelled:
+                        if (IsHeld(t.ObjectId))
+                        {
+                            EndHold(t.ObjectId, FingerContactEventType.Cancel, t.Time);
+                            changed++;
+                        }
+                        break;
+                }
+            }
+            return changed;
         }
     }
 }
