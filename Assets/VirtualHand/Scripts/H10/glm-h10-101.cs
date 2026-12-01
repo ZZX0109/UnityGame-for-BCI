@@ -38,6 +38,19 @@ namespace Neuralife.VirtualHand.Interaction
     }
 
     /// <summary>
+    /// One coordinate sample of the object's pose during a transfer (rework
+    /// r2): palm-relative position (metres) and palm-relative rotation
+    /// (quaternion), stamped with the shared monotonic clock.
+    /// </summary>
+    public struct TransferPoseSample
+    {
+        public double Time;
+        public int ObjectId;
+        public Vector3 PalmLocalPosition;
+        public Quaternion PalmLocalRotation;
+    }
+
+    /// <summary>
     /// H10-101: fingertip-to-palm translation and inter-finger pass-off
     /// scenario layer.
     ///
@@ -60,9 +73,12 @@ namespace Neuralife.VirtualHand.Interaction
         private sealed class Carry
         {
             public FingerContactFinger Carrier;
+            public int ObjectId = -1;
             public TransferPhase Phase = TransferPhase.OnFingertip;
             public float Travelled;
             public Vector3 AnchorObjectLocal;
+            /// <summary>Rework r2: palm-relative coordinate trajectory of the object.</summary>
+            public List<TransferPoseSample> Trajectory = new List<TransferPoseSample>();
         }
 
         private readonly Dictionary<FingerContactHand, Carry> _carries =
@@ -113,51 +129,84 @@ namespace Neuralife.VirtualHand.Interaction
         {
             if (!_carries.TryGetValue(e.Hand, out var carry))
             {
-                // New carry episode on this hand.
-                _carries[e.Hand] = new Carry { Carrier = e.Finger, AnchorObjectLocal = e.Point };
+                // New carry episode on this hand, BOUND to the object id.
+                _carries[e.Hand] = new Carry
+                {
+                    Carrier = e.Finger, ObjectId = e.ObjectId, AnchorObjectLocal = e.Point,
+                    Trajectory =
+                    {
+                        new TransferPoseSample
+                        {
+                            Time = e.Time, ObjectId = e.ObjectId,
+                            PalmLocalPosition = e.Point,
+                            PalmLocalRotation = Quaternion.identity,
+                        }
+                    },
+                };
                 _log.Add(Entry(e.Hand, e.Finger, TransferPhase.OnFingertip, 0f, "fingertip_contact", time));
                 return;
             }
+            if (carry.ObjectId != e.ObjectId)
+            {
+                // A Down for a DIFFERENT object never disturbs the active carry.
+                return;
+            }
 
-            // A second finger taking the object = pass-off.
+            // A second finger taking the SAME object = pass-off.
             var previous = carry.Carrier;
             carry.Carrier = e.Finger;
             carry.Phase = TransferPhase.PassedToOtherFinger;
             carry.Travelled = 0f;
             carry.AnchorObjectLocal = e.Point;
+            carry.Trajectory.Clear();
             _log.Add(Entry(e.Hand, e.Finger, TransferPhase.PassedToOtherFinger, 0f,
                 $"pass_off from {previous}", time));
         }
 
         private void OnCancel(FingerContactEvent e, double time)
         {
-            if (!_carries.TryGetValue(e.Hand, out var carry) || carry.Carrier != e.Finger) return;
+            // Rework r2: only a cancel on the CARRYING (hand, object) pair can
+            // drop the scenario; a stale foreign-object cancel is ignored.
+            if (!_carries.TryGetValue(e.Hand, out var carry) || carry.Carrier != e.Finger ||
+                carry.ObjectId != e.ObjectId) return;
             _carries.Remove(e.Hand);
             _log.Add(Entry(e.Hand, e.Finger, TransferPhase.Dropped, carry.Travelled, "dropped", time));
         }
 
         private void OnUp(FingerContactEvent e, double time)
         {
-            if (!_carries.TryGetValue(e.Hand, out var carry) || carry.Carrier != e.Finger) return;
+            if (!_carries.TryGetValue(e.Hand, out var carry) || carry.Carrier != e.Finger ||
+                carry.ObjectId != e.ObjectId) return;
             _carries.Remove(e.Hand);
             _log.Add(Entry(e.Hand, e.Finger, TransferPhase.Dropped, carry.Travelled, "carrier_released", time));
         }
 
         /// <summary>
-        /// Feeds one fingertip-to-palm translation observation (metres along
-        /// the finger's long axis). When the accumulated translation reaches
+        /// Feeds one fingertip-to-palm translation observation bound to the
+        /// OBJECT (rework r2): metres along the finger's long axis plus the
+        /// object's palm-relative pose at this instant, appended to the
+        /// coordinate trajectory. When the accumulated translation reaches
         /// the palm distance the phase becomes InPalm (exactly once per
-        /// arrival). Only valid while the phase is OnFingertip/SlidingToPalm.
+        /// arrival). Only valid while the phase is OnFingertip/SlidingToPalm
+        /// and the object id matches the active carry.
         /// </summary>
-        public bool FeedTranslation(FingerContactHand hand, float metresTowardsPalm, double time)
+        public bool FeedTranslation(FingerContactHand hand, int objectId, float metresTowardsPalm,
+            Vector3 palmLocalPosition, Quaternion palmLocalRotation, double time)
         {
             if (float.IsNaN(metresTowardsPalm) || float.IsInfinity(metresTowardsPalm))
                 throw new ArgumentException("translation must be finite");
             if (!_carries.TryGetValue(hand, out var carry)) return false;
+            if (carry.ObjectId != objectId) return false;
             if (carry.Phase != TransferPhase.OnFingertip && carry.Phase != TransferPhase.SlidingToPalm)
                 return false;
 
             carry.Travelled += Mathf.Max(0f, metresTowardsPalm);
+            carry.Trajectory.Add(new TransferPoseSample
+            {
+                Time = time, ObjectId = objectId,
+                PalmLocalPosition = palmLocalPosition,
+                PalmLocalRotation = palmLocalRotation,
+            });
             if (carry.Phase == TransferPhase.OnFingertip)
             {
                 carry.Phase = TransferPhase.SlidingToPalm;
@@ -171,6 +220,14 @@ namespace Neuralife.VirtualHand.Interaction
             }
             return false;
         }
+
+        /// <summary>The coordinate trajectory of the given hand's carry (rework r2).</summary>
+        public IReadOnlyList<TransferPoseSample> TrajectoryOf(FingerContactHand hand) =>
+            _carries.TryGetValue(hand, out var c) ? (IReadOnlyList<TransferPoseSample>)c.Trajectory : Array.Empty<TransferPoseSample>();
+
+        /// <summary>Object id bound to the given hand's active carry, or -1.</summary>
+        public int ObjectIdOf(FingerContactHand hand) =>
+            _carries.TryGetValue(hand, out var c) ? c.ObjectId : -1;
 
         private static TransferLogEntry Entry(FingerContactHand hand, FingerContactFinger finger,
             TransferPhase phase, float travelled, string reason, double time) =>

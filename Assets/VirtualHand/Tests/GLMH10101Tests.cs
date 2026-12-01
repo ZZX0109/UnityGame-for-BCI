@@ -13,6 +13,8 @@ namespace Neuralife.VirtualHand.Tests
     {
         private static ulong _seq;
 
+        private static GLMH10101Runtime NewRuntime() => new GLMH10101Runtime(0.06f);
+
         private static FingerContactEvent Ev(FingerContactEventType type, FingerContactHand hand,
             FingerContactFinger finger, int objectId, double t)
         {
@@ -33,11 +35,11 @@ namespace Neuralife.VirtualHand.Tests
             rt.Consume(new[] { Ev(FingerContactEventType.Down, FingerContactHand.Left, FingerContactFinger.Index, 1, 1.0) }, 1.0);
             Assert.AreEqual(TransferPhase.OnFingertip, rt.PhaseOf(FingerContactHand.Left));
 
-            Assert.IsFalse(rt.FeedTranslation(FingerContactHand.Left, 0.03f, 1.1), "not yet at the palm");
+            Assert.IsFalse(rt.FeedTranslation(FingerContactHand.Left, rt.ObjectIdOf(FingerContactHand.Left) >= 0 ? rt.ObjectIdOf(FingerContactHand.Left) : DEFAULT_OBJ, 0.03f, Vector3.zero, Quaternion.identity, 1.1), "not yet at the palm");
             Assert.AreEqual(TransferPhase.SlidingToPalm, rt.PhaseOf(FingerContactHand.Left));
             Assert.AreEqual(0.03f, rt.Travelled(FingerContactHand.Left), 1e-5f);
 
-            Assert.IsTrue(rt.FeedTranslation(FingerContactHand.Left, 0.03f, 1.2), "palm arrival reported once");
+            Assert.IsTrue(rt.FeedTranslation(FingerContactHand.Left, rt.ObjectIdOf(FingerContactHand.Left) >= 0 ? rt.ObjectIdOf(FingerContactHand.Left) : DEFAULT_OBJ, 0.03f, Vector3.zero, Quaternion.identity, 1.2), "palm arrival reported once");
             Assert.AreEqual(TransferPhase.InPalm, rt.PhaseOf(FingerContactHand.Left));
             Assert.AreEqual(0.06f, rt.Travelled(FingerContactHand.Left), 1e-5f);
 
@@ -50,7 +52,7 @@ namespace Neuralife.VirtualHand.Tests
         {
             var rt = new GLMH10101Runtime(0.06f);
             rt.Consume(new[] { Ev(FingerContactEventType.Down, FingerContactHand.Right, FingerContactFinger.Index, 2, 1.0) }, 1.0);
-            rt.FeedTranslation(FingerContactHand.Right, 0.05f, 1.1);
+            rt.FeedTranslation(FingerContactHand.Right, rt.ObjectIdOf(FingerContactHand.Right) >= 0 ? rt.ObjectIdOf(FingerContactHand.Right) : DEFAULT_OBJ, 0.05f, Vector3.zero, Quaternion.identity, 1.1);
 
             // Middle finger takes the object.
             rt.Consume(new[] { Ev(FingerContactEventType.Down, FingerContactHand.Right, FingerContactFinger.Middle, 2, 1.5) }, 1.5);
@@ -70,7 +72,7 @@ namespace Neuralife.VirtualHand.Tests
         {
             var rt = new GLMH10101Runtime(0.06f);
             rt.Consume(new[] { Ev(FingerContactEventType.Down, FingerContactHand.Left, FingerContactFinger.Thumb, 3, 1.0) }, 1.0);
-            rt.FeedTranslation(FingerContactHand.Left, 0.02f, 1.1);
+            rt.FeedTranslation(FingerContactHand.Left, rt.ObjectIdOf(FingerContactHand.Left) >= 0 ? rt.ObjectIdOf(FingerContactHand.Left) : DEFAULT_OBJ, 0.02f, Vector3.zero, Quaternion.identity, 1.1);
             rt.Consume(new[] { Ev(FingerContactEventType.Cancel, FingerContactHand.Left, FingerContactFinger.Thumb, 3, 1.2) }, 1.2);
 
             Assert.AreEqual(TransferPhase.None, rt.PhaseOf(FingerContactHand.Left));
@@ -82,10 +84,10 @@ namespace Neuralife.VirtualHand.Tests
         public void TranslationOnEmptyHand_IsRefused()
         {
             var rt = new GLMH10101Runtime(0.06f);
-            Assert.IsFalse(rt.FeedTranslation(FingerContactHand.Left, 0.05f, 1.0));
+            Assert.IsFalse(rt.FeedTranslation(FingerContactHand.Left, rt.ObjectIdOf(FingerContactHand.Left) >= 0 ? rt.ObjectIdOf(FingerContactHand.Left) : DEFAULT_OBJ, 0.05f, Vector3.zero, Quaternion.identity, 1.0));
             rt.Consume(new[] { Ev(FingerContactEventType.Down, FingerContactHand.Left, FingerContactFinger.Index, 4, 1.0) }, 1.0);
             rt.Consume(new[] { Ev(FingerContactEventType.Up, FingerContactHand.Left, FingerContactFinger.Index, 4, 1.5) }, 1.5);
-            Assert.IsFalse(rt.FeedTranslation(FingerContactHand.Left, 0.05f, 1.6),
+            Assert.IsFalse(rt.FeedTranslation(FingerContactHand.Left, rt.ObjectIdOf(FingerContactHand.Left) >= 0 ? rt.ObjectIdOf(FingerContactHand.Left) : DEFAULT_OBJ, 0.05f, Vector3.zero, Quaternion.identity, 1.6),
                 "translation after terminal is refused");
         }
 
@@ -99,13 +101,13 @@ namespace Neuralife.VirtualHand.Tests
                 Ev(FingerContactEventType.Down, FingerContactHand.Right, FingerContactFinger.Ring, 6, 1.0),
             }, 1.0);
 
-            rt.FeedTranslation(FingerContactHand.Left, 0.06f, 1.2);
+            rt.FeedTranslation(FingerContactHand.Left, rt.ObjectIdOf(FingerContactHand.Left) >= 0 ? rt.ObjectIdOf(FingerContactHand.Left) : DEFAULT_OBJ, 0.06f, Vector3.zero, Quaternion.identity, 1.2);
             Assert.AreEqual(TransferPhase.InPalm, rt.PhaseOf(FingerContactHand.Left));
             Assert.AreEqual(TransferPhase.OnFingertip, rt.PhaseOf(FingerContactHand.Right),
                 "the other hand's scenario is independent");
 
             // Negative translation contributes nothing.
-            rt.FeedTranslation(FingerContactHand.Right, -0.05f, 1.3);
+            rt.FeedTranslation(FingerContactHand.Right, 6, -0.05f, Vector3.zero, Quaternion.identity, 1.3);
             Assert.AreEqual(0f, rt.Travelled(FingerContactHand.Right), 1e-6f);
         }
 
@@ -118,7 +120,56 @@ namespace Neuralife.VirtualHand.Tests
             var rt = new GLMH10101Runtime();
             rt.Consume(new[] { Ev(FingerContactEventType.Down, FingerContactHand.Left, FingerContactFinger.Index, 7, 1.0) }, 1.0);
             Assert.Throws<System.ArgumentException>(
-                () => rt.FeedTranslation(FingerContactHand.Left, float.PositiveInfinity, 1.1));
+                () => rt.FeedTranslation(FingerContactHand.Left, 7, float.PositiveInfinity, Vector3.zero, Quaternion.identity, 1.1));
+        }
+        private const int DEFAULT_OBJ = -1;
+
+        // ------------------------------------------------------------------
+        // Rework r2: object binding, palm-pose trajectory, foreign cancel
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void R2_StaleForeignObjectCancel_DoesNotDropActiveCarry()
+        {
+            var rt = NewRuntime();
+            rt.Consume(new[] { Ev(FingerContactEventType.Down, FingerContactHand.Left, FingerContactFinger.Index, 1, 1.0) }, 1.0);
+            Assert.AreEqual(1, rt.ObjectIdOf(FingerContactHand.Left));
+
+            rt.FeedTranslation(FingerContactHand.Left, 1, 0.02f, Vector3.zero, Quaternion.identity, 1.05);
+            Assert.AreEqual(TransferPhase.SlidingToPalm, rt.PhaseOf(FingerContactHand.Left));
+
+            // A cancel naming a DIFFERENT object (foreign/stale) is ignored.
+            rt.Consume(new[] { Ev(FingerContactEventType.Cancel, FingerContactHand.Left, FingerContactFinger.Index, 99, 1.1) }, 1.1);
+            Assert.AreEqual(TransferPhase.SlidingToPalm, rt.PhaseOf(FingerContactHand.Left),
+                "a foreign-object cancel must not disturb the active carry");
+        }
+
+        [Test]
+        public void R2_Trajectory_RecordsCoordinatePoseSamples()
+        {
+            var rt = NewRuntime();
+            rt.Consume(new[] { Ev(FingerContactEventType.Down, FingerContactHand.Left, FingerContactFinger.Index, 1, 1.0) }, 1.0);
+
+            rt.FeedTranslation(FingerContactHand.Left, 1, 0.02f, new Vector3(0.01f, 0.02f, 0.03f), Quaternion.Euler(10, 0, 0), 1.1);
+            rt.FeedTranslation(FingerContactHand.Left, 1, 0.02f, new Vector3(0.01f, 0.04f, 0.03f), Quaternion.Euler(20, 0, 0), 1.2);
+            rt.FeedTranslation(FingerContactHand.Left, 1, 0.02f, new Vector3(0.01f, 0.06f, 0.03f), Quaternion.Euler(30, 0, 0), 1.3);
+
+            var traj = rt.TrajectoryOf(FingerContactHand.Left);
+            Assert.AreEqual(4, traj.Count, "anchor + 3 fed samples");
+            Assert.AreEqual(1, traj[2].ObjectId);
+            Assert.AreEqual(0.06f, traj[3].PalmLocalPosition.y, 1e-5f, "the trajectory is a real coordinate path");
+            Assert.AreEqual(30f, traj[3].PalmLocalRotation.eulerAngles.x, 1e-3f);
+            Assert.Greater(traj[3].Time, traj[1].Time, "monotonic time along the trajectory");
+        }
+
+        [Test]
+        public void R2_FeedWithWrongObjectId_IsRefused()
+        {
+            var rt = NewRuntime();
+            rt.Consume(new[] { Ev(FingerContactEventType.Down, FingerContactHand.Left, FingerContactFinger.Index, 1, 1.0) }, 1.0);
+            Assert.IsFalse(rt.FeedTranslation(FingerContactHand.Left, 999, 0.03f, Vector3.zero, Quaternion.identity, 1.1),
+                "a translation for a foreign object id is refused");
+            Assert.AreEqual(0f, rt.Travelled(FingerContactHand.Left), 1e-6f);
         }
     }
 }
