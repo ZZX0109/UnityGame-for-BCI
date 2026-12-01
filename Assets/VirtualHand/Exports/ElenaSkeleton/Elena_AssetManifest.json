@@ -1,0 +1,27 @@
+{
+  "schema": "elena-asset-manifest/v1",
+  "exporter_version": "elena-skeleton-export/v1",
+  "unity_version": "2022.3.62f3c1",
+  "units": "Unity world units; project convention 1 unit = 1 metre. LocalPosition remains parent-local Unity units.",
+  "coordinates": "Unity left-handed world convention: +X right, +Y up, +Z forward; each hand exported in its own prefab transform state.",
+  "quaternion_order": "x,y,z,w; original Unity value retained; q and -q are compared by abs(dot), never component sign rewriting.",
+  "matrix_order": "JSON arrays are explicit row-major field order m00,m01,...,m33. Unity Matrix4x4 values are not transposed.",
+  "bindpose_semantics": "Raw Mesh.bindposes[i] mapping mesh vertices into bones[i] space; separately checked against bone.worldToLocalMatrix * renderer.localToWorldMatrix.",
+  "float_precision": "Invariant-culture IEEE-754 single values formatted with R (round-trip).",
+  "manifest_hash_scope": "output_sha256 excludes this manifest to avoid a self-referential hash.",
+  "source_assets": [
+    {"path": "Assets/VirtualHand/Models/ElenaFF/ElenaHand_R.glb", "guid": "d408a0916afd87c4ab831e603864d54e", "sha256": "3eb51d0b612fb4b5f3b63c9e32ac145be191abcfd38ca7d3c5cf4fe0a7ee2d58"},
+    {"path": "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab", "guid": "714ae2fc76729e34b82899778196734d", "sha256": "5fc52c133b72ec7695ef59c9d4166f39d152a9cf84b0a6615eb94aaa172351e6"},
+    {"path": "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab", "guid": "eb7b1c39537c77148bc2751297aee97d", "sha256": "7f68d05e21cc7328574f220de51426c69f6e9be1340da19d6758cceaf36f7dbb"},
+    {"path": "Assets/VirtualHand/Resources/Rig/ElenaFF/ElenaNativeRig_R.asset", "guid": "4bb3abbb17fc02447b5fbfb277dc3ce0", "sha256": "b4613801530dffa5517289bd058e979f6b8ef5109b26bda4bb15ff3af9606ef9"}
+  ],
+  "output_sha256": {
+    "Elena_ExportSummary.md": "c018173d7e039909c006d44d41c44c5582f185c2b5c1c32bca5348ee45aa5c34",
+    "Elena_Left_Skeleton.json": "389b3ab44648d5131cd6f8834992a308d8775127ce5ec8a056f2e81ccff48e07",
+    "Elena_Rig_Mapping.csv": "c10d21ed42710d5a0d6e53264aa7ac034a26b82dbbc606bce6165dbffca4cbd5",
+    "Elena_Right_Skeleton.json": "e890efa3d6c0b9ed3ba7b3784fe5c07e9ade2fc3499164f9ae07dc7016c523e9",
+    "Elena_SkinningBindings.json": "5d91c97f5f6c385659b4e5af49b807557f574ee82eb6016d03c3287f2f6b5fa2",
+    "README.md": "075b55cfa4ea3ddbc4b6331b8209ad784966ec70e29920af108030c9f0ca60c4",
+    "RedundancyAudit.md": "78091943fa42d97e7cc8147eaf387ad45c746f9bf3f483a772d88e6b6d29db53"
+  }
+}
