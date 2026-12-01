@@ -1,4 +1,5 @@
 using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Interaction.Grasp;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -11,25 +12,39 @@ namespace Neuralife.VirtualHand.Tests
     /// </summary>
     public class GLMH10102Tests
     {
+        /// <summary>Rework r2: builds the authoritative GraspAcquired transition BeginRotate requires.</summary>
+        private static GraspTransition Acquired(int objectId, FingerContactHand hand = FingerContactHand.Left)
+        {
+            return new GraspTransition
+            {
+                Type = GraspTransitionType.GraspAcquired, ObjectId = objectId,
+                OwnerHand = hand, HasOwner = true,
+                ParticipatingFingers = new[] { FingerContactFinger.Thumb, FingerContactFinger.Index },
+                Mode = GraspMode.Pinch, Time = 1.0, TransitionSequence = 1,
+            };
+        }
+
+        private static bool Begin(GLMH10102Runtime rt, int objectId, bool isSphere)
+            => rt.BeginRotate(objectId, isSphere, 1.0, Acquired(objectId));
         [Test]
         public void BeginRotate_OncePerObject()
         {
             var rt = new GLMH10102Runtime();
-            Assert.IsTrue(rt.BeginRotate(1, isSphere: false, 1.0));
-            Assert.IsFalse(rt.BeginRotate(1, isSphere: false, 1.1), "double begin is refused");
+            Assert.IsTrue(rt.BeginRotate(1, isSphere: false, time: 1.0, acquireTransition: Acquired(1)));
+            Assert.IsFalse(rt.BeginRotate(1, isSphere: false, time: 1.1, acquireTransition: Acquired(1)), "double begin is refused");
             rt.EndRotate(1, 1.2);
-            Assert.IsTrue(rt.BeginRotate(1, isSphere: true, 1.3), "after end, a new scenario may start");
+            Assert.IsTrue(rt.BeginRotate(1, isSphere: true, time: 1.3, acquireTransition: Acquired(1)), "after end, a new scenario may start");
         }
 
         [Test]
         public void CylinderRotation_AccumulatesSigned()
         {
             var rt = new GLMH10102Runtime();
-            rt.BeginRotate(2, isSphere: false, 1.0);
+            rt.BeginRotate(2, isSphere: false, time: 1.0, acquireTransition: Acquired(2));
 
-            Assert.IsTrue(rt.Rotate(2, 0.5f, 1.1));
-            Assert.IsTrue(rt.Rotate(2, 0.25f, 1.2));
-            Assert.IsTrue(rt.Rotate(2, -0.1f, 1.3));
+            Assert.IsTrue(rt.Rotate(2, 0.5f, Quaternion.identity, 1.1));
+            Assert.IsTrue(rt.Rotate(2, 0.25f, Quaternion.identity, 1.2));
+            Assert.IsTrue(rt.Rotate(2, -0.1f, Quaternion.identity, 1.3));
             Assert.AreEqual(0.65f, rt.CumulativeRotation(2), 1e-5f, "rotation is signed and accumulates");
             Assert.AreEqual(3, rt.Log.Count - 1, "three rotate lines after rotate_ready");
         }
@@ -38,7 +53,7 @@ namespace Neuralife.VirtualHand.Tests
         public void FlipPast90Degrees_ThenRestore()
         {
             var rt = new GLMH10102Runtime();
-            rt.BeginRotate(3, isSphere: true, 1.0);
+            rt.BeginRotate(3, isSphere: true, time: 1.0, acquireTransition: Acquired(3));
 
             Assert.IsTrue(rt.Tilt(3, Mathf.PI / 2f, 1.1), "tilt accepted");
             Assert.AreEqual(ObjectOrientation.Flipped, rt.Log[rt.Log.Count - 1].Orientation);
@@ -60,7 +75,7 @@ namespace Neuralife.VirtualHand.Tests
         public void Tilt_ClampedToPi()
         {
             var rt = new GLMH10102Runtime();
-            rt.BeginRotate(4, isSphere: true, 1.0);
+            rt.BeginRotate(4, isSphere: true, time: 1.0, acquireTransition: Acquired(4));
             rt.Tilt(4, Mathf.PI * 1.5f, 1.1);
             Assert.AreEqual(Mathf.PI, rt.FlipAngle(4), 1e-5f, "tilt clamps at pi");
             rt.Tilt(4, -1f, 1.2);
@@ -71,7 +86,7 @@ namespace Neuralife.VirtualHand.Tests
         public void NotHeld_Refused()
         {
             var rt = new GLMH10102Runtime();
-            Assert.IsFalse(rt.Rotate(9, 1f, 1.0));
+            Assert.IsFalse(rt.Rotate(9, 1f, Quaternion.identity, 1.0));
             Assert.IsFalse(rt.Tilt(9, 1f, 1.0));
         }
 
@@ -79,9 +94,53 @@ namespace Neuralife.VirtualHand.Tests
         public void NonFinite_Throws()
         {
             var rt = new GLMH10102Runtime();
-            rt.BeginRotate(5, isSphere: false, 1.0);
-            Assert.Throws<System.ArgumentException>(() => rt.Rotate(5, float.NaN, 1.1));
+            rt.BeginRotate(5, isSphere: false, time: 1.0, acquireTransition: Acquired(5));
+            Assert.Throws<System.ArgumentException>(() => rt.Rotate(5, float.NaN, Quaternion.identity, 1.1));
             Assert.Throws<System.ArgumentException>(() => rt.Tilt(5, float.PositiveInfinity, 1.1));
+        }
+        // ------------------------------------------------------------------
+        // Rework r2: owner-transition gate + angular error accounting
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void R2_BeginRotate_WithoutConfirmedTransition_IsRefused()
+        {
+            var rt = new GLMH10102Runtime();
+            // A raw caller claim without an authoritative GraspAcquired.
+            var forged = Acquired(9);
+            forged.Type = GraspTransitionType.GraspMaintained;
+            Assert.IsFalse(rt.BeginRotate(9, isSphere: false, 1.0, forged),
+                "non-acquire transitions cannot open a rotation scenario");
+            Assert.IsFalse(rt.BeginRotate(9, isSphere: false, 1.0,
+                new GraspTransition { Type = GraspTransitionType.GraspAcquired, ObjectId = 8, HasOwner = true }),
+                "an object-id mismatch is refused");
+        }
+
+        [Test]
+        public void R2_AngularError_CylinderComputed_SphereUnobservable()
+        {
+            var cyl = new GLMH10102Runtime();
+            cyl.BeginRotate(1, isSphere: false, 1.0, Acquired(1));
+            cyl.Rotate(1, 0.7f, Quaternion.identity, 1.1);
+            Assert.AreEqual(0.3f, cyl.AngularError(1, 1.0f), 1e-5f,
+                "cylinder long-axis twist has a computable angular error");
+
+            var sph = new GLMH10102Runtime();
+            sph.BeginRotate(2, isSphere: true, 1.0, Acquired(2));
+            sph.Rotate(2, 0.7f, Quaternion.identity, 1.1);
+            Assert.AreEqual(0f, sph.AngularError(2, 1.0f), 1e-5f,
+                "sphere orientation about the axis is UNOBSERVABLE (labelled; error defined 0)");
+        }
+
+        [Test]
+        public void R2_RotateCarriesActualPalmRelativeRotation()
+        {
+            var rt = new GLMH10102Runtime();
+            rt.BeginRotate(6, isSphere: false, 1.0, Acquired(6));
+            var pose = Quaternion.Euler(0f, 30f, 0f);
+            Assert.IsTrue(rt.Rotate(6, Mathf.PI / 6f, pose, 1.1));
+            Assert.AreEqual(pose, rt.LastPalmRelativeRotationOf(6),
+                "the actual palm-relative orientation is ledgered, not a raw float");
         }
     }
 }

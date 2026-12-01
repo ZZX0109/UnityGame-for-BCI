@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Neuralife.VirtualHand.Interaction.Grasp;
 
 namespace Neuralife.VirtualHand.Interaction
 {
@@ -54,6 +55,7 @@ namespace Neuralife.VirtualHand.Interaction
         private sealed class State
         {
             public bool IsSphere;
+            public Quaternion LastPalmRelativeRotation;
             public float CumulativeRotation;
             public float FlipAngle;
             public ObjectOrientation Orientation = ObjectOrientation.Upright;
@@ -77,12 +79,24 @@ namespace Neuralife.VirtualHand.Interaction
         public float FlipAngle(int objectId) =>
             _held.TryGetValue(objectId, out var s) ? s.FlipAngle : 0f;
 
+        /// <summary>The last actual palm-relative orientation ledgered for the object (rework r2).</summary>
+        public Quaternion LastPalmRelativeRotationOf(int objectId) =>
+            _held.TryGetValue(objectId, out var s) ? s.LastPalmRelativeRotation : Quaternion.identity;
+
         /// <summary>
-        /// Marks the object as held for rotation. <paramref name="isSphere"/>
-        /// selects the sphere (axis-free) versus cylinder (long-axis) model.
+        /// Marks the object as held for rotation ONLY through a confirmed
+        /// owner transition (rework r2): the caller passes the authoritative
+        /// GraspAcquired from the accepted coordinator stream. Raw caller
+        /// claims without a transition are refused.
+        /// <paramref name="isSphere"/> selects the sphere (axis-free)
+        /// versus cylinder (long-axis) model.
         /// </summary>
-        public bool BeginRotate(int objectId, bool isSphere, double time)
+        public bool BeginRotate(int objectId, bool isSphere, double time, GraspTransition acquireTransition)
         {
+            if (acquireTransition.Type != GraspTransitionType.GraspAcquired ||
+                acquireTransition.ObjectId != objectId ||
+                !acquireTransition.HasOwner)
+                return false;
             if (_held.ContainsKey(objectId)) return false;
             _held[objectId] = new State { IsSphere = isSphere };
             _log.Add(Entry(objectId, 0f, 0f, ObjectOrientation.Upright, "rotate_ready", time));
@@ -97,19 +111,35 @@ namespace Neuralife.VirtualHand.Interaction
         }
 
         /// <summary>
-        /// Applies one twist observation: signed radians around the grasp
-        /// axis (cylinder long axis; any axis for a sphere). Refused when the
-        /// object is not held.
+        /// Applies one twist observation derived from an ACTUAL orientation
+        /// sample: the signed angle between the previous and current
+        /// palm-relative object rotation (rework r2), plus the palm-relative
+        /// quaternion itself for the ledger. Refused when not held.
         /// </summary>
-        public bool Rotate(int objectId, float deltaRadians, double time)
+        public bool Rotate(int objectId, float deltaRadians, Quaternion palmRelativeRotation, double time)
         {
             if (float.IsNaN(deltaRadians) || float.IsInfinity(deltaRadians))
                 throw new ArgumentException("rotation must be finite");
             if (!_held.TryGetValue(objectId, out var s)) return false;
 
+            s.LastPalmRelativeRotation = palmRelativeRotation;
             s.CumulativeRotation += deltaRadians;
             _log.Add(Entry(objectId, s.CumulativeRotation, s.FlipAngle, s.Orientation, "rotate", time));
             return true;
+        }
+
+        /// <summary>
+        /// Angular error (radians) between the current palm-relative rotation
+        /// and a completion target: |target - cumulative| for a cylinder's
+        /// long-axis twist. For a sphere the orientation about the axis is
+        /// UNOBSERVABLE by design (labelled), so callers pass
+        /// completionTarget = cumulative and the error is defined as 0.
+        /// </summary>
+        public float AngularError(int objectId, float completionTargetRad)
+        {
+            if (!_held.TryGetValue(objectId, out var s)) return float.NaN;
+            if (s.IsSphere) return 0f; // unobservable rotation about the axis (labelled)
+            return Mathf.Abs(completionTargetRad - s.CumulativeRotation);
         }
 
         /// <summary>
