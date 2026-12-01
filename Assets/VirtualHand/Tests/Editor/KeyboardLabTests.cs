@@ -85,7 +85,7 @@ namespace Neuralife.VirtualHand.Tests
         {
             var buffer = new KeyboardTextBuffer();
             Press(buffer, 1, 'F', KeyboardLab.Finger.LeftIndex);
-            buffer.Up(KeyboardLab.Finger.LeftIndex);
+            buffer.Up(KeyboardLab.Finger.LeftIndex, 1);
             Press(buffer, 2, 'F', KeyboardLab.Finger.LeftIndex);
 
             Assert.AreEqual("FF", buffer.Text, "a new episode is a distinct press");
@@ -101,9 +101,15 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsTrue(buffer.HeldByFinger.ContainsKey(KeyboardLab.Finger.LeftIndex));
             Assert.AreEqual('F', buffer.HeldByFinger[KeyboardLab.Finger.LeftIndex]);
 
-            Assert.IsTrue(buffer.Up(KeyboardLab.Finger.LeftIndex));
+            // Up with the WRONG episode id is stale: the live hold survives.
+            Assert.IsFalse(buffer.Up(KeyboardLab.Finger.LeftIndex, 999));
+            Assert.IsTrue(buffer.HeldByFinger.ContainsKey(KeyboardLab.Finger.LeftIndex));
+            Assert.AreEqual(1, buffer.StaleUpCount);
+
+            // Up with the CORRECT episode id releases.
+            Assert.IsTrue(buffer.Up(KeyboardLab.Finger.LeftIndex, 1));
             Assert.IsFalse(buffer.HeldByFinger.ContainsKey(KeyboardLab.Finger.LeftIndex));
-            Assert.IsFalse(buffer.Up(KeyboardLab.Finger.LeftIndex), "second Up is a no-op");
+            Assert.IsFalse(buffer.Up(KeyboardLab.Finger.LeftIndex, 1), "second Up is a no-op");
             Assert.AreEqual("F", buffer.Text, "Up must not change text");
         }
 
@@ -152,7 +158,10 @@ namespace Neuralife.VirtualHand.Tests
             foreach (var letter in KeyboardLab.ExpectedLetters)
             {
                 var c = KeyboardLab.KeyCenterMeters(letter);
+                // A real keypress is a Down→Up cycle: one finger cannot hold
+                // a second key while its first hold is still active.
                 buffer.Down(++episode, letter, KeyboardLab.Finger.LeftIndex, new Vector3(c.x, c.y, 0f), true);
+                buffer.Up(KeyboardLab.Finger.LeftIndex, episode);
             }
             Assert.AreEqual("QWERTYUIOPASDFGHJKLZXCVBNM", buffer.Text);
             Assert.AreEqual(26, buffer.ConfirmedCount);
@@ -175,13 +184,50 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void SecondDownDoesNotOverwriteActiveEpisode()
+        {
+            var buffer = new KeyboardTextBuffer();
+            Press(buffer, 1, 'F', KeyboardLab.Finger.LeftIndex);
+            // A second Down while episode 1 is still active (no Up): must not
+            // silently overwrite the finger's active hold.
+            Press(buffer, 2, 'D', KeyboardLab.Finger.LeftIndex);
+            Assert.AreEqual("F", buffer.Text, "active episode survives the second Down");
+            Assert.AreEqual('F', buffer.HeldByFinger[KeyboardLab.Finger.LeftIndex]);
+
+            // After the correct Up, episode 3 presses normally.
+            Assert.IsTrue(buffer.Up(KeyboardLab.Finger.LeftIndex, 1));
+            Press(buffer, 3, 'D', KeyboardLab.Finger.LeftIndex);
+            Assert.AreEqual("FD", buffer.Text);
+        }
+
+        [Test]
+        public void StaleUpFromOldEpisodeCannotEndNewerHold()
+        {
+            var buffer = new KeyboardTextBuffer();
+            Press(buffer, 1, 'F', KeyboardLab.Finger.LeftIndex);
+            buffer.Up(KeyboardLab.Finger.LeftIndex, 1);          // episode 1 ends
+            Press(buffer, 2, 'F', KeyboardLab.Finger.LeftIndex); // episode 2 re-acquires
+            Assert.AreEqual("FF", buffer.Text);
+
+            // Delayed Up for episode 1 arrives: must not kill episode 2.
+            Assert.IsFalse(buffer.Up(KeyboardLab.Finger.LeftIndex, 1));
+            Assert.IsTrue(buffer.HeldByFinger.ContainsKey(KeyboardLab.Finger.LeftIndex));
+            Assert.AreEqual(1, buffer.StaleUpCount);
+
+            Assert.IsTrue(buffer.Up(KeyboardLab.Finger.LeftIndex, 2));
+            Assert.IsFalse(buffer.HeldByFinger.ContainsKey(KeyboardLab.Finger.LeftIndex));
+        }
+
+        [Test]
         public void BackspaceAndResetBehaveDeterministically()
         {
             var buffer = new KeyboardTextBuffer();
             buffer.Down(1, 'H', KeyboardLab.Finger.RightIndex, new Vector3(
                 KeyboardLab.KeyCenterMeters('H').x, KeyboardLab.KeyCenterMeters('H').y, 0f), true);
+            buffer.Up(KeyboardLab.Finger.RightIndex, 1);
             buffer.Down(2, 'I', KeyboardLab.Finger.RightIndex, new Vector3(
                 KeyboardLab.KeyCenterMeters('I').x, KeyboardLab.KeyCenterMeters('I').y, 0f), true);
+            buffer.Up(KeyboardLab.Finger.RightIndex, 2);
             Assert.AreEqual("HI", buffer.Text);
             Assert.IsTrue(buffer.Backspace());
             Assert.AreEqual("H", buffer.Text);

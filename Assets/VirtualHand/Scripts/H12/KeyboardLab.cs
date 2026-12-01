@@ -161,6 +161,9 @@ namespace Neuralife.VirtualHand
             new Dictionary<long, KeyboardLab.Finger>();
         private readonly Dictionary<KeyboardLab.Finger, char> heldByFinger =
             new Dictionary<KeyboardLab.Finger, char>();
+        private readonly Dictionary<KeyboardLab.Finger, long> fingerLiveEpisode =
+            new Dictionary<KeyboardLab.Finger, long>();
+        private int staleUpCount;
         private readonly HashSet<long> confirmedEpisodes = new HashSet<long>();
         private int confirmedCount;
         private int duplicateCount;
@@ -170,6 +173,8 @@ namespace Neuralife.VirtualHand
         public int ConfirmedCount { get { return confirmedCount; } }
 
         public int DuplicateCount { get { return duplicateCount; } }
+
+        public int StaleUpCount { get { return staleUpCount; } }
 
         public int MissedCount { get { return missedCount; } }
 
@@ -203,6 +208,14 @@ namespace Neuralife.VirtualHand
                 duplicateCount++;
                 return probe;
             }
+            if (heldByFinger.ContainsKey(finger))
+            {
+                // The finger already has an ACTIVE episode: a second Down must
+                // not silently overwrite it — the active hold survives until
+                // its own Up arrives.
+                duplicateCount++;
+                return probe;
+            }
 
             if (!VirtualKeyboardGeometry.TryGetCandidate(
                 fingertipPositionMeters.x, fingertipPositionMeters.y, fingertipPositionMeters.z,
@@ -220,15 +233,33 @@ namespace Neuralife.VirtualHand
 
             confirmedEpisodes.Add(episodeId);
             episodeFinger[episodeId] = finger;
+            fingerLiveEpisode[finger] = episodeId;
             heldByFinger[finger] = candidate.Key;
             typed.Append(candidate.Key);
             confirmedCount++;
             return probe;
         }
 
-        /// <summary>Releases the finger's Down state (Up event); text is untouched.</summary>
-        public bool Up(KeyboardLab.Finger finger)
+        /// <summary>
+        /// Up event WITH episode identity: only the Up matching the finger's
+        /// CURRENT live episode releases it. An Up from an older episode
+        /// (delayed duplicate) is a counted no-op that leaves the newer hold
+        /// intact — text is never touched by terminals.
+        /// </summary>
+        public bool Up(KeyboardLab.Finger finger, long episodeId)
         {
+            char held;
+            if (!heldByFinger.TryGetValue(finger, out held))
+            {
+                return false;
+            }
+            long liveEpisode;
+            if (!fingerLiveEpisode.TryGetValue(finger, out liveEpisode) || liveEpisode != episodeId)
+            {
+                staleUpCount++;
+                return false;
+            }
+            fingerLiveEpisode.Remove(finger);
             return heldByFinger.Remove(finger);
         }
 
@@ -247,6 +278,7 @@ namespace Neuralife.VirtualHand
             typed.Length = 0;
             episodeFinger.Clear();
             heldByFinger.Clear();
+            fingerLiveEpisode.Clear();
             confirmedEpisodes.Clear();
         }
     }
