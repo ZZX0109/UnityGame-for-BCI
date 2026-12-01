@@ -330,5 +330,71 @@ namespace Neuralife.VirtualHand.Tests
             }, 1f));
             Assert.IsFalse(rt.IsHeld(30));
         }
+
+        [Test]
+        public void R5_RedeliveredAcquireAfterTerminal_DoesNotReopenConsumedEpisode()
+        {
+            var rt = new GLMH09102Runtime(); // owner path only
+            rt.Register(21, Cfg(mass: 0.2f, friction: 0.8f));
+            GraspTransition T(GraspTransitionType type, ulong seq, double t) => new GraspTransition
+            {
+                Type = type, ObjectId = 21, OwnerHand = FingerContactHand.Left, HasOwner = true,
+                ParticipatingFingers = new[] { FingerContactFinger.Index },
+                Mode = GraspMode.Pinch, Time = t, TransitionSequence = seq,
+            };
+
+            // Episode consumed: acquire(1) → release(2). The downstream
+            // watermark must retain the consumed sequences.
+            Assert.AreEqual(1, rt.ConsumeOwnerTransitions(new[] { T(GraspTransitionType.GraspAcquired, 1, 1.0) }, 1f));
+            Assert.AreEqual(1, rt.ConsumeOwnerTransitions(new[] { T(GraspTransitionType.GraspReleased, 2, 1.5) }, 1f));
+            Assert.IsFalse(rt.IsHeld(21));
+
+            // Codex r5 defect: re-delivery of the SAME acquire(1) — _held is
+            // empty and the consumed episode must NOT reopen.
+            Assert.AreEqual(0, rt.ConsumeOwnerTransitions(new[] { T(GraspTransitionType.GraspAcquired, 1, 2.0) }, 1f),
+                "a re-delivered acquire for an already-consumed episode must not reopen it");
+            Assert.IsFalse(rt.IsHeld(21));
+            StringAssert.Contains("duplicate/out-of-order", rt.Log[rt.Log.Count - 1]);
+
+            // Out-of-order (older than watermark) acquires are refused too.
+            Assert.AreEqual(0, rt.ConsumeOwnerTransitions(new[] { T(GraspTransitionType.GraspAcquired, 0, 2.1) }, 1f));
+            Assert.IsFalse(rt.IsHeld(21));
+
+            // A genuinely newer acquire (3 > 2) opens a fresh episode normally.
+            Assert.AreEqual(1, rt.ConsumeOwnerTransitions(new[] { T(GraspTransitionType.GraspAcquired, 3, 2.5) }, 1f));
+            Assert.IsTrue(rt.IsHeld(21));
+
+            // And its own terminal still closes it.
+            Assert.AreEqual(1, rt.ConsumeOwnerTransitions(new[] { T(GraspTransitionType.GraspReleased, 4, 3.0) }, 1f));
+            Assert.IsFalse(rt.IsHeld(21));
+
+            // Replay of the fresh acquire(3) after its release(4): refused.
+            Assert.AreEqual(0, rt.ConsumeOwnerTransitions(new[] { T(GraspTransitionType.GraspAcquired, 3, 3.1) }, 1f),
+                "the second episode's acquire is also consumed exactly once");
+            Assert.IsFalse(rt.IsHeld(21));
+        }
+
+        [Test]
+        public void R5_TerminalsAdvanceWatermarkAgainstLateAcquireReplays()
+        {
+            var rt = new GLMH09102Runtime();
+            rt.Register(22, Cfg(mass: 0.2f, friction: 0.8f));
+            GraspTransition T(GraspTransitionType type, ulong seq, double t) => new GraspTransition
+            {
+                Type = type, ObjectId = 22, OwnerHand = FingerContactHand.Right, HasOwner = true,
+                ParticipatingFingers = new[] { FingerContactFinger.Index },
+                Mode = GraspMode.Pinch, Time = t, TransitionSequence = seq,
+            };
+
+            // acquire(5) → cancel(6): both consumed, watermark = 6.
+            Assert.AreEqual(1, rt.ConsumeOwnerTransitions(new[] { T(GraspTransitionType.GraspAcquired, 5, 1.0) }, 1f));
+            Assert.AreEqual(1, rt.ConsumeOwnerTransitions(new[] { T(GraspTransitionType.GraspCancelled, 6, 1.5) }, 1f));
+            Assert.IsFalse(rt.IsHeld(22));
+
+            // A late acquire(6) (equal to watermark) must NOT pass the
+            // strictly-newer gate.
+            Assert.AreEqual(0, rt.ConsumeOwnerTransitions(new[] { T(GraspTransitionType.GraspAcquired, 6, 2.0) }, 1f));
+            Assert.IsFalse(rt.IsHeld(22));
+        }
     }
 }

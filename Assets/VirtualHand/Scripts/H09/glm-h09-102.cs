@@ -106,6 +106,12 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
         private readonly Dictionary<int, Episode> _held = new Dictionary<int, Episode>();
         private readonly List<string> _log = new List<string>();
         private readonly bool _allowSyntheticStarts;
+        /// <summary>
+        /// Rework r5: per-object watermark of the highest CONSUMED owner
+        /// transition sequence. It survives episode close, so a re-delivered
+        /// acquire for an already-consumed episode can never reopen it.
+        /// </summary>
+        private readonly Dictionary<int, ulong> _lastConsumedSequence = new Dictionary<int, ulong>();
 
         /// <summary>Squeeze force (N) applied when all grasping fingers are fully closed.</summary>
         public float MaxSqueezeForceN = 30f;
@@ -307,6 +313,13 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
         /// replayed release from a previous episode of the same object)
         /// and is refused without touching the episode. Host authority is
         /// consumed read-only; nothing here mutates the stream.
+        /// Rework r5: DOWNSTREAM-CONSUMED transition idempotency — a
+        /// per-object watermark of consumed TransitionSequences survives
+        /// episode close, so a re-delivered acquire(1) after its release(2)
+        /// is refused (no episode reopen) and out-of-order (older)
+        /// transitions never consume. Only strictly-newer sequences for the
+        /// object are consumed and advance the watermark; a fresh episode's
+        /// open (if any) still requires the hold to be closed first.
         /// </summary>
         public int ConsumeOwnerTransitions(IReadOnlyList<GraspTransition> transitions, float aperture01)
         {
@@ -317,9 +330,18 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
                 switch (t.Type)
                 {
                     case GraspTransitionType.GraspAcquired:
-                        if (t.HasOwner &&
-                            BeginHold(t.ObjectId, t.OwnerHand, t.Time, aperture01, t.TransitionSequence))
+                        if (!t.HasOwner) break;
+                        if (_lastConsumedSequence.TryGetValue(t.ObjectId, out var consumed) &&
+                            t.TransitionSequence <= consumed)
+                        {
+                            _log.Add($"{t.Time:F3} object {t.ObjectId}: acquire refused (duplicate/out-of-order transition sequence {t.TransitionSequence} <= last consumed {consumed} — episode already terminated)");
+                            break;
+                        }
+                        if (BeginHold(t.ObjectId, t.OwnerHand, t.Time, aperture01, t.TransitionSequence))
+                        {
+                            _lastConsumedSequence[t.ObjectId] = t.TransitionSequence;
                             changed++;
+                        }
                         break;
 
                     case GraspTransitionType.GraspReleased:
@@ -327,6 +349,7 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
                             heldEp.AcquireSequence < t.TransitionSequence)
                         {
                             EndHold(t.ObjectId, FingerContactEventType.Up, t.Time);
+                            _lastConsumedSequence[t.ObjectId] = t.TransitionSequence;
                             changed++;
                         }
                         else if (_held.ContainsKey(t.ObjectId))
@@ -340,6 +363,7 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
                             cancelEp.AcquireSequence < t.TransitionSequence)
                         {
                             EndHold(t.ObjectId, FingerContactEventType.Cancel, t.Time);
+                            _lastConsumedSequence[t.ObjectId] = t.TransitionSequence;
                             changed++;
                         }
                         else if (_held.ContainsKey(t.ObjectId))
