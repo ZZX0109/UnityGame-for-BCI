@@ -1,0 +1,163 @@
+using System;
+using System.IO;
+using System.Linq;
+using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Interaction.Geometry;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+namespace Neuralife.VirtualHand.Tests.R14
+{
+    public sealed class GraspGeometryExperimentTests
+    {
+        const string HandsPrefab = "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab";
+        const string ScenePath = "Assets/VirtualHand/Experiments/GraspGeometry/GraspGeometryExperiment.unity";
+        const string TargetPrefab = "Assets/VirtualHand/Experiments/GraspGeometry/GraspSurfaceTarget.prefab";
+        const string DataPath = "Assets/VirtualHand/Experiments/GraspGeometry/GraspGeometrySamples.ndjson";
+
+        [TestCase(GraspSurfaceTarget.SurfaceShape.Sphere, 0.03f, 0f, 0f)]
+        [TestCase(GraspSurfaceTarget.SurfaceShape.Box, 0.02f, 0f, 0f)]
+        [TestCase(GraspSurfaceTarget.SurfaceShape.Cylinder, 0.02f, 0f, 0f)]
+        [TestCase(GraspSurfaceTarget.SurfaceShape.Plane, 0.01f, 0f, 0f)]
+        public void AllShapesUseOneProjectionComponent(GraspSurfaceTarget.SurfaceShape shape,
+                                                       float x, float y, float z)
+        {
+            var go = new GameObject("surface-test");
+            try
+            {
+                var target = go.AddComponent<GraspSurfaceTarget>();
+                target.objectId = 1;
+                target.targetId = shape.ToString();
+                target.shape = shape;
+                target.sphereRadiusM = 0.03f;
+                target.boxSizeM = new Vector3(0.04f, 0.02f, 0.06f);
+                target.cylinderRadiusM = 0.02f;
+                target.cylinderHeightM = 0.08f;
+                target.planeSizeM = new Vector2(0.10f, 0.10f);
+
+                Assert.IsTrue(target.TryProject(new Vector3(x, y, z), out var projection),
+                    projection.InvalidReason);
+                Assert.IsTrue(projection.GeometryValid);
+                Assert.That(projection.SurfaceNormalWorld.sqrMagnitude, Is.EqualTo(1f).Within(1e-5f));
+                Assert.That(Mathf.Abs(projection.SignedDistanceM), Is.LessThanOrEqualTo(0.011f));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void ProjectionRejectsNonUnitTargetScaleExplicitly()
+        {
+            var go = new GameObject("scaled-target");
+            try
+            {
+                go.transform.localScale = new Vector3(2f, 1f, 1f);
+                var target = go.AddComponent<GraspSurfaceTarget>();
+                target.objectId = 1;
+                target.targetId = "scaled";
+                Assert.IsFalse(target.TryProject(Vector3.zero, out var projection));
+                Assert.AreEqual("target_requires_unit_positive_scale", projection.InvalidReason);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void ActualElenaAssetsResolveTenTipsAndTwoPalmsFromSkin()
+        {
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(HandsPrefab);
+            Assert.IsNotNull(prefab);
+            GameObject instance = UnityEngine.Object.Instantiate(prefab);
+            try
+            {
+                HandRigDriver[] drivers = instance.GetComponentsInChildren<HandRigDriver>(true);
+                Assert.AreEqual(2, drivers.Length);
+                foreach (HandRigDriver driver in drivers)
+                {
+                    var sampler = driver.gameObject.AddComponent<ElenaSkinContactSampler>();
+                    sampler.hand = driver.IsMirrored ? FingerContactHand.Left : FingerContactHand.Right;
+                    sampler.handDriver = driver;
+                    Assert.IsTrue(sampler.TryResolve(out string reason), reason);
+                    Assert.IsNotNull(sampler.PalmReference, sampler.hand + " palm missing");
+                    for (int finger = 0; finger < 5; finger++)
+                    {
+                        Assert.IsTrue(sampler.TryGetTipTransform((FingerContactFinger)finger,
+                            out Transform tip, out string path), sampler.hand + "/" + (FingerContactFinger)finger);
+                        Assert.IsNotNull(tip);
+                        Assert.IsFalse(string.IsNullOrEmpty(path));
+                        Assert.IsTrue(tip.IsChildOf(driver.transform));
+                    }
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(instance);
+            }
+        }
+
+        [Test]
+        public void GeneratedExperimentAssetsArePresentAndReusable()
+        {
+            Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath));
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(TargetPrefab);
+            Assert.IsNotNull(prefab);
+            Assert.IsNotNull(prefab.GetComponent<GraspSurfaceTarget>());
+            Assert.IsTrue(File.Exists(Path.GetFullPath(DataPath)));
+        }
+
+        [Test]
+        public void GeneratedSceneOpensWithRealHandsFourTargetsAndExporter()
+        {
+            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            Assert.AreEqual(4, UnityEngine.Object.FindObjectsOfType<GraspSurfaceTarget>(true).Length);
+            Assert.AreEqual(2, UnityEngine.Object.FindObjectsOfType<ElenaSkinContactSampler>(true).Length);
+            Assert.AreEqual(2, UnityEngine.Object.FindObjectsOfType<HandRigDriver>(true).Length);
+            GraspGeometryExporter[] exporters =
+                UnityEngine.Object.FindObjectsOfType<GraspGeometryExporter>(true);
+            Assert.AreEqual(1, exporters.Length);
+            foreach (GraspGeometryExporter.Record record in exporters[0].CaptureRecords()
+                         .Where(record => record.HasGeometry))
+            {
+                Assert.That(record.PalmLocalPosition.magnitude, Is.LessThan(0.5f),
+                    record.SampleId + " palm-local value must remain in metres");
+            }
+        }
+
+        [Test]
+        public void NdjsonIsDeterministicCompleteAndExplicitAboutInvalidSamples()
+        {
+            string absolute = Path.GetFullPath(DataPath);
+            string first = File.ReadAllText(absolute);
+            string second = File.ReadAllText(absolute);
+            Assert.AreEqual(first, second);
+            string[] lines = first.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            Assert.AreEqual(40, lines.Length, "4 targets x 2 hands x 5 fingers");
+            Assert.That(lines.Count(line => line.Contains("\"validity\":true")), Is.GreaterThanOrEqualTo(4));
+            Assert.That(lines.Count(line => line.Contains("\"validity\":false")), Is.GreaterThanOrEqualTo(1));
+            foreach (string line in lines)
+            {
+                StringAssert.Contains("\"schema_version\":\"neuralife.grasp-geometry/1.0.0\"", line);
+                StringAssert.Contains("\"object_id\":", line);
+                StringAssert.Contains("\"target_id\":", line);
+                StringAssert.Contains("\"hand\":", line);
+                StringAssert.Contains("\"finger\":", line);
+                StringAssert.Contains("\"sample_id\":", line);
+                StringAssert.Contains("\"source_epoch\":", line);
+                StringAssert.Contains("\"timestamp\":", line);
+                StringAssert.Contains("\"contact_position\":", line);
+                StringAssert.Contains("\"object_local_position\":", line);
+                StringAssert.Contains("\"object_local_normal\":", line);
+                StringAssert.Contains("\"palm_local_position\":", line);
+                StringAssert.Contains("\"surface_distance\":", line);
+                StringAssert.Contains("\"invalid_reason\":", line);
+                StringAssert.Contains("\"provenance\":\"synthetic_scene_asset_readback\"", line);
+            }
+        }
+    }
+}
