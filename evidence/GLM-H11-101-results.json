@@ -1,0 +1,27 @@
+{
+  "task": "GLM-H11-101",
+  "title": "双手交接、稳定手/操作手分账",
+  "generatedAt": "2026-12-01T22:30+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.GLMH11101Tests",
+    "resultsXml": "Logs/glm-h11-101-editmode-results.xml",
+    "resultsXmlSha256": "4a66e8bcb917839f17837ac5906237bda9efc7c21b6f6dfc9265efd3c8b17c01",
+    "total": 6, "passed": 6, "failed": 0, "exitCode": 0
+  },
+  "cases": [
+    { "name": "Acquire_MakesHandOperating", "result": "Passed" },
+    { "name": "HandoverPending_ThenCompleted_RolesSwap", "result": "Passed" },
+    { "name": "HandoverAborted_OwnerResumesOperating", "result": "Passed" },
+    { "name": "Release_ClearsAccounting", "result": "Passed" },
+    { "name": "StableHand_AccountedThroughHandover", "result": "Passed" },
+    { "name": "Reset_ClearsRolesButKeepsLog", "result": "Passed" }
+  ],
+  "deliverables": [
+    "Assets/VirtualHand/Scripts/H11/glm-h11-101.cs",
+    "Assets/VirtualHand/Tests/GLMH11101Tests.cs"
+  ],
+  "reuse": "BimanualGraspCoordinator transitions consumed as-is (accepted handover authority, read-only); this layer accounts roles only and never decides grasp authority",
+  "provenance": "accounting log entries derived from coordinator transitions; no contact events fabricated; shared owners untouched"
+}
