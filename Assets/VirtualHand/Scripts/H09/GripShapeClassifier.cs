@@ -40,11 +40,16 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
     }
 
     /// <summary>
-    /// H09-101 (rework r2): finger-driven grip/hook classification over the
-    /// Host-owned coordinator's transitions. Consumes authorized
-    /// <see cref="GraspTransition"/>s read-only; emits verdicts; never emits
-    /// contact events, never owns grasp authority, never mutates shared
-    /// state. R17 fixture ids flow through unchanged.
+    /// H09-101 (rework r3): PARTIAL reusable infrastructure — finger-driven
+    /// grip/hook classification over the Host-owned coordinator's
+    /// transitions. Consumes authorized <see cref="GraspTransition"/>s
+    /// read-only; emits verdicts; never emits contact events, never owns
+    /// grasp authority, never mutates shared state. R17 fixture ids flow
+    /// through unchanged.
+    /// Deliberately out of scope (single Host integration owner's mandate):
+    /// playable scene wiring, Host policy consumption and coordinator
+    /// ownership. Submitted as a partial, reusable classification layer
+    /// for that owner to adopt read-only.
     /// </summary>
     public sealed class GLMH09101GripClassifier
     {

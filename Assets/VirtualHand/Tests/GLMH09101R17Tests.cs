@@ -7,9 +7,11 @@ using UnityEngine;
 namespace Neuralife.VirtualHand.Tests
 {
     /// <summary>
-    /// GLM-H09-101 targeted EditMode tests (rework r2, R17 baseline 259ea61):
-    /// finger-driven grip/hook classification over the Host-owned
-    /// BimanualGraspCoordinator. Playable-case trace at the end.
+    /// GLM-H09-101 targeted EditMode tests (rework r3, R17 baseline 259ea61):
+    /// the classifier is submitted as PARTIAL reusable infrastructure —
+    /// these tests drive the Host-owned BimanualGraspCoordinator read-only
+    /// to demonstrate the classification contract; they do NOT constitute
+    /// a playable scene or Host policy adoption (single integration owner).
     /// </summary>
     public class GLMH09101R17Tests
     {
@@ -100,8 +102,14 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(GripShape.PowerWrap, verdict.Shape);
         }
 
+        /// <summary>
+        /// R3 rename: this is an INFRASTRUCTURE trace over the Host-owned
+        /// coordinator (EditMode, private instance) — not a claim of a
+        /// playable scene. Rename reflects the partial-infrastructure
+        /// submission; assertions unchanged.
+        /// </summary>
         [Test]
-        public void PlayableCase_HookCarriesBar_ThenPadPinchTakesSphere()
+        public void R3_InfrastructureTrace_HookCarriesBar_ThenPadPinchTakesSphere()
         {
             var coordinator = new BimanualGraspCoordinator(new[]
             {
