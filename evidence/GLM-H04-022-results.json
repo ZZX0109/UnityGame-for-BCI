@@ -1,0 +1,36 @@
+{
+  "task": "GLM-H04-022",
+  "route": "new-provider/glm-5.3-flash max",
+  "cost_cny": 0,
+  "baseline": "agent/glm-h04-022 @ 6bfe118 (GLM-H04-021 ACCEPTED head)",
+  "test_filter": "Neuralife.VirtualHand.Tests.PalmCalibrationProfileTests",
+  "test_platform": "EditMode",
+  "test_total": 8,
+  "test_passed": 8,
+  "test_failed": 0,
+  "unity_exit_code": 0,
+  "evidence_files": [
+    "evidence/GLM-H04-022-targeted.xml",
+    "evidence/GLM-H04-022-unity-targeted.log",
+    "evidence/GLM-H04-022.md"
+  ],
+  "metrics": {
+    "rigid_transform_invariance": "pass (translation-invariance witness, relative tolerance 1e-4)",
+    "bone_lengths_preserved": "pass (world length * scale == palm-local length, 1e-5)",
+    "underdetermined_refused": "pass (degenerate span / NaN joint / empty table typed refusals)"
+  },
+  "comparators": [
+    "translation-invariance before/after",
+    "bone-length world vs palm-local"
+  ],
+  "fault_families": [
+    "degenerate overlapping palm landmarks",
+    "non-finite joint positions",
+    "empty joint table"
+  ],
+  "limitations": [
+    "three-point estimation, not full-palm Kabsch",
+    "uniform scale assumption",
+    "synthetic offline fixtures only, no device or human data"
+  ]
+}

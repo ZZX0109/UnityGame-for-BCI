@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="8" result="Passed" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-01 13:24:50Z" end-time="2026-12-01 13:24:50Z" duration="0.0570962">
+  <test-suite type="TestSuite" id="1461" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="401" result="Passed" start-time="2026-12-01 13:24:50Z" end-time="2026-12-01 13:24:50Z" duration="0.057096" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1909" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h04-022/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="376" result="Passed" start-time="2026-12-01 13:24:50Z" end-time="2026-12-01 13:24:50Z" duration="0.046976" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="51032" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1910" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="374" result="Passed" start-time="2026-12-01 13:24:50Z" end-time="2026-12-01 13:24:50Z" duration="0.033685" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1911" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="374" result="Passed" start-time="2026-12-01 13:24:50Z" end-time="2026-12-01 13:24:50Z" duration="0.030835" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1913" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="349" result="Passed" start-time="2026-12-01 13:24:50Z" end-time="2026-12-01 13:24:50Z" duration="0.026775" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1595" name="PalmCalibrationProfileTests" fullname="Neuralife.VirtualHand.Tests.PalmCalibrationProfileTests" classname="Neuralife.VirtualHand.Tests.PalmCalibrationProfileTests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-12-01 13:24:50Z" end-time="2026-12-01 13:24:50Z" duration="0.021989" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1601" name="BoneLengthsPreservedUpToUniformScale" fullname="Neuralife.VirtualHand.Tests.PalmCalibrationProfileTests.BoneLengthsPreservedUpToUniformScale" methodname="BoneLengthsPreservedUpToUniformScale" classname="Neuralife.VirtualHand.Tests.PalmCalibrationProfileTests" runstate="Runnable" seed="1063355556" result="Passed" start-time="2026-12-01 13:24:50Z" end-time="2026-12-01 13:24:50Z" duration="0.008875" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1599" name="EmptyJointTableIsRefused" fullname="Neuralife.VirtualHand.Tests.PalmCalibrationProfileTests.EmptyJointTableIsRefused" methodname="EmptyJointTableIsRefused" classname="Neuralife.VirtualHand.Tests.PalmCalibrationProfileTests" runstate="Runnable" seed="1136047929" result="Passed" start-time="2026-12-01 13:24:50Z" end-time="2026-12-01 13:24:50Z" duration="0.000722" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1596" name="EstimatesOriginScaleAndHandedness" fullname="Neuralife.VirtualHand.Tests.PalmCalibrationProfileTests.EstimatesOriginScaleAndHandedness" methodname="EstimatesOriginScaleAndHandedness" classname="Neuralife.VirtualHand.Tests.PalmCalibrationProfileTests" runstate="Runnable" seed="817712032" result="Passed" start-time="2026-12-01 13:24:50Z" end-time="2026-12-01 13:24:50Z" duration="0.000531" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1603" name="LeftAndRightProduceMirroredFrames" fullname="Neuralife.VirtualHand.Tests.PalmCalibrationProfileTests.LeftAndRightProduceMirroredFrames" methodname="LeftAndRightProduceMirroredFrames" classname="Neuralife.VirtualHand.Tests.PalmCalibrationProfileTests" runstate="Runnable" seed="1860473144" result="Passed" start-time="2026-12-01 13:24:50Z" end-time="2026-12-01 13:24:50Z" duration="0.002550" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1598" name="NonFiniteJointsAreRefused" fullname="Neuralife.VirtualHand.Tests.PalmCalibrationProfileTests.NonFiniteJointsAreRefused" methodname="NonFiniteJointsAreRefused" classname="Neuralife.VirtualHand.Tests.PalmCalibrationProfileTests" runstate="Runnable" seed="389308360" result="Passed" start-time="2026-12-01 13:24:50Z" end-time="2026-12-01 13:24:50Z" duration="0.000152" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1597" name="OverlappingLandmarksAreRefusedAsDegenerate" fullname="Neuralife.VirtualHand.Tests.PalmCalibrationProfileTests.OverlappingLandmarksAreRefusedAsDegenerate" methodname="OverlappingLandmarksAreRefusedAsDegenerate" classname="Neuralife.VirtualHand.Tests.PalmCalibrationProfileTests" runstate="Runnable" seed="778730487" result="Passed" start-time="2026-12-01 13:24:50Z" end-time="2026-12-01 13:24:50Z" duration="0.000109" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1600" name="PalmLocalDifferenceIsInvariantUnderWorldTranslation" fullname="Neuralife.VirtualHand.Tests.PalmCalibrationProfileTests.PalmLocalDifferenceIsInvariantUnderWorldTranslation" methodname="PalmLocalDifferenceIsInvariantUnderWorldTranslation" classname="Neuralife.VirtualHand.Tests.PalmCalibrationProfileTests" runstate="Runnable" seed="914076209" result="Passed" start-time="2026-12-01 13:24:50Z" end-time="2026-12-01 13:24:50Z" duration="0.000341" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1602" name="RepeatedReplayIsDeterministic" fullname="Neuralife.VirtualHand.Tests.PalmCalibrationProfileTests.RepeatedReplayIsDeterministic" methodname="RepeatedReplayIsDeterministic" classname="Neuralife.VirtualHand.Tests.PalmCalibrationProfileTests" runstate="Runnable" seed="588005990" result="Passed" start-time="2026-12-01 13:24:50Z" end-time="2026-12-01 13:24:50Z" duration="0.000147" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
