@@ -34,3 +34,18 @@ Missing prefab (typed exception), null sharedMesh / null bone entries (typed dia
 - The exporter depends on the imported GLB's `SkinnedMeshRenderer` arrays as imported by the existing pipeline; re-imports that change Unity's versioning would be reflected, and the JSON hash makes any drift auditable.
 - Grouped full EditMode regression deferred to the integration checkpoint per spec; this task adds isolated new files only.
 - ASTRA-DEV-GLM-H01-151-V1 was reviewed and adopted (read-only prefab contents, per-renderer binding with conflict reporting, explicit row-major, dependency-vs-raw hash discipline: the results file records the raw SHA-256 of the artifact).
+
+## Astra review increment
+
+Schema `bind-pose-inventory/v2` retains all 138 live renderer bindings rather
+than folding them into 138 ambiguous indices without renderer identity. Each
+binding now records renderer path, mesh asset path/GUID/name, bone index/path,
+and row-major bind pose. Each hand records Unity's asset dependency hash and
+Unity version. Bone rows add local/world row-major matrices; local translation
+is correctly labeled `local_position_parent_units` because scaled FBX parents
+make it invalid to call every local coordinate metres. Quaternions are
+normalized and canonicalized by whole-quaternion sign selection (`w >= 0`),
+never by per-component sign matching.
+
+Unity targeted EditMode: 6/6 passed. Regenerated inventory SHA-256:
+`5c5a30f6b01349614a9ce2c77a1e06da6c9ec45b40d280034dc834c2c4cab9e9`.
