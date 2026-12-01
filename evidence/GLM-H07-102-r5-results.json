@@ -1,0 +1,23 @@
+{
+  "task": "GLM-H07-102",
+  "title": "tracking-loss supervisor — rework 5 (authoritative epoch from measured acceptance)",
+  "generatedAt": "2026-12-02T01:50+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.GLMH07102Tests",
+    "resultsXml": "Logs/glm-h07-102-r5-results.xml",
+    "resultsXmlSha256": "4de938e682e7fe00ef170dd0b9b5d4a569b8f564c8b573340d4528d592bb1052",
+    "total": 24, "passed": 24, "failed": 0, "exitCode": 0
+  },
+  "newCases": [
+    { "name": "R5_OldEpochFirstArrivalAfterMeasuredRecovery_IsRefused", "result": "Passed" },
+    { "name": "R5_EpochCheckHappensAfterEpisodeValidation", "result": "Passed" },
+    { "name": "R5_LostAndStaleReports_NeverChangeTheBinding", "result": "Passed" }
+  ],
+  "fixes": [
+    "Report(bool, double, long): the measured tracking acceptance carries the AUTHORITATIVE epoch; the binding happens exactly when the recovery gate completes (reset marker), never from producer events",
+    "Submit: epoch is COMPARED (never first-bound) against the authoritative binding, and the comparison happens AFTER event type/episode validation; a refused Down rolls back its ledger mutation",
+    "Lost/stale reports never change the binding; compatibility two-arg Report overload kept for epoch-agnostic callers (no binding)"
+  ]
+}

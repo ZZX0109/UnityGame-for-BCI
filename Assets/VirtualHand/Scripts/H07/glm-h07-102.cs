@@ -106,9 +106,15 @@ namespace Neuralife.VirtualHand.Tracking
         private double _frozenTimeSeconds;
         /// <summary>Event-plane ordering watermark: strictly-older producer events are refused.</summary>
         private double _lastRelayedEventTime = double.NegativeInfinity;
-        /// <summary>Explicit upstream epoch at the entry (review r3): admitted on first sight; a different later epoch is refused.</summary>
+        /// <summary>Rework r5: the epoch bound by the measured tracking acceptance; valid only when _hasAuthoritativeEpoch.</summary>
         private long _currentEpoch;
-        private bool _epochSeen;
+        /// <summary>Rework r5: true once the measured tracking acceptance has bound an epoch.</summary>
+        public bool HasAuthoritativeEpoch => _hasAuthoritativeEpoch;
+
+        /// <summary>The epoch bound by measured acceptance (valid only when <see cref="HasAuthoritativeEpoch"/>).</summary>
+        public long AuthoritativeEpoch => _currentEpoch;
+        /// <summary>Rework r5: true only when the binding came from measured tracking acceptance.</summary>
+        private bool _hasAuthoritativeEpoch;
         /// <summary>Starts true: before the first measured report nothing may relay (initial admission gate, review r1).</summary>
         private bool _inLoss = true;
         private bool _everMeasured;
@@ -154,7 +160,29 @@ namespace Neuralife.VirtualHand.Tracking
         /// still count toward the recovery gate); the frozen clock only
         /// advances when the timestamp strictly moves forward.
         /// </summary>
+        /// <summary>
+        /// Measured-tracking report WITHOUT epoch (compatibility overload).
+        /// The epoch is left unbound; use <see cref="Report(bool, double, long)"/>
+        /// for the authoritative binding.
+        /// </summary>
         public SupervisedReport Report(bool measured, double timestampSeconds)
+        {
+            return Report(measured, timestampSeconds, HasAuthoritativeEpoch ? _currentEpoch : 0L, bindEpoch: false);
+        }
+
+        /// <summary>
+        /// Measured-tracking report with the AUTHORITATIVE upstream epoch
+        /// (rework r5): when this report completes the recovery gate and the
+        /// reset marker fires, the epoch binding is taken from the measured
+        /// tracking acceptance — never from a producer event. Lost/stale
+        /// reports never change the binding.
+        /// </summary>
+        public SupervisedReport Report(bool measured, double timestampSeconds, long authoritativeEpoch)
+        {
+            return Report(measured, timestampSeconds, authoritativeEpoch, bindEpoch: true);
+        }
+
+        private SupervisedReport Report(bool measured, double timestampSeconds, long authoritativeEpoch, bool bindEpoch)
         {
             if (!IsFinite(timestampSeconds))
             {
@@ -177,6 +205,13 @@ namespace Neuralife.VirtualHand.Tracking
                     {
                         _gatePending = false;
                         _gateProgress = 0;
+                        if (bindEpoch)
+                        {
+                            // Rework r5: the measured acceptance IS the epoch
+                            // authority. The binding happens here and only here.
+                            _currentEpoch = authoritativeEpoch;
+                            _hasAuthoritativeEpoch = true;
+                        }
                         EmitResetMarker();
                     }
                 }
@@ -200,9 +235,11 @@ namespace Neuralife.VirtualHand.Tracking
             {
                 _inLoss = true;
                 CancelActiveEpisodes();
-                // The ledger epoch ends with the loss: the next Submit re-learns
-                // the (possibly restarted) upstream epoch (review r3).
-                _epochSeen = false;
+                // The ledger epoch ends with the loss (review r3). Rework r5:
+                // the authoritative binding survives until the next measured
+                // acceptance re-binds it in Report; between loss and that
+                // re-bind, Submit has nothing to compare against and admits
+                // on the remaining checks (events are gated anyway).
             }
             if (!_gatePending)
             {
@@ -220,22 +257,15 @@ namespace Neuralife.VirtualHand.Tracking
         /// Relays one producer event. Only events from the measured, ungated
         /// state reach the output; refusals are typed and counted.
         ///
-        /// Review r3: the epoch is an EXPLICIT upstream value supplied at the
-        /// entry — the runtime tracks the epoch it first sees and refuses any
-        /// event declaring a different (older) epoch, so a producer that
-        /// restarts its sequence at 1 after a reset is admitted with its new
-        /// epoch, while a delayed event from a prior epoch is refused even if
-        /// its sequence number is numerically high. Producer sequencing and
-        /// the supervisor's own output sequencing are fully independent.
-        ///
-        /// Rework r4 (epoch binding authority): only an event that actually
-        /// passes the loss/gate and chronology checks may teach the epoch.
-        /// Events arriving while in loss or in the recovery gate are not from
-        /// a measured, admitted producer, so they must neither bind nor pin
-        /// the epoch — otherwise a delayed pre-loss event arriving during the
-        /// gate re-binds the old epoch and the recovered producer is rejected
-        /// after the gate opens. Non-finite and stale timestamps also never
-        /// change the binding.
+        /// Rework r5: the runtime NEVER binds the epoch from a producer
+        /// event. The binding authority is the measured tracking acceptance
+        /// via <see cref="Report(bool, double, long)"/>. Submit only
+        /// COMPARES the event's epoch against the authoritative binding —
+        /// and it does so AFTER the event type/episode validation, so an
+        /// event that fails its own episode semantics is refused on those
+        /// grounds and its epoch claim is never observed. When no
+        /// authoritative epoch exists yet, events are compared against
+        /// nothing and admitted on the remaining checks.
         /// </summary>
         public SupervisedRelay Submit(in FingerContactEvent e, long upstreamEpoch)
         {
@@ -247,22 +277,10 @@ namespace Neuralife.VirtualHand.Tracking
             if (_inLoss || _gatePending)
             {
                 _gatedEvents++;
-                // Rework r4: loss/gate events leave the epoch learning
-                // untouched; HandleLoss already armed re-learning.
+                // Loss/gate events leave the epoch binding untouched.
                 return _inLoss ? SupervisedRelay.RefusedInLoss : SupervisedRelay.RefusedInRecoveryGate;
             }
             if (!IsFinite(e.Time) || e.Time < _lastRelayedEventTime)
-            {
-                _gatedEvents++;
-                // Rework r4: an invalid/stale first arrival must not bind.
-                return SupervisedRelay.RefusedNotNewerTime;
-            }
-            if (!_epochSeen)
-            {
-                _epochSeen = true;
-                _currentEpoch = upstreamEpoch;
-            }
-            else if (upstreamEpoch != _currentEpoch)
             {
                 _gatedEvents++;
                 return SupervisedRelay.RefusedNotNewerTime;
@@ -297,6 +315,31 @@ namespace Neuralife.VirtualHand.Tracking
                     if (e.Type != FingerContactEventType.Held)
                         _activeEpisodes.Remove(e.Finger);
                     break;
+            }
+
+            // Rework r5: epoch COMPARISON happens last, after the event's own
+            // semantics validated. No first-sight binding from events.
+            // r5 rework (kimi-k3 review): the rollback covers EVERY ledger-
+            // mutating event type, not only Down — a refused Up/Cancel
+            // already removed the episode in the switch above, so refusing
+            // it must restore the episode exactly as it was.
+            if (_hasAuthoritativeEpoch && upstreamEpoch != _currentEpoch)
+            {
+                // r5 rework: restore EXACTLY the mutation the switch arm
+                // made. A refused Down ADDED an episode -> remove it. A
+                // refused Up/Cancel REMOVED the episode -> put it back.
+                // (Held mutated nothing -> no rollback.)
+                if (e.Type == FingerContactEventType.Down)
+                {
+                    _activeEpisodes.Remove(e.Finger);
+                }
+                else if (e.Type == FingerContactEventType.Up ||
+                         e.Type == FingerContactEventType.Cancel)
+                {
+                    _activeEpisodes[e.Finger] = e.ObjectId;
+                }
+                _gatedEvents++;
+                return SupervisedRelay.RefusedNotNewerTime;
             }
 
             _frozenTimeSeconds = Math.Max(_frozenTimeSeconds, e.Time);
@@ -356,14 +399,9 @@ namespace Neuralife.VirtualHand.Tracking
             };
             _output.Add(SupervisedOutput.Reset(marker));
             _resetMarkers++;
-            // The reset marker closes the previous ledger epoch; producer
-            // admission for the NEW epoch is governed by the explicit upstream
-            // epoch value supplied to Submit (review r3).
-            // Rework r4: binding authority is the measured tracking
-            // acceptance — the gate just opened on N consecutive measured
-            // reports, so epoch learning re-arms HERE, at the measured
-            // acceptance boundary, not on gate events.
-            _epochSeen = false;
+            // The reset marker closes the previous ledger epoch. Rework r5:
+            // the epoch BINDING authority lives in Report (measured tracking
+            // acceptance); EmitResetMarker itself no longer touches it.
         }
 
         private void Relay(in FingerContactEvent e)

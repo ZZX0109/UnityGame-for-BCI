@@ -18,9 +18,9 @@ namespace Neuralife.VirtualHand.Tests
         /// <summary>Opens the initial admission gate (3 consecutive measured reports).</summary>
         private static void OpenGate(GLMH07102Runtime rt, double t0)
         {
-            rt.Report(true, t0);
-            rt.Report(true, t0 + 0.1);
-            rt.Report(true, t0 + 0.2);
+            rt.Report(true, t0, 0);
+            rt.Report(true, t0 + 0.1, 0);
+            rt.Report(true, t0 + 0.2, 0);
         }
 
         private static FingerContactEvent Down(FingerContactFinger f, int objectId, double t,
@@ -353,16 +353,18 @@ namespace Neuralife.VirtualHand.Tests
             OpenGate(rt, 1.0);
             Assert.AreEqual(SupervisedRelay.Forwarded, rt.Submit(Down(FingerContactFinger.Index, 101, 1.1), 0));
 
-            // Loss + recovery establishes the epoch boundary at the reset marker.
+            // Loss + recovery establishes the epoch boundary at the reset marker;
+            // the measured acceptance binds epoch 1 (r5 authority).
             rt.Report(false, 1.2);
-            rt.Report(true, 1.3);
-            rt.Report(true, 1.4);
-            rt.Report(true, 1.5);
+            rt.Report(true, 1.3, 1);
+            rt.Report(true, 1.4, 1);
+            rt.Report(true, 1.5, 1);
             rt.Drain();
+            Assert.IsTrue(rt.HasAuthoritativeEpoch);
+            Assert.AreEqual(1, rt.AuthoritativeEpoch);
 
-            // The first post-recovery submission DEFINES the new epoch: a
-            // producer that RESTARTS at sequence 1 under epoch 1 is admitted
-            // (no boot/recovery lockout).
+            // The first post-recovery submission under the AUTHORITATIVE epoch
+            // is admitted (a producer that RESTARTS at sequence 1).
             var restarted = Down(FingerContactFinger.Thumb, 102, 9.0);
             restarted.Sequence = 1;
             Assert.AreEqual(SupervisedRelay.Forwarded, rt.Submit(restarted, 1),
@@ -379,6 +381,77 @@ namespace Neuralife.VirtualHand.Tests
         // ------------------------------------------------------------------
         // Rework r4: epoch binding authority + timing
         // ------------------------------------------------------------------
+
+        [Test]
+        public void R5_OldEpochFirstArrivalAfterMeasuredRecovery_IsRefused()
+        {
+            var rt = new GLMH07102Runtime(FingerContactHand.Left);
+            OpenGate(rt, 1.0);
+            Assert.AreEqual(SupervisedRelay.Forwarded, rt.Submit(Down(FingerContactFinger.Index, 101, 1.1), 0));
+
+            // Loss; measured recovery binds the AUTHORITATIVE epoch 5.
+            rt.Report(false, 1.2);
+            rt.Report(true, 1.3, 5);
+            rt.Report(true, 1.4, 5);
+            rt.Report(true, 1.5, 5);
+            rt.Drain();
+            Assert.AreEqual(5, rt.AuthoritativeEpoch);
+
+            // The FIRST timestamp-valid arrival after recovery carries the OLD
+            // epoch 0 (r5 defect scenario: previously this event could re-bind
+            // epoch 0 because Submit bound on first sight). It must be refused
+            // AND leave the authoritative binding untouched.
+            var stale = Down(FingerContactFinger.Ring, 103, 9.0);
+            stale.Sequence = 9999;
+            Assert.AreEqual(SupervisedRelay.RefusedNotNewerTime, rt.Submit(stale, 0),
+                "the old-epoch first arrival is refused");
+
+            // The binding is still 5 and the legitimate epoch-5 producer passes.
+            Assert.AreEqual(5, rt.AuthoritativeEpoch);
+            Assert.AreEqual(SupervisedRelay.Forwarded,
+                rt.Submit(Down(FingerContactFinger.Thumb, 102, 9.1), 5),
+                "the authoritative epoch still rules after the stale arrival");
+        }
+
+        [Test]
+        public void R5_EpochCheckHappensAfterEpisodeValidation()
+        {
+            var rt = new GLMH07102Runtime(FingerContactHand.Left);
+            OpenGate(rt, 1.0);
+            Assert.AreEqual(SupervisedRelay.Forwarded, rt.Submit(Down(FingerContactFinger.Index, 101, 1.1), 0));
+
+            // A Held naming an episode that does not exist (Ring never went
+            // Down) must be refused on EPISODE grounds, and its epoch claim
+            // (7) must not be observed as a binding or a conflict.
+            var orphan = Held(FingerContactFinger.Ring, 777, 1.2);
+            Assert.AreEqual(SupervisedRelay.RefusedTerminalWithoutEpisode, rt.Submit(orphan, 7),
+                "episode semantics refuse the event before its epoch is even considered");
+
+            // The authoritative epoch (0) still rules; epoch 7 stays foreign.
+            Assert.AreEqual(SupervisedRelay.RefusedNotNewerTime,
+                rt.Submit(Down(FingerContactFinger.Ring, 102, 1.3), 7),
+                "epoch 7 never became the binding via the orphan event");
+        }
+
+        [Test]
+        public void R5_LostAndStaleReports_NeverChangeTheBinding()
+        {
+            var rt = new GLMH07102Runtime(FingerContactHand.Left);
+            OpenGate(rt, 1.0);
+            rt.Report(false, 1.2);
+            rt.Report(true, 1.3, 4);
+            rt.Report(true, 1.4, 4);
+            rt.Report(true, 1.5, 4);
+            Assert.AreEqual(4, rt.AuthoritativeEpoch);
+
+            // A stale measured report (older than frozen clock) classifies as
+            // loss and must NOT re-bind (even with a different epoch value).
+            rt.Report(true, 1.0, 9);
+            Assert.AreEqual(4, rt.AuthoritativeEpoch, "stale report cannot re-bind");
+            // A lost report cannot re-bind either.
+            rt.Report(false, 1.6, 9);
+            Assert.AreEqual(4, rt.AuthoritativeEpoch, "lost report cannot re-bind");
+        }
 
         [Test]
         public void R4_DelayedEventDuringLoss_MustNotPinTheOldEpoch()
@@ -398,10 +471,11 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(SupervisedRelay.RefusedInLoss, rt.Submit(delayed, 0),
                 "the delayed pre-loss event is refused in loss");
 
-            // Recovery: gate opens on 3 consecutive measured reports.
-            rt.Report(true, 1.3);
-            rt.Report(true, 1.4);
-            rt.Report(true, 1.5);
+            // Recovery: gate opens on 3 consecutive measured reports; the
+            // measured acceptance binds epoch 1 (r5 authority).
+            rt.Report(true, 1.3, 1);
+            rt.Report(true, 1.4, 1);
+            rt.Report(true, 1.5, 1);
             rt.Drain();
 
             // The RECOVERED producer (epoch 1, restart at seq 1) must be
@@ -409,7 +483,7 @@ namespace Neuralife.VirtualHand.Tests
             var recovered = Down(FingerContactFinger.Thumb, 102, 9.0);
             recovered.Sequence = 1;
             Assert.AreEqual(SupervisedRelay.Forwarded, rt.Submit(recovered, 1),
-                "the recovered producer defines the new epoch; the in-loss delayed event must not pin the old one");
+                "the recovered producer matches the authoritative epoch; the in-loss delayed event must not pin the old one");
         }
 
         [Test]
@@ -433,12 +507,12 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(SupervisedRelay.RefusedInRecoveryGate, rt.Submit(sneak, 7),
                 "gate-period events are refused");
 
-            // Gate opens now.
-            rt.Report(true, 1.5);
+            // Gate opens now; measured acceptance binds epoch 1.
+            rt.Report(true, 1.5, 1);
             rt.Drain();
 
-            // The real recovered producer binds epoch 1 fresh; the sneak event's
-            // epoch 7 must have left no trace.
+            // The real recovered producer matches the authoritative epoch; the
+            // sneak event's epoch 7 must have left no trace.
             var recovered = Down(FingerContactFinger.Thumb, 102, 9.0);
             recovered.Sequence = 1;
             Assert.AreEqual(SupervisedRelay.Forwarded, rt.Submit(recovered, 1),
@@ -456,18 +530,15 @@ namespace Neuralife.VirtualHand.Tests
             var rt = new GLMH07102Runtime(FingerContactHand.Left);
             OpenGate(rt, 1.0);
 
-            // A stale first arrival (before lastRelayed = -inf means anything
-            // finite passes; use a non-finite-time and a chronology violation
-            // via a time older than a relayed event).
-            Assert.AreEqual(SupervisedRelay.Forwarded, rt.Submit(Down(FingerContactFinger.Index, 101, 2.0), 3));
+            Assert.AreEqual(SupervisedRelay.Forwarded, rt.Submit(Down(FingerContactFinger.Index, 101, 2.0), 0));
             Assert.AreEqual(SupervisedRelay.RefusedNotNewerTime,
                 rt.Submit(Down(FingerContactFinger.Ring, 102, 1.9), 4),
                 "a stale event is refused");
 
             // The refused stale event's epoch 4 must NOT have re-bound: epoch
-            // 3 still rules (its next event is admitted at a newer time).
+            // 0 still rules (its next event is admitted at a newer time).
             Assert.AreEqual(SupervisedRelay.Forwarded,
-                rt.Submit(Held(FingerContactFinger.Index, 101, 2.1), 3),
+                rt.Submit(Held(FingerContactFinger.Index, 101, 2.1), 0),
                 "the epoch binding survived the stale arrival unchanged");
 
             // ... while epoch 4 remains foreign.
@@ -487,9 +558,9 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(SupervisedRelay.RefusedNotNewerTime, rt.Submit(nanEvent, 5),
                 "a non-finite-time event is refused at chronology");
 
-            // Epoch 5 was never bound; a producer with epoch 2 binds fresh.
+            // Epoch 5 was never bound; the authoritative epoch 0 still rules.
             Assert.AreEqual(SupervisedRelay.Forwarded,
-                rt.Submit(Down(FingerContactFinger.Thumb, 102, 2.0), 2));
+                rt.Submit(Down(FingerContactFinger.Thumb, 102, 2.0), 0));
             Assert.AreEqual(SupervisedRelay.RefusedNotNewerTime,
                 rt.Submit(Down(FingerContactFinger.Ring, 103, 2.1), 5),
                 "epoch 5 never became the binding");
@@ -607,6 +678,73 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(0, CountInjected(rightOut, SupervisorInjectedKind.LossCancel),
                 "the right runtime must be untouched by left-hand loss");
             Assert.AreEqual(1, right.ActiveEpisodes);
+        }
+
+        // ------------------------------------------------------------------
+        // Rework r5 (kimi-k3 review): epoch refusal must roll back EVERY
+        // ledger-mutating event type — not only Down.
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// r5 review: an epoch-refused UP must NOT remove the live episode.
+        /// Before the fix, the switch removed the episode before the epoch
+        /// comparison, and the rollback only covered Down — so a refused Up
+        /// silently killed the episode.
+        /// </summary>
+        [Test]
+        public void Rework5_EpochRefusedUp_EpisodeSurvives()
+        {
+            var rt = new GLMH07102Runtime(FingerContactHand.Left);
+            OpenGate(rt, 1.0);
+            Assert.AreEqual(SupervisedRelay.Forwarded, rt.Submit(Down(FingerContactFinger.Index, 101, 1.1), 0));
+            Assert.AreEqual(1, rt.ActiveEpisodes);
+
+            Assert.AreEqual(SupervisedRelay.RefusedNotNewerTime, rt.Submit(Up(FingerContactFinger.Index, 101, 1.2), -1));
+            Assert.AreEqual(1, rt.ActiveEpisodes,
+                "the episode survives a refused Up (rollback restored it)");
+
+            Assert.AreEqual(SupervisedRelay.Forwarded, rt.Submit(Up(FingerContactFinger.Index, 101, 1.3), 0));
+            Assert.AreEqual(0, rt.ActiveEpisodes, "the real Up terminates the episode exactly once");
+        }
+
+        /// <summary>
+        /// r5 review: an epoch-refused CANCEL must NOT remove the live
+        /// episode either.
+        /// </summary>
+        [Test]
+        public void Rework5_EpochRefusedCancel_EpisodeSurvives()
+        {
+            var rt = new GLMH07102Runtime(FingerContactHand.Left);
+            OpenGate(rt, 1.0);
+            Assert.AreEqual(SupervisedRelay.Forwarded, rt.Submit(Down(FingerContactFinger.Index, 101, 1.1), 0));
+
+            var cancelled = new FingerContactEvent
+            {
+                Type = FingerContactEventType.Cancel, Hand = FingerContactHand.Left,
+                Finger = FingerContactFinger.Index, ObjectId = 101, Time = 1.2,
+                TruthSource = FingerContactTruthSource.EngineCollision,
+            };
+            Assert.AreEqual(SupervisedRelay.RefusedNotNewerTime, rt.Submit(cancelled, -1));
+            Assert.AreEqual(1, rt.ActiveEpisodes, "the episode survives a refused Cancel");
+
+            Assert.AreEqual(SupervisedRelay.Forwarded, rt.Submit(Held(FingerContactFinger.Index, 101, 1.3), 0));
+        }
+
+        /// <summary>
+        /// r5 review: an epoch-refused DOWN must not leave a phantom episode
+        /// open (the original rollback case, kept as a regression).
+        /// </summary>
+        [Test]
+        public void Rework5_EpochRefusedDown_NoPhantomEpisode()
+        {
+            var rt = new GLMH07102Runtime(FingerContactHand.Left);
+            OpenGate(rt, 1.0);
+
+            Assert.AreEqual(SupervisedRelay.RefusedNotNewerTime, rt.Submit(Down(FingerContactFinger.Index, 101, 1.2), -1));
+            Assert.AreEqual(0, rt.ActiveEpisodes, "a refused Down opens no episode");
+
+            Assert.AreEqual(SupervisedRelay.Forwarded, rt.Submit(Down(FingerContactFinger.Index, 101, 1.3), 0));
+            Assert.AreEqual(1, rt.ActiveEpisodes);
         }
     }
 }
