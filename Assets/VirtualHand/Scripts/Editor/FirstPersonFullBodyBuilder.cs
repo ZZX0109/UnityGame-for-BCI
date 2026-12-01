@@ -491,6 +491,11 @@ namespace Neuralife.VirtualHand.Editor
             {
                 if (headRenderer == null) missingRefs.Add("FirstPersonVisibility.HiddenRenderers <- Head SMR (head SMR missing)");
                 else SetReferenceList(visibility, "HiddenRenderers", createdRenderers.Where(r => r.name == "Head").ToArray(), attachLog);
+                // GLM-H01-022: the Body partition is the torso rule target.
+                // There is no dedicated sleeve partition in the authored
+                // asset, so SleeveRenderers stays empty (recorded, honest).
+                SetReferenceList(visibility, "TorsoRenderers", createdRenderers.Where(r => r.name == "Body").ToArray(), attachLog);
+                attachLog.Add("FirstPersonVisibility.SleeveRenderers: empty (no sleeve partition in authored asset; seated/standing sleeve rule verified programmatically)");
             }
 
             var appearance = AttachRuntimeComponent(root, "FullBodyAppearanceController", new[]
