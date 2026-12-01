@@ -54,6 +54,75 @@ namespace Neuralife.VirtualHand.Tests.R14
         }
 
         [Test]
+        public void BoxProjectionAtSubmillimetreCornerStillLandsOnBothFaces()
+        {
+            var go = new GameObject("box-corner");
+            try
+            {
+                var target = go.AddComponent<GraspGeometryTarget>();
+                target.shape = GraspGeometryTarget.SurfaceShape.Box;
+                var corner = target.boxSizeM * 0.5f;
+                var offset = new Vector3(0.00004f, 0.00003f, 0f);
+
+                Assert.IsTrue(target.TryProject(corner + offset, out var projection),
+                    projection.InvalidReason);
+                Assert.That(Vector3.Distance(projection.ObjectLocalPositionM, corner),
+                    Is.LessThan(1e-7f));
+                Assert.That(projection.SignedDistanceM, Is.EqualTo(0.00005f).Within(1e-7f));
+                Assert.That(Vector3.Distance(projection.ObjectLocalNormal, offset.normalized),
+                    Is.LessThan(1e-4f));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void PlaneProjectionNearEdgeKeepsTheOutwardNormalBelowThePlane()
+        {
+            var go = new GameObject("plane-edge");
+            try
+            {
+                var target = go.AddComponent<GraspGeometryTarget>();
+                target.shape = GraspGeometryTarget.SurfaceShape.Plane;
+                var sample = new Vector3(target.planeSizeM.x * 0.5f + 0.000003f, -0.000004f, 0f);
+
+                Assert.IsTrue(target.TryProject(sample, out var projection), projection.InvalidReason);
+                Assert.That(projection.SignedDistanceM, Is.EqualTo(0.000005f).Within(1e-8f));
+                Assert.That(Vector3.Distance(projection.ObjectLocalNormal,
+                    new Vector3(0.6f, -0.8f, 0f)), Is.LessThan(1e-3f));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void CylinderProjectionNearRimKeepsTheDiagonalNormal()
+        {
+            var go = new GameObject("cylinder-rim");
+            try
+            {
+                var target = go.AddComponent<GraspGeometryTarget>();
+                target.shape = GraspGeometryTarget.SurfaceShape.Cylinder;
+                var rim = new Vector3(target.cylinderRadiusM, target.cylinderHeightM * 0.5f, 0f);
+                var sample = rim + new Vector3(0.000003f, 0.000004f, 0f);
+
+                Assert.IsTrue(target.TryProject(sample, out var projection), projection.InvalidReason);
+                Assert.That(Vector3.Distance(projection.ObjectLocalPositionM, rim), Is.LessThan(1e-8f));
+                Assert.That(projection.SignedDistanceM, Is.EqualTo(0.000005f).Within(1e-8f));
+                Assert.That(Vector3.Distance(projection.ObjectLocalNormal,
+                    new Vector3(0.6f, 0.8f, 0f)), Is.LessThan(1e-3f));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
         public void ProjectionRejectsNonUnitTargetScaleExplicitly()
         {
             var go = new GameObject("scaled-target");
