@@ -117,6 +117,10 @@ namespace Neuralife.VirtualHand
             End();
             if (target == null) throw new ArgumentNullException(nameof(target));
             EnsureTaskAssistReady();
+            if (type == TaskType.Carry || type == TaskType.Handoff)
+                TryRepairRuntimeHoldFit();
+            if (type == TaskType.Handoff)
+                TryRepairRuntimeHandoffFit();
             CaptureTaskStartState();
             Type = type;
             SetPropsVisible(true);

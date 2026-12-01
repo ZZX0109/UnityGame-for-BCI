@@ -1,4 +1,3 @@
-#if UNITY_EDITOR || UNITY_INCLUDE_TESTS
 using System;
 using UnityEngine;
 
@@ -6,9 +5,131 @@ namespace Neuralife.VirtualHand
 {
     public partial class TaskController
     {
+        BoxCollider _runtimeHoldFitBox;
+        bool _runtimeHoldFitChecked;
+
         /// <summary>
-        /// Editor-time fit from the actual weighted skin and box collider. It stores
-        /// only a task pose blend and a bounded visual wrist correction in the scene.
+        /// Refreshes the two-hand box fit against the actual weighted skin before a
+        /// task starts. The authored scene values are a useful editor snapshot, but
+        /// replay can leave the wrist at a different pose (and proportions can be
+        /// applied by HandRigDriver on Awake). Reusing that stale snapshot can put an
+        /// open hand through the box while it waits for grip, or put the curled hand
+        /// too far inside it. This repair is intentionally box/hold-only and leaves
+        /// the task state machine and input routing untouched.
+        /// </summary>
+        bool TryRepairRuntimeHoldFit()
+        {
+            // A routed XR/controller writer owns the bones in this frame. The
+            // task assist already stands down in that case; calibration must not
+            // become a second writer by briefly posing the hand here.
+            if (LiveSourceOwnsHands)
+                return false;
+            var box = boxVisual != null ? boxVisual.GetComponent<BoxCollider>() : null;
+            if (_runtimeHoldFitChecked && _runtimeHoldFitBox == box)
+                return true;
+            if (box == null || leftAnchor == null || rightAnchor == null ||
+                leftHand == null || rightHand == null ||
+                leftHand.ProfileOpen == null || rightHand.ProfileOpen == null)
+                return false;
+
+            // CalibrateHand restores the transforms itself. Restore the controls as
+            // well because a replay may have supplied a non-open frame immediately
+            // before the button starts the task.
+            float[] leftControls = leftHand.LastControls == null ? null :
+                (float[])leftHand.LastControls.Clone();
+            float[] rightControls = rightHand.LastControls == null ? null :
+                (float[])rightHand.LastControls.Clone();
+            try
+            {
+                Vector3 leftOffset, rightOffset, leftOpen, rightOpen;
+                Quaternion leftRotation, rightRotation;
+                float leftCurl = CalibrateHand(leftHand, leftAnchor, box, true,
+                                               out leftOffset, out leftRotation, out leftOpen,
+                                               quick: true);
+                float rightCurl = CalibrateHand(rightHand, rightAnchor, box, false,
+                                                out rightOffset, out rightRotation, out rightOpen,
+                                                quick: true);
+                leftTaskHoldCurl = leftCurl;
+                rightTaskHoldCurl = rightCurl;
+                leftTaskWristOffset = leftOffset;
+                rightTaskWristOffset = rightOffset;
+                leftTaskWristRotation = leftRotation;
+                rightTaskWristRotation = rightRotation;
+                leftOpenWristOffset = leftOpen;
+                rightOpenWristOffset = rightOpen;
+                BuildHoldControls(leftHand, leftTaskHoldCurl, _leftHoldControls);
+                BuildHoldControls(rightHand, rightTaskHoldCurl, _rightHoldControls);
+                _runtimeHoldFitBox = box;
+                _runtimeHoldFitChecked = true;
+                Debug.Log("[TaskController] runtime weighted-skin box fit repaired before task start.");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[TaskController] runtime box fit repair skipped: " + ex.Message);
+                return false;
+            }
+            finally
+            {
+                if (leftControls != null) leftHand.SetControls(leftControls);
+                if (rightControls != null) rightHand.SetControls(rightControls);
+            }
+        }
+
+        /// <summary>Re-fit the one-hand top-face pose from the current replay wrist.</summary>
+        bool TryRepairRuntimeHandoffFit()
+        {
+            if (LiveSourceOwnsHands)
+                return false;
+            var box = boxVisual != null ? boxVisual.GetComponent<BoxCollider>() : null;
+            if (box == null || leftAnchor == null || rightAnchor == null ||
+                leftHand == null || rightHand == null)
+                return false;
+
+            float[] leftControls = leftHand.LastControls == null ? null :
+                (float[])leftHand.LastControls.Clone();
+            float[] rightControls = rightHand.LastControls == null ? null :
+                (float[])rightHand.LastControls.Clone();
+            try
+            {
+                bool leftFits = CalibrateOneHandHandoff(leftHand, leftAnchor, box, true,
+                    _leftHoldControls, leftTaskWristOffset, leftTaskWristRotation,
+                    out var leftOffset, out var leftRotation);
+                if (leftFits)
+                {
+                    leftHandoffFitValid = true;
+                    leftHandoffWristOffset = leftOffset;
+                    leftHandoffWristRotation = leftRotation;
+                }
+
+                bool rightFits = CalibrateOneHandHandoff(rightHand, rightAnchor, box, false,
+                    _rightHoldControls, rightTaskWristOffset, rightTaskWristRotation,
+                    out var rightOffset, out var rightRotation);
+                if (rightFits)
+                {
+                    rightHandoffFitValid = true;
+                    rightHandoffWristOffset = rightOffset;
+                    rightHandoffWristRotation = rightRotation;
+                }
+                if (!leftFits || !rightFits)
+                    Debug.LogWarning("[TaskController] one-hand box fit could not be repaired for both hands; retaining the authored fallback where needed.");
+                return leftFits && rightFits;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[TaskController] runtime one-hand box fit repair skipped: " + ex.Message);
+                return false;
+            }
+            finally
+            {
+                if (leftControls != null) leftHand.SetControls(leftControls);
+                if (rightControls != null) rightHand.SetControls(rightControls);
+            }
+        }
+
+        /// <summary>
+        /// Fit from the actual weighted skin and box collider. It stores only a task
+        /// pose blend and a bounded visual wrist correction in the scene/runtime.
         /// </summary>
         public void CalibrateTaskHoldFromGeometry()
         {
@@ -49,7 +170,11 @@ namespace Neuralife.VirtualHand
             Quaternion inBox = new Quaternion(-0.311740f, -0.522428f * side, -0.681608f * side, 0.406567f).normalized;
             Quaternion correction = box.transform.rotation * inBox * Quaternion.Inverse(box.transform.rotation);
             Vector3 center = box.transform.TransformPoint(box.center);
-            Vector3 shift = box.transform.rotation * new Vector3(side * 0.150492f, 0.038031f, -0.044143f);
+            // The original snapshot was 8.2 mm high and left the thumb pad
+            // floating off the top face after HandProportions was applied. A
+            // small inward/downward correction restores a broad top patch while
+            // keeping the weighted skin outside the box and above the table.
+            Vector3 shift = box.transform.rotation * new Vector3(side * 0.160492f, 0.028031f, -0.044143f);
             Vector3 fromCenter = start + anchor.TransformVector(bilateralOffset) - center;
             try
             {
@@ -80,7 +205,8 @@ namespace Neuralife.VirtualHand
         }
 
         float CalibrateHand(HandRigDriver hand, Transform anchor, BoxCollider box, bool isLeftHand,
-                            out Vector3 localOffset, out Quaternion localRotation, out Vector3 openOffset)
+                            out Vector3 localOffset, out Quaternion localRotation, out Vector3 openOffset,
+                            bool quick = false)
         {
             if (!hand.CacheBones()) throw new InvalidOperationException("Could not bind task hand: " + hand.name);
             var skin = CreateSkinCalibration(hand);
@@ -96,15 +222,19 @@ namespace Neuralife.VirtualHand
             var atRest = MeasureSkin(skin, box, isLeftHand);
             openOffset = anchor.InverseTransformVector(-inward * (atRest.beyondSidePlaneMm + 4f) * 0.001f);
             var best = new HoldFit { score = float.PositiveInfinity };
-            for (int a = 1; a <= 10; a++)
-                for (int d = 0; d <= 8; d++)
+            int coarseCurlStart = quick ? 3 : 1;
+            int coarseCurlEnd = quick ? 7 : 10;
+            int coarseOffsetEnd = quick ? 4 : 8;
+            for (int a = coarseCurlStart; a <= coarseCurlEnd; a++)
+                for (int d = 0; d <= coarseOffsetEnd; d++)
                     for (int r = -1; r <= 1; r++)
                         ConsiderHoldFit(hand, skin, box, isLeftHand, basePosition, baseRotation, inward,
                                         a * 0.1f, d * 0.01f, r * 8f, controls, ref best);
 
             HoldFit coarse = best;
+            int fineOffsetSpan = quick ? 2 : 4;
             for (int a = -2; a <= 2; a++)
-                for (int d = -4; d <= 4; d++)
+                for (int d = -fineOffsetSpan; d <= fineOffsetSpan; d++)
                     for (int r = -2; r <= 2; r++)
                         ConsiderHoldFit(hand, skin, box, isLeftHand, basePosition, baseRotation, inward,
                                         Mathf.Clamp(coarse.curl + a * 0.05f, 0.1f, 1f),
@@ -511,4 +641,3 @@ namespace Neuralife.VirtualHand
 
     }
 }
-#endif
