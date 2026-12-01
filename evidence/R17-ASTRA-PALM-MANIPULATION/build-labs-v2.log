@@ -1,0 +1,982 @@
+[Licensing::Module] Trying to connect to existing licensing client channel...
+[Licensing::IpcConnector] Successfully connected to: "LicenseClient-Ait" at "2026-12-01T09:20:23.4349921Z"
+[Licensing::Client] Code 10 while verifying Licensing Client signature (process Id: 38128, path: "D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/Resources/Licensing/Client/Unity.Licensing.Client.exe")
+[Licensing::Module] LicensingClient has failed validation; ignoring
+[Licensing::Client] Handshaking with LicensingClient:
+  Version:                 1.16.2+bdef8f5
+  Session Id:              29a32abc6b95485abfd61b76b14ec190
+  Correlation Id:          2aea88e40804c941f661336b3b25c52e
+  External correlation Id: 8037302083134152119
+  Machine Id:              m0IoIR187AV0q7A3/drG4OWfZ+M=
+[Licensing::Module] Successfully connected to LicensingClient on channel: "LicenseClient-Ait" (connect: 0.00s, validation: 0.01s, handshake: 0.03s)
+[Licensing::IpcConnector] Successfully connected to: "LicenseClient-Ait-notifications" at "2026-12-01T09:20:23.4791658Z"
+[Licensing::Module] Error: Access token is unavailable; failed to update
+[Licensing::Client] Successfully updated license
+Built from '2022.3/china_unity/release' branch; Version is '2022.3.62f3c1 (1623fc0bbb97) revision 1451004'; Using compiler version '192829333'; Build Type 'Release'
+OS: 'Windows 11  (10.0.26200) 64bit Enterprise' Language: 'zh' Physical Memory: 63162 MB
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Module] Serial number assigned to: "F4-X4QC-62M7-ZMJV-6H4E-XXXX"
+BatchMode: 1, IsHumanControllingUs: 0, StartBugReporterOnCrash: 0, Is64bit: 1, IsPro: 0
+[Licensing::Client] Successfully resolved entitlement details
+
+COMMAND LINE ARGUMENTS:
+D:\SoftwareManagement\Unity\2022.3.62f3c1\Editor\Unity.exe
+-batchmode
+-nographics
+-quit
+-projectPath
+C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\astra-palm-manipulation-r17
+-executeMethod
+Neuralife.VirtualHand.Editor.PalmManipulationLabBuilder.BuildLabs
+-logFile
+C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\astra-palm-manipulation-r17\evidence\R17-ASTRA-PALM-MANIPULATION\build-labs-v2.log
+Successfully changed project path to: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\astra-palm-manipulation-r17
+C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261201/astra-palm-manipulation-r17
+[UnityMemory] Configuration Parameters - Can be set up in boot.config
+    "memorysetup-bucket-allocator-granularity=16"
+    "memorysetup-bucket-allocator-bucket-count=8"
+    "memorysetup-bucket-allocator-block-size=33554432"
+    "memorysetup-bucket-allocator-block-count=8"
+    "memorysetup-main-allocator-block-size=16777216"
+    "memorysetup-thread-allocator-block-size=16777216"
+    "memorysetup-gfx-main-allocator-block-size=16777216"
+    "memorysetup-gfx-thread-allocator-block-size=16777216"
+    "memorysetup-cache-allocator-block-size=4194304"
+    "memorysetup-typetree-allocator-block-size=2097152"
+    "memorysetup-profiler-bucket-allocator-granularity=16"
+    "memorysetup-profiler-bucket-allocator-bucket-count=8"
+    "memorysetup-profiler-bucket-allocator-block-size=33554432"
+    "memorysetup-profiler-bucket-allocator-block-count=8"
+    "memorysetup-profiler-allocator-block-size=16777216"
+    "memorysetup-profiler-editor-allocator-block-size=1048576"
+    "memorysetup-temp-allocator-size-main=16777216"
+    "memorysetup-job-temp-allocator-block-size=2097152"
+    "memorysetup-job-temp-allocator-block-size-background=1048576"
+    "memorysetup-job-temp-allocator-reduction-small-platforms=262144"
+    "memorysetup-allocator-temp-initial-block-size-main=262144"
+    "memorysetup-allocator-temp-initial-block-size-worker=262144"
+    "memorysetup-temp-allocator-size-background-worker=32768"
+    "memorysetup-temp-allocator-size-job-worker=262144"
+    "memorysetup-temp-allocator-size-preload-manager=33554432"
+    "memorysetup-temp-allocator-size-nav-mesh-worker=65536"
+    "memorysetup-temp-allocator-size-audio-worker=65536"
+    "memorysetup-temp-allocator-size-cloud-worker=32768"
+    "memorysetup-temp-allocator-size-gi-baking-worker=262144"
+    "memorysetup-temp-allocator-size-gfx=262144"
+Player connection [48320]  Target information:
+
+Player connection [48320]  * "[IP] 172.24.192.1 [Port] 55507 [Flags] 2 [Guid] 2754882263 [EditorId] 2754882263 [Version] 1048832 [Id] WindowsEditor(7,AitSM1026C) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor" 
+
+Player connection [48320]  * "[IP] 192.168.1.12 [Port] 55507 [Flags] 2 [Guid] 2754882263 [EditorId] 2754882263 [Version] 1048832 [Id] WindowsEditor(7,AitSM1026C) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor" 
+
+Player connection [48320] Host joined multi-casting on [225.0.0.222:54997]...
+Player connection [48320] Host joined alternative multi-casting on [225.0.0.222:34997]...
+Input System module state changed to: Initialized.
+[PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+[Package Manager] UpmClient::Connect -- Connected to IPC stream "Upm-46340" after 0.2 seconds.
+[Package Manager] Restoring resolved packages state from cache
+[Licensing::Client] Successfully resolved entitlement details
+[Package Manager] Registered 26 packages:
+  Packages from [https://packages.unity.cn]:
+    com.unity.burst@1.8.21 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\astra-palm-manipulation-r17\Library\PackageCache\com.unity.burst@1.8.21)
+    com.unity.test-framework@1.1.33 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\astra-palm-manipulation-r17\Library\PackageCache\com.unity.test-framework@1.1.33)
+    com.unity.textmeshpro@3.0.6 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\astra-palm-manipulation-r17\Library\PackageCache\com.unity.textmeshpro@3.0.6)
+    com.unity.inputsystem@1.7.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\astra-palm-manipulation-r17\Library\PackageCache\com.unity.inputsystem@1.7.0)
+    com.unity.xr.management@4.4.1 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\astra-palm-manipulation-r17\Library\PackageCache\com.unity.xr.management@4.4.1)
+    com.unity.xr.openxr@1.11.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\astra-palm-manipulation-r17\Library\PackageCache\com.unity.xr.openxr@1.11.0)
+    com.unity.xr.legacyinputhelpers@2.1.12 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\astra-palm-manipulation-r17\Library\PackageCache\com.unity.xr.legacyinputhelpers@2.1.12)
+    com.unity.xr.core-utils@2.5.2 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\astra-palm-manipulation-r17\Library\PackageCache\com.unity.xr.core-utils@2.5.2)
+    com.unity.ext.nunit@1.0.6 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\astra-palm-manipulation-r17\Library\PackageCache\com.unity.ext.nunit@1.0.6)
+    com.unity.mathematics@1.2.6 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\astra-palm-manipulation-r17\Library\PackageCache\com.unity.mathematics@1.2.6)
+    com.unity.collections@1.2.4 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\astra-palm-manipulation-r17\Library\PackageCache\com.unity.collections@1.2.4)
+  Built-in packages:
+    com.unity.ugui@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\astra-palm-manipulation-r17\Library\PackageCache\com.unity.ugui@1.0.0)
+    com.unity.modules.audio@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\astra-palm-manipulation-r17\Library\PackageCache\com.unity.modules.audio@1.0.0)
+    com.unity.modules.imageconversion@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\astra-palm-manipulation-r17\Library\PackageCache\com.unity.modules.imageconversion@1.0.0)
+    com.unity.modules.screencapture@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\astra-palm-manipulation-r17\Library\PackageCache\com.unity.modules.screencapture@1.0.0)
+    com.unity.modules.imgui@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\astra-palm-manipulation-r17\Library\PackageCache\com.unity.modules.imgui@1.0.0)
+    com.unity.modules.jsonserialize@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\astra-palm-manipulation-r17\Library\PackageCache\com.unity.modules.jsonserialize@1.0.0)
+    com.unity.modules.physics@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\astra-palm-manipulation-r17\Library\PackageCache\com.unity.modules.physics@1.0.0)
+    com.unity.modules.ui@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\astra-palm-manipulation-r17\Library\PackageCache\com.unity.modules.ui@1.0.0)
+    com.unity.modules.xr@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\astra-palm-manipulation-r17\Library\PackageCache\com.unity.modules.xr@1.0.0)
+    com.unity.modules.uielements@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\astra-palm-manipulation-r17\Library\PackageCache\com.unity.modules.uielements@1.0.0)
+    com.unity.modules.animation@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\astra-palm-manipulation-r17\Library\PackageCache\com.unity.modules.animation@1.0.0)
+    com.unity.modules.subsystems@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\astra-palm-manipulation-r17\Library\PackageCache\com.unity.modules.subsystems@1.0.0)
+    com.unity.modules.vr@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\astra-palm-manipulation-r17\Library\PackageCache\com.unity.modules.vr@1.0.0)
+    com.unity.modules.unitywebrequest@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\astra-palm-manipulation-r17\Library\PackageCache\com.unity.modules.unitywebrequest@1.0.0)
+  Local Tarball packages:
+    com.unity.cloud.gltfast@file:C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\astra-palm-manipulation-r17\Packages\com.unity.cloud.gltfast-6.13.1.tgz (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\astra-palm-manipulation-r17\Library\PackageCache\com.unity.cloud.gltfast@b54c95539f6a)
+[Subsystems] Looking for new subsystems at path C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\astra-palm-manipulation-r17\Library\PackageCache\com.unity.xr.openxr@1.11.0
+[Subsystems] Novel subsystem found at Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json
+[Subsystems] Discovering subsystems at path D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/Resources/UnitySubsystems
+[Subsystems] Discovering subsystems at path C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261201/astra-palm-manipulation-r17/Assets
+[Subsystems] Discovering subsystems at path C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\astra-palm-manipulation-r17\Library\PackageCache\com.unity.xr.openxr@1.11.0
+[Subsystems] No descriptors matched for  examples in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json.
+[Subsystems] 1 'inputs' descriptors matched in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json
+[Subsystems] 1 'displays' descriptors matched in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json
+[Subsystems] No descriptors matched for  meshings in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json.
+Package Manager log level set to [2]
+[Package Manager] Done registering packages in 0.11 seconds
+Refreshing native plugins compatible for Editor in 21.12 ms, found 6 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Initialize engine version: 2022.3.62f3c1 (1623fc0bbb97)
+[Subsystems] Discovering subsystems at path D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/Resources/UnitySubsystems
+[Subsystems] Discovering subsystems at path C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261201/astra-palm-manipulation-r17/Assets
+[Subsystems] Discovering subsystems at path C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\astra-palm-manipulation-r17\Library\PackageCache\com.unity.xr.openxr@1.11.0
+[Subsystems] No descriptors matched for  examples in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json.
+[Subsystems] 1 'inputs' descriptors matched in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json
+[Subsystems] 1 'displays' descriptors matched in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json
+[Subsystems] No descriptors matched for  meshings in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json.
+Forcing GfxDevice: Null
+GfxDevice: creating device client; threaded=0; jobified=0
+NullGfxDevice:
+    Version:  NULL 1.0 [1.0]
+    Renderer: Null Device
+    Vendor:   Unity Technologies
+[Licensing::Client] Successfully resolved entitlement details
+Initialize mono
+Mono path[0] = 'D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/Managed'
+Mono path[1] = 'D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/MonoBleedingEdge/lib/mono/unityjit-win32'
+Mono config path = 'D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/MonoBleedingEdge/etc'
+Using monoOptions --debugger-agent=transport=dt_socket,embedding=1,server=y,suspend=n,address=127.0.0.1:56340
+Using cacheserver namespaces - metadata:defaultmetadata, artifacts:defaultartifacts
+Using cacheserver namespaces - metadata:defaultmetadata, artifacts:defaultartifacts
+ImportWorker Server TCP listen port: 0
+Begin MonoManager ReloadAssembly
+Registering precompiled unity dll's ...
+Register platform support module: D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/PlaybackEngines/WebGLSupport/UnityEditor.WebGL.Extensions.dll
+Register platform support module: D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/PlaybackEngines/WindowsStandaloneSupport/UnityEditor.WindowsStandalone.Extensions.dll
+Registered in 0.008218 seconds.
+- Loaded All Assemblies, in  0.217 seconds
+Native extension for WindowsStandalone target not found
+Native extension for WebGL target not found
+Mono: successfully reloaded assembly
+- Finished resetting the current domain, in  0.133 seconds
+Domain Reload Profiling: 346ms
+	BeginReloadAssembly (68ms)
+		ExecutionOrderSort (0ms)
+		DisableScriptedObjects (0ms)
+		BackupInstance (0ms)
+		ReleaseScriptingObjects (0ms)
+		CreateAndSetChildDomain (0ms)
+	RebuildCommonClasses (22ms)
+	RebuildNativeTypeToScriptingClass (6ms)
+	initialDomainReloadingComplete (41ms)
+	LoadAllAssembliesAndSetupDomain (76ms)
+		LoadAssemblies (67ms)
+		RebuildTransferFunctionScriptingTraits (0ms)
+		AnalyzeDomain (75ms)
+			TypeCache.Refresh (73ms)
+				TypeCache.ScanAssembly (66ms)
+			ScanForSourceGeneratedMonoScriptInfo (0ms)
+			ResolveRequiredComponents (0ms)
+	FinalizeReload (133ms)
+		ReleaseScriptCaches (0ms)
+		RebuildScriptCaches (0ms)
+		SetupLoadedEditorAssemblies (108ms)
+			LogAssemblyErrors (0ms)
+			InitializePlatformSupportModulesInManaged (6ms)
+			SetLoadedEditorAssemblies (3ms)
+			RefreshPlugins (0ms)
+			BeforeProcessingInitializeOnLoad (1ms)
+			ProcessInitializeOnLoadAttributes (73ms)
+			ProcessInitializeOnLoadMethodAttributes (25ms)
+			AfterProcessingInitializeOnLoad (0ms)
+			EditorAssembliesLoaded (0ms)
+		ExecutionOrderSort2 (0ms)
+		AwakeInstancesAfterBackupRestoration (0ms)
+[Licensing::Client] Successfully resolved entitlement details
+Application.AssetDatabase Initial Refresh Start
+[ScriptCompilation] Requested script compilation because: Assetdatabase observed changes in script compilation related files
+info: Microsoft.Hosting.Lifetime[14]
+      Now listening on: http://localhost:80
+info: Microsoft.Hosting.Lifetime[0]
+      Application started. Press Ctrl+C to shut down.
+info: Microsoft.Hosting.Lifetime[0]
+      Hosting environment: Production
+info: Microsoft.Hosting.Lifetime[0]
+      Content root path: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\astra-palm-manipulation-r17\
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/Ping application/grpc -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/Ping'
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/Ping'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/Ping application/grpc - - 200 - application/grpc 27.1222ms
+Starting: D:\SoftwareManagement\Unity\2022.3.62f3c1\Editor\Data\bee_backend.exe --ipc --defer-dag-verification --dagfile="Library/Bee/1900b0aE.dag" --continue-on-failure --profile="Library/Bee/backend1.traceevents" ScriptAssemblies
+WorkingDir: C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261201/astra-palm-manipulation-r17
+DisplayProgressbar: Compiling Scripts
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/ConfigurePostProcessors application/grpc -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/ConfigurePostProcessors'
+warn: Unity.ILPP.Runner.PostProcessingAssemblyLoadContext[0]
+      Assembly system.runtime.interopservices.windowsruntime has duplicate hint path. Ignoring "D:\SoftwareManagement\Unity\2022.3.62f3c1\Editor\Data\UnityReferenceAssemblies\unity-4.8-api\Facades\System.Runtime.InteropServices.WindowsRuntime.dll" in favor of "D:\SoftwareManagement\Unity\2022.3.62f3c1\Editor\Data\NetStandard\Extensions\2.0.0\System.Runtime.InteropServices.WindowsRuntime.dll"
+warn: Unity.ILPP.Runner.PostProcessingAssemblyLoadContext[0]
+      Assembly system.componentmodel.composition has duplicate hint path. Ignoring "D:\SoftwareManagement\Unity\2022.3.62f3c1\Editor\Data\UnityReferenceAssemblies\unity-4.8-api\System.ComponentModel.Composition.dll" in favor of "D:\SoftwareManagement\Unity\2022.3.62f3c1\Editor\Data\NetStandard\compat\2.1.0\shims\netfx\System.ComponentModel.Composition.dll"
+info: Unity.ILPP.Runner.PostProcessingAssemblyLoadContext[0]
+      Resolved Unity.Burst.Cecil, Version=0.11.4.0, Culture=neutral, PublicKeyToken=50cebf1cceb9d05e with Library\PackageCache\com.unity.burst@1.8.21\Unity.Burst.CodeGen\Unity.Burst.Cecil.dll
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/ConfigurePostProcessors'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/ConfigurePostProcessors application/grpc - - 200 - application/grpc 23.7786ms
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Runtime.dll, with 122 defines and 193 references
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc - - 200 - application/grpc 12.9367ms
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      Processing assembly Library/Bee/artifacts/1900b0aE.dag/VirtualHand.AvatarMeshRegionBuilder.Editor.Tests.dll, with 119 defines and 218 references
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc - - 200 - application/grpc 3.5318ms
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.PlayTests.dll, with 121 defines and 192 references
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc - - 200 - application/grpc 41.9729ms
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      Processing assembly Library/Bee/artifacts/1900b0aE.dag/VirtualHand.AvatarMeshRegionBuilder.Editor.dll, with 119 defines and 220 references
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc - - 200 - application/grpc 4.3823ms
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc -
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Editor.dll, with 119 defines and 219 references
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Tests.dll, with 120 defines and 219 references
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc - - 200 - application/grpc 3.0441ms
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc - - 200 - application/grpc 3.0651ms
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc -
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      Processing assembly Library/Bee/artifacts/1900b0aE.dag/Assembly-CSharp-Editor.dll, with 119 defines and 249 references
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Editor.Tests.dll, with 119 defines and 219 references
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Unity.ILPP.Runner.PostProcessingPipeline[0]
+      running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc - - 200 - application/grpc 2.3220ms
+info: Unity.ILPP.Runner.PostProcessingAssemblyLoadContext[0]
+      Resolved Unity.Burst.Cecil.Rocks, Version=0.11.4.0, Culture=neutral, PublicKeyToken=50cebf1cceb9d05e with Library\PackageCache\com.unity.burst@1.8.21\Unity.Burst.CodeGen\Unity.Burst.Cecil.Rocks.dll
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/PostProcessAssembly'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/PostProcessAssembly application/grpc - - 200 - application/grpc 106.8971ms
+ExitCode: 0 Duration: 2s191ms
+[464/611    0s] ILPP-Configuration Library/ilpp-configuration.nevergeneratedoutput
+[579/611    0s] Csc Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Runtime.dll (+2 others)
+Assets\VirtualHand\Scripts\Runtime\Input\HandInputRouter.cs(231,41): warning CS0252: Possible unintended reference comparison; to get a value comparison, cast the left hand side to type 'Object'
+
+Assets\VirtualHand\Scripts\Runtime\Tracking\HandTrackingFrameContract.cs(539,26): warning CS0219: The variable 'path' is assigned but its value is never used
+[580/611    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Neuralife.VirtualHand.Runtime.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Runtime.dll, with 122 defines and 193 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[581/611    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.Runtime.pdb
+[582/611    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.Runtime.dll
+[583/611    0s] Csc Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.PlayTests.dll (+2 others)
+[584/611    0s] Csc Library/Bee/artifacts/1900b0aE.dag/VirtualHand.AvatarMeshRegionBuilder.Editor.dll (+2 others)
+[586/611    0s] Csc Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Editor.dll (+2 others)
+[587/611    0s] Csc Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Tests.dll (+2 others)
+[588/611    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/VirtualHand.AvatarMeshRegionBuilder.Editor.Tests.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/VirtualHand.AvatarMeshRegionBuilder.Editor.Tests.dll, with 119 defines and 218 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[591/611    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Neuralife.VirtualHand.PlayTests.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.PlayTests.dll, with 121 defines and 192 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[592/611    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.pdb
+[593/611    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll
+[594/611    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/VirtualHand.AvatarMeshRegionBuilder.Editor.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/VirtualHand.AvatarMeshRegionBuilder.Editor.dll, with 119 defines and 220 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[595/611    0s] CopyFiles Library/ScriptAssemblies/VirtualHand.AvatarMeshRegionBuilder.Editor.pdb
+[596/611    0s] CopyFiles Library/ScriptAssemblies/VirtualHand.AvatarMeshRegionBuilder.Editor.dll
+[597/611    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Neuralife.VirtualHand.Tests.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Tests.dll, with 120 defines and 219 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[598/611    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Neuralife.VirtualHand.Editor.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Editor.dll, with 119 defines and 219 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[599/611    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.pdb
+[600/611    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.Editor.pdb
+[601/611    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.Editor.dll
+[602/611    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll
+[603/611    0s] Csc Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Editor.Tests.dll (+2 others)
+[604/611    0s] Csc Library/Bee/artifacts/1900b0aE.dag/Assembly-CSharp-Editor.dll (+2 others)
+[605/611    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Neuralife.VirtualHand.Editor.Tests.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Editor.Tests.dll, with 119 defines and 219 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[606/611    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.Editor.Tests.pdb
+[607/611    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.Editor.Tests.dll
+[608/611    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Assembly-CSharp-Editor.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/Assembly-CSharp-Editor.dll, with 119 defines and 249 references
+
+processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[609/611    0s] CopyFiles Library/ScriptAssemblies/Assembly-CSharp-Editor.pdb
+[610/611    0s] CopyFiles Library/ScriptAssemblies/Assembly-CSharp-Editor.dll
+*** Tundra build success (2.16 seconds), 30 items updated, 611 evaluated
+Assets\VirtualHand\Scripts\Runtime\Input\HandInputRouter.cs(231,41): warning CS0252: Possible unintended reference comparison; to get a value comparison, cast the left hand side to type 'Object'
+Assets\VirtualHand\Scripts\Runtime\Tracking\HandTrackingFrameContract.cs(539,26): warning CS0219: The variable 'path' is assigned but its value is never used
+AssetDatabase: script compilation time: 2.549889s
+Begin MonoManager ReloadAssembly
+- Loaded All Assemblies, in  0.317 seconds
+Refreshing native plugins compatible for Editor in 14.16 ms, found 6 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Total cache size 268282466
+Total cache size after purge 268282466
+Start importing Assets/VirtualHand/Tests/EditMode/PalmManipulationTests.cs using Guid(61be4604cc362224da25ce42f57a23ee) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'cadd3dcdc6fb56442c87ecf73089aa6a') in 0.005985 seconds
+Start importing Assets/VirtualHand/Scripts/Runtime/Interaction/Manipulation/PalmManipulationRecorder.cs using Guid(138ef60e22d325445846baeb33500fbf) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '0161faa4aa96dcdf26b631616eb6b51c') in 0.002026 seconds
+Start importing Assets/VirtualHand/Scripts/Runtime/Interaction/Manipulation/PalmRelativePoseSample.cs using Guid(cea46beef34edf84f8c3e8463f4dfb0e) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '0df2dbc3a82a87e85a21a2413e53cb14') in 0.002355 seconds
+Refreshing native plugins compatible for Editor in 13.73 ms, found 6 plugins.
+Native extension for WindowsStandalone target not found
+Native extension for WebGL target not found
+Mono: successfully reloaded assembly
+- Finished resetting the current domain, in  1.440 seconds
+Domain Reload Profiling: 1754ms
+	BeginReloadAssembly (98ms)
+		ExecutionOrderSort (0ms)
+		DisableScriptedObjects (3ms)
+		BackupInstance (0ms)
+		ReleaseScriptingObjects (0ms)
+		CreateAndSetChildDomain (21ms)
+	RebuildCommonClasses (20ms)
+	RebuildNativeTypeToScriptingClass (5ms)
+	initialDomainReloadingComplete (19ms)
+	LoadAllAssembliesAndSetupDomain (171ms)
+		LoadAssemblies (182ms)
+		RebuildTransferFunctionScriptingTraits (0ms)
+		AnalyzeDomain (42ms)
+			TypeCache.Refresh (32ms)
+				TypeCache.ScanAssembly (26ms)
+			ScanForSourceGeneratedMonoScriptInfo (7ms)
+			ResolveRequiredComponents (2ms)
+	FinalizeReload (1440ms)
+		ReleaseScriptCaches (0ms)
+		RebuildScriptCaches (0ms)
+		SetupLoadedEditorAssemblies (1383ms)
+			LogAssemblyErrors (0ms)
+			InitializePlatformSupportModulesInManaged (3ms)
+			SetLoadedEditorAssemblies (2ms)
+			RefreshPlugins (0ms)
+			BeforeProcessingInitializeOnLoad (36ms)
+			ProcessInitializeOnLoadAttributes (1298ms)
+			ProcessInitializeOnLoadMethodAttributes (40ms)
+			AfterProcessingInitializeOnLoad (4ms)
+			EditorAssembliesLoaded (0ms)
+		ExecutionOrderSort2 (0ms)
+		AwakeInstancesAfterBackupRestoration (4ms)
+Refreshing native plugins compatible for Editor in 9.61 ms, found 6 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=0b211aaaf1e3c8547a808d44a8217f7a): Total: 5.227 seconds - Initiated by InitialRefreshV2(ForceSynchronousImport)
+	Summary:
+		Imports: total=3 (actual=3, local cache=0, cache server=0)
+		Asset DB Process Time: managed=1 ms, native=775 ms
+		Asset DB Callback time: managed=50 ms, native=15 ms
+		Scripting: domain reloads=1, domain reload time=1810 ms, compile time=2551 ms, other=21 ms
+		Project Asset Count: scripts=2720, non-scripts=497
+		Asset File Changes: new=0, changed=3, moved=0, deleted=0
+		Scan Filter Count: 0
+	InvokeBeforeRefreshCallbacks: 1.975ms
+	ApplyChangesToAssetFolders: 0.027ms
+	Scan: 122.965ms
+	OnSourceAssetsModified: 1.534ms
+	GetAllGuidsForCategorization: 0.353ms
+	CategorizeAssets: 28.733ms
+	ImportOutOfDateAssets: 1494.087ms (-1082.587ms without children)
+		ImportManagerImport: 13.208ms (2.361ms without children)
+			ImportInProcess: 10.827ms
+			UpdateCategorizedAssets: 0.020ms
+		CompileScripts: 2551.205ms
+		ReloadNativeAssets: 0.004ms
+		UnloadImportedAssets: 10.366ms
+		ReloadImportedAssets: 0.955ms
+		EnsureUptoDateAssetsAreRegisteredWithGuidPM: 0.465ms
+		InitializingProgressBar: 0.001ms
+		PostProcessAllAssetNotificationsAddChangedAssets: 0.001ms
+		OnDemandSchedulerStart: 0.470ms
+	PostProcessAllAssets: 52.057ms
+	Hotreload: 10.105ms
+	GatherAllCurrentPrimaryArtifactRevisions: 0.001ms
+	UnloadStreamsBegin: 0.197ms
+	PersistCurrentRevisions: 0.141ms
+	UnloadStreamsEnd: 0.013ms
+	GenerateScriptTypeHashes: 2.183ms
+	Untracked: 3514.972ms
+Application.AssetDatabase Initial Refresh End
+Scanning for USB devices : 44.319ms
+Initializing Unity extensions:
+[Licensing::Client] Successfully resolved entitlement details
+[MODES] ModeService[none].Initialize
+[MODES] ModeService[none].LoadModes
+[MODES] Loading mode Default (0) for mode-current-id-Game04-VirtualHand
+[PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ProgressiveSceneManager::Cancel()
+Unloading 14 Unused Serialized files (Serialized files now loaded: 0)
+Unloading 91 unused Assets / (1.4 MB). Loaded Objects now: 2672.
+Memory consumption went from 115.0 MB to 113.6 MB.
+Total: 4.413600 ms (FindLiveObjects: 0.185300 ms CreateObjectMapping: 0.024300 ms MarkObjects: 3.621500 ms  DeleteObjects: 0.582000 ms)
+
+[PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+Unloading 7 Unused Serialized files (Serialized files now loaded: 0)
+Unloading 375 unused Assets / (111.3 KB). Loaded Objects now: 2672.
+Memory consumption went from 113.7 MB to 113.6 MB.
+Total: 4.027600 ms (FindLiveObjects: 0.104200 ms CreateObjectMapping: 0.028000 ms MarkObjects: 3.671100 ms  DeleteObjects: 0.223500 ms)
+
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+Neuralife.VirtualHand.HandRigDriver:CacheNativeBones () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:432)
+Neuralife.VirtualHand.HandRigDriver:CacheBonesCore () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:250)
+Neuralife.VirtualHand.HandRigDriver:CacheBones () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:246)
+Neuralife.VirtualHand.Interaction.Geometry.ElenaSkinContactSampler:TryResolve (string&) (at Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs:81)
+Neuralife.VirtualHand.Editor.PalmManipulationLabBuilder:InstantiateActualElenaHands (UnityEngine.GameObject,UnityEngine.SceneManagement.Scene,UnityEngine.Transform) (at Assets/VirtualHand/Experiments/PalmManipulation/Editor/PalmManipulationLabBuilder.cs:130)
+Neuralife.VirtualHand.Editor.PalmManipulationLabBuilder:BuildLab (Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationExperiment,string,string,UnityEngine.GameObject,UnityEngine.GameObject) (at Assets/VirtualHand/Experiments/PalmManipulation/Editor/PalmManipulationLabBuilder.cs:66)
+Neuralife.VirtualHand.Editor.PalmManipulationLabBuilder:BuildLabs () (at Assets/VirtualHand/Experiments/PalmManipulation/Editor/PalmManipulationLabBuilder.cs:42)
+
+(Filename: Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs Line: 432)
+
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+Neuralife.VirtualHand.HandRigDriver:CacheNativeBones () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:432)
+Neuralife.VirtualHand.HandRigDriver:CacheBonesCore () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:250)
+Neuralife.VirtualHand.HandRigDriver:CacheBones () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:246)
+Neuralife.VirtualHand.Interaction.Geometry.ElenaSkinContactSampler:TryResolve (string&) (at Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs:81)
+Neuralife.VirtualHand.Editor.PalmManipulationLabBuilder:InstantiateActualElenaHands (UnityEngine.GameObject,UnityEngine.SceneManagement.Scene,UnityEngine.Transform) (at Assets/VirtualHand/Experiments/PalmManipulation/Editor/PalmManipulationLabBuilder.cs:130)
+Neuralife.VirtualHand.Editor.PalmManipulationLabBuilder:BuildLab (Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationExperiment,string,string,UnityEngine.GameObject,UnityEngine.GameObject) (at Assets/VirtualHand/Experiments/PalmManipulation/Editor/PalmManipulationLabBuilder.cs:66)
+Neuralife.VirtualHand.Editor.PalmManipulationLabBuilder:BuildLabs () (at Assets/VirtualHand/Experiments/PalmManipulation/Editor/PalmManipulationLabBuilder.cs:42)
+
+(Filename: Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs Line: 432)
+
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+Neuralife.VirtualHand.HandRigDriver:CacheNativeBones () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:432)
+Neuralife.VirtualHand.HandRigDriver:CacheBonesCore () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:250)
+Neuralife.VirtualHand.HandRigDriver:CacheBones () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:246)
+Neuralife.VirtualHand.Interaction.Geometry.ElenaSkinContactSampler:TryResolve (string&) (at Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs:81)
+Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationRecorder:ValidateConfiguration () (at Assets/VirtualHand/Scripts/Runtime/Interaction/Manipulation/PalmManipulationRecorder.cs:233)
+Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationRecorder:CaptureDeterministicRecords () (at Assets/VirtualHand/Scripts/Runtime/Interaction/Manipulation/PalmManipulationRecorder.cs:167)
+Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationRecorder:RefreshVisualization () (at Assets/VirtualHand/Scripts/Runtime/Interaction/Manipulation/PalmManipulationRecorder.cs:621)
+Neuralife.VirtualHand.Editor.PalmManipulationLabBuilder:BuildLab (Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationExperiment,string,string,UnityEngine.GameObject,UnityEngine.GameObject) (at Assets/VirtualHand/Experiments/PalmManipulation/Editor/PalmManipulationLabBuilder.cs:89)
+Neuralife.VirtualHand.Editor.PalmManipulationLabBuilder:BuildLabs () (at Assets/VirtualHand/Experiments/PalmManipulation/Editor/PalmManipulationLabBuilder.cs:42)
+
+(Filename: Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs Line: 432)
+
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+Neuralife.VirtualHand.HandRigDriver:CacheNativeBones () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:432)
+Neuralife.VirtualHand.HandRigDriver:CacheBonesCore () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:250)
+Neuralife.VirtualHand.HandRigDriver:CacheBones () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:246)
+Neuralife.VirtualHand.Interaction.Geometry.ElenaSkinContactSampler:TryResolve (string&) (at Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs:81)
+Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationRecorder:ValidateConfiguration () (at Assets/VirtualHand/Scripts/Runtime/Interaction/Manipulation/PalmManipulationRecorder.cs:233)
+Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationRecorder:CaptureDeterministicRecords () (at Assets/VirtualHand/Scripts/Runtime/Interaction/Manipulation/PalmManipulationRecorder.cs:167)
+Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationRecorder:RefreshVisualization () (at Assets/VirtualHand/Scripts/Runtime/Interaction/Manipulation/PalmManipulationRecorder.cs:621)
+Neuralife.VirtualHand.Editor.PalmManipulationLabBuilder:BuildLab (Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationExperiment,string,string,UnityEngine.GameObject,UnityEngine.GameObject) (at Assets/VirtualHand/Experiments/PalmManipulation/Editor/PalmManipulationLabBuilder.cs:89)
+Neuralife.VirtualHand.Editor.PalmManipulationLabBuilder:BuildLabs () (at Assets/VirtualHand/Experiments/PalmManipulation/Editor/PalmManipulationLabBuilder.cs:42)
+
+(Filename: Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs Line: 432)
+
+Start importing Assets/VirtualHand/Experiments/PalmManipulation/PalmTranslationLab.unity using Guid(fd562836becbfe244b82e1b26e73a585) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'e4cac4ed22499db474b45f8608535c51') in 0.000927 seconds
+Refreshing native plugins compatible for Editor in 13.01 ms, found 6 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=ccac1df25c989ba459bdabc22831f24b): Total: 0.032 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+Neuralife.VirtualHand.HandRigDriver:CacheNativeBones () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:432)
+Neuralife.VirtualHand.HandRigDriver:CacheBonesCore () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:250)
+Neuralife.VirtualHand.HandRigDriver:CacheBones () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:246)
+Neuralife.VirtualHand.Interaction.Geometry.ElenaSkinContactSampler:TryResolve (string&) (at Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs:81)
+Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationRecorder:ValidateConfiguration () (at Assets/VirtualHand/Scripts/Runtime/Interaction/Manipulation/PalmManipulationRecorder.cs:233)
+Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationRecorder:CaptureDeterministicRecords () (at Assets/VirtualHand/Scripts/Runtime/Interaction/Manipulation/PalmManipulationRecorder.cs:167)
+Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationRecorder:BuildNdjson () (at Assets/VirtualHand/Scripts/Runtime/Interaction/Manipulation/PalmManipulationRecorder.cs:595)
+Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationRecorder:Export (string) (at Assets/VirtualHand/Scripts/Runtime/Interaction/Manipulation/PalmManipulationRecorder.cs:607)
+Neuralife.VirtualHand.Editor.PalmManipulationLabBuilder:BuildLab (Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationExperiment,string,string,UnityEngine.GameObject,UnityEngine.GameObject) (at Assets/VirtualHand/Experiments/PalmManipulation/Editor/PalmManipulationLabBuilder.cs:96)
+Neuralife.VirtualHand.Editor.PalmManipulationLabBuilder:BuildLabs () (at Assets/VirtualHand/Experiments/PalmManipulation/Editor/PalmManipulationLabBuilder.cs:42)
+
+(Filename: Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs Line: 432)
+
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+Neuralife.VirtualHand.HandRigDriver:CacheNativeBones () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:432)
+Neuralife.VirtualHand.HandRigDriver:CacheBonesCore () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:250)
+Neuralife.VirtualHand.HandRigDriver:CacheBones () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:246)
+Neuralife.VirtualHand.Interaction.Geometry.ElenaSkinContactSampler:TryResolve (string&) (at Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs:81)
+Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationRecorder:ValidateConfiguration () (at Assets/VirtualHand/Scripts/Runtime/Interaction/Manipulation/PalmManipulationRecorder.cs:233)
+Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationRecorder:CaptureDeterministicRecords () (at Assets/VirtualHand/Scripts/Runtime/Interaction/Manipulation/PalmManipulationRecorder.cs:167)
+Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationRecorder:BuildNdjson () (at Assets/VirtualHand/Scripts/Runtime/Interaction/Manipulation/PalmManipulationRecorder.cs:595)
+Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationRecorder:Export (string) (at Assets/VirtualHand/Scripts/Runtime/Interaction/Manipulation/PalmManipulationRecorder.cs:607)
+Neuralife.VirtualHand.Editor.PalmManipulationLabBuilder:BuildLab (Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationExperiment,string,string,UnityEngine.GameObject,UnityEngine.GameObject) (at Assets/VirtualHand/Experiments/PalmManipulation/Editor/PalmManipulationLabBuilder.cs:96)
+Neuralife.VirtualHand.Editor.PalmManipulationLabBuilder:BuildLabs () (at Assets/VirtualHand/Experiments/PalmManipulation/Editor/PalmManipulationLabBuilder.cs:42)
+
+(Filename: Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs Line: 432)
+
+Start importing Assets/VirtualHand/Experiments/PalmManipulation/PalmTranslationSamples.ndjson using Guid(eb945f8b533f6a742b94116653c3dc13) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: 'c32b3d0cb417fe3aba843f310d6ce4d6') in 0.015893 seconds
+Refreshing native plugins compatible for Editor in 11.34 ms, found 6 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=f0ef377f7039ac64f832ccebf8c035e3): Total: 0.043 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+[PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+Unloading 0 Unused Serialized files (Serialized files now loaded: 0)
+Unloading 426 unused Assets / (507.5 KB). Loaded Objects now: 2675.
+Memory consumption went from 114.6 MB to 114.1 MB.
+Total: 3.211800 ms (FindLiveObjects: 0.117400 ms CreateObjectMapping: 0.025800 ms MarkObjects: 2.703100 ms  DeleteObjects: 0.364900 ms)
+
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+Neuralife.VirtualHand.HandRigDriver:CacheNativeBones () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:432)
+Neuralife.VirtualHand.HandRigDriver:CacheBonesCore () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:250)
+Neuralife.VirtualHand.HandRigDriver:CacheBones () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:246)
+Neuralife.VirtualHand.Interaction.Geometry.ElenaSkinContactSampler:TryResolve (string&) (at Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs:81)
+Neuralife.VirtualHand.Editor.PalmManipulationLabBuilder:InstantiateActualElenaHands (UnityEngine.GameObject,UnityEngine.SceneManagement.Scene,UnityEngine.Transform) (at Assets/VirtualHand/Experiments/PalmManipulation/Editor/PalmManipulationLabBuilder.cs:130)
+Neuralife.VirtualHand.Editor.PalmManipulationLabBuilder:BuildLab (Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationExperiment,string,string,UnityEngine.GameObject,UnityEngine.GameObject) (at Assets/VirtualHand/Experiments/PalmManipulation/Editor/PalmManipulationLabBuilder.cs:66)
+Neuralife.VirtualHand.Editor.PalmManipulationLabBuilder:BuildLabs () (at Assets/VirtualHand/Experiments/PalmManipulation/Editor/PalmManipulationLabBuilder.cs:44)
+
+(Filename: Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs Line: 432)
+
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+Neuralife.VirtualHand.HandRigDriver:CacheNativeBones () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:432)
+Neuralife.VirtualHand.HandRigDriver:CacheBonesCore () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:250)
+Neuralife.VirtualHand.HandRigDriver:CacheBones () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:246)
+Neuralife.VirtualHand.Interaction.Geometry.ElenaSkinContactSampler:TryResolve (string&) (at Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs:81)
+Neuralife.VirtualHand.Editor.PalmManipulationLabBuilder:InstantiateActualElenaHands (UnityEngine.GameObject,UnityEngine.SceneManagement.Scene,UnityEngine.Transform) (at Assets/VirtualHand/Experiments/PalmManipulation/Editor/PalmManipulationLabBuilder.cs:130)
+Neuralife.VirtualHand.Editor.PalmManipulationLabBuilder:BuildLab (Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationExperiment,string,string,UnityEngine.GameObject,UnityEngine.GameObject) (at Assets/VirtualHand/Experiments/PalmManipulation/Editor/PalmManipulationLabBuilder.cs:66)
+Neuralife.VirtualHand.Editor.PalmManipulationLabBuilder:BuildLabs () (at Assets/VirtualHand/Experiments/PalmManipulation/Editor/PalmManipulationLabBuilder.cs:44)
+
+(Filename: Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs Line: 432)
+
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+Neuralife.VirtualHand.HandRigDriver:CacheNativeBones () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:432)
+Neuralife.VirtualHand.HandRigDriver:CacheBonesCore () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:250)
+Neuralife.VirtualHand.HandRigDriver:CacheBones () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:246)
+Neuralife.VirtualHand.Interaction.Geometry.ElenaSkinContactSampler:TryResolve (string&) (at Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs:81)
+Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationRecorder:ValidateConfiguration () (at Assets/VirtualHand/Scripts/Runtime/Interaction/Manipulation/PalmManipulationRecorder.cs:233)
+Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationRecorder:CaptureDeterministicRecords () (at Assets/VirtualHand/Scripts/Runtime/Interaction/Manipulation/PalmManipulationRecorder.cs:167)
+Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationRecorder:RefreshVisualization () (at Assets/VirtualHand/Scripts/Runtime/Interaction/Manipulation/PalmManipulationRecorder.cs:621)
+Neuralife.VirtualHand.Editor.PalmManipulationLabBuilder:BuildLab (Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationExperiment,string,string,UnityEngine.GameObject,UnityEngine.GameObject) (at Assets/VirtualHand/Experiments/PalmManipulation/Editor/PalmManipulationLabBuilder.cs:89)
+Neuralife.VirtualHand.Editor.PalmManipulationLabBuilder:BuildLabs () (at Assets/VirtualHand/Experiments/PalmManipulation/Editor/PalmManipulationLabBuilder.cs:44)
+
+(Filename: Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs Line: 432)
+
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+Neuralife.VirtualHand.HandRigDriver:CacheNativeBones () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:432)
+Neuralife.VirtualHand.HandRigDriver:CacheBonesCore () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:250)
+Neuralife.VirtualHand.HandRigDriver:CacheBones () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:246)
+Neuralife.VirtualHand.Interaction.Geometry.ElenaSkinContactSampler:TryResolve (string&) (at Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs:81)
+Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationRecorder:ValidateConfiguration () (at Assets/VirtualHand/Scripts/Runtime/Interaction/Manipulation/PalmManipulationRecorder.cs:233)
+Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationRecorder:CaptureDeterministicRecords () (at Assets/VirtualHand/Scripts/Runtime/Interaction/Manipulation/PalmManipulationRecorder.cs:167)
+Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationRecorder:RefreshVisualization () (at Assets/VirtualHand/Scripts/Runtime/Interaction/Manipulation/PalmManipulationRecorder.cs:621)
+Neuralife.VirtualHand.Editor.PalmManipulationLabBuilder:BuildLab (Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationExperiment,string,string,UnityEngine.GameObject,UnityEngine.GameObject) (at Assets/VirtualHand/Experiments/PalmManipulation/Editor/PalmManipulationLabBuilder.cs:89)
+Neuralife.VirtualHand.Editor.PalmManipulationLabBuilder:BuildLabs () (at Assets/VirtualHand/Experiments/PalmManipulation/Editor/PalmManipulationLabBuilder.cs:44)
+
+(Filename: Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs Line: 432)
+
+Start importing Assets/VirtualHand/Experiments/PalmManipulation/PalmRotationLab.unity using Guid(0e10d8aab2564eb40b522021f950ab90) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '843e87ec3cf165257c21427cf7299c10') in 0.000776 seconds
+Refreshing native plugins compatible for Editor in 9.23 ms, found 6 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=19bb8a5139fab3a43abd1197d6ece202): Total: 0.028 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+Neuralife.VirtualHand.HandRigDriver:CacheNativeBones () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:432)
+Neuralife.VirtualHand.HandRigDriver:CacheBonesCore () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:250)
+Neuralife.VirtualHand.HandRigDriver:CacheBones () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:246)
+Neuralife.VirtualHand.Interaction.Geometry.ElenaSkinContactSampler:TryResolve (string&) (at Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs:81)
+Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationRecorder:ValidateConfiguration () (at Assets/VirtualHand/Scripts/Runtime/Interaction/Manipulation/PalmManipulationRecorder.cs:233)
+Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationRecorder:CaptureDeterministicRecords () (at Assets/VirtualHand/Scripts/Runtime/Interaction/Manipulation/PalmManipulationRecorder.cs:167)
+Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationRecorder:BuildNdjson () (at Assets/VirtualHand/Scripts/Runtime/Interaction/Manipulation/PalmManipulationRecorder.cs:595)
+Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationRecorder:Export (string) (at Assets/VirtualHand/Scripts/Runtime/Interaction/Manipulation/PalmManipulationRecorder.cs:607)
+Neuralife.VirtualHand.Editor.PalmManipulationLabBuilder:BuildLab (Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationExperiment,string,string,UnityEngine.GameObject,UnityEngine.GameObject) (at Assets/VirtualHand/Experiments/PalmManipulation/Editor/PalmManipulationLabBuilder.cs:96)
+Neuralife.VirtualHand.Editor.PalmManipulationLabBuilder:BuildLabs () (at Assets/VirtualHand/Experiments/PalmManipulation/Editor/PalmManipulationLabBuilder.cs:44)
+
+(Filename: Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs Line: 432)
+
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+Neuralife.VirtualHand.HandRigDriver:CacheNativeBones () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:432)
+Neuralife.VirtualHand.HandRigDriver:CacheBonesCore () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:250)
+Neuralife.VirtualHand.HandRigDriver:CacheBones () (at Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs:246)
+Neuralife.VirtualHand.Interaction.Geometry.ElenaSkinContactSampler:TryResolve (string&) (at Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs:81)
+Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationRecorder:ValidateConfiguration () (at Assets/VirtualHand/Scripts/Runtime/Interaction/Manipulation/PalmManipulationRecorder.cs:233)
+Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationRecorder:CaptureDeterministicRecords () (at Assets/VirtualHand/Scripts/Runtime/Interaction/Manipulation/PalmManipulationRecorder.cs:167)
+Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationRecorder:BuildNdjson () (at Assets/VirtualHand/Scripts/Runtime/Interaction/Manipulation/PalmManipulationRecorder.cs:595)
+Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationRecorder:Export (string) (at Assets/VirtualHand/Scripts/Runtime/Interaction/Manipulation/PalmManipulationRecorder.cs:607)
+Neuralife.VirtualHand.Editor.PalmManipulationLabBuilder:BuildLab (Neuralife.VirtualHand.Interaction.Manipulation.PalmManipulationExperiment,string,string,UnityEngine.GameObject,UnityEngine.GameObject) (at Assets/VirtualHand/Experiments/PalmManipulation/Editor/PalmManipulationLabBuilder.cs:96)
+Neuralife.VirtualHand.Editor.PalmManipulationLabBuilder:BuildLabs () (at Assets/VirtualHand/Experiments/PalmManipulation/Editor/PalmManipulationLabBuilder.cs:44)
+
+(Filename: Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs Line: 432)
+
+Start importing Assets/VirtualHand/Experiments/PalmManipulation/PalmRotationSamples.ndjson using Guid(0d696336c9bc1ac48b45c14082796501) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+ -> (artifact id: '5d6cc3050f41e7488121db9e6d7b813b') in 0.000775 seconds
+Refreshing native plugins compatible for Editor in 8.97 ms, found 6 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=0bd164b8d2531e24aac43d91742ea5ae): Total: 0.025 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=936591ab7a6463e42a7b0e39f5399c44): Total: 0.010 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
+[R17-ASTRA-H10] Built palm translation/rotation labs and deterministic NDJSON.
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+Neuralife.VirtualHand.Editor.PalmManipulationLabBuilder:BuildLabs () (at Assets/VirtualHand/Experiments/PalmManipulation/Editor/PalmManipulationLabBuilder.cs:49)
+
+(Filename: Assets/VirtualHand/Experiments/PalmManipulation/Editor/PalmManipulationLabBuilder.cs Line: 49)
+
+Batchmode quit successfully invoked - shutting down!
+Curl error 42: Callback aborted
+Curl error 42: Callback aborted
+[PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
+Input System module state changed to: ShutdownInProgress.
+Input System polling thread exited.
+Input System module state changed to: Shutdown.
+[Licensing::IpcConnector] LicenseClient-Ait-notifications channel disconnected successfully.
+[Licensing::IpcConnector] LicenseClient-Ait channel disconnected successfully.
+Cleanup mono
+abort_threads: Failed aborting id: 00000000000098DC, mono_thread_manage will ignore it
+
+abort_threads: Failed aborting id: 0000000000007CB8, mono_thread_manage will ignore it
+
+abort_threads: Failed aborting id: 00000000000098DC, mono_thread_manage will ignore it
+
+abort_threads: Failed aborting id: 0000000000007CB8, mono_thread_manage will ignore it
+
+debugger-agent: Unable to listen on 5244
+[Performance] WinEditorMain                                                                                                                                :        1 samples, Peak.  4.86 s (1.0x), Avg.  4.86 s, Total. 4.856 s (39.0%)
+[Performance] WinEditorMain.ConfigureCrashHandler                                                                                                          :        1 samples, Peak.  17.9 us (1.0x), Avg.  17.9 us, Total. 17.90 us (0.0%)
+[Performance] WinEditorMain.CurlRequestInitialize                                                                                                          :        1 samples, Peak.   474 us (1.0x), Avg.   474 us, Total. 474.4 us (0.0%)
+[Performance] WinEditorMain.SetupLogFile                                                                                                                   :        1 samples, Peak.  1.14 ms (1.0x), Avg.  1.14 ms, Total. 1.142 ms (0.0%)
+[Performance] WinEditorMain.RunNativeTestsIfRequiredAndExit                                                                                                :        1 samples, Peak.   300 ns (1.0x), Avg.   300 ns, Total. 300.0 ns (0.0%)
+[Performance] WinEditorMain.Licensing                                                                                                                      :        1 samples, Peak.  4.82 s (1.0x), Avg.  4.82 s, Total. 4.824 s (38.7%)
+[Performance] WinEditorMain.InitializeCrashHandler                                                                                                         :        1 samples, Peak.  12.9 ms (1.0x), Avg.  12.9 ms, Total. 12.85 ms (0.1%)
+[Performance] WinEditorMain.CreateApplication                                                                                                              :        1 samples, Peak.   109 us (1.0x), Avg.   109 us, Total. 109.2 us (0.0%)
+[Performance] Application.InitializeProject                                                                                                                :        1 samples, Peak.  6.59 s (1.0x), Avg.  6.59 s, Total. 6.593 s (53.0%)
+[Performance] Application.PackageManager.StartServer                                                                                                       :        1 samples, Peak.  12.5 ms (1.0x), Avg.  12.5 ms, Total. 12.54 ms (0.1%)
+[Performance] Application.AcquireProjectLock                                                                                                               :        1 samples, Peak.  18.0 ms (1.0x), Avg.  18.0 ms, Total. 18.00 ms (0.1%)
+[Performance] Application.InitializeEngineNoGraphics                                                                                                       :        1 samples, Peak.  45.4 ms (1.0x), Avg.  45.4 ms, Total. 45.41 ms (0.4%)
+[Performance] Application.PackageManager.Initialize                                                                                                        :        1 samples, Peak.   190 ms (1.0x), Avg.   190 ms, Total. 190.1 ms (1.5%)
+[Performance] Connecting to Package Manager                                                                                                                :       20 samples, Peak.  67.2 us (15.1x), Avg.  4.44 us, Total. 88.80 us (0.0%)
+[Performance] Application.EngineGraphics.Initialize                                                                                                        :        1 samples, Peak.  17.8 ms (1.0x), Avg.  17.8 ms, Total. 17.76 ms (0.1%)
+[Performance] Application.GI.Initialize                                                                                                                    :        1 samples, Peak.  2.92 ms (1.0x), Avg.  2.92 ms, Total. 2.920 ms (0.0%)
+[Performance] Application.LoadAllDefaultResourcesFromEditor                                                                                                :        1 samples, Peak.  1.19 ms (1.0x), Avg.  1.19 ms, Total. 1.187 ms (0.0%)
+[Performance] Application.LoadMonoAssemblies                                                                                                               :        1 samples, Peak.   360 ms (1.0x), Avg.   360 ms, Total. 360.3 ms (2.9%)
+[Performance] RestoreManagedReferences                                                                                                                     :        2 samples, Peak.  22.3 ms (2.0x), Avg.  11.2 ms, Total. 22.31 ms (0.2%)
+[Performance] InitializeOnLoad DrivenRectTransformUndo                                                                                                     :        2 samples, Peak.   219 us (1.0x), Avg.   217 us, Total. 433.4 us (0.0%)
+[Performance] InitializeOnLoad SceneSearch                                                                                                                 :        2 samples, Peak.  89.9 us (1.2x), Avg.  73.4 us, Total. 146.7 us (0.0%)
+[Performance] InitializeOnLoad CloudBuild                                                                                                                  :        2 samples, Peak.  2.30 us (1.3x), Avg.  1.80 us, Total. 3.600 us (0.0%)
+[Performance] InitializeOnLoad NativeFormatImporterUtility                                                                                                 :        2 samples, Peak.  1.64 ms (1.2x), Avg.  1.38 ms, Total. 2.769 ms (0.0%)
+[Performance] InitializeOnLoad SearchService                                                                                                               :        2 samples, Peak.  66.8 us (1.1x), Avg.  62.4 us, Total. 124.8 us (0.0%)
+[Performance] InitializeOnLoad SettingsService                                                                                                             :        2 samples, Peak.  6.90 us (1.4x), Avg.  4.95 us, Total. 9.900 us (0.0%)
+[Performance] InitializeOnLoad WindowLayout                                                                                                                :        2 samples, Peak.   392 us (1.0x), Avg.   392 us, Total. 784.3 us (0.0%)
+[Performance] InitializeOnLoad AssetStoreContext                                                                                                           :        2 samples, Peak.  14.5 ms (1.0x), Avg.  13.8 ms, Total. 27.54 ms (0.2%)
+[Performance] InitializeOnLoad PoolManager                                                                                                                 :        2 samples, Peak.   350 us (1.0x), Avg.   335 us, Total. 669.7 us (0.0%)
+[Performance] InitializeOnLoad MixerEffectDefinitionReloader                                                                                               :        2 samples, Peak.  1.42 ms (1.2x), Avg.  1.19 ms, Total. 2.381 ms (0.0%)
+[Performance] InitializeOnLoad ProjectSearch                                                                                                               :        2 samples, Peak.  45.4 us (1.3x), Avg.  35.6 us, Total. 71.20 us (0.0%)
+[Performance] InitializeOnLoad UISystemProfilerRenderService                                                                                               :        2 samples, Peak.  6.30 us (1.2x), Avg.  5.10 us, Total. 10.20 us (0.0%)
+[Performance] InitializeOnLoad EditMode                                                                                                                    :        2 samples, Peak.   202 us (1.0x), Avg.   200 us, Total. 400.9 us (0.0%)
+[Performance] InitializeOnLoad UnityConnect                                                                                                                :        2 samples, Peak.  27.2 us (1.1x), Avg.  25.7 us, Total. 51.40 us (0.0%)
+[Performance] InitializeOnLoad ManagedDebugger                                                                                                             :        2 samples, Peak.   291 us (1.0x), Avg.   284 us, Total. 567.1 us (0.0%)
+[Performance] InitializeOnLoad ShortcutIntegration                                                                                                         :        2 samples, Peak.  27.6 us (1.0x), Avg.  27.5 us, Total. 55.00 us (0.0%)
+[Performance] InitializeOnLoad AddComponentWindow                                                                                                          :        2 samples, Peak.  55.2 us (1.1x), Avg.  52.5 us, Total. 104.9 us (0.0%)
+[Performance] InitializeOnLoad ManagedDebuggerWindow                                                                                                       :        2 samples, Peak.  59.1 us (1.0x), Avg.  57.4 us, Total. 114.8 us (0.0%)
+[Performance] InitializeOnLoad CacheServerWindow                                                                                                           :        2 samples, Peak.  5.80 us (1.3x), Avg.  4.40 us, Total. 8.800 us (0.0%)
+[Performance] InitializeOnLoad PlayModeDownload                                                                                                            :        2 samples, Peak.  2.48 ms (1.9x), Avg.  1.29 ms, Total. 2.581 ms (0.0%)
+[Performance] InitializeOnLoad MenuItems                                                                                                                   :        2 samples, Peak.  59.6 us (1.2x), Avg.  50.9 us, Total. 101.8 us (0.0%)
+[Performance] InitializeOnLoad PrefabInstanceChangedListener                                                                                               :        2 samples, Peak.  66.5 us (1.0x), Avg.  65.3 us, Total. 130.5 us (0.0%)
+[Performance] InitializeOnLoad ObjectSelectorSearch                                                                                                        :        2 samples, Peak.  18.4 us (1.1x), Avg.  16.1 us, Total. 32.30 us (0.0%)
+[Performance] InitializeOnLoad EditorMonitor                                                                                                               :        2 samples, Peak.   449 us (1.3x), Avg.   335 us, Total. 669.5 us (0.0%)
+[Performance] InitializeOnLoad RetainedMode                                                                                                                :        2 samples, Peak.  1.42 ms (1.1x), Avg.  1.35 ms, Total. 2.695 ms (0.0%)
+[Performance] InitializeOnLoad EditorShaderLoader                                                                                                          :        2 samples, Peak.   344 us (1.0x), Avg.   333 us, Total. 665.1 us (0.0%)
+[Performance] InitializeOnLoad EditorDelegateRegistration                                                                                                  :        2 samples, Peak.   280 us (1.2x), Avg.   242 us, Total. 483.9 us (0.0%)
+[Performance] InitializeOnLoad UIDocumentHierarchyWatcher                                                                                                  :        2 samples, Peak.  34.0 us (1.1x), Avg.  32.2 us, Total. 64.50 us (0.0%)
+[Performance] InitializeOnLoad LiveReloadTrackerCreator                                                                                                    :        2 samples, Peak.   147 us (1.4x), Avg.   107 us, Total. 213.8 us (0.0%)
+[Performance] InitializeOnLoad UxmlObjectEditorFactories                                                                                                   :        2 samples, Peak.   321 us (1.2x), Avg.   277 us, Total. 554.5 us (0.0%)
+[Performance] InitializeOnLoad UXMLEditorFactories                                                                                                         :        2 samples, Peak.  28.3 ms (1.0x), Avg.  28.2 ms, Total. 56.41 ms (0.5%)
+[Performance] InitializeOnLoad PurchasingService                                                                                                           :        2 samples, Peak.  4.03 ms (1.0x), Avg.  3.98 ms, Total. 7.952 ms (0.1%)
+[Performance] InitializeOnLoad CloudBuildPoller                                                                                                            :        2 samples, Peak.  62.5 us (1.1x), Avg.  59.1 us, Total. 118.2 us (0.0%)
+[Performance] InitializeOnLoad EditorGameServicesAnalytics                                                                                                 :        2 samples, Peak.  1.73 ms (1.6x), Avg.  1.11 ms, Total. 2.228 ms (0.0%)
+[Performance] InitializeOnLoad AnalyticsService                                                                                                            :        2 samples, Peak.   104 us (1.1x), Avg.  97.1 us, Total. 194.2 us (0.0%)
+[Performance] InitializeOnLoad BuildService                                                                                                                :        2 samples, Peak.  85.9 us (1.0x), Avg.  82.1 us, Total. 164.1 us (0.0%)
+[Performance] InitializeOnLoad AdsService                                                                                                                  :        2 samples, Peak.   235 us (1.1x), Avg.   209 us, Total. 417.1 us (0.0%)
+[Performance] InitializeOnLoad UDPService                                                                                                                  :        2 samples, Peak.  94.3 us (1.2x), Avg.  80.4 us, Total. 160.8 us (0.0%)
+[Performance] InitializeOnLoad CrashService                                                                                                                :        2 samples, Peak.   135 us (1.4x), Avg.  98.3 us, Total. 196.6 us (0.0%)
+[Performance] InitializeOnLoad ServicesRepository                                                                                                          :        2 samples, Peak.   200 ns (1.0x), Avg.   200 ns, Total. 400.0 ns (0.0%)
+[Performance] InitializeOnLoad SearchWindow                                                                                                                :        2 samples, Peak.  72.0 us (1.0x), Avg.  68.6 us, Total. 137.3 us (0.0%)
+[Performance] InitializeOnLoad CustomIndexers                                                                                                              :        2 samples, Peak.  10.4 ms (1.1x), Avg.  9.13 ms, Total. 18.27 ms (0.1%)
+[Performance] InitializeOnLoad SearchMonitor                                                                                                               :        2 samples, Peak.   577 us (1.1x), Avg.   504 us, Total. 1.009 ms (0.0%)
+[Performance] InitializeOnLoad ParameterControllerEditor                                                                                                   :        2 samples, Peak.  15.3 us (1.1x), Avg.  14.0 us, Total. 28.00 us (0.0%)
+[Performance] InitializeOnLoad LayerSettingsWindow                                                                                                         :        2 samples, Peak.  24.3 us (1.8x), Avg.  13.5 us, Total. 27.00 us (0.0%)
+[Performance] InitializeOnLoad PackageManagerHookGUIDConverter.RegisterPackagesEventHandler                                                                :        2 samples, Peak.   421 us (1.8x), Avg.   230 us, Total. 460.6 us (0.0%)
+[Performance] InitializeOnLoad EditorDragAndDrop.RegisterEditorClient                                                                                      :        2 samples, Peak.   139 us (1.2x), Avg.   120 us, Total. 240.3 us (0.0%)
+[Performance] InitializeOnLoad EditorEventCallbacks.InitializeFontAssetResourceChangeCallBacks                                                             :        2 samples, Peak.   670 us (1.0x), Avg.   649 us, Total. 1.299 ms (0.0%)
+[Performance] InitializeOnLoad SceneTemplateService.Init                                                                                                   :        2 samples, Peak.   642 us (1.1x), Avg.   601 us, Total. 1.202 ms (0.0%)
+[Performance] InitializeOnLoad DiagnosticSwitchesConsoleMessage.Init                                                                                       :        2 samples, Peak.  4.47 ms (1.9x), Avg.  2.35 ms, Total. 4.700 ms (0.0%)
+[Performance] InitializeOnLoad MemoryProfilerCompilationGuard.InjectCompileGuard                                                                           :        2 samples, Peak.   104 us (1.3x), Avg.  81.6 us, Total. 163.2 us (0.0%)
+[Performance] InitializeOnLoad EditorWindow.Initialize                                                                                                     :        2 samples, Peak.   130 us (1.0x), Avg.   126 us, Total. 252.0 us (0.0%)
+[Performance] InitializeOnLoad AssetPostprocessingInternal.RefreshCustomDependencies                                                                       :        2 samples, Peak.  2.17 ms (1.6x), Avg.  1.32 ms, Total. 2.642 ms (0.0%)
+[Performance] InitializeOnLoad SysrootManager.Initialize                                                                                                   :        2 samples, Peak.  8.60 us (1.0x), Avg.  8.30 us, Total. 16.60 us (0.0%)
+[Performance] InitializeOnLoad PackageManagerWindow.EditorInitializedInSafeMode                                                                            :        2 samples, Peak.  13.1 ms (2.0x), Avg.  6.58 ms, Total. 13.15 ms (0.1%)
+[Performance] InitializeOnLoad ToolShortcutContext.Init                                                                                                    :        2 samples, Peak.  66.5 us (1.1x), Avg.  62.0 us, Total. 124.0 us (0.0%)
+[Performance] InitializeOnLoad SceneVisibilityManager.Initialize                                                                                           :        2 samples, Peak.  2.60 ms (1.7x), Avg.  1.52 ms, Total. 3.039 ms (0.0%)
+[Performance] InitializeOnLoad ScopedRegistryAddedPopup.SubscribeToRegistriesAdded                                                                         :        2 samples, Peak.  3.58 ms (2.0x), Avg.  1.82 ms, Total. 3.633 ms (0.0%)
+[Performance] AssemblyReloadEvents.afterAssemblyReload: UnityEditor.SceneTemplate.SceneTemplateService.AfterAssemblyReload                                 :        2 samples, Peak.  1.73 ms (1.8x), Avg.   944 us, Total. 1.889 ms (0.0%)
+[Performance] ProcessService.EditorAfterLoadAllAssemblies                                                                                                  :        2 samples, Peak.   220 us (1.2x), Avg.   180 us, Total. 360.9 us (0.0%)
+[Performance] Application.ReadLicenseInfo                                                                                                                  :        1 samples, Peak.  14.8 ms (1.0x), Avg.  14.8 ms, Total. 14.82 ms (0.1%)
+[Performance] Application.InitialRefresh                                                                                                                   :        1 samples, Peak.  5.23 s (1.0x), Avg.  5.23 s, Total. 5.228 s (42.0%)
+[Performance] ShaderImporter.SourceAssetModified                                                                                                           :        6 samples, Peak.  1.00 us (1.3x), Avg.   750 ns, Total. 4.500 us (0.0%)
+[Performance] ShaderIncludeImporter.SourceAssetModified                                                                                                    :        6 samples, Peak.  1.10 us (1.5x), Avg.   750 ns, Total. 4.500 us (0.0%)
+[Performance] Compiling Scripts                                                                                                                            :        1 samples, Peak.  2.55 s (1.0x), Avg.  2.55 s, Total. 2.550 s (20.5%)
+[Performance] AssemblyReloadEvents.beforeAssemblyReload: UnityEditor.SceneTemplate.SceneTemplateService.BeforeAssemblyReload                               :        1 samples, Peak.   324 us (1.0x), Avg.   324 us, Total. 324.1 us (0.0%)
+[Performance] PresetManagerPostProcessor.OnPreprocessAsset                                                                                                 :        7 samples, Peak.   630 us (6.5x), Avg.  97.1 us, Total. 679.6 us (0.0%)
+[Performance] CancelSplashScreenOnAssetChange.OnPreprocessAsset                                                                                            :        7 samples, Peak.  74.5 us (6.3x), Avg.  11.9 us, Total. 83.40 us (0.0%)
+[Performance] InitializeOnLoad InputSystem                                                                                                                 :        1 samples, Peak.  28.7 ms (1.0x), Avg.  28.7 ms, Total. 28.68 ms (0.2%)
+[Performance] InitializeOnLoad TouchSimulation                                                                                                             :        1 samples, Peak.  74.9 us (1.0x), Avg.  74.9 us, Total. 74.90 us (0.0%)
+[Performance] InitializeOnLoad XRGeneralSettingsPerBuildTarget                                                                                             :        1 samples, Peak.   258 us (1.0x), Avg.   258 us, Total. 258.2 us (0.0%)
+[Performance] InitializeOnLoad XRLegacyUninstaller                                                                                                         :        1 samples, Peak.  4.42 ms (1.0x), Avg.  4.42 ms, Total. 4.416 ms (0.0%)
+[Performance] InitializeOnLoad XRPackageInitializationBootstrap                                                                                            :        1 samples, Peak.  31.3 us (1.0x), Avg.  31.3 us, Total. 31.30 us (0.0%)
+[Performance] InitializeOnLoad XRPackageMetadataStore                                                                                                      :        1 samples, Peak.   214 us (1.0x), Avg.   214 us, Total. 214.0 us (0.0%)
+[Performance] InitializeOnLoad ScriptableSettingsInitializer                                                                                               :        1 samples, Peak.  85.0 us (1.0x), Avg.  85.0 us, Total. 85.00 us (0.0%)
+[Performance] InitializeOnLoad BuildValidator                                                                                                              :        1 samples, Peak.   317 us (1.0x), Avg.   317 us, Total. 316.8 us (0.0%)
+[Performance] InitializeOnLoad BuildHelperUtils                                                                                                            :        1 samples, Peak.  7.90 us (1.0x), Avg.  7.90 us, Total. 7.900 us (0.0%)
+[Performance] InitializeOnLoad BurstLoader                                                                                                                 :        1 samples, Peak.  1.19 s (1.0x), Avg.  1.19 s, Total. 1.187 s (9.5%)
+[Performance] InitializeOnLoad PackageSetupCheck                                                                                                           :        1 samples, Peak.  7.98 ms (1.0x), Avg.  7.98 ms, Total. 7.982 ms (0.1%)
+[Performance] InitializeOnLoad BackgroundWatcher                                                                                                           :        1 samples, Peak.   101 us (1.0x), Avg.   101 us, Total. 101.4 us (0.0%)
+[Performance] InitializeOnLoad UnityTestProtocolStarter                                                                                                    :        1 samples, Peak.   118 us (1.0x), Avg.   118 us, Total. 117.6 us (0.0%)
+[Performance] InitializeOnLoad TestStarter                                                                                                                 :        1 samples, Peak.   337 us (1.0x), Avg.   337 us, Total. 337.2 us (0.0%)
+[Performance] InitializeOnLoad RerunCallbackInitializer                                                                                                    :        1 samples, Peak.  2.41 ms (1.0x), Avg.  2.41 ms, Total. 2.415 ms (0.0%)
+[Performance] InitializeOnLoad PrefabLayoutRebuilder                                                                                                       :        1 samples, Peak.   148 us (1.0x), Avg.   148 us, Total. 148.1 us (0.0%)
+[Performance] InitializeOnLoad CoreUtilsAnalytics.RegisterEvents                                                                                           :        1 samples, Peak.   314 us (1.0x), Avg.   314 us, Total. 313.5 us (0.0%)
+[Performance] InitializeOnLoad $BurstDirectCallInitializer.Initialize                                                                                      :        2 samples, Peak.  9.24 ms (1.3x), Avg.  7.16 ms, Total. 14.32 ms (0.1%)
+[Performance] InitializeOnLoad OpenXRFeatureSetManager.InitializeOnLoad                                                                                    :        1 samples, Peak.   351 us (1.0x), Avg.   351 us, Total. 351.3 us (0.0%)
+[Performance] InitializeOnLoad OpenXRProjectValidationRulesSetup.OpenXRProjectValidationCheck                                                              :        1 samples, Peak.  15.1 ms (1.0x), Avg.  15.1 ms, Total. 15.14 ms (0.1%)
+[Performance] InitializeOnLoad OpenXRChooseRuntimeLibraries.InitializeOnLoad                                                                               :        1 samples, Peak.   925 us (1.0x), Avg.   925 us, Total. 925.3 us (0.0%)
+[Performance] InitializeOnLoad OpenXRInput.RegisterFeatureLayouts                                                                                          :        1 samples, Peak.   698 us (1.0x), Avg.   698 us, Total. 698.3 us (0.0%)
+[Performance] InitializeOnLoad TestJobDataHolder.ResumeRunningJobs                                                                                         :        1 samples, Peak.   866 us (1.0x), Avg.   866 us, Total. 865.9 us (0.0%)
+[Performance] InitializeOnLoad AnalyticsReporter.RegisterCallbacks                                                                                         :        1 samples, Peak.   125 us (1.0x), Avg.   125 us, Total. 124.9 us (0.0%)
+[Performance] DidReloadScriptsPackageVersionUtility.OnReloadScripts                                                                                        :        1 samples, Peak.  51.5 us (1.0x), Avg.  51.5 us, Total. 51.50 us (0.0%)
+[Performance] DidReloadScriptsAdvancedDropdownWindow.OnScriptReload                                                                                        :        2 samples, Peak.   183 us (1.1x), Avg.   161 us, Total. 322.6 us (0.0%)
+[Performance] DidReloadScriptsTestRunnerWindow.CompilationCallback                                                                                         :        1 samples, Peak.  98.5 us (1.0x), Avg.  98.5 us, Total. 98.50 us (0.0%)
+[Performance] DidReloadScriptsTestListCache.ScriptReloaded                                                                                                 :        1 samples, Peak.   898 us (1.0x), Avg.   898 us, Total. 898.1 us (0.0%)
+[Performance] DidReloadScriptsOnScriptsReloadHandler.OnScriptsReloaded                                                                                     :        1 samples, Peak.  98.8 us (1.0x), Avg.  98.8 us, Total. 98.80 us (0.0%)
+[Performance] AssemblyReloadEvents.afterAssemblyReload: UnityEditor.XR.Management.Metadata.XRPackageMetadataStore.AssemblyReloadEvents_afterAssemblyReload :        1 samples, Peak.  1.44 ms (1.0x), Avg.  1.44 ms, Total. 1.440 ms (0.0%)
+[Performance] AssetDatabase.ImportAssets                                                                                                                   :       11 samples, Peak.  1.20 us (2.0x), Avg.   591 ns, Total. 6.500 us (0.0%)
+[Performance] VersionControl.Task.Wait                                                                                                                     :        1 samples, Peak.  6.80 us (1.0x), Avg.  6.80 us, Total. 6.800 us (0.0%)
+[Performance] TMPro_TexturePostProcessor.OnPostprocessAllAssets                                                                                            :       10 samples, Peak.   366 us (4.6x), Avg.  80.0 us, Total. 799.7 us (0.0%)
+[Performance] BuilderAssetPostprocessor.OnPostprocessAllAssets                                                                                             :       10 samples, Peak.  1.60 ms (4.8x), Avg.   335 us, Total. 3.353 ms (0.0%)
+[Performance] ArtifactBrowserPostProcessor.OnPostprocessAllAssets                                                                                          :       10 samples, Peak.   313 us (4.9x), Avg.  64.3 us, Total. 643.1 us (0.0%)
+[Performance] AssetEvents.OnPostprocessAllAssets                                                                                                           :       20 samples, Peak.   115 us (6.8x), Avg.  17.0 us, Total. 340.7 us (0.0%)
+[Performance] AudioMixerPostprocessor.OnPostprocessAllAssets                                                                                               :       10 samples, Peak.   192 us (4.8x), Avg.  39.8 us, Total. 397.8 us (0.0%)
+[Performance] StyleCatalogPostProcessor.OnPostprocessAllAssets                                                                                             :       10 samples, Peak.  9.06 ms (5.0x), Avg.  1.82 ms, Total. 18.20 ms (0.1%)
+[Performance] BuildCatalog                                                                                                                                 :        1 samples, Peak.  8.47 ms (1.0x), Avg.  8.47 ms, Total. 8.470 ms (0.1%)
+[Performance] ModelImporterPostProcessor.OnPostprocessAllAssets                                                                                            :       10 samples, Peak.   618 us (4.7x), Avg.   131 us, Total. 1.309 ms (0.0%)
+[Performance] RetainedModeAssetPostprocessor.OnPostprocessAllAssets                                                                                        :       10 samples, Peak.  1.55 ms (4.9x), Avg.   320 us, Total. 3.196 ms (0.0%)
+[Performance] AssetChangedListener.OnPostprocessAllAssets                                                                                                  :       10 samples, Peak.   896 us (4.0x), Avg.   222 us, Total. 2.215 ms (0.0%)
+[Performance] SpeedTreePostProcessor.OnPostprocessAllAssets                                                                                                :       10 samples, Peak.   159 us (4.2x), Avg.  38.1 us, Total. 380.5 us (0.0%)
+[Performance] TextAssetPostProcessor.OnPostprocessAllAssets                                                                                                :       10 samples, Peak.   279 us (4.7x), Avg.  59.1 us, Total. 590.6 us (0.0%)
+[Performance] AssetCallbacks.OnPostprocessAllAssets                                                                                                        :       10 samples, Peak.  19.0 ms (5.0x), Avg.  3.81 ms, Total. 38.09 ms (0.3%)
+[Performance] SyncVS.PostprocessSyncProject                                                                                                                :        5 samples, Peak.  1.49 ms (4.6x), Avg.   322 us, Total. 1.609 ms (0.0%)
+[Performance] Application.ImportPackagesAndSetTemplateWhenCreatingProject                                                                                  :        1 samples, Peak.  7.01 ms (1.0x), Avg.  7.01 ms, Total. 7.011 ms (0.1%)
+[Performance] Application.SyncCurrentColorSpace                                                                                                            :        1 samples, Peak.  4.55 ms (1.0x), Avg.  4.55 ms, Total. 4.555 ms (0.0%)
+[Performance] Application.OnUsbDevicesChanged                                                                                                              :        1 samples, Peak.  44.4 ms (1.0x), Avg.  44.4 ms, Total. 44.38 ms (0.4%)
+[Performance] Application.AssetInstanceCacheUpdate                                                                                                         :        1 samples, Peak.   400 ns (1.0x), Avg.   400 ns, Total. 400.0 ns (0.0%)
+[Performance] Application.UnityExtensions.Initialize                                                                                                       :        1 samples, Peak.  2.08 ms (1.0x), Avg.  2.08 ms, Total. 2.078 ms (0.0%)
+[Performance] CodeEditorProjectSync.SyncEditorProject                                                                                                      :        1 samples, Peak.   154 us (1.0x), Avg.   154 us, Total. 154.3 us (0.0%)
+[Performance] Application.ExecuteStartups                                                                                                                  :        1 samples, Peak.  34.8 ms (1.0x), Avg.  34.8 ms, Total. 34.79 ms (0.3%)
+[Performance] Menu.RegisterMenuInterface                                                                                                                   :       26 samples, Peak.  1.50 us (7.8x), Avg.   192 ns, Total. 5.000 us (0.0%)
+[Performance] Gizmo.RebuildRenderers                                                                                                                       :        1 samples, Peak.  33.8 ms (1.0x), Avg.  33.8 ms, Total. 33.76 ms (0.3%)
+[Performance] Gizmo.AddGizmoRenderers                                                                                                                      :       75 samples, Peak.  1.80 ms (25.1x), Avg.  71.7 us, Total. 5.379 ms (0.0%)
+[Performance] Application.editorInitializingProject                                                                                                        :        1 samples, Peak.   268 ms (1.0x), Avg.   268 ms, Total. 268.3 ms (2.2%)
+[Performance] Application.InitializeMenu                                                                                                                   :        1 samples, Peak.  29.7 ms (1.0x), Avg.  29.7 ms, Total. 29.74 ms (0.2%)
+[Performance] Menu.RebuildAll                                                                                                                              :        1 samples, Peak.  29.7 ms (1.0x), Avg.  29.7 ms, Total. 29.73 ms (0.2%)
+[Performance] Menu.BuildRegisteredMenuInterfaces                                                                                                           :        1 samples, Peak.  28.3 ms (1.0x), Avg.  28.3 ms, Total. 28.27 ms (0.2%)
+[Performance] Menu.FilterMenuItem                                                                                                                          :      613 samples, Peak.  9.25 ms (603.0x), Avg.  15.3 us, Total. 9.404 ms (0.1%)
+[Performance] UpdateAllMenus                                                                                                                               :        1 samples, Peak.   371 us (1.0x), Avg.   371 us, Total. 370.7 us (0.0%)
+[Performance] Menu.RebuildOSMainMenu                                                                                                                       :        2 samples, Peak.  1.96 ms (1.3x), Avg.  1.45 ms, Total. 2.905 ms (0.0%)
+[Performance] EditorSceneManager.sceneClosing: UnityEditor.SceneVisibilityManager.EditorSceneManagerOnSceneClosing                                         :        3 samples, Peak.   203 us (2.8x), Avg.  71.2 us, Total. 213.5 us (0.0%)
+[Performance] GUIView.RepaintAll.PlayerLoopController                                                                                                      :        3 samples, Peak.  1.50 us (1.2x), Avg.  1.23 us, Total. 3.700 us (0.0%)
+[Performance] EditorSceneManager.newSceneCreated: UnityEditor.SceneTemplate.SceneTemplateService.OnNewSceneCreated                                         :        3 samples, Peak.   186 us (2.9x), Avg.  63.1 us, Total. 189.3 us (0.0%)
+[Performance] EditorSceneManager.newSceneCreated: UnityEditor.SceneVisibilityManager.EditorSceneManagerOnNewSceneCreated                                   :        3 samples, Peak.   126 us (2.8x), Avg.  45.8 us, Total. 137.3 us (0.0%)
+[Performance] EditorSceneManager.newSceneCreated: UnityEditor.SceneManagement.StageNavigationManager.OnNewSceneCreated                                     :        3 samples, Peak.  38.2 us (2.8x), Avg.  13.4 us, Total. 40.30 us (0.0%)
+[Performance] Application.InvokeFinishedLoadingProject                                                                                                     :        1 samples, Peak.  3.00 ms (1.0x), Avg.  3.00 ms, Total. 3.004 ms (0.0%)
+[Performance] ProcessService.OnProjectLoaded                                                                                                               :        1 samples, Peak.  36.6 us (1.0x), Avg.  36.6 us, Total. 36.60 us (0.0%)
+[Performance] SceneDataContainer.TransformHierarchyChangedSetParentCallback                                                                                :      141 samples, Peak.  8.10 us (18.7x), Avg.   434 ns, Total. 61.20 us (0.0%)
+[Performance] SceneVisibilityState.IsFlagSetInParents                                                                                                      :      258 samples, Peak.  1.50 us (10.8x), Avg.   140 ns, Total. 36.00 us (0.0%)
+[Performance] BuilderAssetModificationProcessor.OnWillSaveAssets                                                                                           :        4 samples, Peak.   258 us (3.6x), Avg.  70.8 us, Total. 283.3 us (0.0%)
+[Performance] TerrainModificationProcessor.OnWillSaveAssets                                                                                                :        4 samples, Peak.   410 us (4.0x), Avg.   104 us, Total. 414.3 us (0.0%)
+[Performance] EditorSceneManager.sceneSaving: UnityEditor.SceneTemplate.SceneTemplateService.OnSceneSaving                                                 :        2 samples, Peak.   159 us (2.0x), Avg.  81.3 us, Total. 162.5 us (0.0%)
+[Performance] EditorSceneManager.sceneSaving: UnityEditor.SceneVisibilityManager.EditorSceneManagerOnSceneSaving                                           :        2 samples, Peak.  61.5 us (2.0x), Avg.  31.5 us, Total. 62.90 us (0.0%)
+[Performance] BuilderAssetModificationProcessor.OnWillCreateAsset                                                                                          :        2 samples, Peak.   184 us (1.8x), Avg.   101 us, Total. 202.2 us (0.0%)
+[Performance] AssetDatabase.ImportAsset                                                                                                                    :        4 samples, Peak.  43.0 ms (1.3x), Avg.  32.2 ms, Total. 128.6 ms (1.0%)
+[Performance] EditorSceneManager.sceneSaved: UnityEditor.SceneTemplate.SceneTemplateService.OnSceneSaved                                                   :        2 samples, Peak.  8.65 ms (1.2x), Avg.  6.96 ms, Total. 13.91 ms (0.1%)
+[Performance] EditorSceneManager.sceneSaved: UnityEditor.SceneVisibilityManager.EditorSceneManagerOnSceneSaved                                             :        2 samples, Peak.  74.6 us (1.8x), Avg.  40.6 us, Total. 81.30 us (0.0%)
+[Performance] AssetDatabase.Refresh                                                                                                                        :        1 samples, Peak.  9.78 ms (1.0x), Avg.  9.78 ms, Total. 9.780 ms (0.1%)
+[Performance] EditorApplication.quitting: Unity.Burst.Editor.BurstLoader.OnEditorApplicationQuitting                                                       :        1 samples, Peak.  20.1 us (1.0x), Avg.  20.1 us, Total. 20.10 us (0.0%)
+[Performance] EditorApplication.quitting: callback in UnityEditor.TextCore.Text.EditorEventCallbacks                                                       :        1 samples, Peak.  4.98 ms (1.0x), Avg.  4.98 ms, Total. 4.979 ms (0.0%)
+[Performance] Application.Shutdown.PauseProfilerSession                                                                                                    :        1 samples, Peak.  27.9 us (1.0x), Avg.  27.9 us, Total. 27.90 us (0.0%)
+[Performance] Application.Shutdown.PauseAssetImportWorkers                                                                                                 :        1 samples, Peak.  87.1 us (1.0x), Avg.  87.1 us, Total. 87.10 us (0.0%)
+[Performance] Application.Shutdown.SaveAssets                                                                                                              :        1 samples, Peak.  3.67 ms (1.0x), Avg.  3.67 ms, Total. 3.667 ms (0.0%)
+[Performance] Application.Shutdown.CleanupRenderPipeline                                                                                                   :        1 samples, Peak.  2.80 us (1.0x), Avg.  2.80 us, Total. 2.800 us (0.0%)
+[Performance] Application.Shutdown.StopPreloadManager                                                                                                      :        1 samples, Peak.  10.0 ms (1.0x), Avg.  10.0 ms, Total. 10.01 ms (0.1%)
+[Performance] Application.Shutdown.DestroyWorld                                                                                                            :        1 samples, Peak.   677 us (1.0x), Avg.   677 us, Total. 676.8 us (0.0%)
+[Performance] Application.Shutdown.CleanupAfterLoad                                                                                                        :        1 samples, Peak.   118 ms (1.0x), Avg.   118 ms, Total. 118.5 ms (1.0%)
+[Performance] Application.Shutdown.Progress                                                                                                                :        1 samples, Peak.  6.20 us (1.0x), Avg.  6.20 us, Total. 6.200 us (0.0%)
+[Performance] Application.Shutdown.GICleanupManagers                                                                                                       :        1 samples, Peak.   468 us (1.0x), Avg.   468 us, Total. 467.9 us (0.0%)
+[Performance] Application.Shutdown.MenuCleanupClass                                                                                                        :        1 samples, Peak.   184 us (1.0x), Avg.   184 us, Total. 184.2 us (0.0%)
+[Performance] Application.Shutdown.ADBSaveStateBeforeShutdown                                                                                              :        1 samples, Peak.  8.80 us (1.0x), Avg.  8.80 us, Total. 8.800 us (0.0%)
+[Performance] Application.Shutdown.RemoteShutdown                                                                                                          :        1 samples, Peak.   700 ns (1.0x), Avg.   700 ns, Total. 700.0 ns (0.0%)
+[Performance] Application.Shutdown.CleanupVCProvider                                                                                                       :        1 samples, Peak.  8.60 us (1.0x), Avg.  8.60 us, Total. 8.600 us (0.0%)
+[Performance] Application.Shutdown.InputShutdown                                                                                                           :        1 samples, Peak.   500 ns (1.0x), Avg.   500 ns, Total. 500.0 ns (0.0%)
+[Performance] Application.Shutdown.GizmoManagerDestroy                                                                                                     :        1 samples, Peak.   811 us (1.0x), Avg.   811 us, Total. 810.6 us (0.0%)
+[Performance] Application.Shutdown.ProfilerSession                                                                                                         :        1 samples, Peak.   241 us (1.0x), Avg.   241 us, Total. 241.1 us (0.0%)
+[Performance] Application.Shutdown.ReleaseGfxWindowOnAllGUIViews                                                                                           :        1 samples, Peak.   600 ns (1.0x), Avg.   600 ns, Total. 600.0 ns (0.0%)
+[Performance] Application.Shutdown.CleanupEngine                                                                                                           :        1 samples, Peak.   131 ms (1.0x), Avg.   131 ms, Total. 131.3 ms (1.1%)
+[Performance] Application.Shutdown.CleanupAssetDatabase                                                                                                    :        1 samples, Peak.  8.19 ms (1.0x), Avg.  8.19 ms, Total. 8.192 ms (0.1%)
+[Performance] Application.Shutdown.ScriptCompilationCleanUp                                                                                                :        1 samples, Peak.  18.7 ms (1.0x), Avg.  18.7 ms, Total. 18.68 ms (0.1%)
+[Performance] Application.Shutdown.DestroyJobSystem                                                                                                        :        1 samples, Peak.  99.6 us (1.0x), Avg.  99.6 us, Total. 99.60 us (0.0%)
+[Performance] Application.Shutdown.CleanupPersistentManager                                                                                                :        1 samples, Peak.   794 us (1.0x), Avg.   794 us, Total. 793.8 us (0.0%)
+[Performance] Application.Shutdown.CleanupAsyncReadManager                                                                                                 :        1 samples, Peak.   247 us (1.0x), Avg.   247 us, Total. 247.2 us (0.0%)
+[Performance] Application.Shutdown.CleanupProgressBar                                                                                                      :        1 samples, Peak.   300 ns (1.0x), Avg.   300 ns, Total. 300.0 ns (0.0%)
+[Performance] Application.Shutdown.CleanupMono                                                                                                             :        1 samples, Peak.  56.0 ms (1.0x), Avg.  56.0 ms, Total. 56.05 ms (0.5%)
+[Performance] Application.Shutdown.CleanupStdConverters                                                                                                    :        1 samples, Peak.  10.6 us (1.0x), Avg.  10.6 us, Total. 10.60 us (0.0%)
+[Performance] Application.Shutdown.UnloadAllPlatformSupportModuleNativeDlls                                                                                :        1 samples, Peak.   500 ns (1.0x), Avg.   500 ns, Total. 500.0 ns (0.0%)
+[Performance] Application.Shutdown.UnloadAllPlatformSupportNativeLibraries                                                                                 :        1 samples, Peak. 0.0 (-nan(ind)x), Avg. 0.0, Total. 0.0 (0.0%)
+[Performance] Application.Shutdown.CleanupAutoDocumentation                                                                                                :        1 samples, Peak.   351 us (1.0x), Avg.   351 us, Total. 350.8 us (0.0%)
+[Performance] Application.Shutdown.ShaderNameManagerDestroy                                                                                                :        1 samples, Peak.   131 us (1.0x), Avg.   131 us, Total. 130.8 us (0.0%)
+[Performance] Application.Shutdown.CleanupCacheServer                                                                                                      :        1 samples, Peak.   300 ns (1.0x), Avg.   300 ns, Total. 300.0 ns (0.0%)
+[Performance] Application.Shutdown.Virtualization_Shutdown                                                                                                 :        1 samples, Peak.   300 ns (1.0x), Avg.   300 ns, Total. 300.0 ns (0.0%)
+[Performance] Application.Shutdown.DevConnections                                                                                                          :        1 samples, Peak.   160 us (1.0x), Avg.   160 us, Total. 160.4 us (0.0%)
+Exiting batchmode successfully now!
+Exiting without the bug reporter. Application will terminate with return code 0

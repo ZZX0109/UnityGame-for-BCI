@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="8" result="Passed" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-01 09:31:13Z" end-time="2026-12-01 09:31:13Z" duration="0.6047064">
+  <test-suite type="TestSuite" id="1503" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="433" result="Passed" start-time="2026-12-01 09:31:13Z" end-time="2026-12-01 09:31:13Z" duration="0.604706" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1991" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261201/astra-palm-manipulation-r17/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="407" result="Passed" start-time="2026-12-01 09:31:13Z" end-time="2026-12-01 09:31:13Z" duration="0.594639" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="4732" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1992" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="405" result="Passed" start-time="2026-12-01 09:31:13Z" end-time="2026-12-01 09:31:13Z" duration="0.591999" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1993" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="405" result="Passed" start-time="2026-12-01 09:31:13Z" end-time="2026-12-01 09:31:13Z" duration="0.588296" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1995" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="380" result="Passed" start-time="2026-12-01 09:31:13Z" end-time="2026-12-01 09:31:13Z" duration="0.585405" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1620" name="PalmManipulationTests" fullname="Neuralife.VirtualHand.Tests.PalmManipulationTests" classname="Neuralife.VirtualHand.Tests.PalmManipulationTests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-12-01 09:31:13Z" end-time="2026-12-01 09:31:13Z" duration="0.581926" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="ParameterizedMethod" id="1629" name="BuiltScene_UsesActualElenaPalmReferencesAndValidReplay" fullname="Neuralife.VirtualHand.Tests.PalmManipulationTests.BuiltScene_UsesActualElenaPalmReferencesAndValidReplay" classname="Neuralife.VirtualHand.Tests.PalmManipulationTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-01 09:31:13Z" end-time="2026-12-01 09:31:13Z" duration="0.389664" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1627" name="BuiltScene_UsesActualElenaPalmReferencesAndValidReplay(&quot;Assets/VirtualHand/Experiments/PalmManipulation/PalmTranslationLab.unity&quot;,Translation,3)" fullname="Neuralife.VirtualHand.Tests.PalmManipulationTests.BuiltScene_UsesActualElenaPalmReferencesAndValidReplay(&quot;Assets/VirtualHand/Experiments/PalmManipulation/PalmTranslationLab.unity&quot;,Translation,3)" methodname="BuiltScene_UsesActualElenaPalmReferencesAndValidReplay" classname="Neuralife.VirtualHand.Tests.PalmManipulationTests" runstate="Runnable" seed="974624588" result="Passed" start-time="2026-12-01 09:31:13Z" end-time="2026-12-01 09:31:13Z" duration="0.217449" asserts="0">
+                  <properties />
+                  <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+                <test-case id="1628" name="BuiltScene_UsesActualElenaPalmReferencesAndValidReplay(&quot;Assets/VirtualHand/Experiments/PalmManipulation/PalmRotationLab.unity&quot;,Rotation,2)" fullname="Neuralife.VirtualHand.Tests.PalmManipulationTests.BuiltScene_UsesActualElenaPalmReferencesAndValidReplay(&quot;Assets/VirtualHand/Experiments/PalmManipulation/PalmRotationLab.unity&quot;,Rotation,2)" methodname="BuiltScene_UsesActualElenaPalmReferencesAndValidReplay" classname="Neuralife.VirtualHand.Tests.PalmManipulationTests" runstate="Runnable" seed="1680297402" result="Passed" start-time="2026-12-01 09:31:13Z" end-time="2026-12-01 09:31:13Z" duration="0.169099" asserts="0">
+                  <properties />
+                  <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+              </test-suite>
+              <test-case id="1623" name="QuaternionMath_TreatsQAndNegatedQAsSameRotation" fullname="Neuralife.VirtualHand.Tests.PalmManipulationTests.QuaternionMath_TreatsQAndNegatedQAsSameRotation" methodname="QuaternionMath_TreatsQAndNegatedQAsSameRotation" classname="Neuralife.VirtualHand.Tests.PalmManipulationTests" runstate="Runnable" seed="1011168528" result="Passed" start-time="2026-12-01 09:31:13Z" end-time="2026-12-01 09:31:13Z" duration="0.000542" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1621" name="RigidPoseCapture_IgnoresMirroredAndNonUnitTransformScale" fullname="Neuralife.VirtualHand.Tests.PalmManipulationTests.RigidPoseCapture_IgnoresMirroredAndNonUnitTransformScale" methodname="RigidPoseCapture_IgnoresMirroredAndNonUnitTransformScale" classname="Neuralife.VirtualHand.Tests.PalmManipulationTests" runstate="Runnable" seed="1887159465" result="Passed" start-time="2026-12-01 09:31:13Z" end-time="2026-12-01 09:31:13Z" duration="0.002235" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1626" name="RotationRecords_AreDeterministicAndPreserveObservabilityContract" fullname="Neuralife.VirtualHand.Tests.PalmManipulationTests.RotationRecords_AreDeterministicAndPreserveObservabilityContract" methodname="RotationRecords_AreDeterministicAndPreserveObservabilityContract" classname="Neuralife.VirtualHand.Tests.PalmManipulationTests" runstate="Runnable" seed="282545330" result="Passed" start-time="2026-12-01 09:31:13Z" end-time="2026-12-01 09:31:13Z" duration="0.090069" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1624" name="ShortestAxisAngle_ReportsNormalizedAxisAndRadians" fullname="Neuralife.VirtualHand.Tests.PalmManipulationTests.ShortestAxisAngle_ReportsNormalizedAxisAndRadians" methodname="ShortestAxisAngle_ReportsNormalizedAxisAndRadians" classname="Neuralife.VirtualHand.Tests.PalmManipulationTests" runstate="Runnable" seed="1853863853" result="Passed" start-time="2026-12-01 09:31:13Z" end-time="2026-12-01 09:31:13Z" duration="0.000424" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1622" name="TimedRigidPosePair_RejectsTimestampMismatchWithoutInterpolation" fullname="Neuralife.VirtualHand.Tests.PalmManipulationTests.TimedRigidPosePair_RejectsTimestampMismatchWithoutInterpolation" methodname="TimedRigidPosePair_RejectsTimestampMismatchWithoutInterpolation" classname="Neuralife.VirtualHand.Tests.PalmManipulationTests" runstate="Runnable" seed="1557294991" result="Passed" start-time="2026-12-01 09:31:13Z" end-time="2026-12-01 09:31:13Z" duration="0.000517" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1625" name="TranslationRecords_AreDeterministicAndPreserveRelativeMotionContract" fullname="Neuralife.VirtualHand.Tests.PalmManipulationTests.TranslationRecords_AreDeterministicAndPreserveRelativeMotionContract" methodname="TranslationRecords_AreDeterministicAndPreserveRelativeMotionContract" classname="Neuralife.VirtualHand.Tests.PalmManipulationTests" runstate="Runnable" seed="2146875310" result="Passed" start-time="2026-12-01 09:31:13Z" end-time="2026-12-01 09:31:13Z" duration="0.091798" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
