@@ -129,10 +129,20 @@ namespace Neuralife.VirtualHand.Tracking
                 yAxis = Vector3.Cross(zAxis, xAxis);
             }
 
-            // World→palm rotation derived strictly from the orthonormal
-            // palm basis (x across, y completing, z the handedness-signed
-            // plane normal).
-            var rotation = Quaternion.Inverse(Quaternion.LookRotation(xAxis, yAxis));
+            // World→palm rotation built from an EXPLICIT orthonormal basis
+            // matrix whose columns are the palm-local axes in world space:
+            // local X = across the metacarpal span (as the report promises),
+            // local Y = the handedness-signed plane normal completion, local
+            // Z = along the wrist offset component. Quaternion.LookRotation
+            // would map span→local Z (its forward), which contradicts the
+            // declared axis mapping — hence the matrix form.
+            var basis = Matrix4x4.identity;
+            basis.SetColumn(0, xAxis);
+            basis.SetColumn(1, yAxis);
+            basis.SetColumn(2, zAxis);
+            // basis.rotation maps PALM-LOCAL axes → WORLD (columns are the
+            // local axes in world space); world→palm is its inverse.
+            var rotation = Quaternion.Inverse(basis.rotation);
 
             calibration = new Calibration
             {

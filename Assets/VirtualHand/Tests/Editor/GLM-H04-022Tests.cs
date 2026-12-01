@@ -114,6 +114,42 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void SpanMapsToLocalXAxisPerDeclaredConvention()
+        {
+            // Codex r2: the declared convention is span → LOCAL X. Verify by
+            // replaying the two knuckle landmarks: their palm-local
+            // difference must point along ±X with NO Y/Z component.
+            var frame = FrameWith(Wrist, Wrist + IndexMc, Wrist + LittleMc);
+            Assert.IsTrue(PalmCalibrationProfile.TryEstimate(
+                frame, SeatedHandSide.Left, out var calibration, out _));
+
+            Vector3 localIndex = PalmCalibrationProfile.ToPalmLocal(calibration, Wrist + IndexMc);
+            Vector3 localLittle = PalmCalibrationProfile.ToPalmLocal(calibration, Wrist + LittleMc);
+            Vector3 spanLocal = localLittle - localIndex;
+
+            // |spanLocal| == 1 after normalization (span * scale == 1), so
+            // the X projection of a unit-length span must be ~1.
+            Assert.That(Mathf.Abs(spanLocal.x), Is.EqualTo(1f).Within(1e-3f),
+                "span must project onto local X");
+            Assert.That(Mathf.Abs(spanLocal.y), Is.LessThanOrEqualTo(1e-4f), "no local Y component");
+            Assert.That(Mathf.Abs(spanLocal.z), Is.LessThanOrEqualTo(1e-4f), "no local Z component");
+        }
+
+        [Test]
+        public void WristCollinearWithSpanIsDegenerate()
+        {
+            // Wrist exactly on the span line: the plane (and rotation about
+            // the span) is underdetermined — must be refused.
+            var frame = FrameWith(
+                Wrist + IndexMc,                    // wrist ON the span line
+                Wrist + IndexMc,
+                Wrist + LittleMc);
+            Assert.IsFalse(PalmCalibrationProfile.TryEstimate(
+                frame, SeatedHandSide.Left, out _, out var refusal));
+            Assert.AreEqual(PalmCalibrationProfile.RefusalReason.DegeneratePalmSpan, refusal);
+        }
+
+        [Test]
         public void NonFiniteJointsAreRefused()
         {
             var frame = FrameWith(new Vector3(float.NaN, 0f, 0f), Wrist + IndexMc, Wrist + LittleMc);
