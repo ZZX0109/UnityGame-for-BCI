@@ -124,8 +124,8 @@ namespace Neuralife.VirtualHand.Tests
             // Requested nominal bound = latency + jitter BOUND.
             Assert.AreEqual(10.0 + 0.15 + 0.02, 10.0 + 0.15 + 0.02, 1e-9);
 
-            // Deliver due immediately: the sink's observed stamp equals the injected schedule.
-            Assert.AreEqual(1, rt.Sink.DeliverDue(double.MaxValue));
+            // Deliver due at a punctual tick: now == injected schedule.
+            Assert.AreEqual(1, rt.Sink.DeliverDue(cue.ScheduledTime));
             var d = rt.Sink.Delivered[0];
             Assert.AreEqual(FeedbackChannel.Audio, d.Channel);
             Assert.AreEqual(10.0, d.SourceTime, 1e-9);
@@ -168,16 +168,79 @@ namespace Neuralife.VirtualHand.Tests
 
             for (int i = 0; i < 20; i++)
                 rt.EmitVisual(Vector3.zero, 100.0 + i);
-            Assert.AreEqual(20, rt.Sink.DeliverDue(double.MaxValue));
+            Assert.AreEqual(20, rt.Sink.DeliverDue(1e6));
 
             foreach (var d in rt.Sink.Delivered)
             {
-                // Total latency is latency + the SIGNED injected jitter.
-                Assert.AreEqual(0.10 + d.InjectedJitter, d.TotalLatency, 1e-4,
-                    "total latency decomposes into configured latency + injected jitter");
-                // Requested nominal bound: total stays within latency + J.
-                Assert.LessOrEqual(System.Math.Abs(d.TotalLatency - 0.10), 0.0501);
+                // r3: the 1e6 flush is a (very) late delivery — ObservedTime
+                // is the actual tick and TotalLatency decomposes into the
+                // configured latency + signed jitter + the quantified
+                // host-side lateness.
+                Assert.AreEqual(d.ObservedTime - d.SourceTime, d.TotalLatency, 1e-6);
+                Assert.AreEqual(1e6 - d.InjectedTime, d.DeliveryError, 1e-6,
+                    "DeliveryError quantifies the host-side lateness");
+                // the schedule itself (injected) decomposes as before
+                Assert.AreEqual(0.10 + d.InjectedJitter,
+                    d.InjectedTime - d.SourceTime, 1e-4,
+                    "injected schedule = latency + signed jitter");
             }
+        }
+
+        // ---- r3 rework: scheduled vs observed tick separation ----
+
+        /// <summary>
+        /// r3 review: a late DeliverDue call must record the ACTUAL
+        /// observed tick — DeliveryError = now − InjectedTime makes
+        /// host-side lateness visible instead of reporting 0 forever.
+        /// </summary>
+        [Test]
+        public void Rework3_LateDelivery_RecordsActualTick()
+        {
+            var rt = new GLMH16101Runtime();
+            Assert.IsTrue(rt.ApplyParams(P(0.15f, 0.02f, Vector3.zero), 42));
+            var cue = rt.EmitAudio(10.0);
+            double schedule = cue.ScheduledTime; // double precision, the exact injected schedule
+
+            // the caller forgets until 0.5 s later
+            Assert.AreEqual(1, rt.Sink.DeliverDue(schedule + 0.5));
+            var d = rt.Sink.Delivered[0];
+            Assert.AreEqual(schedule + 0.5, d.ObservedTime, 1e-9,
+                "ObservedTime is the actual tick, not the schedule");
+            Assert.AreEqual(0.5, d.DeliveryError, 1e-9, "lateness is quantified");
+            Assert.AreEqual(schedule + 0.5 - 10.0, d.TotalLatency, 1e-9,
+                "total latency carries the lateness");
+        }
+
+        /// <summary>
+        /// r3: a punctual call (now == schedule) keeps DeliveryError 0.
+        /// </summary>
+        [Test]
+        public void Rework3_PunctualDelivery_KeepsZeroError()
+        {
+            var rt = new GLMH16101Runtime();
+            Assert.IsTrue(rt.ApplyParams(P(0.15f, 0.02f, Vector3.zero), 42));
+            var cue = rt.EmitAudio(10.0);
+            double schedule = cue.ScheduledTime; // double precision
+
+            Assert.AreEqual(1, rt.Sink.DeliverDue(schedule));
+            Assert.AreEqual(0.0, rt.Sink.Delivered[0].DeliveryError, 1e-9,
+                "punctual delivery has zero error");
+            Assert.AreEqual(schedule, rt.Sink.Delivered[0].ObservedTime, 1e-9);
+        }
+
+        /// <summary>
+        /// r3: a non-finite delivery clock is refused — the sink never
+        /// stamps a non-finite ObservedTime.
+        /// </summary>
+        [Test]
+        public void Rework3_NonFiniteDeliveryClock_Refused()
+        {
+            var rt = new GLMH16101Runtime();
+            Assert.IsTrue(rt.ApplyParams(P(0.15f, 0.02f, Vector3.zero), 42));
+            rt.EmitAudio(10.0);
+            Assert.Throws<System.ArgumentOutOfRangeException>(() =>
+                rt.Sink.DeliverDue(double.NaN));
+            Assert.AreEqual(0, rt.Sink.Delivered.Count);
         }
     }
 }

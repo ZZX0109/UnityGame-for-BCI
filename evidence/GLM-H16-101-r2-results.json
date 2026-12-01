@@ -1,0 +1,23 @@
+{
+  "task": "GLM-H16-101",
+  "title": "feedback experiment params — rework 2 (recording sink, timing ledgers)",
+  "generatedAt": "2026-12-02T03:10+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.GLMH16101Tests",
+    "resultsXml": "Logs/glm-h16-101-r2-results.xml",
+    "resultsXmlSha256": "6b1e3c8d9307a52580672be4287ce238f5e104efc4425a2c9203a649b6727f93",
+    "total": 9, "passed": 9, "failed": 0, "exitCode": 0
+  },
+  "newCases": [
+    { "name": "R2_SinkRecordsRequestedInjectedObservedSeparately", "result": "Passed" },
+    { "name": "R2_DeliverDue_OrderingAndPending", "result": "Passed" },
+    { "name": "R2_InjectVsTotalLatency_AccountedSeparately", "result": "Passed" }
+  ],
+  "fixes": [
+    "RecordingDeliverySink: deterministic always-attached recording sink; DeliverDue(now) delivers in strict scheduled-time order with exact observed stamps",
+    "RecordedDelivery separates requested (nominal latency+jitter bound), injected (drawn jitter sample, exposed via LastInjectedJitter) and observed timing; TotalLatency = observed - source; DeliveryError = observed - injected (0 here; isolates host lateness)",
+    "Synthetic nonclinical scope retained"
+  ]
+}

@@ -108,21 +108,33 @@ namespace Neuralife.VirtualHand.Feedback
             });
         }
 
-        /// <summary>Delivers every cue whose injected schedule is due (<= now), in scheduled order.</summary>
+        /// <summary>Delivers every cue whose injected schedule is due (<= now), in scheduled order.
+        /// r3 review: ObservedTime records the ACTUAL now at delivery, not
+        /// the injected schedule — a late DeliverDue call shows up as
+        /// DeliveryError = now − InjectedTime (host-side lateness made
+        /// visible), while a punctual call keeps it 0. TotalLatency stays
+        /// ObservedTime − SourceTime, so it now also carries the lateness.</summary>
         public int DeliverDue(double now)
         {
+            if (!IsFinite(now))
+                throw new ArgumentOutOfRangeException(nameof(now), "delivery clock must be finite");
             _pending.Sort((a, b) => a.InjectedTime.CompareTo(b.InjectedTime));
             int delivered = 0;
             for (int i = 0; i < _pending.Count; )
             {
                 if (_pending[i].InjectedTime > now) { i++; continue; }
                 var d = _pending[i];
+                d.ObservedTime = now;                      // the ACTUAL tick, not the schedule
+                d.DeliveryError = now - d.InjectedTime;    // host-side lateness (0 when punctual)
+                d.TotalLatency = d.ObservedTime - d.SourceTime;
                 _delivered.Add(d);
                 _pending.RemoveAt(i);
                 delivered++;
             }
             return delivered;
         }
+
+        static bool IsFinite(double d) => !double.IsNaN(d) && !double.IsInfinity(d);
     }
 
 /// <summary>
