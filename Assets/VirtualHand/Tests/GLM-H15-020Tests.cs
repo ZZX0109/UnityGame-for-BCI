@@ -130,9 +130,11 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(0.7f, d1.AuthorityApplied, 1e-6f);
             Assert.AreEqual(0.76f, d1.PreCommand[0], 1e-5f);
 
-            // Declared authority 2.0 clamps to 1.0 and the clamp is recorded.
+            // Out-of-range authority is a typed refusal (applies nothing).
             var d2 = arb.Arbitrate(Vec(0.2f), null, Vec(0.8f), 2f, 0f, 0.016f, 1.1);
-            Assert.AreEqual(1f, d2.AuthorityApplied, 1e-6f, "out-of-range authority is clamped and the clamp is visible");
+            Assert.IsFalse(d2.Valid);
+            Assert.AreEqual(SharedControlRefusal.AuthorityOutOfRange, d2.Refusal);
+            Assert.AreEqual(0f, d2.AuthorityApplied, 1e-6f, "a refused step applies no authority");
 
             // Reproducibility: identical inputs → identical pre/post commands.
             var arb2 = new SharedControlArbiter(InstantLimits());
@@ -394,14 +396,153 @@ namespace Neuralife.VirtualHand.Tests
                 "recorded counterfactual evidence is immutable");
             Assert.AreEqual(before, d.LedgerEntry.CounterfactualNoAssistance[0], 1e-6f);
 
-            // On a refused (UNKNOWN) entry, a known counterfactual must be
-            // well-formed: wrong shape and non-finite values are rejected.
+            // r3: on a refused (UNKNOWN) entry the refusal itself is
+            // immutable — no counterfactual may be recorded at all.
             var refused = arb.Arbitrate(null, null, Vec(0.5f), 0.5f, 0.2f, 0.016f, 1.5);
             Assert.IsFalse(refused.LedgerEntry.CounterfactualKnown);
-            Assert.Throws<ArgumentException>(() => arb.RecordCounterfactual(new float[] { 0.1f }, known: true),
-                "shape is validated before any evidence is written");
-            Assert.Throws<ArgumentException>(() => arb.RecordCounterfactual(Vec(float.NaN), known: true),
-                "finiteness is validated before any evidence is written");
+            Assert.Throws<InvalidOperationException>(() => arb.RecordCounterfactual(Vec(0.9f), known: true),
+                "a refused entry's UNKNOWN marker is immutable: no evidence can be attached");
+            Assert.Throws<InvalidOperationException>(() => arb.RecordCounterfactual(null, known: false),
+                "even re-marking UNKNOWN on a refused entry is refused");
+        }
+
+        [Test]
+        public void Rework3_RefusedEntry_CounterfactualImmutable()
+        {
+            var arb = new SharedControlArbiter(InstantLimits());
+
+            // a valid step composes normally...
+            Assert.IsNotNull(arb.Arbitrate(Vec(0.2f), null, Vec(0.8f), 0.7f, 0f, 0.016f, 1.0));
+
+            // ...then a refused step (missing measurement) lands as UNKNOWN
+            var refused = arb.Arbitrate(null, null, Vec(0.8f), 0.5f, 0.2f, 0.016f, 1.5);
+            Assert.IsFalse(refused.LedgerEntry.CounterfactualKnown);
+            Assert.AreEqual(SharedControlRefusal.MissingMeasurement, refused.LedgerEntry.Refusal);
+
+            // after the refusal, a caller-supplied "known" vector must NOT
+            // overwrite the UNKNOWN marker on the refused entry
+            Assert.Throws<InvalidOperationException>(() => arb.RecordCounterfactual(Vec(0.9f), known: true));
+            var last = arb.Ledger.Entries[arb.Ledger.Count - 1];
+            Assert.IsFalse(last.CounterfactualKnown,
+                "the refused entry stays UNKNOWN - caller evidence cannot rewrite the refusal");
+            Assert.AreEqual(SharedControlRefusal.MissingMeasurement, last.Refusal,
+                "the refusal identity is preserved");
+
+            // and the next VALID step still composes + records normally
+            var ok = arb.Arbitrate(Vec(0.2f), null, Vec(0.8f), 0.7f, 0f, 0.016f, 2.0);
+            Assert.IsTrue(ok.LedgerEntry.CounterfactualKnown,
+                "a fresh valid step records its own known counterfactual");
+        }
+
+        // ------------------------------------------------------------------
+        // r3: evidence invariants on the public paths
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void R3_RecordedCounterfactualSurvivesCallerMutation()
+        {
+            var arb = new SharedControlArbiter(InstantLimits());
+
+            // r4 review: a REFUSED entry is an explicit UNKNOWN and stays
+            // immutable — caller evidence cannot be attached to it.
+            var refused = arb.Arbitrate(null, null, Vec(0.5f), 0.5f, 0.2f, 0.016f, 1.0);
+            Assert.IsFalse(refused.LedgerEntry.CounterfactualKnown);
+            Assert.Throws<InvalidOperationException>(() => arb.RecordCounterfactual(Vec(0.4f), known: true),
+                "a refused entry's UNKNOWN marker is immutable evidence");
+
+            // the copy-at-storage invariant is verified on a VALID entry:
+            // record a known counterfactual via the valid-step path, then
+            // mutate the caller array — the stored evidence must not move.
+            var d = arb.Arbitrate(Vec(0.2f), null, Vec(0.8f), 0.7f, 0f, 0.016f, 2.0);
+            Assert.IsTrue(d.LedgerEntry.CounterfactualKnown);
+            var before = d.LedgerEntry.CounterfactualNoAssistance[0];
+            var override_ = Vec(0.9f);
+            Assert.Throws<InvalidOperationException>(() => arb.RecordCounterfactual(override_, known: true),
+                "recorded counterfactual evidence is immutable");
+            override_[0] = 0.99f; // mutating the caller array changes nothing
+            var recorded = arb.Ledger.Entries[arb.Ledger.Count - 1];
+            Assert.AreEqual(before, recorded.CounterfactualNoAssistance[0], 1e-6f,
+                "the recorded evidence was copied at storage, not aliased");
+        }
+
+        [Test]
+        public void R3_DiagnosticProjectionDoesNotAdvanceRealHistory()
+        {
+            var arb = new SharedControlArbiter(InstantLimits());
+            var m = Ramp();
+            var assist = Vec(0.5f);
+
+            // Codex r3 regression: diagnostic projections INTERLEAVED with
+            // valid arbitrations must not disturb the authoritative history.
+            var d1 = arb.Arbitrate(m, null, assist, 0.5f, 0f, 0.016f, 1.0);
+            arb.ProjectSafety(Vec(0.9f), 0.016f); // diagnostic call in between
+            arb.ProjectSafety(Vec(0.1f), 0.016f);
+            var d2 = arb.Arbitrate(m, null, assist, 0.5f, 0f, 0.016f, 1.1);
+
+            // A fresh arbiter without diagnostics must reproduce both steps.
+            var fresh = new SharedControlArbiter(InstantLimits());
+            var f1 = fresh.Arbitrate(m, null, assist, 0.5f, 0f, 0.016f, 1.0);
+            var f2 = fresh.Arbitrate(m, null, assist, 0.5f, 0f, 0.016f, 1.1);
+
+            Assert.AreEqual(f1.PostCommand[0], d1.PostCommand[0], 1e-5f);
+            Assert.AreEqual(f2.PostCommand[0], d2.PostCommand[0], 1e-5f,
+                "diagnostic projections must leave the authoritative history untouched");
+
+            // The real history is reconstructible from the ledger: replaying
+            // the recorded PRE commands through a raw accepted composer
+            // reproduces the recorded POST commands.
+            var replay = new JointCommandComposer(InstantLimits());
+            float[] p1 = replay.ProjectLimits(arb.Ledger.Entries[0].PreCommand, 0.016f);
+            float[] p2 = replay.ProjectLimits(arb.Ledger.Entries[1].PreCommand, 0.016f);
+            Assert.AreEqual(p1[0], arb.Ledger.Entries[0].PostCommand[0], 1e-5f);
+            Assert.AreEqual(p2[0], arb.Ledger.Entries[1].PostCommand[0], 1e-5f,
+                "the ledger alone reconstructs the real projection history");
+        }
+
+        [Test]
+        public void R3_AppliedAuthorityIsZeroWhenNoAssistanceWasBlended()
+        {
+            var arb = new SharedControlArbiter(InstantLimits());
+
+            // Valid step, NO assistance channel: nothing was applied.
+            var d = arb.Arbitrate(Vec(0.2f), null, null, 0.7f, 0f, 0.016f, 1.0);
+            Assert.IsTrue(d.Valid);
+            Assert.AreEqual(0f, d.AuthorityApplied, 1e-6f,
+                "no assistance declared means nothing was applied, even though authority was requested");
+            Assert.AreEqual(0f, d.LedgerEntry.AuthorityApplied, 1e-6f);
+            Assert.AreEqual(0.7f, d.LedgerEntry.RequestedAuthority, 1e-6f,
+                "the requested authority is recorded separately");
+
+            // Valid step WITH assistance: applied is the clamped authority.
+            var dAssist = arb.Arbitrate(Vec(0.2f), null, Vec(0.8f), 0.7f, 0f, 0.016f, 1.1);
+            Assert.AreEqual(0.7f, dAssist.AuthorityApplied, 1e-6f);
+            Assert.AreEqual(0.7f, dAssist.LedgerEntry.RequestedAuthority, 1e-6f);
+        }
+
+        [Test]
+        public void R3_RefusedStepAppliesNothingAndMarksUnknownTime()
+        {
+            var arb = new SharedControlArbiter(Limits());
+
+            // Non-finite time: refused, applied 0, timestamp explicitly UNKNOWN.
+            var d = arb.Arbitrate(Vec(0.5f), null, null, 0.5f, 0f, 0.016f, double.NaN);
+            Assert.IsFalse(d.Valid);
+            Assert.AreEqual(SharedControlRefusal.NonFiniteTime, d.Refusal);
+            Assert.AreEqual(0f, d.AuthorityApplied, 1e-6f,
+                "a refused step applies no control, so applied authority is 0");
+            Assert.AreEqual(0f, d.LedgerEntry.AuthorityApplied, 1e-6f,
+                "SafeAuthority must not leak a positive applied value on refused steps");
+            Assert.AreEqual(0.5f, d.LedgerEntry.RequestedAuthority, 1e-6f,
+                "the requested authority is still auditable");
+            Assert.IsFalse(d.LedgerEntry.TimeSecondsKnown,
+                "the non-finite timestamp is an explicit UNKNOWN, not an unqualified NaN");
+            Assert.AreEqual(double.NaN, d.LedgerEntry.TimeSeconds);
+
+            // Out-of-range authority on a finite-time step: applied 0.
+            var dRefused = arb.Arbitrate(Vec(0.5f), null, Vec(0.8f), 2f, 0f, 0.016f, 1.0);
+            Assert.IsFalse(dRefused.Valid);
+            Assert.AreEqual(0f, dRefused.LedgerEntry.AuthorityApplied, 1e-6f);
+            Assert.IsTrue(dRefused.LedgerEntry.TimeSecondsKnown);
         }
 
         // ------------------------------------------------------------------

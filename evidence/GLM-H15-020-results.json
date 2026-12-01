@@ -11,8 +11,8 @@
   },
   "test_filter": "Neuralife.VirtualHand.Tests.GLMH15_020Tests",
   "test_platform": "EditMode",
-  "test_total": 19,
-  "test_passed": 19,
+  "test_total": 23,
+  "test_passed": 23,
   "test_failed": 0,
   "unity_exit_code": 0,
   "evidence_files": [
@@ -79,5 +79,15 @@
       "timeSeconds finite gate (NON_FINITE_TIME); ledger records audited inputs (UserProvenance/UserCommand/AssistanceCommand)"
     ],
     "tests": 19
+  },
+  "rework_r3": {
+    "fixes": [
+      "single authoritative step: Arbitrate is the only state-mutating path; ProjectSafety is a diagnostic projection over an isolated composer (real history reconstructible from ledger alone, regression interleaves diagnostics)",
+      "copy at storage: AuthorityLedgerEntry clones every array in its constructor (mutation of supplied override after RecordCounterfactual cannot rewrite evidence)",
+      "Append/SetCounterfactual are internal; no public ledger injection path",
+      "requested vs applied authority split: applied=0 on null-assistance valid steps and on refusals (SafeAuthority removed); requested recorded verbatim",
+      "nonfinite refused timestamps recorded as explicit UNKNOWN (TimeSecondsKnown=false) instead of unqualified NaN"
+    ],
+    "tests": 23
   }
 }

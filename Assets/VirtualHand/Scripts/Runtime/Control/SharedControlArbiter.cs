@@ -21,7 +21,7 @@ namespace Neuralife.VirtualHand.Control
         public float[] PostCommand { get; }
         /// <summary>Per-channel provenance of the USER contribution (measurement or inference).</summary>
         public string[] UserProvenance { get; }
-        /// <summary>Authority applied after clamping to [0,1] (reproducible).</summary>
+        /// <summary>Authority actually applied to the output (0 when no assistance was blended).</summary>
         public float AuthorityApplied { get; }
         /// <summary>Intent confidence actually used for the selection gate.</summary>
         public float IntentConfidence { get; }
@@ -83,10 +83,11 @@ namespace Neuralife.VirtualHand.Control
 
     /// <summary>
     /// One immutable ledger line: the audited inputs (selected user
-    /// contribution, assistance), the applied authority, the pre/post safety
-    /// commands, the clipping witness and the counterfactual. Array getters
-    /// hand out copies, so caller-side mutation can never rewrite recorded
-    /// authority or evidence.
+    /// contribution, assistance), the requested vs applied authority, the
+    /// pre/post safety commands, the clipping witness and the counterfactual.
+    /// ALL arrays are copied AT STORAGE — later caller-side mutation of the
+    /// supplied arrays can never rewrite recorded evidence, and the getters
+    /// hand out copies on top of that.
     /// </summary>
     public sealed class AuthorityLedgerEntry
     {
@@ -97,55 +98,71 @@ namespace Neuralife.VirtualHand.Control
         private readonly float[] _userCommand;
         private readonly float[] _assistanceCommand;
 
-        public AuthorityLedgerEntry(long index, double timeSeconds, float authorityApplied, float intentConfidence,
+        public AuthorityLedgerEntry(long index, double timeSeconds, bool timeSecondsKnown,
+            float requestedAuthority, float authorityApplied, float intentConfidence,
             float[] preCommand, float[] postCommand, bool[] clipped,
             float[] counterfactualNoAssistance, bool counterfactualKnown, string refusal,
             string userProvenance, float[] userCommand, float[] assistanceCommand)
         {
             Index = index;
             TimeSeconds = timeSeconds;
+            TimeSecondsKnown = timeSecondsKnown;
+            RequestedAuthority = requestedAuthority;
             AuthorityApplied = authorityApplied;
             IntentConfidence = intentConfidence;
-            _preCommand = preCommand;
-            _postCommand = postCommand;
-            _clipped = clipped;
-            _counterfactualNoAssistance = counterfactualNoAssistance;
+            _preCommand = Copy(preCommand);
+            _postCommand = Copy(postCommand);
+            _clipped = clipped == null ? null : (bool[])clipped.Clone();
+            _counterfactualNoAssistance = Copy(counterfactualNoAssistance);
             CounterfactualKnown = counterfactualKnown;
             Refusal = refusal;
             UserProvenance = userProvenance;
-            _userCommand = userCommand;
-            _assistanceCommand = assistanceCommand;
+            _userCommand = Copy(userCommand);
+            _assistanceCommand = Copy(assistanceCommand);
         }
 
         public long Index { get; }
+        /// <summary>
+        /// Ledger timestamp in seconds. When the supplied time was non-finite
+        /// (refused step) this is NaN WITH <see cref="TimeSecondsKnown"/> =
+        /// false — an explicit UNKNOWN marker, never an unqualified NaN.
+        /// </summary>
         public double TimeSeconds { get; }
+        /// <summary>False when <see cref="TimeSeconds"/> is an explicit UNKNOWN (non-finite input).</summary>
+        public bool TimeSecondsKnown { get; }
+        /// <summary>The authority the caller declared for this step (verbatim when finite).</summary>
+        public float RequestedAuthority { get; }
+        /// <summary>Authority actually applied to the output: the clamped value on valid assisted steps, 0 otherwise.</summary>
         public float AuthorityApplied { get; }
         public float IntentConfidence { get; }
+
+        public float[] PreCommand { get { return Copy(_preCommand); } }
+        public float[] PostCommand { get { return Copy(_postCommand); } }
+        public bool[] Clipped { get { return _clipped == null ? null : (bool[])_clipped.Clone(); } }
+        /// <summary>Recorded user-only counterfactual; null means UNKNOWN (never silently omitted).</summary>
+        public float[] CounterfactualNoAssistance { get { return Copy(_counterfactualNoAssistance); } }
+        /// <summary>The selected user contribution as arbitrated (auditable input).</summary>
+        public float[] UserCommand { get { return Copy(_userCommand); } }
+        /// <summary>The assistance contribution as arbitrated (auditable input; null when absent).</summary>
+        public float[] AssistanceCommand { get { return Copy(_assistanceCommand); } }
+        public bool CounterfactualKnown { get; }
+        public string Refusal { get; }
         /// <summary>Provenance of the selected user contribution (measurement/inference); null on refusals.</summary>
         public string UserProvenance { get; }
 
-        public float[] PreCommand { get { return _preCommand == null ? null : (float[])_preCommand.Clone(); } }
-        public float[] PostCommand { get { return _postCommand == null ? null : (float[])_postCommand.Clone(); } }
-        public bool[] Clipped { get { return _clipped == null ? null : (bool[])_clipped.Clone(); } }
-        /// <summary>Recorded user-only counterfactual; null means UNKNOWN (never silently omitted).</summary>
-        public float[] CounterfactualNoAssistance
+        private static float[] Copy(float[] v)
         {
-            get { return _counterfactualNoAssistance == null ? null : (float[])_counterfactualNoAssistance.Clone(); }
+            return v == null ? null : (float[])v.Clone();
         }
-        /// <summary>The selected user contribution as arbitrated (auditable input).</summary>
-        public float[] UserCommand { get { return _userCommand == null ? null : (float[])_userCommand.Clone(); } }
-        /// <summary>The assistance contribution as arbitrated (auditable input; null when absent).</summary>
-        public float[] AssistanceCommand { get { return _assistanceCommand == null ? null : (float[])_assistanceCommand.Clone(); } }
-        public bool CounterfactualKnown { get; }
-        public string Refusal { get; }
     }
 
     /// <summary>
     /// Append-only authority ledger: every arbitration (valid or refused) is
-    /// recorded with its audited inputs, applied authority, clipping witness
-    /// and the explicit counterfactual — or an explicit UNKNOWN marker. The
-    /// public view is a true read-only wrapper (no cast back to a mutable
-    /// list), and the only write paths are internal to the ledger.
+    /// recorded with its audited inputs, requested/applied authority, clipping
+    /// witness and the explicit counterfactual — or an explicit UNKNOWN
+    /// marker. The only write paths (Append, SetCounterfactual) are internal
+    /// to the ledger/arbiter; the public view is a true read-only wrapper and
+    /// stored arrays were already copied at storage time.
     /// </summary>
     public sealed class AuthorityLedger
     {
@@ -160,7 +177,7 @@ namespace Neuralife.VirtualHand.Control
         /// <summary>True read-only view: cast-back mutation is impossible.</summary>
         public ReadOnlyCollection<AuthorityLedgerEntry> Entries => _view;
 
-        public AuthorityLedgerEntry Append(AuthorityLedgerEntry entry)
+        internal AuthorityLedgerEntry Append(AuthorityLedgerEntry entry)
         {
             if (entry == null) throw new ArgumentNullException(nameof(entry));
             _entries.Add(entry);
@@ -193,7 +210,14 @@ namespace Neuralife.VirtualHand.Control
     /// declared channels (measurement / intent inference / assistance), then
     /// projects the blend through the accepted JointCommandComposer safety
     /// projection, retaining the audited inputs, the pre and post commands
-    /// and the applied authority in an append-only ledger.
+    /// and the requested/applied authority in an append-only ledger.
+    ///
+    /// ONE AUTHORITATIVE STEP: <see cref="Arbitrate"/> is the only method that
+    /// advances arbiter state (the real projector and the unassisted
+    /// counterfactual projector). The real history is therefore exactly
+    /// reconstructible from the ledger; <see cref="ProjectSafety"/> is a pure
+    /// DIAGNOSTIC projection over its own isolated composer and never touches
+    /// the authoritative state.
     ///
     /// Selection gate: with intent confidence at or above
     /// <see cref="ConfidenceGate"/> the user contribution is the intent
@@ -201,17 +225,15 @@ namespace Neuralife.VirtualHand.Control
     /// channel — low confidence can never silently promote inferred intent.
     ///
     /// Blend semantics are frozen ADDITIVE, numerically matching the existing
-    /// R13 contract (HandSynergyDecoder.Arbitrate): with the zero-assistance
-    /// shortcut, pre = user + authority·assist computed in double and cast
-    /// once — a parity test pins the arbiter to the R13 output bit-for-bit.
+    /// R13 contract (HandSynergyDecoder.Arbitrate): the zero-assistance
+    /// shortcut, double arithmetic and the per-channel 0..1 clamp — a parity
+    /// test pins the arbiter to the R13 output bit-for-bit.
     ///
-    /// The real command and the no-assistance counterfactual are projected by
-    /// TWO SEPARATE composer instances over the same accepted limits. The
-    /// counterfactual projector advances on EVERY valid step, so the
-    /// unassisted history is continuous and reproducible even for steps where
-    /// no assistance was declared (there the unassisted history IS the real
-    /// history). Refused steps record an explicit UNKNOWN counterfactual —
-    /// never a silent omission.
+    /// Authority is recorded as REQUESTED (the caller's declared value) vs
+    /// APPLIED (the clamped value on valid assisted steps, 0 when no
+    /// assistance was blended or the step was refused — no control, no
+    /// applied authority). Refused steps record an explicit UNKNOWN
+    /// counterfactual and an explicit UNKNOWN timestamp; never silent NaN.
     ///
     /// Production writing remains owned by the existing HandInputRouter;
     /// this class is a pure state machine with no scene or driver coupling.
@@ -224,6 +246,7 @@ namespace Neuralife.VirtualHand.Control
 
         private readonly JointCommandComposer _realProjector;
         private readonly JointCommandComposer _unassistedProjector;
+        private readonly JointCommandComposer _diagnosticProjector;
         private readonly AuthorityLedger _ledger = new AuthorityLedger();
         private long _index;
 
@@ -232,31 +255,38 @@ namespace Neuralife.VirtualHand.Control
             if (limits == null) throw new ArgumentNullException(nameof(limits));
             _realProjector = new JointCommandComposer(limits);
             _unassistedProjector = new JointCommandComposer(limits);
+            _diagnosticProjector = new JointCommandComposer(limits);
         }
 
         /// <summary>The append-only ledger of every arbitration (valid or refused).</summary>
         public AuthorityLedger Ledger => _ledger;
 
         /// <summary>
-        /// Arbitrates one control step. measurement / intent / assistance are
-        /// 20-channel commands on the normalized 0..1 contract (absent
-        /// channels are null); authority01 is the declared assistance
-        /// authority (0..1); intentConfidence the declared confidence of the
-        /// intent channel (0..1); dt the safety projection step and
-        /// timeSeconds the finite ledger timestamp (seconds). Refusals are
-        /// fail-closed: no command is produced, the refusal is ledgered with
-        /// an UNKNOWN counterfactual.
+        /// THE authoritative step. Arbitrates one control step: channel
+        /// selection, the R13-parity additive blend, the accepted safety
+        /// projection, the unassisted counterfactual and the ledger entry.
+        /// measurement / intent / assistance are 20-channel commands on the
+        /// normalized 0..1 contract (absent channels are null); authority01
+        /// is the declared assistance authority (0..1); intentConfidence the
+        /// declared confidence of the intent channel (0..1); dt the safety
+        /// projection step and timeSeconds the finite ledger timestamp
+        /// (seconds). Refusals are fail-closed: no command is produced, no
+        /// projector state is advanced, and the refusal is ledgered with an
+        /// UNKNOWN counterfactual and an explicit UNKNOWN timestamp when the
+        /// supplied time was non-finite.
         /// </summary>
         public SharedControlDecision Arbitrate(float[] measurement, float[] intent, float[] assistance,
             float authority01, float intentConfidence, float dt, double timeSeconds)
         {
             string refusal = Validate(measurement, intent, assistance, authority01, intentConfidence, dt, timeSeconds);
+            bool timeKnown = !double.IsNaN(timeSeconds) && !double.IsInfinity(timeSeconds);
             if (refusal != null)
             {
+                // Nothing was applied: applied authority 0, no projector moved.
                 var entry = _ledger.Append(new AuthorityLedgerEntry(
-                    _index++, timeSeconds, SafeAuthority(authority01), SafeConfidence(intentConfidence),
+                    _index++, timeSeconds, timeKnown, authority01, 0f, SafeConfidence(intentConfidence),
                     null, null, null, null, false, refusal, null, null, null));
-                return new SharedControlDecision(null, null, null, entry.AuthorityApplied,
+                return new SharedControlDecision(null, null, null, 0f,
                     SafeConfidence(intentConfidence), null, false, refusal, entry);
             }
 
@@ -279,7 +309,8 @@ namespace Neuralife.VirtualHand.Control
             }
 
             // --- frozen ADDITIVE blend, numerically matched to R13 ---
-            float authority = ClampAuthority(authority01);
+            float requested = authority01;
+            float applied = assistance != null ? Mathf.Clamp(authority01, 0f, 1f) : 0f;
             var pre = new float[ChannelCount];
             for (int c = 0; c < ChannelCount; c++)
             {
@@ -288,14 +319,14 @@ namespace Neuralife.VirtualHand.Control
                 // HandSynergyDecoder.Arbitrate for bit-for-bit parity; the
                 // result is clamped per channel exactly like R13's
                 // ProjectChannel onto the frozen 0..1 contract.
-                double value = authority == 0f || assist == 0f
+                double value = applied == 0f || assist == 0f
                     ? (double)user[c]
-                    : (double)user[c] + (double)authority * (double)assist;
+                    : (double)user[c] + (double)applied * (double)assist;
                 pre[c] = Mathf.Clamp((float)value, 0f, 1f);
             }
 
             // --- reuse the accepted safety projection (ROM + temporal bounds) ---
-            float[] post = ProjectSafety(pre, dt);
+            float[] post = ProjectWith(_realProjector, pre, dt);
 
             // --- independent clipping witnesses (decision and ledger never share storage) ---
             var clippedForDecision = new bool[ChannelCount];
@@ -310,32 +341,32 @@ namespace Neuralife.VirtualHand.Control
             float[] unassisted = ProjectWith(_unassistedProjector, user, dt);
 
             var ledgerEntry = _ledger.Append(new AuthorityLedgerEntry(
-                _index++, timeSeconds, authority, intentConfidence,
-                Copy(pre), Copy(post), clippedForLedger, unassisted,
-                true, null, userProvenance[0], Copy(user),
-                assistance != null ? Copy(assistance) : null));
+                _index++, timeSeconds, true, requested, applied, intentConfidence,
+                pre, post, clippedForLedger, unassisted, true, null,
+                userProvenance[0], user, assistance));
 
-            return new SharedControlDecision(pre, Copy(post), userProvenance, authority, intentConfidence,
+            return new SharedControlDecision(pre, (float[])post.Clone(), userProvenance, applied, intentConfidence,
                 clippedForDecision, true, null, ledgerEntry);
         }
 
         /// <summary>
-        /// Projects the arbitrated command through the accepted
+        /// DIAGNOSTIC projection of an arbitrary command through the accepted
         /// JointCommandComposer safety projection (ROM clamp + velocity and
-        /// acceleration bounds) for the step dt in seconds. Public per the
-        /// frozen spec; the projection state is this arbiter's own real
-        /// composer, so identical (command, dt) sequences reproduce identical
-        /// post commands.
+        /// acceleration bounds) for the step dt in seconds. This advances only
+        /// an isolated diagnostic composer — never the authoritative real
+        /// history (so the ledger alone reconstructs it) and never the
+        /// unassisted counterfactual history. The single-step parity with a
+        /// raw accepted composer is pinned by a test.
         /// </summary>
         public float[] ProjectSafety(float[] preCommand, float dt)
         {
-            return ProjectWith(_realProjector, preCommand, dt);
+            return ProjectWith(_diagnosticProjector, preCommand, dt);
         }
 
         /// <summary>
-        /// Records the no-assistance counterfactual on the newest entry.
-        /// The command is validated (exact channel count, finite values) and
-        /// copied; recorded evidence is immutable — an entry whose
+        /// Records the no-assistance counterfactual on the newest entry. The
+        /// command is validated (exact channel count, finite values) and
+        /// COPIED AT STORAGE; recorded evidence is immutable — an entry whose
         /// counterfactual is already known can never be rewritten.
         /// </summary>
         public void RecordCounterfactual(float[] noAssistanceCommand, bool known)
@@ -344,6 +375,12 @@ namespace Neuralife.VirtualHand.Control
             var last = _ledger.Entries[_ledger.Count - 1];
             if (last.CounterfactualKnown)
                 throw new InvalidOperationException("recorded counterfactual evidence is immutable");
+            // r3 review: a REFUSED entry is an explicit UNKNOWN and stays
+            // immutable — caller-supplied evidence must never overwrite the
+            // refusal marker after the fact.
+            if (!string.IsNullOrEmpty(last.Refusal))
+                throw new InvalidOperationException(
+                    "a refused entry has no counterfactual: the refusal is immutable evidence");
             if (!known)
             {
                 if (noAssistanceCommand != null)
@@ -358,7 +395,8 @@ namespace Neuralife.VirtualHand.Control
                     throw new ArgumentException("counterfactual contains a non-finite value at " + i);
             }
             _ledger.SetCounterfactual(new AuthorityLedgerEntry(
-                last.Index, last.TimeSeconds, last.AuthorityApplied, last.IntentConfidence,
+                last.Index, last.TimeSeconds, last.TimeSecondsKnown, last.RequestedAuthority,
+                last.AuthorityApplied, last.IntentConfidence,
                 last.PreCommand, last.PostCommand, last.Clipped,
                 noAssistanceCommand, true, last.Refusal,
                 last.UserProvenance, last.UserCommand, last.AssistanceCommand));
@@ -368,7 +406,7 @@ namespace Neuralife.VirtualHand.Control
         {
             if (command == null || command.Length != ChannelCount)
                 throw new ArgumentException($"command must hold {ChannelCount} channels", nameof(command));
-            return projector.ProjectLimits(Copy(command), dt);
+            return projector.ProjectLimits((float[])command.Clone(), dt);
         }
 
         private string Validate(float[] measurement, float[] intent, float[] assistance,
@@ -410,25 +448,9 @@ namespace Neuralife.VirtualHand.Control
             return true;
         }
 
-        private static float ClampAuthority(float a) => Mathf.Clamp(a, 0f, 1f);
-
-        private static float SafeAuthority(float a)
-        {
-            // Refusal path: the raw authority is untrustworthy; record a
-            // defined value (0) instead of an engine-undefined NaN clamp.
-            return float.IsNaN(a) || float.IsInfinity(a) ? 0f : ClampAuthority(a);
-        }
-
         private static float SafeConfidence(float c)
         {
             return float.IsNaN(c) || float.IsInfinity(c) ? 0f : c;
-        }
-
-        private static float[] Copy(float[] v)
-        {
-            var c = new float[v.Length];
-            Array.Copy(v, c, v.Length);
-            return c;
         }
     }
 }
