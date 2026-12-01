@@ -56,11 +56,20 @@ namespace Neuralife.VirtualHand.Tests
                         Assert.AreEqual(renderer.bones.Length, renderer.sharedMesh.bindposes.Length);
                         Assert.AreEqual(exported.BoneCount, exported.Bindposes.Length);
                         Assert.AreEqual(exported.BoneCount, exported.Bones.Length);
+                        Assert.AreEqual(exported.MeshVertexCount, exported.BoneWeights.Length,
+                            "every vertex must retain its original legacy BoneWeight record");
                         for (int i = 0; i < exported.Bindposes.Length; i++)
                         {
                             Assert.AreEqual(i, exported.Bindposes[i].BoneIndex);
                             AssertMatrixExact(renderer.sharedMesh.bindposes[i], exported.Bindposes[i].RawBindPose,
                                               exported.RendererPath + " bindpose " + i);
+                        }
+                        foreach (ElenaSkeletonExporter.WeightRecord weight in exported.BoneWeights)
+                        {
+                            AssertWeightedIndex(weight.Value.boneIndex0, weight.Value.weight0, exported.BoneCount);
+                            AssertWeightedIndex(weight.Value.boneIndex1, weight.Value.weight1, exported.BoneCount);
+                            AssertWeightedIndex(weight.Value.boneIndex2, weight.Value.weight2, exported.BoneCount);
+                            AssertWeightedIndex(weight.Value.boneIndex3, weight.Value.weight3, exported.BoneCount);
                         }
                     }
                 }
@@ -145,6 +154,13 @@ namespace Neuralife.VirtualHand.Tests
             for (int row = 0; row < 4; row++)
                 for (int column = 0; column < 4; column++)
                     Assert.AreEqual(expected[row, column], actual[row, column], label + " [" + row + "," + column + "]");
+        }
+
+        static void AssertWeightedIndex(int index, float weight, int boneCount)
+        {
+            if (weight <= 0f) return;
+            Assert.That(index, Is.GreaterThanOrEqualTo(0).And.LessThan(boneCount),
+                "every non-zero vertex influence must reference a renderer bone");
         }
 
         static string Sha(string value)
