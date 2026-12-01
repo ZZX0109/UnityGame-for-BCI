@@ -1,0 +1,49 @@
+{
+  "task": "GLM-H01-151",
+  "test_platform": "EditMode",
+  "filter": "Neuralife.VirtualHand.Tests.ElenaBindPoseInventoryExporterTests",
+  "unity": "2022.3.62f3c1",
+  "unity_exit_code": 0,
+  "total": 5,
+  "passed": 5,
+  "failed": 0,
+  "inventory": {
+    "schema": "bind-pose-inventory/v1",
+    "left_bones": 83,
+    "left_bound": 69,
+    "right_bones": 83,
+    "right_bound": 69,
+    "conflicts": 0,
+    "left_guid": "714ae2fc76729e34b82899778196734d",
+    "right_guid": "eb7b1c39537c77148bc2751297aee97d"
+  },
+  "inventory_json_sha256": "1c7c297cfc3f762259ed7a71f0dcc35dc1cdc996926e0b7cbc78eb437646d5cd",
+  "cases": [
+    {
+      "name": "Export_BothRealPrefabs_AccountedWithGuidsAndSortedPaths",
+      "result": "Passed",
+      "duration_ms": "0.022762"
+    },
+    {
+      "name": "Export_RealPrefabs_AllResolvableBindPosesTracedToRendererIndices",
+      "result": "Passed",
+      "duration_ms": "0.005278"
+    },
+    {
+      "name": "Export_RepeatedRunsAreByteIdentical",
+      "result": "Passed",
+      "duration_ms": "0.011721"
+    },
+    {
+      "name": "Fixture_AlteredBind_IsExportedExactlyAndConflictIsReported",
+      "result": "Passed",
+      "duration_ms": "0.002325"
+    },
+    {
+      "name": "Fixture_MissingBone_TransformWithoutRendererReferenceGetsNullBind",
+      "result": "Passed",
+      "duration_ms": "0.000537"
+    }
+  ],
+  "generated_at": "2026-12-01T16:20:00+08:00"
+}
