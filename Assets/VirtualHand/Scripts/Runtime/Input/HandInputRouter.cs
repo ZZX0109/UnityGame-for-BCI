@@ -1,4 +1,5 @@
 using System;
+using Neuralife.VirtualHand.Control.Synergy;
 using UnityEngine;
 
 namespace Neuralife.VirtualHand
@@ -15,6 +16,8 @@ namespace Neuralife.VirtualHand
 
         [Tooltip("Additional providers in increasing priority order; untracked inputs have no contact authority.")]
         public IHandPoseProvider[] providers;
+
+        internal HandSynergyInputProvider IntentSource { get; set; }
 
         sealed class Side
         {
@@ -190,11 +193,26 @@ namespace Neuralife.VirtualHand
                 return;
             }
 
+            if (IntentSource != null && (!controllerPair || controllerPair.CanRouteIntent(side)))
+            {
+                var intent = IntentSource.GetPose(side);
+                if (intent != null)
+                {
+                    if (!SameControls(intent, driver.LastControls) && driver.ApplyRoutedControls(this, intent))
+                        route.Writes++;
+                    route.Provider = IntentSource;
+                    route.ControllerPose = false;
+                    return;
+                }
+            }
+
             if (controllerPair)
             {
                 var controls = controllerPair.GetControlCandidate(side);
                 if (controllerPair.IsMirroringTracked(side, out var operating) && trackedSource)
                     controls = trackedSource.GetPose(operating);
+                else if (IntentSource != null && controllerPair.IsMirroringController(side, out operating))
+                    controls = IntentSource.GetPose(operating) ?? controls;
 
                 if (controls != null)
                 {

@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using Neuralife.VirtualHand.Control.Synergy;
+using Neuralife.VirtualHand.Interaction.Grasp;
 using Neuralife.VirtualHand.Interaction;
 using Neuralife.VirtualHand.Tracking;
 using UnityEngine;
@@ -83,6 +86,11 @@ namespace Neuralife.VirtualHand
         HandGestureEvent _leftGesture, _rightGesture;
         HandRigDriver _leftHand, _rightHand;
 
+        readonly BimanualGraspCoordinator _grasps = new BimanualGraspCoordinator();
+        readonly List<FingerContactEvent> _graspFrame = new List<FingerContactEvent>();
+        int _graspResetMask;
+        readonly List<GraspTransition> _graspTransitions = new List<GraspTransition>();
+
         readonly FingerContactStateMachine _contacts = new FingerContactStateMachine();
         readonly ContactSide _leftContact = new ContactSide(), _rightContact = new ContactSide();
         double _contactTime;
@@ -116,7 +124,40 @@ namespace Neuralife.VirtualHand
             ApplyEnabled();
         }
 
-        void OnDisable() => RevokeContacts();
+        void OnDisable()
+        {
+            ClearIntent();
+            RevokeContacts();
+        }
+
+        void LateUpdate() => FlushGraspFrame();
+
+        /// <summary>Install an explicit, versioned basis before submitting model predictions. Null disables the input.</summary>
+        public void ConfigureIntent(TextAsset frozenBasis)
+        {
+            if (!inputRouter)
+                throw new InvalidOperationException("The host has no hand input router.");
+            inputRouter.IntentSource = frozenBasis == null ? null :
+                new HandSynergyInputProvider(HandSynergyBasis.Load(frozenBasis));
+        }
+
+        /// <summary>Submit on Unity's main thread. Sequence numbers must increase per side for the configured source.</summary>
+        public bool TrySubmitIntent(SeatedHandSide side, long sequence, float[] user, float[] assistance,
+                                    float authority, out HandSynergyDecodeResult result)
+        {
+            result = null;
+            return _enabled && isActiveAndEnabled && inputRouter && inputRouter.isActiveAndEnabled &&
+                inputRouter.IntentSource != null &&
+                inputRouter.IntentSource.TrySubmit(side, sequence, user, assistance, authority, out result);
+        }
+
+        public void ClearIntent(SeatedHandSide side) => inputRouter?.IntentSource?.Clear(side);
+
+        void ClearIntent()
+        {
+            ClearIntent(SeatedHandSide.Left);
+            ClearIntent(SeatedHandSide.Right);
+        }
 
         /// <summary>
         /// Attach a source expressed in this host's tracking-origin space. Only the device
@@ -160,6 +201,8 @@ namespace Neuralife.VirtualHand
 
         void ApplyEnabled()
         {
+            if (!_enabled)
+                ClearIntent();
             if (inputRouter)
             {
                 inputRouter.enabled = _enabled;
@@ -207,7 +250,9 @@ namespace Neuralife.VirtualHand
 
             var side = sample.Hand == FingerContactHand.Left ? SeatedHandSide.Left : SeatedHandSide.Right;
             var contact = side == SeatedHandSide.Left ? _leftContact : _rightContact;
-            SynchronizeContactSide(side, sample.Hand, contact, out _);
+            SynchronizeContacts();
+            if (_graspResetMask != 0)
+                FlushGraspFrame();
             if (!TryGetContactFrame(side, out _, out long activeEpoch, out long activeRevision) ||
                 epoch != activeEpoch || revision != activeRevision)
                 return false;
@@ -234,11 +279,49 @@ namespace Neuralife.VirtualHand
 
             var admitted = sample;
             admitted.Time = NextContactTime();
+            int priorCount = _contacts.Events.Count;
             _contacts.Step(admitted);
+            ConsumeGraspContacts(priorCount);
             return true;
         }
 
         public FingerContactEvent[] DrainFingerContactEvents() => _contacts.DrainEvents();
+
+        /// <summary>Read ownership after submitting the current observation's contact samples.</summary>
+        public bool TryGetGraspOwner(int objectId, out FingerContactHand hand)
+        {
+            FlushGraspFrame();
+            return _grasps.TryGetOwner(objectId, out hand);
+        }
+
+        public GraspTransition[] DrainGraspTransitions()
+        {
+            FlushGraspFrame();
+            var result = _graspTransitions.ToArray();
+            _graspTransitions.Clear();
+            return result;
+        }
+
+        void ConsumeGraspContacts(int start)
+        {
+            for (int i = start; i < _contacts.Events.Count; i++)
+                _graspFrame.Add(_contacts.Events[i]);
+        }
+
+        void FlushGraspFrame()
+        {
+            if (_graspFrame.Count != 0)
+            {
+                _graspTransitions.AddRange(_grasps.ConsumeAuthorizedFrame(_graspFrame));
+                _graspFrame.Clear();
+            }
+
+            if ((_graspResetMask & 1) != 0)
+                _graspTransitions.AddRange(_grasps.ResetHand(FingerContactHand.Left));
+            if ((_graspResetMask & 2) != 0)
+                _graspTransitions.AddRange(_grasps.ResetHand(FingerContactHand.Right));
+            _graspResetMask = 0;
+        }
 
         void SynchronizeContacts()
         {
@@ -280,13 +363,17 @@ namespace Neuralife.VirtualHand
             RevokeContactSide(FingerContactHand.Left, _leftContact);
             RevokeContactSide(FingerContactHand.Right, _rightContact);
             _leftFrame = _rightFrame = default;
+            FlushGraspFrame();
         }
 
         void RevokeContactSide(FingerContactHand hand, ContactSide contact)
         {
             if (contact.Epoch == 0)
                 return;
+            int priorCount = _contacts.Events.Count;
             _contacts.CancelHand(hand, NextContactTime());
+            ConsumeGraspContacts(priorCount);
+            _graspResetMask |= 1 << (int)hand;
             for (int i = 0; i < contact.Eligible.Length; i++)
             {
                 contact.NeedsSeparation[i] = true;
@@ -297,7 +384,9 @@ namespace Neuralife.VirtualHand
 
         void CancelFinger(FingerContactHand hand, FingerContactFinger finger, ContactSide contact)
         {
+            int priorCount = _contacts.Events.Count;
             _contacts.CancelHand(hand, finger, NextContactTime());
+            ConsumeGraspContacts(priorCount);
             contact.NeedsSeparation[(int)finger] = true;
         }
 

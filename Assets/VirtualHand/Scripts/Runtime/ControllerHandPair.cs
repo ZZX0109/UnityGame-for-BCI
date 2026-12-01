@@ -114,6 +114,16 @@ namespace Neuralife.VirtualHand
 
         internal bool CanRouteTracked(SeatedHandSide side) => CanRender && ShouldDisplayHand(side);
 
+        internal bool CanRouteIntent(SeatedHandSide side) =>
+            CanRender && (side == SeatedHandSide.Left ? leftCandidate : rightCandidate) == PoseSource.Controller;
+
+        internal bool IsMirroringController(SeatedHandSide side, out SeatedHandSide other)
+        {
+            other = side == SeatedHandSide.Left ? SeatedHandSide.Right : SeatedHandSide.Left;
+            return CanRouteIntent(other) &&
+                (side == SeatedHandSide.Left ? leftCandidate : rightCandidate) == PoseSource.Mirror;
+        }
+
         internal float[] GetControlCandidate(SeatedHandSide side)
         {
             if (!CanRender)

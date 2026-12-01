@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Interaction.Grasp;
 using Neuralife.VirtualHand.StreamTime;
 using Neuralife.VirtualHand.Tracking;
 using NUnit.Framework;
@@ -196,6 +197,67 @@ namespace Neuralife.VirtualHand.PlayTests
             }
         }
 
+        [UnityTest]
+        public IEnumerator K13IntentMovesAuthoredRigThroughOwnerAndExpiresWithoutContact()
+        {
+            using var h = new StandardHands();
+            yield return null;
+            h.Host.ConfigureIntent(Resources.Load<TextAsset>("Control/H15SyntheticBasis"));
+            h.Pair.ApplyControllerSamples(Grip(0f), Grip(0f));
+            long rightWrites = h.Router.ControlWrites(SeatedHandSide.Right);
+            var bone = h.Pair.leftHand.GetComponentsInChildren<Transform>(true).First(
+                x => ElenaNativeRigProfile.MatchesBone(x.name, "index_01"));
+            var before = bone.localRotation;
+            Assert.That(h.Host.TrySubmitIntent(SeatedHandSide.Left, 1, new[] { .4f, -.6f }, null, 0, out var result), Is.True);
+            Assert.That(result.IsSyntheticBasis, Is.True);
+            Assert.That(h.Host.TrySubmitIntent(SeatedHandSide.Left, 1, new[] { 10f }, null, 0, out _), Is.False);
+            h.Router.RouteInput(.016f);
+            Assert.That(h.Pair.leftHand.LastControls, Is.EqualTo(result.FinalOutput));
+            Assert.That(Quaternion.Angle(before, bone.localRotation), Is.GreaterThan(1f));
+            Assert.That(h.Router.ControlWrites(SeatedHandSide.Right), Is.EqualTo(rightWrites));
+            Assert.That(h.Router.ActiveProviderLeft.SourceCategory, Is.EqualTo("inferred"));
+            Assert.That(h.Submit(FingerContactHand.Left), Is.False);
+            yield return new WaitForSecondsRealtime(.28f);
+            h.Pair.ApplyControllerSamples(Grip(0f), Grip(0f));
+            Assert.That(h.Router.ActiveProviderLeft, Is.Null);
+            Assert.That(h.Pair.leftHand.LastControls, Is.EqualTo(h.Pair.leftHand.ProfileOpen));
+        }
+
+        [UnityTest]
+        public IEnumerator K13HostFeedsConfirmedHandoverAndEpochCancellation()
+        {
+            using var h = new StandardHands();
+            yield return null;
+            h.Source.Label = "device"; // Explicitly trusted software fixture.
+            h.Host.SetTrackedSource(h.Source, trustedDevice: true);
+
+            for (int frame = 1; frame <= 4; frame++)
+            {
+                h.Source.Emit(frame, left: true, right: true);
+                h.Tick();
+                var hand = frame <= 2 ? FingerContactHand.Left : FingerContactHand.Right;
+                Assert.That(h.Submit(hand, finger: FingerContactFinger.Thumb), Is.True);
+                Assert.That(h.Submit(hand), Is.True);
+                h.Host.DrainFingerContactEvents();
+            }
+            var pending = h.Host.DrainGraspTransitions();
+            Assert.That(pending.Select(x => x.Type), Is.EqualTo(new[]
+                { GraspTransitionType.GraspAcquired, GraspTransitionType.HandoverPending }));
+            Assert.That(h.Host.TryGetGraspOwner(1, out var owner) && owner == FingerContactHand.Left, Is.True);
+
+            for (int frame = 5; frame <= 6; frame++)
+            {
+                h.Source.Emit(frame, left: true, right: true);
+                h.Tick();
+                Assert.That(h.Submit(FingerContactHand.Left, .015f, FingerContactFinger.Thumb), Is.True);
+            }
+            Assert.That(h.Host.DrainGraspTransitions().Single().Type, Is.EqualTo(GraspTransitionType.HandoverCompleted));
+            Assert.That(h.Host.TryGetGraspOwner(1, out owner) && owner == FingerContactHand.Right, Is.True);
+            h.Host.SetTrackedSource(null);
+            Assert.That(h.Host.DrainGraspTransitions().Single().Type, Is.EqualTo(GraspTransitionType.GraspCancelled));
+            Assert.That(h.Host.TryGetGraspOwner(1, out _), Is.False);
+        }
+
         static ControllerHandPair.GripSample Grip(float grip, float x = -.2f) =>
             new ControllerHandPair.GripSample
             {
@@ -241,14 +303,15 @@ namespace Neuralife.VirtualHand.PlayTests
                 Pair.ApplyControllerSamples(left, default);
             }
 
-            internal bool Submit(FingerContactHand hand, float distance = -.02f)
+            internal bool Submit(FingerContactHand hand, float distance = -.02f,
+                                 FingerContactFinger finger = FingerContactFinger.Index)
             {
                 var side = hand == FingerContactHand.Left ? SeatedHandSide.Left : SeatedHandSide.Right;
                 if (!Host.TryGetContactFrame(side, out _, out long epoch, out long revision))
                     return false;
                 return Host.SubmitFingerContact(new FingerContactSample
                 {
-                    Hand = hand, Finger = FingerContactFinger.Index, ObjectId = 1,
+                    Hand = hand, Finger = finger, ObjectId = 1,
                     SignedDistance = distance, Normal = Vector3.up, Valid = true,
                 }, epoch, revision);
             }
