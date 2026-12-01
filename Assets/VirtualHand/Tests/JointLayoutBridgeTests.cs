@@ -246,19 +246,8 @@ namespace Neuralife.VirtualHand.Tests
         [Test]
         public void HandTrackingFrame_TryGetLegacyJointTable_RoutesThroughBridge()
         {
-            // a real production consumer: HandTrackingFrame carries the public
-            // 26-object payload; the legacy table is obtained ONLY via the bridge
-            var frame = new HandTrackingFrame
-            {
-                inputSource = "device-xr",
-                jointPoses = new Pose[26],
-                jointValidity = new bool[26],
-            };
-            for (int i = 0; i < 26; i++)
-            {
-                frame.jointPoses[i] = new Pose(new Vector3(i * 0.01f, 0.02f, 0.03f), Quaternion.identity);
-                frame.jointValidity[i] = true;
-            }
+            var frame = TrackedJointSourceSeam.BuildFrame(SeatedHandSide.Right,
+                new FakeH03Source().Samples, 1, "fixture", "replay");
 
             var legacy = new PublicJointSample[27];
             Assert.IsTrue(frame.TryGetLegacyJointTable(legacy, out var code), code);
@@ -268,7 +257,7 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsNull(legacy[0], "sentinel slot stays empty");
             Assert.AreEqual(TrackedJoint.Wrist, legacy[1].Id);
             Assert.AreEqual(TrackedJoint.LittleTip, legacy[26].Id);
-            Assert.AreEqual("device-xr", legacy[1].Provenance, "provenance flows through the bridge");
+            Assert.AreEqual("replay", legacy[1].Provenance, "provenance flows through the bridge");
         }
 
         [Test]
@@ -276,13 +265,8 @@ namespace Neuralife.VirtualHand.Tests
         {
             // a wrong-length destination must fail typed BEFORE any slot is
             // written: the caller's array keeps its old content entirely.
-            var frame = new HandTrackingFrame
-            {
-                inputSource = "device-xr",
-                jointPoses = new Pose[26],
-                jointValidity = new bool[26],
-            };
-            for (int i = 0; i < 26; i++) frame.jointValidity[i] = true;
+            var frame = TrackedJointSourceSeam.BuildFrame(SeatedHandSide.Right,
+                new FakeH03Source().Samples, 1, "fixture", "replay");
 
             var sentinel = new PublicJointSample(TrackedJoint.Wrist, default, true, "sentinel-marker");
             var wrongLength = new PublicJointSample[26];   // must be 27
@@ -735,17 +719,13 @@ namespace Neuralife.VirtualHand.Tests
 
             Assert.IsTrue(receiver.PollFromSource());
 
-            // simulate a source whose seam conversion produced a WRONG id:
-            // build a payload with swapped declared IDs and submit directly
-            // through the checked ingress the poll uses
-            var poses = new Pose[26];
-            for (int i = 0; i < 26; i++) poses[i] = new Pose(new Vector3(0, 0.1f * i, 0), Quaternion.identity);
-            var ids = XRHandsPoseProvider.CanonicalDeclaredIds();
-            (ids[0], ids[1]) = (ids[1], ids[0]);
-            var bad = XRHandsPoseProvider.BuildTypedPayload(poses, ids, null, "poll");
-
-            Assert.IsFalse(receiver.SubmitTypedJointPayload(SeatedHandSide.Right, bad),
-                "a wrong declared ID through the poll ingress must be refused");
+            // Mutate the real source packet instead of invoking the separate direct
+            // diagnostic API while the provider already owns an injected stream.
+            var samples = source.Samples;
+            (samples[0], samples[1]) = (samples[1], samples[0]);
+            source.Timestamp_++;
+            Assert.IsFalse(receiver.PollFromSource(),
+                "swapped joint IDs must be refused by the actual source poll");
             Assert.IsFalse(receiver.IsPayloadValid(SeatedHandSide.Right));
             Assert.IsFalse(receiver.TryGetRetargetedControls(SeatedHandSide.Right, new float[20]),
                 "a refused poll payload must not produce retargeted controls");

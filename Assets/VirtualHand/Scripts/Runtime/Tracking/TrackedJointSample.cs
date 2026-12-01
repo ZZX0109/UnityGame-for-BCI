@@ -71,11 +71,10 @@ namespace Neuralife.VirtualHand.Tracking
 
             // Null is rejected outright; per-joint invalidity is expressed
             // through jointValidity, never by discarding the whole frame.
-            if (samples == null)
-            {
+            if (samples == null || samples.Length != JointCount)
                 frame.declaredTypedPayload = null;
+            if (samples == null)
                 return frame;
-            }
 
             for (int i = 0; i < samples.Length; i++)
             {
@@ -86,13 +85,11 @@ namespace Neuralife.VirtualHand.Tracking
                 frame.jointPoses[idx] = s.Pose;
                 frame.jointValidity[idx] = s.IsValid;
 
-                // rework 7 (H02): the declared payload keeps the ID THE SOURCE
-                // DECLARED — downstream never reconstructs IDs from position;
-                // a rejected (sentinel/out-of-range) id leaves its slot null,
-                // which the layout bridge refuses (fail closed).
-                frame.declaredTypedPayload[idx] = new PublicJointSample(
-                    (TrackedJoint)s.JointId, s.Pose, s.IsValid,
-                    inputSource ?? string.Empty);
+                // The declared payload remains in source order. Only the diagnostic
+                // pose table above is indexed by ID; the bridge detects corrupt ordering.
+                if (frame.declaredTypedPayload != null)
+                    frame.declaredTypedPayload[i] = new PublicJointSample(
+                        (TrackedJoint)s.JointId, s.Pose, s.IsValid, frame.inputSource);
 
                 if (s.JointId == HandJointRetargeter.FirstRealJointId) // Wrist=1
                 {

@@ -451,6 +451,7 @@ namespace Neuralife.VirtualHand
             }
         }
 
+        public bool HasNativeProfileBindings => _nativeTransforms != null;
         public bool HasProfile => _profile != null || _nativeTransforms != null;
 
         /// <summary>
@@ -513,9 +514,33 @@ namespace Neuralife.VirtualHand
             return true;
         }
 
-        /// <summary>Apply 20 controls instantly. Invalid length is rejected visibly.</summary>
+        HandInputRouter _controlWriter;
+
+        internal bool TryClaimControlWriter(HandInputRouter writer)
+        {
+            if (_controlWriter && _controlWriter != writer) return false;
+            _controlWriter = writer;
+            return true;
+        }
+
+        internal void ReleaseControlWriter(HandInputRouter writer)
+        {
+            if (_controlWriter == writer) _controlWriter = null;
+        }
+
+        internal bool ApplyRoutedControls(HandInputRouter writer, float[] controls)
+        {
+            if (!isActiveAndEnabled || !writer || _controlWriter != writer ||
+                !IsValidControlArray(controls))
+                return false;
+            ApplyInstantControls(controls);
+            return true;
+        }
+
+        /// <summary>Apply 20 controls instantly on a rig without an exclusive router.</summary>
         public void SetControls(float[] c)
         {
+            if (_controlWriter) return;
             if (c == null || c.Length != 20)
             {
                 Debug.LogWarning("[HandRigDriver] SetControls expects 20 values; ignoring frame.");
@@ -531,6 +556,11 @@ namespace Neuralife.VirtualHand
                                  "or out-of-range values; the last trusted pose is preserved.");
                 return;
             }
+            ApplyInstantControls(c);
+        }
+
+        void ApplyInstantControls(float[] c)
+        {
             Array.Copy(c, _target, 20);
             Array.Copy(c, _current, 20);
             Apply(_current);
@@ -539,6 +569,7 @@ namespace Neuralife.VirtualHand
         /// <summary>Smooth-approach toward the 20-control target. Call once per frame.</summary>
         public void UpdateControls(float[] target, float smooth, float dt)
         {
+            if (_controlWriter) return;
             if (target == null || target.Length != 20)
                 return;
             if (!IsValidControlArray(target))
@@ -839,6 +870,7 @@ namespace Neuralife.VirtualHand
         /// (flex=0, twist/spread=0.5) so spread/opposition don't sweep from 0.</summary>
         public void ResetControls()
         {
+            if (_controlWriter) return;
             if (_nativeTransforms != null)
             {
                 for (int c = 0; c < 20; c++)

@@ -1,0 +1,25 @@
+{
+  "editor": "2022.3.62f3c1",
+  "base": "d2f74a96f2166cec8c11cf79015f6d83a189f967",
+  "scope": "offline authored Elena replay",
+  "runs": [
+    {
+      "mode": "EditMode",
+      "scope": "complete EditMode suite",
+      "pass": 371,
+      "total": 371,
+      "exit_code": 0,
+      "xml_sha256": "8d47d137ca8e260aef87b7e5c969aeabf667803f9125c7c976c9c975fb1fd8c6",
+      "log_sha256": "fe728e62661bed1d7cd2ab57ae200b2ae49c4b947f41ad24027af148b4e74fa9"
+    },
+    {
+      "mode": "PlayMode",
+      "scope": "R11BilateralRuntimeTests",
+      "pass": 1,
+      "total": 1,
+      "exit_code": 0,
+      "xml_sha256": "dc020f6eb31fa655a4ab0da42dec420129d860844252940ba20e4b7c10003fb4",
+      "log_sha256": "1566b1c55b1be1357e02ef7b30a2dce9b64e0df543d5aebd41dcd0225a22faa2"
+    }
+  ]
+}

@@ -71,18 +71,7 @@ namespace Neuralife.VirtualHand
         /// </summary>
         public bool TryGetLegacyJointTable(PublicJointSample[] legacySlots, out string errorCode)
         {
-            var payload = new PublicJointSample[26];
-            for (int i = 0; i < 26; i++)
-            {
-                bool valid = jointValidity != null && i < jointValidity.Length && jointValidity[i];
-                payload[i] = new PublicJointSample(
-                    (TrackedJoint)(i + 1),
-                    jointPoses != null && i < jointPoses.Length ? jointPoses[i] : default,
-                    valid,
-                    inputSource ?? "unknown");
-            }
-
-            var check = JointLayoutBridge.ToLegacySlots(payload, legacySlots);
+            var check = JointLayoutBridge.ToLegacySlots(declaredTypedPayload, legacySlots);
             errorCode = check.Ok ? null : check.Code;
             return check.Ok;
         }

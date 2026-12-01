@@ -1,4 +1,5 @@
 using System;
+using Neuralife.VirtualHand.StreamTime;
 using System.Collections.Generic;
 using Neuralife.VirtualHand.Tracking;
 using UnityEngine;
@@ -23,18 +24,21 @@ namespace Neuralife.VirtualHand
     /// Optical hand-tracking provider that reads
     /// <c>XRHandSubsystem.updatedHands</c> and maps XRHandJoint poses
     /// to the Elena-native rig bones via a calibrated retargeter.
-    /// 
+    ///
     /// When the XR Hands package is not installed, IsActive always returns
     /// false and the provider is inert 鈥?the hand system falls back to
     /// the next lower-priority provider (controller or keyboard).
     /// </summary>
     [AddComponentMenu("Neuralife/Virtual Hand/XR Hands Pose Provider")]
     [DisallowMultipleComponent]
+    [DefaultExecutionOrder(-20)]
     public sealed class XRHandsPoseProvider : MonoBehaviour, IHandPoseProvider
     {
         public string ProviderName => "XR Hands";
-        public bool IsActive => isActiveAndEnabled && _subsystemRunning;
-        public string SourceCategory => "device";
+        public bool IsActive => isActiveAndEnabled && (_source != null
+            ? HasAuthority(_leftStream) || HasAuthority(_rightStream)
+            : _subsystemRunning);
+        public string SourceCategory => _source == null ? "device" : _source.InputSource;
 
         [Header("Tracking")]
         [Tooltip("How many consecutive missing frames before the hand is marked lost.")]
@@ -59,8 +63,18 @@ namespace Neuralife.VirtualHand
         float[] _leftPose = new float[20], _rightPose = new float[20];
         float[] _leftTarget = new float[20], _rightTarget = new float[20];
 
+        // A lease authorizes the previously retargeted pose without creating a new sample.
+        // TryGetRetargetedControls remains a fresh-only diagnostic for the latest poll.
         public float[] GetPose(SeatedHandSide side)
-            => side == SeatedHandSide.Left ? _leftPose : _rightPose;
+        {
+            if (side != SeatedHandSide.Left && side != SeatedHandSide.Right)
+                return null;
+            if (_source == null)
+                return side == SeatedHandSide.Left ? _leftPose : _rightPose;
+            if (!isActiveAndEnabled || !HasAuthority(Stream(side)))
+                return null;
+            return side == SeatedHandSide.Left ? _leftLastControls : _rightLastControls;
+        }
 
         public bool TryGetWrist(SeatedHandSide side,
                                 out Vector3 worldPosition,
@@ -96,7 +110,10 @@ namespace Neuralife.VirtualHand
             // typed adapter -> layout bridge -> live retargeter sink. Without
             // an attached source this is a no-op and the provider stays inert.
             if (_source != null)
+            {
                 PollFromSource();
+                return; // injected samples already went through the joint filter
+            }
 
             float dt = Time.deltaTime;
             float k = 1f - Mathf.Exp(-Mathf.Max(0f, dt) / Mathf.Max(0.016f, smoothing));
@@ -169,6 +186,9 @@ namespace Neuralife.VirtualHand
         /// controls of the previous acceptance.
         /// </summary>
         public bool SubmitTypedJointPayload(SeatedHandSide side, PublicJointSample[] typedPayload)
+            => _source == null && RetargetTypedPayload(side, typedPayload);
+
+        bool RetargetTypedPayload(SeatedHandSide side, PublicJointSample[] typedPayload)
         {
             var target = side == SeatedHandSide.Left ? _leftLegacySlots : _rightLegacySlots;
 
@@ -192,7 +212,9 @@ namespace Neuralife.VirtualHand
             }
 
             var controls = new float[20];
-            HandJointRetargeter.FillControls(controls, poses, validity, null);
+            var fallback = _source == null || !Finite(Stream(side).LastAccepted) ? null
+                : side == SeatedHandSide.Left ? _leftLastControls : _rightLastControls;
+            HandJointRetargeter.FillControls(controls, poses, validity, fallback);
             SetCalibratedPose(side, controls);
 
             var last = side == SeatedHandSide.Left ? _leftLastControls : _rightLastControls;
@@ -266,6 +288,41 @@ namespace Neuralife.VirtualHand
         // ---- GLM-H03-011: injectable source seam (package-free) ----
 
         private Tracking.ITrackedJointSource _source;
+        IHandStreamClock _clock = new SystemHandStreamClock();
+        readonly StreamSide _leftStream = new StreamSide();
+        readonly StreamSide _rightStream = new StreamSide();
+
+        sealed class StreamSide
+        {
+            internal SegmentController Segment;
+            internal TrackingStabilityFilter Filter;
+            internal double LatestSeen = double.NegativeInfinity;
+            internal double LastAccepted = double.NegativeInfinity;
+            internal string Source, Origin;
+            internal long Accepted;
+        }
+
+        StreamSide Stream(SeatedHandSide side) => side == SeatedHandSide.Left ? _leftStream : _rightStream;
+
+        static bool HasAuthority(StreamSide stream) => stream.Segment?.CheckTimeout() == SegmentState.Open;
+
+        /// <summary>Number of distinct input samples accepted on the given side.</summary>
+        public long AcceptedSamples(SeatedHandSide side) => Stream(side).Accepted;
+
+        /// <summary>Use the replay clock before attaching the first source.</summary>
+        public void SetStreamClock(IHandStreamClock clock)
+        {
+            if (_source != null)
+                throw new InvalidOperationException("Set the clock before attaching a tracked source.");
+            _clock = clock ?? throw new ArgumentNullException(nameof(clock));
+        }
+
+        static void ResetStream(StreamSide stream)
+        {
+            stream.Segment?.ResetSegment();
+            stream.Filter = null;
+            stream.LastAccepted = double.NegativeInfinity;
+        }
 
         /// <summary>
         /// Attach an injectable joint source (test fake now; real XR Hands
@@ -273,7 +330,15 @@ namespace Neuralife.VirtualHand
         /// </summary>
         public void SetSource(Tracking.ITrackedJointSource source)
         {
+            if (ReferenceEquals(_source, source)) return;
             _source = source;
+            ResetStream(_leftStream);
+            ResetStream(_rightStream);
+            _leftStream.Segment = new SegmentController(_clock, 0.25);
+            _rightStream.Segment = new SegmentController(_clock, 0.25);
+            _leftStream.LatestSeen = _rightStream.LatestSeen = double.NegativeInfinity;
+            _leftStream.Source = _rightStream.Source = null;
+            _leftTypedValid = _rightTypedValid = _leftControlsValid = _rightControlsValid = false;
         }
 
         /// <summary>
@@ -367,7 +432,7 @@ namespace Neuralife.VirtualHand
         /// </summary>
         public bool PollFromSource()
         {
-            bool anyUpdated = UpdateFromSource();
+            UpdateFromSource();
 
             bool leftConsumed = ConsumeTypedSide(SeatedHandSide.Left, _lastLeftFrame, _leftFreshThisPoll);
             bool rightConsumed = ConsumeTypedSide(SeatedHandSide.Right, _lastRightFrame, _rightFreshThisPoll);
@@ -377,47 +442,104 @@ namespace Neuralife.VirtualHand
         bool ConsumeTypedSide(SeatedHandSide side, HandTrackingFrame frame, bool freshThisPoll)
         {
             bool isLeft = side == SeatedHandSide.Left;
+            if (isLeft) _leftPayloadValid = _leftTypedValid = _leftControlsValid = false;
+            else _rightPayloadValid = _rightTypedValid = _rightControlsValid = false;
+            var stream = Stream(side);
 
-            // rework 7: only a side the source actually refreshed this poll is
-            // consumed; a cached frame without per-side freshness is a stale
-            // snapshot — never recycled.
-            //
-            // rework 8: BOTH refusal paths clear that side's measured-control
-            // cache — a stale side AND a fresh-but-malformed side (null or
-            // wrong-length declared payload). A previously valid cache must
-            // never survive a fresh malformed input: the reviewer's gate.
-            var declared = freshThisPoll ? frame.declaredTypedPayload : null;
-            if (frame.jointPoses == null || declared == null
-                || declared.Length != JointLayoutBridge.PublicCount)
+            if (_source == null || !_source.IsRunning)
             {
-                if (isLeft)
-                {
-                    _leftTypedValid = false;
-                    _leftControlsValid = false;
-                }
-                else
-                {
-                    _rightTypedValid = false;
-                    _rightControlsValid = false;
-                }
+                ResetStream(stream);
                 return false;
             }
 
-            // the frame's own declared payload, verbatim: the official IDs,
-            // per-sample validity and provenance the source declared. No
-            // positional ID rebuild, no default-true validity.
-            bool accepted = SubmitTypedJointPayload(side, declared);
-            if (isLeft) _leftTypedValid = accepted;
-            else _rightTypedValid = accepted;
+            // Poll the monotonic deadline even if the source produces no callback.
+            if (stream.Segment.CheckTimeout() == SegmentState.TimedOut)
+                ResetStream(stream);
+            if (!freshThisPoll)
+                return false;
 
-            // rework 7: a refused payload invalidates the side's fresh
-            // controls as well (the bridge refusal is authoritative)
-            if (!accepted)
+            if (!Finite(frame.timestamp) || frame.timestamp < 0 ||
+                string.IsNullOrWhiteSpace(frame.trackingOriginId) ||
+                string.IsNullOrWhiteSpace(frame.inputSource))
             {
-                if (isLeft) _leftControlsValid = false;
-                else _rightControlsValid = false;
+                ResetStream(stream);
+                return false;
             }
-            return accepted;
+
+            if (frame.trackingOriginId != stream.Origin || frame.inputSource != stream.Source)
+            {
+                ResetStream(stream);
+                stream.Origin = frame.trackingOriginId;
+                stream.Source = frame.inputSource;
+                stream.LatestSeen = double.NegativeInfinity;
+            }
+            // The H03 seam has no sequence number. Its declared per-hand source
+            // timestamp is the sample identity inside an origin/source segment.
+            if (frame.timestamp <= stream.LatestSeen)
+                return false;
+            stream.LatestSeen = frame.timestamp;
+
+            var declared = frame.declaredTypedPayload;
+            if (!JointLayoutBridge.ValidatePayload(declared).Ok || !frame.AnyJointValid)
+            {
+                ResetStream(stream);
+                return false;
+            }
+
+            var positions = new Vector3[JointLayoutBridge.PublicCount];
+            var rotations = new Quaternion[JointLayoutBridge.PublicCount];
+            for (int i = 0; i < declared.Length; i++)
+            {
+                var joint = declared[i];
+                if (!joint.Valid)
+                {
+                    rotations[i] = Quaternion.identity;
+                    continue;
+                }
+                var rotation = joint.Value.rotation;
+                var position = joint.Value.position;
+                var normSquared = Quaternion.Dot(rotation, rotation);
+                if (!Finite(position.x) || !Finite(position.y) || !Finite(position.z) ||
+                    !Finite(normSquared) || normSquared < 1e-10f)
+                {
+                    ResetStream(stream);
+                    return false;
+                }
+                positions[i] = position;
+                rotations[i] = Quaternion.Normalize(rotation);
+            }
+
+            // The first frame is a pass-through in the existing filter. Only
+            // subsequent frames use elapsed source time, never host arrival time.
+            double dt = stream.Filter == null ? 1.0 / 60.0 : frame.timestamp - stream.LastAccepted;
+            stream.Filter ??= new TrackingStabilityFilter(JointLayoutBridge.PublicCount);
+            stream.Filter.ProcessWithRotations(positions, rotations, frame.jointValidity, dt);
+
+            var filtered = new PublicJointSample[declared.Length];
+            for (int i = 0; i < declared.Length; i++)
+            {
+                var joint = declared[i];
+                var pose = joint.Valid
+                    ? new Pose(stream.Filter.FilteredPosition(i), stream.Filter.FilteredRotation(i))
+                    : joint.Value;
+                filtered[i] = new PublicJointSample(joint.Id, pose, joint.Valid, joint.Provenance);
+            }
+            if (!RetargetTypedPayload(side, filtered))
+            {
+                ResetStream(stream);
+                return false;
+            }
+
+            stream.LastAccepted = frame.timestamp;
+            stream.Accepted++;
+            if (stream.Segment.State != SegmentState.Open)
+                stream.Segment.TryOpen(side + "-" + stream.Accepted, stream.Source + ":" + stream.Origin);
+            stream.Segment.Touch();
+            if (isLeft) _leftTypedValid = true;
+            else _rightTypedValid = true;
+            return true;
         }
+
+        static bool Finite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
     }
 }
