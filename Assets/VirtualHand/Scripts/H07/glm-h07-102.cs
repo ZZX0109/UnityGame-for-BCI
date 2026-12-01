@@ -227,6 +227,15 @@ namespace Neuralife.VirtualHand.Tracking
         /// epoch, while a delayed event from a prior epoch is refused even if
         /// its sequence number is numerically high. Producer sequencing and
         /// the supervisor's own output sequencing are fully independent.
+        ///
+        /// Rework r4 (epoch binding authority): only an event that actually
+        /// passes the loss/gate and chronology checks may teach the epoch.
+        /// Events arriving while in loss or in the recovery gate are not from
+        /// a measured, admitted producer, so they must neither bind nor pin
+        /// the epoch — otherwise a delayed pre-loss event arriving during the
+        /// gate re-binds the old epoch and the recovered producer is rejected
+        /// after the gate opens. Non-finite and stale timestamps also never
+        /// change the binding.
         /// </summary>
         public SupervisedRelay Submit(in FingerContactEvent e, long upstreamEpoch)
         {
@@ -235,22 +244,25 @@ namespace Neuralife.VirtualHand.Tracking
                 _gatedEvents++;
                 return SupervisedRelay.RefusedSideMismatch;
             }
+            if (_inLoss || _gatePending)
+            {
+                _gatedEvents++;
+                // Rework r4: loss/gate events leave the epoch learning
+                // untouched; HandleLoss already armed re-learning.
+                return _inLoss ? SupervisedRelay.RefusedInLoss : SupervisedRelay.RefusedInRecoveryGate;
+            }
+            if (!IsFinite(e.Time) || e.Time < _lastRelayedEventTime)
+            {
+                _gatedEvents++;
+                // Rework r4: an invalid/stale first arrival must not bind.
+                return SupervisedRelay.RefusedNotNewerTime;
+            }
             if (!_epochSeen)
             {
                 _epochSeen = true;
                 _currentEpoch = upstreamEpoch;
             }
             else if (upstreamEpoch != _currentEpoch)
-            {
-                _gatedEvents++;
-                return SupervisedRelay.RefusedNotNewerTime;
-            }
-            if (_inLoss || _gatePending)
-            {
-                _gatedEvents++;
-                return _inLoss ? SupervisedRelay.RefusedInLoss : SupervisedRelay.RefusedInRecoveryGate;
-            }
-            if (!IsFinite(e.Time) || e.Time < _lastRelayedEventTime)
             {
                 _gatedEvents++;
                 return SupervisedRelay.RefusedNotNewerTime;
@@ -347,6 +359,11 @@ namespace Neuralife.VirtualHand.Tracking
             // The reset marker closes the previous ledger epoch; producer
             // admission for the NEW epoch is governed by the explicit upstream
             // epoch value supplied to Submit (review r3).
+            // Rework r4: binding authority is the measured tracking
+            // acceptance — the gate just opened on N consecutive measured
+            // reports, so epoch learning re-arms HERE, at the measured
+            // acceptance boundary, not on gate events.
+            _epochSeen = false;
         }
 
         private void Relay(in FingerContactEvent e)

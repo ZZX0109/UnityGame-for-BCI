@@ -1,0 +1,25 @@
+{
+  "task": "GLM-H07-102",
+  "title": "tracking-loss supervisor — rework 4 (epoch binding authority + timing)",
+  "generatedAt": "2026-12-02T00:45+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.GLMH07102Tests",
+    "resultsXml": "Logs/glm-h07-102-r4-results.xml",
+    "resultsXmlSha256": "66f9c9e1943e2a039efad0c45a7e260562fa26414294d2e7331f29fde10ffc55",
+    "total": 21, "passed": 21, "failed": 0, "exitCode": 0,
+    "note": "17 prior + 4 new r4 regression tests. PlayMode filter matched 0 cases (task has no PlayMode suite; not a failure)."
+  },
+  "newCases": [
+    { "name": "R4_DelayedEventDuringLoss_MustNotPinTheOldEpoch", "result": "Passed" },
+    { "name": "R4_EventDuringRecoveryGate_DoesNotBindEpoch", "result": "Passed" },
+    { "name": "R4_InvalidOrStaleFirstArrival_LeavesEpochUnbound", "result": "Passed" },
+    { "name": "R4_NonFiniteTimestampFirstArrival_DoesNotBindEpoch", "result": "Passed" }
+  ],
+  "fixes": [
+    "Submit: epoch binding moved AFTER the loss/gate and chronology checks — gate/loss-period events neither bind nor pin the epoch",
+    "EmitResetMarker: epoch learning re-arms at the measured-acceptance boundary (gate opened on N consecutive measured reports)",
+    "Non-finite and stale first arrivals leave the epoch binding unchanged"
+  ]
+}

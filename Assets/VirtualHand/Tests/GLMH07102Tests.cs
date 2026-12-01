@@ -376,6 +376,125 @@ namespace Neuralife.VirtualHand.Tests
                 "a prior-epoch event is refused even with a high sequence number");
         }
 
+        // ------------------------------------------------------------------
+        // Rework r4: epoch binding authority + timing
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void R4_DelayedEventDuringLoss_MustNotPinTheOldEpoch()
+        {
+            var rt = new GLMH07102Runtime(FingerContactHand.Left);
+            OpenGate(rt, 1.0);
+            Assert.AreEqual(SupervisedRelay.Forwarded, rt.Submit(Down(FingerContactFinger.Index, 101, 1.1), 0));
+
+            // Loss begins; the producer goes down.
+            rt.Report(false, 1.2);
+
+            // A delayed PRE-LOSS event (epoch 0) arrives while in loss: it is
+            // refused AND must not re-bind the epoch learning (r4 defect: the
+            // old code bound the epoch before the loss check).
+            var delayed = Down(FingerContactFinger.Ring, 103, 1.15);
+            delayed.Sequence = 9999;
+            Assert.AreEqual(SupervisedRelay.RefusedInLoss, rt.Submit(delayed, 0),
+                "the delayed pre-loss event is refused in loss");
+
+            // Recovery: gate opens on 3 consecutive measured reports.
+            rt.Report(true, 1.3);
+            rt.Report(true, 1.4);
+            rt.Report(true, 1.5);
+            rt.Drain();
+
+            // The RECOVERED producer (epoch 1, restart at seq 1) must be
+            // admitted — the delayed event must not have pinned epoch 0.
+            var recovered = Down(FingerContactFinger.Thumb, 102, 9.0);
+            recovered.Sequence = 1;
+            Assert.AreEqual(SupervisedRelay.Forwarded, rt.Submit(recovered, 1),
+                "the recovered producer defines the new epoch; the in-loss delayed event must not pin the old one");
+        }
+
+        [Test]
+        public void R4_EventDuringRecoveryGate_DoesNotBindEpoch()
+        {
+            var rt = new GLMH07102Runtime(FingerContactHand.Left);
+            OpenGate(rt, 1.0);
+            Assert.AreEqual(SupervisedRelay.Forwarded, rt.Submit(Down(FingerContactFinger.Index, 101, 1.1), 0));
+
+            // Loss + first two measured reports: still gated.
+            rt.Report(false, 1.2);
+            rt.Report(true, 1.3);
+            rt.Report(true, 1.4);
+            Assert.IsTrue(rt.RecoveryGatePending);
+
+            // An event sneaks in while the gate is openING: refused, and it
+            // must NOT bind the epoch (r4 defect: gate-period events could
+            // re-bind the epoch before the gate opened).
+            var sneak = Down(FingerContactFinger.Ring, 103, 1.45);
+            sneak.Sequence = 5000;
+            Assert.AreEqual(SupervisedRelay.RefusedInRecoveryGate, rt.Submit(sneak, 7),
+                "gate-period events are refused");
+
+            // Gate opens now.
+            rt.Report(true, 1.5);
+            rt.Drain();
+
+            // The real recovered producer binds epoch 1 fresh; the sneak event's
+            // epoch 7 must have left no trace.
+            var recovered = Down(FingerContactFinger.Thumb, 102, 9.0);
+            recovered.Sequence = 1;
+            Assert.AreEqual(SupervisedRelay.Forwarded, rt.Submit(recovered, 1),
+                "epoch binding happens at measured acceptance, not from gate-period events");
+
+            // And an event with the sneak's epoch 7 is now a foreign epoch.
+            Assert.AreEqual(SupervisedRelay.RefusedNotNewerTime,
+                rt.Submit(Down(FingerContactFinger.Middle, 104, 9.1), 7),
+                "the sneak epoch never became the binding");
+        }
+
+        [Test]
+        public void R4_InvalidOrStaleFirstArrival_LeavesEpochUnbound()
+        {
+            var rt = new GLMH07102Runtime(FingerContactHand.Left);
+            OpenGate(rt, 1.0);
+
+            // A stale first arrival (before lastRelayed = -inf means anything
+            // finite passes; use a non-finite-time and a chronology violation
+            // via a time older than a relayed event).
+            Assert.AreEqual(SupervisedRelay.Forwarded, rt.Submit(Down(FingerContactFinger.Index, 101, 2.0), 3));
+            Assert.AreEqual(SupervisedRelay.RefusedNotNewerTime,
+                rt.Submit(Down(FingerContactFinger.Ring, 102, 1.9), 4),
+                "a stale event is refused");
+
+            // The refused stale event's epoch 4 must NOT have re-bound: epoch
+            // 3 still rules (its next event is admitted at a newer time).
+            Assert.AreEqual(SupervisedRelay.Forwarded,
+                rt.Submit(Held(FingerContactFinger.Index, 101, 2.1), 3),
+                "the epoch binding survived the stale arrival unchanged");
+
+            // ... while epoch 4 remains foreign.
+            Assert.AreEqual(SupervisedRelay.RefusedNotNewerTime,
+                rt.Submit(Down(FingerContactFinger.Thumb, 103, 2.2), 4),
+                "the stale arrival's epoch never became the binding");
+        }
+
+        [Test]
+        public void R4_NonFiniteTimestampFirstArrival_DoesNotBindEpoch()
+        {
+            var rt = new GLMH07102Runtime(FingerContactHand.Left);
+            OpenGate(rt, 1.0);
+
+            // NaN-time event: refused via loss classification, epoch untouched.
+            var nanEvent = Down(FingerContactFinger.Index, 101, double.NaN);
+            Assert.AreEqual(SupervisedRelay.RefusedNotNewerTime, rt.Submit(nanEvent, 5),
+                "a non-finite-time event is refused at chronology");
+
+            // Epoch 5 was never bound; a producer with epoch 2 binds fresh.
+            Assert.AreEqual(SupervisedRelay.Forwarded,
+                rt.Submit(Down(FingerContactFinger.Thumb, 102, 2.0), 2));
+            Assert.AreEqual(SupervisedRelay.RefusedNotNewerTime,
+                rt.Submit(Down(FingerContactFinger.Ring, 103, 2.1), 5),
+                "epoch 5 never became the binding");
+        }
+
         private static FingerContactEvent Cancel(FingerContactFinger f, int objectId, double t)
         {
             return new FingerContactEvent
