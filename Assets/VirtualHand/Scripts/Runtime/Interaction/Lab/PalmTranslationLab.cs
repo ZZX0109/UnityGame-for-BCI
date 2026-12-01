@@ -118,6 +118,15 @@ namespace Neuralife.VirtualHand
                 return false;
             }
 
+            if (!IsFixtureFrameValid(tS, palm.lossyScale, objectTransform.lossyScale))
+            {
+                // Non-finite sample time or non-unit/reflected fixture scale
+                // violates the inhand-palm-motion/v1 frame contract.
+                sample.Valid = false;
+                samples.Add(sample);
+                return false;
+            }
+
             sample.PalmPositionM = palm.position;
             sample.PalmRotation = palm.rotation;
             sample.ObjectPositionM = objectTransform.position;
@@ -306,6 +315,30 @@ namespace Neuralife.VirtualHand
         {
             return IsFinite(palmPosition) && IsFinite(objectPosition)
                 && IsFiniteRotation(palmRotation) && IsFiniteRotation(objectRotation);
+        }
+
+        /// <summary>
+        /// Pure fixture gate (ASTRA-DEV-GLM-H10-151-V1): sample time must be
+        /// finite and both fixture transforms must carry unit positive scale
+        /// (no reflected basis), per the inhand-palm-motion/v1 contract.
+        /// </summary>
+        public static bool IsFixtureFrameValid(float tS, Vector3 palmScale, Vector3 objectScale)
+        {
+            return IsFiniteTime(tS) && IsUnitPositiveScale(palmScale) && IsUnitPositiveScale(objectScale);
+        }
+
+        private static bool IsFiniteTime(float tS)
+        {
+            return !float.IsNaN(tS) && !float.IsInfinity(tS);
+        }
+
+        private static bool IsUnitPositiveScale(Vector3 scale)
+        {
+            const float tolerance = 1e-3f;
+            return IsFinite(scale) && scale.x > 0f && scale.y > 0f && scale.z > 0f
+                && Mathf.Abs(scale.x - 1f) <= tolerance
+                && Mathf.Abs(scale.y - 1f) <= tolerance
+                && Mathf.Abs(scale.z - 1f) <= tolerance;
         }
 
         private static float GeodesicAngleRad(Quaternion a, Quaternion b)

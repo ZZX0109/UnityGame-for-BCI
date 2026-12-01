@@ -19,6 +19,10 @@
 
 全部为显式合成夹具验证（Unity PlayMode，无设备、无生产运行时路径）；visual 项以测试内可见标记/目标断言替代截图（无头 batchmode 无渲染窗口）；未含接触物理或生产控制路由（按规格禁止）。
 
+## ASTRA-DEV 增补（ASTRA-DEV-GLM-H10-151-V1，采纳）
+
+Astra 指出的 `t_s` 缺陷属实（首样本未查 NaN/Inf 时间，NaN 时间戳可进入 completed trace）。已修：`IsFixtureFrameValid` 公共纯门——finite `t_s` + 掌/物夹具 unit-positive scale（契约"no reflected basis"），`RecordPose` 每样本调用；增 5 测试（NaN 首帧/Infinity 首帧/非 unit scale/反射 scale/纯门直测），**19/19 PASS**（`targeted.xml`、`unity-targeted-astra.log`）。palm-local 算法主体与既有字段保留不动。amend 进单提交（本地审查前历史，未外发）。
+
 ## Commit
 
 单一本地提交（`git log` 首行，含实现、测试、trace 导出器与证据）。回滚：revert 该孤立提交。
