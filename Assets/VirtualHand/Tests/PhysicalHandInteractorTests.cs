@@ -161,5 +161,55 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(0, it.Log.Count);
             Assert.IsTrue(it.IsOpen(8), "clearing the log must not close episodes");
         }
+        // ------------------------------------------------------------------
+        // Rework r3: terminal diagnostic snapshots keyed by transition id
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void R3_TerminalSnapshot_PreservesNumericMetricsAndDropped()
+        {
+            var it = new PhysicalHandInteractor();
+            var acquire = T(GraspTransitionType.GraspAcquired, FingerContactHand.Left, 3,
+                FingerContactFinger.Thumb, FingerContactFinger.Index);
+            it.Consume(new[] { acquire }, 1.0);
+            Assert.IsTrue(it.ReportPenetration(3, 0.002f));
+            Assert.IsTrue(it.ReportPenetration(3, 0.006f)); // peak
+            Assert.IsTrue(it.ReportSlip(3, 0.003f));
+
+            var cancel = T(GraspTransitionType.GraspCancelled, FingerContactHand.Left, 3,
+                FingerContactFinger.Thumb, FingerContactFinger.Index);
+            it.Consume(new[] { cancel }, 2.0);
+
+            // The episode is closed but its numbers survive, keyed by the
+            // AUTHORIZED transition identity.
+            Assert.IsFalse(it.IsOpen(3));
+            var snap = it.TerminalMetricsOf(cancel.TransitionSequence);
+            Assert.AreEqual(0.006f, snap.MaxPenetration, 1e-6f, "peak penetration recoverable");
+            Assert.AreEqual(0.003f, snap.SlipDistance, 1e-6f, "slip recoverable");
+            Assert.IsTrue(snap.Dropped, "terminal dropped result recoverable");
+            Assert.IsTrue(it.HasTerminalSnapshot(cancel.TransitionSequence));
+        }
+
+        [Test]
+        public void R3_TerminalSnapshot_ReleaseKeepsDroppedFalse()
+        {
+            var it = new PhysicalHandInteractor();
+            it.Consume(new[] { T(GraspTransitionType.GraspAcquired, FingerContactHand.Left, 4,
+                FingerContactFinger.Thumb, FingerContactFinger.Index) }, 1.0);
+            var release = T(GraspTransitionType.GraspReleased, FingerContactHand.Left, 4,
+                FingerContactFinger.Thumb, FingerContactFinger.Index);
+            it.Consume(new[] { release }, 2.0);
+
+            var snap = it.TerminalMetricsOf(release.TransitionSequence);
+            Assert.IsFalse(snap.Dropped, "a released episode is not a drop");
+        }
+
+        [Test]
+        public void R3_UnknownTransitionSequence_HasNoSnapshot()
+        {
+            var it = new PhysicalHandInteractor();
+            Assert.IsFalse(it.HasTerminalSnapshot(12345));
+            Assert.AreEqual(default(PhysicalInteractionMetrics), it.TerminalMetricsOf(12345));
+        }
     }
 }

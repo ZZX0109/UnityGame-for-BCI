@@ -54,6 +54,9 @@ namespace Neuralife.VirtualHand.Interaction
             new Dictionary<int, PhysicalInteractionMetrics>();
 
         private readonly List<PhysicalInteractionLogEntry> _log = new List<PhysicalInteractionLogEntry>();
+        /// <summary>Rework r3: terminal metric snapshots keyed by TransitionSequence.</summary>
+        private readonly Dictionary<ulong, PhysicalInteractionMetrics> _terminal =
+            new Dictionary<ulong, PhysicalInteractionMetrics>();
 
         /// <summary>Accounting log (one line per consumed transition or observation).</summary>
         public IReadOnlyList<PhysicalInteractionLogEntry> Log => _log;
@@ -64,6 +67,18 @@ namespace Neuralife.VirtualHand.Interaction
 
         /// <summary>True when the coordinator-grasped object still has an open metrics episode.</summary>
         public bool IsOpen(int objectId) => _open.ContainsKey(objectId);
+
+        /// <summary>
+        /// Terminal diagnostic snapshot keyed by the AUTHORITATIVE transition
+        /// identity (<see cref="GraspTransition.TransitionSequence"/>): the
+        /// numeric peaks (penetration/slip) and the terminal Dropped result
+        /// stay recoverable after the episode closes (rework r3).
+        /// </summary>
+        public PhysicalInteractionMetrics TerminalMetricsOf(ulong transitionSequence) =>
+            _terminal.TryGetValue(transitionSequence, out var m) ? m : default;
+
+        /// <summary>True when the given authorized transition has a terminal snapshot.</summary>
+        public bool HasTerminalSnapshot(ulong transitionSequence) => _terminal.ContainsKey(transitionSequence);
 
         /// <summary>
         /// Consumes a batch of authorized coordinator transitions. The
@@ -87,6 +102,7 @@ namespace Neuralife.VirtualHand.Interaction
                         if (_open.TryGetValue(t.ObjectId, out var released))
                         {
                             released.Dropped = false;
+                            _terminal[t.TransitionSequence] = released;
                             _log.Add(Entry(t, released.MaxPenetration > 0f || released.SlipDistance > 0f
                                 ? "released_with_metrics" : "released", time));
                         }
@@ -97,6 +113,7 @@ namespace Neuralife.VirtualHand.Interaction
                         if (_open.TryGetValue(t.ObjectId, out var cancelled))
                         {
                             cancelled.Dropped = true;
+                            _terminal[t.TransitionSequence] = cancelled;
                             _log.Add(Entry(t, "dropped", time));
                         }
                         _open.Remove(t.ObjectId);
