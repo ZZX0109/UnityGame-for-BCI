@@ -1,0 +1,34 @@
+{
+  "task": "GLM-H09-101",
+  "title": "拇食/多指捏取、三指、侧捏和圆柱/球形/钩状抓握场景",
+  "generatedAt": "2026-12-01T22:10+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.GLMH09101Tests",
+    "resultsXml": "Logs/glm-h09-101-editmode-results.xml",
+    "resultsXmlSha256": "05ad07d363b294af2dcc453de86afdd3ae5139486286cad8e2c00a0847aacf1d",
+    "total": 10, "passed": 10, "failed": 0, "exitCode": 0
+  },
+  "cases": [
+    { "name": "Pinch_OnSmallCylinder_Succeeds", "result": "Passed" },
+    { "name": "Tripod_And_PowerCylinder_OnBigCylinder", "result": "Passed" },
+    { "name": "PowerSphere_OnSphereFixture", "result": "Passed" },
+    { "name": "LateralPinch_OnCardFixture", "result": "Passed" },
+    { "name": "Hook_FingersOnly_CarriesTheBar", "result": "Passed" },
+    { "name": "SizeTooSmall_ForPower_IsLoggedFailureButNoAcquisition", "result": "Passed" },
+    { "name": "FailedAttempt_NoPolicySatisfied_IsLogged", "result": "Passed" },
+    { "name": "TrackingLoss_MidGrasp_IsCancelledRelease", "result": "Passed" },
+    { "name": "BothHands_IndependentObjects", "result": "Passed" },
+    { "name": "ReleaseOfNeverGraspedObject_DoesNotLogGhostTerminals", "result": "Passed" }
+  ],
+  "deliverables": [
+    "Assets/VirtualHand/Scripts/H09/glm-h09-101.cs",
+    "Assets/VirtualHand/Tests/GLMH09101Tests.cs"
+  ],
+  "reuse": "BimanualGraspCoordinator + GraspModePolicy consumed as-is (accepted H09 shared owner, read-only); GraspLabGeometry intentionally not referenced (R16 artifact, absent at frozen baseline 8c053ab)",
+  "metrics": {
+    "successFailureLog": "GraspAttemptLog per acquire/release/cancel/fail with reason codes",
+    "ghostDuplicateTerminals": "zero — duplicate Up ignored; failed attempt logged once with explicit denominator (live per-(hand,object) finger set)"
+  }
+}
