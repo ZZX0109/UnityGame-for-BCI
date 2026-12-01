@@ -157,6 +157,12 @@ namespace Neuralife.VirtualHand
         /// Samples reachable straight-arm endpoint directions around the
         /// shoulder at a fixed elevation — a deterministic multi-pose witness
         /// set for cross-checking the production solver's reach status.
+        ///
+        /// Codex r1 hardening: the shoulder must be finite, every computed
+        /// target is re-verified through <see cref="IsWithinReach"/> (finite
+        /// arithmetic, in-band) before WithinReach=true, and the method
+        /// returns 0 samples instead of silently emitting garbage when any
+        /// computed result fails verification.
         /// </summary>
         public static int SampleReachablePoses(
             ArmReachProfile profile,
@@ -165,7 +171,7 @@ namespace Neuralife.VirtualHand
             out PoseSample[] samples)
         {
             samples = null;
-            if (!profile.IsValid() || sampleCount < 2)
+            if (!profile.IsValid() || sampleCount < 2 || !IsFinite(shoulderPositionMeters))
             {
                 return 0;
             }
@@ -173,12 +179,30 @@ namespace Neuralife.VirtualHand
             float max = MaximumReachMeters(profile);
             float min = MinimumReachMeters(profile);
             float radius = (min + max) * 0.5f; // mid-band: always genuinely reachable
+            if (float.IsNaN(radius) || float.IsInfinity(radius))
+            {
+                return 0;
+            }
             for (int i = 0; i < sampleCount; i++)
             {
                 float angleDegrees = 360f * i / sampleCount;
                 float radians = angleDegrees * Mathf.Deg2Rad;
                 var offset = new Vector3(Mathf.Cos(radians), Mathf.Sin(radians), 0f) * radius;
                 var target = shoulderPositionMeters + offset;
+                if (!IsFinite(target))
+                {
+                    // Overflowing or non-finite computed endpoint: reject the
+                    // whole sample set rather than emit a corrupt witness.
+                    samples = null;
+                    return 0;
+                }
+                bool inBand = IsWithinReach(profile, shoulderPositionMeters, target, out var classification)
+                    && classification.Status == ArmReachStatus.WithinReach;
+                if (!inBand)
+                {
+                    samples = null;
+                    return 0;
+                }
                 result[i] = new PoseSample
                 {
                     ElevationDegrees = angleDegrees,

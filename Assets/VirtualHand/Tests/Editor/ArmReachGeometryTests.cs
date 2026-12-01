@@ -190,5 +190,59 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(0, ArmReachGeometry.SampleReachablePoses(LeftArm, shoulder, 1, out _),
                 "fewer than 2 samples is rejected");
         }
+
+        // ------------------------------------------------------------------
+        // Codex r1: finite-shoulder and computed-result rejection + boundary
+        // comparison against the production solver
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void NonFiniteShoulderPositionsAreRejected()
+        {
+            var shoulder = new Vector3(0.18f, -0.28f, 0f);
+
+            Assert.AreEqual(0, ArmReachGeometry.SampleReachablePoses(
+                LeftArm, shoulder + new Vector3(float.NaN, 0f, 0f), 8, out _), "NaN shoulder rejected");
+            Assert.AreEqual(0, ArmReachGeometry.SampleReachablePoses(
+                LeftArm, new Vector3(float.PositiveInfinity, 0f, 0f), 8, out _), "infinite shoulder rejected");
+        }
+
+        [Test]
+        public void AnnulusBoundariesMatchProductionSolverStatuses()
+        {
+            var shoulder = Vector3.zero;
+            float max = ArmReachGeometry.MaximumReachMeters(LeftArm);
+            float min = ArmReachGeometry.MinimumReachMeters(LeftArm);
+
+            // Outer boundary and beyond.
+            Assert.IsTrue(SeatedArmSolver.TrySolve(shoulder, shoulder + new Vector3(max, 0f, 0f),
+                LeftArm.UpperArmLengthMeters, LeftArm.LowerArmLengthMeters,
+                SeatedHandSide.Left, Vector3.left, out var atMax));
+            Assert.IsTrue(atMax.IsReachable, "exactly at max reach must solve as Reachable");
+
+            Assert.IsTrue(SeatedArmSolver.TrySolve(shoulder, shoulder + new Vector3(max + 0.01f, 0f, 0f),
+                LeftArm.UpperArmLengthMeters, LeftArm.LowerArmLengthMeters,
+                SeatedHandSide.Left, Vector3.left, out var beyondMax));
+            Assert.AreEqual(SeatedArmReachStatus.ClampedTooFar, beyondMax.ReachStatus);
+
+            // Inner boundary and below.
+            Assert.IsTrue(SeatedArmSolver.TrySolve(shoulder, shoulder + new Vector3(min, 0f, 0f),
+                LeftArm.UpperArmLengthMeters, LeftArm.LowerArmLengthMeters,
+                SeatedHandSide.Left, Vector3.left, out var atMin));
+            Assert.IsTrue(atMin.IsReachable, "exactly at min reach must solve as Reachable");
+
+            Assert.IsTrue(SeatedArmSolver.TrySolve(shoulder, shoulder + new Vector3(min - 0.01f, 0f, 0f),
+                LeftArm.UpperArmLengthMeters, LeftArm.LowerArmLengthMeters,
+                SeatedHandSide.Left, Vector3.left, out var belowMin));
+            Assert.AreEqual(SeatedArmReachStatus.ClampedTooNear, belowMin.ReachStatus);
+
+            // The analytic classification agrees with the solver at every point.
+            Assert.IsTrue(ArmReachGeometry.IsWithinReach(LeftArm, shoulder,
+                shoulder + new Vector3(max, 0f, 0f), out var cMax));
+            Assert.AreEqual(ArmReachGeometry.ArmReachStatus.WithinReach, cMax.Status);
+            Assert.IsTrue(ArmReachGeometry.IsWithinReach(LeftArm, shoulder,
+                shoulder + new Vector3(max + 0.01f, 0f, 0f), out var cBeyond));
+            Assert.AreEqual(ArmReachGeometry.ArmReachStatus.AboveMaximum, cBeyond.Status);
+        }
     }
 }
