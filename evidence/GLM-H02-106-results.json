@@ -1,0 +1,82 @@
+{
+  "task": "GLM-H02-106",
+  "test_platform": "EditMode",
+  "filter": "Neuralife.VirtualHand.Tests.GLMH02106Tests",
+  "unity": "2022.3.62f3c1",
+  "unity_exit_code": 0,
+  "total": 12,
+  "passed": 12,
+  "failed": 0,
+  "baseline": "8c053ab (accepted R15 integration descendant); accepted GLM-H02-022 JointCommandComposer vendored under Scripts/Runtime/Control (its branch is not merged into R15)",
+  "metrics": {
+    "limits_individually_configurable": true,
+    "anomalous_input_no_out_of_authority_event": true,
+    "source_identity_preserved_in_verdicts": true,
+    "typed_unreachability_diagnosis": true
+  },
+  "cases": [
+    {
+      "name": "AnomalousInput_ProducesTypedVerdict_NoOutOfAuthorityEvent_SourceKept",
+      "result": "Passed",
+      "duration_ms": "0.008552"
+    },
+    {
+      "name": "ComposerIntegration_ProfileLimitsDriveProjection",
+      "result": "Passed",
+      "duration_ms": "0.003227"
+    },
+    {
+      "name": "Constructor_GuardsNonFiniteAndContractViolatingLimits",
+      "result": "Passed",
+      "duration_ms": "0.001292"
+    },
+    {
+      "name": "DiagnoseReachability_OutsideRomAndInvalidTarget_TypedVerdicts",
+      "result": "Passed",
+      "duration_ms": "0.000338"
+    },
+    {
+      "name": "IndividualRom_PerChannelClamp_IndependentBetweenFingers",
+      "result": "Passed",
+      "duration_ms": "0.000325"
+    },
+    {
+      "name": "NaturalCoupling_ConfigurationRefusals_Typed",
+      "result": "Passed",
+      "duration_ms": "0.000453"
+    },
+    {
+      "name": "NaturalCoupling_RoutesDeclaredFraction_NeverRelabelsSource",
+      "result": "Passed",
+      "duration_ms": "0.000954"
+    },
+    {
+      "name": "OutOfContractDonor_ContributesNothingToNeighbours",
+      "result": "Passed",
+      "duration_ms": "0.000111"
+    },
+    {
+      "name": "RejectedFingerChannels_KeepSeededValues_IdentityInVerdict",
+      "result": "Passed",
+      "duration_ms": "0.000118"
+    },
+    {
+      "name": "SetChannelRom_NonFiniteOrContractViolating_IsRefusedAndPreservesPrevious",
+      "result": "Passed",
+      "duration_ms": "0.000164"
+    },
+    {
+      "name": "TimeLimits_IndividuallyConfigurable_PerFingerDiagnosisDiffers",
+      "result": "Passed",
+      "duration_ms": "0.000125"
+    },
+    {
+      "name": "WriteMask_NonOwnedAndOppositionChannels_KeepSeededValues",
+      "result": "Passed",
+      "duration_ms": "0.000168"
+    }
+  ],
+  "results_xml_sha256": "42d5becca1fc83ddb29160d1f163b22aba89a69d5b1f465d32d0571202b371bb",
+  "generated_at": "2026-12-02T20:40:00+08:00",
+  "rework1": "Review r1 fixes: (1) ComposeTargets write-mask discipline - only channels owned by a valid-target finger are written; opposition/spread channels and rejected-finger channels keep seededControls values (new optional seed parameter), never overwritten by zeros; (2) out-of-contract OR non-finite donor targets contribute nothing through coupling (no clip-to-1 pass-through), a refused source cannot move another finger; (3) the vendored JointCommandComposer copy was removed and the branch rebased onto the single R17 integration descendant 493ffd2 which already contains the accepted composer"
+}
