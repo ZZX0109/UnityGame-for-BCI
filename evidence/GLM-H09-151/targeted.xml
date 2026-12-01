@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="17" result="Passed" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-01 06:28:57Z" end-time="2026-12-01 06:28:57Z" duration="0.0528982">
+  <test-suite type="TestSuite" id="1259" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="215" result="Passed" start-time="2026-12-01 06:28:57Z" end-time="2026-12-01 06:28:57Z" duration="0.052898" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1505" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h09-151/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="190" result="Passed" start-time="2026-12-01 06:28:57Z" end-time="2026-12-01 06:28:57Z" duration="0.045442" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="42128" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1506" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="188" result="Passed" start-time="2026-12-01 06:28:57Z" end-time="2026-12-01 06:28:57Z" duration="0.044714" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1507" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="188" result="Passed" start-time="2026-12-01 06:28:57Z" end-time="2026-12-01 06:28:57Z" duration="0.041813" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1509" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="163" result="Passed" start-time="2026-12-01 06:28:57Z" end-time="2026-12-01 06:28:57Z" duration="0.038482" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1347" name="GraspLabGeometryTests" fullname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests" classname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests" runstate="Runnable" testcasecount="17" result="Passed" start-time="2026-12-01 06:28:57Z" end-time="2026-12-01 06:28:57Z" duration="0.034110" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1353" name="AllNormalsAreUnitWithinTolerance" fullname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests.AllNormalsAreUnitWithinTolerance" methodname="AllNormalsAreUnitWithinTolerance" classname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests" runstate="Runnable" seed="1911310277" result="Passed" start-time="2026-12-01 06:28:57Z" end-time="2026-12-01 06:28:57Z" duration="0.011915" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1348" name="AllThreeShapesHaveAllFourAffordances" fullname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests.AllThreeShapesHaveAllFourAffordances" methodname="AllThreeShapesHaveAllFourAffordances" classname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests" runstate="Runnable" seed="1652218387" result="Passed" start-time="2026-12-01 06:28:57Z" end-time="2026-12-01 06:28:57Z" duration="0.000464" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1352" name="BlockTargetsLieOnSurfaceWithFaceNormals" fullname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests.BlockTargetsLieOnSurfaceWithFaceNormals" methodname="BlockTargetsLieOnSurfaceWithFaceNormals" classname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests" runstate="Runnable" seed="125932820" result="Passed" start-time="2026-12-01 06:28:57Z" end-time="2026-12-01 06:28:57Z" duration="0.000610" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1351" name="CylinderTargetsLieOnSurfaceWithCorrectNormals" fullname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests.CylinderTargetsLieOnSurfaceWithCorrectNormals" methodname="CylinderTargetsLieOnSurfaceWithCorrectNormals" classname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests" runstate="Runnable" seed="1027663375" result="Passed" start-time="2026-12-01 06:28:57Z" end-time="2026-12-01 06:28:57Z" duration="0.002541" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1349" name="EveryTargetHasPopulatedKeyTriple" fullname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests.EveryTargetHasPopulatedKeyTriple" methodname="EveryTargetHasPopulatedKeyTriple" classname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests" runstate="Runnable" seed="999823923" result="Passed" start-time="2026-12-01 06:28:57Z" end-time="2026-12-01 06:28:57Z" duration="0.000304" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1355" name="ExportIsByteIdenticalAcrossObjectRotationAndReset" fullname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests.ExportIsByteIdenticalAcrossObjectRotationAndReset" methodname="ExportIsByteIdenticalAcrossObjectRotationAndReset" classname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests" runstate="Runnable" seed="1331623136" result="Passed" start-time="2026-12-01 06:28:57Z" end-time="2026-12-01 06:28:57Z" duration="0.001885" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1357" name="ExportJsonCarriesSchemaAndCount" fullname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests.ExportJsonCarriesSchemaAndCount" methodname="ExportJsonCarriesSchemaAndCount" classname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests" runstate="Runnable" seed="1429156996" result="Passed" start-time="2026-12-01 06:28:57Z" end-time="2026-12-01 06:28:57Z" duration="0.000502" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1358" name="ExportWritesFileOnDisk" fullname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests.ExportWritesFileOnDisk" methodname="ExportWritesFileOnDisk" classname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests" runstate="Runnable" seed="465215625" result="Passed" start-time="2026-12-01 06:28:57Z" end-time="2026-12-01 06:28:57Z" duration="0.005683" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1356" name="RepeatedExportsAreDeterministic" fullname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests.RepeatedExportsAreDeterministic" methodname="RepeatedExportsAreDeterministic" classname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests" runstate="Runnable" seed="308892550" result="Passed" start-time="2026-12-01 06:28:57Z" end-time="2026-12-01 06:28:57Z" duration="0.000261" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1350" name="SphereTargetsLieOnSurfaceWithOutwardRadialNormals" fullname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests.SphereTargetsLieOnSurfaceWithOutwardRadialNormals" methodname="SphereTargetsLieOnSurfaceWithOutwardRadialNormals" classname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests" runstate="Runnable" seed="540341710" result="Passed" start-time="2026-12-01 06:28:57Z" end-time="2026-12-01 06:28:57Z" duration="0.000308" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1354" name="TryGetTargetResolvesExactKeyAndRejectsAbsentRole" fullname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests.TryGetTargetResolvesExactKeyAndRejectsAbsentRole" methodname="TryGetTargetResolvesExactKeyAndRejectsAbsentRole" classname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests" runstate="Runnable" seed="206312531" result="Passed" start-time="2026-12-01 06:28:57Z" end-time="2026-12-01 06:28:57Z" duration="0.000239" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1360" name="ValidateRejectsAbsentRole" fullname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests.ValidateRejectsAbsentRole" methodname="ValidateRejectsAbsentRole" classname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests" runstate="Runnable" seed="1714157294" result="Passed" start-time="2026-12-01 06:28:57Z" end-time="2026-12-01 06:28:57Z" duration="0.000226" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1359" name="ValidateRejectsDuplicateKeys" fullname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests.ValidateRejectsDuplicateKeys" methodname="ValidateRejectsDuplicateKeys" classname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests" runstate="Runnable" seed="1820807345" result="Passed" start-time="2026-12-01 06:28:57Z" end-time="2026-12-01 06:28:57Z" duration="0.000464" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1363" name="ValidateRejectsNonFiniteInput" fullname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests.ValidateRejectsNonFiniteInput" methodname="ValidateRejectsNonFiniteInput" classname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests" runstate="Runnable" seed="1331574385" result="Passed" start-time="2026-12-01 06:28:57Z" end-time="2026-12-01 06:28:57Z" duration="0.000145" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1361" name="ValidateRejectsOffSurfacePoint" fullname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests.ValidateRejectsOffSurfacePoint" methodname="ValidateRejectsOffSurfacePoint" classname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests" runstate="Runnable" seed="173244290" result="Passed" start-time="2026-12-01 06:28:57Z" end-time="2026-12-01 06:28:57Z" duration="0.000154" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1364" name="ValidateRejectsUnknownShape" fullname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests.ValidateRejectsUnknownShape" methodname="ValidateRejectsUnknownShape" classname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests" runstate="Runnable" seed="1987623615" result="Passed" start-time="2026-12-01 06:28:57Z" end-time="2026-12-01 06:28:57Z" duration="0.000112" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1362" name="ValidateRejectsZeroAndInwardNormals" fullname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests.ValidateRejectsZeroAndInwardNormals" methodname="ValidateRejectsZeroAndInwardNormals" classname="Neuralife.VirtualHand.Tests.GraspLabGeometryTests" runstate="Runnable" seed="1035215407" result="Passed" start-time="2026-12-01 06:28:57Z" end-time="2026-12-01 06:28:57Z" duration="0.000179" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
