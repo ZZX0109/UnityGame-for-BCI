@@ -396,5 +396,100 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(0, rt.ConsumeOwnerTransitions(new[] { T(GraspTransitionType.GraspAcquired, 6, 2.0) }, 1f));
             Assert.IsFalse(rt.IsHeld(22));
         }
+
+        [Test]
+        public void R6_TerminalForUnheldObject_RecordsOrderingWithoutEpisodeChange()
+        {
+            var rt = new GLMH09102Runtime();
+            Assert.AreEqual(0, rt.ConsumeOwnerTransitions(new[]
+            {
+                new GraspTransition { Type = GraspTransitionType.GraspReleased, ObjectId = 30,
+                    OwnerHand = FingerContactHand.Left, HasOwner = true,
+                    ParticipatingFingers = System.Array.Empty<FingerContactFinger>(),
+                    Mode = GraspMode.Pinch, Time = 1.0, TransitionSequence = 9 },
+            }, 1f));
+            Assert.IsFalse(rt.IsHeld(30), "a terminal for an unheld object closes nothing");
+            StringAssert.Contains("terminal ordering recorded", rt.Log[rt.Log.Count - 1],
+                "r6: the observed ordering is recorded even though no hold closed");
+
+            // Re-delivery of the same terminal: no double record, no change.
+            Assert.AreEqual(0, rt.ConsumeOwnerTransitions(new[]
+            {
+                new GraspTransition { Type = GraspTransitionType.GraspReleased, ObjectId = 30,
+                    OwnerHand = FingerContactHand.Left, HasOwner = true,
+                    ParticipatingFingers = System.Array.Empty<FingerContactFinger>(),
+                    Mode = GraspMode.Pinch, Time = 1.2, TransitionSequence = 9 },
+            }, 1f));
+            Assert.IsFalse(rt.IsHeld(30));
+            StringAssert.Contains("already consumed", rt.Log[rt.Log.Count - 1]);
+        }
+
+        [Test]
+        public void R6_TerminalBeforeAcquire_RecordsOrderingAndBlocksGhostEpisode()
+        {
+            var rt = new GLMH09102Runtime(); // owner path only
+            rt.Register(23, Cfg(mass: 0.2f, friction: 0.8f));
+            GraspTransition T(GraspTransitionType type, ulong seq, double t) => new GraspTransition
+            {
+                Type = type, ObjectId = 23, OwnerHand = FingerContactHand.Left, HasOwner = true,
+                ParticipatingFingers = new[] { FingerContactFinger.Index },
+                Mode = GraspMode.Pinch, Time = t, TransitionSequence = seq,
+            };
+
+            // Codex r6 defect scenario: the terminal(2) arrives FIRST while
+            // the object is registered but unheld. The ordering must be
+            // recorded independently of whether a hold can close.
+            Assert.AreEqual(0, rt.ConsumeOwnerTransitions(new[] { T(GraspTransitionType.GraspReleased, 2, 1.0) }, 1f));
+            Assert.IsFalse(rt.IsHeld(23));
+            StringAssert.Contains("terminal ordering recorded", rt.Log[rt.Log.Count - 1]);
+
+            // The late-first OLD acquire(1) must NOT open a ghost episode:
+            // its ordering is already superseded by the observed terminal(2).
+            Assert.AreEqual(0, rt.ConsumeOwnerTransitions(new[] { T(GraspTransitionType.GraspAcquired, 1, 1.5) }, 1f),
+                "a late-first acquire older than the observed terminal ordering must not open a ghost episode");
+            Assert.IsFalse(rt.IsHeld(23));
+            StringAssert.Contains("duplicate/out-of-order", rt.Log[rt.Log.Count - 1]);
+
+            // A valid NEXT acquire (strictly newer than everything observed)
+            // opens a fresh episode normally.
+            Assert.AreEqual(1, rt.ConsumeOwnerTransitions(new[] { T(GraspTransitionType.GraspAcquired, 3, 2.0) }, 1f));
+            Assert.IsTrue(rt.IsHeld(23));
+
+            // Ownership authority unchanged: re-consuming the identical
+            // acquire changes nothing (read-only consumption of the stream).
+            Assert.AreEqual(0, rt.ConsumeOwnerTransitions(new[] { T(GraspTransitionType.GraspAcquired, 3, 2.0) }, 1f),
+                "re-consuming the same acquire is an idempotent no-op");
+            Assert.IsTrue(rt.IsHeld(23), "the open episode survives the idempotent re-consume");
+
+            // And the episode's own newer terminal still closes it.
+            Assert.AreEqual(1, rt.ConsumeOwnerTransitions(new[] { T(GraspTransitionType.GraspReleased, 4, 2.5) }, 1f));
+            Assert.IsFalse(rt.IsHeld(23));
+        }
+
+        [Test]
+        public void R6_ZeroSequenceTransitions_AreRefusedAsUntrusted()
+        {
+            var rt = new GLMH09102Runtime();
+            rt.Register(24, Cfg(mass: 0.2f, friction: 0.8f));
+            GraspTransition T(GraspTransitionType type, ulong seq, double t) => new GraspTransition
+            {
+                Type = type, ObjectId = 24, OwnerHand = FingerContactHand.Right, HasOwner = true,
+                ParticipatingFingers = new[] { FingerContactFinger.Index },
+                Mode = GraspMode.Pinch, Time = t, TransitionSequence = seq,
+            };
+
+            Assert.AreEqual(0, rt.ConsumeOwnerTransitions(new[] { T(GraspTransitionType.GraspAcquired, 0, 1.0) }, 1f),
+                "a zero sequence is not a trusted owner transition");
+            Assert.IsFalse(rt.IsHeld(24));
+            StringAssert.Contains("untrusted zero sequence", rt.Log[rt.Log.Count - 1]);
+
+            Assert.AreEqual(0, rt.ConsumeOwnerTransitions(new[] { T(GraspTransitionType.GraspCancelled, 0, 1.5) }, 1f),
+                "a zero-sequence terminal is equally untrusted");
+            StringAssert.Contains("untrusted zero sequence", rt.Log[rt.Log.Count - 1]);
+
+            // After the refusals a genuine nonzero acquire still opens.
+            Assert.AreEqual(1, rt.ConsumeOwnerTransitions(new[] { T(GraspTransitionType.GraspAcquired, 1, 2.0) }, 1f));
+            Assert.IsTrue(rt.IsHeld(24));
+        }
     }
 }

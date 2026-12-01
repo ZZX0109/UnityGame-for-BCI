@@ -320,6 +320,12 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
         /// transitions never consume. Only strictly-newer sequences for the
         /// object are consumed and advance the watermark; a fresh episode's
         /// open (if any) still requires the hold to be closed first.
+        /// Rework r6: the watermark records the OBSERVED TERMINAL ORDERING
+        /// independently of whether the terminal can close a hold — a
+        /// terminal delivered BEFORE its acquire (registered-but-unheld
+        /// object) is an ordering fact that must block a late-first
+        /// acquire from opening a ghost episode. Zero sequences are not
+        /// trusted owner transitions and are refused for every event kind.
         /// </summary>
         public int ConsumeOwnerTransitions(IReadOnlyList<GraspTransition> transitions, float aperture01)
         {
@@ -331,6 +337,11 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
                 {
                     case GraspTransitionType.GraspAcquired:
                         if (!t.HasOwner) break;
+                        if (t.TransitionSequence == 0ul)
+                        {
+                            _log.Add($"{t.Time:F3} object {t.ObjectId}: acquire refused (untrusted zero sequence — a trusted owner transition carries a positive TransitionSequence)");
+                            break;
+                        }
                         if (_lastConsumedSequence.TryGetValue(t.ObjectId, out var consumed) &&
                             t.TransitionSequence <= consumed)
                         {
@@ -345,6 +356,11 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
                         break;
 
                     case GraspTransitionType.GraspReleased:
+                        if (t.TransitionSequence == 0ul)
+                        {
+                            _log.Add($"{t.Time:F3} object {t.ObjectId}: terminal refused (untrusted zero sequence — a trusted owner transition carries a positive TransitionSequence)");
+                            break;
+                        }
                         if (_held.TryGetValue(t.ObjectId, out var heldEp) &&
                             heldEp.AcquireSequence < t.TransitionSequence)
                         {
@@ -356,9 +372,18 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
                         {
                             _log.Add($"{t.Time:F3} object {t.ObjectId}: terminal refused (stale sequence {t.TransitionSequence} <= acquire sequence of the open episode — re-delivery from a previous episode)");
                         }
+                        else
+                        {
+                            RecordObservedOrdering(t.ObjectId, t.TransitionSequence, t.Time);
+                        }
                         break;
 
                     case GraspTransitionType.GraspCancelled:
+                        if (t.TransitionSequence == 0ul)
+                        {
+                            _log.Add($"{t.Time:F3} object {t.ObjectId}: terminal refused (untrusted zero sequence — a trusted owner transition carries a positive TransitionSequence)");
+                            break;
+                        }
                         if (_held.TryGetValue(t.ObjectId, out var cancelEp) &&
                             cancelEp.AcquireSequence < t.TransitionSequence)
                         {
@@ -370,10 +395,36 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
                         {
                             _log.Add($"{t.Time:F3} object {t.ObjectId}: terminal refused (stale sequence {t.TransitionSequence} <= acquire sequence of the open episode — re-delivery from a previous episode)");
                         }
+                        else
+                        {
+                            RecordObservedOrdering(t.ObjectId, t.TransitionSequence, t.Time);
+                        }
                         break;
                 }
             }
             return changed;
+        }
+
+        /// <summary>
+        /// Rework r6: an observed terminal ordering is a fact about the host
+        /// stream even when no hold can close (registered-but-unheld
+        /// object). Recording it — per object, strictly-newer only — keeps
+        /// a later re-delivered acquire from opening a ghost episode for an
+        /// ordering that was already superseded. The host stream itself is
+        /// still consumed read-only.
+        /// </summary>
+        private void RecordObservedOrdering(int objectId, ulong sequence, double time)
+        {
+            ulong current;
+            if (!_lastConsumedSequence.TryGetValue(objectId, out current) || sequence > current)
+            {
+                _lastConsumedSequence[objectId] = sequence;
+                _log.Add($"{time:F3} object {objectId}: terminal ordering recorded (sequence {sequence} observed with no open episode — ordering fact, no hold closed)");
+            }
+            else
+            {
+                _log.Add($"{time:F3} object {objectId}: terminal observed (sequence {sequence} already consumed — no episode change)");
+            }
         }
     }
 }
