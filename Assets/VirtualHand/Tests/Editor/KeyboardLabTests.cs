@@ -218,6 +218,79 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsFalse(buffer.HeldByFinger.ContainsKey(KeyboardLab.Finger.LeftIndex));
         }
 
+        // ------------------------------------------------------------------
+        // r4: real SCENE caller — KeyboardContactIngress consumes typed,
+        // authorized contact events (26 keys + stale episode rejection)
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void SceneIngressTypesAllTwentySixKeysFromPositionedContacts()
+        {
+            var ingress = new GameObject("KeyboardIngress").AddComponent<KeyboardContactIngress>();
+            long episode = 100; // scene-source episode ids start anywhere
+            foreach (var letter in KeyboardLab.ExpectedLetters)
+            {
+                var c = KeyboardLab.KeyCenterMeters(letter);
+                ingress.HandleContactDown(episode, KeyboardLab.Finger.LeftIndex, letter, new Vector3(c.x, c.y, 0f));
+                // Up carries the SAME episode id the Down registered — a real
+                // contact terminal terminates its own episode.
+                ingress.HandleContactUp(episode, KeyboardLab.Finger.LeftIndex);
+                episode++;
+            }
+
+            Assert.AreEqual("QWERTYUIOPASDFGHJKLZXCVBNM", ingress.Text,
+                "the real scene caller types all 26 keys from positioned contacts");
+            int confirmed, duplicate, missed, cancelled, staleUp;
+            ingress.Counters(out confirmed, out duplicate, out missed, out cancelled, out staleUp);
+            Assert.AreEqual(26, confirmed);
+            Assert.AreEqual(0, duplicate + missed + cancelled);
+        }
+
+        [Test]
+        public void SceneIngressRejectsStaleEpisodeUpAndDuplicates()
+        {
+            var ingress = new GameObject("KeyboardIngressStale").AddComponent<KeyboardContactIngress>();
+            var f = KeyboardLab.KeyCenterMeters('F');
+
+            // Episode 101 down, then re-down same key with a NEW episode
+            // without an Up in between: the old hold is replaced by the
+            // arbiter-of-record semantics of Down (per-finger live episode).
+            Assert.IsTrue(ingress.HandleContactDown(101, KeyboardLab.Finger.LeftIndex, 'F', new Vector3(f.x, f.y, 0f)));
+            Assert.IsTrue(ingress.HandleContactDown(102, KeyboardLab.Finger.LeftIndex, 'F', new Vector3(f.x, f.y, 0f)));
+
+            // A late Up for episode 101 (stale) must not release episode 102's hold.
+            Assert.IsFalse(ingress.HandleContactUp(101, KeyboardLab.Finger.LeftIndex));
+
+            int confirmed, duplicate, missed, cancelled, staleUp;
+            ingress.Counters(out confirmed, out duplicate, out missed, out cancelled, out staleUp);
+            Assert.AreEqual(1, staleUp, "stale Up discriminator is surfaced");
+        }
+
+        [Test]
+        public void SceneIngressDuplicateEpisodeIsIdempotent()
+        {
+            var ingress = new GameObject("KeyboardIngressDup").AddComponent<KeyboardContactIngress>();
+            var f = KeyboardLab.KeyCenterMeters('F');
+            Assert.IsTrue(ingress.HandleContactDown(7, KeyboardLab.Finger.LeftIndex, 'F', new Vector3(f.x, f.y, 0f)));
+            Assert.IsFalse(ingress.HandleContactDown(7, KeyboardLab.Finger.LeftIndex, 'F', new Vector3(f.x, f.y, 0f)));
+            Assert.AreEqual("F", ingress.Text, "duplicate episode must not double-type");
+            int confirmed, duplicate, missed, cancelled, staleUp;
+            ingress.Counters(out confirmed, out duplicate, out missed, out cancelled, out staleUp);
+            Assert.AreEqual(1, confirmed);
+            Assert.AreEqual(1, duplicate);
+        }
+
+        [Test]
+        public void SceneIngressOffBoardContactIsMissed()
+        {
+            var ingress = new GameObject("KeyboardIngressMiss").AddComponent<KeyboardContactIngress>();
+            Assert.IsFalse(ingress.HandleContactDown(1, KeyboardLab.Finger.LeftIndex, 'F', new Vector3(9f, 9f, 0f)));
+            Assert.AreEqual("", ingress.Text);
+            int confirmed, duplicate, missed, cancelled, staleUp;
+            ingress.Counters(out confirmed, out duplicate, out missed, out cancelled, out staleUp);
+            Assert.AreEqual(1, missed);
+        }
+
         [Test]
         public void BackspaceAndResetBehaveDeterministically()
         {
