@@ -66,7 +66,10 @@ namespace Neuralife.VirtualHand
         public void PreviewPinch()
         {
             if (replay == null) return;
-            Manual("双手捏握", PoseLibrary.PinchPose(replay.leftHand), PoseLibrary.PinchPose(replay.rightHand));
+            // Manual preview has its own measured contact preset.  Replay and
+            // integration pinch poses continue to use the shared profile sample.
+            Manual("双手捏握", ManualPinchPose.Build(replay.leftHand),
+                   ManualPinchPose.Build(replay.rightHand));
         }
 
         void Manual(string pose, float[] left, float[] right)
