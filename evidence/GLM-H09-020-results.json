@@ -1,0 +1,45 @@
+{
+  "task": "GLM-H09-020",
+  "title": "非键盘物理交互基线（push/grasp/hold/rotate/release/travel-button）",
+  "generatedAt": "2026-12-01T21:55+08:00",
+  "testRuns": [
+    {
+      "platform": "EditMode",
+      "filter": "Neuralife.VirtualHand.Tests.PhysicalHandInteractorTests",
+      "resultsXml": "Logs/glm-h09-020-editmode-results.xml",
+      "resultsXmlSha256": "847923862d8d5ee7b37c66e439884525447e798f9cc1a565b69b5eef445b0cee",
+      "total": 9, "passed": 9, "failed": 0, "exitCode": 0
+    },
+    {
+      "platform": "PlayMode",
+      "filter": "Neuralife.VirtualHand.PlayTests.PhysicalHandPlayModeTests",
+      "resultsXml": "Logs/glm-h09-020-playmode-results.xml",
+      "resultsXmlSha256": "826ff2bb3047bf8264ed76343ec5f07895a50cb69b6649b59b2b37273b17b256",
+      "total": 2, "passed": 2, "failed": 0, "exitCode": 0
+    }
+  ],
+  "cases": [
+    { "name": "Push_ThenSecondFinger_ConfirmsGrasp", "platform": "EditMode", "result": "Passed" },
+    { "name": "TwoHands_SecondObjectDoesNotStealAuthority", "platform": "EditMode", "result": "Passed" },
+    { "name": "LossMidGrasp_IsDropNotRelease", "platform": "EditMode", "result": "Passed" },
+    { "name": "ObjectSwitch_CancelOldPrecedesDownNew", "platform": "EditMode", "result": "Passed" },
+    { "name": "DuplicateTerminals_AreIgnoredWithoutStateCorruption", "platform": "EditMode", "result": "Passed" },
+    { "name": "ExplicitRelease_WorksExactlyOnce", "platform": "EditMode", "result": "Passed" },
+    { "name": "Rotate_RequiresHeldObject", "platform": "EditMode", "result": "Passed" },
+    { "name": "Metrics_PenetrationSlipReportedAsSimulated", "platform": "EditMode", "result": "Passed" },
+    { "name": "EvidenceLog_RecordsEveryConsumedEvent", "platform": "EditMode", "result": "Passed" },
+    { "name": "PickHoldRotateRelease_OnCubeThenCylinder", "platform": "PlayMode", "result": "Passed" },
+    { "name": "TrackingLossMidGrasp_DropsTheObject", "platform": "PlayMode", "result": "Passed" }
+  ],
+  "deliverables": [
+    "Assets/VirtualHand/Scripts/Runtime/Interaction/PhysicalHandInteractor.cs",
+    "Assets/VirtualHand/Tests/PhysicalHandInteractorTests.cs",
+    "Assets/VirtualHand/Tests/PlayMode/PhysicalHandPlayModeTests.cs"
+  ],
+  "metrics": {
+    "zeroStuckGrasp": true,
+    "zeroDuplicateTerminals": "duplicates observed and ignored in tests",
+    "penetrationSlipDropReported": true,
+    "forceClaim": "none — all physics values labelled simulated Unity observations"
+  }
+}
