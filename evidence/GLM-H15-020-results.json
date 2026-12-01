@@ -11,15 +11,29 @@
   },
   "test_filter": "Neuralife.VirtualHand.Tests.GLMH15_020Tests",
   "test_platform": "EditMode",
-  "test_total": 23,
-  "test_passed": 23,
+  "test_total": 24,
+  "test_passed": 24,
   "test_failed": 0,
   "unity_exit_code": 0,
+  "final_run": "rework r4 @ 0ed1236",
   "evidence_files": [
-    "evidence/GLM-H15-020-targeted.xml",
-    "evidence/GLM-H15-020-unity.log",
+    "evidence/GLM-H15-020-rework3.xml",
+    "evidence/GLM-H15-020-rework3.log",
     "evidence/GLM-H15-020.md",
     "evidence/GLM-H15-020-results.json"
+  ],
+  "historical_evidence": [
+    {
+      "run": "initial delivery (r1)",
+      "tests": 12,
+      "note": "superseded by rework r4; kept for the review trail"
+    },
+    {
+      "run": "rework r3 @ 574354f",
+      "tests": 23,
+      "artifact": "evidence/GLM-H15-020-targeted.xml",
+      "note": "superseded by rework r4 (24-test run after the refused-entry counterfactual guard)"
+    }
   ],
   "deliverables": {
     "production": "Assets/VirtualHand/Scripts/Runtime/Control/SharedControlArbiter.cs",
@@ -89,5 +103,12 @@
       "nonfinite refused timestamps recorded as explicit UNKNOWN (TimeSecondsKnown=false) instead of unqualified NaN"
     ],
     "tests": 23
+  },
+  "rework_r4": {
+    "fixes": [
+      "refused-entry immutability guard: RecordCounterfactual refuses to attach a counterfactual to a REFUSED entry (the refusal is itself immutable evidence), closing the last evidence-rewrite path",
+      "evidence alignment: results.json and the method report now match the exact 24-test XML (GLM-H15-020-rework3.xml); the earlier 12-test (r1) and 23-test (r3) artifacts are marked historical"
+    ],
+    "tests": 24
   }
 }
