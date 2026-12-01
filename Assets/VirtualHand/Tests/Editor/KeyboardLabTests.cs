@@ -1,178 +1,144 @@
 using NUnit.Framework;
 using System.Collections.Generic;
 using UnityEngine;
+using Neuralife.VirtualHand.Diagnostics;
 
 namespace Neuralife.VirtualHand.Tests
 {
     /// <summary>
-    /// GLM-H12-101: Keyboard Lab layout, fingertip mapping and text buffer.
-    /// Deterministic pure-C# checks — geometry, mapping completeness and
-    /// press/commit semantics.
+    /// GLM-H12-101 rework 1: event-driven keyboard lab over the H12-151
+    /// canonical geometry seam (19 mm frozen pitch). Text enters ONLY through
+    /// positioned fingertip probes with authorized contact; missed and
+    /// cancelled inputs stay out of the text; all 26 letters trace.
     /// </summary>
     public class KeyboardLabTests
     {
         // ------------------------------------------------------------------
-        // Layout geometry
+        // Canonical geometry seam
         // ------------------------------------------------------------------
 
         [Test]
-        public void LayoutContainsExactlyTwentySixLetters()
+        public void LayoutFollowsCanonical19mmContract()
         {
-            Assert.AreEqual(26, KeyboardLab.Keys.Count);
-            for (char c = 'A'; c <= 'Z'; c++)
+            Assert.AreEqual(19000, VirtualKeyboardGeometry.PitchUM, "frozen 19 mm pitch");
+            foreach (var letter in KeyboardLab.ExpectedLetters)
             {
-                Assert.IsTrue(KeyboardLab.Keys.ContainsKey(c), "missing letter " + c);
+                Assert.DoesNotThrow(() => KeyboardLab.KeyCenterMeters(letter),
+                    "every letter must resolve through the canonical seam: " + letter);
             }
+            Assert.AreEqual(26, KeyboardLab.ExpectedLetters.Count);
         }
 
         [Test]
-        public void KeyCentersAreDistinctAndOnPitchGrid()
+        public void KeyCentersComeFromCanonicalTable()
         {
-            var seen = new HashSet<Vector2>();
-            foreach (var kv in KeyboardLab.Keys)
-            {
-                Assert.IsFalse(seen.Contains(kv.Value.CenterMeters),
-                    "duplicate center for " + kv.Key);
-                seen.Add(kv.Value.CenterMeters);
-
-                // Half-pitch row stagger is a design feature: x must be a
-                // multiple of HALF a pitch (0.5 * pitch * integer).
-                float halfPitch = KeyboardLab.KeyPitchMeters * 0.5f;
-                float remainder = Mathf.Repeat(kv.Value.CenterMeters.x, halfPitch);
-                Assert.That(remainder <= 1e-5f || remainder >= halfPitch - 1e-5f, Is.True,
-                    "center x must sit on the half-pitch stagger grid: " + kv.Key);
-            }
+            // A: row 1, col 0. KeyLeftUM = RowOffsetUM[1] = 4750 um → center x
+            // (4750 + 8500) um = 0.013250 m; KeyBottomUM = 19000 → center y
+            // (19000 + 8500) um = 0.0275 m.
+            Vector2 a = KeyboardLab.KeyCenterMeters('A');
+            Assert.AreEqual(0.013250f, a.x, 1e-6f);
+            Assert.AreEqual(0.0275f, a.y, 1e-6f);
         }
-
-        [Test]
-        public void RowsAreStaggeredAndOrderedTopToBottom()
-        {
-            Assert.IsTrue(KeyboardLab.TryGetKey('Q', out var q));
-            Assert.IsTrue(KeyboardLab.TryGetKey('A', out var a));
-            Assert.IsTrue(KeyboardLab.TryGetKey('Z', out var z));
-
-            // QWERTY stagger: row 1 starts half a pitch right of row 0.
-            Assert.That(a.CenterMeters.x, Is.EqualTo(q.CenterMeters.x + KeyboardLab.KeyPitchMeters * 0.5f).Within(1e-5f));
-            // Rows descend.
-            Assert.That(a.CenterMeters.y, Is.LessThan(q.CenterMeters.y));
-            Assert.That(z.CenterMeters.y, Is.LessThan(a.CenterMeters.y));
-        }
-
-        // ------------------------------------------------------------------
-        // Fingertip mapping
-        // ------------------------------------------------------------------
 
         [Test]
         public void HomeRowMapsToStandardTouchTypingFingers()
         {
-            Assert.AreEqual(KeyboardLab.Finger.LeftPinky, KeyboardLab.Keys['A'].Finger);
-            Assert.AreEqual(KeyboardLab.Finger.LeftRing, KeyboardLab.Keys['S'].Finger);
-            Assert.AreEqual(KeyboardLab.Finger.LeftMiddle, KeyboardLab.Keys['D'].Finger);
-            Assert.AreEqual(KeyboardLab.Finger.LeftIndex, KeyboardLab.Keys['F'].Finger);
-            Assert.AreEqual(KeyboardLab.Finger.RightIndex, KeyboardLab.Keys['J'].Finger);
-            Assert.AreEqual(KeyboardLab.Finger.RightMiddle, KeyboardLab.Keys['K'].Finger);
-            Assert.AreEqual(KeyboardLab.Finger.RightRing, KeyboardLab.Keys['L'].Finger);
-        }
-
-        [Test]
-        public void EveryLetterHasAFingerAndFingersHaveKeys()
-        {
-            var lettersWithFinger = new HashSet<char>();
-            for (char c = 'A'; c <= 'Z'; c++)
-            {
-                KeyboardLab.TryGetKey(c, out var info);
-                lettersWithFinger.Add(c);
-            }
-
-            var fingersSeen = new HashSet<KeyboardLab.Finger>();
-            foreach (KeyboardLab.Finger finger in System.Enum.GetValues(typeof(KeyboardLab.Finger)))
-            {
-                var owned = KeyboardLab.KeysForFinger(finger);
-                Assert.That(owned.Count, Is.GreaterThanOrEqualTo(1),
-                    "every finger owns at least one letter: " + finger);
-                fingersSeen.Add(finger);
-                foreach (var key in owned)
-                {
-                    Assert.IsTrue(lettersWithFinger.Contains(key.Character));
-                }
-            }
-            Assert.AreEqual(8, fingersSeen.Count, "all eight fingers are in use");
+            Assert.AreEqual(KeyboardLab.Finger.LeftPinky, KeyboardLab.FingerFor('A'));
+            Assert.AreEqual(KeyboardLab.Finger.LeftRing, KeyboardLab.FingerFor('S'));
+            Assert.AreEqual(KeyboardLab.Finger.LeftMiddle, KeyboardLab.FingerFor('D'));
+            Assert.AreEqual(KeyboardLab.Finger.LeftIndex, KeyboardLab.FingerFor('F'));
+            Assert.AreEqual(KeyboardLab.Finger.RightIndex, KeyboardLab.FingerFor('J'));
+            Assert.AreEqual(KeyboardLab.Finger.RightMiddle, KeyboardLab.FingerFor('K'));
+            Assert.AreEqual(KeyboardLab.Finger.RightRing, KeyboardLab.FingerFor('L'));
         }
 
         // ------------------------------------------------------------------
-        // Press target
+        // Event-driven text entry
         // ------------------------------------------------------------------
 
         [Test]
-        public void PressTargetUsesKeyCenterAtHoverHeight()
-        {
-            KeyboardLab.TryGetKey('G', out var g);
-            Vector3 target = KeyboardLab.PressTargetPositionMeters('G', 0.05f);
-            Assert.AreEqual(g.CenterMeters.x, target.x, 1e-6f);
-            Assert.AreEqual(g.CenterMeters.y, target.y, 1e-6f);
-            Assert.AreEqual(0.05f, target.z, 1e-6f);
-
-            Assert.Throws<System.ArgumentException>(() => KeyboardLab.PressTargetPositionMeters('1', 0.05f),
-                "non-letter keys are rejected");
-            Assert.Throws<System.ArgumentException>(() => KeyboardLab.PressTargetPositionMeters('G', float.NaN),
-                "NaN hover height is rejected");
-            Assert.Throws<System.ArgumentException>(() => KeyboardLab.PressTargetPositionMeters('G', -1f),
-                "negative hover height is rejected");
-        }
-
-        // ------------------------------------------------------------------
-        // Text buffer semantics
-        // ------------------------------------------------------------------
-
-        [Test]
-        public void AimThenConfirmAppendsLetter()
+        public void PositionedAuthorizedProbeTypesItsKey()
         {
             var buffer = new KeyboardTextBuffer();
-            Assert.IsTrue(buffer.Aim('h'));
-            Assert.IsTrue(buffer.Confirm());
-            Assert.AreEqual("H", buffer.Text);
-            Assert.AreEqual(1, buffer.ConfirmedPresses);
-            Assert.AreEqual(0, buffer.RejectedPresses);
+            Vector2 center = KeyboardLab.KeyCenterMeters('F');
+            buffer.Press(KeyboardLab.Finger.LeftIndex, new Vector3(center.x, center.y, 0.001f), true);
+            Assert.AreEqual("F", buffer.Text);
+            Assert.AreEqual(1, buffer.ConfirmedCount);
+            Assert.AreEqual(0, buffer.MissedCount);
+            Assert.AreEqual(0, buffer.CancelledCount);
         }
 
         [Test]
-        public void InvalidLetterAndConfirmWithoutAimAreCountedRejections()
+        public void OffBoardProbeIsMissedNeverTyped()
         {
             var buffer = new KeyboardTextBuffer();
-            Assert.IsFalse(buffer.Aim('1'), "non-letter must be rejected");
-            Assert.IsFalse(buffer.Confirm(), "confirm without aim must be rejected");
+            // Far outside the board plane extent.
+            buffer.Press(KeyboardLab.Finger.LeftIndex, new Vector3(9f, 9f, 0f), true);
             Assert.AreEqual("", buffer.Text);
-            Assert.AreEqual(0, buffer.ConfirmedPresses);
-            Assert.AreEqual(2, buffer.RejectedPresses);
+            Assert.AreEqual(1, buffer.MissedCount);
+            Assert.AreEqual(0, buffer.ConfirmedCount);
+        }
+
+        [Test]
+        public void UnauthorizedContactIsCancelledNeverTyped()
+        {
+            var buffer = new KeyboardTextBuffer();
+            Vector2 center = KeyboardLab.KeyCenterMeters('G');
+            buffer.Press(KeyboardLab.Finger.LeftIndex, new Vector3(center.x, center.y, 0f), false);
+            Assert.AreEqual("", buffer.Text, "unauthorized contact must never enter text");
+            Assert.AreEqual(1, buffer.CancelledCount);
+            Assert.AreEqual(0, buffer.ConfirmedCount);
+            Assert.AreEqual(0, buffer.MissedCount);
+        }
+
+        [Test]
+        public void AllTwentySixLettersTraceFromPositionedProbes()
+        {
+            var buffer = new KeyboardTextBuffer();
+            var expected = new List<char>(KeyboardLab.ExpectedLetters);
+            foreach (var letter in expected)
+            {
+                Vector2 center = KeyboardLab.KeyCenterMeters(letter);
+                buffer.Press(KeyboardLab.Finger.LeftIndex, new Vector3(center.x, center.y, 0f), true);
+            }
+            Assert.AreEqual("QWERTYUIOPASDFGHJKLZXCVBNM", buffer.Text,
+                "all 26 expected characters typed in frozen row order");
+            Assert.AreEqual(26, buffer.ConfirmedCount);
+            Assert.AreEqual(0, buffer.MissedCount + buffer.CancelledCount);
         }
 
         [Test]
         public void BackspaceAndResetBehaveDeterministically()
         {
             var buffer = new KeyboardTextBuffer();
-            buffer.Aim('h');
-            buffer.Confirm();
-            buffer.Aim('i');
-            buffer.Confirm();
+            foreach (var letter in new[] { 'H', 'I' })
+            {
+                Vector2 center = KeyboardLab.KeyCenterMeters(letter);
+                buffer.Press(KeyboardLab.Finger.LeftIndex, new Vector3(center.x, center.y, 0f), true);
+            }
             Assert.AreEqual("HI", buffer.Text);
-
             Assert.IsTrue(buffer.Backspace());
             Assert.AreEqual("H", buffer.Text);
             Assert.IsTrue(buffer.Backspace());
             Assert.AreEqual("", buffer.Text);
-            Assert.IsFalse(buffer.Backspace(), "backspace on an empty buffer must be a no-op");
-
-            buffer.Reset();
-            Assert.AreEqual("", buffer.Text);
+            Assert.IsFalse(buffer.Backspace(), "empty buffer backspace is a no-op");
         }
 
         [Test]
-        public void LowercaseAimIsNormalizedToUpper()
+        public void MixedEventsEachCountExactlyOnce()
         {
             var buffer = new KeyboardTextBuffer();
-            Assert.IsTrue(buffer.Aim('q'));
-            Assert.IsTrue(buffer.Confirm());
-            Assert.AreEqual("Q", buffer.Text, "aim must normalize to the layout's uppercase keys");
+            Vector2 f = KeyboardLab.KeyCenterMeters('F');
+            buffer.Press(KeyboardLab.Finger.LeftIndex, new Vector3(f.x, f.y, 0f), true);   // confirmed
+            buffer.Press(KeyboardLab.Finger.LeftIndex, new Vector3(9f, 9f, 0f), true);     // missed
+            buffer.Press(KeyboardLab.Finger.LeftIndex, new Vector3(f.x, f.y, 0f), false);  // cancelled
+
+            Assert.AreEqual("F", buffer.Text);
+            Assert.AreEqual(1, buffer.ConfirmedCount);
+            Assert.AreEqual(1, buffer.MissedCount);
+            Assert.AreEqual(1, buffer.CancelledCount);
+            Assert.AreEqual(3, buffer.ConfirmedCount + buffer.MissedCount + buffer.CancelledCount,
+                "every event is exactly one of confirmed/missed/cancelled");
         }
     }
 }
