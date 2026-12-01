@@ -1,0 +1,36 @@
+{
+  "task": "GLM-H08-102",
+  "title": "ten-finger hysteresis — rework 4 (Host-owned state machine, single submission path)",
+  "generatedAt": "2026-12-02T01:58+08:00",
+  "testRuns": [
+    {
+      "platform": "EditMode (targeted)",
+      "filter": "Neuralife.VirtualHand.Tests.GLMH08102Tests",
+      "resultsXml": "Logs/glm-h08-102-r4-results.xml",
+      "resultsXmlSha256": "84c69566ed176d0faa0f61730539150536aadab5c5d7c01083d5547734b67c08",
+      "total": 10, "passed": 10, "failed": 0, "exitCode": 0
+    },
+    {
+      "platform": "EditMode (full suite, regression)",
+      "resultsXml": "Logs/glm-h08-102-r4-full.xml",
+      "resultsXmlSha256": "9c3969ba46c797a2f4a40c1b355d91b04b89cf6773abb9433bb843be0dc0aa2d",
+      "total": 426, "passed": 426, "failed": 0, "exitCode": 0
+    }
+  ],
+  "architecture": {
+    "r4-fix": "Constructor REQUIRES the Host-owned FingerContactStateMachine (ArgumentNullException on null; no private default construction). Single submission path: Supervise steps the Host machine internally; the Host never steps it for filtered samples. StateMachine property returns the same Host instance (AreSame verified).",
+    "prior": "Non-emitting filter since r3: verdicts (frame identity, hysteresis bands, enter-debounce, neighbour guard) only; the canonical machine generates every confirmed transition."
+  },
+  "cases": [
+    { "name": "FilterAdmits_StaleAndSameTimestampSamples_AreRefused", "result": "Passed" },
+    { "name": "OldInvalidSample_CannotCancelNewerEpisode", "result": "Passed" },
+    { "name": "ValidEpisode_ProducesDownHeldUp_FromTheStateMachineOnly", "result": "Passed" },
+    { "name": "ObjectSwitch_ProducesCanonicalCancelObjectSwitch", "result": "Passed" },
+    { "name": "InvalidSampleDuringEpisode_MachineEmitsCancelNotGhostUp", "result": "Passed" },
+    { "name": "NeighbourGuard_RefusesSecondFingerOnNearbyObjectId", "result": "Passed" },
+    { "name": "FilterNeverGeneratesEvents_OnlyTheStateMachineDoes", "result": "Passed" },
+    { "name": "TwoFingers_IndependentEpisodes_OneSourceOfTransitions", "result": "Passed" },
+    { "name": "R4_NullHostMachine_IsRefusedAtConstruction", "result": "Passed" },
+    { "name": "R4_SuperviseIsTheSingleFeedPath_HostSeesSameMachine", "result": "Passed" }
+  ]
+}

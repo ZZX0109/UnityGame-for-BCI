@@ -32,7 +32,8 @@ namespace Neuralife.VirtualHand.Tests
         {
             return new GLMH08102Runtime(FingerContactHand.Left,
                 enterDistanceMeters: -0.005f, exitDistanceMeters: 0.005f,
-                debounceFrames: 2, neighbourWindowMeters: 0.02f);
+                debounceFrames: 2, neighbourWindowMeters: 0.02f,
+                hostStateMachine: new FingerContactStateMachine(-0.005f, 0.005f, 2, 2));
         }
 
         private static int CountEvents(IReadOnlyList<FingerContactEvent> events,
@@ -187,6 +188,40 @@ namespace Neuralife.VirtualHand.Tests
             foreach (var e in events)
                 if (e.Type == FingerContactEventType.Down) downs++;
             Assert.AreEqual(2, downs, "two independent episode Downs, one source");
+        }
+
+        // ------------------------------------------------------------------
+        // Rework r4: Host-owned state machine + single submission path
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void R4_NullHostMachine_IsRefusedAtConstruction()
+        {
+            // The filter must NOT construct its own machine: the Host's
+            // canonical state ownership is required explicitly.
+            Assert.Throws<System.ArgumentNullException>(() =>
+                new GLMH08102Runtime(FingerContactHand.Left,
+                    -0.005f, 0.005f, 2, 0.02f, hostStateMachine: null));
+        }
+
+        [Test]
+        public void R4_SuperviseIsTheSingleFeedPath_HostSeesSameMachine()
+        {
+            var hostMachine = new FingerContactStateMachine(-0.005f, 0.005f, 2, 2);
+            var rt = new GLMH08102Runtime(FingerContactHand.Left,
+                -0.005f, 0.005f, 2, 0.02f, hostStateMachine: hostMachine);
+
+            rt.Supervise(S(FingerContactFinger.Index, ObjectIdA, -0.01f, 1.0));
+            rt.Supervise(S(FingerContactFinger.Index, ObjectIdA, -0.01f, 1.1)); // Down(A)
+
+            // The machine the filter feeds IS the Host's instance: events
+            // appear on the Host's own reference.
+            Assert.AreSame(hostMachine, rt.StateMachine, "no private machine is constructed");
+            Assert.GreaterOrEqual(hostMachine.Events.Count, 1, "the Host machine received the feed");
+            int downs = 0;
+            foreach (var e in hostMachine.Events)
+                if (e.Type == FingerContactEventType.Down) downs++;
+            Assert.AreEqual(1, downs, "exactly one Down through the single submission path");
         }
 
         private static FingerContactEvent FindEvent(IReadOnlyList<FingerContactEvent> events, FingerContactEventType type)

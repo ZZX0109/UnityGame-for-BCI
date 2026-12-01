@@ -44,21 +44,24 @@ namespace Neuralife.VirtualHand.Tracking
     }
 
     /// <summary>
-    /// H08-102 (rework r3): ten-finger hysteresis + neighbour mis-touch guard
-    /// as a NON-EMITTING admission filter in front of the canonical
+    /// H08-102 (rework r4): ten-finger hysteresis + neighbour mis-touch guard
+    /// as a NON-EMITTING admission filter over a HOST-OWNED canonical
     /// <see cref="FingerContactStateMachine"/>.
     ///
     /// Division of labour (one source of confirmed transitions):
     ///  - THIS filter: per-finger frame-identity (chronology, validity,
     ///    finiteness), enter/exit hysteresis bands, enter-debounce counting,
     ///    neighbour mis-touch guard. It returns a verdict per sample.
-    ///  - FingerContactStateMachine: the ONLY generator of Contact/Down/Held/
-    ///    Up/Cancel transitions, fed with admitted samples.
+    ///  - Host-owned FingerContactStateMachine: the ONLY generator of
+    ///    Contact/Down/Held/Up/Cancel transitions, fed with admitted samples.
     ///
-    /// Pipeline: Sample -> Supervise() verdict -> (if Admit*/HoldInBand)
-    /// stateMachine.Step(sample) -> DrainEvents() yields the confirmed events.
-    /// CancelAll/loss paths also belong to the state machine
-    /// (CancelHand), not to this filter.
+    /// Single submission path (r4): the Host passes its state machine once at
+    /// construction — the filter never constructs one and never exposes a
+    /// second feed path. Host pipeline:
+    ///   sample -> filter.Supervise(sample) -> [filter feeds admitted samples
+    ///   into the Host machine] -> Host reads machine.Events / DrainEvents().
+    /// There is exactly ONE submission path: Supervise steps the machine
+    /// internally; the Host never steps it for filtered samples.
     /// </summary>
     public sealed class GLMH08102Runtime
     {
@@ -82,24 +85,30 @@ namespace Neuralife.VirtualHand.Tracking
         private long _neighbourRefusals;
         private long _invalidRefusals;
 
+        /// <summary>
+        /// Creates the filter over a HOST-OWNED canonical state machine
+        /// (required, never null — the filter does not construct one).
+        /// </summary>
         public GLMH08102Runtime(FingerContactHand side,
-            float enterDistanceMeters = -0.005f,
-            float exitDistanceMeters = 0.005f,
-            int debounceFrames = 2,
-            float neighbourWindowMeters = 0.02f,
-            FingerContactStateMachine stateMachine = null)
+            float enterDistanceMeters,
+            float exitDistanceMeters,
+            int debounceFrames,
+            float neighbourWindowMeters,
+            FingerContactStateMachine hostStateMachine)
         {
             if (enterDistanceMeters > exitDistanceMeters)
                 throw new ArgumentException("enter threshold must be <= exit threshold (Schmitt band)");
             if (debounceFrames < 1)
                 throw new ArgumentException("debounce frames must be >= 1");
+            if (hostStateMachine == null)
+                throw new ArgumentNullException(nameof(hostStateMachine),
+                    "the canonical state machine is Host-owned and required (rework r4)");
             _side = side;
             _enterDistanceMeters = enterDistanceMeters;
             _exitDistanceMeters = exitDistanceMeters;
             _debounceFrames = debounceFrames;
             _neighbourWindowMeters = neighbourWindowMeters;
-            _stateMachine = stateMachine ?? new FingerContactStateMachine(
-                enterDistanceMeters, exitDistanceMeters, debounceFrames, debounceFrames);
+            _stateMachine = hostStateMachine;
             _fingers = new FingerState[10];
             for (int i = 0; i < _fingers.Length; i++) _fingers[i] = new FingerState();
         }
