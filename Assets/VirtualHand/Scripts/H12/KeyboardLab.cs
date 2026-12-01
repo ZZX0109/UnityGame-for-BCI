@@ -146,21 +146,30 @@ namespace Neuralife.VirtualHand
     }
 
     /// <summary>
-    /// GLM-H12-101 (rework 1): event-driven text buffer over positioned
-    /// fingertip probes. A character enters only when the canonical seam
-    /// classifies an authorized contact onto a key; missed targets (probe off
-    /// key) and cancelled contacts never reach the text.
+    /// GLM-H12-101 (rework 2): episode-aware event-driven text buffer. A
+    /// character enters ONLY through a typed Down event carrying an explicit
+    /// episode id, key identity, positioned fingertip probe and authorization
+    /// flag from the canonical seam. Duplicate Down events for the same
+    /// episode are idempotent (appended once); a new episode on the same
+    /// finger+key is a fresh, distinct press. Missed and cancelled events
+    /// never reach the text but are counted for the explicit denominators.
     /// </summary>
     public sealed class KeyboardTextBuffer
     {
         private readonly StringBuilder typed = new StringBuilder();
+        private readonly Dictionary<long, KeyboardLab.Finger> episodeFinger =
+            new Dictionary<long, KeyboardLab.Finger>();
         private readonly Dictionary<KeyboardLab.Finger, char> heldByFinger =
             new Dictionary<KeyboardLab.Finger, char>();
+        private readonly HashSet<long> confirmedEpisodes = new HashSet<long>();
         private int confirmedCount;
+        private int duplicateCount;
         private int missedCount;
         private int cancelledCount;
 
         public int ConfirmedCount { get { return confirmedCount; } }
+
+        public int DuplicateCount { get { return duplicateCount; } }
 
         public int MissedCount { get { return missedCount; } }
 
@@ -168,13 +177,18 @@ namespace Neuralife.VirtualHand
 
         public string Text { get { return typed.ToString(); } }
 
+        /// <summary>Per-finger held keys (episode-aware Down state).</summary>
+        public IReadOnlyDictionary<KeyboardLab.Finger, char> HeldByFinger { get { return heldByFinger; } }
+
         /// <summary>
-        /// Applies a positioned fingertip press. Authorized + on-key → letter
-        /// appended; authorized but off-board → missed; unauthorized (contact
-        /// not authorized by the owning system) → cancelled. Each input is
-        /// exactly one of confirmed/missed/cancelled.
+        /// Applies a typed authorized Down event. The event carries its
+        /// episode id, the intended key identity and the positioned fingertip
+        /// probe; the canonical seam re-classifies the probe and the key
+        /// identity must agree. Exactly one of confirmed/duplicate/missed/
+        /// cancelled is counted per event.
         /// </summary>
-        public KeyboardLab.FingertipProbe Press(KeyboardLab.Finger finger, Vector3 fingertipPositionMeters, bool contactAuthorized)
+        public KeyboardLab.FingertipProbe Down(
+            long episodeId, char key, KeyboardLab.Finger finger, Vector3 fingertipPositionMeters, bool contactAuthorized)
         {
             var probe = KeyboardLab.FingertipProbe.Create(finger, fingertipPositionMeters, contactAuthorized);
 
@@ -183,8 +197,13 @@ namespace Neuralife.VirtualHand
                 cancelledCount++;
                 return probe;
             }
-            // Pure-lab path: the probe position is already board-local
-            // (u, v, n) metres as the seam's plane probe expects.
+            if (confirmedEpisodes.Contains(episodeId))
+            {
+                // Duplicate terminal for an episode we already consumed.
+                duplicateCount++;
+                return probe;
+            }
+
             if (!VirtualKeyboardGeometry.TryGetCandidate(
                 fingertipPositionMeters.x, fingertipPositionMeters.y, fingertipPositionMeters.z,
                 out var candidate))
@@ -192,9 +211,25 @@ namespace Neuralife.VirtualHand
                 missedCount++;
                 return probe;
             }
+            if (candidate.Key != char.ToUpperInvariant(key))
+            {
+                // Probe and declared key identity disagree: treat as missed.
+                missedCount++;
+                return probe;
+            }
+
+            confirmedEpisodes.Add(episodeId);
+            episodeFinger[episodeId] = finger;
+            heldByFinger[finger] = candidate.Key;
             typed.Append(candidate.Key);
             confirmedCount++;
             return probe;
+        }
+
+        /// <summary>Releases the finger's Down state (Up event); text is untouched.</summary>
+        public bool Up(KeyboardLab.Finger finger)
+        {
+            return heldByFinger.Remove(finger);
         }
 
         public bool Backspace()
@@ -210,7 +245,9 @@ namespace Neuralife.VirtualHand
         public void Reset()
         {
             typed.Length = 0;
+            episodeFinger.Clear();
             heldByFinger.Clear();
+            confirmedEpisodes.Clear();
         }
     }
 }
