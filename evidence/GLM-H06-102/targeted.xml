@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="9" result="Passed" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-01 09:39:58Z" end-time="2026-12-01 09:39:58Z" duration="0.0415306">
+  <test-suite type="TestSuite" id="1251" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="207" result="Passed" start-time="2026-12-01 09:39:58Z" end-time="2026-12-01 09:39:58Z" duration="0.041531" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1489" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h06-102/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="182" result="Passed" start-time="2026-12-01 09:39:58Z" end-time="2026-12-01 09:39:58Z" duration="0.034094" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="31596" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1490" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="180" result="Passed" start-time="2026-12-01 09:39:58Z" end-time="2026-12-01 09:39:58Z" duration="0.033607" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1491" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="180" result="Passed" start-time="2026-12-01 09:39:58Z" end-time="2026-12-01 09:39:58Z" duration="0.030288" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1493" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="155" result="Passed" start-time="2026-12-01 09:39:58Z" end-time="2026-12-01 09:39:58Z" duration="0.026746" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1335" name="ArmReachGeometryTests" fullname="Neuralife.VirtualHand.Tests.ArmReachGeometryTests" classname="Neuralife.VirtualHand.Tests.ArmReachGeometryTests" runstate="Runnable" testcasecount="9" result="Passed" start-time="2026-12-01 09:39:58Z" end-time="2026-12-01 09:39:58Z" duration="0.022592" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1341" name="BeyondBandPosesAreClampedBySolverExactlyOutsideAnnulus" fullname="Neuralife.VirtualHand.Tests.ArmReachGeometryTests.BeyondBandPosesAreClampedBySolverExactlyOutsideAnnulus" methodname="BeyondBandPosesAreClampedBySolverExactlyOutsideAnnulus" classname="Neuralife.VirtualHand.Tests.ArmReachGeometryTests" runstate="Runnable" seed="778667776" result="Passed" start-time="2026-12-01 09:39:58Z" end-time="2026-12-01 09:39:58Z" duration="0.009306" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1343" name="ElbowPoleDegenerateInputsReturnZero" fullname="Neuralife.VirtualHand.Tests.ArmReachGeometryTests.ElbowPoleDegenerateInputsReturnZero" methodname="ElbowPoleDegenerateInputsReturnZero" classname="Neuralife.VirtualHand.Tests.ArmReachGeometryTests" runstate="Runnable" seed="291972647" result="Passed" start-time="2026-12-01 09:39:58Z" end-time="2026-12-01 09:39:58Z" duration="0.000777" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1342" name="ElbowPoleIsUnitOutwardAndPerpendicularToTargetDirection" fullname="Neuralife.VirtualHand.Tests.ArmReachGeometryTests.ElbowPoleIsUnitOutwardAndPerpendicularToTargetDirection" methodname="ElbowPoleIsUnitOutwardAndPerpendicularToTargetDirection" classname="Neuralife.VirtualHand.Tests.ArmReachGeometryTests" runstate="Runnable" seed="1091254420" result="Passed" start-time="2026-12-01 09:39:58Z" end-time="2026-12-01 09:39:58Z" duration="0.002976" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1338" name="InnerHoleAndOuterBoundaryAreBothRejected" fullname="Neuralife.VirtualHand.Tests.ArmReachGeometryTests.InnerHoleAndOuterBoundaryAreBothRejected" methodname="InnerHoleAndOuterBoundaryAreBothRejected" classname="Neuralife.VirtualHand.Tests.ArmReachGeometryTests" runstate="Runnable" seed="1145438924" result="Passed" start-time="2026-12-01 09:39:58Z" end-time="2026-12-01 09:39:58Z" duration="0.000221" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1340" name="MultiPoseCrossCheckAgainstProductionSolver" fullname="Neuralife.VirtualHand.Tests.ArmReachGeometryTests.MultiPoseCrossCheckAgainstProductionSolver" methodname="MultiPoseCrossCheckAgainstProductionSolver" classname="Neuralife.VirtualHand.Tests.ArmReachGeometryTests" runstate="Runnable" seed="1300005683" result="Passed" start-time="2026-12-01 09:39:58Z" end-time="2026-12-01 09:39:58Z" duration="0.000655" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1336" name="ProfileRejectsNonFiniteNonPositiveAndImplausible" fullname="Neuralife.VirtualHand.Tests.ArmReachGeometryTests.ProfileRejectsNonFiniteNonPositiveAndImplausible" methodname="ProfileRejectsNonFiniteNonPositiveAndImplausible" classname="Neuralife.VirtualHand.Tests.ArmReachGeometryTests" runstate="Runnable" seed="1369869583" result="Passed" start-time="2026-12-01 09:39:58Z" end-time="2026-12-01 09:39:58Z" duration="0.000146" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1339" name="ReachBoundariesMatchAnalyticFormulas" fullname="Neuralife.VirtualHand.Tests.ArmReachGeometryTests.ReachBoundariesMatchAnalyticFormulas" methodname="ReachBoundariesMatchAnalyticFormulas" classname="Neuralife.VirtualHand.Tests.ArmReachGeometryTests" runstate="Runnable" seed="1877944382" result="Passed" start-time="2026-12-01 09:39:58Z" end-time="2026-12-01 09:39:58Z" duration="0.000201" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1337" name="ReachSetIsAnAnnulusNotAStraightLineDistance" fullname="Neuralife.VirtualHand.Tests.ArmReachGeometryTests.ReachSetIsAnAnnulusNotAStraightLineDistance" methodname="ReachSetIsAnAnnulusNotAStraightLineDistance" classname="Neuralife.VirtualHand.Tests.ArmReachGeometryTests" runstate="Runnable" seed="157679394" result="Passed" start-time="2026-12-01 09:39:58Z" end-time="2026-12-01 09:39:58Z" duration="0.000235" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1344" name="SampledPosesAreDeterministicAndMidBand" fullname="Neuralife.VirtualHand.Tests.ArmReachGeometryTests.SampledPosesAreDeterministicAndMidBand" methodname="SampledPosesAreDeterministicAndMidBand" classname="Neuralife.VirtualHand.Tests.ArmReachGeometryTests" runstate="Runnable" seed="1373604776" result="Passed" start-time="2026-12-01 09:39:58Z" end-time="2026-12-01 09:39:58Z" duration="0.000291" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
