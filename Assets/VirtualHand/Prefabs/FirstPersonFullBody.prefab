@@ -705,6 +705,9 @@ MonoBehaviour:
   - {fileID: 493266212026473723}
   - {fileID: 6416851252460796362}
   AdditionalHidden: []
+  TorsoRenderers:
+  - {fileID: 547521092853242520}
+  SleeveRenderers: []
 --- !u!114 &341931928377453330
 MonoBehaviour:
   m_ObjectHideFlags: 0

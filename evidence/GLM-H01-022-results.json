@@ -1,0 +1,116 @@
+{
+  "task": "GLM-H01-022",
+  "generated_at": "2026-12-01",
+  "agent": "glm",
+  "model": "new-provider/glm-5.3-flash",
+  "worktree": "C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h01-022",
+  "branch": "agent/glm-h01-022",
+  "baseline_commit": "d2f74a9",
+  "results": {
+    "rework3_editmode_targeted": {
+      "filter": "Neuralife.VirtualHand.Tests.GLM_H01_022Tests",
+      "platform": "EditMode",
+      "unity": "2022.3.62f3c1",
+      "exit_code": 0,
+      "total": 14,
+      "passed": 14,
+      "failed": 0,
+      "xml": "evidence/logs/glm-h01-022-rework3-editmode.xml",
+      "log": "evidence/logs/glm-h01-022-rework3-editmode.log",
+      "honest_intermediates": [
+        "run A: 3x CS1503 compile error (IEnumerable vs Renderer[]) — fixed",
+        "run B: 10/14, four MissingReferenceException from an illegal double-renderer fixture (AddComponent<SkinnedMeshRenderer> next to MeshRenderer destroys the first) — fixture now creates the head as SkinnedMeshRenderer directly"
+      ]
+    },
+    "rework3_playmode_targeted": {
+      "filter": "Neuralife.VirtualHand.PlayTests.GLM_H01_022PlayModeTests",
+      "platform": "PlayMode",
+      "unity": "2022.3.62f3c1",
+      "exit_code": 0,
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "xml": "evidence/logs/glm-h01-022-rework3-playmode.xml",
+      "log": "evidence/logs/glm-h01-022-rework3-playmode.log",
+      "honest_intermediates": [
+        "run A: compile error CS0246 (missing UnityEngine.TestTools using after cleanup) — fixed",
+        "run B: 1/2 — the re-enable assertion contradicted the component's OnEnable resume contract (still-requested first person re-applies occlusion); test aligned to the contract and the contract now verified"
+      ]
+    },
+    "rework3_playmode": {
+      "filter": "Neuralife.VirtualHand.PlayTests.GLM_H01_022PlayModeTests",
+      "platform": "PlayMode",
+      "unity": "2022.3.62f3c1",
+      "exit_code": 0,
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "xml": "evidence/logs/glm-h01-022-rework3-playmode.xml"
+    },
+    "rework3_editmode": {
+      "filter": "Neuralife.VirtualHand.Tests.GLM_H01_022Tests",
+      "platform": "EditMode",
+      "unity": "2022.3.62f3c1",
+      "exit_code": 0,
+      "total": 14,
+      "passed": 14,
+      "failed": 0,
+      "xml": "evidence/logs/glm-h01-022-rework3-editmode.xml"
+    }
+  },
+  "rework2_response": {
+    "codex_findings": [
+      "production entry not wired: authored FirstPersonFullBody.prefab still binds FirstPersonVisibility; GameIntegrationAdapter never calls the new component",
+      "a renderer shared between Head and Torso partitions could receive conflicting writes (a hidden decision overwritten by a later visible one)",
+      "no real lifecycle PlayMode evidence; programmatic EditMode fixtures only"
+    ],
+    "architecture": "SINGLE writer: Body.FirstPersonVisibility is the only renderer.enabled ledger; the pure FirstPersonOcclusionPolicy matrix decides; the round-1 standalone FirstPersonVisibilityApplier was DELETED (it would have been a second writer)",
+    "changes": [
+      "FirstPersonVisibility.cs rewritten as policy-driven single writer: keeps its snapshot/restore lifecycle; new TorsoRenderers/SleeveRenderers bindings; ApplyMode(cameraMode,pose) + SetBodyPose(pose) with fail-closed refusal of unrecognized inputs; occlusion-wins conflict merge with one typed warning per conflict; legacy SetFirstPerson(bool) routes through the same ledger",
+      "GameIntegrationAdapter.SetFirstPerson -> visibility.ApplyMode(FirstPerson/ThirdPerson, CurrentBodyPose); SetSeated -> visibility.SetBodyPose(Seated/Standing); new public WireForTest seam (same idempotent Wire)",
+      "FirstPersonFullBody.prefab: TorsoRenderers <- Body partition SMR (547521092853242520), SleeveRenderers empty (no sleeve partition exists in the authored asset)",
+      "FirstPersonFullBodyBuilder.cs: same bindings on rebuild + honest attach-log line that the sleeve rule is verified programmatically because no sleeve partition exists",
+      "DELETED round-1 FirstPersonVisibilityApplier.cs (+meta)",
+      "NEW PlayMode suite Assets/VirtualHand/Tests/PlayMode/GLM-H01-022PlayModeTests.cs instantiating the AUTHORED prefab through GameIntegrationAdapter.SetFirstPerson/SetSeated: real renderer state across FP/seated->standing->TP restore (A/B/A), runtime conflicting binding never re-shows the head, component disable restores, re-enable resumes per the OnEnable contract"
+    ],
+    "asset_partition_note": "authored partitions: Head x4 SMR, Body x1, Clothing x2, Shoes x1 — no hand/wrist/sleeve partitions exist, so the seated/standing sleeve rule is verified by the policy contract + programmatic fixtures (EditMode), and the prefab carries only the Head/Torso rules. Recorded per the Codex instruction to state which partition is missing."
+  },
+  "test_cases_editmode": [
+    "ThirdPerson_EveryPartVisible_BothPosesBothSides",
+    "FirstPerson_HeadAlwaysOcluded_BothPosesBothSides",
+    "FirstPerson_HandsAndWristsVisible_SeatedOrStanding",
+    "FirstPerson_Sleeves_SeatedOccluded_StandingVisible",
+    "FirstPerson_TorsoVisible_BothPoses",
+    "UnrecognizedInputs_FailClosed_WithTypedReason",
+    "ApplyCameraMode_InvokesCallbackOnlyForRecognizedInput_AndNeverDeletesGeometry",
+    "FullRegressionMatrix_Pinned",
+    "Determinism_SameInputs_SameDecision",
+    "Writer_RealRendererState_AcrossModeAndPoseSwitches_RestoresExactly",
+    "Writer_ConflictingBinding_OcclusionWins_HeadNeverReshown",
+    "Writer_PreservesExternallyDisabledRenderer_OnRestore",
+    "Writer_UnrecognizedInput_WritesNothing",
+    "Writer_LegacySetFirstPerson_StillRestores"
+  ],
+  "test_cases_playmode": [
+    "FirstPerson_SeatedAndStanding_ThroughAdapter_RealRendererState",
+    "ConflictingBinding_HeadNeverReshown_AndDisableRestores"
+  ],
+  "scope_notes": [
+    "Scope strictly per Codex addendum: FirstPersonVisibility.cs, GameIntegrationAdapter.cs, FirstPersonFullBody.prefab visibility bindings, FirstPersonFullBodyBuilder.cs sync, own task files, new PlayMode test. FirstPersonHands.prefab / HandInputRouter / ControllerHandPair / H18 contracts untouched.",
+    "No full regression this round (single-task round; <3 compatible tasks since last wide run)."
+  ],
+  "rework3_response": {
+    "codex_findings": [
+      "ApplyMode/SetBodyPose keep writing renderer.enabled while the component is disabled",
+      "OnEnable re-captures already-written states; leaving first person may treat hidden as original"
+    ],
+    "changes": [
+      "disabled components RECORD requests only (CurrentCameraMode/CurrentBodyPose + new _pendingFirstPerson flag); zero renderer writes",
+      "OnEnable captures the pristine states exactly once BEFORE any write, then applies the pending request; third-person requests while disabled need no write",
+      "new PlayMode edge: disable -> request FP + pose switches via the adapter (zero-write asserted) -> re-enable (applies once) -> leave FP -> authored states restored exactly"
+    ],
+    "honest_intermediates": [
+      "first PlayMode run 2/3: the disabled request did not set a pending flag so re-enable applied nothing — _pendingFirstPerson added, then all green"
+    ]
+  }
+}

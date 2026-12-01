@@ -1,5 +1,6 @@
 using UnityEngine;
 using Neuralife.VirtualHand.Body;
+using Neuralife.VirtualHand.Appearance;
 
 namespace Neuralife.VirtualHand
 {
@@ -36,6 +37,13 @@ namespace Neuralife.VirtualHand
         HandTrackingFrame _lastLeft, _lastRight;
 
         void Awake() => Wire();
+
+        /// <summary>
+        /// GLM-H01-022 test seam: runs the same idempotent wiring as Awake
+        /// for tests that instantiate the authored prefab without going
+        /// through the normal scene startup order.
+        /// </summary>
+        public void WireForTest() => Wire();
 
         // Idempotent: only searches for a field that is still empty, so components
         // added after Awake (e.g. built by the prefab builder at runtime) are picked up.
@@ -97,6 +105,12 @@ namespace Neuralife.VirtualHand
                 if (poseController.CurrentPoseName != idlePose)
                     poseController.ApplyPose(idlePose);
             }
+            // GLM-H01-022: the seated/standing entry also drives the occlusion
+            // policy's sleeve rule (visible while standing, occluded while
+            // seated); while third person is active the pose is only recorded.
+            if (visibility)
+                visibility.SetBodyPose(seated ? FirstPersonOcclusionPolicy.BodyPose.Seated
+                    : FirstPersonOcclusionPolicy.BodyPose.Standing);
         }
 
         /// <summary>Feed per-frame planar velocity (m/s) and yaw rate (deg/s).</summary>
@@ -106,11 +120,15 @@ namespace Neuralife.VirtualHand
             if (locomotion) locomotion.SetLocomotionInput(planarVelocity, yawDeltaPerSecond);
         }
 
-        /// <summary>First-person mode hides the head renderer only; never the body logic.</summary>
+        /// <summary>First-person mode applies the occlusion policy; never the body logic.</summary>
         public void SetFirstPerson(bool firstPerson)
         {
             Wire();
-            if (visibility) visibility.SetFirstPerson(firstPerson);
+            if (visibility)
+                visibility.ApplyMode(
+                    firstPerson ? FirstPersonOcclusionPolicy.CameraMode.FirstPerson
+                                : FirstPersonOcclusionPolicy.CameraMode.ThirdPerson,
+                    visibility.CurrentBodyPose); // keep the recorded seated/standing state
         }
 
         /// <summary>Realistic ↔ blue-transparent appearance, no motion/collision side effects.</summary>
