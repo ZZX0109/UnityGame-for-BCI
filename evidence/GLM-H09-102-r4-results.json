@@ -1,0 +1,23 @@
+{
+  "task": "GLM-H09-102",
+  "title": "grasp physics simulator — rework 4 (episode-identity terminal gating)",
+  "generatedAt": "2026-12-02T02:20+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.GLMH09102Tests",
+    "resultsXml": "Logs/glm-h09-102-r4-results.xml",
+    "resultsXmlSha256": "8c1081236fec76331abb56e7feebe06eea7739aac64d5fa32aa138c2ef468315",
+    "total": 15, "passed": 15, "failed": 0, "exitCode": 0
+  },
+  "fixes": [
+    "Episode records the acquire TransitionSequence (AcquireSequence) of the owner transition that opened it",
+    "GraspReleased/GraspCancelled are gated by episode identity: terminal sequence must be strictly NEWER than the open episode's AcquireSequence, else it is a stale re-delivery from a previous episode of the same object — logged and refused without touching the episode",
+    "Re-acquisition scenario verified: acquire(1) -> release(2) -> reacquire(4) then re-delivered release(2)/cancel(3) are refused (episode survives), while a genuinely newer release(5) still closes it",
+    "Terminals for unheld objects remain silently ignored; Host authority consumed read-only, unchanged"
+  ],
+  "newCases": [
+    { "name": "R4_StaleTerminalAfterReacquisition_DoesNotCloseNewEpisode", "result": "Passed" },
+    { "name": "R4_TerminalForUnheldObject_IsStillSilentlyIgnored", "result": "Passed" }
+  ]
+}

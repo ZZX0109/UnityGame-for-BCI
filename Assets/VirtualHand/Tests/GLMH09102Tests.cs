@@ -282,5 +282,53 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsFalse(owner.IsHeld(11));
             Assert.IsFalse(synthetic.IsHeld(11));
         }
+
+        [Test]
+        public void R4_StaleTerminalAfterReacquisition_DoesNotCloseNewEpisode()
+        {
+            var rt = new GLMH09102Runtime(); // owner path only
+            rt.Register(20, Cfg(mass: 0.2f, friction: 0.8f));
+            GraspTransition T(GraspTransitionType type, ulong seq, double t) => new GraspTransition
+            {
+                Type = type, ObjectId = 20, OwnerHand = FingerContactHand.Left, HasOwner = true,
+                ParticipatingFingers = new[] { FingerContactFinger.Index },
+                Mode = GraspMode.Pinch, Time = t, TransitionSequence = seq,
+            };
+
+            // Episode A: acquire (seq 1) then release (seq 2) closes it.
+            Assert.AreEqual(1, rt.ConsumeOwnerTransitions(new[] { T(GraspTransitionType.GraspAcquired, 1, 1.0) }, 1f));
+            Assert.AreEqual(1, rt.ConsumeOwnerTransitions(new[] { T(GraspTransitionType.GraspReleased, 2, 1.5) }, 1f));
+            Assert.IsFalse(rt.IsHeld(20));
+
+            // Episode B: reacquire (seq 4).
+            Assert.AreEqual(1, rt.ConsumeOwnerTransitions(new[] { T(GraspTransitionType.GraspAcquired, 4, 3.0) }, 1f));
+            Assert.IsTrue(rt.IsHeld(20));
+
+            // Stale re-delivery of the OLD release (seq 2/3 <= acquire 4) must be refused.
+            Assert.AreEqual(0, rt.ConsumeOwnerTransitions(new[] { T(GraspTransitionType.GraspReleased, 2, 3.1) }, 1f),
+                "a re-delivered terminal from a previous episode must not close the reacquired episode");
+            Assert.AreEqual(0, rt.ConsumeOwnerTransitions(new[] { T(GraspTransitionType.GraspCancelled, 3, 3.2) }, 1f),
+                "a stale cancel must not drop the reacquired episode either");
+            Assert.IsTrue(rt.IsHeld(20), "the new episode survives stale terminals");
+            StringAssert.Contains("stale sequence", rt.Log[rt.Log.Count - 1]);
+
+            // A genuinely newer terminal still closes it (Host authority unchanged).
+            Assert.AreEqual(1, rt.ConsumeOwnerTransitions(new[] { T(GraspTransitionType.GraspReleased, 5, 3.5) }, 1f));
+            Assert.IsFalse(rt.IsHeld(20));
+        }
+
+        [Test]
+        public void R4_TerminalForUnheldObject_IsStillSilentlyIgnored()
+        {
+            var rt = new GLMH09102Runtime();
+            Assert.AreEqual(0, rt.ConsumeOwnerTransitions(new[]
+            {
+                new GraspTransition { Type = GraspTransitionType.GraspReleased, ObjectId = 30,
+                    OwnerHand = FingerContactHand.Left, HasOwner = true,
+                    ParticipatingFingers = System.Array.Empty<FingerContactFinger>(),
+                    Mode = GraspMode.Pinch, Time = 1.0, TransitionSequence = 9 },
+            }, 1f));
+            Assert.IsFalse(rt.IsHeld(30));
+        }
     }
 }

@@ -99,6 +99,8 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
             public Vector3 LastObjectPosition;
             public bool HasLastPosition;
             public GraspDiagnostics Diagnostics;
+            /// <summary>Rework r4: sequence of the owner transition that opened this episode; stale terminals are gated against it.</summary>
+            public ulong AcquireSequence;
         }
 
         private readonly Dictionary<int, Episode> _held = new Dictionary<int, Episode>();
@@ -160,7 +162,7 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
         /// <paramref name="aperture01"/> is the current finger aperture
         /// (0..1 squeeze ratio) reported by the control layer.
         /// </summary>
-        private bool BeginHold(int objectId, FingerContactHand hand, double time, float aperture01)
+        private bool BeginHold(int objectId, FingerContactHand hand, double time, float aperture01, ulong acquireSequence)
         {
             if (_held.ContainsKey(objectId))
             {
@@ -178,6 +180,7 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
                 Hand = hand,
                 StartTime = time,
                 SqueezeN = Mathf.Clamp01(aperture01) * MaxSqueezeForceN,
+                AcquireSequence = acquireSequence,
             };
             ep.Diagnostics = new GraspDiagnostics { ObjectId = objectId };
             UpdateForces(ep, cfg, velocity: Vector3.zero, dt: 0f);
@@ -197,7 +200,7 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
             if (!_allowSyntheticStarts)
                 throw new InvalidOperationException(
                     "raw synthetic starts are forbidden on this runtime; episodes may only open via ConsumeOwnerTransitions (construct with allowRawSyntheticStarts: true for an isolated fixture runtime)");
-            bool opened = BeginHold(objectId, hand, time, aperture01);
+            bool opened = BeginHold(objectId, hand, time, aperture01, acquireSequence: 0);
             if (opened) _log.Add($"{time:F3} object {objectId}: [SYNTHETIC] raw start accepted in isolated fixture runtime");
             return opened;
         }
@@ -298,6 +301,12 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
         /// opens a hold (with the reported aperture); GraspReleased /
         /// GraspCancelled close it (Cancel = drop). No episode is ever
         /// opened or overwritten without a confirmed owner transition.
+        /// Rework r4: terminals are gated by EPISODE IDENTITY — the episode
+        /// remembers the acquire TransitionSequence and a terminal whose
+        /// sequence is not strictly newer is a stale re-delivery (e.g. a
+        /// replayed release from a previous episode of the same object)
+        /// and is refused without touching the episode. Host authority is
+        /// consumed read-only; nothing here mutates the stream.
         /// </summary>
         public int ConsumeOwnerTransitions(IReadOnlyList<GraspTransition> transitions, float aperture01)
         {
@@ -309,23 +318,33 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
                 {
                     case GraspTransitionType.GraspAcquired:
                         if (t.HasOwner &&
-                            BeginHold(t.ObjectId, t.OwnerHand, t.Time, aperture01))
+                            BeginHold(t.ObjectId, t.OwnerHand, t.Time, aperture01, t.TransitionSequence))
                             changed++;
                         break;
 
                     case GraspTransitionType.GraspReleased:
-                        if (IsHeld(t.ObjectId))
+                        if (_held.TryGetValue(t.ObjectId, out var heldEp) &&
+                            heldEp.AcquireSequence < t.TransitionSequence)
                         {
                             EndHold(t.ObjectId, FingerContactEventType.Up, t.Time);
                             changed++;
                         }
+                        else if (_held.ContainsKey(t.ObjectId))
+                        {
+                            _log.Add($"{t.Time:F3} object {t.ObjectId}: terminal refused (stale sequence {t.TransitionSequence} <= acquire sequence of the open episode — re-delivery from a previous episode)");
+                        }
                         break;
 
                     case GraspTransitionType.GraspCancelled:
-                        if (IsHeld(t.ObjectId))
+                        if (_held.TryGetValue(t.ObjectId, out var cancelEp) &&
+                            cancelEp.AcquireSequence < t.TransitionSequence)
                         {
                             EndHold(t.ObjectId, FingerContactEventType.Cancel, t.Time);
                             changed++;
+                        }
+                        else if (_held.ContainsKey(t.ObjectId))
+                        {
+                            _log.Add($"{t.Time:F3} object {t.ObjectId}: terminal refused (stale sequence {t.TransitionSequence} <= acquire sequence of the open episode — re-delivery from a previous episode)");
                         }
                         break;
                 }
