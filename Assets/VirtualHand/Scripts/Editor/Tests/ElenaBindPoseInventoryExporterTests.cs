@@ -37,11 +37,23 @@ namespace Neuralife.VirtualHand.Tests
 
             foreach (ElenaBindPoseInventoryExporter.HandRecord hand in result.Hands)
             {
+                Assert.IsFalse(string.IsNullOrEmpty(hand.DependencyHash));
+                Assert.IsFalse(string.IsNullOrEmpty(hand.UnityVersion));
+                Assert.Greater(hand.RendererBindings.Count, 0);
                 for (int i = 1; i < hand.Bones.Count; i++)
                 {
                     int order = string.CompareOrdinal(hand.Bones[i - 1].Path, hand.Bones[i].Path);
                     Assert.LessOrEqual(order, 0,
                         "records must be sorted by path (traversal-independent)");
+                }
+                foreach (ElenaBindPoseInventoryExporter.BoneRecord bone in hand.Bones)
+                {
+                    Assert.AreEqual(16, bone.LocalMatrixRowMajor.Length);
+                    Assert.AreEqual(16, bone.WorldMatrixRowMajor.Length);
+                    float[] q = bone.LocalRotationXyzw;
+                    float norm = Mathf.Sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
+                    Assert.AreEqual(1f, norm, 1e-5f);
+                    Assert.GreaterOrEqual(q[3], 0f, "q/-q representative must be whole-quaternion canonical");
                 }
             }
         }
@@ -116,6 +128,35 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(Sha256(a), Sha256(b),
                 "two repeated exports from the same imported assets must have identical SHA-256");
             Assert.IsFalse(string.IsNullOrEmpty(a));
+        }
+
+        [Test]
+        public void Export_RendererBindingsRetainEveryRendererIndexAndMeshIdentity()
+        {
+            var result = ElenaBindPoseInventoryExporter.ExportFromPrefabs(LeftPrefabPath, RightPrefabPath);
+            foreach (var hand in result.Hands)
+            {
+                GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(hand.PrefabPath);
+                GameObject instance = UnityEngine.Object.Instantiate(prefab);
+                try
+                {
+                    int expected = 0;
+                    foreach (SkinnedMeshRenderer renderer in instance.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                    {
+                        if (renderer.sharedMesh == null) continue;
+                        expected += Mathf.Min(renderer.bones.Length, renderer.sharedMesh.bindposes.Length);
+                    }
+                    Assert.AreEqual(expected, hand.RendererBindings.Count);
+                    foreach (var binding in hand.RendererBindings)
+                    {
+                        Assert.IsFalse(string.IsNullOrEmpty(binding.RendererPath));
+                        Assert.IsFalse(string.IsNullOrEmpty(binding.MeshName));
+                        Assert.IsFalse(string.IsNullOrEmpty(binding.BonePath));
+                        Assert.AreEqual(16, binding.BindPoseRowMajor.Length);
+                    }
+                }
+                finally { UnityEngine.Object.DestroyImmediate(instance); }
+            }
         }
 
         [Test]

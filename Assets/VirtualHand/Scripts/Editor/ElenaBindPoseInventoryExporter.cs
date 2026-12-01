@@ -22,7 +22,7 @@ namespace Neuralife.VirtualHand.Editor
     /// </summary>
     public static class ElenaBindPoseInventoryExporter
     {
-        public const string Schema = "bind-pose-inventory/v1";
+        public const string Schema = "bind-pose-inventory/v2";
         public const string LeftPrefabPath = "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab";
         public const string RightPrefabPath = "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab";
         public const string OutputPath = "evidence/GLM-H01-151/bind-pose-inventory.json";
@@ -32,11 +32,26 @@ namespace Neuralife.VirtualHand.Editor
         {
             public string Path;
             public string ParentPath; // null for direct children of the side root
-            public float[] LocalPositionM;
+            public float[] LocalPositionParentUnits;
             public float[] LocalRotationXyzw;
             public float[] LocalScale;
+            public float[] LocalMatrixRowMajor;
+            public float[] WorldMatrixRowMajor;
             public float[] BindPoseRowMajor; // null when no renderer bone matches
             public int? BindPoseRendererIndex;
+            public string BindPoseRendererPath;
+        }
+
+        /// <summary>One lossless SMR bones[i] to bindposes[i] association.</summary>
+        public sealed class RendererBindingRecord
+        {
+            public string RendererPath;
+            public string MeshAssetPath;
+            public string MeshGuid;
+            public string MeshName;
+            public int BoneIndex;
+            public string BonePath;
+            public float[] BindPoseRowMajor;
         }
 
         /// <summary>One hand side of the inventory.</summary>
@@ -45,7 +60,10 @@ namespace Neuralife.VirtualHand.Editor
             public string Side;
             public string PrefabPath;
             public string AssetGuid;
+            public string DependencyHash;
+            public string UnityVersion;
             public List<BoneRecord> Bones = new List<BoneRecord>();
+            public List<RendererBindingRecord> RendererBindings = new List<RendererBindingRecord>();
         }
 
         /// <summary>Export result: inventory plus typed diagnostics.</summary>
@@ -84,7 +102,9 @@ namespace Neuralife.VirtualHand.Editor
                 throw new InvalidOperationException($"[ElenaBindPoseInventoryExporter] prefab missing: {prefabPath}");
 
             var hand = new HandRecord { Side = side, PrefabPath = prefabPath,
-                                        AssetGuid = AssetDatabase.AssetPathToGUID(prefabPath) };
+                                        AssetGuid = AssetDatabase.AssetPathToGUID(prefabPath),
+                                        DependencyHash = AssetDatabase.GetAssetDependencyHash(prefabPath).ToString(),
+                                        UnityVersion = Application.unityVersion };
             GameObject instance = (GameObject)UnityEngine.Object.Instantiate(prefab);
             try
             {
@@ -109,12 +129,15 @@ namespace Neuralife.VirtualHand.Editor
                 {
                     Path = BonePath(root, t),
                     ParentPath = t.parent == root ? null : BonePath(root, t.parent),
-                    LocalPositionM = new[] { t.localPosition.x, t.localPosition.y, t.localPosition.z },
-                    LocalRotationXyzw = new[]
-                        { t.localRotation.x, t.localRotation.y, t.localRotation.z, t.localRotation.w },
+                    LocalPositionParentUnits = new[] { t.localPosition.x, t.localPosition.y, t.localPosition.z },
+                    LocalRotationXyzw = CanonicalQuaternion(t.localRotation),
                     LocalScale = new[] { t.localScale.x, t.localScale.y, t.localScale.z },
+                    LocalMatrixRowMajor = ToRowMajor(Matrix4x4.TRS(
+                        t.localPosition, t.localRotation, t.localScale)),
+                    WorldMatrixRowMajor = ToRowMajor(t.localToWorldMatrix),
                     BindPoseRowMajor = null,
-                    BindPoseRendererIndex = null
+                    BindPoseRendererIndex = null,
+                    BindPoseRendererPath = null
                 };
                 hand.Bones.Add(record);
             }
@@ -141,6 +164,8 @@ namespace Neuralife.VirtualHand.Editor
 
             foreach (SkinnedMeshRenderer renderer in renderers)
             {
+                string rendererPath = BonePath(root, renderer.transform);
+                if (string.IsNullOrEmpty(rendererPath)) rendererPath = "<root>";
                 Mesh mesh = renderer.sharedMesh;
                 if (mesh == null)
                 {
@@ -161,18 +186,29 @@ namespace Neuralife.VirtualHand.Editor
                         continue;
                     }
                     string key = BonePath(root, bones[i]);
+                    string meshPath = AssetDatabase.GetAssetPath(mesh);
+                    hand.RendererBindings.Add(new RendererBindingRecord
+                    {
+                        RendererPath = rendererPath,
+                        MeshAssetPath = meshPath,
+                        MeshGuid = string.IsNullOrEmpty(meshPath) ? string.Empty :
+                            AssetDatabase.AssetPathToGUID(meshPath),
+                        MeshName = mesh.name,
+                        BoneIndex = i,
+                        BonePath = key,
+                        BindPoseRowMajor = ToRowMajor(mesh.bindposes[i])
+                    });
                     if (owners.TryGetValue(key, out string owner))
                     {
-                        if (owner != renderer.name &&
-                            !Approximately(matrices[key], mesh.bindposes[i]))
+                        if (!Approximately(matrices[key], mesh.bindposes[i]))
                         {
                             diagnostics.Add($"{side}:CONFLICT bone '{bones[i].name}': renderers " +
-                                            $"'{owner}' and '{renderer.name}' disagree on the bind matrix");
+                                            $"'{owner}' and '{rendererPath}' disagree on the bind matrix");
                         }
                         continue;
                     }
                     matrices[key] = mesh.bindposes[i];
-                    owners[key] = renderer.name;
+                    owners[key] = rendererPath;
                     indices[key] = i;
                 }
             }
@@ -183,8 +219,14 @@ namespace Neuralife.VirtualHand.Editor
                 {
                     record.BindPoseRowMajor = ToRowMajor(m);
                     record.BindPoseRendererIndex = indices[record.Path];
+                    record.BindPoseRendererPath = owners[record.Path];
                 }
             }
+            hand.RendererBindings.Sort((a, b) =>
+            {
+                int byRenderer = string.CompareOrdinal(a.RendererPath, b.RendererPath);
+                return byRenderer != 0 ? byRenderer : a.BoneIndex.CompareTo(b.BoneIndex);
+            });
         }
 
         /// <summary>
@@ -209,6 +251,21 @@ namespace Neuralife.VirtualHand.Editor
                 m.m20, m.m21, m.m22, m.m23,
                 m.m30, m.m31, m.m32, m.m33
             };
+        }
+
+        private static float[] CanonicalQuaternion(Quaternion value)
+        {
+            float magnitude = Mathf.Sqrt(Quaternion.Dot(value, value));
+            if (float.IsNaN(magnitude) || float.IsInfinity(magnitude) || magnitude < 1e-8f)
+                throw new InvalidDataException("transform quaternion must be finite and non-zero");
+            value = new Quaternion(value.x / magnitude, value.y / magnitude,
+                value.z / magnitude, value.w / magnitude);
+            bool negate = value.w < 0f || value.w == 0f &&
+                (value.x < 0f || value.x == 0f &&
+                 (value.y < 0f || value.y == 0f && value.z < 0f));
+            if (negate)
+                value = new Quaternion(-value.x, -value.y, -value.z, -value.w);
+            return new[] { value.x, value.y, value.z, value.w };
         }
 
         private static bool Approximately(Matrix4x4 a, Matrix4x4 b)
@@ -259,6 +316,10 @@ namespace Neuralife.VirtualHand.Editor
                 WriteString(sb, hand.PrefabPath);
                 sb.Write(",\n      \"asset_guid\": ");
                 WriteString(sb, hand.AssetGuid);
+                sb.Write(",\n      \"asset_dependency_hash\": ");
+                WriteString(sb, hand.DependencyHash);
+                sb.Write(",\n      \"unity_version\": ");
+                WriteString(sb, hand.UnityVersion);
                 sb.Write(",\n      \"bones\": [\n");
                 for (int b = 0; b < hand.Bones.Count; b++)
                 {
@@ -267,18 +328,39 @@ namespace Neuralife.VirtualHand.Editor
                     WriteString(sb, bone.Path);
                     sb.Write(", \"parent_path\": ");
                     WriteNullableString(sb, bone.ParentPath);
-                    sb.Write(", \"local_position_m\": ");
-                    WriteFloatArray(sb, bone.LocalPositionM);
+                    sb.Write(", \"local_position_parent_units\": ");
+                    WriteFloatArray(sb, bone.LocalPositionParentUnits);
                     sb.Write(", \"local_rotation_xyzw\": ");
                     WriteFloatArray(sb, bone.LocalRotationXyzw);
                     sb.Write(", \"local_scale\": ");
                     WriteFloatArray(sb, bone.LocalScale);
+                    sb.Write(", \"local_matrix_row_major\": ");
+                    WriteFloatArray(sb, bone.LocalMatrixRowMajor);
+                    sb.Write(", \"world_matrix_row_major\": ");
+                    WriteFloatArray(sb, bone.WorldMatrixRowMajor);
                     sb.Write(", \"bind_pose_row_major\": ");
                     WriteNullableFloatArray(sb, bone.BindPoseRowMajor);
                     sb.Write(", \"bind_pose_renderer_index\": ");
                     WriteNullableInt(sb, bone.BindPoseRendererIndex);
+                    sb.Write(", \"bind_pose_renderer_path\": ");
+                    WriteNullableString(sb, bone.BindPoseRendererPath);
                     sb.Write("}");
                     if (b < hand.Bones.Count - 1) sb.Write(",");
+                    sb.Write("\n");
+                }
+                sb.Write("      ],\n      \"renderer_bindings\": [\n");
+                for (int i = 0; i < hand.RendererBindings.Count; i++)
+                {
+                    RendererBindingRecord binding = hand.RendererBindings[i];
+                    sb.Write("        {\"renderer_path\": "); WriteString(sb, binding.RendererPath);
+                    sb.Write(", \"mesh_asset_path\": "); WriteString(sb, binding.MeshAssetPath);
+                    sb.Write(", \"mesh_guid\": "); WriteString(sb, binding.MeshGuid);
+                    sb.Write(", \"mesh_name\": "); WriteString(sb, binding.MeshName);
+                    sb.Write(", \"bone_index\": "); sb.Write(binding.BoneIndex.ToString(CultureInfo.InvariantCulture));
+                    sb.Write(", \"bone_path\": "); WriteString(sb, binding.BonePath);
+                    sb.Write(", \"bind_pose_row_major\": "); WriteFloatArray(sb, binding.BindPoseRowMajor);
+                    sb.Write("}");
+                    if (i < hand.RendererBindings.Count - 1) sb.Write(",");
                     sb.Write("\n");
                 }
                 sb.Write("      ]\n    }");
