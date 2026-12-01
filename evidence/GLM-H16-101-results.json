@@ -1,0 +1,26 @@
+{
+  "task": "GLM-H16-101",
+  "title": "视觉和声音反馈、延迟/抖动/空间偏移实验参数",
+  "generatedAt": "2026-12-01T22:32+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.GLMH16101Tests",
+    "resultsXml": "Logs/glm-h16-101-editmode-results.xml",
+    "resultsXmlSha256": "552e6ce28c6b7736674169bc984aa9aa56d3aea55b8a369f8eb23e257df7e8bf",
+    "total": 6, "passed": 6, "failed": 0, "exitCode": 0
+  },
+  "cases": [
+    { "name": "ZeroParams_CuePassesThroughUnchanged", "result": "Passed" },
+    { "name": "Latency_SchedulesDeliveryLater", "result": "Passed" },
+    { "name": "Jitter_IsBoundedAndReproducible", "result": "Passed" },
+    { "name": "SpatialOffset_ShiftsVisualOnly", "result": "Passed" },
+    { "name": "Gains_ScaleIntensity", "result": "Passed" },
+    { "name": "InvalidParams_Refused_ConfigPreserved", "result": "Passed" }
+  ],
+  "deliverables": [
+    "Assets/VirtualHand/Scripts/H16/glm-h16-101.cs",
+    "Assets/VirtualHand/Tests/GLMH16101Tests.cs"
+  ],
+  "provenance": "experiment parameters applied to outgoing cues only; seeded reproducible jitter; feedback layer never reads/mutates measurement, control or contact state; no .Time/.Input usage"
+}
