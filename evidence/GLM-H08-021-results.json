@@ -1,0 +1,40 @@
+{
+  "task": "GLM-H08-021",
+  "generated_at": "2026-12-01",
+  "agent": "glm",
+  "model": "new-provider/glm-5.3-flash",
+  "worktree": "C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h08-frame-contact",
+  "branch": "agent/glm-h08-frame-contact",
+  "baseline_commit": "6bfe118",
+  "results": {
+    "targeted": {
+      "filter": "Neuralife.VirtualHand.Tests.FrameContactAdapterTests",
+      "platform": "EditMode",
+      "unity": "2022.3.62f3c1",
+      "exit_code": 0,
+      "total": 6,
+      "passed": 6,
+      "failed": 0,
+      "xml": "evidence/logs/glm-h08-021-targeted.xml",
+      "log": "evidence/logs/glm-h08-021-targeted.log"
+    }
+  },
+  "files_added": [
+    "Assets/VirtualHand/Scripts/Runtime/Interaction/FrameContactAdapter.cs",
+    "Assets/VirtualHand/Tests/FrameContactAdapterTests.cs"
+  ],
+  "metrics": {
+    "zero_ghost_down": true,
+    "zero_duplicate_terminal": true,
+    "deterministic_traces": true
+  },
+  "honest_intermediates": [
+    "CS1519: test method name contained '=false' (illegal identifier characters) — renamed",
+    "first rerun 5/6: the second-ResetSegment assertion forgot ClearEmitted (test-side only) — fixed"
+  ],
+  "scope_notes": [
+    "Adapter only: the contact state machine is consumed through its public Step()/DrainEvents() API, never modified.",
+    "DS-oracle differential and generic-object PlayMode evidence belong to the next integration node per spec steps.",
+    "No full regression this round (single-task round; <3 compatible tasks since last wide run)."
+  ]
+}

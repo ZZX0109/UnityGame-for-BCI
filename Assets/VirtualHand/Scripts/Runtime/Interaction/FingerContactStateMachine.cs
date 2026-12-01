@@ -117,6 +117,24 @@ namespace Neuralife.VirtualHand.Interaction
             return st;
         }
 
+        /// <summary>
+        /// r3: read-only peek at a finger's last-seen timestamp, used by the
+        /// FrameContactAdapter to schedule revocations strictly AFTER the
+        /// data stream (the Step() stale guard refuses &lt;= before validity).
+        /// Returns false when the finger has never been stepped.
+        /// </summary>
+        public bool TryPeekLastTime(FingerContactHand hand, FingerContactFinger finger, out double time)
+        {
+            time = -1;
+            if (_states.TryGetValue(hand, out var perHand) &&
+                perHand.TryGetValue(finger, out var st) && st.HasTime)
+            {
+                time = st.Time;
+                return true;
+            }
+            return false;
+        }
+
         private void Emit(FingerState st, FingerContactEventType type, FingerContactHand hand,
             FingerContactFinger finger, int objectId, double time,
             FingerContactCancelReason reason = FingerContactCancelReason.None)

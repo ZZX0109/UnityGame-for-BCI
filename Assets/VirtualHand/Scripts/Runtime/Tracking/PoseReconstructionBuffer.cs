@@ -46,6 +46,17 @@ namespace Neuralife.VirtualHand.Tracking
             public SampleOrigin Origin;
             public Pose Pose;
             public double Timestamp;
+            /// <summary>
+            /// r4: epoch of the snapshot's side at Snapshot() time (frame-level,
+            /// identical across all 26 joints of one snapshot). 0 until a push.
+            /// </summary>
+            public int FrameSegment;
+            /// <summary>
+            /// r4: sequence of the side's latest push at Snapshot() time —
+            /// the SNAPSHOT's ingress identity, carried in the array itself.
+            /// 0 until a push (admission legacy behaviour).
+            /// </summary>
+            public ulong FrameSequence;
         }
 
         /// <summary>One pushed sample for a joint.</summary>
@@ -145,10 +156,20 @@ namespace Neuralife.VirtualHand.Tracking
         public ReconstructedJoint[] Snapshot(SeatedHandSide side)
         {
             int s = SideIndex(side);
+            // r4: the SNAPSHOT carries its own ingress identity — the side's
+            // latest push at Snapshot() time. A later push does not rewrite
+            // earlier snapshot arrays, so identity is consumed from the
+            // array content, not the buffer's current state.
+            ulong frameSequence = _hasFreshest[s] ? _freshest[s, 0].Sequence : 0ul;
+            int frameSegment = _segment;
             var result = new ReconstructedJoint[JointCount];
             for (int i = 0; i < JointCount; i++)
             {
-                var r = new ReconstructedJoint();
+                var r = new ReconstructedJoint
+                {
+                    FrameSegment = frameSegment,
+                    FrameSequence = frameSequence,
+                };
                 if (_hasLastValid[s] && _lastValid[s, i].Sequence != 0)
                 {
                     var src = _lastValid[s, i];
@@ -158,9 +179,18 @@ namespace Neuralife.VirtualHand.Tracking
                     r.Provenance = src.Provenance;
                     r.Pose = src.Pose;
                     r.Timestamp = src.Timestamp;
-                    r.Origin = src.Sequence <= _segmentStartSequence && _segment > 0
-                        ? SampleOrigin.HeldPreviousSegment
-                        : SampleOrigin.HeldCurrentSegment;
+                    // r3 review: a joint whose replay source IS this side's
+                    // latest push (of the CURRENT segment) is FRESH, not
+                    // held — without the distinction stale/predicted poses
+                    // could drive engine-collision contact downstream. A
+                    // cross-segment replay is NEVER fresh, even when it is
+                    // still the newest push.
+                    bool previousSegment = src.Sequence <= _segmentStartSequence && _segment > 0;
+                    r.Origin = !previousSegment && _hasFreshest[s] && _freshest[s, i].Sequence == src.Sequence
+                        ? SampleOrigin.Fresh
+                        : previousSegment
+                            ? SampleOrigin.HeldPreviousSegment
+                            : SampleOrigin.HeldCurrentSegment;
                 }
                 else
                 {
