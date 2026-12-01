@@ -17,6 +17,10 @@
 - 中途一次 Unity 僵尸实例（PID 44564，20 分钟无输出，Temp/UnityLockfile 残留）被清理后重跑成功；证据时间戳与 13/13 XML 一致。
 - `trace.json` 经 Unity 实际运行导出：`synthetic-stationary-90deg`，completed，relative_net_angle_rad=1.57079625，residual_angle_rad=0，JSON 可解析、schema 合规。
 
+## ASTRA-DEV 增补（ASTRA-DEV-GLM-H10-152-V1，采纳）
+
+采纳并合入：① `TryShortestAxisAngle`——atan2 公式（小角比 acos 稳）、整体 q/−q 最短代表选择（绝不逐分量改符号）、不可观测轴类型化返回 false；② `CumulativeAngleRad` 逐段测地累计角——区分往返运动（净角 0 / 累计 π）与保持（均 0）；③ `NetAxisPalmUnit` 掌局部净轴 + `Observability` 诚实溯源标签（marker-assisted / geometry-only，无 marker 圆柱 twist 从外观不可观测）；④ trace 追加 `cumulative_angle_rad` / `net_axis_palm_unit` / `observability` 三字段，冻结契约既有字段不变；⑤ 新增 5 用例：往返净角 0/累计 π、45°+45° 分段 q/−q 不跳变、最短轴角正确性（含 identity 无轴）、geometry-only 声明、marker-assisted 声明。**18/18 PASS**（`targeted.xml`、`unity-targeted-astra.log`）；trace.json 重导出含全部新字段。首轮 16/18 失败为本侧断言错误（往返累计角应 π 而非 π/2；NetAxisPalmUnit 是数学净轴与 observability 标签正交），已按 Astra 用例语义修正。
+
 ## 局限
 
 全部为显式合成夹具验证（Unity PlayMode，无设备、无生产运行时路径）；visual 项以测试内姿态/标记断言替代截图（无头 batchmode 无渲染窗口）；90° 共转目标不满足的判定依赖测地残差阈值而非渲染显示；未含接触物理或生产控制路由（按规格禁止）。

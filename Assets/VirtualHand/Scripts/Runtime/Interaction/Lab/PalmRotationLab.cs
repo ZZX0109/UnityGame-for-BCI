@@ -58,6 +58,21 @@ namespace Neuralife.VirtualHand
             public float? RelativeNetAngleRad;  // |q_rel_end − q_rel_start| geodesic
             public float? ResidualAngleRad;     // |q_rel_end − target| geodesic
             public string RejectionReason;      // null unless rejected
+
+            // --- ASTRA-DEV-GLM-H10-152-V1 appended fields (trace-only additions;
+            // existing contract fields above are unchanged) ---
+
+            /// <summary>Σ of per-segment geodesic angles of q_rel — distinguishes
+            /// out-and-back motion (net 0, cumulative &gt; 0) from holds.</summary>
+            public float? CumulativeAngleRad;
+
+            /// <summary>Net rotation axis in palm-LOCAL space (unit); null when unobservable.</summary>
+            public Vector3? NetAxisPalmUnit;
+
+            /// <summary>Honest observability provenance: "marker-assisted" when a
+            /// marker axis is configured (roll provable), else "geometry-only"
+            /// (sphere/cylinder twist is not observable from shape alone).</summary>
+            public string Observability;
         }
 
         private readonly List<Sample> samples = new List<Sample>();
@@ -167,12 +182,43 @@ namespace Neuralife.VirtualHand
             Quaternion relativeStart = RelativeRotation(0);
             Quaternion relativeEnd = RelativeRotation(samples.Count - 1);
 
+            // Per-segment cumulative angle of the palm-relative rotation —
+            // distinguishes out-and-back motion (net ≈ 0, cumulative > 0)
+            // from a hold (both ≈ 0).
+            float cumulative = 0f;
+            for (int i = 1; i < samples.Count; i++)
+            {
+                Quaternion previous = RelativeRotation(i - 1);
+                Quaternion current = RelativeRotation(i);
+                Quaternion delta = Quaternion.Inverse(previous) * current;
+                float n = Mathf.Sqrt(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z + delta.w * delta.w);
+                if (n > 1e-8f)
+                {
+                    var normalized = new Quaternion(delta.x / n, delta.y / n, delta.z / n, delta.w / n);
+                    float s = Mathf.Sqrt(normalized.x * normalized.x + normalized.y * normalized.y
+                        + normalized.z * normalized.z);
+                    // 2·atan2(|v|, |w|) — the geodesic angle of this segment,
+                    // sign-equivalent under q → −q by construction.
+                    cumulative += 2f * Mathf.Atan2(s, Mathf.Abs(normalized.w));
+                }
+            }
+            cumulative = Mathf.Max(0f, cumulative);
+
+            bool axisObservable = TryShortestAxisAngle(
+                Quaternion.Inverse(relativeStart) * relativeEnd, out var netAxisVec, out _);
+            Vector3? netAxis = axisObservable ? netAxisVec : (Vector3?)null;
+
             storedResult = new TrialResult
             {
                 Status = "completed",
                 RelativeNetAngleRad = Mathf.Max(0f, GeodesicAngleRad(relativeStart, relativeEnd)),
                 ResidualAngleRad = Mathf.Max(0f, GeodesicAngleRad(relativeEnd, targetLocalRotation)),
                 RejectionReason = null,
+                CumulativeAngleRad = cumulative,
+                NetAxisPalmUnit = axisObservable ? netAxis : null,
+                Observability = markerLocalAxis.sqrMagnitude > 1e-8f
+                    ? "marker-assisted"
+                    : "geometry-only",
             };
             trialActive = false;
             return storedResult;
@@ -202,6 +248,41 @@ namespace Neuralife.VirtualHand
         {
             float dot = Mathf.Clamp(Mathf.Abs(Quaternion.Dot(a, b)), 0f, 1f);
             return 2f * Mathf.Acos(dot);
+        }
+
+        /// <summary>
+        /// Shortest-arc axis-angle of a rotation (ASTRA-DEV-GLM-H10-152-V1):
+        /// atan2 formulation stays stable for small angles; the whole
+        /// quaternion is sign-flipped when w &lt; 0 only to pick the shortest
+        /// representative — per-component sign fixes are forbidden (q and −q
+        /// are the same rotation). Returns false when the axis is not
+        /// observable (non-finite/near-zero quaternion, or angle below ~1e-7
+        /// rad so no axis exists); angle is still 0 there.
+        /// </summary>
+        public static bool TryShortestAxisAngle(Quaternion q, out Vector3 axis, out float angleRad)
+        {
+            float n = Mathf.Sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
+            if (!float.IsFinite(n) || n < 1e-8f)
+            {
+                axis = Vector3.zero;
+                angleRad = 0f;
+                return false;
+            }
+            var normalized = new Quaternion(q.x / n, q.y / n, q.z / n, q.w / n);
+            if (normalized.w < 0f)
+            {
+                normalized = new Quaternion(-normalized.x, -normalized.y, -normalized.z, -normalized.w);
+            }
+            float s = Mathf.Sqrt(normalized.x * normalized.x + normalized.y * normalized.y
+                + normalized.z * normalized.z);
+            angleRad = 2f * Mathf.Atan2(s, Mathf.Clamp(normalized.w, 0f, 1f));
+            if (s < 1e-7f)
+            {
+                axis = Vector3.zero;
+                return false;
+            }
+            axis = new Vector3(normalized.x, normalized.y, normalized.z) / s;
+            return true;
         }
 
         /// <summary>Serializes the trace in the inhand-palm-motion/v1 contract.</summary>
@@ -234,7 +315,11 @@ namespace Neuralife.VirtualHand
             {
                 sb.Append("\"").Append(storedResult.Status).Append("\", \"relative_net_angle_rad\": ")
                     .Append(Scalar(storedResult.RelativeNetAngleRad))
-                    .Append(", \"residual_angle_rad\": ").Append(Scalar(storedResult.ResidualAngleRad)).Append("}");
+                    .Append(", \"residual_angle_rad\": ").Append(Scalar(storedResult.ResidualAngleRad))
+                    .Append(", \"cumulative_angle_rad\": ").Append(Scalar(storedResult.CumulativeAngleRad))
+                    .Append(", \"net_axis_palm_unit\": ").Append(Axis(storedResult.NetAxisPalmUnit))
+                    .Append(", \"observability\": \"").Append(Escape(storedResult.Observability ?? "geometry-only"))
+                    .Append("\"}");
             }
             if (storedResult != null && storedResult.RejectionReason != null)
             {
@@ -306,6 +391,11 @@ namespace Neuralife.VirtualHand
         private static string Scalar(float? value)
         {
             return value.HasValue ? F(value.Value) : "null";
+        }
+
+        private static string Axis(Vector3? axis)
+        {
+            return axis.HasValue ? Vec(axis.Value) : "null";
         }
 
         private static string Vec(Vector3 v)
