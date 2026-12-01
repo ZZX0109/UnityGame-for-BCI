@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Neuralife.VirtualHand.Diagnostics;
 
 namespace Neuralife.VirtualHand
 {
@@ -38,6 +39,7 @@ namespace Neuralife.VirtualHand
             public KeyboardLab.Finger Finger;
             public char Key;
             public double AcquiredTimeSeconds;
+            public Vector3 ProbePositionMeters;
         }
 
         /// <summary>Typed request outcome — one request, one outcome, no partial state.</summary>
@@ -66,6 +68,7 @@ namespace Neuralife.VirtualHand
             public long Id;
             public char Key;
             public double AcquiredTimeSeconds;
+            public Vector3 ProbePositionMeters;
         }
 
         private readonly Dictionary<KeyboardLab.Finger, Episode> holds =
@@ -100,6 +103,7 @@ namespace Neuralife.VirtualHand
                     Finger = kv.Key,
                     Key = kv.Value.Key,
                     AcquiredTimeSeconds = kv.Value.AcquiredTimeSeconds,
+                    ProbePositionMeters = kv.Value.ProbePositionMeters,
                 };
             }
             return snapshot;
@@ -110,7 +114,7 @@ namespace Neuralife.VirtualHand
         /// monotonic event time (injected, never self-read) recorded on the
         /// episode for terminal-identity checks.
         /// </summary>
-        public PressResult Press(KeyboardLab.Finger finger, char key, double timeSeconds)
+        public PressResult Press(KeyboardLab.Finger finger, char key, Vector3 probePositionMeters, double timeSeconds)
         {
             var result = new PressResult { Finger = finger, Key = char.ToUpperInvariant(key), TimeSeconds = timeSeconds };
 
@@ -154,6 +158,7 @@ namespace Neuralife.VirtualHand
                 Id = nextEpisodeId,
                 Key = result.Key,
                 AcquiredTimeSeconds = timeSeconds,
+                ProbePositionMeters = probePositionMeters,
             };
             grantedCount++;
             result.Granted = true;
@@ -209,6 +214,7 @@ namespace Neuralife.VirtualHand
 
             releasedKey = episode.Key;
             releasedEpisodeKeys[episode.Id] = episode.Key;
+            releasedEpisodeProbes[episode.Id] = episode.ProbePositionMeters;
             holds.Remove(finger);
             releasedCount++;
             return true;
@@ -220,9 +226,19 @@ namespace Neuralife.VirtualHand
             return Release(finger, long.MinValue, timeSeconds, out releasedKey, out refusal);
         }
 
-        /// <summary>Releases every held key; returns the released episodes.</summary>
+        /// <summary>
+        /// Releases every held key; returns the released episodes. A
+        /// non-finite time aborts NOTHING (returns null) — an invalid
+        /// terminal time can never bulk-clear holds. Use
+        /// <see cref="AbortAll"/> to explicitly discard holds without
+        /// consuming their terminals.
+        /// </summary>
         public List<TerminalEvent> ReleaseAll(double timeSeconds)
         {
+            if (double.IsNaN(timeSeconds) || double.IsInfinity(timeSeconds))
+            {
+                return null;
+            }
             var terminals = new List<TerminalEvent>(holds.Count);
             foreach (var kv in holds)
             {
@@ -240,11 +256,27 @@ namespace Neuralife.VirtualHand
         }
 
         /// <summary>
+        /// Explicit ABORT: discards every hold WITHOUT consuming terminals
+        /// (no release events are produced — episodes die unrecorded).
+        /// Distinct from <see cref="ReleaseAll"/>, which consumes valid
+        /// release terminals per hold.
+        /// </summary>
+        public int AbortAll()
+        {
+            int count = holds.Count;
+            holds.Clear();
+            return count;
+        }
+
+        /// <summary>
         /// Bridges granted presses into a <see cref="KeyboardTextBuffer"/> by
-        /// EPISODE REFERENCE — caller-constructed PressResult structs are not
-        /// trusted: the arbiter re-resolves each episode id against its own
-        /// live/released episode table, so a replayed or fabricated result
-        /// types nothing. Each episode types at most once for this buffer.
+        /// EPISODE REFERENCE through the CANONICAL positioned-contact path:
+        /// the arbiter re-resolves each episode id against its own episode
+        /// table, re-classifies the episode's recorded fingertip position via
+        /// the frozen <see cref="VirtualKeyboardGeometry"/> seam, and only
+        /// then types. Caller-constructed results, replayed ids (idempotent)
+        /// and fabricated ids (nothing to resolve) type nothing. Each episode
+        /// types at most once.
         /// </summary>
         public int TypeGrantedPresses(IEnumerable<long> episodeIds, KeyboardTextBuffer buffer)
         {
@@ -259,18 +291,43 @@ namespace Neuralife.VirtualHand
                 {
                     continue; // replayed grant: idempotent, never double-typed
                 }
-                char key;
-                if (TryGetEpisodeKey(episodeId, out key))
+                Vector3 probePosition;
+                if (!TryGetEpisodeProbe(episodeId, out probePosition))
                 {
-                    typedEpisodes.Add(episodeId);
-                    if (buffer.Aim(key) && buffer.Confirm())
-                    {
-                        typed++;
-                    }
+                    continue; // unknown/fabricated episode: nothing to type
+                }
+                VirtualKeyboardGeometry.Candidate candidate;
+                if (!VirtualKeyboardGeometry.TryGetCandidate(
+                    probePosition.x, probePosition.y, probePosition.z, out candidate))
+                {
+                    continue; // canonical seam refuses: not typed
+                }
+                typedEpisodes.Add(episodeId);
+                if (buffer.ConsumeTypedEpisode(episodeId, candidate.Key))
+                {
+                    typed++;
                 }
             }
             return typed;
         }
+
+        private readonly Dictionary<long, Vector3> episodeProbePositions = new Dictionary<long, Vector3>();
+
+        private bool TryGetEpisodeProbe(long episodeId, out Vector3 probePosition)
+        {
+            probePosition = Vector3.zero;
+            foreach (var kv in holds)
+            {
+                if (kv.Value.Id == episodeId)
+                {
+                    probePosition = kv.Value.ProbePositionMeters;
+                    return true;
+                }
+            }
+            return releasedEpisodeProbes.TryGetValue(episodeId, out probePosition);
+        }
+
+        private readonly Dictionary<long, Vector3> releasedEpisodeProbes = new Dictionary<long, Vector3>();
 
         private readonly HashSet<long> typedEpisodes = new HashSet<long>();
 

@@ -206,6 +206,28 @@ namespace Neuralife.VirtualHand
         }
 
         /// <summary>Confirms the pending key press, appending its letter.</summary>
+        /// <summary>
+        /// GLM-H12-102 rework 3: the ONLY entry point the arbiter bridge
+        /// uses. The caller (arbiter) has already validated the episode,
+        /// re-classified the positioned probe through the canonical seam and
+        /// deduplicated by episode id — this method appends exactly the
+        /// validated key. Aim/Confirm remain for the pure-layout lab but the
+        /// arbiter bridge never calls them.
+        /// </summary>
+        public bool ConsumeTypedEpisode(long episodeId, char validatedKey)
+        {
+            if (typedEpisodes.Contains(episodeId))
+            {
+                return false; // idempotent at the buffer level too
+            }
+            typedEpisodes.Add(episodeId);
+            typed.Append(validatedKey);
+            confirmedPresses++;
+            return true;
+        }
+
+        private readonly HashSet<long> typedEpisodes = new HashSet<long>();
+
         public bool Confirm()
         {
             if (pendingKey == null)
