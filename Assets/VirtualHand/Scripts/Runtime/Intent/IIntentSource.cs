@@ -1,0 +1,181 @@
+using System;
+using System.Collections.Generic;
+
+namespace Neuralife.VirtualHand.Intent
+{
+    /// <summary>Modality of an intent packet. Labels preserved verbatim from DS-H14-021.</summary>
+    public enum IntentModality
+    {
+        /// <summary>Motor imagery (EEG).</summary>
+        MI = 0,
+        /// <summary>Motor execution (EEG/EMG).</summary>
+        ME = 1,
+        /// <summary>Movement attempt (EMG/behavioural).</summary>
+        MA = 2,
+        /// <summary>Assisted movement (exo/robot, declared separately).</summary>
+        AO = 3,
+    }
+
+    /// <summary>Typed refusal for invalid intent packets.</summary>
+    public enum IntentRefusalCode
+    {
+        None = 0,
+        /// <summary>Confidence is NaN or outside 0..1.</span></summary>
+        BadConfidence = 1,
+        /// <summary>Class id does not match the segment's declared class set.</summary>
+        ClassMismatch = 2,
+        /// <summary>Sample time is not monotonic against the segment (late/rewound packet).</summary>
+        NonMonotonicTime = 3,
+        /// <summary>Decoder version or calibration epoch changed mid-segment.</summary>
+        ProvenanceChanged = 4,
+        /// <summary>Packet fails schema/version validation.</summary>
+        SchemaMismatch = 5,
+    }
+
+    /// <summary>
+    /// One typed intent packet at the seam between a decoder and the shared
+    /// control stack. Provenance fields (modality, task, decoder version,
+    /// calibration epoch) travel with every sample so downstream consumers
+    /// never confuse intent with joint measurement or assistance.
+    /// Coordinates: latent/control space declared by the segment; unitless
+    /// class probabilities; time is monotonic seconds on the segment clock.
+    /// </summary>
+    public struct IntentPacket
+    {
+        /// <summary>Schema version of this packet layout.</summary>
+        public const int SchemaVersion = 1;
+
+        public int Schema;
+        public IntentModality Modality;
+        public string ModalityLabel;   // "EEG" | "EMG" | "EEG+EMG"
+        public int ClassId;
+        public float Confidence;       // 0..1
+        public double Time;            // monotonic seconds
+        public string DecoderVersion;
+        public int CalibrationEpoch;
+
+        /// <summary>Structural validation independent of any segment state.</summary>
+        public IntentRefusalCode ValidateSchema()
+        {
+            if (Schema != SchemaVersion) return IntentRefusalCode.SchemaMismatch;
+            if (float.IsNaN(Confidence) || float.IsInfinity(Confidence) ||
+                Confidence < 0f || Confidence > 1f) return IntentRefusalCode.BadConfidence;
+            if (double.IsNaN(Time) || double.IsInfinity(Time)) return IntentRefusalCode.NonMonotonicTime;
+            if (string.IsNullOrEmpty(DecoderVersion)) return IntentRefusalCode.ProvenanceChanged;
+            return IntentRefusalCode.None;
+        }
+    }
+
+    /// <summary>Outcome of reading one intent sample.</summary>
+    public struct IntentReadResult
+    {
+        public bool Ok;
+        public IntentPacket Packet;
+        public IntentRefusalCode Refusal;
+    }
+
+    /// <summary>
+    /// Provider-neutral intent source seam. Decoders adapt to this interface;
+    /// the shared control stack consumes it. Low-dimensional intent only —
+    /// never joint measurements, never assistance commands.
+    /// </summary>
+    public interface IIntentSource
+    {
+        /// <summary>Declared segment class ids (sorted, immutable view).</summary>
+        IReadOnlyList<int> DeclaredClasses { get; }
+
+        /// <summary>Modality label of the segment ("EEG" | "EMG" | "EEG+EMG").</summary>
+        string ModalityLabel { get; }
+
+        /// <summary>Decoder version bound at segment start.</summary>
+        string DecoderVersion { get; }
+
+        /// <summary>Calibration epoch bound at segment start.</summary>
+        int CalibrationEpoch { get; }
+
+        /// <summary>Attempts to read the next intent sample.</summary>
+        IntentReadResult TryRead();
+
+        /// <summary>Restarts the segment from its beginning (replay semantics).</summary>
+        void ResetSegment();
+
+        /// <summary>Validates a packet against the bound segment provenance.</summary>
+        IntentRefusalCode Validate(in IntentPacket packet);
+    }
+
+    /// <summary>
+    /// Deterministic replay adapter over an offline fixture of intent packets.
+    /// Immutable: the fixture is never modified; ResetSegment restarts the
+    /// cursor. Replay is byte-for-byte deterministic across resets.
+    /// </summary>
+    public sealed class IntentReplaySource : IIntentSource
+    {
+        private readonly IntentPacket[] _packets;
+        private readonly List<int> _classes;
+        private int _cursor;
+
+        public IntentReplaySource(IReadOnlyList<IntentPacket> fixture, IntentModality modality)
+        {
+            if (fixture == null || fixture.Count == 0)
+                throw new ArgumentException("fixture must contain at least one packet");
+            _packets = new IntentPacket[fixture.Count];
+            for (int i = 0; i < fixture.Count; i++)
+            {
+                var p = fixture[i];
+                p.Modality = modality;
+                _packets[i] = p;
+            }
+
+            // Declared classes: sorted unique class ids present in the fixture.
+            var set = new HashSet<int>();
+            foreach (var p in _packets) set.Add(p.ClassId);
+            _classes = new List<int>(set);
+            _classes.Sort();
+            _classes.AsReadOnly();
+        }
+
+        public IReadOnlyList<int> DeclaredClasses => _classes;
+        public string ModalityLabel => _packets[0].ModalityLabel;
+        public string DecoderVersion => _packets[0].DecoderVersion;
+        public int CalibrationEpoch => _packets[0].CalibrationEpoch;
+
+        public IntentReadResult TryRead()
+        {
+            if (_cursor >= _packets.Length)
+                return new IntentReadResult { Ok = false, Refusal = IntentRefusalCode.NonMonotonicTime };
+
+            var packet = _packets[_cursor];
+            var refusal = Validate(packet);
+            if (refusal != IntentRefusalCode.None)
+            {
+                _cursor++; // skip the invalid packet; the caller sees the refusal
+                return new IntentReadResult { Ok = false, Packet = packet, Refusal = refusal };
+            }
+            _cursor++;
+            return new IntentReadResult { Ok = true, Packet = packet, Refusal = IntentRefusalCode.None };
+        }
+
+        public void ResetSegment() => _cursor = 0;
+
+        public IntentRefusalCode Validate(in IntentPacket packet)
+        {
+            var schema = packet.ValidateSchema();
+            if (schema != IntentRefusalCode.None) return schema;
+
+            // Monotonic time against the previous packet in the fixture.
+            int prev = _cursor - 1;
+            if (prev >= 0 && packet.Time < _packets[prev].Time)
+                return IntentRefusalCode.NonMonotonicTime;
+
+            // Provenance must match the segment binding.
+            if (!string.Equals(packet.DecoderVersion, _packets[0].DecoderVersion, StringComparison.Ordinal) ||
+                packet.CalibrationEpoch != _packets[0].CalibrationEpoch)
+                return IntentRefusalCode.ProvenanceChanged;
+
+            // Implicit class mapping is forbidden: unknown classes are refused.
+            if (!_classes.Contains(packet.ClassId)) return IntentRefusalCode.ClassMismatch;
+
+            return IntentRefusalCode.None;
+        }
+    }
+}

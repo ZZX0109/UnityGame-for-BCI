@@ -1,0 +1,29 @@
+{
+  "task": "GLM-H14-021",
+  "title": "Provider-neutral EEG/EMG intent stream seam + deterministic replay adapter",
+  "generatedAt": "2026-12-01T22:34+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.IntentReplaySourceTests",
+    "resultsXml": "Logs/glm-h14-021-editmode-results.xml",
+    "resultsXmlSha256": "470bb8d671ef0d2f2f409b3be2894766fa48c34daa32469ccd0b1e345c3a1a08",
+    "total": 8, "passed": 8, "failed": 0, "exitCode": 0
+  },
+  "cases": [
+    { "name": "Replay_IsDeterministicAcrossResets", "result": "Passed" },
+    { "name": "NaNConfidence_IsRefusedWithType", "result": "Passed" },
+    { "name": "OutOfRangeConfidence_IsRefused", "result": "Passed" },
+    { "name": "LatePacket_NonMonotonicTime_IsRefused", "result": "Passed" },
+    { "name": "ClassMismatch_UnknownClassRefused_NoImplicitMapping", "result": "Passed" },
+    { "name": "CalibrationOrVersionChange_MidSegment_IsRefused", "result": "Passed" },
+    { "name": "SchemaMismatch_Refused", "result": "Passed" },
+    { "name": "SegmentProvenance_BoundAtStart", "result": "Passed" }
+  ],
+  "deliverables": [
+    "Assets/VirtualHand/Scripts/Runtime/Intent/IIntentSource.cs",
+    "Assets/VirtualHand/Scripts/Runtime/Intent/IntentReplaySource.cs",
+    "Assets/VirtualHand/Tests/IntentReplaySourceTests.cs"
+  ],
+  "provenance": "synthetic offline fixtures only; MI/ME/MA/AO and EEG/EMG labels preserved; modality/task/decoder version separate; no live decoding accuracy claim; no patient data"
+}
