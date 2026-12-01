@@ -1,0 +1,10 @@
+{
+  "schema": "inhand-palm-motion/v1",
+  "case_id": "synthetic-stationary-40mm",
+  "fixture_kind": "synthetic",
+  "samples": [
+    {"index": 0, "t_s": 0, "palm_position_m": [0, 0, 0], "palm_rotation_xyzw": [0, 0, 0, 1], "object_position_m": [0.02, 0, 0], "object_rotation_xyzw": [0, 0, 0, 1], "valid": true},
+    {"index": 1, "t_s": 1, "palm_position_m": [0, 0, 0], "palm_rotation_xyzw": [0, 0, 0, 1], "object_position_m": [-0.02, 0, 0], "object_rotation_xyzw": [0, 0, 0, 1], "valid": true}
+  ],
+  "result": {"status": "completed", "relative_displacement_m": 0.04, "relative_path_length_m": 0.04, "relative_net_angle_rad": 0}
+}
