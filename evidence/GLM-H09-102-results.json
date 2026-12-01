@@ -1,0 +1,26 @@
+{
+  "task": "GLM-H09-102",
+  "title": "抓握时约束、摩擦、惯性、滑移和掉落的仿真处理",
+  "generatedAt": "2026-12-01T22:14+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.GLMH09102Tests",
+    "resultsXml": "Logs/glm-h09-102-editmode-results.xml",
+    "resultsXmlSha256": "9f8088843e1f322ee5b4a8a1b0bfa5f44e553ea56c0501f9e5445457ab3e3beb",
+    "total": 6, "passed": 6, "failed": 0, "exitCode": 0
+  },
+  "cases": [
+    { "name": "Acquire_RequiresRegisteredConfig", "result": "Passed" },
+    { "name": "StrongFrictionHold_NoSlip_NoLoss", "result": "Passed" },
+    { "name": "WeakGrip_SlipsAndDrops", "result": "Passed" },
+    { "name": "InertialMotion_IncreasesDemandAndSlip", "result": "Passed" },
+    { "name": "Cancel_IsDrop_Up_IsRelease", "result": "Passed" },
+    { "name": "Step_Validation_AndEndHoldOnFreeObject", "result": "Passed" }
+  ],
+  "deliverables": [
+    "Assets/VirtualHand/Scripts/H09/glm-h09-102.cs",
+    "Assets/VirtualHand/Tests/GLMH09102Tests.cs"
+  ],
+  "provenance": "all physics values are labelled synthetic Unity-simulation observations; no Rigidbody writes, no real-force claim; shared contact/grasp owners untouched"
+}

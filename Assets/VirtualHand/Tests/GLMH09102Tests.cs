@@ -1,0 +1,137 @@
+using System;
+using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Interaction.Grasp;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace Neuralife.VirtualHand.Tests
+{
+    /// <summary>
+    /// GLM-H09-102 targeted EditMode tests: deterministic synthetic simulation
+    /// of grasp constraint, friction, inertia, slip and drop. All values are
+    /// labelled simulation observations; no real-force claims.
+    /// </summary>
+    public class GLMH09102Tests
+    {
+        private static GraspPhysicsConfig Cfg(float mass = 0.2f, float friction = 0.8f, float maxSlip = 0.01f) =>
+            new GraspPhysicsConfig
+            {
+                FrictionCoefficient = friction,
+                MassKg = mass,
+                GravityMetresPerS2 = 9.81f,
+                MaxSlipMetres = maxSlip,
+                SizeMetres = 0.05f,
+            };
+
+        [Test]
+        public void Acquire_RequiresRegisteredConfig()
+        {
+            var rt = new GLMH09102Runtime();
+            Assert.IsFalse(rt.BeginHold(7, FingerContactHand.Left, 1.0, 1f),
+                "unregistered fixture cannot be held");
+
+            rt.Register(7, Cfg());
+            Assert.IsTrue(rt.BeginHold(7, FingerContactHand.Left, 1.0, 1f));
+            Assert.IsTrue(rt.IsHeld(7));
+            Assert.AreEqual(GraspLossKind.None, rt.Step(7, Vector3.zero, 0.016f, 1.1));
+        }
+
+        [Test]
+        public void StrongFrictionHold_NoSlip_NoLoss()
+        {
+            var rt = new GLMH09102Runtime();
+            rt.Register(1, Cfg(mass: 0.2f, friction: 0.8f)); // grip = 30*0.8 = 24N >> 1.96N demand
+            rt.BeginHold(1, FingerContactHand.Right, 1.0, 1f);
+
+            double t = 1.0;
+            for (int i = 0; i < 60; i++)
+            {
+                t += 0.016;
+                Assert.AreEqual(GraspLossKind.None, rt.Step(1, Vector3.zero, 0.016f, t),
+                    "a well-matched grip never slips");
+            }
+            var d = rt.Diagnostics(1);
+            Assert.AreEqual(0f, d.SlipMetres, 1e-6f);
+            Assert.AreEqual(0.2f * 9.81f, d.HoldForceDemandN, 1e-3f, "demand is mass x gravity");
+            Assert.AreEqual(30f * 0.8f, d.GripForceAvailableN, 1e-3f, "available is squeeze x friction");
+        }
+
+        [Test]
+        public void WeakGrip_SlipsAndDrops()
+        {
+            var rt = new GLMH09102Runtime();
+            rt.Register(2, Cfg(mass: 0.5f, friction: 0.05f, maxSlip: 0.005f)); // grip = 30*0.05 = 1.5N < 4.9N demand
+            Assert.IsTrue(rt.BeginHold(2, FingerContactHand.Left, 1.0, 1f), "hold must establish");
+            Assert.IsTrue(rt.IsHeld(2), "episode must exist after BeginHold");
+
+            double t = 1.0;
+            GraspLossKind loss = GraspLossKind.None;
+            for (int i = 0; i < 200 && loss == GraspLossKind.None; i++)
+            {
+                t += 0.016;
+                loss = rt.Step(2, Vector3.zero, 0.016f, t);
+            }
+
+            // Loss kind is the primary assertion; diagnostics become default
+            // once the episode is removed, so they are read conditionally.
+            Assert.AreEqual(GraspLossKind.SlipOut, loss, $"log: [{string.Join(" | ", rt.Log)}]");
+            Assert.IsFalse(rt.IsHeld(2));
+            StringAssert.Contains("slip", rt.Log[rt.Log.Count - 1]);
+        }
+
+        [Test]
+        public void InertialMotion_IncreasesDemandAndSlip()
+        {
+            var rt = new GLMH09102Runtime();
+            // grip = 30*0.08 = 2.4N: above the 1.96N gravity demand at rest,
+            // below the inertial demand once the object moves at 5 m/s.
+            rt.Register(3, Cfg(mass: 0.2f, friction: 0.08f));
+            rt.BeginHold(3, FingerContactHand.Left, 1.0, 1f);
+
+            var still = rt.Diagnostics(3).HoldForceDemandN;
+            Assert.AreEqual(GraspLossKind.None, rt.Step(3, Vector3.zero, 0.016f, 1.05),
+                "at rest the grip holds");
+
+            rt.Step(3, new Vector3(5f, 0, 0), 0.016f, 1.1);
+            var moving = rt.Diagnostics(3).HoldForceDemandN;
+
+            Assert.Greater(moving, still, "simulated inertial motion raises the demand");
+            Assert.Greater(rt.Diagnostics(3).SlipMetres, 0f, "excess demand shears the object (slip proxy)");
+        }
+
+        [Test]
+        public void Cancel_IsDrop_Up_IsRelease()
+        {
+            var rt = new GLMH09102Runtime();
+            rt.Register(4, Cfg());
+            rt.Register(5, Cfg());
+            rt.BeginHold(4, FingerContactHand.Left, 1.0, 1f);
+            rt.BeginHold(5, FingerContactHand.Right, 1.0, 1f);
+
+            Assert.AreEqual(GraspLossKind.Cancelled, rt.EndHold(4, FingerContactEventType.Cancel, 1.5));
+            Assert.AreEqual(GraspLossKind.Released, rt.EndHold(5, FingerContactEventType.Up, 1.5));
+            StringAssert.Contains("drop", rt.Log[rt.Log.Count - 2], "cancel is labelled a drop");
+            StringAssert.Contains("released", rt.Log[rt.Log.Count - 1]);
+            Assert.IsFalse(rt.IsHeld(4));
+            Assert.IsFalse(rt.IsHeld(5));
+        }
+
+        [Test]
+        public void Step_Validation_AndEndHoldOnFreeObject()
+        {
+            var rt = new GLMH09102Runtime();
+            Assert.AreEqual(GraspLossKind.None, rt.Step(99, Vector3.zero, 0.016f, 1.0),
+                "stepping a free object is a no-op None");
+            Assert.AreEqual(GraspLossKind.None, rt.EndHold(99, FingerContactEventType.Up, 1.0),
+                "ending a free object is a no-op");
+            rt.Register(6, Cfg());
+            rt.BeginHold(6, FingerContactHand.Left, 1.0, 1f);
+            Assert.Throws<ArgumentException>(() => rt.Step(6, Vector3.zero, 0f, 1.1),
+                "dt must be positive");
+            Assert.Throws<ArgumentException>(() => rt.Step(6, Vector3.zero, float.NaN, 1.1),
+                "dt must be finite");
+            Assert.Throws<ArgumentException>(() => rt.EndHold(6, FingerContactEventType.Held, 1.2),
+                "only Up/Cancel are terminals");
+        }
+    }
+}

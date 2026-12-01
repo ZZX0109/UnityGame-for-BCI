@@ -1,0 +1,247 @@
+using System;
+using System.Collections.Generic;
+using Neuralife.VirtualHand.Interaction;
+using UnityEngine;
+
+namespace Neuralife.VirtualHand.Interaction.Grasp
+{
+    /// <summary>Why a held object left the grasp in the simulation.</summary>
+    public enum GraspLossKind
+    {
+        None = 0,
+        /// <summary>Hold force fell below the weight demand (slip-out).</summary>
+        SlipOut = 1,
+        /// <summary>Tangential slip exceeded the fixture's tolerance.</summary>
+        SlipExceeded = 2,
+        /// <summary>Contact ended through Cancel (tracking loss) — drop.</summary>
+        Cancelled = 3,
+        /// <summary>Contact ended through Up — deliberate release, not a loss.</summary>
+        Released = 4,
+    }
+
+    /// <summary>
+    /// Synthetic grasp-physics configuration for one fixture. Everything here
+    /// is a labelled simulation parameter (Unity scenario), never a claim
+    /// about real friction, mass or forces.
+    /// </summary>
+    public struct GraspPhysicsConfig
+    {
+        /// <summary>Coulomb-style simulated friction coefficient of the fixture surface.</summary>
+        public float FrictionCoefficient;
+        /// <summary>Simulated object mass (kg) used for the hold-force demand.</summary>
+        public float MassKg;
+        /// <summary>Simulated gravity (m/s²); positive down.</summary>
+        public float GravityMetresPerS2;
+        /// <summary>Maximum tolerated tangential slip before SlipExceeded (metres).</summary>
+        public float MaxSlipMetres;
+        /// <summary>Simulated grasp aperture of the fixture (metres; 0 for none).</summary>
+        public float SizeMetres;
+
+        public static GraspPhysicsConfig Default(int objectId, float massKg, float friction, float sizeMetres) =>
+            new GraspPhysicsConfig
+            {
+                FrictionCoefficient = friction,
+                MassKg = massKg,
+                GravityMetresPerS2 = 9.81f,
+                MaxSlipMetres = 0.01f,
+                SizeMetres = sizeMetres,
+            };
+    }
+
+    /// <summary>One diagnostic observation of the simulated grasp state.</summary>
+    public struct GraspDiagnostics
+    {
+        public int ObjectId;
+        /// <summary>Simulated hold force the fingers must supply (N = kg·m/s²).</summary>
+        public float HoldForceDemandN;
+        /// <summary>Simulated available friction-grip force from the current squeeze (N).</summary>
+        public float GripForceAvailableN;
+        /// <summary>Accumulated tangential slip this episode (metres).</summary>
+        public float SlipMetres;
+        /// <summary>Simulated angular momentum proxy carried by the held object.</summary>
+        public float InertiaProxyKgM2PerS;
+        /// <summary>Current loss state (None while held).</summary>
+        public GraspLossKind Loss;
+    }
+
+    /// <summary>
+    /// H09-102: simulation of grasp constraint, friction, inertia, slip and
+    /// drop as a deterministic software layer over accepted H09 contracts.
+    ///
+    /// Design (synthetic-only, per spec):
+    ///  - The squeeze force comes from the recorded finger aperture collapse
+    ///    rate; grip available = squeeze × friction coefficient.
+    ///  - Hold demand = mass × gravity (+ acceleration demand from the
+    ///    object's simulated inertial motion).
+    ///  - Tangential slip accumulates whenever demand exceeds available grip
+    ///    (object-local, episode-scoped); exceeding the tolerance ends the
+    ///    episode as SlipOut/SlipExceeded.
+    ///  - Cancel terminals always end in a drop; Up terminals are releases.
+    ///
+    /// Nothing here writes Rigidbody state, owns contacts, emits events or
+    /// claims real forces: the numbers are evidence-labelled simulation
+    /// observations for rehabilitation-scenario feedback.
+    /// </summary>
+    public sealed class GLMH09102Runtime
+    {
+        private readonly Dictionary<int, GraspPhysicsConfig> _configs = new Dictionary<int, GraspPhysicsConfig>();
+
+        private sealed class Episode
+        {
+            public int ObjectId;
+            public FingerContactHand Hand;
+            public double StartTime;
+            public float SqueezeN;
+            public float SlipMetres;
+            public float SlipVelocity;
+            public Vector3 Velocity;
+            public Vector3 LastObjectPosition;
+            public bool HasLastPosition;
+            public GraspDiagnostics Diagnostics;
+        }
+
+        private readonly Dictionary<int, Episode> _held = new Dictionary<int, Episode>();
+        private readonly List<string> _log = new List<string>();
+
+        /// <summary>Squeeze force (N) applied when all grasping fingers are fully closed.</summary>
+        public float MaxSqueezeForceN = 30f;
+
+        public GLMH09102Runtime()
+        {
+        }
+
+        /// <summary>Registers (or replaces) the physics config for one fixture id.</summary>
+        public void Register(int objectId, GraspPhysicsConfig config)
+        {
+            if (config.MassKg <= 0f) throw new ArgumentException("mass must be positive");
+            if (config.FrictionCoefficient < 0f) throw new ArgumentException("friction must be non-negative");
+            if (config.GravityMetresPerS2 <= 0f) throw new ArgumentException("gravity must be positive");
+            _configs[objectId] = config;
+        }
+
+        /// <summary>Simulation log lines (acquire/slip/drop/release diagnostics).</summary>
+        public IReadOnlyList<string> Log => _log;
+
+        /// <summary>Diagnostics for a held object, or default when not held.</summary>
+        public GraspDiagnostics Diagnostics(int objectId) =>
+            _held.TryGetValue(objectId, out var ep) ? ep.Diagnostics : default;
+
+        /// <summary>True when the object is currently simulated as held.</summary>
+        public bool IsHeld(int objectId) => _held.ContainsKey(objectId);
+
+        /// <summary>
+        /// Begins a simulated hold. <paramref name="aperture"/> is the current
+        /// finger aperture (0..1 squeeze ratio) reported by the control layer.
+        /// </summary>
+        public bool BeginHold(int objectId, FingerContactHand hand, double time, float aperture01)
+        {
+            if (!_configs.TryGetValue(objectId, out var cfg))
+            {
+                _log.Add($"{time:F3} object {objectId}: acquire refused (no physics config)");
+                return false;
+            }
+            var ep = new Episode
+            {
+                ObjectId = objectId,
+                Hand = hand,
+                StartTime = time,
+                SqueezeN = Mathf.Clamp01(aperture01) * MaxSqueezeForceN,
+            };
+            ep.Diagnostics = new GraspDiagnostics { ObjectId = objectId };
+            UpdateForces(ep, cfg, velocity: Vector3.zero, dt: 0f);
+            _held[objectId] = ep;
+            _log.Add($"{time:F3} object {objectId}: acquired squeeze={ep.SqueezeN:F2}N grip={ep.Diagnostics.GripForceAvailableN:F2}N demand={ep.Diagnostics.HoldForceDemandN:F2}N");
+            return true;
+        }
+
+        /// <summary>
+        /// Advances the simulation one deterministic step: object motion
+        /// (velocity in m/s) feeds the inertial demand; friction, slip and
+        /// loss are re-evaluated. Returns the current loss kind (None while
+        /// held); the episode ends automatically on SlipOut/SlipExceeded.
+        /// </summary>
+        public GraspLossKind Step(int objectId, Vector3 velocity, float dt, double time)
+        {
+            if (!_held.TryGetValue(objectId, out var ep)) return GraspLossKind.None;
+            if (dt <= 0f || float.IsNaN(dt) || float.IsInfinity(dt))
+                throw new ArgumentException("dt must be finite and positive");
+            var cfg = _configs[objectId];
+
+            ep.SlipMetres += SlipIncrement(ep, cfg, velocity, dt);
+            UpdateForces(ep, cfg, velocity, dt);
+            ep.Diagnostics.SlipMetres = ep.SlipMetres;
+
+            if (ep.Diagnostics.HoldForceDemandN > ep.Diagnostics.GripForceAvailableN &&
+                ep.SlipMetres >= cfg.MaxSlipMetres)
+            {
+                EndLost(ep, GraspLossKind.SlipOut, time,
+                    $"slip {ep.SlipMetres * 1000f:F1}mm exceeded tolerance with grip {ep.Diagnostics.GripForceAvailableN:F2}N < demand {ep.Diagnostics.HoldForceDemandN:F2}N");
+                return GraspLossKind.SlipOut;
+            }
+            if (ep.SlipMetres >= cfg.MaxSlipMetres)
+            {
+                EndLost(ep, GraspLossKind.SlipExceeded, time,
+                    $"tangential slip {ep.SlipMetres * 1000f:F1}mm exceeded {cfg.MaxSlipMetres * 1000f:F1}mm");
+                return GraspLossKind.SlipExceeded;
+            }
+            return GraspLossKind.None;
+        }
+
+        /// <summary>
+        /// Ends the episode through the contact layer: Cancel is a drop,
+        /// Up is a deliberate release. Returns the terminal loss kind.
+        /// </summary>
+        public GraspLossKind EndHold(int objectId, FingerContactEventType terminal, double time)
+        {
+            if (!_held.TryGetValue(objectId, out var ep)) return GraspLossKind.None;
+            switch (terminal)
+            {
+                case FingerContactEventType.Cancel:
+                    EndLost(ep, GraspLossKind.Cancelled, time, "tracking cancelled mid-grasp (drop)");
+                    return GraspLossKind.Cancelled;
+                case FingerContactEventType.Up:
+                    _held.Remove(objectId);
+                    ep.Diagnostics.Loss = GraspLossKind.Released;
+                    _log.Add($"{time:F3} object {objectId}: released slip={ep.SlipMetres * 1000f:F1}mm");
+                    return GraspLossKind.Released;
+                default:
+                    throw new ArgumentException("terminal must be Up or Cancel");
+            }
+        }
+
+        private void EndLost(Episode ep, GraspLossKind kind, double time, string detail)
+        {
+            ep.Diagnostics.Loss = kind;
+            _held.Remove(ep.ObjectId);
+            _log.Add($"{time:F3} object {ep.ObjectId}: {kind} — {detail}");
+        }
+
+        private static float SlipIncrement(Episode ep, GraspPhysicsConfig cfg, Vector3 velocity, float dt)
+        {
+            // Euler-integrated slip: unbalanced (demand − grip) force becomes a
+            // slip acceleration; the slip velocity integrates into episode-
+            // scoped object-local displacement.
+            float demand = Demand(ep, cfg, velocity);
+            float available = ep.SqueezeN * cfg.FrictionCoefficient;
+            float excess = Mathf.Max(0f, demand - available);
+            ep.SlipVelocity += (excess / cfg.MassKg) * dt;
+            return ep.SlipVelocity * dt;
+        }
+
+        private static float Demand(Episode ep, GraspPhysicsConfig cfg, Vector3 velocity)
+        {
+            // Gravity demand + inertial demand from simulated acceleration.
+            float gravity = cfg.MassKg * cfg.GravityMetresPerS2;
+            float inertia = cfg.MassKg * velocity.magnitude / Mathf.Max(0.016f, 1f); // per-step proxy
+            return gravity + inertia;
+        }
+
+        private void UpdateForces(Episode ep, GraspPhysicsConfig cfg, Vector3 velocity, float dt)
+        {
+            ep.Diagnostics.HoldForceDemandN = Demand(ep, cfg, velocity);
+            ep.Diagnostics.GripForceAvailableN = ep.SqueezeN * cfg.FrictionCoefficient;
+            ep.Diagnostics.InertiaProxyKgM2PerS = cfg.MassKg * velocity.magnitude;
+            ep.Diagnostics.SlipMetres = ep.SlipMetres;
+        }
+    }
+}
