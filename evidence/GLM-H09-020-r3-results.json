@@ -1,0 +1,19 @@
+{
+  "task": "GLM-H09-020",
+  "title": "non-keyboard baseline — rework 3 (terminal diagnostic snapshots by transition identity)",
+  "generatedAt": "2026-12-02T02:25+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.PhysicalHandInteractorTests",
+    "resultsXml": "Logs/glm-h09-020-r3-edit.xml",
+    "resultsXmlSha256": "cfebe7a235c8879772ea12718ae6363eb4cf54f2a939c7a86908a400a29f8634",
+    "total": 10, "passed": 10, "failed": 0, "exitCode": 0
+  },
+  "newCases": [
+    { "name": "R3_TerminalSnapshot_PreservesNumericMetricsAndDropped", "result": "Passed" },
+    { "name": "R3_TerminalSnapshot_ReleaseKeepsDroppedFalse", "result": "Passed" },
+    { "name": "R3_UnknownTransitionSequence_HasNoSnapshot", "result": "Passed" }
+  ],
+  "fix": "Terminal diagnostic snapshots keyed by the authorized transition identity (GraspTransition.TransitionSequence): numeric penetration/slip peaks and the terminal Dropped result stay recoverable after the episode closes; unknown sequences have no snapshot"
+}
