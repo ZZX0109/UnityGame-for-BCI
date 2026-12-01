@@ -1,0 +1,34 @@
+{
+  "task": "GLM-H04-021",
+  "generated_at": "2026-12-01",
+  "agent": "glm",
+  "model": "new-provider/glm-5.3-flash",
+  "worktree": "C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h04-021",
+  "branch": "agent/glm-h04-021",
+  "baseline_commit": "5f8c78d",
+  "results": {
+    "targeted": {
+      "filter": "Neuralife.VirtualHand.Tests.PoseReconstructionBufferTests",
+      "platform": "EditMode",
+      "unity": "2022.3.62f3c1",
+      "exit_code": 0,
+      "total": 8,
+      "passed": 8,
+      "failed": 0,
+      "xml": "evidence/logs/glm-h04-021-targeted.xml",
+      "log": "evidence/logs/glm-h04-021-targeted.log"
+    }
+  },
+  "files_added": [
+    "Assets/VirtualHand/Scripts/Runtime/Tracking/PoseReconstructionBuffer.cs",
+    "Assets/VirtualHand/Tests/PoseReconstructionBufferTests.cs"
+  ],
+  "honest_intermediates": [
+    "first run 7/8: SeatedHandSide is non-dense (Unspecified=0/Left=1/Right=2) and the (int) cast indexed outside the 2-slot storage for Right — replaced with an explicit SideIndex mapping that refuses Unspecified"
+  ],
+  "scope_notes": [
+    "Pure C# deterministic buffer; production callers of Snapshot belong to downstream tasks.",
+    "No interpolation/extrapolation: joints without a trusted sample stay has_pose=false.",
+    "No full regression this round (single-task round; <3 compatible tasks since last wide run)."
+  ]
+}
