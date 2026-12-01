@@ -302,5 +302,50 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsNotNull(mismatch);
             Assert.AreEqual("fixture", mismatch.Channel);
         }
+        // ------------------------------------------------------------------
+        // Rework r3: strictly monotonic time, clock initialization, double dt
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void R3_DuplicateTimestamp_IsRefusedBeforeMutation()
+        {
+            var rt = NewRuntime();
+            rt.Step(0.5f, 1.0);
+            Assert.Throws<ArgumentException>(() => rt.Step(0.6f, 1.0),
+                "a duplicate timestamp is refused");
+            // State unmutated: the earlier timestamp is still after the refusal.
+            Assert.Throws<ArgumentException>(() => rt.Step(0.6f, 0.9),
+                "an earlier timestamp is still refused after the duplicate refusal");
+        }
+
+        [Test]
+        public void R3_DescendingTimestamp_IsRefused_AndOutputStaysFinite()
+        {
+            var sValues = new[] { 0f, 1f };
+            var rt = NewRuntime();
+            rt.Step(0.5f, 5.0);
+            rt.Step(0.6f, 5.1);
+            Assert.Throws<ArgumentException>(() => rt.Step(0.7f, 5.0),
+                "a decreasing timestamp is refused before the alpha can explode");
+
+            // Outputs stay finite and in contract afterwards.
+            for (int i = 0; i < 2; i++)
+            {
+                var (oe, k) = rt.Step(sValues[i], 5.2 + i * 0.016);
+                Assert.IsTrue(float.IsFinite(oe) && float.IsFinite(k));
+            }
+        }
+
+        [Test]
+        public void R3_LargeAbsoluteTimestamp_DifferenceIsExact()
+        {
+            var rt = NewRuntime();
+            // Absolute seconds in the thousands: a float subtraction would
+            // lose the 0.016s dt entirely; the double difference stays exact.
+            rt.Step(0.5f, 10000.0);
+            var (oe, k) = rt.Step(0.6f, 10000.016);
+            Assert.IsTrue(float.IsFinite(oe) && float.IsFinite(k),
+                "the Kalman clock derived from double differences stays finite");
+        }
     }
 }

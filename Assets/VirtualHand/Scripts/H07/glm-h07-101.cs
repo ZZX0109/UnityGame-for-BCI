@@ -110,16 +110,27 @@ namespace Neuralife.VirtualHand.Tracking
         /// and the Kalman reading for the same input. Both readings are
         /// clamped to the declared 0..1 control-contract range (the raw
         /// candidates may transiently overshoot it; the contract must not).
+        /// Rework r3: the timestamp must be strictly increasing — duplicates
+        /// or decreasing values are refused BEFORE any state mutates.
         /// </summary>
         public (float oneEuro, float kalman) Step(float x, double timestampSeconds)
         {
             if (!IsFinite(x) || !IsFinite(timestampSeconds) || timestampSeconds <= 0.0)
                 throw new ArgumentException("sample must be finite with a positive timestamp");
+            if (_hasTime && timestampSeconds <= _prevTimestampDouble)
+                throw new ArgumentException(
+                    "timestamp must be strictly greater than the previous one " +
+                    $"(got {timestampSeconds}, previous {_prevTimestampDouble})");
 
             float oneEuro = Math.Clamp(StepOneEuro(x, timestampSeconds), 0f, 1f);
-            float kalman = Math.Clamp(StepKalman(x, (float)timestampSeconds), 0f, 1f);
+            float kalman = Math.Clamp(StepKalman(x, timestampSeconds), 0f, 1f);
+            _prevTimestampDouble = timestampSeconds;
+            _hasTime = true;
             return (oneEuro, kalman);
         }
+
+        private bool _hasTime;
+        private double _prevTimestampDouble;
 
         private float Alpha(float cutoff, float dt)
         {
@@ -148,19 +159,22 @@ namespace Neuralife.VirtualHand.Tracking
 
         private double _prevTimestamp;
 
-        private float StepKalman(float x, float t)
+        private float StepKalman(float x, double t)
         {
-            // Constant-velocity 1-D model with a caller-supplied dt proxy: the
-            // Kalman candidate reuses the same stream; predict-then-update.
+            // Rework r3: the Kalman clock initializes on the first sample (so
+            // the first real dt is exact) and dt is a DOUBLE difference of
+            // absolute seconds, not a float subtraction against an
+            // uninitialized 0.
             if (!_kalmanInit)
             {
                 _kalmanX = x;
                 _kalmanV = 0f;
                 _kalmanP = 1f;
                 _kalmanInit = true;
+                _tPrev = t;
                 return x;
             }
-            float dt = MathF.Max(1e-3f, t - _tPrev);
+            float dt = (float)Math.Max(1e-3, t - _tPrev);
             _tPrev = t;
 
             // Predict.
@@ -177,13 +191,14 @@ namespace Neuralife.VirtualHand.Tracking
             return _kalmanX;
         }
 
-        private float _tPrev;
+        private double _tPrev;
 
         /// <summary>Resets both candidates (e.g. on a tracking seam).</summary>
         public void Reset()
         {
             _lpX = default; _lpDx = default; _hasPrevX = false; _prevX = 0f; _prevTimestamp = 0;
-            _kalmanX = 0f; _kalmanV = 0f; _kalmanP = 0f; _kalmanInit = false; _tPrev = 0f;
+            _kalmanX = 0f; _kalmanV = 0f; _kalmanP = 0f; _kalmanInit = false; _tPrev = 0;
+            _hasTime = false; _prevTimestampDouble = 0;
         }
     }
 
