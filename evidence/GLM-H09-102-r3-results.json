@@ -1,0 +1,20 @@
+{
+  "task": "GLM-H09-102",
+  "title": "grasp physics simulator — rework 3 (private raw start, explicit isolated synthetic mode, replay identity)",
+  "generatedAt": "2026-12-02T01:35+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.GLMH09102Tests",
+    "resultsXml": "Logs/glm-h09-102-r3-results.xml",
+    "resultsXmlSha256": "c10824a89839ec848b50021fd07a119950fdada4e21600fb28406e16b7c784d2",
+    "total": 13, "passed": 13, "failed": 0, "exitCode": 0
+  },
+  "changes": [
+    "BeginHold made PRIVATE: in production (default ctor) episodes open ONLY through ConsumeOwnerTransitions (authorized owner stream)",
+    "Explicit isolated synthetic mode: GLMH09102Runtime(allowRawSyntheticStarts: true) — construction-time opt-in only, cannot be toggled on an existing instance; every synthetic start logged with [SYNTHETIC] label for ownership separation",
+    "BeginSyntheticHold throws InvalidOperationException on the default runtime (R3_DefaultRuntime_ForbidsRawSyntheticStarts)",
+    "Replay identity: same fixture/aperture/step profile through the synthetic path and the owner path yields frame-by-frame identical loss kinds and equal diagnostics (demand/grip/slip within 1e-5), both ending SlipOut with no episode left open (R3_ReplayIdentity_SyntheticMatchesOwnerPath)"
+  ],
+  "ownershipSeparation": "owner-path and synthetic episodes remain distinguishable in the log; no episode opens without either a confirmed owner transition or an explicitly labelled isolated synthetic runtime"
+}

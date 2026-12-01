@@ -26,12 +26,12 @@ namespace Neuralife.VirtualHand.Tests
         [Test]
         public void Acquire_RequiresRegisteredConfig()
         {
-            var rt = new GLMH09102Runtime();
-            Assert.IsFalse(rt.BeginHold(7, FingerContactHand.Left, 1.0, 1f),
+            var rt = new GLMH09102Runtime(allowRawSyntheticStarts: true);
+            Assert.IsFalse(rt.BeginSyntheticHold(7, FingerContactHand.Left, 1.0, 1f),
                 "unregistered fixture cannot be held");
 
             rt.Register(7, Cfg());
-            Assert.IsTrue(rt.BeginHold(7, FingerContactHand.Left, 1.0, 1f));
+            Assert.IsTrue(rt.BeginSyntheticHold(7, FingerContactHand.Left, 1.0, 1f));
             Assert.IsTrue(rt.IsHeld(7));
             Assert.AreEqual(GraspLossKind.None, rt.Step(7, Vector3.zero, 0.016f, 1.1));
         }
@@ -39,9 +39,9 @@ namespace Neuralife.VirtualHand.Tests
         [Test]
         public void StrongFrictionHold_NoSlip_NoLoss()
         {
-            var rt = new GLMH09102Runtime();
+            var rt = new GLMH09102Runtime(allowRawSyntheticStarts: true);
             rt.Register(1, Cfg(mass: 0.2f, friction: 0.8f)); // grip = 30*0.8 = 24N >> 1.96N demand
-            rt.BeginHold(1, FingerContactHand.Right, 1.0, 1f);
+            rt.BeginSyntheticHold(1, FingerContactHand.Right, 1.0, 1f);
 
             double t = 1.0;
             for (int i = 0; i < 60; i++)
@@ -59,9 +59,9 @@ namespace Neuralife.VirtualHand.Tests
         [Test]
         public void WeakGrip_SlipsAndDrops()
         {
-            var rt = new GLMH09102Runtime();
+            var rt = new GLMH09102Runtime(allowRawSyntheticStarts: true);
             rt.Register(2, Cfg(mass: 0.5f, friction: 0.05f, maxSlip: 0.005f)); // grip = 30*0.05 = 1.5N < 4.9N demand
-            Assert.IsTrue(rt.BeginHold(2, FingerContactHand.Left, 1.0, 1f), "hold must establish");
+            Assert.IsTrue(rt.BeginSyntheticHold(2, FingerContactHand.Left, 1.0, 1f), "hold must establish");
             Assert.IsTrue(rt.IsHeld(2), "episode must exist after BeginHold");
 
             double t = 1.0;
@@ -82,11 +82,11 @@ namespace Neuralife.VirtualHand.Tests
         [Test]
         public void InertialMotion_IncreasesDemandAndSlip()
         {
-            var rt = new GLMH09102Runtime();
+            var rt = new GLMH09102Runtime(allowRawSyntheticStarts: true);
             // grip = 30*0.08 = 2.4N: above the 1.96N gravity demand at rest,
             // below the inertial demand once the object moves at 5 m/s.
             rt.Register(3, Cfg(mass: 0.2f, friction: 0.08f));
-            rt.BeginHold(3, FingerContactHand.Left, 1.0, 1f);
+            rt.BeginSyntheticHold(3, FingerContactHand.Left, 1.0, 1f);
 
             var still = rt.Diagnostics(3).HoldForceDemandN;
             Assert.AreEqual(GraspLossKind.None, rt.Step(3, Vector3.zero, 0.016f, 1.05),
@@ -102,11 +102,11 @@ namespace Neuralife.VirtualHand.Tests
         [Test]
         public void Cancel_IsDrop_Up_IsRelease()
         {
-            var rt = new GLMH09102Runtime();
+            var rt = new GLMH09102Runtime(allowRawSyntheticStarts: true);
             rt.Register(4, Cfg());
             rt.Register(5, Cfg());
-            rt.BeginHold(4, FingerContactHand.Left, 1.0, 1f);
-            rt.BeginHold(5, FingerContactHand.Right, 1.0, 1f);
+            rt.BeginSyntheticHold(4, FingerContactHand.Left, 1.0, 1f);
+            rt.BeginSyntheticHold(5, FingerContactHand.Right, 1.0, 1f);
 
             Assert.AreEqual(GraspLossKind.Cancelled, rt.EndHold(4, FingerContactEventType.Cancel, 1.5));
             Assert.AreEqual(GraspLossKind.Released, rt.EndHold(5, FingerContactEventType.Up, 1.5));
@@ -119,13 +119,13 @@ namespace Neuralife.VirtualHand.Tests
         [Test]
         public void Step_Validation_AndEndHoldOnFreeObject()
         {
-            var rt = new GLMH09102Runtime();
+            var rt = new GLMH09102Runtime(allowRawSyntheticStarts: true);
             Assert.AreEqual(GraspLossKind.None, rt.Step(99, Vector3.zero, 0.016f, 1.0),
                 "stepping a free object is a no-op None");
             Assert.AreEqual(GraspLossKind.None, rt.EndHold(99, FingerContactEventType.Up, 1.0),
                 "ending a free object is a no-op");
             rt.Register(6, Cfg());
-            rt.BeginHold(6, FingerContactHand.Left, 1.0, 1f);
+            rt.BeginSyntheticHold(6, FingerContactHand.Left, 1.0, 1f);
             Assert.Throws<ArgumentException>(() => rt.Step(6, Vector3.zero, 0f, 1.1),
                 "dt must be positive");
             Assert.Throws<ArgumentException>(() => rt.Step(6, Vector3.zero, float.NaN, 1.1),
@@ -140,7 +140,7 @@ namespace Neuralife.VirtualHand.Tests
         [Test]
         public void R2_Register_RejectsNonFiniteValues()
         {
-            var rt = new GLMH09102Runtime();
+            var rt = new GLMH09102Runtime(allowRawSyntheticStarts: true);
             Assert.Throws<ArgumentException>(() => rt.Register(1, Cfg(mass: float.NaN)));
             Assert.Throws<ArgumentException>(() => rt.Register(1, Cfg(mass: float.PositiveInfinity)));
             Assert.Throws<ArgumentException>(() => rt.Register(1, Cfg(friction: float.NaN)));
@@ -149,16 +149,16 @@ namespace Neuralife.VirtualHand.Tests
             Assert.Throws<ArgumentException>(() => rt.Register(1, Cfg(mass: 0.2f, friction: float.PositiveInfinity)));
             // A valid config registers after all refusals.
             rt.Register(1, Cfg());
-            Assert.IsTrue(rt.BeginHold(1, FingerContactHand.Left, 1.0, 1f));
+            Assert.IsTrue(rt.BeginSyntheticHold(1, FingerContactHand.Left, 1.0, 1f));
         }
 
         [Test]
         public void R2_BeginHold_DoesNotOverwriteAnOpenEpisode()
         {
-            var rt = new GLMH09102Runtime();
+            var rt = new GLMH09102Runtime(allowRawSyntheticStarts: true);
             rt.Register(2, Cfg());
-            Assert.IsTrue(rt.BeginHold(2, FingerContactHand.Left, 1.0, 1f));
-            Assert.IsFalse(rt.BeginHold(2, FingerContactHand.Right, 1.5, 1f),
+            Assert.IsTrue(rt.BeginSyntheticHold(2, FingerContactHand.Left, 1.0, 1f));
+            Assert.IsFalse(rt.BeginSyntheticHold(2, FingerContactHand.Right, 1.5, 1f),
                 "a second acquire without a confirmed terminal must not overwrite the episode");
             Assert.IsTrue(rt.IsHeld(2));
         }
@@ -166,7 +166,7 @@ namespace Neuralife.VirtualHand.Tests
         [Test]
         public void R2_OwnerTransitions_DriveTheSimulatorEpisodes()
         {
-            var rt = new GLMH09102Runtime();
+            var rt = new GLMH09102Runtime(allowRawSyntheticStarts: true);
             rt.Register(3, Cfg(mass: 0.2f, friction: 0.8f));
 
             ulong seq = 0;
@@ -199,7 +199,7 @@ namespace Neuralife.VirtualHand.Tests
         [Test]
         public void R2_OwnerCancel_MarksTheDrop()
         {
-            var rt = new GLMH09102Runtime();
+            var rt = new GLMH09102Runtime(allowRawSyntheticStarts: true);
             rt.Register(4, Cfg());
             rt.ConsumeOwnerTransitions(new[]
             {
@@ -217,6 +217,70 @@ namespace Neuralife.VirtualHand.Tests
             }, 1f);
             Assert.IsFalse(rt.IsHeld(4));
             StringAssert.Contains("drop", rt.Log[rt.Log.Count - 1]);
+        }
+
+        [Test]
+        public void R3_DefaultRuntime_ForbidsRawSyntheticStarts()
+        {
+            var rt = new GLMH09102Runtime(); // production: owner stream only
+            rt.Register(9, Cfg());
+            Assert.Throws<InvalidOperationException>(() =>
+                rt.BeginSyntheticHold(9, FingerContactHand.Left, 1.0, 1f),
+                "raw starts must be forbidden on the default (production) runtime");
+            Assert.IsFalse(rt.IsHeld(9), "no episode may open outside the owner path");
+        }
+
+        [Test]
+        public void R3_ExplicitSyntheticRuntime_OpensAndLabels()
+        {
+            var rt = new GLMH09102Runtime(allowRawSyntheticStarts: true);
+            rt.Register(9, Cfg());
+            Assert.IsTrue(rt.BeginSyntheticHold(9, FingerContactHand.Left, 1.0, 1f));
+            Assert.IsTrue(rt.IsHeld(9));
+            StringAssert.Contains("[SYNTHETIC]", rt.Log[rt.Log.Count - 1],
+                "synthetic starts must be labelled for ownership separation");
+        }
+
+        [Test]
+        public void R3_ReplayIdentity_SyntheticMatchesOwnerPath()
+        {
+            // Same fixture, same aperture, same step profile: the isolated
+            // synthetic path and the authorized owner path must produce
+            // IDENTICAL diagnostics and loss outcomes.
+            var synthetic = new GLMH09102Runtime(allowRawSyntheticStarts: true);
+            var owner = new GLMH09102Runtime();
+            synthetic.Register(11, Cfg(mass: 0.3f, friction: 0.05f)); // grip 1.2N < demand 2.94N: guaranteed SlipOut branch
+            owner.Register(11, Cfg(mass: 0.3f, friction: 0.05f));
+
+            Assert.IsTrue(synthetic.BeginSyntheticHold(11, FingerContactHand.Left, 1.0, 0.8f));
+            owner.ConsumeOwnerTransitions(new[]
+            {
+                new GraspTransition { Type = GraspTransitionType.GraspAcquired, ObjectId = 11,
+                    OwnerHand = FingerContactHand.Left, HasOwner = true,
+                    ParticipatingFingers = new[] { FingerContactFinger.Index },
+                    Mode = GraspMode.Pinch, Time = 1.0, TransitionSequence = 1 },
+            }, 0.8f);
+
+            double t = 1.0;
+            var lastLoss = GraspLossKind.None;
+            for (int i = 0; i < 90; i++)
+            {
+                t += 0.016;
+                var v = new Vector3(0f, 0f, -0.35f); // dragging: both must slip out
+                var kS = synthetic.Step(11, v, 0.016f, t);
+                var kO = owner.Step(11, v, 0.016f, t);
+                Assert.AreEqual(kO, kS, "loss kind must match frame-by-frame");
+                if (kO != GraspLossKind.None) lastLoss = kO;
+            }
+            var ds = synthetic.Diagnostics(11);
+            var dO = owner.Diagnostics(11);
+            Assert.AreEqual(dO.HoldForceDemandN, ds.HoldForceDemandN, 1e-5f);
+            Assert.AreEqual(dO.GripForceAvailableN, ds.GripForceAvailableN, 1e-5f);
+            Assert.AreEqual(dO.SlipMetres, ds.SlipMetres, 1e-5f);
+            Assert.AreEqual(GraspLossKind.SlipOut, lastLoss,
+                "owner path must have slipped out during the drag profile");
+            Assert.IsFalse(owner.IsHeld(11));
+            Assert.IsFalse(synthetic.IsHeld(11));
         }
     }
 }

@@ -103,12 +103,26 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
 
         private readonly Dictionary<int, Episode> _held = new Dictionary<int, Episode>();
         private readonly List<string> _log = new List<string>();
+        private readonly bool _allowSyntheticStarts;
 
         /// <summary>Squeeze force (N) applied when all grasping fingers are fully closed.</summary>
         public float MaxSqueezeForceN = 30f;
 
-        public GLMH09102Runtime()
+        /// <summary>Default production runtime: episodes open ONLY through the authorized owner transition stream.</summary>
+        public GLMH09102Runtime() : this(allowRawSyntheticStarts: false)
         {
+        }
+
+        /// <summary>
+        /// Rework r3: raw starts are forbidden by default. Passing
+        /// <paramref name="allowRawSyntheticStarts"/> = true creates an
+        /// explicitly ISOLATED synthetic runtime (labelled in every log
+        /// line) for unit fixtures — it can never be toggled on an
+        /// existing production instance.
+        /// </summary>
+        public GLMH09102Runtime(bool allowRawSyntheticStarts)
+        {
+            _allowSyntheticStarts = allowRawSyntheticStarts;
         }
 
         /// <summary>Registers (or replaces) the physics config for one fixture id.</summary>
@@ -141,10 +155,12 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
         public bool IsHeld(int objectId) => _held.ContainsKey(objectId);
 
         /// <summary>
-        /// Begins a simulated hold. <paramref name="aperture"/> is the current
-        /// finger aperture (0..1 squeeze ratio) reported by the control layer.
+        /// Begins a simulated hold (r3: PRIVATE — only the authorized owner
+        /// transition stream may open episodes in production).
+        /// <paramref name="aperture01"/> is the current finger aperture
+        /// (0..1 squeeze ratio) reported by the control layer.
         /// </summary>
-        public bool BeginHold(int objectId, FingerContactHand hand, double time, float aperture01)
+        private bool BeginHold(int objectId, FingerContactHand hand, double time, float aperture01)
         {
             if (_held.ContainsKey(objectId))
             {
@@ -168,6 +184,22 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
             _held[objectId] = ep;
             _log.Add($"{time:F3} object {objectId}: acquired squeeze={ep.SqueezeN:F2}N grip={ep.Diagnostics.GripForceAvailableN:F2}N demand={ep.Diagnostics.HoldForceDemandN:F2}N");
             return true;
+        }
+
+        /// <summary>
+        /// Rework r3: explicit ISOLATED synthetic raw start, available only
+        /// on runtimes constructed with allowRawSyntheticStarts: true.
+        /// Every synthetic line is labelled so owner-path and synthetic
+        /// episodes can never be conflated (ownership separation preserved).
+        /// </summary>
+        public bool BeginSyntheticHold(int objectId, FingerContactHand hand, double time, float aperture01)
+        {
+            if (!_allowSyntheticStarts)
+                throw new InvalidOperationException(
+                    "raw synthetic starts are forbidden on this runtime; episodes may only open via ConsumeOwnerTransitions (construct with allowRawSyntheticStarts: true for an isolated fixture runtime)");
+            bool opened = BeginHold(objectId, hand, time, aperture01);
+            if (opened) _log.Add($"{time:F3} object {objectId}: [SYNTHETIC] raw start accepted in isolated fixture runtime");
+            return opened;
         }
 
         /// <summary>
