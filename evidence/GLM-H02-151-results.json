@@ -15,39 +15,40 @@
     {
       "name": "Bind_AllFifteenFlexionChannelsResolveOnBothHands",
       "result": "Passed",
-      "duration_ms": "0.029872"
+      "duration_ms": "0.032342"
     },
     {
       "name": "ResetControls_ReturnsDrivenBoneToBaseline",
       "result": "Passed",
-      "duration_ms": "0.009656"
+      "duration_ms": "0.012610"
     },
     {
       "name": "SetFlexionControl_NaNAndInvalidChannels_AreRejectedWithoutThrowing",
       "result": "Passed",
-      "duration_ms": "0.006059"
+      "duration_ms": "0.006570"
     },
     {
       "name": "Sweep_EveryChannelOnEveryHand_MovesBoneByMoreThanTwoDegrees",
       "result": "Passed",
-      "duration_ms": "0.008690"
+      "duration_ms": "0.009174"
     },
     {
       "name": "Sweep_OneHand_KeepsOppositeHandStationary",
       "result": "Passed",
-      "duration_ms": "0.005103"
+      "duration_ms": "0.006087"
     },
     {
       "name": "UnboundLab_SideWithoutDriver_FailsWithTypedError",
       "result": "Passed",
-      "duration_ms": "0.005247"
+      "duration_ms": "0.005733"
     },
     {
       "name": "ValidateBindings_SwappedBinding_TripsTheCheck",
       "result": "Passed",
-      "duration_ms": "0.006585"
+      "duration_ms": "0.018349"
     }
   ],
-  "results_xml_sha256": "404cda366f817771b4a12b4a912d6feeb4c550fb5f80c92b7ed373876c251fee",
-  "generated_at": "2026-12-01T15:35:00+08:00"
+  "results_xml_sha256": "655eacbf66a8916483a829cc5aae02571455aa56dce20b85ef22239e11f5daa7",
+  "generated_at": "2026-12-01T15:35:00+08:00",
+  "forward_fix": "Astra fixes adopted: real ElenaHand_R prefab in SetUp with distinct-GUID assert, SweepWithPeakSampling per-step peak acceptance, coupled paths as root-relative unique paths"
 }

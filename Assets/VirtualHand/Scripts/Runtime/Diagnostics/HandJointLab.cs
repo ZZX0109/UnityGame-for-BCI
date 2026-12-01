@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace Neuralife.VirtualHand.Diagnostics
@@ -149,13 +150,13 @@ namespace Neuralife.VirtualHand.Diagnostics
 
                 Transform best = null;
                 float bestAngle = 0f;
-                var moved = new List<string>();
+                var moved = new List<Transform>();
                 foreach (Transform t in WalkBones(driver))
                 {
                     float angle = Quaternion.Angle(rest[t], t.localRotation);
                     if (angle > 2f)
                     {
-                        moved.Add(t.name);
+                        moved.Add(t);
                         if (angle > bestAngle)
                         {
                             bestAngle = angle;
@@ -170,8 +171,10 @@ namespace Neuralife.VirtualHand.Diagnostics
                         "moved no native bone by more than 2 degrees; the accepted mapping appears broken.");
 
                 bones[channel] = best;
+                // Root-relative unique paths, not bare names, so the coupled
+                // list stays unambiguous when bones share a display name.
                 paths[channel] = BonePath(driver.transform, best);
-                coupled[channel] = moved;
+                coupled[channel] = moved.Select(t => BonePath(driver.transform, t)).ToList();
                 driver.SetControls((float[])_baseline.Clone());
             }
 
@@ -287,6 +290,42 @@ namespace Neuralife.VirtualHand.Diagnostics
                 applied[i] = pattern[i];
             }
             return applied;
+        }
+
+        /// <summary>Peak observed during a sweep: sampled per step, not from the reset end state.</summary>
+        public struct SweepResult
+        {
+            /// <summary>Path of the driven bone at peak excursion.</summary>
+            public string BonePath;
+            /// <summary>Largest baseline-relative angle in degrees seen across the sweep.</summary>
+            public float PeakDeg;
+            /// <summary>The applied command pattern.</summary>
+            public float[] Values;
+        }
+
+        /// <summary>
+        /// Sweep with per-step sampling: every step is applied and read
+        /// immediately, so acceptance can compare the sampled peak instead of
+        /// the reset end state (Astra fix). Ends back at rest like
+        /// <see cref="SweepOneFinger"/>.
+        /// </summary>
+        public SweepResult SweepWithPeakSampling(HandSide side, int channel)
+        {
+            float[] pattern = { 0f, 0.25f, 0.5f, 0.75f, 1f, 0.75f, 0.5f, 0.25f, 0f };
+            var result = new SweepResult { PeakDeg = 0f, Values = (float[])pattern.Clone() };
+            foreach (float value in pattern)
+            {
+                if (!SetFlexionControl(side, channel, value))
+                    throw new InvalidOperationException(
+                        $"[HandJointLab] sweep step {value} on {side} channel {channel} was refused");
+                DrivenJointReading reading = ReadDrivenJoint(side, channel);
+                if (reading.Valid && reading.DeltaDeg > result.PeakDeg)
+                {
+                    result.PeakDeg = reading.DeltaDeg;
+                    result.BonePath = reading.BonePath;
+                }
+            }
+            return result;
         }
 
         /// <summary>

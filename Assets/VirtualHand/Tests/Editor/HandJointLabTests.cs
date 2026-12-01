@@ -19,6 +19,7 @@ namespace Neuralife.VirtualHand.Tests
         private const float MoveThresholdDeg = 2f;
         private const float OppositeHandMaxDeg = 0.5f;
         private const string LeftPrefabPath = "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab";
+        private const string RightPrefabPath = "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab";
 
         private GameObject _root;
         private HandJointLab _lab;
@@ -28,17 +29,25 @@ namespace Neuralife.VirtualHand.Tests
         [SetUp]
         public void SetUp()
         {
-            // Build the real driver pair exactly as the demo scene would: two
-            // prefab instances with their accepted native profiles.
+            // Build the real driver pair exactly as the demo scene would: the
+            // actual left and right Elena prefabs, each with its accepted
+            // native profile (Astra fix: the right side must load the real
+            // ElenaHand_R asset, never a second left instance).
             GameObject leftPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(LeftPrefabPath);
-            Assert.IsNotNull(leftPrefab, "test setup requires the Elena hand prefab to resolve");
+            GameObject rightPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(RightPrefabPath);
+            Assert.IsNotNull(leftPrefab, "test setup requires the Elena left prefab to resolve");
+            Assert.IsNotNull(rightPrefab, "test setup requires the Elena right prefab to resolve");
+            string leftGuid = AssetDatabase.AssetPathToGUID(LeftPrefabPath);
+            string rightGuid = AssetDatabase.AssetPathToGUID(RightPrefabPath);
+            Assert.AreNotEqual(leftGuid, rightGuid,
+                "left and right sides must come from distinct prefab assets");
 
             _root = new GameObject("HandJointLabTestRoot");
             _lab = _root.AddComponent<HandJointLab>();
 
             GameObject left = UnityEngine.Object.Instantiate(leftPrefab, _root.transform);
             left.name = "ElenaHand_L";
-            GameObject right = UnityEngine.Object.Instantiate(leftPrefab, _root.transform);
+            GameObject right = UnityEngine.Object.Instantiate(rightPrefab, _root.transform);
             right.name = "ElenaHand_R";
             _left = left.GetComponentInChildren<HandRigDriver>(true);
             _right = right.GetComponentInChildren<HandRigDriver>(true);
@@ -81,25 +90,21 @@ namespace Neuralife.VirtualHand.Tests
             {
                 for (int channel = 0; channel < HandJointLab.FlexionChannelCount; channel++)
                 {
-                    // The sweep exercises the deterministic pattern; the metric
-                    // is read at the full excursion (sweep ends back at rest).
+                    // Peak sampled per sweep step (Astra fix): acceptance
+                    // compares the excursion peak, not the reset end state.
                     _lab.ResetControls(side);
-                    float[] applied = _lab.SweepOneFinger(side, channel);
-                    Assert.AreEqual(9, applied.Length, "sweep must apply its full deterministic pattern");
+                    var sweep = _lab.SweepWithPeakSampling(side, channel);
+                    Assert.AreEqual(9, sweep.Values.Length, "sweep must apply its full deterministic pattern");
 
-                    Assert.IsTrue(_lab.SetFlexionControl(side, channel, 1f),
-                        "channel must accept a full-excursion command");
-                    var reading = _lab.ReadDrivenJoint(side, channel);
-                    Assert.IsTrue(reading.Valid);
-                    if (reading.DeltaDeg > MoveThresholdDeg)
+                    if (sweep.PeakDeg > MoveThresholdDeg)
                     {
                         movedCount++;
-                        perChannel.Add($"{side}:ch{channel}:{reading.BonePath}={reading.DeltaDeg:F1}deg");
+                        perChannel.Add($"{side}:ch{channel}:{sweep.BonePath}={sweep.PeakDeg:F1}deg");
                     }
                     else
                     {
                         Debug.Log("[HandJointLabTests] channel below excursion: " +
-                                  $"{side} ch{channel} {reading.BonePath} {reading.DeltaDeg:F2}deg");
+                                  $"{side} ch{channel} {sweep.BonePath} {sweep.PeakDeg:F2}deg");
                     }
                 }
                 _lab.ResetControls(side);
