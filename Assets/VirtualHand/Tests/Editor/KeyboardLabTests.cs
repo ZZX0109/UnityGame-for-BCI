@@ -252,14 +252,17 @@ namespace Neuralife.VirtualHand.Tests
             var ingress = new GameObject("KeyboardIngressStale").AddComponent<KeyboardContactIngress>();
             var f = KeyboardLab.KeyCenterMeters('F');
 
-            // Episode 101 down, then re-down same key with a NEW episode
-            // without an Up in between: the old hold is replaced by the
-            // arbiter-of-record semantics of Down (per-finger live episode).
+            // Episode 101 down, then a second Down on the same finger with
+            // no Up in between: TRANSACTIONALLY refused — episode 102 is not
+            // consumed, the finger's live hold stays episode 101.
             Assert.IsTrue(ingress.HandleContactDown(101, KeyboardLab.Finger.LeftIndex, 'F', new Vector3(f.x, f.y, 0f)));
-            Assert.IsTrue(ingress.HandleContactDown(102, KeyboardLab.Finger.LeftIndex, 'F', new Vector3(f.x, f.y, 0f)));
+            Assert.IsFalse(ingress.HandleContactDown(102, KeyboardLab.Finger.LeftIndex, 'F', new Vector3(f.x, f.y, 0f)));
+            Assert.AreEqual("F", ingress.Text, "refused Down must not double-type");
 
-            // A late Up for episode 101 (stale) must not release episode 102's hold.
-            Assert.IsFalse(ingress.HandleContactUp(101, KeyboardLab.Finger.LeftIndex));
+            // A late Up for episode 102 (never live) is a stale no-op;
+            // episode 101's own Up still releases correctly.
+            Assert.IsFalse(ingress.HandleContactUp(102, KeyboardLab.Finger.LeftIndex));
+            Assert.IsTrue(ingress.HandleContactUp(101, KeyboardLab.Finger.LeftIndex));
 
             int confirmed, duplicate, missed, cancelled, staleUp;
             ingress.Counters(out confirmed, out duplicate, out missed, out cancelled, out staleUp);

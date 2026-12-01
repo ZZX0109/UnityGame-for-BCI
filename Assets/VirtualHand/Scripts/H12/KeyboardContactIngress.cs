@@ -90,11 +90,18 @@ namespace Neuralife.VirtualHand
                 return false;
             }
 
+            // TRANSACTIONAL: the buffer's acceptance is the precondition.
+            // A refused Down (finger busy with an active episode) must not
+            // consume the episode id, flip the live episode or increment the
+            // confirmed counter — the whole call is a typed no-op.
+            if (!buffer.Down(episodeId, candidate.Key, finger,
+                new Vector3(boardLocalPositionMeters.x, boardLocalPositionMeters.y, boardLocalPositionMeters.z),
+                true))
+            {
+                return false;
+            }
             consumedEpisodes.Add(episodeId);
             liveEpisodes[finger] = episodeId;
-            buffer.Down(episodeId, candidate.Key, finger,
-                new Vector3(boardLocalPositionMeters.x, boardLocalPositionMeters.y, boardLocalPositionMeters.z),
-                true);
             confirmedCount++;
             return true;
         }
