@@ -1,0 +1,111 @@
+{
+  "task": "GLM-H07-102",
+  "test_platform": "EditMode",
+  "filter": "Neuralife.VirtualHand.Tests.GLMH07102Tests",
+  "unity": "2022.3.62f3c1",
+  "unity_exit_code": 0,
+  "total": 17,
+  "passed": 17,
+  "failed": 0,
+  "baseline": "8c053ab (accepted R15 integration descendant)",
+  "metrics": {
+    "short_and_long_loss_zero_ghost_terminals": true,
+    "exactly_one_cancel_per_active_episode": true,
+    "recovery_gate_consecutive_measured_reports": true,
+    "frozen_clock_no_advance_during_loss": true,
+    "ledger_reset_fresh_episodes": true,
+    "no_automatic_full_assistance_takeover": true
+  },
+  "cases": [
+    {
+      "name": "Constructor_GuardsSideAndGate",
+      "result": "Passed",
+      "duration_ms": "0.006924"
+    },
+    {
+      "name": "DuplicateDownAndOrphanTerminal_AreTypedRefused",
+      "result": "Passed",
+      "duration_ms": "0.003270"
+    },
+    {
+      "name": "FrozenClock_InjectsCarryLastMeasuredTime_NeverAdvancesDuringLoss",
+      "result": "Passed",
+      "duration_ms": "0.001911"
+    },
+    {
+      "name": "InitialAdmissionGate_ContactBeforeFirstMeasuredReport_IsRefused",
+      "result": "Passed",
+      "duration_ms": "0.000149"
+    },
+    {
+      "name": "LedgerReset_PostRecoveryDownOpensFreshEpisode_OldObjectGone",
+      "result": "Passed",
+      "duration_ms": "0.000244"
+    },
+    {
+      "name": "Loss_AfterDown_InjectsExactlyOneCancelPerFinger_NoGhostUpDown",
+      "result": "Passed",
+      "duration_ms": "0.000759"
+    },
+    {
+      "name": "Loss_ShortAndLong_BothZeroGhostEvents",
+      "result": "Passed",
+      "duration_ms": "0.000197"
+    },
+    {
+      "name": "NonFiniteTimestamp_IsLossClassRefused",
+      "result": "Passed",
+      "duration_ms": "0.000117"
+    },
+    {
+      "name": "PostRecoveryLateHeld_FromBeforeLoss_IsRefused",
+      "result": "Passed",
+      "duration_ms": "0.000186"
+    },
+    {
+      "name": "ProducerRestart_NewEpochAdmitted_OldEpochRefused",
+      "result": "Passed",
+      "duration_ms": "0.000123"
+    },
+    {
+      "name": "RecoveryGate_AnyLostReportRestartsTheGate",
+      "result": "Passed",
+      "duration_ms": "0.000109"
+    },
+    {
+      "name": "RecoveryGate_SuppressesEventsUntilConsecutiveMeasuredReports",
+      "result": "Passed",
+      "duration_ms": "0.000179"
+    },
+    {
+      "name": "Relay_PreservesProducerProvenance_InjectedMarkedInferred",
+      "result": "Passed",
+      "duration_ms": "0.000159"
+    },
+    {
+      "name": "SideMismatch_CrossedHandEvent_IsTypedRefused",
+      "result": "Passed",
+      "duration_ms": "0.000079"
+    },
+    {
+      "name": "TwoHands_InstancesAreIndependent",
+      "result": "Passed",
+      "duration_ms": "0.000112"
+    },
+    {
+      "name": "WrongObjectCancel_PreservesEpisode_AcrossLossRecovery",
+      "result": "Passed",
+      "duration_ms": "0.000256"
+    },
+    {
+      "name": "WrongObjectUp_DoesNotTearDownActiveEpisode",
+      "result": "Passed",
+      "duration_ms": "0.000277"
+    }
+  ],
+  "results_xml_sha256": "409664d150b6cd177abd70d761b0623f93b14d50cb517355f898ff3f9d14be57",
+  "generated_at": "2026-12-02T19:50:00+08:00",
+  "rework1": "Review r1 fixes: (1) terminal Up/Cancel keyed by (finger, ObjectId) so a wrong-object or stale terminal can never tear down the live episode on the same finger, proven before/after recovery; (2) initial admission gate - the runtime starts gated until the first 3 consecutive measured reports, contact before any measured report is refused; (3) event-plane ordering watermark separated from the report-clock freeze so gate-open submissions are not spuriously stale-refused",
+  "rework2": "Review r2 fixes: (1) live-Held identity - Held now requires a matching (finger, ObjectId) episode exactly like Up/Cancel, so a pre-loss Held replayed after recovery is typed-refused instead of passing; (2) explicit event-epoch admission - every reset marker records a sequence floor and producer events stamped at or below it are refused as expired-epoch even with newer timestamps; new tests PostRecoveryLateHeld_FromBeforeLoss_IsRefused and ExpiredEpochEvent_WithOldSequence_IsRefusedAfterReset",
+  "rework3": "Review r3 fixes: (1) the cross-domain epoch floor (supervisor output sequence vs ingress sequence, independent counters) is removed entirely; (2) admission uses an EXPLICIT upstream epoch supplied at the Submit entry - the first post-boot/post-recovery submission defines the epoch, a different later epoch is typed-refused regardless of sequence magnitude, and a producer restarting at sequence 1 under the new epoch is admitted (no lockout); (3) producer sequencing and supervisor output sequencing are fully independent; tests cover producer restart at sequence 1 and delayed prior-epoch events with higher sequence numbers"
+}

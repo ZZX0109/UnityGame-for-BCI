@@ -1,0 +1,493 @@
+using System;
+using System.Collections.Generic;
+using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Tracking;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace Neuralife.VirtualHand.Tests
+{
+    /// <summary>
+    /// GLM-H07-102 targeted EditMode tests: tracking-loss cancellation,
+    /// recovery gating, frozen clock and episode-ledger reset over the
+    /// accepted H08 event surface. Core metric: injected short/long loss with
+    /// zero ghost events; automatic full-assistance takeover is refused.
+    /// </summary>
+    public class GLMH07102Tests
+    {
+        /// <summary>Opens the initial admission gate (3 consecutive measured reports).</summary>
+        private static void OpenGate(GLMH07102Runtime rt, double t0)
+        {
+            rt.Report(true, t0);
+            rt.Report(true, t0 + 0.1);
+            rt.Report(true, t0 + 0.2);
+        }
+
+        private static FingerContactEvent Down(FingerContactFinger f, int objectId, double t,
+            FingerContactHand hand = FingerContactHand.Left)
+        {
+            return new FingerContactEvent
+            {
+                Type = FingerContactEventType.Down, Hand = hand, Finger = f, ObjectId = objectId,
+                Time = t, TruthSource = FingerContactTruthSource.EngineCollision,
+            };
+        }
+
+        private static FingerContactEvent Up(FingerContactFinger f, int objectId, double t,
+            FingerContactHand hand = FingerContactHand.Left)
+        {
+            return new FingerContactEvent
+            {
+                Type = FingerContactEventType.Up, Hand = hand, Finger = f, ObjectId = objectId,
+                Time = t, TruthSource = FingerContactTruthSource.EngineCollision,
+            };
+        }
+
+        private static FingerContactEvent Held(FingerContactFinger f, int objectId, double t,
+            FingerContactHand hand = FingerContactHand.Left)
+        {
+            return new FingerContactEvent
+            {
+                Type = FingerContactEventType.Held, Hand = hand, Finger = f, ObjectId = objectId,
+                Time = t, TruthSource = FingerContactTruthSource.EngineCollision,
+            };
+        }
+
+        private static int CountInjected(List<SupervisedOutput> outputs, SupervisorInjectedKind kind)
+        {
+            int n = 0;
+            foreach (var o in outputs)
+                if (o.Injected && o.InjectedKind == kind) n++;
+            return n;
+        }
+
+        private static int CountRelayed(List<SupervisedOutput> outputs, FingerContactEventType type)
+        {
+            int n = 0;
+            foreach (var o in outputs)
+                if (!o.Injected && o.Event.Type == type) n++;
+            return n;
+        }
+
+        // ------------------------------------------------------------------
+        // Loss cancellation: exactly-once, no ghost terminals
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void Loss_AfterDown_InjectsExactlyOneCancelPerFinger_NoGhostUpDown()
+        {
+            var rt = new GLMH07102Runtime(FingerContactHand.Left);
+            OpenGate(rt, 1.0);
+            Assert.AreEqual(SupervisedRelay.Forwarded, rt.Submit(Down(FingerContactFinger.Index, 101, 1.1), 0));
+            Assert.AreEqual(SupervisedRelay.Forwarded, rt.Submit(Down(FingerContactFinger.Thumb, 102, 1.2), 0));
+
+            var report = rt.Report(false, 1.3);
+            Assert.IsTrue(report.Accepted, "a lost report is a valid input");
+            var out1 = rt.Drain();
+
+            Assert.AreEqual(2, CountInjected(out1, SupervisorInjectedKind.LossCancel),
+                "each active episode gets exactly one injected Cancel");
+            Assert.AreEqual(2, CountRelayed(out1, FingerContactEventType.Down),
+                "the two producer Down events were relayed before loss");
+            Assert.AreEqual(0, CountRelayed(out1, FingerContactEventType.Up),
+                "no synthetic Up may appear (ghost terminal)");
+            Assert.AreEqual(0, CountRelayed(out1, FingerContactEventType.Held));
+            foreach (var o in out1)
+                if (o.Injected && o.InjectedKind == SupervisorInjectedKind.LossCancel)
+                    Assert.AreEqual(FingerContactEventType.Cancel, o.Event.Type);
+
+            // Repeated lost reports are idempotent: no further cancels.
+            rt.Report(false, 1.4);
+            rt.Report(false, 1.5);
+            Assert.AreEqual(0, rt.Drain().Count, "repeated loss must be a no-op");
+            Assert.AreEqual(2, rt.CancelledEpisodes);
+        }
+
+        [Test]
+        public void Loss_ShortAndLong_BothZeroGhostEvents()
+        {
+            // Short loss (1 lost report) then recovery.
+            var rt = new GLMH07102Runtime(FingerContactHand.Left, recoveryGateFrames: 2);
+            OpenGate(rt, 1.0);
+            rt.Submit(Down(FingerContactFinger.Index, 101, 1.1), 0);
+            rt.Report(false, 1.2);           // short loss
+            rt.Report(true, 1.3);            // gate 1/2
+            rt.Report(true, 1.4);            // gate 2/2 -> reset marker
+            var shortLossOut = rt.Drain();
+            Assert.AreEqual(1, CountInjected(shortLossOut, SupervisorInjectedKind.LossCancel));
+            Assert.AreEqual(2, CountInjected(shortLossOut, SupervisorInjectedKind.ResetMarker),
+                "one marker for the initial admission gate, one for the short-loss recovery");
+
+            // Long loss (10 lost reports) — same guarantees, no event explosion.
+            // The Middle Down is accepted only while the runtime is measured
+            // and ungated, so drive one measured report first (the gate is
+            // already open after the short-loss recovery).
+            rt.Report(true, 1.5);
+            rt.Submit(Down(FingerContactFinger.Middle, 103, 2.0), 0);
+            for (double t = 2.1; t < 3.2; t += 0.1) rt.Report(false, t);
+            var longOut = rt.Drain();
+            Assert.AreEqual(1, CountRelayed(longOut, FingerContactEventType.Down),
+                "the Middle Down must relay before the long loss");
+            Assert.AreEqual(1, CountInjected(longOut, SupervisorInjectedKind.LossCancel),
+                "long loss still cancels each episode exactly once: Index from short loss is already closed");
+            Assert.AreEqual(0, CountInjected(longOut, SupervisorInjectedKind.ResetMarker),
+                "no reset marker belongs to the long-loss section after the drain boundary");
+            Assert.AreEqual(0, CountRelayed(longOut, FingerContactEventType.Up),
+                "zero ghost terminals during a long loss");
+        }
+
+        // ------------------------------------------------------------------
+        // Recovery gate: suppress until N consecutive measured reports
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void RecoveryGate_SuppressesEventsUntilConsecutiveMeasuredReports()
+        {
+            var rt = new GLMH07102Runtime(FingerContactHand.Left, recoveryGateFrames: 3);
+            rt.Report(true, 1.0);
+            rt.Report(false, 1.1);           // loss, cancels nothing (no episodes)
+            rt.Drain();
+
+            // Producer events during loss and gate are refused, typed.
+            Assert.AreEqual(SupervisedRelay.RefusedInLoss, rt.Submit(Down(FingerContactFinger.Index, 101, 1.2), 0));
+            Assert.AreEqual(SupervisedRelay.RefusedInLoss, rt.Submit(Held(FingerContactFinger.Index, 101, 1.2), 0));
+
+            Assert.IsTrue(rt.Report(true, 1.3).Accepted);   // gate 1
+            Assert.AreEqual(SupervisedRelay.RefusedInRecoveryGate,
+                rt.Submit(Down(FingerContactFinger.Index, 101, 1.3), 0));
+            Assert.IsTrue(rt.Report(true, 1.4).Accepted);   // gate 2
+            Assert.IsTrue(rt.Report(true, 1.5).Accepted);   // gate 3 -> open
+            Assert.IsFalse(rt.RecoveryGatePending);
+
+            Assert.AreEqual(SupervisedRelay.Forwarded, rt.Submit(Down(FingerContactFinger.Index, 101, 1.6), 0),
+                "after the gate passes, producer events flow again");
+            var out1 = rt.Drain();
+            Assert.AreEqual(1, CountRelayed(out1, FingerContactEventType.Down));
+            Assert.AreEqual(1, CountInjected(out1, SupervisorInjectedKind.ResetMarker),
+                "gate completion emits exactly one reset marker");
+        }
+
+        [Test]
+        public void RecoveryGate_AnyLostReportRestartsTheGate()
+        {
+            var rt = new GLMH07102Runtime(FingerContactHand.Left, recoveryGateFrames: 3);
+            rt.Report(true, 1.0);
+            rt.Report(false, 1.1);
+            rt.Report(true, 1.2);            // gate 1/3
+            rt.Report(true, 1.3);            // gate 2/3
+            rt.Report(false, 1.4);           // loss again -> restart
+            Assert.AreEqual(0, rt.GateProgress);
+            Assert.IsTrue(rt.RecoveryGatePending);
+
+            rt.Report(true, 1.5);
+            rt.Report(true, 1.6);
+            rt.Report(true, 1.7);
+            Assert.IsFalse(rt.RecoveryGatePending, "three consecutive measured reports open the gate");
+            rt.Drain();
+        }
+
+        // ------------------------------------------------------------------
+        // Frozen clock: injected events carry the last measured timestamp
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void FrozenClock_InjectsCarryLastMeasuredTime_NeverAdvancesDuringLoss()
+        {
+            var rt = new GLMH07102Runtime(FingerContactHand.Left);
+            OpenGate(rt, 5.0);
+            rt.Submit(Down(FingerContactFinger.Index, 101, 5.2), 0);
+            rt.Report(false, 99.0);          // loss "at" a later wall time
+            rt.Report(false, 99.1);
+
+            var out1 = rt.Drain();
+            Assert.AreEqual(1, CountInjected(out1, SupervisorInjectedKind.LossCancel));
+            foreach (var o in out1)
+                if (o.Injected)
+                    Assert.AreEqual(5.2, o.Event.Time, 1e-12,
+                        "injected events must carry the frozen (last measured) clock, not the loss wall time");
+            Assert.AreEqual(5.2, rt.FrozenTimeSeconds, 1e-12);
+
+            // A producer event with a stale (pre-frozen) time is refused.
+            rt.Report(true, 6.0);
+            rt.Report(true, 6.0);
+            rt.Report(true, 6.0);
+            rt.Drain();
+            Assert.AreEqual(SupervisedRelay.RefusedTerminalWithoutEpisode,
+                rt.Submit(Up(FingerContactFinger.Index, 101, 5.5), 0),
+                "after loss-cancelled recovery the old episode is gone: a late Up is typed-refused");
+        }
+
+        // ------------------------------------------------------------------
+        // Ledger reset: post-recovery contacts open fresh episodes
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void LedgerReset_PostRecoveryDownOpensFreshEpisode_OldObjectGone()
+        {
+            var rt = new GLMH07102Runtime(FingerContactHand.Left);
+            OpenGate(rt, 1.0);
+            rt.Submit(Down(FingerContactFinger.Index, 101, 1.0), 0);
+            rt.Report(false, 1.1);           // cancels Index@101
+
+            // Recovery with the default 3-measured-report gate.
+            rt.Report(true, 1.2);
+            rt.Report(true, 1.3);
+            rt.Report(true, 1.4);
+            Assert.IsFalse(rt.RecoveryGatePending);
+            rt.Drain();
+
+            // The same (finger, object) pair must be legally Down-able again:
+            // the reset cleared the ledger, so this is a fresh episode.
+            Assert.AreEqual(SupervisedRelay.Forwarded, rt.Submit(Down(FingerContactFinger.Index, 101, 1.4), 0),
+                "post-reset Down must open a fresh episode, not be refused as duplicate");
+            Assert.AreEqual(1, rt.ActiveEpisodes);
+        }
+
+        [Test]
+        public void DuplicateDownAndOrphanTerminal_AreTypedRefused()
+        {
+            var rt = new GLMH07102Runtime(FingerContactHand.Left);
+            rt.Report(true, 1.0);
+            rt.Report(true, 1.0);
+            OpenGate(rt, 1.0);
+            Assert.AreEqual(SupervisedRelay.Forwarded, rt.Submit(Down(FingerContactFinger.Index, 101, 1.0), 0));
+            Assert.AreEqual(SupervisedRelay.RefusedDuplicateDown, rt.Submit(Down(FingerContactFinger.Index, 101, 1.0), 0));
+            Assert.AreEqual(SupervisedRelay.RefusedTerminalWithoutEpisode,
+                rt.Submit(Up(FingerContactFinger.Thumb, 102, 1.0), 0));
+        }
+
+        // ------------------------------------------------------------------
+        // Review r1: wrong-object terminal must NOT tear down the live episode
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void WrongObjectUp_DoesNotTearDownActiveEpisode()
+        {
+            var rt = new GLMH07102Runtime(FingerContactHand.Left);
+            rt.Report(true, 1.0);
+            rt.Report(true, 1.0);
+            rt.Report(true, 1.0); // gate open (initial admission gate requires measured reports)
+            Assert.AreEqual(SupervisedRelay.Forwarded, rt.Submit(Down(FingerContactFinger.Index, 101, 1.0), 0));
+
+            // A late Up for a DIFFERENT object on the same finger must be refused
+            // and the live episode (object 101) must survive.
+            Assert.AreEqual(SupervisedRelay.RefusedTerminalWithoutEpisode,
+                rt.Submit(Up(FingerContactFinger.Index, 999, 1.1), 0));
+            Assert.AreEqual(1, rt.ActiveEpisodes, "the current episode must survive a wrong-object Up");
+
+            // The correct-object Up still closes it.
+            Assert.AreEqual(SupervisedRelay.Forwarded, rt.Submit(Up(FingerContactFinger.Index, 101, 1.2), 0));
+            Assert.AreEqual(0, rt.ActiveEpisodes);
+        }
+
+        [Test]
+        public void WrongObjectCancel_PreservesEpisode_AcrossLossRecovery()
+        {
+            var rt = new GLMH07102Runtime(FingerContactHand.Left);
+            rt.Report(true, 1.0);
+            rt.Report(true, 1.0);
+            OpenGate(rt, 1.0);
+            rt.Submit(Down(FingerContactFinger.Index, 101, 1.0), 0);
+
+            // Loss injects the authoritative Cancel for object 101.
+            rt.Report(false, 1.1);
+            var drained = rt.Drain();
+            Assert.AreEqual(1, CountInjected(drained, SupervisorInjectedKind.LossCancel));
+            FingerContactEvent lossCancel = default;
+            foreach (var o in drained)
+                if (o.Injected && o.InjectedKind == SupervisorInjectedKind.LossCancel)
+                    lossCancel = o.Event;
+            Assert.AreEqual(101, lossCancel.ObjectId, "the injected Cancel names the active object");
+
+            // Recovery gate reopens the runtime.
+            rt.Report(true, 1.2);
+            rt.Report(true, 1.3);
+            rt.Report(true, 1.4);
+            rt.Submit(Down(FingerContactFinger.Index, 101, 1.5), 0);
+
+            // A stale Cancel from BEFORE the recovery (old episode ledger) is
+            // refused: its pre-recovery timestamp is strictly older than the
+            // frozen clock.
+            Assert.AreEqual(SupervisedRelay.RefusedNotNewerTime,
+                rt.Submit(Cancel(FingerContactFinger.Index, 101, 0.9), 0));
+            Assert.AreEqual(1, rt.ActiveEpisodes, "the post-recovery episode survives the stale cancel");
+
+            // A same-finger wrong-object cancel is refused without teardown.
+            Assert.AreEqual(SupervisedRelay.RefusedTerminalWithoutEpisode,
+                rt.Submit(Cancel(FingerContactFinger.Index, 999, 1.6), 0));
+            Assert.AreEqual(1, rt.ActiveEpisodes, "the current episode survives a wrong-object Cancel");
+        }
+
+        [Test]
+        public void PostRecoveryLateHeld_FromBeforeLoss_IsRefused()
+        {
+            var rt = new GLMH07102Runtime(FingerContactHand.Left);
+            OpenGate(rt, 1.0);
+            Assert.AreEqual(SupervisedRelay.Forwarded, rt.Submit(Down(FingerContactFinger.Index, 101, 1.1), 0));
+            var preLossHeld = Held(FingerContactFinger.Index, 101, 1.2);
+
+            // Loss cancels the episode; recovery reopens the gate.
+            rt.Report(false, 1.3);
+            rt.Report(true, 1.4);
+            rt.Report(true, 1.5);
+            rt.Report(true, 1.6);
+
+            // The pre-loss Held now names an episode that no longer exists in
+            // the current ledger: refused, no ghost Held in the stream.
+            Assert.AreEqual(SupervisedRelay.RefusedTerminalWithoutEpisode,
+                rt.Submit(preLossHeld, 0),
+                "a Held from before the loss must not pass after recovery without a new Down");
+            Assert.AreEqual(0, rt.ActiveEpisodes);
+
+            // A fresh Down re-opens the episode and a new Held relays.
+            Assert.AreEqual(SupervisedRelay.Forwarded, rt.Submit(Down(FingerContactFinger.Index, 101, 1.7), 0));
+            Assert.AreEqual(SupervisedRelay.Forwarded, rt.Submit(Held(FingerContactFinger.Index, 101, 1.8), 0));
+            var out1 = rt.Drain();
+            Assert.AreEqual(1, CountRelayed(out1, FingerContactEventType.Held));
+        }
+
+        [Test]
+        public void ProducerRestart_NewEpochAdmitted_OldEpochRefused()
+        {
+            var rt = new GLMH07102Runtime(FingerContactHand.Left);
+            OpenGate(rt, 1.0);
+            Assert.AreEqual(SupervisedRelay.Forwarded, rt.Submit(Down(FingerContactFinger.Index, 101, 1.1), 0));
+
+            // Loss + recovery establishes the epoch boundary at the reset marker.
+            rt.Report(false, 1.2);
+            rt.Report(true, 1.3);
+            rt.Report(true, 1.4);
+            rt.Report(true, 1.5);
+            rt.Drain();
+
+            // The first post-recovery submission DEFINES the new epoch: a
+            // producer that RESTARTS at sequence 1 under epoch 1 is admitted
+            // (no boot/recovery lockout).
+            var restarted = Down(FingerContactFinger.Thumb, 102, 9.0);
+            restarted.Sequence = 1;
+            Assert.AreEqual(SupervisedRelay.Forwarded, rt.Submit(restarted, 1),
+                "a new-epoch producer restarting at sequence 1 must be admitted");
+
+            // A delayed PRIOR-epoch event (epoch -1, numerically HIGH sequence)
+            // is refused: the epoch value, not the sequence number, decides.
+            var delayed = Down(FingerContactFinger.Ring, 103, 9.1);
+            delayed.Sequence = 9999;
+            Assert.AreEqual(SupervisedRelay.RefusedNotNewerTime, rt.Submit(delayed, -1),
+                "a prior-epoch event is refused even with a high sequence number");
+        }
+
+        private static FingerContactEvent Cancel(FingerContactFinger f, int objectId, double t)
+        {
+            return new FingerContactEvent
+            {
+                Type = FingerContactEventType.Cancel, Hand = FingerContactHand.Left,
+                Finger = f, ObjectId = objectId, Time = t,
+                TruthSource = FingerContactTruthSource.EngineCollision,
+            };
+        }
+
+        [Test]
+        public void InitialAdmissionGate_ContactBeforeFirstMeasuredReport_IsRefused()
+        {
+            var rt = new GLMH07102Runtime(FingerContactHand.Left);
+
+            // Before ANY measured report, producer contact must not relay even
+            // if a caller submits a Down (the runtime starts gated).
+            Assert.AreEqual(SupervisedRelay.RefusedInLoss,
+                rt.Submit(Down(FingerContactFinger.Index, 101, 1.0), 0),
+                "the initial gate must refuse contact before the first measured report");
+            Assert.AreEqual(0, rt.ActiveEpisodes);
+
+            // After the gate opens, the same submission relays.
+            rt.Report(true, 1.0);
+            rt.Report(true, 1.1);
+            rt.Report(true, 1.2);
+            Assert.AreEqual(SupervisedRelay.Forwarded, rt.Submit(Down(FingerContactFinger.Index, 101, 1.3), 0));
+        }
+
+        // ------------------------------------------------------------------
+        // Side identity + provenance: assistance never becomes measurement
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void SideMismatch_CrossedHandEvent_IsTypedRefused()
+        {
+            var left = new GLMH07102Runtime(FingerContactHand.Left);
+            left.Report(true, 1.0);
+            Assert.AreEqual(SupervisedRelay.RefusedSideMismatch,
+                left.Submit(Down(FingerContactFinger.Index, 101, 1.0, FingerContactHand.Right), 0),
+                "a right-hand event submitted to the left runtime must be refused, not re-sided");
+        }
+
+        [Test]
+        public void Relay_PreservesProducerProvenance_InjectedMarkedInferred()
+        {
+            var rt = new GLMH07102Runtime(FingerContactHand.Left);
+            OpenGate(rt, 1.0);
+            rt.Submit(Down(FingerContactFinger.Index, 101, 1.0), 0);
+            rt.Report(false, 1.1);
+            var out1 = rt.Drain();
+
+            foreach (var o in out1)
+            {
+                if (o.Injected)
+                {
+                    Assert.AreEqual(FingerContactTruthSource.InferredContact, o.Event.TruthSource,
+                        "supervisor-injected events must be labelled inferred, never engine/external");
+                }
+                else
+                {
+                    Assert.AreEqual(FingerContactTruthSource.EngineCollision, o.Event.TruthSource,
+                        "relayed events must keep the producer's own provenance");
+                }
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // Construction guards
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void Constructor_GuardsSideAndGate()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => new GLMH07102Runtime((FingerContactHand)7));
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => new GLMH07102Runtime(FingerContactHand.Left, recoveryGateFrames: 0));
+        }
+
+        [Test]
+        public void NonFiniteTimestamp_IsLossClassRefused()
+        {
+            var rt = new GLMH07102Runtime(FingerContactHand.Left);
+            var report = rt.Report(true, double.NaN);
+            Assert.IsFalse(report.Accepted);
+            Assert.AreEqual("NON_FINITE_TIMESTAMP", report.Code);
+            Assert.IsTrue(rt.InLoss);
+        }
+
+        // ------------------------------------------------------------------
+        // Deterministic two-hand concurrency: independent instances
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void TwoHands_InstancesAreIndependent()
+        {
+            var left = new GLMH07102Runtime(FingerContactHand.Left);
+            var right = new GLMH07102Runtime(FingerContactHand.Right);
+            OpenGate(left, 1.0);
+            OpenGate(right, 1.0);
+            left.Submit(Down(FingerContactFinger.Index, 101, 1.0, FingerContactHand.Left), 0);
+            right.Submit(Down(FingerContactFinger.Index, 202, 1.0, FingerContactHand.Right), 0);
+
+            left.Report(false, 1.1);         // only the left hand loses tracking
+            var leftOut = left.Drain();
+            var rightOut = right.Drain();
+
+            Assert.AreEqual(1, CountInjected(leftOut, SupervisorInjectedKind.LossCancel));
+            Assert.AreEqual(0, CountInjected(rightOut, SupervisorInjectedKind.LossCancel),
+                "the right runtime must be untouched by left-hand loss");
+            Assert.AreEqual(1, right.ActiveEpisodes);
+        }
+    }
+}
