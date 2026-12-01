@@ -1,5 +1,9 @@
 # Neuralife R17 Unified Integration Report
 
+See [R17 Astra integration repair](R17-Astra-Repair.md) for the current scenes,
+source GLB audit and fresh validation. The results below describe the earlier
+`493ffd2` integration.
+
 ## Build identity
 
 - Branch: `codex/virtual-hand-cycle01-r17-integration`

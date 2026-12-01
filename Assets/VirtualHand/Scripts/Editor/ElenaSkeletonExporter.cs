@@ -416,19 +416,19 @@ namespace Neuralife.VirtualHand.Editor
                                          Mathf.Abs(rawScale.z - referenceScale.z)));
             if (scaleDelta > 1e-3f)
             {
-                classification = "IMPORT_SCALE_CONTEXT";
-                reason = "Raw bind-pose basis scale differs from the current instantiated reference. This records importer or bind-time scale compensation and must not be overwritten from the posed prefab.";
+                classification = "BASIS_SCALE_RESIDUAL";
+                reason = "Column norms differ between the raw bind and current prefab reference. This residual does not identify which authoring or import operation caused it.";
                 return;
             }
 
-            bool rotationOrBasis = linearError > 1e-5f;
+            bool linearBasis = linearError > 1e-5f;
             bool translation = translationError > 1e-5f;
-            classification = rotationOrBasis && translation
-                ? "CURRENT_PREFAB_POSE_ROTATION_TRANSLATION"
-                : rotationOrBasis
-                    ? "CURRENT_PREFAB_POSE_ROTATION"
-                    : "CURRENT_PREFAB_POSE_TRANSLATION";
-            reason = "The imported raw bind pose was authored in the mesh bind-time context, while the recomputed matrix uses the current prefab pose. The difference is evidence of context mismatch, not permission to mutate Mesh.bindposes.";
+            classification = linearBasis && translation
+                ? "LINEAR_AND_TRANSLATION_RESIDUAL"
+                : linearBasis
+                    ? "LINEAR_BASIS_RESIDUAL"
+                    : "TRANSLATION_RESIDUAL";
+            reason = "Raw bind and current prefab reference differ in the components indicated by the category. The linear residual can include rotation or shear.";
         }
 
         static string WriteSkeletonJson(HandRecord hand)
@@ -663,6 +663,7 @@ namespace Neuralife.VirtualHand.Editor
             var sb = new StringBuilder();
             sb.Append("# Elena BindPose Divergence Review\n\n");
             sb.Append("This review preserves `Mesh.bindposes[i]` as the read-only source of truth. The comparison matrix is recomputed from the current instantiated prefab as `bones[i].worldToLocalMatrix * renderer.localToWorldMatrix`; it is not assumed to be the original import bind pose.\n\n");
+            sb.Append("Residual categories describe matrix differences. To check the authored bind context independently, run `python Tools/verify_elena_bindposes.py` from the Unity project root. This compares the indexed source GLB inverse binds with the raw Unity export and checks closure using the GLB default node hierarchy.\n\n");
             sb.Append("- Total renderer bind pairs: **").Append(rows.Count).Append("**\n");
             sb.Append("- Exact current-reference matches (<= 1e-5): **")
               .Append(rows.Count(row => row.Item3.ReferenceStatus == "MATCH")).Append("**\n");

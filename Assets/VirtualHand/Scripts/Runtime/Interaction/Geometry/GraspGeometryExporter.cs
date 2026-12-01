@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Interaction.Manipulation;
 using UnityEngine;
 
 namespace Neuralife.VirtualHand.Interaction.Geometry
@@ -20,7 +21,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
     public sealed class GraspGeometryExporter : MonoBehaviour
     {
         public const string SchemaVersion = "neuralife.grasp-geometry/1.1.0";
-        public const string ReplaySourceType = "REPLAY";
+        public const string ReplaySourceType = PalmRelativePoseSample.SourceReplay;
 
         public ElenaSkinContactSampler[] handSamplers = Array.Empty<ElenaSkinContactSampler>();
         public GraspGeometryTarget[] targets = Array.Empty<GraspGeometryTarget>();
@@ -137,8 +138,8 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 // model units, not metres. Keep the palm origin/orientation
                 // while deliberately excluding hierarchy scale so every
                 // exported position remains in SI metres.
-                record.PalmLocalPosition = Quaternion.Inverse(palm.rotation) *
-                                           (record.ContactPosition - palm.position);
+                record.PalmLocalPosition = PalmRelativePoseSample.WorldToPalmPoint(
+                    new Pose(palm.position, palm.rotation), record.ContactPosition);
                 if (!IsFinite(record.PalmLocalPosition) ||
                     !IsFinite(record.ContactPosition) || !IsFinite(record.ContactNormal) ||
                     !IsFinite(record.ObjectLocalPosition) || !IsFinite(record.ObjectLocalNormal) ||

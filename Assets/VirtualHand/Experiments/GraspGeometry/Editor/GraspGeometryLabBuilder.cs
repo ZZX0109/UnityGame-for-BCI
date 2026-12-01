@@ -34,27 +34,7 @@ namespace Neuralife.VirtualHand.Editor
             GameObject handsAsset = AssetDatabase.LoadAssetAtPath<GameObject>(HandsPrefabPath);
             if (handsAsset == null)
                 throw new InvalidOperationException("Missing real Elena hands prefab: " + HandsPrefabPath);
-            var hands = (GameObject)PrefabUtility.InstantiatePrefab(handsAsset, scene);
-            hands.name = "ElenaHands_ActualAsset";
-            hands.transform.SetParent(root.transform, true);
-
-            HandRigDriver[] drivers = hands.GetComponentsInChildren<HandRigDriver>(true);
-            if (drivers.Length != 2)
-                throw new InvalidOperationException("Expected exactly two HandRigDriver instances in FirstPersonHands.");
-            var samplers = new ElenaSkinContactSampler[2];
-            for (int i = 0; i < drivers.Length; i++)
-            {
-                HandRigDriver driver = drivers[i];
-                FingerContactHand side = driver.IsMirrored ? FingerContactHand.Left : FingerContactHand.Right;
-                var sampler = driver.GetComponent<ElenaSkinContactSampler>();
-                if (sampler == null)
-                    sampler = driver.gameObject.AddComponent<ElenaSkinContactSampler>();
-                sampler.hand = side;
-                sampler.handDriver = driver;
-                if (!sampler.TryResolve(out string error))
-                    throw new InvalidOperationException("Could not resolve " + side + " Elena skin: " + error);
-                samplers[(int)side] = sampler;
-            }
+            ElenaSkinContactSampler[] samplers = InstantiateReplayHands(handsAsset, scene, root.transform);
 
             var targetsRoot = new GameObject("ReusableSurfaceTargets");
             targetsRoot.transform.SetParent(root.transform, false);
@@ -103,8 +83,60 @@ namespace Neuralife.VirtualHand.Editor
             Debug.Log("[R15-ASTRA-H09-151] Built " + ScenePath + " and " + DataPath);
         }
 
+        internal static ElenaSkinContactSampler[] InstantiateReplayHands(
+            GameObject prefab, Scene scene, Transform parent)
+        {
+            var hands = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
+            if (hands == null)
+                throw new InvalidOperationException("Could not instantiate the Elena hands prefab.");
+            hands.name = "ElenaHands_ActualAsset";
+            hands.transform.SetParent(parent, true);
+
+            // Keep these overrides on the experiment instance. Live controller
+            // and wrist components would otherwise move or hide the replay hands.
+            foreach (MonoBehaviour component in hands.GetComponentsInChildren<MonoBehaviour>(true))
+            {
+                // Host.Awake enables the router even when the host is disabled.
+                if (component is VirtualHandHost)
+                    UnityEngine.Object.DestroyImmediate(component);
+                else if (component is ControllerHandPair || component is HandInputRouter ||
+                    component is XRHandsPoseProvider || component is FirstPersonWrist)
+                {
+                    component.enabled = false;
+                    PrefabUtility.RecordPrefabInstancePropertyModifications(component);
+                }
+            }
+
+            HandRigDriver[] drivers = hands.GetComponentsInChildren<HandRigDriver>(true);
+            if (drivers.Length != 2)
+                throw new InvalidOperationException("Expected two HandRigDriver instances in FirstPersonHands.");
+            var samplers = new ElenaSkinContactSampler[2];
+            foreach (HandRigDriver driver in drivers)
+            {
+                FingerContactHand side = driver.IsMirrored ? FingerContactHand.Left : FingerContactHand.Right;
+                if (samplers[(int)side] != null)
+                    throw new InvalidOperationException("Duplicate Elena hand side: " + side);
+                var sampler = driver.GetComponent<ElenaSkinContactSampler>();
+                if (sampler == null)
+                    sampler = driver.gameObject.AddComponent<ElenaSkinContactSampler>();
+                sampler.hand = side;
+                sampler.handDriver = driver;
+                if (!sampler.TryResolve(out string error))
+                    throw new InvalidOperationException("Could not resolve " + side + " Elena skin: " + error);
+                samplers[(int)side] = sampler;
+            }
+            return samplers;
+        }
+
         static GameObject BuildReusableTargetPrefab()
         {
+            var existing = AssetDatabase.LoadAssetAtPath<GameObject>(TargetPrefabPath);
+            if (existing != null)
+            {
+                if (!existing.TryGetComponent<GraspGeometryTarget>(out _))
+                    throw new InvalidOperationException("Existing H09 prefab is missing its geometry target.");
+                return existing;
+            }
             var root = new GameObject("GraspGeometryTarget");
             try
             {

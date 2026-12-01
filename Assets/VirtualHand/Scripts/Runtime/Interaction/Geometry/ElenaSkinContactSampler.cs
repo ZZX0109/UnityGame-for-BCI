@@ -78,8 +78,6 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 handDriver = GetComponentInChildren<HandRigDriver>(true);
             if (handDriver == null)
                 return FailResolve("missing_hand_rig_driver", out reason);
-            if (!handDriver.CacheBones())
-                return FailResolve("hand_rig_bones_unavailable", out reason);
             if (skinRenderer == null)
                 skinRenderer = handDriver.GetComponentInChildren<SkinnedMeshRenderer>(true);
             if (skinRenderer == null || skinRenderer.sharedMesh == null)
