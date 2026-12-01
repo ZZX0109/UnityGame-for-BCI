@@ -266,9 +266,19 @@ namespace Neuralife.VirtualHand.Editor
                 }
 
                 BoneWeight[] weights = mesh.boneWeights;
+                if (weights.Length != mesh.vertexCount)
+                    throw new InvalidDataException("Legacy BoneWeights do not cover every mesh vertex for " +
+                                                   RelativePath(root, renderer.transform) + ": " +
+                                                   weights.Length + "/" + mesh.vertexCount);
                 var weightRecords = new WeightRecord[weights.Length];
                 for (int i = 0; i < weights.Length; i++)
+                {
+                    ValidateWeightedBoneIndex(weights[i].boneIndex0, weights[i].weight0, bones.Length, i, 0);
+                    ValidateWeightedBoneIndex(weights[i].boneIndex1, weights[i].weight1, bones.Length, i, 1);
+                    ValidateWeightedBoneIndex(weights[i].boneIndex2, weights[i].weight2, bones.Length, i, 2);
+                    ValidateWeightedBoneIndex(weights[i].boneIndex3, weights[i].weight3, bones.Length, i, 3);
                     weightRecords[i] = new WeightRecord { VertexIndex = i, Value = weights[i] };
+                }
 
                 string meshPath = AssetDatabase.GetAssetPath(mesh);
                 hand.Renderers.Add(new RendererRecord
@@ -288,6 +298,15 @@ namespace Neuralife.VirtualHand.Editor
                     LocalBounds = renderer.localBounds
                 });
             }
+        }
+
+        static void ValidateWeightedBoneIndex(int index, float weight, int boneCount, int vertexIndex, int slot)
+        {
+            if (weight <= 0f) return;
+            if (index < 0 || index >= boneCount)
+                throw new InvalidDataException("Vertex " + vertexIndex + " influence " + slot +
+                                               " has invalid bone index " + index +
+                                               " for renderer bone count " + boneCount + ".");
         }
 
         public static string RelativePath(Transform root, Transform target)
