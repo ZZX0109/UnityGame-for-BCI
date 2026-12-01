@@ -1,0 +1,24 @@
+{
+  "task": "GLM-H10-103",
+  "title": "finger gaiting/recovery — rework 2 (episode-identity terminals, Up handling, categories)",
+  "generatedAt": "2026-12-02T03:45+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.GLMH10103Tests",
+    "resultsXml": "Logs/glm-h10-103-r2-results.xml",
+    "resultsXmlSha256": "04a796b8e2d178767e330d9408112c2f5a31db79656f054e4209da9326859c0a",
+    "total": 10, "passed": 10, "failed": 0, "exitCode": 0
+  },
+  "newCases": [
+    { "name": "R2_OrdinaryUp_IsNormalRelease", "result": "Passed" },
+    { "name": "R2_CancelFromUnrelatedObject_IsIgnored", "result": "Passed" },
+    { "name": "R2_TransferLossRecoveryRelease_AreDistinctLogCategories", "result": "Passed" },
+    { "name": "R2_DuplicateUpAfterRelease_IsIgnored", "result": "Passed" }
+  ],
+  "fixes": [
+    "Ordinary Up on the carrying (finger, object) pair closes the scenario as normal_release - distinct from transfer (switch), loss (Cancel => recovery window) and recovery",
+    "Episode identity (finger AND object) enforced on every terminal: foreign-object Cancel/Up are no-ops (recovery can never be triggered by an unrelated object)",
+    "Duplicate/mismatched Ups ignored (zero ghost terminals)"
+  ]
+}
