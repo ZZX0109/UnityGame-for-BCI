@@ -126,6 +126,14 @@ namespace Neuralife.VirtualHand
                 return false;
             }
 
+            if (!PalmRelativePoseMath.IsValidFixtureFrame(
+                    tS, palm.lossyScale, objectTransform.lossyScale))
+            {
+                sample.Valid = false;
+                samples.Add(sample);
+                return false;
+            }
+
             sample.PalmPositionM = palm.position;
             sample.PalmRotation = palm.rotation;
             sample.ObjectPositionM = objectTransform.position;
@@ -204,15 +212,15 @@ namespace Neuralife.VirtualHand
             }
             cumulative = Mathf.Max(0f, cumulative);
 
-            bool axisObservable = TryShortestAxisAngle(
+            bool axisObservable = PalmRelativePoseMath.TryShortestAxisAngle(
                 Quaternion.Inverse(relativeStart) * relativeEnd, out var netAxisVec, out _);
             Vector3? netAxis = axisObservable ? netAxisVec : (Vector3?)null;
 
             storedResult = new TrialResult
             {
                 Status = "completed",
-                RelativeNetAngleRad = Mathf.Max(0f, GeodesicAngleRad(relativeStart, relativeEnd)),
-                ResidualAngleRad = Mathf.Max(0f, GeodesicAngleRad(relativeEnd, targetLocalRotation)),
+                RelativeNetAngleRad = Mathf.Max(0f, PalmRelativePoseMath.GeodesicAngleRad(relativeStart, relativeEnd)),
+                ResidualAngleRad = Mathf.Max(0f, PalmRelativePoseMath.GeodesicAngleRad(relativeEnd, targetLocalRotation)),
                 RejectionReason = null,
                 CumulativeAngleRad = cumulative,
                 NetAxisPalmUnit = axisObservable ? netAxis : null,
@@ -246,8 +254,7 @@ namespace Neuralife.VirtualHand
         /// <summary>Geodesic angle between two normalized quaternions (0..π).</summary>
         public static float GeodesicAngleRad(Quaternion a, Quaternion b)
         {
-            float dot = Mathf.Clamp(Mathf.Abs(Quaternion.Dot(a, b)), 0f, 1f);
-            return 2f * Mathf.Acos(dot);
+            return PalmRelativePoseMath.GeodesicAngleRad(a, b);
         }
 
         /// <summary>
@@ -261,28 +268,7 @@ namespace Neuralife.VirtualHand
         /// </summary>
         public static bool TryShortestAxisAngle(Quaternion q, out Vector3 axis, out float angleRad)
         {
-            float n = Mathf.Sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
-            if (!float.IsFinite(n) || n < 1e-8f)
-            {
-                axis = Vector3.zero;
-                angleRad = 0f;
-                return false;
-            }
-            var normalized = new Quaternion(q.x / n, q.y / n, q.z / n, q.w / n);
-            if (normalized.w < 0f)
-            {
-                normalized = new Quaternion(-normalized.x, -normalized.y, -normalized.z, -normalized.w);
-            }
-            float s = Mathf.Sqrt(normalized.x * normalized.x + normalized.y * normalized.y
-                + normalized.z * normalized.z);
-            angleRad = 2f * Mathf.Atan2(s, Mathf.Clamp(normalized.w, 0f, 1f));
-            if (s < 1e-7f)
-            {
-                axis = Vector3.zero;
-                return false;
-            }
-            axis = new Vector3(normalized.x, normalized.y, normalized.z) / s;
-            return true;
+            return PalmRelativePoseMath.TryShortestAxisAngle(q, out axis, out angleRad);
         }
 
         /// <summary>Serializes the trace in the inhand-palm-motion/v1 contract.</summary>
@@ -350,14 +336,19 @@ namespace Neuralife.VirtualHand
         public static bool IsValidSample(Vector3 palmPosition, Quaternion palmRotation,
             Vector3 objectPosition, Quaternion objectRotation)
         {
-            return IsFinite(palmPosition) && IsFinite(objectPosition)
-                && IsUsableRotation(palmRotation) && IsUsableRotation(objectRotation);
+            return PalmRelativePoseMath.IsValidPose(palmPosition, palmRotation) &&
+                   PalmRelativePoseMath.IsValidPose(objectPosition, objectRotation);
         }
 
         private Quaternion RelativeRotation(int index)
         {
             var s = samples[index];
-            return Quaternion.Inverse(s.PalmRotation) * s.ObjectRotation;
+            if (!PalmRelativePoseMath.TryCompute(
+                    s.PalmPositionM, s.PalmRotation,
+                    s.ObjectPositionM, s.ObjectRotation,
+                    out _, out Quaternion relativeRotation))
+                throw new InvalidOperationException("Sample contains an invalid rigid palm-relative pose.");
+            return relativeRotation;
         }
 
         private string FindRejectionReason()
@@ -370,22 +361,6 @@ namespace Neuralife.VirtualHand
                 }
             }
             return null;
-        }
-
-        private static bool IsFinite(Vector3 v)
-        {
-            return !float.IsNaN(v.x) && !float.IsNaN(v.y) && !float.IsNaN(v.z)
-                && !float.IsInfinity(v.x) && !float.IsInfinity(v.y) && !float.IsInfinity(v.z);
-        }
-
-        private static bool IsUsableRotation(Quaternion q)
-        {
-            float sum = q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w;
-            return !float.IsNaN(sum) && !float.IsInfinity(sum)
-                && sum > 1e-8f && sum < 1e8f
-                && !float.IsNaN(q.x) && !float.IsNaN(q.y) && !float.IsNaN(q.z) && !float.IsNaN(q.w)
-                && !float.IsInfinity(q.x) && !float.IsInfinity(q.y) && !float.IsInfinity(q.z)
-                && !float.IsInfinity(q.w);
         }
 
         private static string Scalar(float? value)

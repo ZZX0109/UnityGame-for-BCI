@@ -20,7 +20,7 @@ namespace Neuralife.VirtualHand.Editor
     /// </summary>
     public static class ElenaSkeletonExporter
     {
-        public const string ToolVersion = "elena-skeleton-export/v1";
+        public const string ToolVersion = "elena-skeleton-export/v2";
         public const string LeftPrefabPath = ElenaBindPoseInventoryExporter.LeftPrefabPath;
         public const string RightPrefabPath = ElenaBindPoseInventoryExporter.RightPrefabPath;
         public const string OutputFolder = "Assets/VirtualHand/Exports/ElenaSkeleton";
@@ -53,9 +53,18 @@ namespace Neuralife.VirtualHand.Editor
             public string BonePath;
             public int SkeletonIndex;
             public Matrix4x4 RawBindPose;
+            public Matrix4x4 BoneCurrentLocalToWorld;
+            public Matrix4x4 BoneCurrentWorldToLocal;
+            public Matrix4x4 RendererCurrentLocalToWorld;
             public Matrix4x4 ReferenceBindPose;
             public float ReferenceMaxAbsError;
+            public float ReferenceLinearMaxAbsError;
+            public float ReferenceTranslationMaxAbsError;
+            public Vector3 RawLinearScale;
+            public Vector3 ReferenceLinearScale;
             public string ReferenceStatus;
+            public string DivergenceClassification;
+            public string DivergenceReason;
             public string RawMatrixSha256;
         }
 
@@ -141,6 +150,7 @@ namespace Neuralife.VirtualHand.Editor
             output.Files["Elena_SkinningBindings.json"] = WriteSkinningJson(data);
             output.Files["Elena_Rig_Mapping.csv"] = WriteMappingCsv(data);
             output.Files["Elena_ExportSummary.md"] = WriteSummary(data);
+            output.Files["BindPose-Divergence-Review.md"] = WriteBindPoseDivergenceReview(data);
             output.Files["README.md"] = WriteReadme();
             output.Files["RedundancyAudit.md"] = WriteRedundancyAudit();
             output.Files["Elena_AssetManifest.json"] = WriteManifest(data, output.Files);
@@ -251,6 +261,12 @@ namespace Neuralife.VirtualHand.Editor
                         throw new InvalidDataException("Renderer bone is outside exported hierarchy: " + bonePath);
                     Matrix4x4 reference = bones[i].worldToLocalMatrix * renderer.transform.localToWorldMatrix;
                     float error = MaxAbsDifference(bindposes[i], reference);
+                    float linearError = LinearMaxAbsDifference(bindposes[i], reference);
+                    float translationError = TranslationMaxAbsDifference(bindposes[i], reference);
+                    Vector3 rawScale = LinearScale(bindposes[i]);
+                    Vector3 referenceScale = LinearScale(reference);
+                    ClassifyBindPose(error, linearError, translationError, rawScale, referenceScale,
+                                     out string classification, out string reason);
                     bonePaths[i] = bonePath;
                     bindings[i] = new BindPoseRecord
                     {
@@ -258,9 +274,18 @@ namespace Neuralife.VirtualHand.Editor
                         BonePath = bonePath,
                         SkeletonIndex = hierarchyIndex,
                         RawBindPose = bindposes[i],
+                        BoneCurrentLocalToWorld = bones[i].localToWorldMatrix,
+                        BoneCurrentWorldToLocal = bones[i].worldToLocalMatrix,
+                        RendererCurrentLocalToWorld = renderer.transform.localToWorldMatrix,
                         ReferenceBindPose = reference,
                         ReferenceMaxAbsError = error,
+                        ReferenceLinearMaxAbsError = linearError,
+                        ReferenceTranslationMaxAbsError = translationError,
+                        RawLinearScale = rawScale,
+                        ReferenceLinearScale = referenceScale,
                         ReferenceStatus = error <= 1e-5f ? "MATCH" : "DIVERGED",
+                        DivergenceClassification = classification,
+                        DivergenceReason = reason,
                         RawMatrixSha256 = Sha256(MatrixCanonicalText(bindposes[i]))
                     };
                 }
@@ -347,6 +372,65 @@ namespace Neuralife.VirtualHand.Editor
             return maximum;
         }
 
+        static float LinearMaxAbsDifference(Matrix4x4 a, Matrix4x4 b)
+        {
+            float maximum = 0f;
+            for (int row = 0; row < 3; row++)
+                for (int column = 0; column < 3; column++)
+                    maximum = Mathf.Max(maximum, Mathf.Abs(a[row, column] - b[row, column]));
+            return maximum;
+        }
+
+        static float TranslationMaxAbsDifference(Matrix4x4 a, Matrix4x4 b)
+        {
+            return Mathf.Max(Mathf.Abs(a.m03 - b.m03),
+                   Mathf.Max(Mathf.Abs(a.m13 - b.m13), Mathf.Abs(a.m23 - b.m23)));
+        }
+
+        static Vector3 LinearScale(Matrix4x4 matrix)
+        {
+            return new Vector3(
+                new Vector3(matrix.m00, matrix.m10, matrix.m20).magnitude,
+                new Vector3(matrix.m01, matrix.m11, matrix.m21).magnitude,
+                new Vector3(matrix.m02, matrix.m12, matrix.m22).magnitude);
+        }
+
+        static void ClassifyBindPose(
+            float maximumError,
+            float linearError,
+            float translationError,
+            Vector3 rawScale,
+            Vector3 referenceScale,
+            out string classification,
+            out string reason)
+        {
+            if (maximumError <= 1e-5f)
+            {
+                classification = "MATCH_CURRENT_PREFAB_REFERENCE";
+                reason = "Raw Mesh.bindposes[i] matches bone.worldToLocalMatrix * renderer.localToWorldMatrix in the current prefab instance.";
+                return;
+            }
+
+            float scaleDelta = Mathf.Max(Mathf.Abs(rawScale.x - referenceScale.x),
+                               Mathf.Max(Mathf.Abs(rawScale.y - referenceScale.y),
+                                         Mathf.Abs(rawScale.z - referenceScale.z)));
+            if (scaleDelta > 1e-3f)
+            {
+                classification = "IMPORT_SCALE_CONTEXT";
+                reason = "Raw bind-pose basis scale differs from the current instantiated reference. This records importer or bind-time scale compensation and must not be overwritten from the posed prefab.";
+                return;
+            }
+
+            bool rotationOrBasis = linearError > 1e-5f;
+            bool translation = translationError > 1e-5f;
+            classification = rotationOrBasis && translation
+                ? "CURRENT_PREFAB_POSE_ROTATION_TRANSLATION"
+                : rotationOrBasis
+                    ? "CURRENT_PREFAB_POSE_ROTATION"
+                    : "CURRENT_PREFAB_POSE_TRANSLATION";
+            reason = "The imported raw bind pose was authored in the mesh bind-time context, while the recomputed matrix uses the current prefab pose. The difference is evidence of context mismatch, not permission to mutate Mesh.bindposes.";
+        }
+
         static string WriteSkeletonJson(HandRecord hand)
         {
             var sb = new StringBuilder(64 * 1024);
@@ -385,7 +469,7 @@ namespace Neuralife.VirtualHand.Editor
         static string WriteSkinningJson(ExportBundle data)
         {
             var sb = new StringBuilder(1024 * 1024);
-            sb.Append("{\n  \"schema\": \"elena-skinning-bindings/v1\",\n");
+            sb.Append("{\n  \"schema\": \"elena-skinning-bindings/v2\",\n");
             sb.Append("  \"matrix_serialization\": \"explicit row-major field order m00..m33; no transpose\",\n");
             sb.Append("  \"bindpose_semantics\": \"raw Mesh.bindposes[i]; reference=bone.worldToLocalMatrix*renderer.localToWorldMatrix\",\n");
             sb.Append("  \"hands\": [\n");
@@ -429,9 +513,18 @@ namespace Neuralife.VirtualHand.Editor
                     NumberProperty(sb, 14, "SkeletonIndex", binding.SkeletonIndex, true);
                     MatrixProperty(sb, 14, "RawBindPose", binding.RawBindPose, true);
                     Property(sb, 14, "RawMatrixSha256", binding.RawMatrixSha256, true);
+                    MatrixProperty(sb, 14, "BoneCurrentLocalToWorld", binding.BoneCurrentLocalToWorld, true);
+                    MatrixProperty(sb, 14, "BoneCurrentWorldToLocal", binding.BoneCurrentWorldToLocal, true);
+                    MatrixProperty(sb, 14, "RendererCurrentLocalToWorld", binding.RendererCurrentLocalToWorld, true);
                     MatrixProperty(sb, 14, "ReferenceBindPose", binding.ReferenceBindPose, true);
                     FloatProperty(sb, 14, "ReferenceMaxAbsError", binding.ReferenceMaxAbsError, true);
-                    Property(sb, 14, "ReferenceStatus", binding.ReferenceStatus, false);
+                    FloatProperty(sb, 14, "ReferenceLinearMaxAbsError", binding.ReferenceLinearMaxAbsError, true);
+                    FloatProperty(sb, 14, "ReferenceTranslationMaxAbsError", binding.ReferenceTranslationMaxAbsError, true);
+                    VectorProperty(sb, 14, "RawLinearScale", binding.RawLinearScale, true);
+                    VectorProperty(sb, 14, "ReferenceLinearScale", binding.ReferenceLinearScale, true);
+                    Property(sb, 14, "ReferenceStatus", binding.ReferenceStatus, true);
+                    Property(sb, 14, "DivergenceClassification", binding.DivergenceClassification, true);
+                    Property(sb, 14, "DivergenceReason", binding.DivergenceReason, false);
                     sb.Append("            }");
                     if (i + 1 < renderer.Bindposes.Length) sb.Append(',');
                     sb.Append('\n');
@@ -556,6 +649,54 @@ namespace Neuralife.VirtualHand.Editor
                    "The left prefab is a separately authored prefab with a mirrored root, but currently references the same native profile and mesh subasset sequence as the right prefab. The exporter records both independently and does not infer mirror equivalence.\n";
         }
 
+        static string WriteBindPoseDivergenceReview(ExportBundle data)
+        {
+            List<Tuple<HandRecord, RendererRecord, BindPoseRecord>> rows = data.Left.Renderers
+                .SelectMany(renderer => renderer.Bindposes.Select(binding => Tuple.Create(data.Left, renderer, binding)))
+                .Concat(data.Right.Renderers.SelectMany(renderer =>
+                    renderer.Bindposes.Select(binding => Tuple.Create(data.Right, renderer, binding))))
+                .OrderBy(row => row.Item1.HandSide, StringComparer.Ordinal)
+                .ThenBy(row => row.Item2.RendererPath, StringComparer.Ordinal)
+                .ThenBy(row => row.Item3.BoneIndex)
+                .ToList();
+
+            var sb = new StringBuilder();
+            sb.Append("# Elena BindPose Divergence Review\n\n");
+            sb.Append("This review preserves `Mesh.bindposes[i]` as the read-only source of truth. The comparison matrix is recomputed from the current instantiated prefab as `bones[i].worldToLocalMatrix * renderer.localToWorldMatrix`; it is not assumed to be the original import bind pose.\n\n");
+            sb.Append("- Total renderer bind pairs: **").Append(rows.Count).Append("**\n");
+            sb.Append("- Exact current-reference matches (<= 1e-5): **")
+              .Append(rows.Count(row => row.Item3.ReferenceStatus == "MATCH")).Append("**\n");
+            sb.Append("- Divergences: **")
+              .Append(rows.Count(row => row.Item3.ReferenceStatus != "MATCH")).Append("**\n");
+            foreach (IGrouping<string, Tuple<HandRecord, RendererRecord, BindPoseRecord>> group in
+                     rows.GroupBy(row => row.Item3.DivergenceClassification, StringComparer.Ordinal)
+                         .OrderBy(group => group.Key, StringComparer.Ordinal))
+                sb.Append("- `").Append(group.Key).Append("`: **").Append(group.Count()).Append("**\n");
+
+            sb.Append("\nThe full raw matrix, current bone matrices, current renderer matrix, recomputed reference, scale vectors, errors, SHA-256, paths and indices are stored per record in `Elena_SkinningBindings.json`. No prefab, mesh, bind pose or bone array is modified.\n\n");
+            sb.Append("| Hand | Renderer | BoneIndex | Bone | Max error | Linear error | Translation error | Classification | Reason |\n");
+            sb.Append("|---|---|---:|---|---:|---:|---:|---|---|\n");
+            foreach (Tuple<HandRecord, RendererRecord, BindPoseRecord> row in rows)
+            {
+                BindPoseRecord binding = row.Item3;
+                sb.Append('|').Append(row.Item1.HandSide)
+                  .Append('|').Append(Markdown(row.Item2.RendererPath))
+                  .Append('|').Append(binding.BoneIndex.ToString(CultureInfo.InvariantCulture))
+                  .Append('|').Append(Markdown(binding.BonePath))
+                  .Append('|').Append(Float(binding.ReferenceMaxAbsError))
+                  .Append('|').Append(Float(binding.ReferenceLinearMaxAbsError))
+                  .Append('|').Append(Float(binding.ReferenceTranslationMaxAbsError))
+                  .Append('|').Append(binding.DivergenceClassification)
+                  .Append('|').Append(Markdown(binding.DivergenceReason)).Append("|\n");
+            }
+            return sb.ToString();
+        }
+
+        static string Markdown(string value)
+        {
+            return (value ?? string.Empty).Replace("|", "\\|").Replace("\r", " ").Replace("\n", " ");
+        }
+
         static string WriteManifest(ExportBundle data, SortedDictionary<string, string> files)
         {
             var sources = new SortedDictionary<string, string>(StringComparer.Ordinal)
@@ -607,7 +748,7 @@ namespace Neuralife.VirtualHand.Editor
             return "# Elena skeleton export\n\n" +
                    "Run **Tools > Neuralife > Export Elena Skeleton** or batch method `Neuralife.VirtualHand.Editor.ElenaSkeletonExporter.ExportFromCommandLine`. " +
                    "The exporter only reads prefabs, meshes, profiles and imported transforms. It never saves or mutates a source asset.\n\n" +
-                   "`Elena_Left_Skeleton.json` and `Elena_Right_Skeleton.json` contain the complete Transform trees. `Elena_SkinningBindings.json` preserves each renderer's original bones, bindposes and legacy four-influence BoneWeight array. `Elena_Rig_Mapping.csv` joins the frozen 26-joint table and native 20-control profile without guessed mappings.\n\n" +
+                   "`Elena_Left_Skeleton.json` and `Elena_Right_Skeleton.json` contain the complete Transform trees. `Elena_SkinningBindings.json` preserves each renderer's original bones, bindposes and legacy four-influence BoneWeight array. `BindPose-Divergence-Review.md` classifies every raw/current-reference pair without treating the current prefab pose as the import bind pose. `Elena_Rig_Mapping.csv` joins the frozen 26-joint table and native 20-control profile without guessed mappings.\n\n" +
                    "A path of `.` denotes the prefab root. Other paths are root-relative and can be resolved with `root.Find(path)`.\n";
         }
 
@@ -617,7 +758,7 @@ namespace Neuralife.VirtualHand.Editor
                    "- Reuses `ElenaNativeRigProfile`, `HandJointRetargeter.ElenaBoneName`, Unity `SkinnedMeshRenderer`, `Mesh` and the accepted `ElenaBindPoseInventoryExporter` evidence lineage.\n" +
                    "- Adds no runtime component, manager, FK/IK implementation, bone cache or tracking arbitration.\n" +
                    "- Does not modify `HandRigDriver`, `HandInputRouter`, the public 26-joint contract, prefabs, meshes or bindposes.\n" +
-                   "- Astra grasp geometry is integrated unchanged from its isolated R15 commit; this exporter only supplies future anchor data and does not duplicate its contact sampler.\n";
+                   "- The R17 Astra geometry runtime is a separate consumer. This exporter only supplies asset evidence and does not duplicate its contact sampler, surface projector or recorder.\n";
         }
 
         static string AssetFileSha256(string assetPath)

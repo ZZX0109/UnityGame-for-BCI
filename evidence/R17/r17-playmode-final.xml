@@ -1,0 +1,781 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="119" result="Passed" total="119" passed="119" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:55Z" duration="23.1594438">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="119" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:55Z" duration="23.159444" total="119" passed="119" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1146" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261201/codex-cycle01-r17-integration/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="119" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:55Z" duration="23.155838" total="119" passed="119" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="50236" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestFixture" id="1001" name="AvatarBodyCalibrationBindingPlayModeTests" fullname="AvatarBodyCalibrationBindingPlayModeTests" classname="AvatarBodyCalibrationBindingPlayModeTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.026256" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1002" name="AppliesValidatedDimensionsAndRetainsMeasurementSources" fullname="AvatarBodyCalibrationBindingPlayModeTests.AppliesValidatedDimensionsAndRetainsMeasurementSources" methodname="AppliesValidatedDimensionsAndRetainsMeasurementSources" classname="AvatarBodyCalibrationBindingPlayModeTests" runstate="Runnable" seed="1784347129" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.014404" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+          </properties>
+        </test-case>
+        <test-case id="1005" name="ExistingHeadTransformIsRejectedWhenTrackingIsLost" fullname="AvatarBodyCalibrationBindingPlayModeTests.ExistingHeadTransformIsRejectedWhenTrackingIsLost" methodname="ExistingHeadTransformIsRejectedWhenTrackingIsLost" classname="AvatarBodyCalibrationBindingPlayModeTests" runstate="Runnable" seed="100621851" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.001165" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+          </properties>
+        </test-case>
+        <test-case id="1003" name="HeadNodsKeepBodyOriginAndShoulderLineUprightThroughVerticalGaze" fullname="AvatarBodyCalibrationBindingPlayModeTests.HeadNodsKeepBodyOriginAndShoulderLineUprightThroughVerticalGaze" methodname="HeadNodsKeepBodyOriginAndShoulderLineUprightThroughVerticalGaze" classname="AvatarBodyCalibrationBindingPlayModeTests" runstate="Runnable" seed="191104486" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.003772" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+          </properties>
+        </test-case>
+        <test-case id="1004" name="MissingHeadHidesPreviewOutputs" fullname="AvatarBodyCalibrationBindingPlayModeTests.MissingHeadHidesPreviewOutputs" methodname="MissingHeadHidesPreviewOutputs" classname="AvatarBodyCalibrationBindingPlayModeTests" runstate="Runnable" seed="1565419148" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000781" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+          </properties>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestSuite" id="1147" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="115" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:55Z" duration="23.128633" total="115" passed="115" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1148" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="115" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:55Z" duration="23.128484" total="115" passed="115" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1149" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="100" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:55Z" duration="23.019710" total="100" passed="100" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1006" name="GLM_H01_022PlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.GLM_H01_022PlayModeTests" classname="Neuralife.VirtualHand.PlayTests.GLM_H01_022PlayModeTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.060738" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1008" name="ConflictingBinding_HeadNeverReshown_AndDisableRestores" fullname="Neuralife.VirtualHand.PlayTests.GLM_H01_022PlayModeTests.ConflictingBinding_HeadNeverReshown_AndDisableRestores" methodname="ConflictingBinding_HeadNeverReshown_AndDisableRestores" classname="Neuralife.VirtualHand.PlayTests.GLM_H01_022PlayModeTests" runstate="Runnable" seed="1376857713" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.044881" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[FirstPersonVisibility] conflicting binding: 'Head' claimed by Torso and another partition with a different decision; occlusion wins (hidden).
+[FirstPersonVisibility] conflicting binding: 'Head' claimed by Torso and another partition with a different decision; occlusion wins (hidden).
+]]></output>
+              </test-case>
+              <test-case id="1009" name="DisabledDuringRequest_RecordsOnly_ThenAppliesOnce_OnEnable" fullname="Neuralife.VirtualHand.PlayTests.GLM_H01_022PlayModeTests.DisabledDuringRequest_RecordsOnly_ThenAppliesOnce_OnEnable" methodname="DisabledDuringRequest_RecordsOnly_ThenAppliesOnce_OnEnable" classname="Neuralife.VirtualHand.PlayTests.GLM_H01_022PlayModeTests" runstate="Runnable" seed="1613957319" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.008943" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1007" name="FirstPerson_SeatedAndStanding_ThroughAdapter_RealRendererState" fullname="Neuralife.VirtualHand.PlayTests.GLM_H01_022PlayModeTests.FirstPerson_SeatedAndStanding_ThroughAdapter_RealRendererState" methodname="FirstPerson_SeatedAndStanding_ThroughAdapter_RealRendererState" classname="Neuralife.VirtualHand.PlayTests.GLM_H01_022PlayModeTests" runstate="Runnable" seed="1370873590" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.006437" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1010" name="HandArtAcceptancePlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.HandArtAcceptancePlayModeTests" classname="Neuralife.VirtualHand.PlayTests.HandArtAcceptancePlayModeTests" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.038032" total="11" passed="11" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1023" name="BothHandsAreTheSameSize" fullname="Neuralife.VirtualHand.PlayTests.HandArtAcceptancePlayModeTests.BothHandsAreTheSameSize" methodname="BothHandsAreTheSameSize" classname="Neuralife.VirtualHand.PlayTests.HandArtAcceptancePlayModeTests" runstate="Runnable" seed="593206503" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.013454" asserts="0">
+                <properties />
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="1019" name="FistShowsNoObviousSelfIntersection" fullname="Neuralife.VirtualHand.PlayTests.HandArtAcceptancePlayModeTests.FistShowsNoObviousSelfIntersection" classname="Neuralife.VirtualHand.PlayTests.HandArtAcceptancePlayModeTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.006378" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1017" name="FistShowsNoObviousSelfIntersection(True)" fullname="Neuralife.VirtualHand.PlayTests.HandArtAcceptancePlayModeTests.FistShowsNoObviousSelfIntersection(True)" methodname="FistShowsNoObviousSelfIntersection" classname="Neuralife.VirtualHand.PlayTests.HandArtAcceptancePlayModeTests" runstate="Runnable" seed="1652593313" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.003592" asserts="0">
+                  <properties />
+                  <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+                <test-case id="1018" name="FistShowsNoObviousSelfIntersection(False)" fullname="Neuralife.VirtualHand.PlayTests.HandArtAcceptancePlayModeTests.FistShowsNoObviousSelfIntersection(False)" methodname="FistShowsNoObviousSelfIntersection" classname="Neuralife.VirtualHand.PlayTests.HandArtAcceptancePlayModeTests" runstate="Runnable" seed="507155902" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.002342" asserts="0">
+                  <properties />
+                  <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+              </test-suite>
+              <test-case id="1024" name="HandsAreMirrorImagesOfEachOther" fullname="Neuralife.VirtualHand.PlayTests.HandArtAcceptancePlayModeTests.HandsAreMirrorImagesOfEachOther" methodname="HandsAreMirrorImagesOfEachOther" classname="Neuralife.VirtualHand.PlayTests.HandArtAcceptancePlayModeTests" runstate="Runnable" seed="951262963" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000786" asserts="0">
+                <properties />
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="1013" name="PinchBringsTheThumbAndIndexTipsTogether" fullname="Neuralife.VirtualHand.PlayTests.HandArtAcceptancePlayModeTests.PinchBringsTheThumbAndIndexTipsTogether" classname="Neuralife.VirtualHand.PlayTests.HandArtAcceptancePlayModeTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.005342" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1011" name="PinchBringsTheThumbAndIndexTipsTogether(True)" fullname="Neuralife.VirtualHand.PlayTests.HandArtAcceptancePlayModeTests.PinchBringsTheThumbAndIndexTipsTogether(True)" methodname="PinchBringsTheThumbAndIndexTipsTogether" classname="Neuralife.VirtualHand.PlayTests.HandArtAcceptancePlayModeTests" runstate="Runnable" seed="582446656" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.002706" asserts="0">
+                  <properties />
+                  <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+                <test-case id="1012" name="PinchBringsTheThumbAndIndexTipsTogether(False)" fullname="Neuralife.VirtualHand.PlayTests.HandArtAcceptancePlayModeTests.PinchBringsTheThumbAndIndexTipsTogether(False)" methodname="PinchBringsTheThumbAndIndexTipsTogether" classname="Neuralife.VirtualHand.PlayTests.HandArtAcceptancePlayModeTests" runstate="Runnable" seed="93877944" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.002356" asserts="0">
+                  <properties />
+                  <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+              </test-suite>
+              <test-suite type="ParameterizedMethod" id="1016" name="PinchDoesNotCollapseTheOtherFingersIntoThePalm" fullname="Neuralife.VirtualHand.PlayTests.HandArtAcceptancePlayModeTests.PinchDoesNotCollapseTheOtherFingersIntoThePalm" classname="Neuralife.VirtualHand.PlayTests.HandArtAcceptancePlayModeTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.005350" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1014" name="PinchDoesNotCollapseTheOtherFingersIntoThePalm(True)" fullname="Neuralife.VirtualHand.PlayTests.HandArtAcceptancePlayModeTests.PinchDoesNotCollapseTheOtherFingersIntoThePalm(True)" methodname="PinchDoesNotCollapseTheOtherFingersIntoThePalm" classname="Neuralife.VirtualHand.PlayTests.HandArtAcceptancePlayModeTests" runstate="Runnable" seed="1286469997" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.002638" asserts="0">
+                  <properties />
+                  <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+                <test-case id="1015" name="PinchDoesNotCollapseTheOtherFingersIntoThePalm(False)" fullname="Neuralife.VirtualHand.PlayTests.HandArtAcceptancePlayModeTests.PinchDoesNotCollapseTheOtherFingersIntoThePalm(False)" methodname="PinchDoesNotCollapseTheOtherFingersIntoThePalm" classname="Neuralife.VirtualHand.PlayTests.HandArtAcceptancePlayModeTests" runstate="Runnable" seed="71289304" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.002377" asserts="0">
+                  <properties />
+                  <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+              </test-suite>
+              <test-suite type="ParameterizedMethod" id="1022" name="PointCurlsTheOtherThreeFingers" fullname="Neuralife.VirtualHand.PlayTests.HandArtAcceptancePlayModeTests.PointCurlsTheOtherThreeFingers" classname="Neuralife.VirtualHand.PlayTests.HandArtAcceptancePlayModeTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.005192" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1020" name="PointCurlsTheOtherThreeFingers(True)" fullname="Neuralife.VirtualHand.PlayTests.HandArtAcceptancePlayModeTests.PointCurlsTheOtherThreeFingers(True)" methodname="PointCurlsTheOtherThreeFingers" classname="Neuralife.VirtualHand.PlayTests.HandArtAcceptancePlayModeTests" runstate="Runnable" seed="2056627646" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.002543" asserts="0">
+                  <properties />
+                  <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+                <test-case id="1021" name="PointCurlsTheOtherThreeFingers(False)" fullname="Neuralife.VirtualHand.PlayTests.HandArtAcceptancePlayModeTests.PointCurlsTheOtherThreeFingers(False)" methodname="PointCurlsTheOtherThreeFingers" classname="Neuralife.VirtualHand.PlayTests.HandArtAcceptancePlayModeTests" runstate="Runnable" seed="2117429579" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.002377" asserts="0">
+                  <properties />
+                  <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+              </test-suite>
+              <test-case id="1025" name="WristCutSitsBelowTheFingerRoots" fullname="Neuralife.VirtualHand.PlayTests.HandArtAcceptancePlayModeTests.WristCutSitsBelowTheFingerRoots" methodname="WristCutSitsBelowTheFingerRoots" classname="Neuralife.VirtualHand.PlayTests.HandArtAcceptancePlayModeTests" runstate="Runnable" seed="1951120545" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000774" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1026" name="HandDiagnosticsPlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.HandDiagnosticsPlayModeTests" classname="Neuralife.VirtualHand.PlayTests.HandDiagnosticsPlayModeTests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.029062" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1028" name="CurlingTheFingersReducesAdjacentClearance" fullname="Neuralife.VirtualHand.PlayTests.HandDiagnosticsPlayModeTests.CurlingTheFingersReducesAdjacentClearance" methodname="CurlingTheFingersReducesAdjacentClearance" classname="Neuralife.VirtualHand.PlayTests.HandDiagnosticsPlayModeTests" runstate="Runnable" seed="1260541671" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.002585" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1030" name="DetectionCanBeTurnedOffForPerformance" fullname="Neuralife.VirtualHand.PlayTests.HandDiagnosticsPlayModeTests.DetectionCanBeTurnedOffForPerformance" methodname="DetectionCanBeTurnedOffForPerformance" classname="Neuralife.VirtualHand.PlayTests.HandDiagnosticsPlayModeTests" runstate="Runnable" seed="1669378634" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.002368" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1033" name="KeyboardProviderFallsBackToRestWhileUiOwnsFocus" fullname="Neuralife.VirtualHand.PlayTests.HandDiagnosticsPlayModeTests.KeyboardProviderFallsBackToRestWhileUiOwnsFocus" methodname="KeyboardProviderFallsBackToRestWhileUiOwnsFocus" classname="Neuralife.VirtualHand.PlayTests.HandDiagnosticsPlayModeTests" runstate="Runnable" seed="17776809" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.006563" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1029" name="NormalPosesDoNotReportInterpenetrationAtTheDefaultThreshold" fullname="Neuralife.VirtualHand.PlayTests.HandDiagnosticsPlayModeTests.NormalPosesDoNotReportInterpenetrationAtTheDefaultThreshold" methodname="NormalPosesDoNotReportInterpenetrationAtTheDefaultThreshold" classname="Neuralife.VirtualHand.PlayTests.HandDiagnosticsPlayModeTests" runstate="Runnable" seed="1041383942" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.002778" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1027" name="SelfIntersectionFlagAlwaysMatchesTheMeasuredClearance" fullname="Neuralife.VirtualHand.PlayTests.HandDiagnosticsPlayModeTests.SelfIntersectionFlagAlwaysMatchesTheMeasuredClearance" methodname="SelfIntersectionFlagAlwaysMatchesTheMeasuredClearance" classname="Neuralife.VirtualHand.PlayTests.HandDiagnosticsPlayModeTests" runstate="Runnable" seed="1858433327" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.002712" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1034" name="SuppressionCanBeDisabledForHostsThatManageFocusThemselves" fullname="Neuralife.VirtualHand.PlayTests.HandDiagnosticsPlayModeTests.SuppressionCanBeDisabledForHostsThatManageFocusThemselves" methodname="SuppressionCanBeDisabledForHostsThatManageFocusThemselves" classname="Neuralife.VirtualHand.PlayTests.HandDiagnosticsPlayModeTests" runstate="Runnable" seed="1678521440" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000618" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1031" name="TogglingGuidanceOverlayDoesNotTouchThePlayersHands" fullname="Neuralife.VirtualHand.PlayTests.HandDiagnosticsPlayModeTests.TogglingGuidanceOverlayDoesNotTouchThePlayersHands" methodname="TogglingGuidanceOverlayDoesNotTouchThePlayersHands" classname="Neuralife.VirtualHand.PlayTests.HandDiagnosticsPlayModeTests" runstate="Runnable" seed="1958973255" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.005738" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 0 bones on Guidance hand.
+[HandRigDriver] Missing finger bones under Guidance hand. Expected names like Index1/Index2/Index3 (optionally .R/.L suffix).
+]]></output>
+              </test-case>
+              <test-case id="1032" name="TurningTheOverlayOffIsIdempotent" fullname="Neuralife.VirtualHand.PlayTests.HandDiagnosticsPlayModeTests.TurningTheOverlayOffIsIdempotent" methodname="TurningTheOverlayOffIsIdempotent" classname="Neuralife.VirtualHand.PlayTests.HandDiagnosticsPlayModeTests" runstate="Runnable" seed="1495069641" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.004919" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1035" name="HandPoseBonePlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.HandPoseBonePlayModeTests" classname="Neuralife.VirtualHand.PlayTests.HandPoseBonePlayModeTests" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.032494" total="11" passed="11" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1046" name="InfinityInputIsRejectedAndTheLastTrustedPoseSurvives" fullname="Neuralife.VirtualHand.PlayTests.HandPoseBonePlayModeTests.InfinityInputIsRejectedAndTheLastTrustedPoseSurvives" methodname="InfinityInputIsRejectedAndTheLastTrustedPoseSurvives" classname="Neuralife.VirtualHand.PlayTests.HandPoseBonePlayModeTests" runstate="Runnable" seed="1837514682" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.003295" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] SetControls rejected a frame containing NaN/Infinity or out-of-range values; the last trusted pose is preserved.
+]]></output>
+              </test-case>
+              <test-case id="1049" name="IsValidControlArrayRejectsEveryMalformedShape" fullname="Neuralife.VirtualHand.PlayTests.HandPoseBonePlayModeTests.IsValidControlArrayRejectsEveryMalformedShape" methodname="IsValidControlArrayRejectsEveryMalformedShape" classname="Neuralife.VirtualHand.PlayTests.HandPoseBonePlayModeTests" runstate="Runnable" seed="1426582176" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000609" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1045" name="NaNInputIsRejectedAndTheLastTrustedPoseSurvives" fullname="Neuralife.VirtualHand.PlayTests.HandPoseBonePlayModeTests.NaNInputIsRejectedAndTheLastTrustedPoseSurvives" methodname="NaNInputIsRejectedAndTheLastTrustedPoseSurvives" classname="Neuralife.VirtualHand.PlayTests.HandPoseBonePlayModeTests" runstate="Runnable" seed="106023508" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.002970" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] SetControls rejected a frame containing NaN/Infinity or out-of-range values; the last trusted pose is preserved.
+]]></output>
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="1038" name="OpenFistAndPinchProduceDistinctBoneConfigurations" fullname="Neuralife.VirtualHand.PlayTests.HandPoseBonePlayModeTests.OpenFistAndPinchProduceDistinctBoneConfigurations" classname="Neuralife.VirtualHand.PlayTests.HandPoseBonePlayModeTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.005964" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1036" name="OpenFistAndPinchProduceDistinctBoneConfigurations(True)" fullname="Neuralife.VirtualHand.PlayTests.HandPoseBonePlayModeTests.OpenFistAndPinchProduceDistinctBoneConfigurations(True)" methodname="OpenFistAndPinchProduceDistinctBoneConfigurations" classname="Neuralife.VirtualHand.PlayTests.HandPoseBonePlayModeTests" runstate="Runnable" seed="448344893" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.002999" asserts="0">
+                  <properties />
+                  <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+                <test-case id="1037" name="OpenFistAndPinchProduceDistinctBoneConfigurations(False)" fullname="Neuralife.VirtualHand.PlayTests.HandPoseBonePlayModeTests.OpenFistAndPinchProduceDistinctBoneConfigurations(False)" methodname="OpenFistAndPinchProduceDistinctBoneConfigurations" classname="Neuralife.VirtualHand.PlayTests.HandPoseBonePlayModeTests" runstate="Runnable" seed="1375369134" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.002683" asserts="0">
+                  <properties />
+                  <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+              </test-suite>
+              <test-case id="1048" name="OutOfRangeInputIsRejectedAndTheLastTrustedPoseSurvives" fullname="Neuralife.VirtualHand.PlayTests.HandPoseBonePlayModeTests.OutOfRangeInputIsRejectedAndTheLastTrustedPoseSurvives" methodname="OutOfRangeInputIsRejectedAndTheLastTrustedPoseSurvives" classname="Neuralife.VirtualHand.PlayTests.HandPoseBonePlayModeTests" runstate="Runnable" seed="1765265541" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.003101" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] SetControls rejected a frame containing NaN/Infinity or out-of-range values; the last trusted pose is preserved.
+]]></output>
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="1041" name="PointKeepsOnlyTheIndexFingerExtended" fullname="Neuralife.VirtualHand.PlayTests.HandPoseBonePlayModeTests.PointKeepsOnlyTheIndexFingerExtended" classname="Neuralife.VirtualHand.PlayTests.HandPoseBonePlayModeTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.005797" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1039" name="PointKeepsOnlyTheIndexFingerExtended(True)" fullname="Neuralife.VirtualHand.PlayTests.HandPoseBonePlayModeTests.PointKeepsOnlyTheIndexFingerExtended(True)" methodname="PointKeepsOnlyTheIndexFingerExtended" classname="Neuralife.VirtualHand.PlayTests.HandPoseBonePlayModeTests" runstate="Runnable" seed="1373256023" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.002825" asserts="0">
+                  <properties />
+                  <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+                <test-case id="1040" name="PointKeepsOnlyTheIndexFingerExtended(False)" fullname="Neuralife.VirtualHand.PlayTests.HandPoseBonePlayModeTests.PointKeepsOnlyTheIndexFingerExtended(False)" methodname="PointKeepsOnlyTheIndexFingerExtended" classname="Neuralife.VirtualHand.PlayTests.HandPoseBonePlayModeTests" runstate="Runnable" seed="86480336" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.002558" asserts="0">
+                  <properties />
+                  <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+              </test-suite>
+              <test-suite type="ParameterizedMethod" id="1044" name="WristRotationDoesNotDisturbFingerLocalPose" fullname="Neuralife.VirtualHand.PlayTests.HandPoseBonePlayModeTests.WristRotationDoesNotDisturbFingerLocalPose" classname="Neuralife.VirtualHand.PlayTests.HandPoseBonePlayModeTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.006981" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1042" name="WristRotationDoesNotDisturbFingerLocalPose(True)" fullname="Neuralife.VirtualHand.PlayTests.HandPoseBonePlayModeTests.WristRotationDoesNotDisturbFingerLocalPose(True)" methodname="WristRotationDoesNotDisturbFingerLocalPose" classname="Neuralife.VirtualHand.PlayTests.HandPoseBonePlayModeTests" runstate="Runnable" seed="1044845670" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.003659" asserts="0">
+                  <properties />
+                  <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+                <test-case id="1043" name="WristRotationDoesNotDisturbFingerLocalPose(False)" fullname="Neuralife.VirtualHand.PlayTests.HandPoseBonePlayModeTests.WristRotationDoesNotDisturbFingerLocalPose(False)" methodname="WristRotationDoesNotDisturbFingerLocalPose" classname="Neuralife.VirtualHand.PlayTests.HandPoseBonePlayModeTests" runstate="Runnable" seed="283608875" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.003033" asserts="0">
+                  <properties />
+                  <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+              </test-suite>
+              <test-case id="1047" name="WrongLengthInputIsIgnored" fullname="Neuralife.VirtualHand.PlayTests.HandPoseBonePlayModeTests.WrongLengthInputIsIgnored" methodname="WrongLengthInputIsIgnored" classname="Neuralife.VirtualHand.PlayTests.HandPoseBonePlayModeTests" runstate="Runnable" seed="1229112953" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.002997" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] SetControls expects 20 values; ignoring frame.
+[HandRigDriver] SetControls expects 20 values; ignoring frame.
+]]></output>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1050" name="PalmRotationLabTests" fullname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests" classname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests" runstate="Runnable" testcasecount="19" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.012302" total="19" passed="19" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1059" name="BackwardTimeIsFlaggedInvalid" fullname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests.BackwardTimeIsFlaggedInvalid" methodname="BackwardTimeIsFlaggedInvalid" classname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests" runstate="Runnable" seed="1660100621" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.001603" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1062" name="ChangedTargetOrPoseChangesResidualReadback" fullname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests.ChangedTargetOrPoseChangesResidualReadback" methodname="ChangedTargetOrPoseChangesResidualReadback" classname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests" runstate="Runnable" seed="1324892745" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000884" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1052" name="CoRotationYieldsZeroRelativeMotionAndCannotSatisfyTarget" fullname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests.CoRotationYieldsZeroRelativeMotionAndCannotSatisfyTarget" methodname="CoRotationYieldsZeroRelativeMotionAndCannotSatisfyTarget" classname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests" runstate="Runnable" seed="1338337515" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000362" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1053" name="CylinderRollAroundAxisChangesOffAxisMarker" fullname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests.CylinderRollAroundAxisChangesOffAxisMarker" methodname="CylinderRollAroundAxisChangesOffAxisMarker" classname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests" runstate="Runnable" seed="276534500" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000759" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1068" name="ExportTraceCarriesContractSchemaAndResult" fullname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests.ExportTraceCarriesContractSchemaAndResult" methodname="ExportTraceCarriesContractSchemaAndResult" classname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests" runstate="Runnable" seed="483846182" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.001286" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1069" name="ExportTraceWritesFileOnDisk" fullname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests.ExportTraceWritesFileOnDisk" methodname="ExportTraceWritesFileOnDisk" classname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests" runstate="Runnable" seed="1929748555" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.002964" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1066" name="GeometryOnlyObservabilityWhenNoMarkerAxisConfigured" fullname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests.GeometryOnlyObservabilityWhenNoMarkerAxisConfigured" methodname="GeometryOnlyObservabilityWhenNoMarkerAxisConfigured" classname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests" runstate="Runnable" seed="2132005243" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000344" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1057" name="InvalidSampleRejectsTheTrial" fullname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests.InvalidSampleRejectsTheTrial" methodname="InvalidSampleRejectsTheTrial" classname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests" runstate="Runnable" seed="1941522282" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000343" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1054" name="Known180DegreeTurnReadsPi" fullname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests.Known180DegreeTurnReadsPi" methodname="Known180DegreeTurnReadsPi" classname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests" runstate="Runnable" seed="558723839" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000197" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1067" name="MarkerAssistedObservabilityWithConfiguredMarker" fullname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests.MarkerAssistedObservabilityWithConfiguredMarker" methodname="MarkerAssistedObservabilityWithConfiguredMarker" classname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests" runstate="Runnable" seed="778422713" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000198" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1061" name="MissingPalmReferenceRejectsTrial" fullname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests.MissingPalmReferenceRejectsTrial" methodname="MissingPalmReferenceRejectsTrial" classname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests" runstate="Runnable" seed="829678229" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000105" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1063" name="OutAndBackRotationHasZeroNetButPiCumulative" fullname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests.OutAndBackRotationHasZeroNetButPiCumulative" methodname="OutAndBackRotationHasZeroNetButPiCumulative" classname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests" runstate="Runnable" seed="2130825122" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000216" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1058" name="ResetMidTrialDiscardsPreviousSamples" fullname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests.ResetMidTrialDiscardsPreviousSamples" methodname="ResetMidTrialDiscardsPreviousSamples" classname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests" runstate="Runnable" seed="1973937420" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000332" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1060" name="RotationLabUsesTheSharedFiniteTimeAndUnitScaleGate" fullname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests.RotationLabUsesTheSharedFiniteTimeAndUnitScaleGate" methodname="RotationLabUsesTheSharedFiniteTimeAndUnitScaleGate" classname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests" runstate="Runnable" seed="194135475" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000286" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1065" name="ShortestAxisAngleMatchesExpectedAxisAndAngle" fullname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests.ShortestAxisAngleMatchesExpectedAxisAndAngle" methodname="ShortestAxisAngleMatchesExpectedAxisAndAngle" classname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests" runstate="Runnable" seed="1865504545" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000321" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1055" name="SignEquivalentQuaternionsGiveSameAngle" fullname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests.SignEquivalentQuaternionsGiveSameAngle" methodname="SignEquivalentQuaternionsGiveSameAngle" classname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests" runstate="Runnable" seed="146535044" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000224" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1064" name="SignFlipBetweenSegmentsDoesNotJumpCumulativeAngle" fullname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests.SignFlipBetweenSegmentsDoesNotJumpCumulativeAngle" methodname="SignFlipBetweenSegmentsDoesNotJumpCumulativeAngle" classname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests" runstate="Runnable" seed="299616580" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000257" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1051" name="StationaryPalm90DegreeObjectRotation" fullname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests.StationaryPalm90DegreeObjectRotation" methodname="StationaryPalm90DegreeObjectRotation" classname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests" runstate="Runnable" seed="592952265" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000187" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1056" name="WrongSignedAxisTargetCannotBeSatisfied" fullname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests.WrongSignedAxisTargetCannotBeSatisfied" methodname="WrongSignedAxisTargetCannotBeSatisfied" classname="Neuralife.VirtualHand.PlayTests.PalmRotationLabTests" runstate="Runnable" seed="1374938822" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000273" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1070" name="PalmTranslationLabTests" fullname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests" classname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests" runstate="Runnable" testcasecount="19" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.008258" total="19" passed="19" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1078" name="BeginTrialWithEmptyCaseIdIsRejected" fullname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests.BeginTrialWithEmptyCaseIdIsRejected" methodname="BeginTrialWithEmptyCaseIdIsRejected" classname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests" runstate="Runnable" seed="1535880763" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000401" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1072" name="CoMovingPalmAndObjectYieldZeroRelativeMotion" fullname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests.CoMovingPalmAndObjectYieldZeroRelativeMotion" methodname="CoMovingPalmAndObjectYieldZeroRelativeMotion" classname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests" runstate="Runnable" seed="5770952" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.001304" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1086" name="CompleteTrialIsIdempotentExactlyOneResultPerTrial" fullname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests.CompleteTrialIsIdempotentExactlyOneResultPerTrial" methodname="CompleteTrialIsIdempotentExactlyOneResultPerTrial" classname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests" runstate="Runnable" seed="2134903094" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000213" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1075" name="DuplicateAndBackwardTimesRejectTheTrial" fullname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests.DuplicateAndBackwardTimesRejectTheTrial" methodname="DuplicateAndBackwardTimesRejectTheTrial" classname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests" runstate="Runnable" seed="1627326702" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000165" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1087" name="ExportTraceCarriesContractSchemaAndSamples" fullname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests.ExportTraceCarriesContractSchemaAndSamples" methodname="ExportTraceCarriesContractSchemaAndSamples" classname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests" runstate="Runnable" seed="219565426" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000552" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1088" name="ExportTraceRejectCaseUsesNullScalars" fullname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests.ExportTraceRejectCaseUsesNullScalars" methodname="ExportTraceRejectCaseUsesNullScalars" classname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests" runstate="Runnable" seed="214669257" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000217" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1089" name="ExportTraceWritesFileOnDisk" fullname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests.ExportTraceWritesFileOnDisk" methodname="ExportTraceWritesFileOnDisk" classname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests" runstate="Runnable" seed="619290328" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.001604" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1082" name="InfiniteTimeFirstFrameRejectsTheTrial" fullname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests.InfiniteTimeFirstFrameRejectsTheTrial" methodname="InfiniteTimeFirstFrameRejectsTheTrial" classname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests" runstate="Runnable" seed="44486887" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000201" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1080" name="MissingReferencesAreFlaggedInvalidNotThrowing" fullname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests.MissingReferencesAreFlaggedInvalidNotThrowing" methodname="MissingReferencesAreFlaggedInvalidNotThrowing" classname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests" runstate="Runnable" seed="104890921" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000122" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1079" name="MovementTargetChangesViewButNeverTheObservation" fullname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests.MovementTargetChangesViewButNeverTheObservation" methodname="MovementTargetChangesViewButNeverTheObservation" classname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests" runstate="Runnable" seed="1590861776" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000319" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1081" name="NanTimeFirstFrameRejectsTheTrial" fullname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests.NanTimeFirstFrameRejectsTheTrial" methodname="NanTimeFirstFrameRejectsTheTrial" classname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests" runstate="Runnable" seed="1704544976" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000169" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1076" name="NonFiniteSampleRejectsTheTrial" fullname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests.NonFiniteSampleRejectsTheTrial" methodname="NonFiniteSampleRejectsTheTrial" classname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests" runstate="Runnable" seed="1691861529" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000346" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1083" name="NonUnitScaleFixtureRejectsTheTrial" fullname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests.NonUnitScaleFixtureRejectsTheTrial" methodname="NonUnitScaleFixtureRejectsTheTrial" classname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests" runstate="Runnable" seed="2055222078" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000185" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1074" name="OutAndBackTrialPreservesPathLengthAndReturnsToStart" fullname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests.OutAndBackTrialPreservesPathLengthAndReturnsToStart" methodname="OutAndBackTrialPreservesPathLengthAndReturnsToStart" classname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests" runstate="Runnable" seed="1553445639" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000199" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1073" name="PalmMoveAndRotateWithConstantLocalObjectYieldsZeroRelativeMotion" fullname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests.PalmMoveAndRotateWithConstantLocalObjectYieldsZeroRelativeMotion" methodname="PalmMoveAndRotateWithConstantLocalObjectYieldsZeroRelativeMotion" classname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests" runstate="Runnable" seed="1578560627" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000420" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1085" name="PureFixtureGateRejectsBadTimeAndScale" fullname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests.PureFixtureGateRejectsBadTimeAndScale" methodname="PureFixtureGateRejectsBadTimeAndScale" classname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests" runstate="Runnable" seed="6489536" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000189" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1084" name="ReflectedScaleFixtureRejectsTheTrial" fullname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests.ReflectedScaleFixtureRejectsTheTrial" methodname="ReflectedScaleFixtureRejectsTheTrial" classname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests" runstate="Runnable" seed="187255662" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000131" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1077" name="ResetMidTrialDiscardsPreviousSamples" fullname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests.ResetMidTrialDiscardsPreviousSamples" methodname="ResetMidTrialDiscardsPreviousSamples" classname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests" runstate="Runnable" seed="956630861" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000211" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1071" name="StationaryPalm40mmObjectMotionYields40mmDisplacement" fullname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests.StationaryPalm40mmObjectMotionYields40mmDisplacement" methodname="StationaryPalm40mmObjectMotionYields40mmDisplacement" classname="Neuralife.VirtualHand.PlayTests.PalmTranslationLabTests" runstate="Runnable" seed="1273487545" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:32Z" duration="0.000193" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1090" name="PlayModeTaskTests" fullname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests" classname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests" runstate="Runnable" testcasecount="9" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:55Z" duration="22.458992" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1097" name="Carry_CompletesWithContinuousRestInsideDropZone" fullname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests.Carry_CompletesWithContinuousRestInsideDropZone" methodname="Carry_CompletesWithContinuousRestInsideDropZone" classname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests" runstate="Runnable" seed="41420510" result="Passed" start-time="2026-12-01 09:19:32Z" end-time="2026-12-01 09:19:34Z" duration="1.812749" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on HandRig.R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on HandRig.L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[Replay] source changed — cleared the previous stream's target pose and pending state.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[TaskController] HandRig.L hold fit: 7.5 mm mean distal-face gap, 0.1% vertices inside, 0.6 mm max penetration.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[TaskController] HandRig.R hold fit: 7.5 mm mean distal-face gap, 0.1% vertices inside, 0.6 mm max penetration.
+[TaskController] runtime weighted-skin box fit repaired before task start.
+]]></output>
+              </test-case>
+              <test-case id="1094" name="GloveReplay_IdentifiesAssistedDisplayAndRestoresPreview" fullname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests.GloveReplay_IdentifiesAssistedDisplayAndRestoresPreview" methodname="GloveReplay_IdentifiesAssistedDisplayAndRestoresPreview" classname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests" runstate="Runnable" seed="941503126" result="Passed" start-time="2026-12-01 09:19:34Z" end-time="2026-12-01 09:19:36Z" duration="1.642128" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on HandRig.R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on HandRig.L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[Replay] source changed — cleared the previous stream's target pose and pending state.
+[Replay] source changed — cleared the previous stream's target pose and pending state.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[TaskController] HandRig.L hold fit: 7.5 mm mean distal-face gap, 0.1% vertices inside, 0.6 mm max penetration.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[TaskController] HandRig.R hold fit: 7.5 mm mean distal-face gap, 0.1% vertices inside, 0.6 mm max penetration.
+[TaskController] runtime weighted-skin box fit repaired before task start.
+[HandoffFit] HandRig.L accepted=True topPatch=52 topGap=0.05mm fingerMean=8.35mm depth=1.80mm table=-1.84mm
+[HandoffFit] HandRig.R accepted=True topPatch=52 topGap=0.05mm fingerMean=8.35mm depth=1.80mm table=-1.84mm
+]]></output>
+              </test-case>
+              <test-case id="1098" name="Handoff_LToR_TransfersOwnershipWithoutDrop" fullname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests.Handoff_LToR_TransfersOwnershipWithoutDrop" methodname="Handoff_LToR_TransfersOwnershipWithoutDrop" classname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests" runstate="Runnable" seed="485405860" result="Passed" start-time="2026-12-01 09:19:36Z" end-time="2026-12-01 09:19:37Z" duration="1.639910" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on HandRig.R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on HandRig.L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[Replay] source changed — cleared the previous stream's target pose and pending state.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[TaskController] HandRig.L hold fit: 7.5 mm mean distal-face gap, 0.1% vertices inside, 0.6 mm max penetration.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[TaskController] HandRig.R hold fit: 7.5 mm mean distal-face gap, 0.1% vertices inside, 0.6 mm max penetration.
+[TaskController] runtime weighted-skin box fit repaired before task start.
+[HandoffFit] HandRig.L accepted=True topPatch=52 topGap=0.05mm fingerMean=8.35mm depth=1.80mm table=-1.84mm
+[HandoffFit] HandRig.R accepted=True topPatch=52 topGap=0.05mm fingerMean=8.35mm depth=1.80mm table=-1.84mm
+]]></output>
+              </test-case>
+              <test-case id="1099" name="Handoff_RToL_TransfersOwnershipWithoutDrop" fullname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests.Handoff_RToL_TransfersOwnershipWithoutDrop" methodname="Handoff_RToL_TransfersOwnershipWithoutDrop" classname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests" runstate="Runnable" seed="549685762" result="Passed" start-time="2026-12-01 09:19:37Z" end-time="2026-12-01 09:19:39Z" duration="1.649147" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on HandRig.R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on HandRig.L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[Replay] source changed — cleared the previous stream's target pose and pending state.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[TaskController] HandRig.L hold fit: 7.5 mm mean distal-face gap, 0.1% vertices inside, 0.6 mm max penetration.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[TaskController] HandRig.R hold fit: 7.5 mm mean distal-face gap, 0.1% vertices inside, 0.6 mm max penetration.
+[TaskController] runtime weighted-skin box fit repaired before task start.
+[HandoffFit] HandRig.L accepted=True topPatch=52 topGap=0.05mm fingerMean=8.35mm depth=1.80mm table=-1.84mm
+[HandoffFit] HandRig.R accepted=True topPatch=52 topGap=0.05mm fingerMean=8.35mm depth=1.80mm table=-1.84mm
+]]></output>
+              </test-case>
+              <test-case id="1096" name="ManualPinch_BothHandsHaveOpposingPadContact" fullname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests.ManualPinch_BothHandsHaveOpposingPadContact" methodname="ManualPinch_BothHandsHaveOpposingPadContact" classname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests" runstate="Runnable" seed="984792105" result="Passed" start-time="2026-12-01 09:19:39Z" end-time="2026-12-01 09:19:41Z" duration="1.746225" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on HandRig.R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on HandRig.L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[Replay] source changed — cleared the previous stream's target pose and pending state.
+[PresetPinch] left=True samples=135/163 nearest=0.74mm mean=9.52mm normals=0.74 contact=6/8 maxLocalOverlap=0.00mm
+[PresetPinch] left=False samples=135/163 nearest=0.74mm mean=9.52mm normals=0.74 contact=6/8 maxLocalOverlap=0.00mm
+]]></output>
+              </test-case>
+              <test-case id="1095" name="RealReplay_CarriesAndHandsOffThroughSavedButtons" fullname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests.RealReplay_CarriesAndHandsOffThroughSavedButtons" methodname="RealReplay_CarriesAndHandsOffThroughSavedButtons" classname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests" runstate="Runnable" seed="1444921041" result="Passed" start-time="2026-12-01 09:19:41Z" end-time="2026-12-01 09:19:54Z" duration="13.520172" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on HandRig.R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on HandRig.L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[Replay] source changed — cleared the previous stream's target pose and pending state.
+[Replay] source changed — cleared the previous stream's target pose and pending state.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[TaskController] HandRig.L hold fit: 7.5 mm mean distal-face gap, 0.1% vertices inside, 0.6 mm max penetration.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[TaskController] HandRig.R hold fit: 7.5 mm mean distal-face gap, 0.1% vertices inside, 0.6 mm max penetration.
+[TaskController] runtime weighted-skin box fit repaired before task start.
+[Replay] source changed — cleared the previous stream's target pose and pending state.
+[HandoffFit] HandRig.L accepted=True topPatch=52 topGap=0.05mm fingerMean=8.35mm depth=1.80mm table=-1.84mm
+[HandoffFit] HandRig.R accepted=True topPatch=52 topGap=0.05mm fingerMean=8.35mm depth=1.80mm table=-1.84mm
+[HandoffReplay] sender=True left=True topPatch=52 gap=0.048mm depth=1.80mm tableClearance=145.66mm
+[HandoffReplay] sender=False left=False topPatch=52 gap=0.048mm depth=1.80mm tableClearance=13.57mm
+[Replay] source changed — cleared the previous stream's target pose and pending state.
+[HandoffFit] HandRig.L accepted=True topPatch=52 topGap=0.05mm fingerMean=8.35mm depth=1.80mm table=-1.84mm
+[HandoffFit] HandRig.R accepted=True topPatch=52 topGap=0.05mm fingerMean=8.35mm depth=1.80mm table=-1.84mm
+[HandoffReplay] sender=True left=False topPatch=52 gap=0.048mm depth=1.80mm tableClearance=146.33mm
+[HandoffReplay] sender=False left=True topPatch=52 gap=0.048mm depth=1.80mm tableClearance=13.84mm
+]]></output>
+              </test-case>
+              <test-case id="1092" name="SavedDemo_NativeSpreadMovesOnlyItsFingerInBothDirections" fullname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests.SavedDemo_NativeSpreadMovesOnlyItsFingerInBothDirections" methodname="SavedDemo_NativeSpreadMovesOnlyItsFingerInBothDirections" classname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests" runstate="Runnable" seed="1408496209" result="Passed" start-time="2026-12-01 09:19:54Z" end-time="2026-12-01 09:19:54Z" duration="0.149162" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on HandRig.R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on HandRig.L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[Replay] source changed — cleared the previous stream's target pose and pending state.
+[SpreadCheck] HandRig.L channel=7 deltaMm=(1.040, -4.196, 41.507) travelMm=41.732
+[SpreadCheck] HandRig.L channel=11 deltaMm=(-0.305, -4.111, 43.809) travelMm=44.002
+[SpreadCheck] HandRig.L channel=15 deltaMm=(5.559, 2.676, -41.245) travelMm=41.704
+[SpreadCheck] HandRig.L channel=19 deltaMm=(9.031, 0.855, -30.410) travelMm=31.734
+[SpreadCheck] HandRig.R channel=7 deltaMm=(-1.040, -4.196, 41.507) travelMm=41.732
+[SpreadCheck] HandRig.R channel=11 deltaMm=(0.305, -4.111, 43.809) travelMm=44.002
+[SpreadCheck] HandRig.R channel=15 deltaMm=(-5.559, 2.676, -41.245) travelMm=41.704
+[SpreadCheck] HandRig.R channel=19 deltaMm=(-9.031, 0.855, -30.410) travelMm=31.734
+]]></output>
+              </test-case>
+              <test-case id="1093" name="SavedDemo_PlaysEachGloveClipOnNativeHands" fullname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests.SavedDemo_PlaysEachGloveClipOnNativeHands" methodname="SavedDemo_PlaysEachGloveClipOnNativeHands" classname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests" runstate="Runnable" seed="1196234997" result="Passed" start-time="2026-12-01 09:19:54Z" end-time="2026-12-01 09:19:55Z" duration="0.161479" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on HandRig.R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on HandRig.L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[Replay] source changed — cleared the previous stream's target pose and pending state.
+[Replay] source changed — cleared the previous stream's target pose and pending state.
+[Db8Spread] db8_S1_thumb t=3.225 spread=0.7486 indexContributionMm=10.22
+[Replay] source changed — cleared the previous stream's target pose and pending state.
+[Db8Spread] db8_S1_cylindrical_grip t=3.600 spread=0.6248 indexContributionMm=0.70
+[Replay] source changed — cleared the previous stream's target pose and pending state.
+[Db8Spread] db8_S1_tripod_grip t=3.700 spread=1.0000 indexContributionMm=3.06
+[Replay] source changed — cleared the previous stream's target pose and pending state.
+[Db8Spread] db8_S1_rest t=4.000 spread=0.6580 indexContributionMm=5.04
+[Replay] source changed — cleared the previous stream's target pose and pending state.
+[Db8Spread] db8_S1_lateral_grip t=3.350 spread=0.6786 indexContributionMm=0.64
+[Replay] source changed — cleared the previous stream's target pose and pending state.
+[Db8Spread] db8_S1_index t=4.000 spread=0.9415 indexContributionMm=1.58
+]]></output>
+              </test-case>
+              <test-case id="1091" name="SavedScene_WiringSurvivesPlayMode" fullname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests.SavedScene_WiringSurvivesPlayMode" methodname="SavedScene_WiringSurvivesPlayMode" classname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests" runstate="Runnable" seed="2121988369" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.136611" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on HandRig.R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on HandRig.L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[Replay] source changed — cleared the previous stream's target pose and pending state.
+]]></output>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1100" name="R11BilateralRuntimeTests" fullname="Neuralife.VirtualHand.PlayTests.R11BilateralRuntimeTests" classname="Neuralife.VirtualHand.PlayTests.R11BilateralRuntimeTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.015127" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1101" name="UnityUpdatesDriveBothAuthoredHandsWithoutManualPolling" fullname="Neuralife.VirtualHand.PlayTests.R11BilateralRuntimeTests.UnityUpdatesDriveBothAuthoredHandsWithoutManualPolling" methodname="UnityUpdatesDriveBothAuthoredHandsWithoutManualPolling" classname="Neuralife.VirtualHand.PlayTests.R11BilateralRuntimeTests" runstate="Runnable" seed="1143012982" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.014656" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1102" name="R12FirstPersonRuntimeTests" fullname="Neuralife.VirtualHand.PlayTests.R12FirstPersonRuntimeTests" classname="Neuralife.VirtualHand.PlayTests.R12FirstPersonRuntimeTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.345486" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1108" name="K13HostFeedsConfirmedHandoverAndEpochCancellation" fullname="Neuralife.VirtualHand.PlayTests.R12FirstPersonRuntimeTests.K13HostFeedsConfirmedHandoverAndEpochCancellation" methodname="K13HostFeedsConfirmedHandoverAndEpochCancellation" classname="Neuralife.VirtualHand.PlayTests.R12FirstPersonRuntimeTests" runstate="Runnable" seed="237929754" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.020837" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1107" name="K13IntentMovesAuthoredRigThroughOwnerAndExpiresWithoutContact" fullname="Neuralife.VirtualHand.PlayTests.R12FirstPersonRuntimeTests.K13IntentMovesAuthoredRigThroughOwnerAndExpiresWithoutContact" methodname="K13IntentMovesAuthoredRigThroughOwnerAndExpiresWithoutContact" classname="Neuralife.VirtualHand.PlayTests.R12FirstPersonRuntimeTests" runstate="Runnable" seed="78758535" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.291592" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1105" name="MeasuredContactOnlyCancelsOnceAndRequiresSeparationAfterLoss" fullname="Neuralife.VirtualHand.PlayTests.R12FirstPersonRuntimeTests.MeasuredContactOnlyCancelsOnceAndRequiresSeparationAfterLoss" methodname="MeasuredContactOnlyCancelsOnceAndRequiresSeparationAfterLoss" classname="Neuralife.VirtualHand.PlayTests.R12FirstPersonRuntimeTests" runstate="Runnable" seed="1637062402" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.008718" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1106" name="MirroredHandDisplaysAnatomyWithoutIndependentContactAuthority" fullname="Neuralife.VirtualHand.PlayTests.R12FirstPersonRuntimeTests.MirroredHandDisplaysAnatomyWithoutIndependentContactAuthority" methodname="MirroredHandDisplaysAnatomyWithoutIndependentContactAuthority" classname="Neuralife.VirtualHand.PlayTests.R12FirstPersonRuntimeTests" runstate="Runnable" seed="1471842105" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.008593" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1104" name="RealUpdateAcceptsBothSidesAndExplicitSameSourceEpochs" fullname="Neuralife.VirtualHand.PlayTests.R12FirstPersonRuntimeTests.RealUpdateAcceptsBothSidesAndExplicitSameSourceEpochs" methodname="RealUpdateAcceptsBothSidesAndExplicitSameSourceEpochs" classname="Neuralife.VirtualHand.PlayTests.R12FirstPersonRuntimeTests" runstate="Runnable" seed="713330323" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.008551" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1103" name="StandardPrefabUsesOneWriterAndBeforeRenderOnlyMovesWrists" fullname="Neuralife.VirtualHand.PlayTests.R12FirstPersonRuntimeTests.StandardPrefabUsesOneWriterAndBeforeRenderOnlyMovesWrists" methodname="StandardPrefabUsesOneWriterAndBeforeRenderOnlyMovesWrists" classname="Neuralife.VirtualHand.PlayTests.R12FirstPersonRuntimeTests" runstate="Runnable" seed="1900620424" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.006126" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1109" name="SimulatedTrackingPlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.SimulatedTrackingPlayModeTests" classname="Neuralife.VirtualHand.PlayTests.SimulatedTrackingPlayModeTests" runstate="Runnable" testcasecount="13" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.018490" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1111" name="BothHandsLostAndRecoveredIndependently" fullname="Neuralife.VirtualHand.PlayTests.SimulatedTrackingPlayModeTests.BothHandsLostAndRecoveredIndependently" methodname="BothHandsLostAndRecoveredIndependently" classname="Neuralife.VirtualHand.PlayTests.SimulatedTrackingPlayModeTests" runstate="Runnable" seed="1265175780" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.000787" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1113" name="ClosedHandRaisesExactlyOneGraspStart" fullname="Neuralife.VirtualHand.PlayTests.SimulatedTrackingPlayModeTests.ClosedHandRaisesExactlyOneGraspStart" methodname="ClosedHandRaisesExactlyOneGraspStart" classname="Neuralife.VirtualHand.PlayTests.SimulatedTrackingPlayModeTests" runstate="Runnable" seed="1387957461" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.002993" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1122" name="FrameStreamIsMonotonicAndNeverReplaysAnEarlierFrame" fullname="Neuralife.VirtualHand.PlayTests.SimulatedTrackingPlayModeTests.FrameStreamIsMonotonicAndNeverReplaysAnEarlierFrame" methodname="FrameStreamIsMonotonicAndNeverReplaysAnEarlierFrame" classname="Neuralife.VirtualHand.PlayTests.SimulatedTrackingPlayModeTests" runstate="Runnable" seed="340837137" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.000935" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1118" name="ManualTickTwiceInOneFrameEmitsOnlyOneEdge" fullname="Neuralife.VirtualHand.PlayTests.SimulatedTrackingPlayModeTests.ManualTickTwiceInOneFrameEmitsOnlyOneEdge" methodname="ManualTickTwiceInOneFrameEmitsOnlyOneEdge" classname="Neuralife.VirtualHand.PlayTests.SimulatedTrackingPlayModeTests" runstate="Runnable" seed="477926140" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.001944" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1117" name="OpenHandNeverReportsAHeldGesture" fullname="Neuralife.VirtualHand.PlayTests.SimulatedTrackingPlayModeTests.OpenHandNeverReportsAHeldGesture" methodname="OpenHandNeverReportsAHeldGesture" classname="Neuralife.VirtualHand.PlayTests.SimulatedTrackingPlayModeTests" runstate="Runnable" seed="1703805676" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.002308" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1120" name="PauseStopsTheClockAndResumeContinuesFromTheSamePosition" fullname="Neuralife.VirtualHand.PlayTests.SimulatedTrackingPlayModeTests.PauseStopsTheClockAndResumeContinuesFromTheSamePosition" methodname="PauseStopsTheClockAndResumeContinuesFromTheSamePosition" classname="Neuralife.VirtualHand.PlayTests.SimulatedTrackingPlayModeTests" runstate="Runnable" seed="470532269" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.000362" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1115" name="RecoveryRequiresTheResyncWindowBeforeNewEdges" fullname="Neuralife.VirtualHand.PlayTests.SimulatedTrackingPlayModeTests.RecoveryRequiresTheResyncWindowBeforeNewEdges" methodname="RecoveryRequiresTheResyncWindowBeforeNewEdges" classname="Neuralife.VirtualHand.PlayTests.SimulatedTrackingPlayModeTests" runstate="Runnable" seed="50815864" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.001771" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1116" name="ResetHeldStateIsSilentAndNeverEmitsARelease" fullname="Neuralife.VirtualHand.PlayTests.SimulatedTrackingPlayModeTests.ResetHeldStateIsSilentAndNeverEmitsARelease" methodname="ResetHeldStateIsSilentAndNeverEmitsARelease" classname="Neuralife.VirtualHand.PlayTests.SimulatedTrackingPlayModeTests" runstate="Runnable" seed="256216857" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.002467" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1121" name="ResetPlaybackReturnsToTheStart" fullname="Neuralife.VirtualHand.PlayTests.SimulatedTrackingPlayModeTests.ResetPlaybackReturnsToTheStart" methodname="ResetPlaybackReturnsToTheStart" classname="Neuralife.VirtualHand.PlayTests.SimulatedTrackingPlayModeTests" runstate="Runnable" seed="710396381" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.000480" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1110" name="SingleHandLossDoesNotDisturbTheOther" fullname="Neuralife.VirtualHand.PlayTests.SimulatedTrackingPlayModeTests.SingleHandLossDoesNotDisturbTheOther" methodname="SingleHandLossDoesNotDisturbTheOther" classname="Neuralife.VirtualHand.PlayTests.SimulatedTrackingPlayModeTests" runstate="Runnable" seed="1782745896" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.000214" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1119" name="SourceSwitchClearsPendingFramesAndRaisesTheEvent" fullname="Neuralife.VirtualHand.PlayTests.SimulatedTrackingPlayModeTests.SourceSwitchClearsPendingFramesAndRaisesTheEvent" methodname="SourceSwitchClearsPendingFramesAndRaisesTheEvent" classname="Neuralife.VirtualHand.PlayTests.SimulatedTrackingPlayModeTests" runstate="Runnable" seed="988415508" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.000418" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1114" name="TrackingLossNeverEmitsARelease" fullname="Neuralife.VirtualHand.PlayTests.SimulatedTrackingPlayModeTests.TrackingLossNeverEmitsARelease" methodname="TrackingLossNeverEmitsARelease" classname="Neuralife.VirtualHand.PlayTests.SimulatedTrackingPlayModeTests" runstate="Runnable" seed="1412788150" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.002187" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1112" name="TrackingOriginChangeIsObservableInTheFrame" fullname="Neuralife.VirtualHand.PlayTests.SimulatedTrackingPlayModeTests.TrackingOriginChangeIsObservableInTheFrame" methodname="TrackingOriginChangeIsObservableInTheFrame" classname="Neuralife.VirtualHand.PlayTests.SimulatedTrackingPlayModeTests" runstate="Runnable" seed="744799850" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.000176" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+          <test-suite type="TestSuite" id="1150" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="15" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.108580" total="15" passed="15" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1123" name="ContinuousArmSleevePlayModeTests" fullname="Neuralife.VirtualHand.Tests.ContinuousArmSleevePlayModeTests" classname="Neuralife.VirtualHand.Tests.ContinuousArmSleevePlayModeTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.044184" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1124" name="RealHandPrefabSleevesUpdateSmoothlyAndHideWhenLost" fullname="Neuralife.VirtualHand.Tests.ContinuousArmSleevePlayModeTests.RealHandPrefabSleevesUpdateSmoothlyAndHideWhenLost" methodname="RealHandPrefabSleevesUpdateSmoothlyAndHideWhenLost" classname="Neuralife.VirtualHand.Tests.ContinuousArmSleevePlayModeTests" runstate="Runnable" seed="1717032827" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.043641" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1125" name="ControllerIndexPointerTests" fullname="Neuralife.VirtualHand.Tests.ControllerIndexPointerTests" classname="Neuralife.VirtualHand.Tests.ControllerIndexPointerTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.014970" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="ParameterizedMethod" id="1128" name="RealPrefabUsesTrackedIndexAndRestoresRegularGrip" fullname="Neuralife.VirtualHand.Tests.ControllerIndexPointerTests.RealPrefabUsesTrackedIndexAndRestoresRegularGrip" classname="Neuralife.VirtualHand.Tests.ControllerIndexPointerTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.013399" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1126" name="RealPrefabUsesTrackedIndexAndRestoresRegularGrip(Left)" fullname="Neuralife.VirtualHand.Tests.ControllerIndexPointerTests.RealPrefabUsesTrackedIndexAndRestoresRegularGrip(Left)" methodname="RealPrefabUsesTrackedIndexAndRestoresRegularGrip" classname="Neuralife.VirtualHand.Tests.ControllerIndexPointerTests" runstate="Runnable" seed="206344067" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.007719" asserts="0">
+                  <properties />
+                  <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+                <test-case id="1127" name="RealPrefabUsesTrackedIndexAndRestoresRegularGrip(Right)" fullname="Neuralife.VirtualHand.Tests.ControllerIndexPointerTests.RealPrefabUsesTrackedIndexAndRestoresRegularGrip(Right)" methodname="RealPrefabUsesTrackedIndexAndRestoresRegularGrip" classname="Neuralife.VirtualHand.Tests.ControllerIndexPointerTests" runstate="Runnable" seed="343394485" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.005210" asserts="0">
+                  <properties />
+                  <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+              </test-suite>
+              <test-case id="1129" name="SyntheticGripSampleBuildsRayFromCalibratedLandmarks" fullname="Neuralife.VirtualHand.Tests.ControllerIndexPointerTests.SyntheticGripSampleBuildsRayFromCalibratedLandmarks" methodname="SyntheticGripSampleBuildsRayFromCalibratedLandmarks" classname="Neuralife.VirtualHand.Tests.ControllerIndexPointerTests" runstate="Runnable" seed="410039944" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.001110" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1130" name="IntegratedBodyPreviewTests" fullname="Neuralife.VirtualHand.Tests.IntegratedBodyPreviewTests" classname="Neuralife.VirtualHand.Tests.IntegratedBodyPreviewTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.020063" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1131" name="IntegratedPreviewUsesPrefabSamplesAndTracksLossAndRecovery" fullname="Neuralife.VirtualHand.Tests.IntegratedBodyPreviewTests.IntegratedPreviewUsesPrefabSamplesAndTracksLossAndRecovery" methodname="IntegratedPreviewUsesPrefabSamplesAndTracksLossAndRecovery" classname="Neuralife.VirtualHand.Tests.IntegratedBodyPreviewTests" runstate="Runnable" seed="385269327" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.019188" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1132" name="SeatedHandSettingsPanelPrefabTests" fullname="Neuralife.VirtualHand.Tests.SeatedHandSettingsPanelPrefabTests" classname="Neuralife.VirtualHand.Tests.SeatedHandSettingsPanelPrefabTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.011620" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1133" name="SavedPrefab_BindsButtons_AndSupportsOpenCancelReopenAndSave" fullname="Neuralife.VirtualHand.Tests.SeatedHandSettingsPanelPrefabTests.SavedPrefab_BindsButtons_AndSupportsOpenCancelReopenAndSave" methodname="SavedPrefab_BindsButtons_AndSupportsOpenCancelReopenAndSave" classname="Neuralife.VirtualHand.Tests.SeatedHandSettingsPanelPrefabTests" runstate="Runnable" seed="1414583776" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.010873" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1134" name="SeatedHandSettingsRuntimeTests" fullname="Neuralife.VirtualHand.Tests.SeatedHandSettingsRuntimeTests" classname="Neuralife.VirtualHand.Tests.SeatedHandSettingsRuntimeTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.004993" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1136" name="LoadsSavedOffsetsAndAppliesAnExplicitSaveToTheEnabledPair" fullname="Neuralife.VirtualHand.Tests.SeatedHandSettingsRuntimeTests.LoadsSavedOffsetsAndAppliesAnExplicitSaveToTheEnabledPair" methodname="LoadsSavedOffsetsAndAppliesAnExplicitSaveToTheEnabledPair" classname="Neuralife.VirtualHand.Tests.SeatedHandSettingsRuntimeTests" runstate="Runnable" seed="2044043932" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.001287" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1139" name="MirrorModeShowsOnlyTheSelectedMeasuredSourceAndCreatesNoDerivedHand" fullname="Neuralife.VirtualHand.Tests.SeatedHandSettingsRuntimeTests.MirrorModeShowsOnlyTheSelectedMeasuredSourceAndCreatesNoDerivedHand" methodname="MirrorModeShowsOnlyTheSelectedMeasuredSourceAndCreatesNoDerivedHand" classname="Neuralife.VirtualHand.Tests.SeatedHandSettingsRuntimeTests" runstate="Runnable" seed="1244608071" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.000417" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1135" name="MissingPreferencePreservesAuthoredWristOffsetsAndMeasuredDisplay" fullname="Neuralife.VirtualHand.Tests.SeatedHandSettingsRuntimeTests.MissingPreferencePreservesAuthoredWristOffsetsAndMeasuredDisplay" methodname="MissingPreferencePreservesAuthoredWristOffsetsAndMeasuredDisplay" classname="Neuralife.VirtualHand.Tests.SeatedHandSettingsRuntimeTests" runstate="Runnable" seed="200938127" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.000358" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1138" name="MissingSelectedWristDoesNotFallBackToTheOtherSide" fullname="Neuralife.VirtualHand.Tests.SeatedHandSettingsRuntimeTests.MissingSelectedWristDoesNotFallBackToTheOtherSide" methodname="MissingSelectedWristDoesNotFallBackToTheOtherSide" classname="Neuralife.VirtualHand.Tests.SeatedHandSettingsRuntimeTests" runstate="Runnable" seed="1278497259" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.000416" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1140" name="NewerStoredSchemaLeavesAuthoredWristOffsetsUntouched" fullname="Neuralife.VirtualHand.Tests.SeatedHandSettingsRuntimeTests.NewerStoredSchemaLeavesAuthoredWristOffsetsUntouched" methodname="NewerStoredSchemaLeavesAuthoredWristOffsetsUntouched" classname="Neuralife.VirtualHand.Tests.SeatedHandSettingsRuntimeTests" runstate="Runnable" seed="2022458233" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.000414" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1137" name="SingleOperatingHandWithUnspecifiedSideDisplaysNeitherHand" fullname="Neuralife.VirtualHand.Tests.SeatedHandSettingsRuntimeTests.SingleOperatingHandWithUnspecifiedSideDisplaysNeitherHand" methodname="SingleOperatingHandWithUnspecifiedSideDisplaysNeitherHand" classname="Neuralife.VirtualHand.Tests.SeatedHandSettingsRuntimeTests" runstate="Runnable" seed="345732215" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.000370" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1141" name="WristOffsetKeepsGripLocalAxesAndDoesNotInheritTrackingOriginScale" fullname="Neuralife.VirtualHand.Tests.SeatedHandSettingsRuntimeTests.WristOffsetKeepsGripLocalAxesAndDoesNotInheritTrackingOriginScale" methodname="WristOffsetKeepsGripLocalAxesAndDoesNotInheritTrackingOriginScale" classname="Neuralife.VirtualHand.Tests.SeatedHandSettingsRuntimeTests" runstate="Runnable" seed="665312143" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.000851" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1142" name="SeatedMirrorPlaybackTests" fullname="Neuralife.VirtualHand.Tests.SeatedMirrorPlaybackTests" classname="Neuralife.VirtualHand.Tests.SeatedMirrorPlaybackTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.012277" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="ParameterizedMethod" id="1145" name="TrackedWristDrivesOppositeMeshAndTrackingLossClearsBoth" fullname="Neuralife.VirtualHand.Tests.SeatedMirrorPlaybackTests.TrackedWristDrivesOppositeMeshAndTrackingLossClearsBoth" classname="Neuralife.VirtualHand.Tests.SeatedMirrorPlaybackTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.011819" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1143" name="TrackedWristDrivesOppositeMeshAndTrackingLossClearsBoth(Left)" fullname="Neuralife.VirtualHand.Tests.SeatedMirrorPlaybackTests.TrackedWristDrivesOppositeMeshAndTrackingLossClearsBoth(Left)" methodname="TrackedWristDrivesOppositeMeshAndTrackingLossClearsBoth" classname="Neuralife.VirtualHand.Tests.SeatedMirrorPlaybackTests" runstate="Runnable" seed="2057835802" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.006464" asserts="0">
+                  <properties />
+                  <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+                <test-case id="1144" name="TrackedWristDrivesOppositeMeshAndTrackingLossClearsBoth(Right)" fullname="Neuralife.VirtualHand.Tests.SeatedMirrorPlaybackTests.TrackedWristDrivesOppositeMeshAndTrackingLossClearsBoth(Right)" methodname="TrackedWristDrivesOppositeMeshAndTrackingLossClearsBoth" classname="Neuralife.VirtualHand.Tests.SeatedMirrorPlaybackTests" runstate="Runnable" seed="2137971110" result="Passed" start-time="2026-12-01 09:19:55Z" end-time="2026-12-01 09:19:55Z" duration="0.004983" asserts="0">
+                  <properties />
+                  <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

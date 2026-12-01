@@ -195,9 +195,23 @@ namespace Neuralife.VirtualHand
             var relativeRotations = new List<Quaternion>(samples.Count);
             foreach (var s in samples)
             {
-                Quaternion inversePalm = Quaternion.Inverse(s.PalmRotation);
-                relative.Add(inversePalm * (s.ObjectPositionM - s.PalmPositionM));
-                relativeRotations.Add(inversePalm * s.ObjectRotation);
+                if (!PalmRelativePoseMath.TryCompute(
+                        s.PalmPositionM, s.PalmRotation,
+                        s.ObjectPositionM, s.ObjectRotation,
+                        out Vector3 relativePosition, out Quaternion relativeRotation))
+                {
+                    storedResult = new TrialResult
+                    {
+                        Status = "rejected",
+                        RelativeDisplacementM = null,
+                        RelativePathLengthM = null,
+                        RelativeNetAngleRad = null,
+                        RejectionReason = "invalid_relative_pose:" + s.Index,
+                    };
+                    return storedResult;
+                }
+                relative.Add(relativePosition);
+                relativeRotations.Add(relativeRotation);
             }
 
             float pathLength = 0f;
@@ -207,7 +221,8 @@ namespace Neuralife.VirtualHand
             }
 
             float displacement = Vector3.Distance(relative[relative.Count - 1], relative[0]);
-            float netAngle = GeodesicAngleRad(relativeRotations[0], relativeRotations[relativeRotations.Count - 1]);
+            float netAngle = PalmRelativePoseMath.GeodesicAngleRad(
+                relativeRotations[0], relativeRotations[relativeRotations.Count - 1]);
 
             storedResult = new TrialResult
             {
@@ -313,8 +328,8 @@ namespace Neuralife.VirtualHand
         public static bool IsValidSample(Vector3 palmPosition, Quaternion palmRotation,
             Vector3 objectPosition, Quaternion objectRotation)
         {
-            return IsFinite(palmPosition) && IsFinite(objectPosition)
-                && IsFiniteRotation(palmRotation) && IsFiniteRotation(objectRotation);
+            return PalmRelativePoseMath.IsValidPose(palmPosition, palmRotation) &&
+                   PalmRelativePoseMath.IsValidPose(objectPosition, objectRotation);
         }
 
         /// <summary>
@@ -324,40 +339,7 @@ namespace Neuralife.VirtualHand
         /// </summary>
         public static bool IsFixtureFrameValid(float tS, Vector3 palmScale, Vector3 objectScale)
         {
-            return IsFiniteTime(tS) && IsUnitPositiveScale(palmScale) && IsUnitPositiveScale(objectScale);
-        }
-
-        private static bool IsFiniteTime(float tS)
-        {
-            return !float.IsNaN(tS) && !float.IsInfinity(tS);
-        }
-
-        private static bool IsUnitPositiveScale(Vector3 scale)
-        {
-            const float tolerance = 1e-3f;
-            return IsFinite(scale) && scale.x > 0f && scale.y > 0f && scale.z > 0f
-                && Mathf.Abs(scale.x - 1f) <= tolerance
-                && Mathf.Abs(scale.y - 1f) <= tolerance
-                && Mathf.Abs(scale.z - 1f) <= tolerance;
-        }
-
-        private static float GeodesicAngleRad(Quaternion a, Quaternion b)
-        {
-            float dot = Mathf.Clamp(Quaternion.Dot(a, b), -1f, 1f);
-            return 2f * Mathf.Acos(Mathf.Abs(dot));
-        }
-
-        private static bool IsFinite(Vector3 v)
-        {
-            return !float.IsNaN(v.x) && !float.IsNaN(v.y) && !float.IsNaN(v.z)
-                && !float.IsInfinity(v.x) && !float.IsInfinity(v.y) && !float.IsInfinity(v.z);
-        }
-
-        private static bool IsFiniteRotation(Quaternion q)
-        {
-            return !float.IsNaN(q.x) && !float.IsNaN(q.y) && !float.IsNaN(q.z) && !float.IsNaN(q.w)
-                && !float.IsInfinity(q.x) && !float.IsInfinity(q.y) && !float.IsInfinity(q.z)
-                && !float.IsInfinity(q.w) && Mathf.Abs(q.x) + Mathf.Abs(q.y) + Mathf.Abs(q.z) + Mathf.Abs(q.w) > 1e-8f;
+            return PalmRelativePoseMath.IsValidFixtureFrame(tS, palmScale, objectScale);
         }
 
         private static string Scalar(float? value)

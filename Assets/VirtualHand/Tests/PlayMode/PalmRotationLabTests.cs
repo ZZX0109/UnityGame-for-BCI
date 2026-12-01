@@ -213,6 +213,21 @@ namespace Neuralife.VirtualHand.PlayTests
         }
 
         [Test]
+        public void RotationLabUsesTheSharedFiniteTimeAndUnitScaleGate()
+        {
+            Assert.IsTrue(lab.BeginTrial("bad-scale"));
+            objectRoot.transform.localScale = new Vector3(1f, 2f, 1f);
+            Assert.IsFalse(lab.RecordPose(0f), "non-unit object scale must be rejected");
+            Assert.AreEqual("rejected", lab.CompleteTrial().Status);
+
+            lab.ResetTrial();
+            objectRoot.transform.localScale = Vector3.one;
+            Assert.IsTrue(lab.BeginTrial("bad-time"));
+            Assert.IsFalse(lab.RecordPose(float.NaN), "non-finite time must be rejected");
+            Assert.AreEqual("rejected", lab.CompleteTrial().Status);
+        }
+
+        [Test]
         public void MissingPalmReferenceRejectsTrial()
         {
             lab.palm = null;

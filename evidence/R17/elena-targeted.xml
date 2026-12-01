@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="5" result="Passed" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-01 09:11:30Z" end-time="2026-12-01 09:11:31Z" duration="0.9712216">
+  <test-suite type="TestSuite" id="1565" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="491" result="Passed" start-time="2026-12-01 09:11:30Z" end-time="2026-12-01 09:11:31Z" duration="0.971222" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1607" name="Neuralife.VirtualHand.Editor.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261201/codex-cycle01-r17-integration/Library/ScriptAssemblies/Neuralife.VirtualHand.Editor.Tests.dll" runstate="Runnable" testcasecount="36" result="Passed" start-time="2026-12-01 09:11:30Z" end-time="2026-12-01 09:11:31Z" duration="0.960041" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="43480" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1608" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="36" result="Passed" start-time="2026-12-01 09:11:30Z" end-time="2026-12-01 09:11:31Z" duration="0.959599" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1609" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="36" result="Passed" start-time="2026-12-01 09:11:30Z" end-time="2026-12-01 09:11:31Z" duration="0.956862" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1612" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-01 09:11:30Z" end-time="2026-12-01 09:11:31Z" duration="0.953111" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1601" name="ElenaSkeletonExporterTests" fullname="Neuralife.VirtualHand.Tests.ElenaSkeletonExporterTests" classname="Neuralife.VirtualHand.Tests.ElenaSkeletonExporterTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-01 09:11:30Z" end-time="2026-12-01 09:11:31Z" duration="0.948999" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1606" name="BindPoseReference_IsSeparateAndQuaternionEquivalenceUsesWholeQuaternion" fullname="Neuralife.VirtualHand.Tests.ElenaSkeletonExporterTests.BindPoseReference_IsSeparateAndQuaternionEquivalenceUsesWholeQuaternion" methodname="BindPoseReference_IsSeparateAndQuaternionEquivalenceUsesWholeQuaternion" classname="Neuralife.VirtualHand.Tests.ElenaSkeletonExporterTests" runstate="Runnable" seed="487455873" result="Passed" start-time="2026-12-01 09:11:30Z" end-time="2026-12-01 09:11:30Z" duration="0.041288" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1603" name="BuildBundle_BoneIndicesPathsAndRawBindposesRoundTrip" fullname="Neuralife.VirtualHand.Tests.ElenaSkeletonExporterTests.BuildBundle_BoneIndicesPathsAndRawBindposesRoundTrip" methodname="BuildBundle_BoneIndicesPathsAndRawBindposesRoundTrip" classname="Neuralife.VirtualHand.Tests.ElenaSkeletonExporterTests" runstate="Runnable" seed="78451512" result="Passed" start-time="2026-12-01 09:11:30Z" end-time="2026-12-01 09:11:30Z" duration="0.222902" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1602" name="BuildBundle_ExportsBothCompleteAndDistinctPrefabAssets" fullname="Neuralife.VirtualHand.Tests.ElenaSkeletonExporterTests.BuildBundle_ExportsBothCompleteAndDistinctPrefabAssets" methodname="BuildBundle_ExportsBothCompleteAndDistinctPrefabAssets" classname="Neuralife.VirtualHand.Tests.ElenaSkeletonExporterTests" runstate="Runnable" seed="1955001754" result="Passed" start-time="2026-12-01 09:11:30Z" end-time="2026-12-01 09:11:30Z" duration="0.013758" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1604" name="BuildOutputs_RepeatedRunsAreByteIdenticalAndMappingIsComplete" fullname="Neuralife.VirtualHand.Tests.ElenaSkeletonExporterTests.BuildOutputs_RepeatedRunsAreByteIdenticalAndMappingIsComplete" methodname="BuildOutputs_RepeatedRunsAreByteIdenticalAndMappingIsComplete" classname="Neuralife.VirtualHand.Tests.ElenaSkeletonExporterTests" runstate="Runnable" seed="1554804804" result="Passed" start-time="2026-12-01 09:11:30Z" end-time="2026-12-01 09:11:31Z" duration="0.335931" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1605" name="ExportAll_DoesNotModifySourceAssetsAndWritesRequiredFiles" fullname="Neuralife.VirtualHand.Tests.ElenaSkeletonExporterTests.ExportAll_DoesNotModifySourceAssetsAndWritesRequiredFiles" methodname="ExportAll_DoesNotModifySourceAssetsAndWritesRequiredFiles" classname="Neuralife.VirtualHand.Tests.ElenaSkeletonExporterTests" runstate="Runnable" seed="820947901" result="Passed" start-time="2026-12-01 09:11:31Z" end-time="2026-12-01 09:11:31Z" duration="0.327694" asserts="0">
+                <properties />
+                <output><![CDATA[[ElenaSkeletonExporter] wrote 9 deterministic files to Assets/VirtualHand/Exports/ElenaSkeleton.
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

@@ -1,6 +1,6 @@
 # Elena Skeleton Export Summary
 
-- Tool: `elena-skeleton-export/v1`
+- Tool: `elena-skeleton-export/v2`
 - Unity: `2022.3.62f3c1`
 - Left prefab GUID: `714ae2fc76729e34b82899778196734d`
 - Right prefab GUID: `eb7b1c39537c77148bc2751297aee97d`

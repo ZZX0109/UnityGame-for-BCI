@@ -116,7 +116,7 @@ namespace Neuralife.VirtualHand.Tests
             {
                 "Elena_Left_Skeleton.json", "Elena_Right_Skeleton.json", "Elena_SkinningBindings.json",
                 "Elena_AssetManifest.json", "Elena_ExportSummary.md", "Elena_Rig_Mapping.csv",
-                "README.md", "RedundancyAudit.md"
+                "BindPose-Divergence-Review.md", "README.md", "RedundancyAudit.md"
             };
             foreach (string name in required)
                 Assert.IsTrue(File.Exists(Path.Combine(output, name)), "missing output: " + name);
@@ -131,6 +131,10 @@ namespace Neuralife.VirtualHand.Tests
             {
                 Assert.IsFalse(string.IsNullOrEmpty(binding.RawMatrixSha256));
                 Assert.That(binding.ReferenceMaxAbsError, Is.GreaterThanOrEqualTo(0f));
+                Assert.IsFalse(string.IsNullOrEmpty(binding.DivergenceClassification));
+                Assert.IsFalse(string.IsNullOrEmpty(binding.DivergenceReason));
+                AssertMatrixProduct(binding.BoneCurrentWorldToLocal,
+                    binding.RendererCurrentLocalToWorld, binding.ReferenceBindPose);
             }
 
             Quaternion q = Quaternion.Euler(12f, -37f, 81f);
@@ -154,6 +158,15 @@ namespace Neuralife.VirtualHand.Tests
             for (int row = 0; row < 4; row++)
                 for (int column = 0; column < 4; column++)
                     Assert.AreEqual(expected[row, column], actual[row, column], label + " [" + row + "," + column + "]");
+        }
+
+        static void AssertMatrixProduct(Matrix4x4 left, Matrix4x4 right, Matrix4x4 expected)
+        {
+            Matrix4x4 actual = left * right;
+            for (int row = 0; row < 4; row++)
+                for (int column = 0; column < 4; column++)
+                    Assert.AreEqual(expected[row, column], actual[row, column], 1e-6f,
+                        "stored reference must be independently recomputable");
         }
 
         static void AssertWeightedIndex(int index, float weight, int boneCount)

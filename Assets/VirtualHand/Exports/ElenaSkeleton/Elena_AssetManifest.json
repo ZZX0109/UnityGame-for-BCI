@@ -1,6 +1,6 @@
 {
   "schema": "elena-asset-manifest/v1",
-  "exporter_version": "elena-skeleton-export/v1",
+  "exporter_version": "elena-skeleton-export/v2",
   "unity_version": "2022.3.62f3c1",
   "units": "Unity world units; project convention 1 unit = 1 metre. LocalPosition remains parent-local Unity units.",
   "coordinates": "Unity left-handed world convention: +X right, +Y up, +Z forward; each hand exported in its own prefab transform state.",
@@ -16,12 +16,13 @@
     {"path": "Assets/VirtualHand/Resources/Rig/ElenaFF/ElenaNativeRig_R.asset", "guid": "4bb3abbb17fc02447b5fbfb277dc3ce0", "sha256": "b4613801530dffa5517289bd058e979f6b8ef5109b26bda4bb15ff3af9606ef9"}
   ],
   "output_sha256": {
-    "Elena_ExportSummary.md": "c018173d7e039909c006d44d41c44c5582f185c2b5c1c32bca5348ee45aa5c34",
+    "BindPose-Divergence-Review.md": "ef1f5a0d46358e5eedb680135562142d665d2dcfd3539574c2b0f2174362ec7c",
+    "Elena_ExportSummary.md": "d0ecea35c05a4d5813d627b5e8cf4f95911b660a8c6929581dbc4599b03e5ae4",
     "Elena_Left_Skeleton.json": "389b3ab44648d5131cd6f8834992a308d8775127ce5ec8a056f2e81ccff48e07",
     "Elena_Rig_Mapping.csv": "c10d21ed42710d5a0d6e53264aa7ac034a26b82dbbc606bce6165dbffca4cbd5",
     "Elena_Right_Skeleton.json": "e890efa3d6c0b9ed3ba7b3784fe5c07e9ade2fc3499164f9ae07dc7016c523e9",
-    "Elena_SkinningBindings.json": "5d91c97f5f6c385659b4e5af49b807557f574ee82eb6016d03c3287f2f6b5fa2",
-    "README.md": "075b55cfa4ea3ddbc4b6331b8209ad784966ec70e29920af108030c9f0ca60c4",
-    "RedundancyAudit.md": "78091943fa42d97e7cc8147eaf387ad45c746f9bf3f483a772d88e6b6d29db53"
+    "Elena_SkinningBindings.json": "cd140360088a5f5580fea543e8f8f954dc5493b3f37ee191fea31f688ae56fb8",
+    "README.md": "5b489e73bd9f697404b2e741a20e81af1fedf160edc7e59d9ea233ac4376d4ce",
+    "RedundancyAudit.md": "70eb5806e85cd39332713fc50604b037acd087894b3c9e412d4826818c5c3018"
   }
 }
