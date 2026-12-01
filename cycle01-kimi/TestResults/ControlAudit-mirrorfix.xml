@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="6" result="Passed" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-01 04:37:22Z" end-time="2026-12-01 04:37:22Z" duration="0.3368904">
+  <test-suite type="TestSuite" id="1436" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="377" result="Passed" start-time="2026-12-01 04:37:22Z" end-time="2026-12-01 04:37:22Z" duration="0.336890" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1858" name="Neuralife.VirtualHand.Tests.dll" fullname="AUDIT_WORKTREE/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="352" result="Passed" start-time="2026-12-01 04:37:22Z" end-time="2026-12-01 04:37:22Z" duration="0.327371" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="23952" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1859" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="350" result="Passed" start-time="2026-12-01 04:37:22Z" end-time="2026-12-01 04:37:22Z" duration="0.326802" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1860" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="350" result="Passed" start-time="2026-12-01 04:37:22Z" end-time="2026-12-01 04:37:22Z" duration="0.322435" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1862" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="325" result="Passed" start-time="2026-12-01 04:37:22Z" end-time="2026-12-01 04:37:22Z" duration="0.319449" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1863" name="Cycle01Kimi" fullname="Neuralife.VirtualHand.Tests.Cycle01Kimi" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-01 04:37:22Z" end-time="2026-12-01 04:37:22Z" duration="0.315890" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1851" name="ControlChannelIndependenceTests" fullname="Neuralife.VirtualHand.Tests.Cycle01Kimi.ControlChannelIndependenceTests" classname="Neuralife.VirtualHand.Tests.Cycle01Kimi.ControlChannelIndependenceTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-01 04:37:22Z" end-time="2026-12-01 04:37:22Z" duration="0.311452" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1852" name="RealElenaTwentyChannelPerturbationsProduceInfluenceMatrices" fullname="Neuralife.VirtualHand.Tests.Cycle01Kimi.ControlChannelIndependenceTests.RealElenaTwentyChannelPerturbationsProduceInfluenceMatrices" methodname="RealElenaTwentyChannelPerturbationsProduceInfluenceMatrices" classname="Neuralife.VirtualHand.Tests.Cycle01Kimi.ControlChannelIndependenceTests" runstate="Runnable" seed="131281435" result="Passed" start-time="2026-12-01 04:37:22Z" end-time="2026-12-01 04:37:22Z" duration="0.219618" asserts="0">
+                  <properties>
+                    <property name="Order" value="0" />
+                  </properties>
+                  <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+                <test-case id="1853" name="McpPipDipAreSeparatelyMeasurableWithoutNonTargetFingerMotion" fullname="Neuralife.VirtualHand.Tests.Cycle01Kimi.ControlChannelIndependenceTests.McpPipDipAreSeparatelyMeasurableWithoutNonTargetFingerMotion" methodname="McpPipDipAreSeparatelyMeasurableWithoutNonTargetFingerMotion" classname="Neuralife.VirtualHand.Tests.Cycle01Kimi.ControlChannelIndependenceTests" runstate="Runnable" seed="618327049" result="Passed" start-time="2026-12-01 04:37:22Z" end-time="2026-12-01 04:37:22Z" duration="0.012737" asserts="0">
+                  <properties>
+                    <property name="Order" value="1" />
+                  </properties>
+                  <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+                <test-case id="1854" name="SpreadAndThumbOppositionHaveIndependentAnatomicalEffects" fullname="Neuralife.VirtualHand.Tests.Cycle01Kimi.ControlChannelIndependenceTests.SpreadAndThumbOppositionHaveIndependentAnatomicalEffects" methodname="SpreadAndThumbOppositionHaveIndependentAnatomicalEffects" classname="Neuralife.VirtualHand.Tests.Cycle01Kimi.ControlChannelIndependenceTests" runstate="Runnable" seed="1745937546" result="Passed" start-time="2026-12-01 04:37:22Z" end-time="2026-12-01 04:37:22Z" duration="0.013447" asserts="0">
+                  <properties>
+                    <property name="Order" value="2" />
+                  </properties>
+                  <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+                <test-case id="1855" name="LeftAndRightUseTheDocumentedAnatomicalMirror" fullname="Neuralife.VirtualHand.Tests.Cycle01Kimi.ControlChannelIndependenceTests.LeftAndRightUseTheDocumentedAnatomicalMirror" methodname="LeftAndRightUseTheDocumentedAnatomicalMirror" classname="Neuralife.VirtualHand.Tests.Cycle01Kimi.ControlChannelIndependenceTests" runstate="Runnable" seed="439042169" result="Passed" start-time="2026-12-01 04:37:22Z" end-time="2026-12-01 04:37:22Z" duration="0.016036" asserts="0">
+                  <properties>
+                    <property name="Order" value="3" />
+                  </properties>
+                  <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+                <test-case id="1856" name="NegativeControlsDetectDeliberateMappingFaultsAndRejectInvalidInput" fullname="Neuralife.VirtualHand.Tests.Cycle01Kimi.ControlChannelIndependenceTests.NegativeControlsDetectDeliberateMappingFaultsAndRejectInvalidInput" methodname="NegativeControlsDetectDeliberateMappingFaultsAndRejectInvalidInput" classname="Neuralife.VirtualHand.Tests.Cycle01Kimi.ControlChannelIndependenceTests" runstate="Runnable" seed="71179321" result="Passed" start-time="2026-12-01 04:37:22Z" end-time="2026-12-01 04:37:22Z" duration="0.018381" asserts="0">
+                  <properties>
+                    <property name="Order" value="4" />
+                  </properties>
+                  <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] SetControls rejected a frame containing NaN/Infinity or out-of-range values; the last trusted pose is preserved.
+[HandRigDriver] SetControls rejected a frame containing NaN/Infinity or out-of-range values; the last trusted pose is preserved.
+[HandRigDriver] SetControls rejected a frame containing NaN/Infinity or out-of-range values; the last trusted pose is preserved.
+[HandRigDriver] SetControls rejected a frame containing NaN/Infinity or out-of-range values; the last trusted pose is preserved.
+[HandRigDriver] SetControls expects 20 values; ignoring frame.
+]]></output>
+                </test-case>
+                <test-case id="1857" name="ActualAssetRunsAreDeterministic" fullname="Neuralife.VirtualHand.Tests.Cycle01Kimi.ControlChannelIndependenceTests.ActualAssetRunsAreDeterministic" methodname="ActualAssetRunsAreDeterministic" classname="Neuralife.VirtualHand.Tests.Cycle01Kimi.ControlChannelIndependenceTests" runstate="Runnable" seed="441330939" result="Passed" start-time="2026-12-01 04:37:22Z" end-time="2026-12-01 04:37:22Z" duration="0.023312" asserts="0">
+                  <properties>
+                    <property name="Order" value="5" />
+                  </properties>
+                  <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
