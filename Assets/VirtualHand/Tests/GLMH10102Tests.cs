@@ -209,5 +209,69 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsTrue(rt.BeginRotate(1, isSphere: false, time: 1.0, acquireTransition: Acquired(1)),
                 "isolated synthetic mode keeps the legacy explicit path");
         }
+
+        [Test]
+        public void R4_CumulativeRotation_IsCanonicalQuaternionComposition()
+        {
+            var rt = new GLMH10102Runtime();
+            rt.BeginRotate(1, isSphere: false, 1.0, Acquired(1));
+
+            var q1 = Quaternion.Euler(0f, 90f, 0f);
+            var q2 = Quaternion.Euler(0f, 180f, 0f);
+            Assert.IsTrue(rt.Rotate(1, 1.5f, q1, 1.1));
+            Assert.IsTrue(rt.Rotate(1, 1.5f, q2, 1.2));
+
+            var cumulative = rt.CumulativeRotationQuaternionOf(1);
+            // Rotation INVARIANT check: the composed canonical Quaternion
+            // must rotate the Y axis exactly 270 degrees (90+180). Euler
+            // reads are representation-dependent, so compare the rotation
+            // action on a vector instead.
+            var rotated = cumulative * Vector3.forward;
+            var expected = Quaternion.Euler(0, 270f, 0) * Vector3.forward;
+            Assert.IsTrue((rotated - expected).magnitude < 1e-4f,
+                "the cumulative rotation is composed from canonical palm-relative Quaternion samples");
+            Assert.AreEqual(3.0f, rt.CumulativeRotation(1), 1e-4f);
+        }
+
+        [Test]
+        public void R4_SphereAngle_IsTypedUnobservable()
+        {
+            var rt = new GLMH10102Runtime();
+            rt.BeginRotate(2, isSphere: true, 1.0, Acquired(2));
+
+            float error;
+            var verdict = rt.TryComputeAngularError(2, 1.5f, out error);
+            Assert.AreEqual(GLMH10102Runtime.AngleObservability.Unobservable, verdict,
+                "a sphere's axis rotation is typed UNOBSERVABLE, not a silent zero");
+            Assert.IsTrue(float.IsNaN(error), "no numeric error is implied for an unobservable angle");
+
+            var verdictForeign = rt.TryComputeAngularError(999, 1.5f, out error);
+            Assert.AreEqual(GLMH10102Runtime.AngleObservability.NotHeld, verdictForeign);
+
+            // Cylinder is observable and computes the real error.
+            Assert.IsTrue(rt.BeginRotate(3, isSphere: false, 1.5, Acquired(3)));
+            Assert.IsTrue(rt.Rotate(3, 1.0f, Quaternion.identity, 1.6));
+            var verdictCyl = rt.TryComputeAngularError(3, 2.5f, out error);
+            Assert.AreEqual(GLMH10102Runtime.AngleObservability.Observable, verdictCyl);
+            Assert.AreEqual(1.5f, error, 1e-4f);
+        }
+
+        [Test]
+        public void R4_ContactPhases_AreRecordedOnCompletionOutput()
+        {
+            var rt = new GLMH10102Runtime();
+            rt.BeginRotate(4, isSphere: false, 1.0, Acquired(4));
+            Assert.IsTrue(rt.Rotate(4, 1.2f, Quaternion.Euler(0, 45f, 0), 1.2));
+            rt.RecordContactPhase(4, "in_palm", 1.5);
+
+            var phases = rt.ContactPhasesOf(4);
+            Assert.GreaterOrEqual(phases.Count, 3, "on_fingertip, twisting, in_palm recorded");
+            Assert.AreEqual("on_fingertip", phases[0].Phase);
+            Assert.AreEqual(1.0, phases[0].EnteredTimeSeconds, 1e-9);
+            Assert.AreEqual("twisting", phases[1].Phase);
+            Assert.AreEqual(1.2, phases[1].EnteredTimeSeconds, 1e-9);
+            Assert.AreEqual(1.2, phases[0].ExitedTimeSeconds, 1e-9, "the previous phase closed when the next opened");
+            Assert.AreEqual("in_palm", phases[phases.Count - 1].Phase);
+        }
     }
 }

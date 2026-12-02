@@ -80,6 +80,32 @@ namespace Neuralife.VirtualHand.Interaction
             public float FlipAngle;
             public ObjectOrientation Orientation = ObjectOrientation.Upright;
             public bool FlipLogged;
+            // Rework r4: cumulative rotation derived from CANONICAL
+            // palm-relative Quaternion samples (geodesic composition).
+            public Quaternion CumulativeRotationQuaternion = Quaternion.identity;
+            // Rework r4: the ACTUAL contact phases the object went through.
+            public List<ContactPhase> ContactPhases = new List<ContactPhase>();
+        }
+
+        /// <summary>Rework r4: one recorded contact phase of the object.</summary>
+        public struct ContactPhase
+        {
+            public string Phase;
+            public double EnteredTimeSeconds;
+            public double ExitedTimeSeconds;
+        }
+
+        /// <summary>
+        /// Rework r4: machine-readable observability verdict for the rotation
+        /// angle. A sphere's rotation about its axis changes NOTHING
+        /// observable; calling code must branch on this instead of receiving
+        /// a silent 0.
+        /// </summary>
+        public enum AngleObservability
+        {
+            Observable = 0,
+            Unobservable = 1,
+            NotHeld = 2,
         }
 
         private readonly Dictionary<int, State> _held = new Dictionary<int, State>();
@@ -129,7 +155,9 @@ namespace Neuralife.VirtualHand.Interaction
                 !_consumedAuthorityIds.Contains(objectId))
                 return false;
 
-            _held[objectId] = new State { IsSphere = isSphere };
+            var state = new State { IsSphere = isSphere };
+            state.ContactPhases.Add(new ContactPhase { Phase = "on_fingertip", EnteredTimeSeconds = time });
+            _held[objectId] = state;
             _consumedAuthorityIds.Remove(objectId); // one-shot: the armed transition is spent
             _log.Add(Entry(objectId, 0f, 0f, ObjectOrientation.Upright, "rotate_ready", time));
             return true;
@@ -180,8 +208,69 @@ namespace Neuralife.VirtualHand.Interaction
 
             s.LastPalmRelativeRotation = palmRelativeRotation;
             s.CumulativeRotation += deltaRadians;
+            // Rework r4: accumulate the CANONICAL palm-relative Quaternion
+            // sample itself (composed from the ledgered samples), so the
+            // completion output carries an actual orientation, not only a
+            // scalar sum.
+            s.CumulativeRotationQuaternion = palmRelativeRotation * s.CumulativeRotationQuaternion;
+            EnsurePhase(s, "twisting", time);
             _log.Add(Entry(objectId, s.CumulativeRotation, s.FlipAngle, s.Orientation, "rotate", time));
             return true;
+        }
+
+        /// <summary>
+        /// Rework r4: the cumulative rotation as a CANONICAL palm-relative
+        /// Quaternion (composed from the ledgered samples); identity when
+        /// no sample has been applied.
+        /// </summary>
+        public Quaternion CumulativeRotationQuaternionOf(int objectId)
+        {
+            State s;
+            return _held.TryGetValue(objectId, out s)
+                ? s.CumulativeRotationQuaternion
+                : Quaternion.identity;
+        }
+
+        /// <summary>Rework r4: the ACTUAL contact phases recorded for the object.</summary>
+        public IReadOnlyList<ContactPhase> ContactPhasesOf(int objectId)
+        {
+            State s;
+            return _held.TryGetValue(objectId, out s)
+                ? (IReadOnlyList<ContactPhase>)s.ContactPhases
+                : (IReadOnlyList<ContactPhase>)Array.Empty<ContactPhase>();
+        }
+
+        /// <summary>
+        /// Rework r4: records an explicit contact phase transition (e.g.
+        /// "on_fingertip" at acquire, "twisting" at first Rotate, "in_palm"
+        /// on completion). Re-asserting the current phase is idempotent;
+        /// each phase keeps its enter/exit timestamps.
+        /// </summary>
+        public void RecordContactPhase(int objectId, string phase, double time)
+        {
+            if (!_held.TryGetValue(objectId, out var s)) return;
+            EnsurePhase(s, phase, time);
+        }
+
+        private static void EnsurePhase(State s, string phase, double time)
+        {
+            if (s.ContactPhases.Count > 0 &&
+                s.ContactPhases[s.ContactPhases.Count - 1].Phase == phase)
+                return; // already the open phase
+            if (s.ContactPhases.Count > 0)
+            {
+                var last = s.ContactPhases[s.ContactPhases.Count - 1];
+                if (last.ExitedTimeSeconds == 0d)
+                {
+                    s.ContactPhases[s.ContactPhases.Count - 1] = new ContactPhase
+                    {
+                        Phase = last.Phase,
+                        EnteredTimeSeconds = last.EnteredTimeSeconds,
+                        ExitedTimeSeconds = time,
+                    };
+                }
+            }
+            s.ContactPhases.Add(new ContactPhase { Phase = phase, EnteredTimeSeconds = time });
         }
 
         /// <summary>
@@ -196,6 +285,22 @@ namespace Neuralife.VirtualHand.Interaction
             if (!_held.TryGetValue(objectId, out var s)) return float.NaN;
             if (s.IsSphere) return 0f; // unobservable rotation about the axis (labelled)
             return Mathf.Abs(completionTargetRad - s.CumulativeRotation);
+        }
+
+        /// <summary>
+        /// Rework r4: MACHINE-READABLE typed verdict for the angle against a
+        /// completion target. A sphere yields AngleObservability.Unobservable
+        /// (rotation about the axis changes nothing observable); a non-held
+        /// object yields NotHeld; otherwise Observable with the computed error.
+        /// </summary>
+        public AngleObservability TryComputeAngularError(int objectId, float completionTargetRad, out float errorRad)
+        {
+            errorRad = float.NaN;
+            State s;
+            if (!_held.TryGetValue(objectId, out s)) return AngleObservability.NotHeld;
+            if (s.IsSphere) return AngleObservability.Unobservable;
+            errorRad = Mathf.Abs(completionTargetRad - s.CumulativeRotation);
+            return AngleObservability.Observable;
         }
 
         /// <summary>

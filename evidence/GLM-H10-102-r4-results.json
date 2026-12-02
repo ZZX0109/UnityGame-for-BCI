@@ -1,0 +1,23 @@
+{
+  "task": "GLM-H10-102",
+  "title": "sphere/cylinder rotate-flip — rework 4 (canonical quaternion composition, typed UNOBSERVABLE, contact phase record)",
+  "generatedAt": "2026-12-02T13:05+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.GLMH10102Tests",
+    "resultsXml": "Logs/glm-h10-102-r4-results.xml",
+    "resultsXmlSha256": "5f7cce11edc0dbf9d8e3a4c05b5457cd91c8cd652e771dd4d1c1ae9b84808c80",
+    "total": 15, "passed": 15, "failed": 0, "exitCode": 0
+  },
+  "reviewDefectsClosed": [
+    "CUMULATIVE ROTATION FROM CANONICAL SAMPLES: Rotate now composes the ledgered palm-relative Quaternion itself (CumulativeRotationQuaternionOf) — the completion output carries an actual composed orientation, not only the scalar sum; verified by the rotation-action invariant on a composed 90+180 degree sample pair (R4_CumulativeRotation_IsCanonicalQuaternionComposition)",
+    "TYPED MACHINE-READABLE UNOBSERVABLE: new TryComputeAngularError returns AngleObservability {Observable, Unobservable, NotHeld} with out error — a sphere is typed Unobservable (no silent zero), a foreign object NotHeld; the scalar AngularError remains for legacy callers (R4_SphereAngle_IsTypedUnobservable)",
+    "ACTUAL CONTACT PHASES RECORDED: every object tracks its real contact phases (on_fingertip at acquire, twisting auto-opened at first Rotate, explicit in_palm via RecordContactPhase) with enter/exit timestamps; ContactPhasesOf exposes them for the completion output (R4_ContactPhases_AreRecordedOnCompletionOutput)"
+  ],
+  "newCases": [
+    { "name": "R4_CumulativeRotation_IsCanonicalQuaternionComposition", "result": "Passed" },
+    { "name": "R4_SphereAngle_IsTypedUnobservable", "result": "Passed" },
+    { "name": "R4_ContactPhases_AreRecordedOnCompletionOutput", "result": "Passed" }
+  ]
+}
