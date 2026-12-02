@@ -68,9 +68,9 @@ C:/Users/user/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h12-101
     "memorysetup-temp-allocator-size-gfx=262144"
 Player connection [63964]  Target information:
 
-Player connection [63964]  * "[IP] 172.24.192.1 [Port] 55508 [Flags] 2 [Guid] 1156790510 [EditorId] 1156790510 [Version] 1048832 [Id] WindowsEditor(7,userSM1026C) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor" 
+Player connection [63964]  * "[IP] <redacted-private-ip> [Port] 55508 [Flags] 2 [Guid] 1156790510 [EditorId] 1156790510 [Version] 1048832 [Id] WindowsEditor(7,<redacted-device>) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor"
 
-Player connection [63964]  * "[IP] 192.168.1.12 [Port] 55508 [Flags] 2 [Guid] 1156790510 [EditorId] 1156790510 [Version] 1048832 [Id] WindowsEditor(7,userSM1026C) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor" 
+Player connection [63964]  * "[IP] <redacted-private-ip> [Port] 55508 [Flags] 2 [Guid] 1156790510 [EditorId] 1156790510 [Version] 1048832 [Id] WindowsEditor(7,<redacted-device>) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor"
 
 Player connection [63964] Host joined multi-casting on [225.0.0.222:54997]...
 Player connection [63964] Host joined alternative multi-casting on [225.0.0.222:34997]...

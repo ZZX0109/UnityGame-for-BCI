@@ -9,6 +9,7 @@
   "passed": 29,
   "failed": 0,
   "exit_code": 0,
+  "log_sanitization": "Codex review redacted private IP and local device identity; XML and test counts are unchanged",
   "fixes": [
     "RegisterAuthoritySource is IDEMPOTENT for the same source: anchors (watermark + granted-time) are preserved unless a disown (null) or an actual source identity replacement occurs - the counterexample tuple (3,1,t=2) after re-register stays refused",
     "_sourceGeneration is now ENFORCED on the grant path: _watermarkGeneration records which generation each watermark write belongs to; TakeFrameAuthority reads it and treats a stale-generation watermark as disarmed",
