@@ -1,6 +1,7 @@
 using Neuralife.VirtualHand.Interaction;
 using Neuralife.VirtualHand.Interaction.Grasp;
 using NUnit.Framework;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Neuralife.VirtualHand.Tests
@@ -141,6 +142,72 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsTrue(rt.Rotate(6, Mathf.PI / 6f, pose, 1.1));
             Assert.AreEqual(pose, rt.LastPalmRelativeRotationOf(6),
                 "the actual palm-relative orientation is ledgered, not a raw float");
+        }
+        // ---- r3 rework: authoritative stream binding ----
+
+        /// <summary>
+        /// r3 review: once an authority source is bound, BeginRotate only
+        /// accepts transitions the Host ACTUALLY published — a fabricated
+        /// struct can never mark held.
+        /// </summary>
+        [Test]
+        public void Rework3_BoundAuthority_FabricatedTransitionRefused()
+        {
+            var rt = new GLMH10102Runtime();
+            var published = new List<GraspTransition>(); // the Host queue stand-in
+            rt.BindAuthoritySource(() => {
+                var copy = published.ToArray();
+                published.Clear();
+                return copy;
+            });
+
+            // no authority pumped: a fabricated GraspAcquired is refused
+            Assert.IsFalse(rt.BeginRotate(1, isSphere: false, time: 1.0, acquireTransition: Acquired(1)),
+                "fabricated transitions cannot mark held after binding");
+
+            // pump a REAL published acquisition for object 1: now admitted
+            published.Add(Acquired(1));
+            Assert.AreEqual(1, rt.PumpAuthority(), "the published transition is consumed");
+            Assert.IsTrue(rt.BeginRotate(1, isSphere: false, time: 1.1, acquireTransition: Acquired(1)),
+                "the Host-published transition arms exactly one BeginRotate");
+        }
+
+        /// <summary>
+        /// r3: the armed authority is ONE-SHOT — after a successful
+        /// BeginRotate the spent transition cannot arm a second begin.
+        /// </summary>
+        [Test]
+        public void Rework3_ArmedAuthority_IsOneShot()
+        {
+            var rt = new GLMH10102Runtime();
+            var queue = new List<GraspTransition> { Acquired(1) };
+            rt.BindAuthoritySource(() => { var c = queue.ToArray(); queue.Clear(); return c; });
+
+            rt.PumpAuthority();
+            Assert.IsTrue(rt.BeginRotate(1, isSphere: false, time: 1.0, acquireTransition: Acquired(1)));
+            rt.EndRotate(1, 1.5);
+
+            // the armed id was spent: a second begin needs a NEW publication
+            Assert.IsFalse(rt.BeginRotate(1, isSphere: false, time: 1.6, acquireTransition: Acquired(1)),
+                "the armed authority is one-shot");
+
+            queue.Add(Acquired(1));
+            rt.PumpAuthority();
+            Assert.IsTrue(rt.BeginRotate(1, isSphere: false, time: 1.7, acquireTransition: Acquired(1)),
+                "a newly published acquisition re-arms");
+        }
+
+        /// <summary>
+        /// r3: without binding (isolated synthetic mode), the legacy
+        /// explicit-transition path still works — the restriction applies
+        /// only after a source is bound.
+        /// </summary>
+        [Test]
+        public void Rework3_UnboundLegacyPath_Preserved()
+        {
+            var rt = new GLMH10102Runtime();
+            Assert.IsTrue(rt.BeginRotate(1, isSphere: false, time: 1.0, acquireTransition: Acquired(1)),
+                "isolated synthetic mode keeps the legacy explicit path");
         }
     }
 }

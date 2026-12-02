@@ -52,6 +52,26 @@ namespace Neuralife.VirtualHand.Interaction
         /// <summary>Flip angle (rad) beyond which the object counts as flipped.</summary>
         public const float FlipThresholdRad = Mathf.PI / 2f;
 
+        /// <summary>
+        /// r3 review: authoritative transition source — a delegate over the
+        /// Host's DrainGraspTransitions(). When bound, BeginRotate ONLY
+        /// accepts transitions the Host actually published (drained here);
+        /// caller-fabricated structs can never mark held.
+        /// </summary>
+        private Func<GraspTransition[]> _authoritativeTransitions;
+
+        /// <summary>
+        /// r3 review: binds the authoritative coordinator stream. After
+        /// binding, BeginRotate validates against Host-published
+        /// transitions only; the synthetic explicit-transition path is
+        /// disabled. One-time binding at setup.
+        /// </summary>
+        public void BindAuthoritySource(Func<GraspTransition[]> drainGraspTransitions)
+        {
+            _authoritativeTransitions = drainGraspTransitions ??
+                throw new ArgumentNullException(nameof(drainGraspTransitions));
+        }
+
         private sealed class State
         {
             public bool IsSphere;
@@ -63,6 +83,9 @@ namespace Neuralife.VirtualHand.Interaction
         }
 
         private readonly Dictionary<int, State> _held = new Dictionary<int, State>();
+        // r3 review: object ids armed by an authoritative GraspAcquired that
+        // has not been spent on a BeginRotate yet.
+        private readonly HashSet<int> _consumedAuthorityIds = new HashSet<int>();
         private readonly List<RotationLogEntry> _log = new List<RotationLogEntry>();
 
         /// <summary>Scenario log (rotate/flip transitions).</summary>
@@ -98,9 +121,42 @@ namespace Neuralife.VirtualHand.Interaction
                 !acquireTransition.HasOwner)
                 return false;
             if (_held.ContainsKey(objectId)) return false;
+
+            // r3 review: when an authoritative stream is bound, the
+            // transition must be one the Host ACTUALLY published — a
+            // fabricated struct cannot mark held.
+            if (_authoritativeTransitions != null &&
+                !_consumedAuthorityIds.Contains(objectId))
+                return false;
+
             _held[objectId] = new State { IsSphere = isSphere };
+            _consumedAuthorityIds.Remove(objectId); // one-shot: the armed transition is spent
             _log.Add(Entry(objectId, 0f, 0f, ObjectOrientation.Upright, "rotate_ready", time));
             return true;
+        }
+
+        /// <summary>
+        /// r3 review: consume one pass of the authoritative stream. Every
+        /// GraspAcquired transition the Host published for
+        /// <paramref name="objectId"/> arms that object for one BeginRotate;
+        /// transitions for other objects are drained too (the Host queue is
+        /// consume-once). Returns the number of transitions consumed.
+        /// </summary>
+        public int PumpAuthority()
+        {
+            if (_authoritativeTransitions == null)
+                throw new InvalidOperationException(
+                    "no authority source bound - call BindAuthoritySource first");
+            int armed = 0;
+            foreach (var t in _authoritativeTransitions())
+            {
+                if (t.Type == GraspTransitionType.GraspAcquired && t.HasOwner)
+                {
+                    _consumedAuthorityIds.Add(t.ObjectId);
+                    armed++;
+                }
+            }
+            return armed;
         }
 
         /// <summary>Ends the rotation scenario for the object (idempotent).</summary>
