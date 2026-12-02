@@ -214,6 +214,13 @@ namespace Neuralife.VirtualHand
         readonly ulong[] _lastPushedSequence = new ulong[2];
         readonly double?[] _lastPushedFrameTime = new double?[2];
 
+        /// <summary>r12: per-side ledger of already-consumed switch-frame
+        /// timestamps - the consume-once guarantee for sticky cached frames.</summary>
+        readonly System.Collections.Generic.HashSet<double>[] _consumedSwitchTimes =
+            new System.Collections.Generic.HashSet<double>[]
+            { new System.Collections.Generic.HashSet<double>(),
+              new System.Collections.Generic.HashSet<double>() };
+
         /// <summary>
         /// r10 (hb-20261203 review): the ONLY provenance label eligible for
         /// measured device contact. The provenance lattice is preserved:
@@ -272,7 +279,10 @@ namespace Neuralife.VirtualHand
                     new Neuralife.VirtualHand.Tracking.TrackedJointSample[
                         Neuralife.VirtualHand.Tracking.TrackedJointSourceSeam.JointCount];
                 int finiteValid = 0;
+                // r12: bound by BOTH arrays - a shorter validity array can
+                // never be over-indexed.
                 int n = System.Math.Min(samples.Length, frame.jointPoses.Length);
+                n = System.Math.Min(n, frame.jointValidity.Length);
                 for (int j = 0; j < n; j++)
                 {
                     bool valid = frame.jointValidity[j];
@@ -298,22 +308,40 @@ namespace Neuralife.VirtualHand
                 if (finiteValid == 0)
                     continue;
 
-                // r11: an EXPLICIT source/segment switch declared by the
-                // provider re-arms this side's anchor — the new segment's
-                // timestamp domain starts over (production lifecycle path,
-                // not auto-admitting arbitrary regressions).
-                if (!string.IsNullOrEmpty(frame.sourceSwitchReason))
+                // r12 (hb-20261203 review): the switch signal is EDGE-
+                // TRIGGERED and CONSUMED ONCE. The provider stamps the
+                // reason on the one authorized frame after an identity
+                // transition; the host records that frame's timestamp in a
+                // per-side consumed ledger. The FIRST sight of a switch
+                // frame re-arms this side's anchor (its new timestamp
+                // domain starts); later ticks with the SAME cached sticky
+                // frame find the timestamp already consumed and fall
+                // through to the normal freshness gate, which refuses the
+                // identical timestamp - no double push, no sequence
+                // inflation, and the switch frame itself is never eaten
+                // by the OLD segment's anchor.
+                bool switchArmed = !string.IsNullOrEmpty(frame.sourceSwitchReason);
+                if (switchArmed)
                 {
+                    if (_consumedSwitchTimes[sideIdx].Contains(frame.timestamp))
+                        switchArmed = false; // same sticky frame: already consumed
+                    else
+                        _consumedSwitchTimes[sideIdx].Add(frame.timestamp);
+                }
+
+                if (switchArmed)
+                {
+                    // The declared switch re-arms this side's anchor: the
+                    // new segment's timestamp domain starts over.
                     _lastPushedFrameTime[sideIdx] = null;
                     _lastPushedSequence[sideIdx] = 0;
                 }
-
-                // Freshness: a side is pushed only on NEWER data. Cached
-                // frames never re-enter the buffer with a new sequence —
-                // stale/non-device/mirror/replay data cannot look fresh.
-                if (_lastPushedFrameTime[sideIdx].HasValue
+                else if (_lastPushedFrameTime[sideIdx].HasValue
                     && frame.timestamp <= _lastPushedFrameTime[sideIdx].Value)
+                {
+                    // Freshness: a side is pushed only on NEWER data.
                     continue;
+                }
 
                 _contactFrameSequence++; // monotonic across ALL sides
                 _lastPushedSequence[sideIdx] = _contactFrameSequence;
@@ -347,6 +375,8 @@ namespace Neuralife.VirtualHand
         {
             _lastPushedFrameTime[0] = _lastPushedFrameTime[1] = null;
             _lastPushedSequence[0] = _lastPushedSequence[1] = 0;
+            _consumedSwitchTimes[0].Clear();
+            _consumedSwitchTimes[1].Clear();
         }
 void ApplyEnabled()
         {

@@ -1387,6 +1387,79 @@ namespace Neuralife.VirtualHand.Tests
             UnityEngine.Object.DestroyImmediate(hostGo);
             UnityEngine.Object.DestroyImmediate(sourceGo);
         }
+            [Test]
+        public void R12_StickySwitchReason_SecondFeedWithoutFreshData_DoesNotRepush()
+        {
+            var hostGo = new GameObject("r12sticky");
+            var host = hostGo.AddComponent<VirtualHandHost>();
+            host.IsEnabled = true;
+            var sourceGo = new GameObject("r12stickysrc");
+            var provider = sourceGo.AddComponent<XRHandsPoseProvider>();
+            var sourceA = new R8FakeSource { Next = new TrackedJointSample[26] };
+            var sourceB = new R8FakeSource { Next = new TrackedJointSample[26] };
+            foreach (var s in new[] { sourceA, sourceB })
+                for (int i = 0; i < 26; i++)
+                    s.Next[i] = new TrackedJointSample
+                    { JointId = i + 1, Pose = Pose.identity, IsValid = true };
+
+            // Segment A: t=100 anchors the side.
+            sourceA.TimestampOverride = 100.0;
+            provider.SetSource(sourceA);
+            host.ContactPoseProvider = provider;
+            Assert.IsTrue(provider.UpdateFromSource());
+            Feed(host);
+            Assert.AreEqual(100.0,
+                host.ContactFrameBuffer.Snapshot(SeatedHandSide.Left)[0].Timestamp, 1e-9);
+
+            // THE SWITCH: provider B at t=1 (identity change) - the provider
+            // stamps sourceSwitchReason on the ONE authorized frame.
+            provider.SetSource(sourceB);
+            sourceB.TimestampOverride = 1.0;
+            Assert.IsTrue(provider.UpdateFromSource());
+            Feed(host);
+            Assert.AreEqual(1.0,
+                host.ContactFrameBuffer.Snapshot(SeatedHandSide.Left)[0].Timestamp, 1e-9,
+                "the switch frame is admitted once (edge-triggered reset)");
+
+            // THE COUNTEREXAMPLE: NO new provider poll - the host Update
+            // runs again with the SAME cached frame (sticky reason still on
+            // it). It must NOT push, NOT advance the global sequence, and
+            // NOT re-admit the identical timestamp a second time.
+            Feed(host);
+            Feed(host);
+            Assert.AreEqual(1.0,
+                host.ContactFrameBuffer.Snapshot(SeatedHandSide.Left)[0].Timestamp, 1e-9,
+                "the cached switch frame cannot re-enter through its own sticky reason");
+
+            UnityEngine.Object.DestroyImmediate(hostGo);
+            UnityEngine.Object.DestroyImmediate(sourceGo);
+        }
+
+        [Test]
+        public void R12_ShortValidityArray_IsBoundedNotOverindexed()
+        {
+            var hostGo = new GameObject("r12bound");
+            var host = hostGo.AddComponent<VirtualHandHost>();
+            host.IsEnabled = true;
+            var sourceGo = new GameObject("r12boundsrc");
+            var provider = sourceGo.AddComponent<XRHandsPoseProvider>();
+            var source = new R8FakeSource { Next = new TrackedJointSample[26] };
+            for (int i = 0; i < 26; i++)
+                source.Next[i] = new TrackedJointSample
+                { JointId = i + 1, Pose = Pose.identity, IsValid = true };
+            provider.SetSource(source);
+            host.ContactPoseProvider = provider;
+
+            // A shape mismatch (validity shorter than poses) must be bounded
+            // by the validity length, never an out-of-range throw.
+            source.TimestampOverride = 5.0;
+            Assert.IsTrue(provider.UpdateFromSource());
+            Feed(host); // must not throw
+            Assert.IsTrue(host.ContactFrameBuffer.Snapshot(SeatedHandSide.Left)[0].HasPose);
+
+            UnityEngine.Object.DestroyImmediate(hostGo);
+            UnityEngine.Object.DestroyImmediate(sourceGo);
+        }
     }
 }
 

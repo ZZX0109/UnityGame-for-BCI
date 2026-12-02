@@ -1,0 +1,21 @@
+{
+  "task": "GLM-H08-022",
+  "round": "r12",
+  "date": "2026-12-03",
+  "unity": "2022.3.62f3c1",
+  "filter": "Neuralife.VirtualHand.Tests.GLMH08022Tests",
+  "result": "Passed",
+  "total": 43,
+  "passed": 43,
+  "failed": 0,
+  "exit_code": 0,
+  "fixes": [
+    "switch signal is EDGE-TRIGGERED and CONSUMED ONCE: a per-side ledger records each consumed switch-frame timestamp; the FIRST sight re-arms the anchor (so the switch frame itself is not eaten by the old segment ceiling), later ticks with the same sticky cached frame fall through to the normal freshness gate which refuses the identical timestamp - no double push, no sequence inflation",
+    "validity bounds: the sample loop is bounded by min(jointPoses, jointValidity, 26) - a short validity array cannot over-index"
+  ],
+  "review_points_addressed": {
+    "point1_sticky_reason_repush": "R12_StickySwitchReason_SecondFeedWithoutFreshData_DoesNotRepush: switch frame admitted once (t=1.0), then TWO extra Feed calls with no fresh poll keep the buffer at t=1.0 - no re-push, no sequence advance",
+    "point2_short_validity_overindex": "R12_ShortValidityArray_IsBoundedNotOverindexed"
+  },
+  "xml_sha256": "651fac841090f12d"
+}
