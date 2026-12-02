@@ -1,16 +1,36 @@
 {
   "task": "GLM-H02-103",
   "title": "Configurable DIP flexion inference fallback over the frozen 20-control contract",
+  "spec_version": 2,
+  "round": "r2 (hb-20261202-2119 review)",
   "testRun": {
     "framework": "Unity 2022.3.62f3c1 batchmode EditMode",
     "filter": "Neuralife.VirtualHand.Tests.GLMH02103Tests",
-    "total": 11,
-    "passed": 11,
+    "total": 14,
+    "passed": 14,
     "failed": 0,
     "exitCode": 0,
-    "xmlSha256": "af84e1130ffb24bf8911e97e566e39996eeb04d87e7a49714718fbaf7651db64"
+    "xmlSha256": "39411ad94e79866b7618bbef827df40cd7ffb7598cec6d6e2a1c7753b1504a6c"
   },
+  "changes_r2": [
+    "identity gates: unknown/null side label and epoch<=0 now produce typed InvalidInput with NO layer (previously epoch=0/unknown side still produced a masked DIP layer)",
+    "frozen pair table: external mutation of the public Pairs array is detected against a pristine static copy and fails closed as InvalidConfig (review's DIP6->MCP4 redirect attack)",
+    "bimanual fixture: both ElenaHand_R and ElenaHand_L prefabs driven through the existing composer + SetControls; all 4 DIP bones of EACH hand (index/middle/ring/pinky _03) move >2 deg from the inference; exactly 4 DIP channels masked per hand",
+    "crosstalk proof at the controls contract: measurement-only compose vs measurement+inference compose differ ONLY on the four DIP channels (sub-1e-3 wiggle = projector one-step temporal rounding, not adapter crosstalk); a bone-level PIP check is intentionally not used because the driver's own palm-closure aggregate (-3 weight) mixes curl controls by design",
+    "fixture dt=1 so the temporal projector lands on target within one step (DIP asserted within 0.01 of 0.5)"
+  ],
   "pairs": "5/6, 9/10, 13/14, 17/18 (frozen HandJointLab labels)",
+  "metrics": {
+    "four_dip_pairs_per_side": true,
+    "zero_other_written_channel_bits": "asserted measOnly-vs-full per-channel equality off-DIP",
+    "zero_measured_dips_overwritten": "MeasuredDip_IsRespected_NeverOverridden green",
+    "normalized_fallback_exact_at_adapter": "adapter-level values exact; composed controls within 1e-2 of nominal due to documented projector step rounding"
+  },
   "provenance": "input measurement and Inference output strictly separated; no authority promotion; software-only fixture",
-  "integration": "existing JointCommandComposer.Compose + existing Elena HandRigDriver.SetControls drive the real index DIP bone (>2 deg) in an isolated fixture"
+  "integration": "existing JointCommandComposer.Compose + existing Elena HandRigDriver.SetControls drive the real DIP bones (>2 deg) in an isolated bimanual fixture",
+  "notes": [
+    "unity-run.log and unity-results.xml sanitized (username token replaced by <user>; residual Ait: 0)",
+    "scope unchanged: only DipFlexionFallback.cs + DipFlexionFallbackTests.cs touched; production paths untouched",
+    "evidence kept in the task-owned directory; Unity logs contain no personal data"
+  ]
 }

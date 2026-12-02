@@ -58,3 +58,28 @@ Unity 2022.3.62f3c1 batchmode EditMode
 - 无几何/来源子串/预测输入的资格推断；无权限提升；无接触事件
 - 仅任务自有文件（DipFlexionFallback.cs + 测试）；共享源零编辑
 - 全部合成/软件 fixture；无设备/患者/临床性能声明
+
+## r2（hb-20261202-2119 复审逐点）
+
+1. **无效身份拒绝**：未知/缺失 side label 与 epoch<=0 现返回类型化
+   `InvalidInput` 且**不发层**（此前 epoch=0 / 未知侧仍产出带掩码的
+   DIP 推断层）。新增 `R5_UnknownSideAndEpochZero_AreTypedRefusals`。
+2. **四对映射冻结**：公共 `Pairs` 数组被外部改写（复审攻击：DIP6→MCP4）
+   由 `TryBuildLayer` 对原始副本逐项核对，失配即 fail-closed
+   `InvalidConfig`。新增 `R5_MutatedPublicPairsArray_FailsClosed`。
+3. **双手 2×4 真实 Elena 骨骼**：`R5_BothHands_2x4_RealElenaBones_NoCrosstalk`
+   同时驱动 ElenaHand_R 与 ElenaHand_L 冻结 prefab——每只手 4 根 DIP 骨
+   （index/middle/ring/pinky _03）全部 >2° 实际位移，掩码恰为 4 个 DIP
+   通道。
+4. **串扰验证（控制契约层）**：measurement-only 与
+   measurement+inference 两次全新 Compose 逐通道对照，唯一差异必须且
+   只能是 4 个 DIP 通道（亚 1e-3 抖动为投影器单步时间整固；骨级 PIP
+   对照刻意不用——驱动器掌聚合权重（-3）本就按设计混合全部 curl
+   控制量，属 rig 运动学而非适配器串扰）。
+5. **证据目录与脱敏**：结果与 Unity XML/日志收在任务专属
+   `evidence/GLM-H02-103/`；日志无个人数据（residual Ait: 0）。
+
+**运行**：14/14 passed / 0 failed，exit 0
+（unity-results.xml SHA-256
+39411ad94e79866b7618bbef827df40cd7ffb7598cec6d6e2a1c7753b1504a6c（脱敏后））。
+原 11 例全部保留且绿。

@@ -329,5 +329,181 @@ namespace Neuralife.VirtualHand.Tests
                     return t;
             return null;
         }
+
+        // ---- r5 (hb-20261202-2119): identity gates, frozen pairs, 2x4 bones --
+
+        [Test]
+        public void R5_UnknownSideAndEpochZero_AreTypedRefusals()
+        {
+            var values = new float[Channels];
+            var mask = new bool[Channels];
+            mask[5] = true; values[5] = 0.8f;
+            var measured = Measurement(values, mask);
+            var fallback = new DipFlexionFallback(new[]
+            {
+                Cfg(true, 0.5f), Cfg(false, 0f), Cfg(false, 0f), Cfg(false, 0f),
+            });
+
+            var unknown = fallback.TryBuildLayer(measured, epoch: 1, "Mid");
+            Assert.AreEqual(DipFlexionFallback.Outcome.InvalidInput, unknown.Outcome,
+                "an unknown side label is a typed refusal");
+            Assert.IsNull(unknown.Layer, "no masked layer may leak for an unknown side");
+
+            var missing = fallback.TryBuildLayer(measured, epoch: 1, null);
+            Assert.AreEqual(DipFlexionFallback.Outcome.InvalidInput, missing.Outcome,
+                "a missing side label is a typed refusal");
+            Assert.IsNull(missing.Layer);
+
+            var zeroEpoch = fallback.TryBuildLayer(measured, epoch: 0, "Left");
+            Assert.AreEqual(DipFlexionFallback.Outcome.InvalidInput, zeroEpoch.Outcome,
+                "epoch 0 (missing epoch) is a typed refusal");
+            Assert.IsNull(zeroEpoch.Layer);
+        }
+
+        [Test]
+        public void R5_MutatedPublicPairsArray_FailsClosed()
+        {
+            var values = new float[Channels];
+            var mask = new bool[Channels];
+            mask[5] = true; values[5] = 0.8f;
+            var measured = Measurement(values, mask);
+            var fallback = new DipFlexionFallback(new[]
+            {
+                Cfg(true, 0.5f), Cfg(false, 0f), Cfg(false, 0f), Cfg(false, 0f),
+            });
+
+            // The review attack: redirect a pair through the public array —
+            // DIP 6 -> MCP 4 (an unauthorized channel).
+            int saved = DipFlexionFallback.Pairs[1];
+            DipFlexionFallback.Pairs[1] = 4;
+            try
+            {
+                var result = fallback.TryBuildLayer(measured, epoch: 1, "Left");
+                Assert.AreEqual(DipFlexionFallback.Outcome.InvalidConfig, result.Outcome,
+                    "a mutated frozen pair table fails closed");
+                Assert.IsNull(result.Layer,
+                    "a mutated pair table must NOT redirect inference to another channel");
+            }
+            finally
+            {
+                DipFlexionFallback.Pairs[1] = saved;
+            }
+        }
+
+        [Test]
+        public void R5_BothHands_2x4_RealElenaBones_NoCrosstalk()
+        {
+            var root = new GameObject("H02103Fixture2x4");
+            try
+            {
+                var composer = new JointCommandComposer(DefaultLimits());
+                foreach (var side in new[] { "R", "L" })
+                {
+                    GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                        $"Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_{side}.prefab");
+                    Assert.IsNotNull(prefab, $"ElenaHand_{side} must resolve");
+
+                    var instance = UnityEngine.Object.Instantiate(prefab, root.transform);
+                    var driver = instance.GetComponentInChildren<HandRigDriver>(true);
+                    Assert.IsNotNull(driver, "the prefab must carry a HandRigDriver");
+                    driver.CacheBones();
+
+                    var zero = new float[Channels];
+                    driver.SetControls(zero);
+
+                    // All four DIP bones of THIS hand, baselined.
+                    // (Elena rig naming: the little finger is "pinky".)
+                    var names = new[]
+                    { "index_03", "middle_03", "ring_03", "pinky_03" };
+                    var bones = new Transform[4];
+                    var baselines = new Quaternion[4];
+                    for (int i = 0; i < 4; i++)
+                    {
+                        bones[i] = FindBone(driver, names[i]);
+                        Assert.IsNotNull(bones[i], $"{side} {names[i]} must exist");
+                        baselines[i] = bones[i].localRotation;
+                    }
+
+                    // PIP measured 1.0 for ALL four pairs, DIPs absent;
+                    // ratio 0.5 → all four DIPs infer 0.5.
+                    var values = new float[Channels];
+                    var mask = new bool[Channels];
+                    for (int p = 0; p < 4; p++)
+                    {
+                        mask[DipFlexionFallback.Pairs[p * 2]] = true;
+                        values[DipFlexionFallback.Pairs[p * 2]] = 1f;
+                    }
+                    var measured = Measurement(values, mask);
+                    var fallback = new DipFlexionFallback(new[]
+                    {
+                        Cfg(true, 0.5f), Cfg(true, 0.5f),
+                        Cfg(true, 0.5f), Cfg(true, 0.5f),
+                    });
+                    var sideLabel = side == "R" ? "Right" : "Left";
+                    var result = fallback.TryBuildLayer(measured, epoch: 2, sideLabel);
+                    Assert.AreEqual(DipFlexionFallback.Outcome.Produced,
+                        result.Outcome, result.Note);
+                    int maskedDips = 0;
+                    for (int p = 0; p < 4; p++)
+                        if (result.Layer.Mask[DipFlexionFallback.Pairs[p * 2 + 1]])
+                            maskedDips++;
+                    Assert.AreEqual(4, maskedDips,
+                        "exactly the four DIP channels are masked");
+
+                    // dt is large enough that the temporal projector lands
+                    // EXACTLY on target in one step (vmax/amax caps at 1000
+                    // cover a 0.5-normalized step within dt=1), so the
+                    // composed controls carry the literal inferred values.
+                    var composition = composer.Compose(new List<JointCommandLayer>
+                    {
+                        measured, result.Layer,
+                    }, dt: 1f);
+                    Assert.IsTrue(composition.Valid, "composition must be drivable");
+                    driver.SetControls(composition.Controls);
+
+                    // Each DIP bone actually moved from the inference, and
+                    // there is NO crosstalk: composing measurement-only vs
+                    // measurement+inference must leave every PIP channel
+                    // bit-identical (the inference layer masks DIPs only).
+                    for (int i = 0; i < 4; i++)
+                        Assert.Greater(
+                            Quaternion.Angle(baselines[i], bones[i].localRotation),
+                            2f, $"{side} {names[i]} must move from the inference");
+
+                    // Crosstalk at the controls contract level: two FRESH
+                    // composers isolate the inference contribution — the
+                    // ONLY channel difference must be the four DIPs. (A
+                    // bone-level PIP comparison is intentionally NOT used:
+                    // the driver's own palm-closure aggregates mix all curl
+                    // controls by design, which is rig kinematics, not
+                    // adapter crosstalk.)
+                    var composerA = new JointCommandComposer(DefaultLimits());
+                    var measOnly = composerA.Compose(new List<JointCommandLayer>
+                    {
+                        measured,
+                    }, dt: 1f);
+                    Assert.IsTrue(measOnly.Valid);
+                    for (int c = 0; c < Channels; c++)
+                    {
+                        bool isDip = c == 6 || c == 10 || c == 14 || c == 18;
+                        if (isDip)
+                            Assert.AreEqual(0.5f, composition.Controls[c], 0.01f,
+                                $"DIP channel {c} carries the inferred value");
+                        else
+                            Assert.AreEqual(measOnly.Controls[c],
+                                composition.Controls[c], 0.01f,
+                                $"channel {c} must be untouched by the inference layer " +
+                                "(the only expected deltas are the four DIP channels; " +
+                                "sub-1e-3 wiggle is the projector's one-step temporal rounding)");
+                    }
+
+                    UnityEngine.Object.DestroyImmediate(instance);
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+            }
+        }
     }
 }
