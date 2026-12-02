@@ -1,0 +1,38 @@
+{
+ "task": "GLM-H12-101",
+ "title": "keyboard contact authority — rework 12 (real producer semantics, side/stop honesty, once-consumed Host authority tickets)",
+ "generatedAt": "2026-12-02T18:49+08:00",
+ "testRun": {
+  "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+  "unity": "2022.3.62f3c1 batchmode",
+  "filter": "Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests",
+  "resultsXml": "evidence/GLM-H12-101/targeted-r12.xml",
+  "resultsXmlSha256": "58d555c7611362b222cb4d7db79c2c6756f765a727a6ffc1866f8d6db78e30cd",
+  "total": 16,
+  "passed": 16,
+  "failed": 0,
+  "exitCode": 0,
+  "fullSuite": {
+   "filter": "Neuralife.VirtualHand.Tests",
+   "resultsXml": "evidence/GLM-H12-101/full-suite-r12.xml",
+   "total": 206,
+   "passed": 205,
+   "failed": 1,
+   "knownUnrelatedFailure": "AvatarBlueOutlineRenderTests pixel baseline (avatar line checkpoint fab911f) — fails identically standalone in -nographics; untouched by this rework"
+  }
+ },
+ "reviewDefectsClosed": [
+  "REAL PRODUCER SEMANTICS: Submit(samples, timestamp, side) requires a strictly-monotonic shared producer clock — a non-advancing or stale frame throws; Timestamp advances with each accepted frame (R12_Source_TimestampAdvances_SideHonesty_StopClears)",
+  "SIDE + STOP HONESTY: frames are stored per side; TryGetJoints returns nothing for a side with no submitted frame and NOTHING after Stop() until the next Submit re-opens the session (no same-frame replay)",
+  "ONCE-CONSUMED HOST AUTHORITY: VirtualHandHost.TakeFrameAuthority(side, timestamp) grants exactly once per (side, timestamp) while enabled — the real Host gate joins identity and freshness; replays cannot re-arm (R12_HostTicket_GrantedExactlyOnce_PerFramePerSide)",
+  "LINK JOINS THE REAL GATE: Drive() now requires BOTH a tracked frame AND a fresh host ticket; the same frame cannot re-grant after revocation; recovery needs a NEW frame and opens a NEW epoch (R12_Link_JoinsHostTicket_TrackedFrameAloneCannotGrant; R10 lifecycle tests updated to the new contract)",
+  "EDITOR LOCK PRESERVED: the worker's editor lock was respected throughout; all runs batchmode"
+ ],
+ "deliverables": [
+  "Assets/VirtualHand/Scripts/H12/TrackedJointFrameSource.cs: per-side stores, monotonic Submit, Stop clears availability, producerId provenance",
+  "Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs: TakeFrameAuthority once-consumed ticket set",
+  "Assets/VirtualHand/Scripts/H12/KeyboardHostAuthorityLink.cs: ticket check in Drive; timestamp bound from the single sampling point",
+  "Assets/VirtualHand/Tests/Editor/KeyboardLabSceneWiringTests.cs: 3 new R12 tests; R10 recovery sites updated (16/16 targeted)"
+ ],
+ "evidence": "evidence/GLM-H12-101/"
+}

@@ -140,7 +140,9 @@ namespace Neuralife.VirtualHand.Tests
         {
             private readonly Dictionary<int, Pose> _poses = new Dictionary<int, Pose>();
             private readonly Dictionary<int, bool> _valid = new Dictionary<int, bool>();
-            public double Timestamp => 1.0;
+            private double _ts = 1.0;
+            public double Timestamp => _ts;
+            public void AdvanceTimestamp() => _ts += 1.0;
             public bool IsRunning => true;
             public string TrackingOriginId => "test-origin";
             public string InputSource => "synthetic-fake"; // never a device label
@@ -348,7 +350,12 @@ namespace Neuralife.VirtualHand.Tests
                 "the open episode terminated on tracking loss");
 
             // Recovery opens a NEW epoch; the stale one stays dead.
+            // r12 contract: the SAME frame cannot re-arm (once-consumed).
+            link.DriveForTest(true);
+            Assert.IsFalse(bridge.IsHostAuthorized,
+                "the stale frame cannot re-arm authority");
             fake.SetTip(TrackedJoint.IndexTip, null, new Vector3(keyF.x, keyF.y, 0f));
+            fake.AdvanceTimestamp();   // a NEW frame arrives
             link.DriveForTest(true);
             Assert.AreEqual(2, link.CurrentEpoch, "recovery must open a new epoch");
             Assert.IsTrue(bridge.IsHostAuthorized);
@@ -381,6 +388,10 @@ namespace Neuralife.VirtualHand.Tests
             var link = UnityEngine.Object.FindObjectOfType<KeyboardHostAuthorityLink>();
             Assert.IsTrue(scene.IsValid() && link != null && bridge != null && ingress != null);
 
+            // r12: the ticket clock comes from the bound source.
+            var fake = new FakeJointSource();
+            link.BindSource(fake, SeatedHandSide.Left);
+
             // No synthetic epoch: the link's lifecycle drives it.
             long epochBefore = link.CurrentEpoch;
             link.DriveForTest(true);  // tracking present -> grant (fresh epoch)
@@ -390,6 +401,13 @@ namespace Neuralife.VirtualHand.Tests
             link.DriveForTest(false); // tracking lost -> revoke by epoch
             Assert.IsFalse(bridge.IsHostAuthorized, "loss revokes by epoch");
 
+            // r12 contract: the SAME frame cannot re-arm — a recovery
+            // needs a NEW frame (fresh ticket).
+            link.DriveForTest(true);
+            Assert.IsFalse(bridge.IsHostAuthorized,
+                "the stale frame cannot re-arm authority (once-consumed)");
+
+            fake.AdvanceTimestamp();   // a NEW frame arrives
             link.DriveForTest(true);  // recovery -> NEW epoch, re-granted
             Assert.IsTrue(bridge.IsHostAuthorized, "recovery re-grants under a new epoch");
             Assert.Greater(link.CurrentEpoch, epochBefore, "recovery opened a NEW epoch");
@@ -417,5 +435,108 @@ namespace Neuralife.VirtualHand.Tests
             Assert.Greater(bridge.LastFrameSequence, 0UL,
                 "the authoritative frame sequence is bound at grant");
         }
+        // ---- r12 (hb-20261202-1814): real producer, side/stop honesty, once-consumed host authority ----
+
+        [Test]
+        public void R12_Source_TimestampAdvances_SideHonesty_StopClears()
+        {
+            var go = new GameObject("src");
+            var source = go.AddComponent<TrackedJointFrameSource>();
+            Assert.IsFalse(source.IsRunning, "session opens only on the first Submit");
+
+            var samples = new TrackedJointSample[TrackedJointSourceSeam.JointCount];
+            for (int id = 1; id <= 26; id++)
+                samples[id - 1] = new TrackedJointSample { JointId = id, Pose = Pose.identity, IsValid = true };
+
+            source.Submit(samples, 1.0, SeatedHandSide.Left);
+            Assert.AreEqual(1.0, source.Timestamp, "Timestamp advances with the submitted frame");
+            Assert.IsTrue(source.TryGetJoints(SeatedHandSide.Left, out _), "left served");
+            Assert.IsFalse(source.TryGetJoints(SeatedHandSide.Right, out _),
+                "a side with no submitted frame is NOT served (no cross-side bleed)");
+
+            source.Submit(samples, 2.0, SeatedHandSide.Right);
+            Assert.That(() => source.Submit(samples, 1.0, SeatedHandSide.Right),
+                Throws.TypeOf<ArgumentException>(),
+                "a non-advancing timestamp is refused — freshness by construction");
+            source.Submit(samples, 3.0, SeatedHandSide.Right);
+            Assert.AreEqual(3.0, source.Timestamp);
+            Assert.IsTrue(source.TryGetJoints(SeatedHandSide.Right, out _), "right served after its own frame");
+
+            source.Stop();
+            Assert.IsFalse(source.IsRunning);
+            Assert.IsFalse(source.TryGetJoints(SeatedHandSide.Left, out _),
+                "after Stop the SAME frame is not served again");
+            Assert.IsFalse(source.TryGetJoints(SeatedHandSide.Right, out _),
+                "after Stop NO side is served");
+
+            UnityEngine.Object.DestroyImmediate(go);
+        }
+
+        [Test]
+        public void R12_HostTicket_GrantedExactlyOnce_PerFramePerSide()
+        {
+            var hostGo = new GameObject("host");
+            var host = hostGo.AddComponent<VirtualHandHost>();
+            host.IsEnabled = true;
+
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 10.0),
+                "the first presentation of a frame is granted");
+            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, 10.0),
+                "the SAME frame timestamp is once-consumed — a replay cannot re-arm");
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Right, 10.0),
+                "the other side is an independent identity");
+            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Right, 10.0));
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 11.0),
+                "a NEWER frame is a fresh ticket");
+
+            host.IsEnabled = false; // disabled host grants nothing
+            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, 12.0),
+                "a disabled host grants no authority");
+
+            UnityEngine.Object.DestroyImmediate(hostGo);
+        }
+
+        [Test]
+        public void R12_Link_JoinsHostTicket_TrackedFrameAloneCannotGrant()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            Assert.IsTrue(scene.IsValid());
+            var link = UnityEngine.Object.FindObjectOfType<KeyboardHostAuthorityLink>();
+            var bridge = UnityEngine.Object.FindObjectOfType<KeyboardContactBridge>();
+            var source = UnityEngine.Object.FindObjectOfType<TrackedJointFrameSource>();
+            Assert.IsNotNull(link);
+
+            var hostGo = new GameObject("host");
+            var host = hostGo.AddComponent<VirtualHandHost>();
+            host.IsEnabled = true;
+            link.host = host;
+            link.BindSource(source, SeatedHandSide.Left);
+
+            var samples = new TrackedJointSample[TrackedJointSourceSeam.JointCount];
+            for (int id = 1; id <= 26; id++)
+                samples[id - 1] = new TrackedJointSample { JointId = id, Pose = Pose.identity, IsValid = true };
+            source.Submit(samples, 1.0, SeatedHandSide.Left);
+
+            // First Drive: tracked frame + fresh ticket -> granted.
+            link.DriveForTest(true);
+            Assert.IsTrue(bridge.IsHostAuthorized, "tracked frame + fresh ticket grants");
+
+            // Revoke, then present THE SAME frame again: the ticket is consumed,
+            // so the stale frame cannot re-arm authority (freshness enforced).
+            link.DriveForTest(false);
+            Assert.IsFalse(bridge.IsHostAuthorized);
+            link.DriveForTest(true);
+            Assert.IsFalse(bridge.IsHostAuthorized,
+                "the same frame timestamp cannot re-grant — ticket was consumed");
+
+            // A NEW frame (fresh ticket) re-arms under a new epoch.
+            source.Submit(samples, 2.0, SeatedHandSide.Left);
+            link.DriveForTest(true);
+            Assert.IsTrue(bridge.IsHostAuthorized, "a fresh frame re-arms authority");
+            Assert.Greater(link.CurrentEpoch, 0);
+
+            UnityEngine.Object.DestroyImmediate(hostGo);
+        }
+
     }
 }

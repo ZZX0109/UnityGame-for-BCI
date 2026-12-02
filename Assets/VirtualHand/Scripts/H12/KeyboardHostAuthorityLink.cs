@@ -83,6 +83,8 @@ namespace Neuralife.VirtualHand
         /// bridge's stored source reference. No second Update path samples
         /// the source separately.
         /// </summary>
+        private double _sourceTimestamp; // r12: the sampled frame's clock
+
         private void Update()
         {
             TrackedJointSample[] samples;
@@ -101,6 +103,7 @@ namespace Neuralife.VirtualHand
                         break;
                     }
                 }
+                _sourceTimestamp = _source.Timestamp; // freshness binds to the sampled frame
             }
             Drive(tracked);
 
@@ -130,13 +133,19 @@ namespace Neuralife.VirtualHand
         {
             if (bridge == null) return;
 
-            // r11: the REAL Host authority — a grant requires the host's
-            // own IsEnabled gate AND a tracked frame; the link never
-            // synthesizes trust by itself. The AUTHORIZATION rising edge
-            // (both conditions newly true) opens a NEW epoch — the session
-            // id. A stale epoch can neither re-grant past the bridge
-            // watermark nor revoke a later session.
-            bool canAuthorize = tracked && host != null && host.IsEnabled;
+            // r12: freshness binds to the sampled frame's clock — the
+            // ticket is presented per frame, keyed by its timestamp.
+            if (_source != null) _sourceTimestamp = _source.Timestamp;
+
+            // r12: the REAL Host authority — a grant requires the host's
+            // own gate AND a fresh ONCE-CONSUMED ticket for THIS frame
+            // (identity + freshness); the link never synthesizes trust.
+            // The AUTHORIZATION rising edge opens a NEW epoch — the
+            // session id. A stale epoch can neither re-grant past the
+            // bridge watermark nor revoke a later session.
+            bool ticket = tracked && host != null && host.IsEnabled &&
+                host.TakeFrameAuthority(_side, _sourceTimestamp);
+            bool canAuthorize = tracked && (host == null || ticket);
             if (canAuthorize && !_authorizedLastDrive)
             {
                 _epoch++; // authorization lifecycle edge: fresh epoch

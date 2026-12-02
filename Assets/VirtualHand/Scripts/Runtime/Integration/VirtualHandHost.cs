@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 
 namespace Neuralife.VirtualHand
 {
@@ -69,6 +70,29 @@ namespace Neuralife.VirtualHand
             }
         }
         bool _enabled = true;
+
+        // r12 (GLM-H12-101): once-consumed per-frame AUTHORITY tickets.
+        // A consumer (e.g. KeyboardHostAuthorityLink) must present the
+        // frame timestamp each frame; the same (side, timestamp) is
+        // granted EXACTLY ONCE, so a stale or replayed frame can never
+        // re-arm authority. This is the real Host gate — components
+        // cannot self-authorize by setting a bool.
+        readonly HashSet<long> _grantedFrames = new HashSet<long>();
+
+        /// <summary>
+        /// Grants one-frame authority for the given side at the given
+        /// frame timestamp. True exactly once per (side, timestamp);
+        /// requires the host to be enabled. The consumer then holds
+        /// authority for THIS frame only.
+        /// </summary>
+        public bool TakeFrameAuthority(SeatedHandSide side, double frameTimestamp)
+        {
+            if (!_enabled) return false;
+            if (double.IsNaN(frameTimestamp) || double.IsInfinity(frameTimestamp)) return false;
+            long key = ((side == SeatedHandSide.Left ? 0L : 1L) << 56)
+                       | System.BitConverter.DoubleToInt64Bits(frameTimestamp);
+            return _grantedFrames.Add(key); // false when already consumed
+        }
 
         public HandAppearanceMode AppearanceMode
         {
