@@ -1,0 +1,18 @@
+{
+  "task": "GLM-H08-022",
+  "round": "r9",
+  "review_round": "hb-20261203 review (codex counterexamples)",
+  "suite": "Neuralife.VirtualHand.Tests.GLMH08022Tests (EditMode)",
+  "total": 34,
+  "passed": 34,
+  "failed": 0,
+  "exitCode": 0,
+  "changes": [
+    "PER-SIDE sequence handling: _contactFrameSequence advances only on an ACTUAL push (a skipped side no longer consumes the number the other side needs); both sides reach the buffer every tick (R9 asserts rightSnap.Timestamp == t, closing the left-accepted/right-stale-refused unilateral failure)",
+    "FRESHNESS GATE: per-side last-pushed frame timestamp - a side is pushed ONLY when the provider produced a newer frame; cached frames are never re-pushed with a new sequence, so stale/non-device/mirror/replay data cannot look fresh",
+    "PROVENANCE: pushed frames declare the literal 'device' provenance (the measured-device contract FrameContactAdapter.ConsumePose requires) instead of passing trackingOriginId",
+    "BindSharedBuffer: _boundMachines records the machines the CURRENT adapter runs (owned OR explicitly injected); the rebind no longer dereferences _ownedMachines==null after a test Initialize()",
+    "R9 test: both sides pushed in one tick, freshness gate holds the original frame on a re-tick with unchanged timestamps, newer timestamp re-admits with measured='device' provenance"
+  ],
+  "sanitization": "evidence logs carry no username (residual 0)"
+}

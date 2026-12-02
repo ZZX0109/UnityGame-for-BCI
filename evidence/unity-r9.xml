@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="34" result="Passed" total="34" passed="34" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.0713421">
+  <test-suite type="TestSuite" id="1514" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="452" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.071342" total="34" passed="34" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2015" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/<user>/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h08-022/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="427" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.061039" total="34" passed="34" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="55240" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2016" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="425" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.059507" total="34" passed="34" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2017" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="425" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.056499" total="34" passed="34" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2019" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="400" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.052198" total="34" passed="34" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1801" name="GLMH08022Tests" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" testcasecount="34" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.047635" total="34" passed="34" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1814" name="BothHands_IndependentEpisodes" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.BothHands_IndependentEpisodes" methodname="BothHands_IndependentEpisodes" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="87608968" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.011460" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1808" name="EdgeCase_ConfirmedObjectSwitch_OldEpisodeCancelledNewOpened" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.EdgeCase_ConfirmedObjectSwitch_OldEpisodeCancelledNewOpened" methodname="EdgeCase_ConfirmedObjectSwitch_OldEpisodeCancelledNewOpened" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="327977452" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.001483" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1811" name="EdgeCase_ImplicitSwitch_PendingDownCancelledBeforeConfirm" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.EdgeCase_ImplicitSwitch_PendingDownCancelledBeforeConfirm" methodname="EdgeCase_ImplicitSwitch_PendingDownCancelledBeforeConfirm" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="73527933" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.000176" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1810" name="EdgeCase_RecoverInside_AfterLoss_OpensFreshEpisode" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.EdgeCase_RecoverInside_AfterLoss_OpensFreshEpisode" methodname="EdgeCase_RecoverInside_AfterLoss_OpensFreshEpisode" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="1637990226" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.001382" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1812" name="EdgeCase_SegmentReset_ClosedByResetPath" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.EdgeCase_SegmentReset_ClosedByResetPath" methodname="EdgeCase_SegmentReset_ClosedByResetPath" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="1656239371" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.000207" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1809" name="EdgeCase_TrackingLoss_CancelsNeverFabricatesUp" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.EdgeCase_TrackingLoss_CancelsNeverFabricatesUp" methodname="EdgeCase_TrackingLoss_CancelsNeverFabricatesUp" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="1618737035" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.000149" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1804" name="Eligibility_FaultFamilies_TypedAndDistinct" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.Eligibility_FaultFamilies_TypedAndDistinct" methodname="Eligibility_FaultFamilies_TypedAndDistinct" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="1322470696" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.001464" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1802" name="Eligibility_JointMaskExcluded_NeverReachesStateMachine" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.Eligibility_JointMaskExcluded_NeverReachesStateMachine" methodname="Eligibility_JointMaskExcluded_NeverReachesStateMachine" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="1821857375" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.000200" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1803" name="Eligibility_TruthSourceRefused_BeforeStateMachine" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.Eligibility_TruthSourceRefused_BeforeStateMachine" methodname="Eligibility_TruthSourceRefused_BeforeStateMachine" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="398184840" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.000352" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1805" name="Episode_OpenedOnDown_ClosedOnUp_ExactlyOnce" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.Episode_OpenedOnDown_ClosedOnUp_ExactlyOnce" methodname="Episode_OpenedOnDown_ClosedOnUp_ExactlyOnce" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="2023652575" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.000250" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1806" name="Episode_ReplayedTerminal_IsGhostRefused_NeverLogged" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.Episode_ReplayedTerminal_IsGhostRefused_NeverLogged" methodname="Episode_ReplayedTerminal_IsGhostRefused_NeverLogged" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="627175163" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.001177" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1815" name="R2_InferredContact_NotAcceptedByDefault" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.R2_InferredContact_NotAcceptedByDefault" methodname="R2_InferredContact_NotAcceptedByDefault" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="367033548" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.000108" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1818" name="R2_JointEvidence_RecordsRequiredValidMissingWithEpochSequence" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.R2_JointEvidence_RecordsRequiredValidMissingWithEpochSequence" methodname="R2_JointEvidence_RecordsRequiredValidMissingWithEpochSequence" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="2018316813" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.002756" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1816" name="R2_NonFiniteTime_IsRefused" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.R2_NonFiniteTime_IsRefused" methodname="R2_NonFiniteTime_IsRefused" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="1038190408" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.000118" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1817" name="R2_TerminalObjectMismatch_PreservesDownIdentity" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.R2_TerminalObjectMismatch_PreservesDownIdentity" methodname="R2_TerminalObjectMismatch_PreservesDownIdentity" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="339464565" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.000228" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1819" name="R3_MissingRequiredJoints_GateEligibility" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.R3_MissingRequiredJoints_GateEligibility" methodname="R3_MissingRequiredJoints_GateEligibility" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="748675755" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.000216" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1821" name="R3_ReplayTrace_CarriesEpochAndSequence" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.R3_ReplayTrace_CarriesEpochAndSequence" methodname="R3_ReplayTrace_CarriesEpochAndSequence" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="525057495" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.000476" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1820" name="R3_StaleFrame_CannotReplaceLatestEvidence" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.R3_StaleFrame_CannotReplaceLatestEvidence" methodname="R3_StaleFrame_CannotReplaceLatestEvidence" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="2076465388" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.000389" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1826" name="R4_AdapterChain_FullEpisode_BindsAndPreservesFrameIdentity" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.R4_AdapterChain_FullEpisode_BindsAndPreservesFrameIdentity" methodname="R4_AdapterChain_FullEpisode_BindsAndPreservesFrameIdentity" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="284120356" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.002537" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1825" name="R4_AdapterChain_MissingRequiredJoint_GatesEpisode" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.R4_AdapterChain_MissingRequiredJoint_GatesEpisode" methodname="R4_AdapterChain_MissingRequiredJoint_GatesEpisode" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="1020599444" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.001230" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1822" name="R4_ClosedEpisode_PreservesDownFrameIdentity" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.R4_ClosedEpisode_PreservesDownFrameIdentity" methodname="R4_ClosedEpisode_PreservesDownFrameIdentity" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="1958669030" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.000314" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1823" name="R4_DuplicateFrameIdentity_CannotOverwriteEvidence" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.R4_DuplicateFrameIdentity_CannotOverwriteEvidence" methodname="R4_DuplicateFrameIdentity_CannotOverwriteEvidence" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="2036788074" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.000277" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1827" name="R4_EligibilityLoss_TerminalClosesLiveEpisode" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.R4_EligibilityLoss_TerminalClosesLiveEpisode" methodname="R4_EligibilityLoss_TerminalClosesLiveEpisode" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="1754884608" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.000651" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1828" name="R4_HostConsumer_FlushesRealFramesThroughAdapter" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.R4_HostConsumer_FlushesRealFramesThroughAdapter" methodname="R4_HostConsumer_FlushesRealFramesThroughAdapter" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="318382805" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.001483" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1824" name="R4_RequiredJointsNeverAudited_RefuseEligibility" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.R4_RequiredJointsNeverAudited_RefuseEligibility" methodname="R4_RequiredJointsNeverAudited_RefuseEligibility" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="748954030" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.000133" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1829" name="R5_ConsumerUsesSharedMachines_NotPrivateCopies" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.R5_ConsumerUsesSharedMachines_NotPrivateCopies" methodname="R5_ConsumerUsesSharedMachines_NotPrivateCopies" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="350659595" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.001547" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1832" name="R6_ProbeOverCollider_WritesObservationAtCanonicalSlot" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.R6_ProbeOverCollider_WritesObservationAtCanonicalSlot" methodname="R6_ProbeOverCollider_WritesObservationAtCanonicalSlot" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="1926210178" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.001574" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1830" name="R6_SceneConsumer_SelfArmsInAwakeWithoutAnyTestInitialize" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.R6_SceneConsumer_SelfArmsInAwakeWithoutAnyTestInitialize" methodname="R6_SceneConsumer_SelfArmsInAwakeWithoutAnyTestInitialize" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="638396635" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.000296" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1831" name="R6_UpdateWritesEngineTruthObservations_AndFlushesBothSides" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.R6_UpdateWritesEngineTruthObservations_AndFlushesBothSides" methodname="R6_UpdateWritesEngineTruthObservations_AndFlushesBothSides" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="786537289" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.000586" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1833" name="R7_VirtualHandHostTicksTheConsumer_OnAuthorizedFrames" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.R7_VirtualHandHostTicksTheConsumer_OnAuthorizedFrames" methodname="R7_VirtualHandHostTicksTheConsumer_OnAuthorizedFrames" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="347330468" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.000856" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1834" name="R8_HostUpdateFeedsSharedBuffer_ConsumersDrainIt" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.R8_HostUpdateFeedsSharedBuffer_ConsumersDrainIt" methodname="R8_HostUpdateFeedsSharedBuffer_ConsumersDrainIt" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="394798939" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.001982" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1835" name="R9_BothSidesPushed_ProvenanceMeasured_FreshnessGate" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.R9_BothSidesPushed_ProvenanceMeasured_FreshnessGate" methodname="R9_BothSidesPushed_ProvenanceMeasured_FreshnessGate" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="1303049975" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.000536" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1813" name="ReplayTrace_DeterministicAcrossRuns" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.ReplayTrace_DeterministicAcrossRuns" methodname="ReplayTrace_DeterministicAcrossRuns" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="1075335739" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.000284" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1807" name="TerminalWithoutOpenEpisode_IsGhostRefused" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.TerminalWithoutOpenEpisode_IsGhostRefused" methodname="TerminalWithoutOpenEpisode_IsGhostRefused" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="832790995" result="Passed" start-time="2026-12-02 17:32:34Z" end-time="2026-12-02 17:32:34Z" duration="0.000152" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

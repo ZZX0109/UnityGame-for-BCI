@@ -46,6 +46,8 @@ namespace Neuralife.VirtualHand.Interaction
 
         /// <summary>r6: the machines this component owns when nothing was injected (real-scene default).</summary>
         FingerContactStateMachine[] _ownedMachines;
+        /// <summary>r9: the machines the CURRENT adapter runs (owned or injected).</summary>
+        FingerContactStateMachine[] _boundMachines;
         ContactEpisodeEvidenceLogger _ownedLogger;
 
         /// <summary>
@@ -92,7 +94,13 @@ namespace Neuralife.VirtualHand.Interaction
             if (sharedBuffer == null || _adapter == null) return;
             if (ReferenceEquals(buffer, sharedBuffer)) return;
             buffer = sharedBuffer;
-            Initialize(_ownedMachines, buffer, _ownedLogger);
+            // r9 (hb-20261203 review): _ownedMachines is null when the
+            // machines were EXPLICITLY injected via Initialize() - rebind
+            // around the machines the adapter currently runs (kept in
+            // _boundMachines"), falling back to the owned pair.
+            var machines = _boundMachines ?? _ownedMachines;
+            if (machines == null) return; // nothing to rebuild around
+            Initialize(machines, buffer, _ownedLogger);
         }
 
         /// <summary>
@@ -166,6 +174,7 @@ namespace Neuralife.VirtualHand.Interaction
                 sharedBuffer ?? throw new ArgumentNullException(nameof(sharedBuffer)),
                 () => UnityEngine.Time.time,
                 sharedLogger);
+            _boundMachines = sharedMachines; // r9: remember for rebinds
             buffer = sharedBuffer; // r5: the injected buffer IS the flush source
         }
 

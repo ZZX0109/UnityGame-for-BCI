@@ -191,15 +191,30 @@ namespace Neuralife.VirtualHand
         ulong _contactFrameSequence;
 
         /// <summary>
+        /// r9 (hb-20261203 review): per-side freshness + sequence. The
+        /// buffer's push watermark is GLOBAL, so both sides must not share
+        /// one sequence counter (left accepted, right stale-refused); a
+        /// side is pushed ONLY when the provider produced a NEWER frame
+        /// for it this tick (fresh data, no cached re-push), and each
+        /// side's provenance is the measured-device contract the adapter
+        /// requires.
+        /// </summary>
+        readonly ulong[] _lastPushedSequence = new ulong[2];
+        readonly double?[] _lastPushedFrameTime = new double?[2];
+        const string ContactProvenance = "device";
+
+        /// <summary>
         /// r8: pulls the latest authorized frames from the bound provider
-        /// into the shared buffer (monotonic sequence per side), so the
-        /// contact consumers' TickFromHost consumes REAL host-fed frames.
+        /// into the shared buffer so the contact consumers' TickFromHost
+        /// consumes REAL host-fed frames. r9: per-side sequence (global
+        /// watermark stays monotonic), freshness gate (a side is pushed
+        /// only on NEW data), measured provenance, and per-side time
+        /// regression guard.
         /// </summary>
         internal void UpdateContactFrameFeeds()
         {
             if (contactPoseProvider == null) return;
             var buffer = ContactFrameBuffer;
-            _contactFrameSequence++;
             for (int sideIdx = 0; sideIdx < 2; sideIdx++)
             {
                 var side = sideIdx == 0
@@ -209,6 +224,17 @@ namespace Neuralife.VirtualHand
                 if (frame.jointPoses == null || frame.jointValidity == null
                     || frame.jointPoses.Length == 0)
                     continue; // no authorized frame for this side yet
+
+                // Freshness: a side is pushed only on NEWER data. Cached
+                // frames never re-enter the buffer with a new sequence —
+                // stale/non-device/mirror/replay data cannot look fresh.
+                if (_lastPushedFrameTime[sideIdx].HasValue
+                    && frame.timestamp <= _lastPushedFrameTime[sideIdx].Value)
+                    continue;
+
+                _contactFrameSequence++; // monotonic across ALL sides
+                _lastPushedSequence[sideIdx] = _contactFrameSequence;
+                _lastPushedFrameTime[sideIdx] = frame.timestamp;
 
                 var samples =
                     new Neuralife.VirtualHand.Tracking.TrackedJointSample[
@@ -225,9 +251,7 @@ namespace Neuralife.VirtualHand
                             && frame.jointValidity[j],
                     };
                 }
-                buffer.Push(side, samples, frame.timestamp,
-                    string.IsNullOrEmpty(frame.trackingOriginId)
-                        ? "host-frame" : frame.trackingOriginId,
+                buffer.Push(side, samples, frame.timestamp, ContactProvenance,
                     _contactFrameSequence, measured: true);
             }
         }

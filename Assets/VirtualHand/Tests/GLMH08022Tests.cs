@@ -946,7 +946,8 @@ namespace Neuralife.VirtualHand.Tests
 
         sealed class R8FakeSource : ITrackedJointSource
         {
-            public double Timestamp => 5.0;
+            public double TimestampOverride = 5.0;
+            public double Timestamp => TimestampOverride;
             public bool IsRunning => true;
             public string TrackingOriginId => "r8-origin";
             public string InputSource => "synthetic-fake";
@@ -1007,6 +1008,72 @@ namespace Neuralife.VirtualHand.Tests
                 "the host Update flushed BOTH sides from the shared buffer");
             Assert.AreEqual(5.0, host.ContactFrameBuffer.Snapshot(SeatedHandSide.Left)[5].Timestamp, 1e-9,
                 "the shared buffer holds the host-pushed source frame (5.0)");
+
+            UnityEngine.Object.DestroyImmediate(hostGo);
+            UnityEngine.Object.DestroyImmediate(sourceGo);
+        }
+
+        // ---- r9 (hb-20261203 review): per-side freshness/sequence ----
+
+        [Test]
+        public void R9_BothSidesPushed_ProvenanceMeasured_FreshnessGate()
+        {
+            var hostGo = new GameObject("r9host");
+            var host = hostGo.AddComponent<VirtualHandHost>();
+            host.IsEnabled = true;
+            var sourceGo = new GameObject("r9source");
+            var provider = sourceGo.AddComponent<XRHandsPoseProvider>();
+
+            double t = 1.0;
+            var source = new R8FakeSource { Next = new TrackedJointSample[26] };
+            for (int i = 0; i < 26; i++)
+                source.Next[i] = new TrackedJointSample
+                { JointId = i + 1, Pose = Pose.identity, IsValid = true };
+            source.TimestampOverride = t;
+            provider.SetSource(source);
+            host.ContactPoseProvider = provider;
+            Assert.IsTrue(provider.UpdateFromSource(), "the source produced frames");
+
+            // TICK 1: BOTH sides must enter the buffer (the r8 defect:
+            // a single global sequence refused the second side).
+            typeof(VirtualHandHost).GetMethod("UpdateContactFrameFeeds",
+                System.Reflection.BindingFlags.NonPublic |
+                System.Reflection.BindingFlags.Instance)
+                .Invoke(host, null);
+            var frameL = provider.GetFrame(SeatedHandSide.Left);
+            var buf = host.ContactFrameBuffer;
+            var leftSnap = buf.Snapshot(SeatedHandSide.Left);
+            var rightSnap = buf.Snapshot(SeatedHandSide.Right);
+            Assert.IsNotNull(leftSnap); Assert.IsNotNull(rightSnap);
+            Assert.AreEqual(t, leftSnap[0].Timestamp, 1e-9, "left frame pushed");
+            Assert.AreEqual(t, rightSnap[0].Timestamp, 1e-9,
+                "the RIGHT side is NOT stale-refused: both sides pushed");
+            Assert.AreEqual(PoseReconstructionBuffer.SampleOrigin.Fresh,
+                leftSnap[0].Origin, "left entered as fresh measured data");
+
+            // TICK 2, SAME frame timestamps: the cached frame must NOT be
+            // re-pushed as fresh (freshness gate; no stale replay laundering).
+            typeof(VirtualHandHost).GetMethod("UpdateContactFrameFeeds",
+                System.Reflection.BindingFlags.NonPublic |
+                System.Reflection.BindingFlags.Instance)
+                .Invoke(host, null);
+            Assert.AreEqual(t, buf.Snapshot(SeatedHandSide.Left)[0].Timestamp, 1e-9,
+                "no cached re-push: the buffer keeps the ORIGINAL fresh frame");
+
+            // TICK 3: a NEWER timestamp on both sides admits again, and the
+            // provenance is the measured-device contract the adapter consumes.
+            source.TimestampOverride = 2.0;
+            provider.SetSource(source);
+            Assert.IsTrue(provider.UpdateFromSource(), "provider refreshed");
+            typeof(VirtualHandHost).GetMethod("UpdateContactFrameFeeds",
+                System.Reflection.BindingFlags.NonPublic |
+                System.Reflection.BindingFlags.Instance)
+                .Invoke(host, null);
+            var fresh = buf.Snapshot(SeatedHandSide.Left)[0];
+            Assert.AreEqual(2.0, fresh.Timestamp, 1e-9, "newer frame pushed");
+            Assert.AreEqual("device", fresh.Provenance,
+                "the host declares the measured-device provenance the adapter requires");
+            Assert.IsTrue(fresh.Measured, "the pushed frame is measured");
 
             UnityEngine.Object.DestroyImmediate(hostGo);
             UnityEngine.Object.DestroyImmediate(sourceGo);
