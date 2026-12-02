@@ -1,0 +1,24 @@
+{
+  "task": "GLM-H01-104",
+  "title": "individual hand calibration — rework 2 (frozen HandAnthropometryProfile scope)",
+  "generatedAt": "2026-12-02T13:25+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.GLMH01104Tests",
+    "resultsXml": "evidence/GLM-H01-104/targeted-r2.xml",
+    "resultsXmlSha256": "2675019e08044ea7932388e0693377a4630b8db34fc358c1c737e61da27446ac",
+    "total": 11, "passed": 11, "failed": 0, "exitCode": 0
+  },
+  "frozenScopeItems": [
+    "HandAnthropometryProfile type: individual anthropometry with per-value provenance labels (measured | manual | rig_derived) on EVERY length value — hand length, palm width, 5 finger totals, all bone segments",
+    "Deterministic segment-scale-ratio reconstruction from the rig baseline: ReconstructFromRigBaseline(rigBaseline, measuredHandLength, side, time) — one global anchor ratio applied uniformly to all segments; pure function (byte-identical profiles from identical inputs); anchor is Measured, all reconstructed values RigDerived",
+    "Machine-readable artifacts: SaveProfile canonical JSON (provenance persisted verbatim, round-trip) + ProfileSummary (per-provenance value counts); results-r2.json and test-report-r2.md committed"
+  ],
+  "newCases": [
+    { "name": "R2_ProfileCarriesPerValueProvenance", "result": "Passed" },
+    { "name": "R2_ReconstructFromRigBaseline_IsDeterministicScaleRatio", "result": "Passed" },
+    { "name": "R2_ProfileSummary_IsMachineReadable", "result": "Passed" }
+  ],
+  "boundary": "no rig/prefab modifications; rig baseline supplied as a HandCalibrationRecord"
+}

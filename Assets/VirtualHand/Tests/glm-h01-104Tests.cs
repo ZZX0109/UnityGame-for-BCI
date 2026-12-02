@@ -170,5 +170,66 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsTrue(right.SegmentLengthsMeters.ContainsKey("right:thumb01"));
             Assert.IsFalse(left.SegmentLengthsMeters.ContainsKey("right:thumb01"));
         }
+
+        [Test]
+        public void R2_ProfileCarriesPerValueProvenance()
+        {
+            var rt = new GLMH01104Runtime();
+            var rt0 = new GLMH01104Runtime();
+            var record = rt0.Calibrate(CanonicalFrame(), SeatedHandSide.Left, 42.0);
+            var profile = HandAnthropometryProfile.FromRecord(
+                record, AnthropometryProvenance.Measured);
+
+            Assert.AreEqual(AnthropometryProvenance.Measured, profile.HandLength.Provenance);
+            Assert.AreEqual(AnthropometryProvenance.Measured, profile.PalmWidth.Provenance);
+            foreach (var v in profile.FingerLengths)
+                Assert.AreEqual(AnthropometryProvenance.Measured, v.Provenance);
+            foreach (var v in profile.Segments.Values)
+                Assert.AreEqual(AnthropometryProvenance.Measured, v.Provenance);
+
+            // Deterministic persistence round-trips the provenance verbatim.
+            var json = rt.SaveProfile(profile);
+            Assert.IsTrue(json.Contains("\"provenance\": \"measured\""));
+            Assert.AreEqual(HandAnthropometryProfile.SchemaVersion, profile.Schema);
+        }
+
+        [Test]
+        public void R2_ReconstructFromRigBaseline_IsDeterministicScaleRatio()
+        {
+            var rt = new GLMH01104Runtime();
+            var rt1 = new GLMH01104Runtime();
+            var rigBaseline = rt1.Calibrate(CanonicalFrame(), SeatedHandSide.Left, 42.0);
+
+            // The same inputs must reconstruct byte-identical profiles.
+            var p1 = rt.ReconstructFromRigBaseline(rigBaseline, 0.19f, SeatedHandSide.Left, 10.0);
+            var p2 = rt.ReconstructFromRigBaseline(rigBaseline, 0.19f, SeatedHandSide.Left, 10.0);
+            Assert.AreEqual(rt.SaveProfile(p1), rt.SaveProfile(p2),
+                "the reconstruction is a deterministic pure function");
+
+            // The scale ratio applies uniformly: every segment scales by the
+            // same anchor ratio (0.19 / rigBaseline.HandLengthMeters).
+            float ratio = 0.19f / rigBaseline.HandLengthMeters;
+            Assert.AreEqual(rigBaseline.PalmWidthMeters * ratio, p1.PalmWidth.Meters, 1e-6f);
+            foreach (var kv in rigBaseline.SegmentLengthsMeters)
+                Assert.AreEqual(kv.Value * ratio, p1.Segments[kv.Key].Meters, 1e-6f);
+
+            // Provenance: the anchor is measured, everything else rig-derived.
+            Assert.AreEqual(AnthropometryProvenance.Measured, p1.HandLength.Provenance);
+            Assert.AreEqual(AnthropometryProvenance.RigDerived, p1.PalmWidth.Provenance);
+        }
+
+        [Test]
+        public void R2_ProfileSummary_IsMachineReadable()
+        {
+            var rt = new GLMH01104Runtime();
+            var rt1 = new GLMH01104Runtime();
+            var rigBaseline = rt1.Calibrate(CanonicalFrame(), SeatedHandSide.Left, 42.0);
+            var profile = rt.ReconstructFromRigBaseline(rigBaseline, 0.19f, SeatedHandSide.Right, 5.0);
+
+            var summary = rt.ProfileSummary(profile);
+            Assert.IsTrue(summary.Contains("\"measured\": 1"), "exactly the anchor is measured");
+            Assert.IsTrue(summary.Contains("\"rigDerived\""), "reconstruction provenance is machine-visible");
+            Assert.IsFalse(summary.Contains("\"manual\": 1"), "no manual values exist here");
+        }
     }
 }

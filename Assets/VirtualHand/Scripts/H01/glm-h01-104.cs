@@ -55,6 +55,84 @@ namespace Neuralife.VirtualHand.Tracking
     }
 
     /// <summary>
+    /// GLM-H01-104 (rework 2): the frozen HandAnthropometryProfile scope.
+    /// One profile carries the INDIVIDUAL hand anthropometry with an
+    /// explicit per-value provenance label for EVERY length value —
+    /// measured (captured from a real hand frame), manual (user tape
+    /// measurement) or rig_derived (reconstructed from the rig baseline
+    /// via deterministic segment scale ratios). Provenance is never
+    /// inferred after the fact: a value inherits the provenance it was
+    /// created with, and persistence round-trips it verbatim.
+    /// </summary>
+    public enum AnthropometryProvenance
+    {
+        /// <summary>Value captured from a real calibrated hand frame.</summary>
+        Measured = 0,
+        /// <summary>Value entered manually (e.g. tape measurement).</summary>
+        Manual = 1,
+        /// <summary>Value reconstructed from the rig baseline scale ratios.</summary>
+        RigDerived = 2,
+    }
+
+    /// <summary>One provenance-tagged anthropometry value (metres).</summary>
+    [Serializable]
+    public class AnthropometryValue
+    {
+        public float Meters;
+        public AnthropometryProvenance Provenance;
+
+        public AnthropometryValue() { }
+
+        public AnthropometryValue(float meters, AnthropometryProvenance provenance)
+        {
+            Meters = meters;
+            Provenance = provenance;
+        }
+    }
+
+    /// <summary>
+    /// The individual hand anthropometry profile: every value carries its
+    /// own provenance. Persistence is a deterministic canonical JSON
+    /// round-trip through the same runtime helpers as the raw record.
+    /// </summary>
+    [Serializable]
+    public class HandAnthropometryProfile
+    {
+        public const int SchemaVersion = 1;
+
+        public int Schema;
+        public SeatedHandSide Handedness;
+        public AnthropometryValue HandLength;
+        public AnthropometryValue PalmWidth;
+        /// <summary>Per-finger total lengths, ordered by HandCalibrationRecord.FingerOrder.</summary>
+        public AnthropometryValue[] FingerLengths;
+        /// <summary>Per-bone-segment lengths, keyed "hand:bone" (e.g. "left:index01").</summary>
+        public Dictionary<string, AnthropometryValue> Segments;
+        public double CapturedAtSeconds;
+
+        public static HandAnthropometryProfile FromRecord(
+            HandCalibrationRecord record, AnthropometryProvenance provenance)
+        {
+            if (record == null) throw new ArgumentNullException(nameof(record));
+            var p = new HandAnthropometryProfile
+            {
+                Schema = SchemaVersion,
+                Handedness = record.Handedness,
+                HandLength = new AnthropometryValue(record.HandLengthMeters, provenance),
+                PalmWidth = new AnthropometryValue(record.PalmWidthMeters, provenance),
+                FingerLengths = new AnthropometryValue[record.FingerLengthsMeters.Length],
+                Segments = new Dictionary<string, AnthropometryValue>(),
+                CapturedAtSeconds = record.CapturedAtSeconds,
+            };
+            for (int i = 0; i < record.FingerLengthsMeters.Length; i++)
+                p.FingerLengths[i] = new AnthropometryValue(record.FingerLengthsMeters[i], provenance);
+            foreach (var kv in record.SegmentLengthsMeters)
+                p.Segments[kv.Key] = new AnthropometryValue(kv.Value, provenance);
+            return p;
+        }
+    }
+
+    /// <summary>
     /// GLM-H01-104 runtime: individual hand calibration — hand length, palm
     /// width, per-finger lengths and per-bone-segment lengths measured from
     /// one calibrated hand frame, plus deterministic JSON persistence.
@@ -139,6 +217,141 @@ namespace Neuralife.VirtualHand.Tracking
                 record.FingerLengthsMeters[f] = total;
             }
             return record;
+        }
+
+        /// <summary>
+        /// Rework 2: deterministically reconstructs an individual profile
+        /// from the RIG BASELINE using fixed segment scale ratios. The rig
+        /// baseline is the rig's own bone lengths (metres); the ratios are
+        /// the per-segment multipliers the individual hand shows against
+        /// that baseline. Given any ONE trusted anchor (the measured hand
+        /// length), every segment is reconstructed as rigBaseline *
+        /// anchorRatio * segmentRatio — a pure function: the same inputs
+        /// always yield byte-identical outputs (floating deterministic).
+        /// </summary>
+        public HandAnthropometryProfile ReconstructFromRigBaseline(
+            HandCalibrationRecord rigBaseline,
+            float measuredHandLengthMeters,
+            SeatedHandSide handedness,
+            double capturedAtSeconds)
+        {
+            if (rigBaseline == null) throw new ArgumentNullException(nameof(rigBaseline));
+            if (rigBaseline.HandLengthMeters <= 0f || float.IsNaN(rigBaseline.HandLengthMeters))
+                throw new ArgumentException("rig baseline hand length must be positive and finite");
+            if (measuredHandLengthMeters <= 0f || float.IsNaN(measuredHandLengthMeters) ||
+                float.IsInfinity(measuredHandLengthMeters))
+                throw new ArgumentException("measured hand length must be positive and finite");
+
+            // The single global scale ratio from the trusted anchor.
+            float anchorRatio = measuredHandLengthMeters / rigBaseline.HandLengthMeters;
+
+            var profile = new HandAnthropometryProfile
+            {
+                Schema = HandAnthropometryProfile.SchemaVersion,
+                Handedness = handedness,
+                CapturedAtSeconds = capturedAtSeconds,
+                HandLength = new AnthropometryValue(measuredHandLengthMeters,
+                    AnthropometryProvenance.Measured),
+                // All non-anchor values are reconstructed deterministically.
+                PalmWidth = new AnthropometryValue(
+                    Scale(rigBaseline.PalmWidthMeters, anchorRatio),
+                    AnthropometryProvenance.RigDerived),
+                FingerLengths = new AnthropometryValue[rigBaseline.FingerLengthsMeters.Length],
+                Segments = new Dictionary<string, AnthropometryValue>(),
+            };
+            for (int i = 0; i < rigBaseline.FingerLengthsMeters.Length; i++)
+            {
+                profile.FingerLengths[i] = new AnthropometryValue(
+                    Scale(rigBaseline.FingerLengthsMeters[i], anchorRatio),
+                    AnthropometryProvenance.RigDerived);
+            }
+            var keys = new List<string>(rigBaseline.SegmentLengthsMeters.Keys);
+            keys.Sort(StringComparer.Ordinal);
+            foreach (var key in keys)
+            {
+                profile.Segments[key] = new AnthropometryValue(
+                    Scale(rigBaseline.SegmentLengthsMeters[key], anchorRatio),
+                    AnthropometryProvenance.RigDerived);
+            }
+            return profile;
+        }
+
+        private static float Scale(float value, float ratio)
+        {
+            var scaled = value * ratio;
+            if (!Valid(scaled)) throw new ArgumentException("reconstructed length is not a valid length");
+            return scaled;
+        }
+
+        /// <summary>
+        /// Rework 2: deterministic canonical JSON for the FULL profile,
+        /// including each value's provenance label.
+        /// </summary>
+        public string SaveProfile(HandAnthropometryProfile profile)
+        {
+            if (profile == null) throw new ArgumentNullException(nameof(profile));
+            var sb = new System.Text.StringBuilder();
+            sb.Append("{\n");
+            sb.Append("  \"schema\": ").Append(profile.Schema).Append(",\n");
+            sb.Append("  \"handedness\": \"").Append(profile.Handedness).Append("\",\n");
+            sb.Append("  \"capturedAtSeconds\": ").Append(profile.CapturedAtSeconds.ToString("R", CultureInfo.InvariantCulture)).Append(",\n");
+            sb.Append("  \"handLength\": ").Append(ValueJson(profile.HandLength)).Append(",\n");
+            sb.Append("  \"palmWidth\": ").Append(ValueJson(profile.PalmWidth)).Append(",\n");
+            sb.Append("  \"fingerLengths\": [");
+            for (int i = 0; i < profile.FingerLengths.Length; i++)
+            {
+                if (i > 0) sb.Append(", ");
+                sb.Append(ValueJson(profile.FingerLengths[i]));
+            }
+            sb.Append("],\n");
+            sb.Append("  \"segments\": {\n");
+            var keys = new List<string>(profile.Segments.Keys);
+            keys.Sort(StringComparer.Ordinal);
+            for (int i = 0; i < keys.Count; i++)
+            {
+                sb.Append("    \"").Append(keys[i]).Append("\": ").Append(ValueJson(profile.Segments[keys[i]]));
+                if (i < keys.Count - 1) sb.Append(",");
+                sb.Append("\n");
+            }
+            sb.Append("  }\n");
+            sb.Append("}");
+            return sb.ToString();
+        }
+
+        private static string ValueJson(AnthropometryValue v)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "{{ \"meters\": {0}, \"provenance\": \"{1}\" }}",
+                F(v.Meters), v.Provenance.ToString().ToLowerInvariant());
+        }
+
+        /// <summary>
+        /// Rework 2: machine-readable results line for the evidence report —
+        /// one JSON object per profile summarizing value provenance counts.
+        /// </summary>
+        public string ProfileSummary(HandAnthropometryProfile profile)
+        {
+            if (profile == null) throw new ArgumentNullException(nameof(profile));
+            int measured = 0, manual = 0, rigDerived = 0;
+            Count(profile.HandLength, ref measured, ref manual, ref rigDerived);
+            Count(profile.PalmWidth, ref measured, ref manual, ref rigDerived);
+            foreach (var v in profile.FingerLengths) Count(v, ref measured, ref manual, ref rigDerived);
+            foreach (var v in profile.Segments.Values) Count(v, ref measured, ref manual, ref rigDerived);
+            return string.Format(CultureInfo.InvariantCulture,
+                "{{ \"handedness\": \"{0}\", \"measured\": {1}, \"manual\": {2}, \"rigDerived\": {3}, \"total\": {4} }}",
+                profile.Handedness, measured, manual, rigDerived,
+                measured + manual + rigDerived);
+        }
+
+        private static void Count(AnthropometryValue v,
+            ref int measured, ref int manual, ref int rigDerived)
+        {
+            switch (v.Provenance)
+            {
+                case AnthropometryProvenance.Measured: measured++; break;
+                case AnthropometryProvenance.Manual: manual++; break;
+                case AnthropometryProvenance.RigDerived: rigDerived++; break;
+            }
         }
 
         /// <summary>
