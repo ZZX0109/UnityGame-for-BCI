@@ -22,6 +22,8 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
         RightSphere = 3,
         LeftCube = 4,
         SeparatedCube = 5,
+        LeftTripodSphere = 6,
+        LeftPowerSphere = 7,
     }
 
     /// <summary>
@@ -681,6 +683,18 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                     FitSphere(Target(GraspGeometryTarget.SurfaceShape.Sphere),
                         FingerContactHand.Left);
                     break;
+                case ContactGraspReplayLayout.LeftTripodSphere:
+                    FitSphereForFingers(Target(GraspGeometryTarget.SurfaceShape.Sphere),
+                        new[] { FingerContactFinger.Thumb, FingerContactFinger.Index,
+                                FingerContactFinger.Middle },
+                        FingerContactHand.Left);
+                    break;
+                case ContactGraspReplayLayout.LeftPowerSphere:
+                    FitSphereForFingers(Target(GraspGeometryTarget.SurfaceShape.Sphere),
+                        new[] { FingerContactFinger.Thumb, FingerContactFinger.Index,
+                                FingerContactFinger.Middle, FingerContactFinger.Ring },
+                        FingerContactHand.Left);
+                    break;
                 case ContactGraspReplayLayout.BothSphere:
                     FitSphere(Target(GraspGeometryTarget.SurfaceShape.Sphere),
                         FingerContactHand.Left, FingerContactHand.Right);
@@ -709,6 +723,8 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             {
                 case ContactGraspReplayLayout.LeftSphere:
                 case ContactGraspReplayLayout.LeftCube:
+                case ContactGraspReplayLayout.LeftTripodSphere:
+                case ContactGraspReplayLayout.LeftPowerSphere:
                     _source.SetWristX(-0.08f, 0.45f);
                     break;
                 case ContactGraspReplayLayout.RightSphere:
@@ -736,17 +752,29 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
 
         void FitSphere(GraspGeometryTarget target, params FingerContactHand[] hands)
         {
-            List<Vector3> tips = GatherGraspTips(hands);
-            Vector3 center = tips.Aggregate(Vector3.zero, (sum, value) => sum + value) /
-                             tips.Count;
-            float radius = tips.Max(value => Vector3.Distance(value, center)) + 0.012f;
+            FitSphereForFingers(target,
+                new[] { FingerContactFinger.Thumb, FingerContactFinger.Index }, hands);
+        }
+
+        void FitSphereForFingers(GraspGeometryTarget target,
+                                 FingerContactFinger[] includedFingers,
+                                 params FingerContactHand[] hands)
+        {
+            var pinchFingers = new[]
+                { FingerContactFinger.Thumb, FingerContactFinger.Index };
+            List<Vector3> centerTips = GatherGraspTips(hands, pinchFingers);
+            Vector3 center = centerTips.Aggregate(Vector3.zero,
+                (sum, value) => sum + value) / centerTips.Count;
+            List<Vector3> includedTips = GatherGraspTips(hands, includedFingers);
+            float radius = includedTips.Max(value => Vector3.Distance(value, center)) + 0.012f;
             target.transform.SetPositionAndRotation(center, Quaternion.identity);
             target.sphereRadiusM = Mathf.Clamp(radius, 0.018f, 0.25f);
         }
 
         void FitBox(GraspGeometryTarget target, params FingerContactHand[] hands)
         {
-            List<Vector3> tips = GatherGraspTips(hands);
+            List<Vector3> tips = GatherGraspTips(hands,
+                new[] { FingerContactFinger.Thumb, FingerContactFinger.Index });
             Bounds bounds = new Bounds(tips[0], Vector3.zero);
             for (int i = 1; i < tips.Count; i++) bounds.Encapsulate(tips[i]);
             target.transform.SetPositionAndRotation(bounds.center, Quaternion.identity);
@@ -756,12 +784,12 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                 Mathf.Max(0.025f, bounds.size.z + 0.052f));
         }
 
-        List<Vector3> GatherGraspTips(IEnumerable<FingerContactHand> hands)
+        List<Vector3> GatherGraspTips(IEnumerable<FingerContactHand> hands,
+                                      IEnumerable<FingerContactFinger> fingers)
         {
             var tips = new List<Vector3>();
             foreach (FingerContactHand hand in hands)
-            foreach (FingerContactFinger finger in new[]
-                     { FingerContactFinger.Thumb, FingerContactFinger.Index })
+            foreach (FingerContactFinger finger in fingers)
             {
                 if (!handSamplers[(int)hand].TryGetTipTransform(finger,
                                                                out Transform tip, out _))
@@ -811,6 +839,8 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
         {
             new AutoStage("A_LEFT_PINCH", "separated", ContactGraspReplayLayout.Separated, 1),
             new AutoStage("A_LEFT_PINCH", "attach_101_left", ContactGraspReplayLayout.LeftSphere, 2),
+            new AutoStage("A_LEFT_PINCH", "upgrade_101_tripod", ContactGraspReplayLayout.LeftTripodSphere, 2),
+            new AutoStage("A_LEFT_PINCH", "upgrade_101_power", ContactGraspReplayLayout.LeftPowerSphere, 2),
             new AutoStage("A_LEFT_PINCH", "release_101_left", ContactGraspReplayLayout.Separated, 2),
             new AutoStage("B_HANDOVER", "attach_101_left", ContactGraspReplayLayout.LeftSphere, 2),
             new AutoStage("B_HANDOVER", "receiver_right_grasp", ContactGraspReplayLayout.BothSphere, 2),

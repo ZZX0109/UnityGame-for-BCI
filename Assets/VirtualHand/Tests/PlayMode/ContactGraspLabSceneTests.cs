@@ -49,7 +49,13 @@ namespace Neuralife.VirtualHand.PlayTests
                     value.ContactTruthSource == FingerContactTruthSource.ExternalTruth));
 
                 string[] scenarioA = Commands(driver, "A_LEFT_PINCH");
-                CollectionAssert.IsSubsetOf(new[] { "Attach", "Release" }, scenarioA);
+                CollectionAssert.IsSubsetOf(new[] { "Attach", "Update", "Release" }, scenarioA);
+                Assert.IsTrue(driver.Records.Any(value => value.ScenarioId == "A_LEFT_PINCH" &&
+                    value.GraspTransition == "GraspMaintained" &&
+                    value.GraspMode == "Tripod" && value.PreviewCommand == "Update"));
+                Assert.IsTrue(driver.Records.Any(value => value.ScenarioId == "A_LEFT_PINCH" &&
+                    value.GraspTransition == "GraspMaintained" &&
+                    value.GraspMode == "Power" && value.PreviewCommand == "Update"));
                 string[] scenarioB = Commands(driver, "B_HANDOVER");
                 CollectionAssert.IsSubsetOf(new[] { "Attach", "Transfer", "Release" }, scenarioB);
                 Assert.IsTrue(driver.Records.Any(value => value.ScenarioId == "B_HANDOVER" &&
