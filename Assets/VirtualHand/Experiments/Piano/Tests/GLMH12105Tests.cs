@@ -434,6 +434,24 @@ namespace Neuralife.VirtualHand.Tests
                 probe.position = new Vector3(-5f, 5f, -5f); // far off-key
         }
 
+        /// <summary>r5: lifts a probe back to its builder hover position (5 cm above the key plane) — variable probe truth.</summary>
+        static void LiftProbe(PianoContactHostBridge bridge, int slot)
+        {
+            var probe = bridge.fingerProbes[slot];
+            probe.position = probe.position + Vector3.up * 0.045f; // hover again
+        }
+
+        /// <summary>r5: the note of the FIRST NoteOn in the ledger.</summary>
+        static string FirstOnsetNote(PianoLabSceneDriver driver)
+        {
+            foreach (var e in driver.Player.Ledger)
+            {
+                if (e.Kind != PianoContactPlayer.TerminalKind.NoteOn) continue;
+                return e.Note;
+            }
+            return null;
+        }
+
         static string sounding(PianoLabSceneDriver driver)
         {
             // Distinct note names that ever sounded, in ledger order —
@@ -482,6 +500,88 @@ namespace Neuralife.VirtualHand.Tests
                     "the REAL host chain drove a real onset through the bridge");
 
                 UnityEngine.Object.DestroyImmediate(hostGo);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root.gameObject);
+            }
+        }
+
+        // ---- r5 (hb-20261202-2020): the built scene carries the REAL host;
+        // tests drive host.ExecuteUpdateTick (the Update body), and probe
+        // truth is VARIABLE (hover = silent, pressed = onset) ----
+
+        [Test]
+        public void R5_SceneCarriesWiredHost_AndBridgeOnSameRoot()
+        {
+            var root = VirtualPianoLabBuilder.BuildScene();
+            try
+            {
+                // The host enumerates its IHostFrameTick chain with
+                // GetComponents on its own GameObject — the bridge MUST live
+                // on the same root for the chain to reach it.
+                var host = root.GetComponent<VirtualHandHost>();
+                Assert.IsNotNull(host, "the built scene carries a REAL VirtualHandHost");
+                var bridge = root.GetComponent<PianoContactHostBridge>();
+                Assert.IsNotNull(bridge, "the bridge sits on the host root");
+                Assert.IsTrue(host.enabled, "the host is enabled in the scene");
+
+                // Awake caches the tick list on the host; the same
+                // GetComponents enumeration from the root proves the chain.
+                var ticks = root.GetComponents<IHostFrameTick>();
+                bool bridgeInChain = false;
+                foreach (var t in ticks) if (ReferenceEquals(t, bridge)) bridgeInChain = true;
+                Assert.IsTrue(bridgeInChain, "the bridge is enumerated in the host tick chain");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root.gameObject);
+            }
+        }
+
+        [Test]
+        public void R5_HostUpdateChain_VariableProbeTruth_TypesOnPressOnly()
+        {
+            var root = VirtualPianoLabBuilder.BuildScene();
+            try
+            {
+                var host = root.GetComponent<VirtualHandHost>();
+                var bridge = root.GetComponent<PianoContactHostBridge>();
+                var driver = root.GetComponent<PianoLabSceneDriver>();
+                driver.Initialize();
+                bridge.RebuildKeyTable();
+
+                // Resting probes HOVER above the keys: host frames produce
+                // NO onsets (constant-touch would be the reviewed flaw).
+                host.ExecuteUpdateTick(10.100000);
+                host.ExecuteUpdateTick(10.200000);
+                Assert.AreEqual(0, driver.Player.OnsetCount,
+                    "hovering probes are SILENT through the host chain");
+
+                // Press: move the left-index probe DOWN into the key — the
+                // engine truth changes, the host chain drives a real onset.
+                // AT the key centre: unambiguously INSIDE the collider
+                // (distance 0 -> signedDistance -0.006 <= EnterThreshold).
+                PlaceProbe(bridge, 1, 100);
+                bridge.fingerProbes[1].position -= Vector3.up * 0.005f;
+                Physics.SyncTransforms(); // the engine must SEE the move
+                host.ExecuteUpdateTick(10.300000);
+                host.ExecuteUpdateTick(10.400000);
+
+                Assert.GreaterOrEqual(driver.Player.OnsetCount, 1,
+                    "a pressed probe produces an onset through the host Update chain");
+                Assert.AreEqual("C4", FirstOnsetNote(driver),
+                    "the onset is the declared key");
+
+                // Release: lift the probe back — no second onset without a
+                // new press.
+                int after = driver.Player.OnsetCount;
+                LiftProbe(bridge, 1);
+                Physics.SyncTransforms();
+                host.ExecuteUpdateTick(10.500000);
+                host.ExecuteUpdateTick(10.600000);
+                Assert.AreEqual(after, driver.Player.OnsetCount,
+                    "lifting the probe adds no further onset");
             }
             finally
             {

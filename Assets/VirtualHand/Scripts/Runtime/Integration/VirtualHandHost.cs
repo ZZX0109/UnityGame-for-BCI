@@ -212,6 +212,36 @@ namespace Neuralife.VirtualHand
 
         private IHostFrameTick[] _frameTicks = System.Array.Empty<IHostFrameTick>();
 
+        /// <summary>
+        /// r5 (GLM-H12-105, hb-20261202-2020): EditMode-invokable host
+        /// frame — the SAME body Update runs (router tick, adapter hand
+        /// update, IHostFrameTick chain), so tests exercise the reviewed
+        /// host-Update call path without lifecycle playback. Update stays
+        /// the only runtime caller; this seam adds no second runtime path.
+        /// </summary>
+        public void ExecuteUpdateTick(double? clockOverride = null)
+        {
+            if (!_enabled) return;
+            // r5: lazy re-cache — EditMode tests add components after Awake
+            // would have run; GetComponents is idempotent at runtime.
+            if (_frameTicks.Length == 0)
+                _frameTicks = GetComponents<IHostFrameTick>();
+            if (interactionRouter)
+            {
+                interactionRouter.Tick();
+                _leftGesture = interactionRouter.LeftEvent;
+                _rightGesture = interactionRouter.RightEvent;
+            }
+            if (adapter != null)
+            {
+                adapter.OnHandUpdate(_leftFrame, _rightFrame, _leftGesture, _rightGesture);
+            }
+            for (int i = 0; i < _frameTicks.Length; i++)
+            {
+                _frameTicks[i].HostTick(clockOverride ?? Time.time);
+            }
+        }
+
         void ApplyEnabled()
         {
             if (!_enabled)

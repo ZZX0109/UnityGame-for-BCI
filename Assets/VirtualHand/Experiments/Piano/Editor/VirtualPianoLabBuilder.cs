@@ -80,18 +80,29 @@ namespace Neuralife.VirtualHand.Experiments.Piano.Editor
             audio.playOnAwake = false;
             driver.audioSource = audio;
 
-            // r3 (hb-20261202-1814): the PRODUCTION caller — a host bridge
-            // whose engine-truth proximity queries step the contact
-            // machines and deliver authorized batches into the driver.
+            // r5 (hb-20261202-2020): the REAL host sits on the SAME root as
+            // the bridge — VirtualHandHost enumerates IHostFrameTick with
+            // GetComponents (same GameObject), so the reviewed Update chain
+            // (host Update -> bridge.HostTick) is what the scene runs.
+            var host = root.gameObject.AddComponent<VirtualHandHost>();
+            host.IsEnabled = true;
+
+            // r3: the PRODUCTION caller — a host bridge whose engine-truth
+            // proximity queries step the contact machines and deliver
+            // authorized batches into the driver.
             var bridge = root.gameObject.AddComponent<PianoContactHostBridge>();
             bridge.driver = driver;
             bridge.keysRoot = root.transform;
+            // r5: probes REST HOVERING ABOVE the keys (no contact) — the
+            // scene must start with NO touching truth; a key press moves a
+            // probe down into the 6 mm query shell (variable truth, never a
+            // constant touched probe).
             for (int slot = 0; slot < bridge.fingerProbes.Length; slot++)
             {
                 var probeGo = new GameObject($"FingerProbe_{slot}");
                 probeGo.transform.SetParent(root.transform, worldPositionStays: false);
                 probeGo.transform.localPosition = new Vector3(
-                    -0.2f + 0.04f * slot, 0.05f, -0.05f); // resting, off-key
+                    -0.2f + 0.04f * slot, 0.05f, -0.05f); // 5 cm above the key plane
                 bridge.fingerProbes[slot] = probeGo.transform;
             }
 

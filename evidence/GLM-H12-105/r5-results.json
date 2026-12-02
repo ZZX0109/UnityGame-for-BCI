@@ -1,0 +1,97 @@
+{
+  "task": "GLM-H12-105",
+  "round": "r5",
+  "review_round": "hb-20261202-2020",
+  "filter": "Neuralife.VirtualHand.Tests.GLMH12105Tests",
+  "total": 15,
+  "passed": 15,
+  "failed": 0,
+  "unity": "2022.3.62f3c1",
+  "platform": "EditMode",
+  "regression": {
+    "filter": "Neuralife.VirtualHand.Tests",
+    "total": 636,
+    "passed": 635,
+    "failed": 1,
+    "pre_existing_failures": [
+      "AvatarBlueOutlineRenderTests (-nographics avatar pixel baseline)"
+    ]
+  },
+  "cases": [
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH12105Tests.BimanualThreeNoteChord_HitsThreeNotes_WithThreeIdentities",
+      "result": "Passed",
+      "duration_ms": 9
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH12105Tests.DriverExportTrace_Deterministic_WithPerOnsetDeltas",
+      "result": "Passed",
+      "duration_ms": 3
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH12105Tests.LegalPlay_OnsetsAndTerminalsPairExactly",
+      "result": "Passed",
+      "duration_ms": 0
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH12105Tests.PredictedOrUnauthorizedInput_ProducesZeroFakeNotes",
+      "result": "Passed",
+      "duration_ms": 1
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH12105Tests.R2_SceneDriver_ConsumesAuthorizedBatch_AndLightsKeys",
+      "result": "Passed",
+      "duration_ms": 13
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH12105Tests.R2_SceneDriver_UnauthorizedBatch_ProducesNothing",
+      "result": "Passed",
+      "duration_ms": 5
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH12105Tests.R3_HostBridge_ProducesRealAuthorizedBatches_ThreeIndependentFingers",
+      "result": "Passed",
+      "duration_ms": 230
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH12105Tests.R3_ProbeOffKey_ProducesNoFalseOnset",
+      "result": "Passed",
+      "duration_ms": 7
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH12105Tests.R4_HostChainDrivesBridge_ViaIHostFrameTick",
+      "result": "Passed",
+      "duration_ms": 7
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH12105Tests.R5_HostUpdateChain_VariableProbeTruth_TypesOnPressOnly",
+      "result": "Passed",
+      "duration_ms": 10
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH12105Tests.R5_SceneCarriesWiredHost_AndBridgeOnSameRoot",
+      "result": "Passed",
+      "duration_ms": 7
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH12105Tests.SameFingerLiftAndRepress_SecondOnsetWithRecomputableInterval",
+      "result": "Passed",
+      "duration_ms": 1
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH12105Tests.SustainedHeld_ProducesNoRepeatedAttack",
+      "result": "Passed",
+      "duration_ms": 0
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH12105Tests.TrackingLossCancel_ReleasesOnlyAddressedHand",
+      "result": "Passed",
+      "duration_ms": 1
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH12105Tests.TwoFingersSameNote_OneReleaseDoesNotEarlyMute",
+      "result": "Passed",
+      "duration_ms": 1
+    }
+  ]
+}
