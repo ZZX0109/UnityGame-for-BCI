@@ -1,0 +1,231 @@
+{
+  "passed": true,
+  "scenarios": {
+    "CylinderTransport": {
+      "active_body_samples": 15,
+      "commands": {
+        "Attach": 1,
+        "Release": 1,
+        "Update": 3
+      },
+      "issues": [],
+      "matched_commands": 5,
+      "sha256": {
+        "contacts": "08cdb2fdca4e41f50069d3d59038755cafbb3c46d93899a16064cd714e2e2e86",
+        "executor": "3def865e2977b2d4ea586b555b06f54169d7388d3edb01e645cfe40d2c15a0fe",
+        "main": "0aefcdba36c6f23b51a5361c235089a217c99bb40a760d7fdc6ec832ca72a7fa"
+      },
+      "terminals": {
+        "Cancelled": 1
+      }
+    },
+    "FinePinch": {
+      "active_body_samples": 14,
+      "commands": {
+        "Attach": 1,
+        "Release": 1,
+        "Update": 3
+      },
+      "issues": [],
+      "matched_commands": 5,
+      "sha256": {
+        "contacts": "8c836dd0aa9aac8fc43f69604f2383ca6325f5712f8fb1042d291c3e0463a7e1",
+        "executor": "27c8f349d7d820e96a0eb2b578d60dafa198b3cc2792b4b0c6774acdfefba545",
+        "main": "7d71529a50665f6831607a5513ddface259a78c94de64fcde931f6c6a01285df"
+      },
+      "terminals": {
+        "Released": 1
+      }
+    },
+    "IndependentObjects": {
+      "active_body_samples": 32,
+      "commands": {
+        "Attach": 2,
+        "Release": 2,
+        "Update": 6
+      },
+      "issues": [],
+      "matched_commands": 10,
+      "sha256": {
+        "contacts": "fbd4cc0766c1f37310abebad1db3352275dbe8a538a39b9dc69431c7ee444242",
+        "executor": "fb4bfd6771422af09997c5d7ac0dc1c8ec3e00126fb1ccf63996ec8f11cb810f",
+        "main": "72d56aa31a33dacb3539faae2eb33f745e67ba0456799e81560507acbe44eabd"
+      },
+      "terminals": {
+        "Cancelled": 2
+      }
+    },
+    "InsufficientContactRefusal": {
+      "active_body_samples": 0,
+      "commands": {},
+      "issues": [],
+      "matched_commands": 0,
+      "sha256": {
+        "contacts": "03b4772786847db655c8787e18cf1b09f6bc516c4883a0708ec6c4f9c77f93ce",
+        "executor": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "main": "ece8b1d5c77419d328e6a66b6d3b87356b1531b6096369a19e9dc2a9d12b318f"
+      },
+      "terminals": {}
+    },
+    "LeftCubePlacement": {
+      "active_body_samples": 21,
+      "commands": {
+        "Attach": 1,
+        "Release": 1,
+        "Update": 3
+      },
+      "issues": [],
+      "matched_commands": 5,
+      "sha256": {
+        "contacts": "48dbc7bb77346e59505ce6b27ca9f419356e9d232eae3d0c5327cf53a2611d8b",
+        "executor": "bddb145df24e2a18b901c9e69f0fe913b652e78feaf27b05f9867a98ca3c4c64",
+        "main": "d02a5e0e1041547708f6bf61bcf2b1bdc03e93eb97f2527925fc6dd5432ec118"
+      },
+      "terminals": {
+        "Cancelled": 1
+      }
+    },
+    "LeftToRightHandover": {
+      "active_body_samples": 19,
+      "commands": {
+        "Attach": 1,
+        "Release": 1,
+        "Transfer": 1,
+        "Update": 3
+      },
+      "issues": [],
+      "matched_commands": 6,
+      "sha256": {
+        "contacts": "be6b6eb60df7a8557938340c30e6e5c644c57eede76d73a396c2d97001168a8b",
+        "executor": "23e43f390eb49d89cef24eedecf51f300017fe4139b22a1801da18a2fd4ecf6e",
+        "main": "410336574431a6d5a9cb1fe19be6b3697636391d3c16d6d7198a2403e00c5837"
+      },
+      "terminals": {
+        "Cancelled": 1
+      }
+    },
+    "MassFrictionComparison": {
+      "active_body_samples": 23,
+      "commands": {
+        "Attach": 2,
+        "Release": 2,
+        "Update": 3
+      },
+      "issues": [],
+      "matched_commands": 7,
+      "profiles": {
+        "high": {
+          "acquired_before_motion": true,
+          "attach_phase": "high_mass_high_friction_acquire",
+          "closed": true
+        },
+        "low": {
+          "acquired_before_motion": true,
+          "attach_phase": "low_mass_low_friction_acquire",
+          "closed": true
+        }
+      },
+      "sha256": {
+        "contacts": "c2ab517a4ce5af38dbd6252570dbb11c805e7e553a6ba598fd5642df03ae799f",
+        "executor": "9ea70e50caf26ce2183eea0c4670a683910c0cf3ac5428282cb456861b70016e",
+        "main": "697af78defabdc83afb053407846dbbeec9bfed8cbd7450a407bc5028b78056a"
+      },
+      "terminals": {
+        "Cancelled": 2
+      }
+    },
+    "ReleasedObjectIndependence": {
+      "active_body_samples": 12,
+      "commands": {
+        "Attach": 1,
+        "Release": 1,
+        "Update": 3
+      },
+      "issues": [],
+      "matched_commands": 5,
+      "sha256": {
+        "contacts": "5620a02d51a3c1576bec94291e4d6f5168bba712b312d5c7e26e5ce884fdb5ef",
+        "executor": "90f34f144a31b8349033a5506f2d6b5c18216550bf3304ab5275021367fd167f",
+        "main": "6fe7a1f45db754aab1350ed1a8f74104ba4954bed5b8f5ac414d1ca82edb4e2f"
+      },
+      "terminals": {
+        "Cancelled": 1
+      }
+    },
+    "RightSphereRotation": {
+      "active_body_samples": 17,
+      "commands": {
+        "Attach": 1,
+        "Release": 1,
+        "Update": 3
+      },
+      "issues": [],
+      "matched_commands": 5,
+      "sha256": {
+        "contacts": "7d53d3602c10d11306ee91dd0030e15d52183b553789b49b46f49db1374737f0",
+        "executor": "ac1e7f88257b4657665c7924bdd067387ab36dd47f0dc929354cf379c2694d04",
+        "main": "c055f3a8cd17057f576735656fd1dc320089484d16f8bc62fc35dd1b5810c2c3"
+      },
+      "terminals": {
+        "Cancelled": 1
+      }
+    },
+    "RightToLeftHandover": {
+      "active_body_samples": 21,
+      "commands": {
+        "Attach": 1,
+        "Release": 1,
+        "Transfer": 1,
+        "Update": 3
+      },
+      "issues": [],
+      "matched_commands": 6,
+      "sha256": {
+        "contacts": "b8a4321643b5fbf8cceb6eebafcd90efebac9ac9a427fe22e999e7be7b57326b",
+        "executor": "fd239e61e4f1a316112ad16e08732c8f41354e03bae2e1d40e7ea6513dbcd0a1",
+        "main": "24696d74af08000cd36937acd36afb1d58db4d1d25d213a42016da121f974f3e"
+      },
+      "terminals": {
+        "Cancelled": 1
+      }
+    },
+    "StaleDuplicateProtection": {
+      "active_body_samples": 13,
+      "commands": {
+        "Attach": 2,
+        "Release": 2,
+        "Update": 6
+      },
+      "issues": [],
+      "matched_commands": 10,
+      "sha256": {
+        "contacts": "17706efb618936645b91eaef1e9274fb07675543cb99da47b56b87bdcf2d22b0",
+        "executor": "9895ec03246bff467adecfc500ecbd2c6bea55734062ae2ce59c5df7d1373a6d",
+        "main": "1567449bb3b5758e44c2ffbbcde7a8780ba4763cee0df385d9603d7ae0c48fc8"
+      },
+      "terminals": {
+        "Cancelled": 2
+      }
+    },
+    "TrackingLossRecovery": {
+      "active_body_samples": 9,
+      "commands": {
+        "Attach": 2,
+        "Release": 2,
+        "Update": 6
+      },
+      "issues": [],
+      "matched_commands": 10,
+      "sha256": {
+        "contacts": "420152da91b184f86ea4de32e7022bf848db511ab42b9ef8b2cbf5a9181792af",
+        "executor": "768d5fc52f70c97e5c1942327349b055d5ffc78048136632767ca5cba2001fa1",
+        "main": "5c0f2a4e1fd2d6cc21fdb155048e3fc9323db5db6da94539cdbb759633735d51"
+      },
+      "terminals": {
+        "Cancelled": 2
+      }
+    }
+  },
+  "schema": "neuralife.codex-h09-001/1",
+  "scope": "SOFTWARE_REPLAY"
+}
