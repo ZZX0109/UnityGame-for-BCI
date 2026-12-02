@@ -40,11 +40,61 @@ namespace Neuralife.VirtualHand
         [Tooltip("Authorized-contact ingress consuming the positioned probes.")]
         public KeyboardContactIngress ingress;
 
-        [Tooltip("Host trust gate: everything is refused while false.")]
-        public bool hostAuthorized;
-
         [Tooltip("Contact depth (metres, board-local z) at which a tip counts as pressed.")]
         public float pressDepthMeters = 0.005f;
+
+        // r10 (hb-20261202-1517): the Host trust gate is no longer a public
+        // settable bool — tests and scene callers could self-authorize.
+        // Authorization flows through the epoch-gated Grant/Revoke API; the
+        // granted source epoch is monotonic (a stale epoch can never
+        // re-authorize or revoke a newer session).
+        private bool _hostAuthorized;
+        private long _authorizedEpoch;
+        private long _epochWatermark;
+
+        /// <summary>Whether the Host currently trusts this bridge.</summary>
+        public bool IsHostAuthorized { get { return _hostAuthorized; } }
+
+        /// <summary>The epoch of the currently (or most recently) authorized source session; 0 = never granted.</summary>
+        public long AuthorizedEpoch { get { return _authorizedEpoch; } }
+
+        /// <summary>
+        /// r10: grants Host trust for a source epoch. The epoch must be
+        /// strictly NEWER than every epoch seen before (the watermark) — a
+        /// replayed or stale epoch is refused. Granting trust implicitly
+        /// revokes any current session first (its episodes terminate).
+        /// </summary>
+        public bool GrantHostAuthority(long sourceEpoch)
+        {
+            if (sourceEpoch <= 0 || sourceEpoch <= _epochWatermark)
+            {
+                return false; // stale/replayed epoch: never re-authorize
+            }
+            if (_hostAuthorized)
+            {
+                RevokeAuthority(); // implicit pre-grant revocation
+            }
+            _epochWatermark = sourceEpoch;
+            _authorizedEpoch = sourceEpoch;
+            _hostAuthorized = true;
+            return true;
+        }
+
+        /// <summary>
+        /// r10: revokes Host trust BY SOURCE EPOCH — only the epoch that
+        /// currently holds authority may revoke it. All open episodes
+        /// terminate with their matching terminals (the ingress live-state
+        /// mirrors the revoked truth). A mismatched epoch is a typed no-op.
+        /// </summary>
+        public bool RevokeHostAuthority(long sourceEpoch)
+        {
+            if (!_hostAuthorized || sourceEpoch != _authorizedEpoch)
+            {
+                return false;
+            }
+            RevokeAuthority();
+            return true;
+        }
 
         /// <summary>The five intended fingertips with their canonical joint ids.</summary>
         public static readonly TrackedJoint[] TipJoints =
@@ -71,7 +121,7 @@ namespace Neuralife.VirtualHand
         /// every frame while the host authorizes; revocation terminates.</summary>
         private void Update()
         {
-            if (hostAuthorized)
+            if (_hostAuthorized)
             {
                 ConsumeJointFrame();
             }
@@ -88,7 +138,7 @@ namespace Neuralife.VirtualHand
         public void ConsumeJointFrame()
         {
             if (ingress == null) return;
-            if (!hostAuthorized) return; // Host trust gate
+            if (!_hostAuthorized) return; // Host trust gate (epoch-granted)
 
             for (int i = 0; i < TipJoints.Length; i++)
             {
@@ -174,7 +224,7 @@ namespace Neuralife.VirtualHand
         /// </summary>
         public void RevokeAuthority()
         {
-            hostAuthorized = false;
+            _hostAuthorized = false;
             foreach (var kv in _liveEpisodes)
             {
                 ingress.HandleContactUp(kv.Value, kv.Key);

@@ -20,6 +20,9 @@ namespace Neuralife.VirtualHand.Tests
     {
         private const string ScenePath = "Assets/VirtualHand/Scenes/VirtualKeyboardLab.unity";
 
+        /// <summary>r10: per-test epoch source for GrantHostAuthority calls.</summary>
+        private long s_epoch;
+
         [Test]
         public void R7_Scene_ReferencesIngressBridgeMesh_NoOrphanGuids()
         {
@@ -57,7 +60,7 @@ namespace Neuralife.VirtualHand.Tests
             fake.SetTip(TrackedJoint.IndexTip, transform: null, boardLocalPoint: new Vector3(keyF.x, keyF.y, 0f));
 
             ingress.ResetSession();
-            bridge.hostAuthorized = true;
+            Assert.IsTrue(bridge.GrantHostAuthority(++s_epoch), "epoch grant must succeed");
             bridge.ConsumeJointFrame();
 
             Assert.AreEqual(1, ingress.ConfirmedCount,
@@ -99,7 +102,7 @@ namespace Neuralife.VirtualHand.Tests
 
             ingress.ResetSession();
             bridge.jointSource = fake;
-            bridge.hostAuthorized = true;
+            Assert.IsTrue(bridge.GrantHostAuthority(++s_epoch), "epoch grant must succeed");
             bridge.ConsumeJointFrame();
 
             ingress.Counters(out var confirmed, out var dup, out var missed, out var cancelled, out var staleUp);
@@ -122,7 +125,7 @@ namespace Neuralife.VirtualHand.Tests
             fake.SetTip(TrackedJoint.IndexTip, null, new Vector3(keyF.x, keyF.y, 0f));
 
             ingress.ResetSession();
-            bridge.hostAuthorized = false; // Host trust gate closed
+            bridge.RevokeHostAuthority(s_epoch); // Host trust gate closed
             bridge.ConsumeJointFrame();
 
             Assert.AreEqual(0, ingress.ConfirmedCount, "untrusted input produces no contacts");
@@ -212,7 +215,7 @@ namespace Neuralife.VirtualHand.Tests
             fake.SetTip(TrackedJoint.IndexTip, null, new Vector3(keyF.x, keyF.y, 0f));
 
             ingress.ResetSession();
-            bridge.hostAuthorized = true;
+            Assert.IsTrue(bridge.GrantHostAuthority(++s_epoch), "epoch grant must succeed");
             bridge.ConsumeJointFrame();
             Assert.AreEqual(1, ingress.ConfirmedCount, "episode opens under authority");
 
@@ -243,13 +246,113 @@ namespace Neuralife.VirtualHand.Tests
             fake.SetTip(TrackedJoint.IndexTip, null, new Vector3(keyF.x, keyF.y, 0f));
 
             ingress.ResetSession();
-            bridge.hostAuthorized = true;
+            Assert.IsTrue(bridge.GrantHostAuthority(++s_epoch), "epoch grant must succeed");
             bridge.ConsumeJointFrame();
 
             Assert.IsTrue(ingress.IsHeld(KeyboardLab.Finger.LeftIndex),
                 "the LEFT bridge maps IndexTip to LeftIndex (no cross-hand mixing)");
             Assert.IsFalse(ingress.IsHeld(KeyboardLab.Finger.RightIndex),
                 "no RightIndex episode may appear from a left-side bridge");
+        }
+
+        // ---- r10 (hb-20261202-1517): epoch-gated authority + link wiring ----
+
+        [Test]
+        public void R10_StaleEpoch_CannotRevokeOrRegrant()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var bridge = UnityEngine.Object.FindObjectOfType<KeyboardContactBridge>();
+            Assert.IsTrue(scene.IsValid() && bridge != null);
+
+            Assert.IsFalse(bridge.IsHostAuthorized, "starts unauthorized");
+            Assert.IsFalse(bridge.GrantHostAuthority(0), "epoch 0 is never grantable");
+            Assert.IsFalse(bridge.GrantHostAuthority(-5), "negative epoch refused");
+            Assert.IsTrue(bridge.GrantHostAuthority(100), "first grant opens epoch 100");
+            Assert.AreEqual(100, bridge.AuthorizedEpoch);
+
+            Assert.IsFalse(bridge.GrantHostAuthority(50), "a STALE epoch cannot re-grant");
+            Assert.AreEqual(100, bridge.AuthorizedEpoch, "authority stays with epoch 100");
+            Assert.IsFalse(bridge.RevokeHostAuthority(50), "a stale epoch cannot revoke");
+            Assert.IsTrue(bridge.IsHostAuthorized, "revocation by wrong epoch is a no-op");
+            Assert.IsTrue(bridge.RevokeHostAuthority(100), "only the holding epoch revokes");
+            Assert.IsFalse(bridge.IsHostAuthorized);
+            Assert.IsFalse(bridge.RevokeHostAuthority(100), "revoked epoch cannot revoke twice");
+        }
+
+        [Test]
+        public void R10_RevokeTerminatesOpenEpisodes_ThroughRealIngress()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var ingress = UnityEngine.Object.FindObjectOfType<KeyboardContactIngress>();
+            var bridge = UnityEngine.Object.FindObjectOfType<KeyboardContactBridge>();
+            Assert.IsTrue(scene.IsValid() && bridge != null && ingress != null);
+
+            var fake = new FakeJointSource();
+            bridge.jointSource = fake;
+            var keyF = KeyboardLab.KeyCenterMeters('F');
+            fake.SetTip(TrackedJoint.IndexTip, null, new Vector3(keyF.x, keyF.y, 0f));
+
+            ingress.ResetSession();
+            Assert.IsTrue(bridge.GrantHostAuthority(++s_epoch));
+            bridge.ConsumeJointFrame();
+            Assert.IsTrue(ingress.IsHeld(KeyboardLab.Finger.LeftIndex), "F is held");
+
+            // Epoch-matched revocation terminates the open episode: the
+            // ingress live-state mirrors the revoked truth.
+            Assert.IsTrue(bridge.RevokeHostAuthority(s_epoch));
+            Assert.IsFalse(ingress.IsHeld(KeyboardLab.Finger.LeftIndex),
+                "revocation must release the open episode at the ingress");
+            bridge.ConsumeJointFrame();
+            Assert.AreEqual(1, ingress.ConfirmedCount,
+                "the closed gate probes nothing new (still the single pre-revoke Down)");
+            Assert.IsFalse(ingress.IsHeld(KeyboardLab.Finger.LeftIndex),
+                "and nothing reopens while trust is withdrawn");
+        }
+
+        [Test]
+        public void R10_AuthorityLink_DrivesGrantRevokeByTrackingLifecycle()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var ingress = UnityEngine.Object.FindObjectOfType<KeyboardContactIngress>();
+            var bridge = UnityEngine.Object.FindObjectOfType<KeyboardContactBridge>();
+            Assert.IsTrue(scene.IsValid() && bridge != null && ingress != null);
+
+            // The scene already carries the serialized link (r10 wiring);
+            // reuse it — a second AddComponent is illegal (DisallowMultiple).
+            var link = UnityEngine.Object.FindObjectOfType<KeyboardHostAuthorityLink>();
+            Assert.IsNotNull(link, "the scene must carry the authority link");
+            var fake = new FakeJointSource();
+            link.BindSource(fake, SeatedHandSide.Left);
+            Assert.AreSame(fake, bridge.jointSource,
+                "the link must inject the non-serializable source into the bridge");
+
+            ingress.ResetSession();
+            var keyF = KeyboardLab.KeyCenterMeters('F');
+            fake.SetTip(TrackedJoint.IndexTip, null, new Vector3(keyF.x, keyF.y, 0f));
+
+            // Tracking appears: the link grants a NEW epoch through the gate.
+            link.DriveForTest(true);
+            Assert.IsTrue(link.IsGranted && bridge.IsHostAuthorized);
+            Assert.AreEqual(1, link.CurrentEpoch);
+
+            // The bridge can now consume a real authorized frame end to end.
+            bridge.ConsumeJointFrame();
+            Assert.AreEqual(1, ingress.ConfirmedCount,
+                "authorized ingress flow: source -> bridge -> canonical seam -> ingress");
+
+            // Tracking lost: revocation BY EPOCH releases the episode.
+            fake.ClearTip(TrackedJoint.IndexTip);
+            link.DriveForTest(false);
+            Assert.IsFalse(bridge.IsHostAuthorized, "loss revokes trust");
+            Assert.IsFalse(ingress.IsHeld(KeyboardLab.Finger.LeftIndex),
+                "the open episode terminated on tracking loss");
+
+            // Recovery opens a NEW epoch; the stale one stays dead.
+            fake.SetTip(TrackedJoint.IndexTip, null, new Vector3(keyF.x, keyF.y, 0f));
+            link.DriveForTest(true);
+            Assert.AreEqual(2, link.CurrentEpoch, "recovery must open a new epoch");
+            Assert.IsTrue(bridge.IsHostAuthorized);
+            UnityEngine.Object.DestroyImmediate(link);
         }
     }
 }
