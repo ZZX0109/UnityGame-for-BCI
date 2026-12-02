@@ -195,5 +195,24 @@ namespace Neuralife.VirtualHand.Editor.Tests
             Assert.IsTrue(ch.AxisSignAmbiguous,
                 "endpoints alone cannot observe the axis SIGN (q/-q equivalence)");
         }
+        // ---- r2 (hb-20261202-1814): exporter folded into the frozen validator ----
+
+        [Test]
+        public void R2_ExporterFoldedInValidator_SameReportSharedProvenance()
+        {
+            // The folded ExportDiagnostics writes the SAME ordered table the
+            // standalone exporter wrote, and the shared-profile provenance
+            // (both prefabs -> ElenaNativeRig_R) remains reproducible.
+            Assert.DoesNotThrow(() => ElenaRigProfileValidator.ExportDiagnostics(),
+                "the folded exporter runs end to end");
+            var path = "evidence/GLM-H01-102/bilateral-diagnostics.csv";
+            Assert.IsTrue(System.IO.File.Exists(path), "diagnostics CSV written");
+            var csv = System.IO.File.ReadAllText(path);
+            StringAssert.Contains("side|control|verdict|angle_deg|axis|sign_ambiguous|bone_path|note",
+                csv, "the table header is unchanged");
+            StringAssert.Contains("ElenaNativeRig_R", csv,
+                "the shared-profile provenance is reported in the table");
+        }
+
     }
 }

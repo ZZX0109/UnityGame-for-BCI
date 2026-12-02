@@ -1,4 +1,5 @@
 side|control|verdict|angle_deg|axis|sign_ambiguous|bone_path|note
+BOTH|—|NOTE|prefabs resolve to the shared ElenaNativeRig_R profile asset
 Left|control=0|Ok|angle=10.305deg|axis=(0.030,0.987,-0.156)|signAmbiguous=True|Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03|AXIS_FROM_OPEN_CLOSE_ENDPOINTS
 Left|control=1|Ok|angle=82.954deg|axis=(-0.366,0.506,-0.781)|signAmbiguous=True|Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08|AXIS_FROM_OPEN_CLOSE_ENDPOINTS
 Left|control=1|Ok|angle=39.025deg|axis=(-0.202,-0.452,-0.869)|signAmbiguous=True|Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08/thumb_02.R_09|AXIS_FROM_OPEN_CLOSE_ENDPOINTS

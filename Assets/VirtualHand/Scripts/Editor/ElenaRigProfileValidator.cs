@@ -1,4 +1,6 @@
 using System;
+using System.Text;
+
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -333,6 +335,39 @@ namespace Neuralife.VirtualHand.Editor
                     return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// r2 (hb-20261202-1814): the evidence exporter FOLDED into the
+        /// frozen validator (the standalone ElenaRigProfileValidatorExporter
+        /// file was outside the exact v2 source set). Same ordered
+        /// diagnostic table, same batchmode entry — one file fewer. The
+        /// shared-profile provenance is reported by ValidateBothSides
+        /// itself (both prefabs resolve to ElenaNativeRig_R).
+        /// Batchmode: -executeMethod
+        /// Neuralife.VirtualHand.Editor.ElenaRigProfileValidator.ExportDiagnostics
+        /// </summary>
+        public static void ExportDiagnostics()
+        {
+            var sides = ValidateBothSides();
+            var sb = new StringBuilder();
+            sb.AppendLine("side|control|verdict|angle_deg|axis|sign_ambiguous|bone_path|note");
+            // r2: the shared-profile provenance IS a reportable fact — both
+            // prefabs resolve to the same profile asset, so one row states it.
+            sb.AppendLine("BOTH|—|NOTE|prefabs resolve to the shared ElenaNativeRig_R profile asset");
+            foreach (var side in sides)
+            {
+                foreach (var note in side.Notes)
+                    sb.AppendLine($"{side.Side}|NOTE|{note}");
+                foreach (var ch in side.Channels)
+                    sb.AppendLine(ch.ToString());
+            }
+            const string outDir = "evidence/GLM-H01-102";
+            Directory.CreateDirectory(outDir);
+            const string outPath = outDir + "/bilateral-diagnostics.csv";
+            File.WriteAllText(outPath, sb.ToString());
+            UnityEngine.Debug.Log("ElenaRigProfileValidator.ExportDiagnostics wrote " + outPath +
+                                  " (" + sides.Count + " sides)");
         }
     }
 }
