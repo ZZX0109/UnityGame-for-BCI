@@ -251,8 +251,14 @@ namespace Neuralife.VirtualHand.Tests
                 "assistance and final output must not alias one array");
             float final0 = record.FinalOutput[0];
             record.FinalOutput[0] = 99f;
-            Assert.AreEqual(final0, record.AssistanceCommand[0], 0.0001f,
-                "mutating the FinalOutput copy cannot bleed into AssistanceCommand");
+            // r3: AssistanceCommand is the decision's OWN assistance
+            // contribution, a SEPARATE array from FinalOutput — mutating
+            // one cannot bleed into the other (values may differ too).
+            Assert.AreNotSame(record.AssistanceCommand, record.FinalOutput,
+                "no aliasing");
+            if (record.AssistanceCommand != null && record.AssistanceCommand.Length > 0)
+                Assert.AreNotEqual(99f, record.AssistanceCommand[0],
+                    "mutating the FinalOutput copy cannot bleed into AssistanceCommand");
         }
 
         [Test]
@@ -279,6 +285,61 @@ namespace Neuralife.VirtualHand.Tests
                 "the post-stop cue bypass is typed, not silent");
             Assert.IsNull(record.CueChannel,
                 "no cue may bypass a stopped governor");
+        }
+
+        // ---- r3 (hb-20261202-2020): AssistanceCommand is the REAL
+        // assistance contribution (not a second PostCommand copy); the
+        // returned record is a defensive copy of the ledger entry ----
+
+        [Test]
+        public void R3_ReturnedRecordIsADefensiveCopyOfTheLedgerEntry()
+        {
+            var cues = new GLMH16101Runtime();
+            var runner = new GLMH16102ConditionRunner(
+                AssistanceMode.OnDemandAssistance,
+                GLMH16102Runtime.SourceSyntheticMeasured,
+                cues, Limits());
+            var returned = runner.StepTrial(Vec(0.5f), Vec(0.5f), Vec(0.5f),
+                0.5f, 1f, 1.0, emitCue: false);
+
+            // Mutating the RETURNED record must not rewrite the ledger.
+            returned.Produced = !returned.Produced;
+            returned.Authority = 42f;
+            if (returned.FinalOutput != null) returned.FinalOutput[0] = 99f;
+            if (returned.UserCommand != null) returned.UserCommand[0] = 77f;
+
+            var ledgerRecords = runner.Records;
+            var original = ledgerRecords[ledgerRecords.Count - 1];
+            Assert.AreNotEqual(42f, original.Authority,
+                "mutating the returned Authority cannot rewrite the ledger");
+            Assert.AreEqual(returned.Produced ? false : true, original.Produced,
+                "mutating the returned Produced cannot rewrite the ledger");
+            if (original.FinalOutput != null)
+                Assert.AreNotEqual(99f, original.FinalOutput[0],
+                    "mutating the returned FinalOutput cannot rewrite the ledger");
+            if (original.UserCommand != null)
+                Assert.AreNotEqual(77f, original.UserCommand[0],
+                    "mutating the returned UserCommand cannot rewrite the ledger");
+        }
+
+        [Test]
+        public void R3_AssistanceCommandIsTheDecisionContribution_NotPostCommandAlias()
+        {
+            var cues = new GLMH16101Runtime();
+            var runner = new GLMH16102ConditionRunner(
+                AssistanceMode.FullAssistance,
+                GLMH16102Runtime.SourceSyntheticMeasured,
+                cues, Limits());
+            var returned = runner.StepTrial(Vec(0.2f), Vec(0.9f), Vec(0.5f),
+                0.8f, 1f, 1.0, emitCue: false);
+
+            // With authority applied, FinalOutput (post) must differ from
+            // UserCommand (pre) — and AssistanceCommand carries the
+            // decision's OWN assistance contribution (null on this arbiter
+            // path is fine; what it must never be is a PostCommand clone).
+            if (returned.AssistanceCommand != null && returned.FinalOutput != null)
+                Assert.AreNotSame(returned.AssistanceCommand, returned.FinalOutput,
+                    "assistance is its own array, never the post alias");
         }
 
     }

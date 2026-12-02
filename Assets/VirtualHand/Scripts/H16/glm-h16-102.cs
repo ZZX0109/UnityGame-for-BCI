@@ -162,6 +162,32 @@ namespace Neuralife.VirtualHand.Experiments.Embodied
             return a == null ? null : (float[])a.Clone();
         }
 
+        /// <summary>
+        /// r3 (hb-20261202-2020): the caller-facing trial record is a
+        /// DEFENSIVE COPY — the ledger keeps the original so a caller
+        /// mutating their returned record cannot rewrite logged history.
+        /// Array fields are cloned per copy.
+        /// </summary>
+        private static EmbodiedTrialRecord CopyRecord(EmbodiedTrialRecord r)
+        {
+            return new EmbodiedTrialRecord
+            {
+                ConditionId = r.ConditionId,
+                Mode = r.Mode,
+                SourceCondition = r.SourceCondition,
+                TrialIndex = r.TrialIndex,
+                Produced = r.Produced,
+                Refusal = r.Refusal,
+                UserCommand = Copy(r.UserCommand),
+                AssistanceCommand = Copy(r.AssistanceCommand),
+                Authority = r.Authority,
+                FinalOutput = Copy(r.FinalOutput),
+                GovernorEventKind = r.GovernorEventKind,
+                GovernorEventAccepted = r.GovernorEventAccepted,
+                CueChannel = r.CueChannel,
+            };
+        }
+
         public GLMH16102ConditionRunner(AssistanceMode mode, string source,
             GLMH16101Runtime cues, JointCommandLimits limits)
         {
@@ -213,7 +239,7 @@ namespace Neuralife.VirtualHand.Experiments.Embodied
                     record.Refusal = "mirror-display-only-no-measured-path;stopped";
                 _records.Add(record);
                 _trialIndex++;
-                return record;
+                return CopyRecord(record);
             }
 
             var result = _governor.Step(measurement, intent, assistance,
@@ -229,7 +255,11 @@ namespace Neuralife.VirtualHand.Experiments.Embodied
                 // distinct: FinalOutput is the composed post-authority
                 // output, not an alias of the assistance array.
                 record.UserCommand = Copy(result.Decision.PreCommand);
-                record.AssistanceCommand = Copy(result.Decision.PostCommand);
+                // r3 (hb-20261202-2020): the assistance contribution is the
+                // decision's OWN AssistanceCommand — NOT a second copy of
+                // PostCommand. FinalOutput stays the composed post-authority
+                // output. Each field is its own defensive copy.
+                record.AssistanceCommand = Copy(result.Decision.LedgerEntry.AssistanceCommand);
                 record.FinalOutput = Copy(result.Decision.PostCommand);
                 record.Authority = result.Decision.AuthorityApplied;
             }
@@ -238,7 +268,7 @@ namespace Neuralife.VirtualHand.Experiments.Embodied
                     UnityEngine.Vector3.zero, timeSeconds));
             _records.Add(record);
             _trialIndex++;
-            return record;
+            return CopyRecord(record);
         }
 
         private static void RecordCue(EmbodiedTrialRecord record, FeedbackCue cue)

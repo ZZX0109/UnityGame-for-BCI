@@ -1,0 +1,20 @@
+{
+  "task": "GLM-H16-102",
+  "round": "r3",
+  "review_round": "hb-20261202-2020",
+  "filter": "Neuralife.VirtualHand.Tests.GLMH16102Tests",
+  "total": 12,
+  "passed": 12,
+  "failed": 0,
+  "regression": {
+    "total": 580,
+    "passed": 579,
+    "failed": 1,
+    "pre_existing": "AvatarBlueOutlineRenderTests (-nographics avatar pixel baseline)"
+  },
+  "fixes": [
+    "AssistanceCommand = LedgerEntry.AssistanceCommand (the decision's REAL assistance contribution; was a second PostCommand copy)",
+    "returned trial record is a defensive CopyRecord \u2014 the ledger keeps the original, caller mutation cannot rewrite history",
+    "r2 aliasing assertion updated to the new contract (separate arrays, mutation cannot bleed)"
+  ]
+}
