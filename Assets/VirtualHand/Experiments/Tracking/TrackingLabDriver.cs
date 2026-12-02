@@ -127,7 +127,11 @@ namespace Neuralife.VirtualHand.Experiments.Tracking
             _crossTalkCount = 0;
             _sideOrdinal.Clear(); _latestOtherFrame.Clear();
             _streak.Clear(); _firstRecoverySeq.Clear(); _sawLoss.Clear();
-            if (autoBuildAndPlay) BuildStandardFixtures();
+            // r5 (hb-20261202-2020): the SCENE auto-play must exercise the
+            // accepted INDEPENDENT loss contrast (left loses 12, right
+            // streams 0 missing, then one stale refusal) — the both-sides
+            // standard fixture was the r2 draft, not the reviewed scenario.
+            if (autoBuildAndPlay) BuildIndependentLossFixtures();
             _playEpoch++;
 
             foreach (var fixture in new[] { left, right })
@@ -166,10 +170,13 @@ namespace Neuralife.VirtualHand.Experiments.Tracking
                 var report = supervisor.Report(frame.Measured, frame.TimeSeconds);
                 bool supervisedOk = report.Accepted;
 
+                // r5 (hb-20261202-2020): a REFUSED frame is not filter
+                // input — it reaches neither ProcessWithRotations nor the
+                // lastFrameTime ledger, so the next ACCEPTED frame keeps a
+                // causal dt against the last frame the filter actually saw.
                 double dt = 0.001; // first frame: minimal positive dt
                 if (lastFrameTime.TryGetValue(fixture.Side, out var prevT))
                     dt = Math.Max(0.001, t - prevT);
-                lastFrameTime[fixture.Side] = t;
 
                 // r3 fault contrast: crossed FEED — this side's filter
                 // receives the OTHER side's latest input (the cross-side
@@ -188,7 +195,18 @@ namespace Neuralife.VirtualHand.Experiments.Tracking
                     validity[j] = frame.Valid && frame.Measured;
                 }
 
-                var outFrame = filter.ProcessWithRotations(positions, rotations, validity, dt);
+                TrackingStabilityFilter.FrameOut outFrame = null;
+                if (supervisedOk)
+                {
+                    lastFrameTime[fixture.Side] = t;
+                    outFrame = filter.ProcessWithRotations(positions, rotations, validity, dt);
+                }
+                else
+                {
+                    // Typed refusal: the filter state is UNTOUCHED. The
+                    // output record still carries the refusal code.
+                    outFrame = null;
+                }
                 var rec = new OutputRecord
                 {
                     TimeSeconds = t,
@@ -242,7 +260,8 @@ namespace Neuralife.VirtualHand.Experiments.Tracking
                 _outputs.Add(rec);
 
                 if (!frame.Measured) _missing[fixture.Side]++;
-                else if (frame.Valid && supervisedOk && outFrame.Measured) _valid[fixture.Side]++;
+                else if (frame.Valid && supervisedOk &&
+                         outFrame != null && outFrame.Measured) _valid[fixture.Side]++;
                 else _refused[fixture.Side]++;
             }
         }

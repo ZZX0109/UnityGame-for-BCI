@@ -1,0 +1,77 @@
+{
+  "task": "GLM-H07-103",
+  "round": "r5",
+  "review_round": "hb-20261202-2020",
+  "filter": "Neuralife.VirtualHand.Tests.GLMH07103Tests",
+  "total": 11,
+  "passed": 11,
+  "failed": 0,
+  "unity": "2022.3.62f3c1",
+  "platform": "EditMode",
+  "regression": {
+    "filter": "Neuralife.VirtualHand.Tests",
+    "total": 428,
+    "passed": 427,
+    "failed": 1,
+    "pre_existing_failures": [
+      "AvatarBlueOutlineRenderTests (-nographics avatar pixel baseline)"
+    ]
+  },
+  "cases": [
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH07103Tests.LongReplay_Over3000Frames_TraceAndErrorRecomputable",
+      "result": "Passed",
+      "duration_ms": 54
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH07103Tests.R3_ExportTrace_DenominatorsAndRecoveryRecomputable",
+      "result": "Passed",
+      "duration_ms": 71
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH07103Tests.R3_SceneEntry_CarriesAutoPlayDriver",
+      "result": "Passed",
+      "duration_ms": 209
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH07103Tests.R3_SwapFault_MakesCrossTalkDetectorNonZero",
+      "result": "Passed",
+      "duration_ms": 8
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH07103Tests.R4_IndependentLoss_OtherSideKeepsStreaming",
+      "result": "Passed",
+      "duration_ms": 2
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH07103Tests.R5_RefusedFrameArrivingLast_LeavesFilterAndDtLedgerUntouched",
+      "result": "Passed",
+      "duration_ms": 3
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH07103Tests.R5_SceneAutoPlay_UsesIndependentLossScenario",
+      "result": "Passed",
+      "duration_ms": 2
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH07103Tests.RecoveryTime_IsRecomputableFromRecord",
+      "result": "Passed",
+      "duration_ms": 1
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH07103Tests.ScenarioSummary_IsMachineReadable",
+      "result": "Passed",
+      "duration_ms": 0
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH07103Tests.ThreeBucketInvariant_HoldsPerSide",
+      "result": "Passed",
+      "duration_ms": 1
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH07103Tests.ZeroCrossTalk_SidesStaySeparate",
+      "result": "Passed",
+      "duration_ms": 1
+    }
+  ]
+}

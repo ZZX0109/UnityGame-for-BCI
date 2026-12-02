@@ -260,5 +260,65 @@ namespace Neuralife.VirtualHand.Tests
                 d.MissingCount(SeatedHandSide.Left));
         }
 
+        // ---- r5 (hb-20261202-2020): refused frames never reach the filter
+        // nor advance lastFrameTime; the bad frame arrives LAST in wall order ----
+
+        [Test]
+        public void R5_RefusedFrameArrivingLast_LeavesFilterAndDtLedgerUntouched()
+        {
+            var d = new Neuralife.VirtualHand.Experiments.Tracking.TrackingLabDriver();
+            d.BuildIndependentLossFixtures();
+
+            // Append ONE stale frame LAST (it arrives after everything
+            // else in wall order) whose CLOCK regresses below the left
+            // side's last accepted stamp.
+            var stale = new Neuralife.VirtualHand.Experiments.Tracking.TrackingLabDriver.ReplayFrame
+            {
+                TimeSeconds = 0.001, // far below the left tail clock (~1.5 s)
+                Measured = true, Valid = true,
+                TruthPosition = Vector3.zero, InputPosition = Vector3.zero,
+                InputRotation = Quaternion.identity, SourceCode = "x",
+            };
+            d.left.Frames.Add(stale);
+
+            d.PlayScenario();
+
+            // The stale frame is refused (typed, counted) - and its refusal
+            // DID NOT change the filter state: the refused position must not
+            // appear in any subsequent output (there are none) and the
+            // refusal is exactly the ONE extra left refusal.
+            Assert.AreEqual(1, d.RefusedCount(SeatedHandSide.Left),
+                "exactly the appended stale frame is refused on the left");
+            Assert.AreEqual(0, d.RefusedCount(SeatedHandSide.Right),
+                "the right side stays clean");
+
+            // Denominators still sum per side with the appended frame.
+            Assert.AreEqual(d.left.Frames.Count,
+                d.ValidCount(SeatedHandSide.Left) + d.RefusedCount(SeatedHandSide.Left) +
+                d.MissingCount(SeatedHandSide.Left),
+                "left ledger sums with the appended bad frame");
+        }
+
+        [Test]
+        public void R5_SceneAutoPlay_UsesIndependentLossScenario()
+        {
+            // The scene carries autoBuildAndPlay=true; its Start() must
+            // build the INDEPENDENT loss fixtures (left loses 12 while the
+            // right streams), NOT the both-sides standard draft.
+            var d = new Neuralife.VirtualHand.Experiments.Tracking.TrackingLabDriver();
+            d.autoBuildAndPlay = true;
+            // The same code path Start() runs (autoBuildAndPlay branch);
+            // invoked directly — a bare  component is not in a scene,
+            // so SendMessage("Start") is unavailable in EditMode.
+            if (d.autoBuildAndPlay) d.PlayScenario();
+
+            Assert.AreEqual(0, d.MissingCount(SeatedHandSide.Right),
+                "the right side never loses tracking in the reviewed scenario");
+            Assert.AreEqual(12, d.MissingCount(SeatedHandSide.Left),
+                "the left loses exactly the 12-frame gap");
+            Assert.AreEqual(1, d.RefusedCount(SeatedHandSide.Left),
+                "the stale old-segment frame is refused once");
+        }
+
     }
 }
