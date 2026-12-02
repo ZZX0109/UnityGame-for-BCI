@@ -14,7 +14,7 @@ namespace Neuralife.VirtualHand.Tests
     /// </summary>
     public class UltraleapJointSourceTests
     {
-        static UltraleapJointSource.LeapHand LeapHandRight(string handedness = "right")
+        static UltraleapJointSource.LeapHand LeapHandRight(string handedness = "right", long frameId = 77)
         {
             var joints = new Vector3[25];
             for (int i = 0; i < 25; i++)
@@ -25,7 +25,7 @@ namespace Neuralife.VirtualHand.Tests
                 JointPositionsMm = joints,
                 WristPositionMm = joints[0],
                 ElbowPositionMm = null, // arm absent
-                FrameId = 77,
+                FrameId = frameId,
             };
         }
 
@@ -101,8 +101,9 @@ namespace Neuralife.VirtualHand.Tests
                     trackingOriginId: "ul-replay", inputSource: "software-replay");
 
                 Assert.IsTrue(source.Start(), "first Start binds");
-                Assert.IsFalse(source.Start(), "a second binding while active is refused");
-                StringAssert.Contains("duplicate", source.LastNote);
+                // r2: Start is IDEMPOTENT on the same instance, as documented.
+                Assert.IsTrue(source.Start(), "a repeated Start on the running adapter is a no-op success");
+                Assert.AreEqual("already-started", source.LastNote);
 
                 Assert.IsTrue(source.IsRunning);
                 source.Stop();
@@ -113,6 +114,7 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.IsTrue(source.Start(), "reconnect via Start");
                 Assert.IsTrue(source.TryGetJoints(SeatedHandSide.Right, out var samples));
                 Assert.AreEqual(26, samples.Length);
+                source.Stop(); // test hygiene: release the authority slot
             }
             finally
             {
@@ -127,24 +129,43 @@ namespace Neuralife.VirtualHand.Tests
                 side => null, Identity, clock: () => 1.0,
                 trackingOriginId: "ul-replay", inputSource: "software-replay");
             source.Start();
-            Assert.IsFalse(source.TryGetJoints(SeatedHandSide.Left, out var samples));
-            StringAssert.Contains("missing", source.LastNote);
+            try
+            {
+                Assert.IsFalse(source.TryGetJoints(SeatedHandSide.Left, out var samples));
+                StringAssert.Contains("missing", source.LastNote);
+            }
+            finally
+            {
+                source.Stop(); // release the authority slot (test hygiene)
+            }
         }
 
         [Test]
         public void OneHandOnly_OtherSideReturnsFalse()
         {
-            // Only the right hand is tracked (provider null for left).
+            // Only the right hand is tracked (provider null for left); the
+            // tracked side serves ADVANCING service frames (r2: a repeated
+            // frame id is a typed stale refusal, so a live hand must advance).
+            long frameId = 77;
             var source = new UltraleapJointSource(
-                side => side == SeatedHandSide.Right ? LeapHandRight() : (UltraleapJointSource.LeapHand?)null,
+                side => side == SeatedHandSide.Right
+                    ? LeapHandRight(frameId: frameId++)
+                    : (UltraleapJointSource.LeapHand?)null,
                 Identity, clock: () => 2.0,
                 trackingOriginId: "ul-replay", inputSource: "software-replay");
             source.Start();
-            Assert.IsTrue(source.TryGetJoints(SeatedHandSide.Right, out _));
-            Assert.IsFalse(source.TryGetJoints(SeatedHandSide.Left, out _),
-                "the untracked hand reports false without affecting the tracked one");
-            Assert.IsTrue(source.TryGetJoints(SeatedHandSide.Right, out _),
-                "the tracked hand keeps serving");
+            try
+            {
+                Assert.IsTrue(source.TryGetJoints(SeatedHandSide.Right, out _));
+                Assert.IsFalse(source.TryGetJoints(SeatedHandSide.Left, out _),
+                    "the untracked hand reports false without affecting the tracked one");
+                Assert.IsTrue(source.TryGetJoints(SeatedHandSide.Right, out _),
+                    "the tracked hand keeps serving (advancing frame id)");
+            }
+            finally
+            {
+                source.Stop();
+            }
         }
 
         [Test]
@@ -171,12 +192,212 @@ namespace Neuralife.VirtualHand.Tests
                 source.Start();
                 Assert.AreEqual("ul-replay", source.TrackingOriginId);
                 Assert.AreEqual("software-replay", source.InputSource);
-                Assert.IsTrue(source.TryGetJoints(SeatedHandSide.Right, out _));
-                Assert.AreEqual(now, source.Timestamp, 1e-9);
+                try
+                {
+                    Assert.IsTrue(source.TryGetJoints(SeatedHandSide.Right, out _));
+                    Assert.AreEqual(now, source.Timestamp, 1e-9);
+                }
+                finally
+                {
+                    source.Stop();
+                }
             }
             finally
             {
                 UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        // ---- r2 (hb-20261203 review): identity, freshness and finite gates ----
+
+        [Test]
+        public void R2_DuplicateSubsystem_SecondInstanceRefused_ThenAdmittedAfterStop()
+        {
+            var go = new GameObject("ulR2a");
+            var go2 = new GameObject("ulR2b");
+            try
+            {
+                var first = new UltraleapJointSource(
+                    side => LeapHandRight(), Identity, clock: () => 1.0,
+                    trackingOriginId: "ul-replay", inputSource: "software-replay");
+                var second = new UltraleapJointSource(
+                    side => LeapHandRight(), Identity, clock: () => 1.0,
+                    trackingOriginId: "ul-replay", inputSource: "software-replay");
+
+                Assert.IsTrue(first.Start(), "the first adapter binds");
+                Assert.IsFalse(second.Start(), "a SECOND instance cannot bind while one is active");
+                Assert.AreEqual("duplicate-subsystem", second.LastNote);
+
+                first.Stop(); // the authority slot is released
+                Assert.IsTrue(second.Start(), "after the first stops, the second binds");
+                second.Stop(); // test hygiene
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+                UnityEngine.Object.DestroyImmediate(go2);
+            }
+        }
+
+        [Test]
+        public void R2_HandednessMismatch_IsTypedRefusal()
+        {
+            var go = new GameObject("ulR2mm");
+            try
+            {
+                // The service reports a RIGHT hand but LEFT is requested.
+                var source = new UltraleapJointSource(
+                    side => LeapHandRight(), Identity, clock: () => 1.0,
+                    trackingOriginId: "ul-replay", inputSource: "software-replay");
+                source.Start();
+                try
+                {
+                    Assert.IsFalse(source.TryGetJoints(SeatedHandSide.Left, out _),
+                        "a right service frame is never relabelled as left");
+                    StringAssert.Contains("handedness-mismatch", source.LastNote);
+
+                    // The matching side still serves.
+                    Assert.IsTrue(source.TryGetJoints(SeatedHandSide.Right, out _),
+                        "the declared-handedness side serves normally");
+                }
+                finally
+                {
+                    source.Stop();
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void R2_DuplicateOrRegressingFrameId_Refused_AdvancingAdmitted()
+        {
+            var go = new GameObject("ulR2fid");
+            try
+            {
+                long frameId = 100;
+                var source = new UltraleapJointSource(
+                    side => LeapHandRight(frameId: frameId), Identity, clock: () => 1.0,
+                    trackingOriginId: "ul-replay", inputSource: "software-replay");
+                source.Start();
+
+                Assert.IsTrue(source.TryGetJoints(SeatedHandSide.Right, out _),
+                    "the first frame admits");
+
+                frameId = 100; // SAME id: a duplicate service frame
+                Assert.IsFalse(source.TryGetJoints(SeatedHandSide.Right, out _),
+                    "a duplicate frame id is refused");
+                StringAssert.Contains("stale-frame", source.LastNote);
+
+                frameId = 99; // REGRESSING id
+                Assert.IsFalse(source.TryGetJoints(SeatedHandSide.Right, out _),
+                    "a regressing frame id is refused");
+
+                frameId = 101; // strictly advancing
+                Assert.IsTrue(source.TryGetJoints(SeatedHandSide.Right, out _),
+                    "a strictly advancing frame id admits");
+
+                // Reconnect: a NEW session disarms the watermark.
+                source.Stop();
+                source.Start();
+                frameId = 100; // below the old ceiling 101
+                Assert.IsTrue(source.TryGetJoints(SeatedHandSide.Right, out _),
+                    "after Stop/Start the watermark is disarmed (new session)");
+                source.Stop(); // test hygiene
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void R2_NonFinitePositionsWristOrClock_Refused()
+        {
+            var go = new GameObject("ulR2nan");
+            try
+            {
+                var nanJoints = LeapHandRight();
+                nanJoints.JointPositionsMm[7] = new Vector3(float.NaN, 0f, 0f);
+                var infJoints = LeapHandRight();
+                infJoints.JointPositionsMm[3] = new Vector3(0f, float.PositiveInfinity, 0f);
+                var nanWrist = LeapHandRight();
+                nanWrist.WristPositionMm = new Vector3(0f, 0f, float.NaN);
+
+                var source = new UltraleapJointSource(
+                    side => nanJoints, Identity, clock: () => 1.0,
+                    trackingOriginId: "ul-replay", inputSource: "software-replay");
+                source.Start();
+                Assert.IsFalse(source.TryGetJoints(SeatedHandSide.Right, out _),
+                    "a NaN joint position is never served as valid");
+                Assert.AreEqual("invalid-frame", source.LastNote);
+                source.Stop();
+
+                source = new UltraleapJointSource(
+                    side => infJoints, Identity, clock: () => 1.0,
+                    trackingOriginId: "ul-replay", inputSource: "software-replay");
+                source.Start();
+                Assert.IsFalse(source.TryGetJoints(SeatedHandSide.Right, out _),
+                    "an Infinity joint position is never served as valid");
+                source.Stop();
+
+                source = new UltraleapJointSource(
+                    side => nanWrist, Identity, clock: () => 1.0,
+                    trackingOriginId: "ul-replay", inputSource: "software-replay");
+                source.Start();
+                Assert.IsFalse(source.TryGetJoints(SeatedHandSide.Right, out _),
+                    "a NaN optional wrist is never served as valid");
+                source.Stop();
+
+                source = new UltraleapJointSource(
+                    side => LeapHandRight(), Identity, clock: () => double.NaN,
+                    trackingOriginId: "ul-replay", inputSource: "software-replay");
+                source.Start();
+                Assert.IsFalse(source.TryGetJoints(SeatedHandSide.Right, out _),
+                    "a non-finite clock never stamps the frame");
+                StringAssert.Contains("non-finite-clock", source.LastNote);
+                source.Stop();
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void R2_EmptyIdentitiesAndNonFiniteTransform_RefusedAtConstruction()
+        {
+            Assert.Throws<ArgumentException>(() => new UltraleapJointSource(
+                side => LeapHandRight(), Identity, clock: () => 1.0,
+                trackingOriginId: "", inputSource: "software-replay"));
+            Assert.Throws<ArgumentException>(() => new UltraleapJointSource(
+                side => LeapHandRight(), Identity, clock: () => 1.0,
+                trackingOriginId: "ul-replay", inputSource: "   "));
+            var bad = Matrix4x4.identity;
+            bad.m03 = float.NaN;
+            Assert.Throws<ArgumentException>(() => new UltraleapJointSource(
+                side => LeapHandRight(), bad, clock: () => 1.0,
+                trackingOriginId: "ul-replay", inputSource: "software-replay"));
+        }
+
+        [Test]
+        public void R2_UnspecifiedSide_IsTypedRefusal()
+        {
+            var source = new UltraleapJointSource(
+                side => LeapHandRight(), Identity, clock: () => 1.0,
+                trackingOriginId: "ul-replay", inputSource: "software-replay");
+            source.Start();
+            try
+            {
+                Assert.IsFalse(source.TryGetJoints(SeatedHandSide.Unspecified, out _),
+                    "an Unspecified side declares no hand");
+                Assert.AreEqual("unspecified-side", source.LastNote);
+            }
+            finally
+            {
+                source.Stop();
             }
         }
     }

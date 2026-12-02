@@ -1,0 +1,26 @@
+{
+  "task": "GLM-H03-022",
+  "round": "r2",
+  "date": "2026-12-03",
+  "unity": "2022.3.62f3c1",
+  "filter": "Neuralife.VirtualHand.Tests.UltraleapJointSourceTests",
+  "result": "Passed",
+  "total": 16,
+  "passed": 16,
+  "failed": 0,
+  "exit_code": 0,
+  "fixes": [
+    "side identity gate: requested SeatedHandSide must match LeapHand.Handedness (left/right) - a right service frame is never relabelled as left; Unspecified sides typed-refused",
+    "frame freshness: per-side service FrameId watermark must STRICTLY advance - duplicate and regressing ids are typed stale-frame refusals; watermark commits only on admission and disarms on Stop (a reconnect is a new session)",
+    "finite gates: all 25 joint positions, the optional wrist, the declared transform (at construction) and the evaluation clock must be finite - NaN/Infinity can never be served with IsValid=true",
+    "lifecycle reconciliation: Start is idempotent per instance (already-started = true), the duplicate-subsystem refusal now fires for a SECOND adapter instance via a process-wide active-authority registry (released on Stop), and empty identity strings are refused at construction"
+  ],
+  "review_points_addressed": {
+    "point1_side_not_compared": "R2_HandednessMismatch_IsTypedRefusal proves a right frame for a left request is refused and the matching side serves",
+    "point2_frameId_unused": "R2_DuplicateOrRegressingFrameId_Refused_AdvancingAdmitted proves duplicate refused, regression refused, advance admitted, reconnect disarms",
+    "point3_nonfinite_admitted": "R2_NonFinitePositionsWristOrClock_Refused covers NaN joints, Infinity joints, NaN wrist, NaN clock",
+    "point4_second_Start_duplicate_false": "lifecycle test now asserts the idempotent true + already-started note; R2_DuplicateSubsystem_SecondInstanceRefused_ThenAdmittedAfterStop proves the cross-instance refusal and slot release",
+    "point5_empty_identities": "R2_EmptyIdentitiesAndNonFiniteTransform_RefusedAtConstruction covers empty origin, blank inputSource, NaN transform"
+  },
+  "xml_sha256": "5800bfdb384e459d"
+}
