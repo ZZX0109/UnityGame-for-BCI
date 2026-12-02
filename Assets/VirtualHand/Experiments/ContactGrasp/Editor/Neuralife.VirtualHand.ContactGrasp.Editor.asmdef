@@ -3,7 +3,8 @@
   "rootNamespace": "Neuralife.VirtualHand.Editor",
   "references": [
     "Neuralife.VirtualHand.Runtime",
-    "Neuralife.VirtualHand.ContactGrasp"
+    "Neuralife.VirtualHand.ContactGrasp",
+    "Neuralife.VirtualHand.Editor"
   ],
   "includePlatforms": [
     "Editor"

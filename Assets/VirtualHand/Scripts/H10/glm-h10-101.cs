@@ -71,6 +71,14 @@ namespace Neuralife.VirtualHand.Interaction
             public List<PalmRelativePoseSample> Trajectory = new List<PalmRelativePoseSample>();
             /// <summary>Rework r3: positive per-carry source epoch for R17 TryCreate.</summary>
             public long SourceEpoch;
+            /// <summary>
+            /// Authoritative epoch of accepted runtime observations. Zero
+            /// means that this carry has not consumed an accepted sample yet.
+            /// </summary>
+            public long AcceptedSourceEpoch;
+            public long AcceptedRevision;
+            public string AcceptedTargetId;
+            public string AcceptedTrackingOrigin;
         }
 
         private readonly Dictionary<FingerContactHand, Carry> _carries =
@@ -149,6 +157,10 @@ namespace Neuralife.VirtualHand.Interaction
             carry.Travelled = 0f;
             carry.AnchorObjectLocal = e.Point;
             carry.Trajectory.Clear();
+            carry.AcceptedSourceEpoch = 0;
+            carry.AcceptedRevision = 0;
+            carry.AcceptedTargetId = null;
+            carry.AcceptedTrackingOrigin = null;
             _log.Add(Entry(e.Hand, e.Finger, TransferPhase.PassedToOtherFinger, 0f,
                 $"pass_off from {previous}", time));
         }
@@ -187,6 +199,7 @@ namespace Neuralife.VirtualHand.Interaction
                 throw new ArgumentException("translation must be finite");
             if (!_carries.TryGetValue(hand, out var carry)) return false;
             if (carry.ObjectId != objectId) return false;
+            if (carry.AcceptedSourceEpoch != 0) return false;
             if (carry.Phase != TransferPhase.OnFingertip && carry.Phase != TransferPhase.SlidingToPalm)
                 return false;
             // Rework r3: trajectory time is strictly monotonic - a sample
@@ -209,17 +222,78 @@ namespace Neuralife.VirtualHand.Interaction
                     palmPose, objectPose, timestampToleranceS: 0d,
                     out var sample))
                 return false;
+            return AppendSample(carry, hand, metresTowardsPalm, sample);
+        }
+
+        /// <summary>
+        /// Feeds an exact Host/object pair produced by the R18 read-only
+        /// accepted-observation recorder. Unlike <see cref="FeedTranslation"/>,
+        /// this path does not reconstruct a palm-at-origin pose or invent a
+        /// private source epoch. Travel is derived from consecutive accepted
+        /// palm-relative distances and epoch changes are refused.
+        /// </summary>
+        public bool FeedAcceptedObservation(in AcceptedRuntimeObservation observation)
+        {
+            PalmRelativePoseSample sample = observation.RelativePose;
+            FingerContactHand hand = observation.HandKey.Hand;
+            if (!sample.Valid || sample.Hand != hand ||
+                sample.ObjectId != observation.Object.ObjectId ||
+                observation.HandKey.SourceRevision <= 0 ||
+                sample.SourceEpoch != observation.HandKey.SourceEpoch ||
+                BitConverter.DoubleToInt64Bits(sample.TimestampS) !=
+                BitConverter.DoubleToInt64Bits(observation.HandKey.SourceTimestampS))
+                return false;
+            if (!_carries.TryGetValue(hand, out var carry) ||
+                carry.ObjectId != sample.ObjectId ||
+                (carry.Phase != TransferPhase.OnFingertip &&
+                 carry.Phase != TransferPhase.SlidingToPalm))
+                return false;
+            if (carry.AcceptedSourceEpoch == 0 && carry.Trajectory.Count > 0)
+                return false;
+            if (carry.AcceptedSourceEpoch != 0 &&
+                (carry.AcceptedSourceEpoch != observation.HandKey.SourceEpoch ||
+                 carry.AcceptedRevision >= observation.HandKey.SourceRevision ||
+                 !string.Equals(carry.AcceptedTargetId, observation.Object.TargetId,
+                     StringComparison.Ordinal) ||
+                 !string.Equals(carry.AcceptedTrackingOrigin, observation.TrackingOriginId,
+                     StringComparison.Ordinal)))
+                return false;
+            if (carry.Trajectory.Count > 0 &&
+                sample.TimestampS <= carry.Trajectory[carry.Trajectory.Count - 1].TimestampS)
+                return false;
+
+            float metresTowardsPalm = 0f;
+            if (carry.Trajectory.Count > 0)
+            {
+                float previousDistance = carry.Trajectory[carry.Trajectory.Count - 1]
+                    .PalmRelativePositionM.magnitude;
+                float currentDistance = sample.PalmRelativePositionM.magnitude;
+                metresTowardsPalm = Mathf.Max(0f, previousDistance - currentDistance);
+            }
+            carry.AcceptedSourceEpoch = observation.HandKey.SourceEpoch;
+            carry.AcceptedRevision = observation.HandKey.SourceRevision;
+            carry.AcceptedTargetId = observation.Object.TargetId;
+            carry.AcceptedTrackingOrigin = observation.TrackingOriginId;
+            return AppendSample(carry, hand, metresTowardsPalm, sample);
+        }
+
+        bool AppendSample(Carry carry, FingerContactHand hand,
+                          float metresTowardsPalm,
+                          in PalmRelativePoseSample sample)
+        {
             carry.Travelled += Mathf.Max(0f, metresTowardsPalm);
             carry.Trajectory.Add(sample);
             if (carry.Phase == TransferPhase.OnFingertip)
             {
                 carry.Phase = TransferPhase.SlidingToPalm;
-                _log.Add(Entry(hand, carry.Carrier, TransferPhase.SlidingToPalm, carry.Travelled, "sliding", time));
+                _log.Add(Entry(hand, carry.Carrier, TransferPhase.SlidingToPalm,
+                    carry.Travelled, "sliding", sample.TimestampS));
             }
             if (carry.Travelled >= _palmDistanceMetres)
             {
                 carry.Phase = TransferPhase.InPalm;
-                _log.Add(Entry(hand, carry.Carrier, TransferPhase.InPalm, carry.Travelled, "slid_to_palm", time));
+                _log.Add(Entry(hand, carry.Carrier, TransferPhase.InPalm,
+                    carry.Travelled, "slid_to_palm", sample.TimestampS));
                 return true;
             }
             return false;

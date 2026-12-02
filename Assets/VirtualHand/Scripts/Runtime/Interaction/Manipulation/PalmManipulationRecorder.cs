@@ -64,9 +64,11 @@ namespace Neuralife.VirtualHand.Interaction.Manipulation
     }
 
     /// <summary>
-    /// Shared R17 recorder and deterministic replay driver for palm-relative
+    /// R17 diagnostic recorder and deterministic replay driver for palm-relative
     /// translation and rotation. It consumes the H09 Elena palm resolver and
     /// geometry targets; it owns no contact, grasp, physics or hand authority.
+    /// Accepted runtime methods remain only as a compatibility facade over the
+    /// read-only PalmAcceptedObservationPipeline.
     /// </summary>
     [DisallowMultipleComponent]
     [AddComponentMenu("Neuralife/Virtual Hand/Palm Manipulation Recorder")]
@@ -74,8 +76,10 @@ namespace Neuralife.VirtualHand.Interaction.Manipulation
     {
         public const string TranslationSchema = "neuralife.palm-translation/1.0.0";
         public const string RotationSchema = "neuralife.palm-rotation/1.0.0";
+        // Kept as an API-compatible alias. New runtime consumers should use
+        // PalmAcceptedObservationRecorder directly.
         public const string AcceptedRuntimeSchema =
-            "neuralife.palm-runtime-observation/1.0.0";
+            PalmAcceptedObservationRecorder.SchemaVersion;
         public const string PoseSource = "unity_transform_replay";
 
         public PalmManipulationCaptureMode captureMode =
@@ -166,13 +170,11 @@ namespace Neuralife.VirtualHand.Interaction.Manipulation
         float _playbackStartedAt;
         bool _playbackReady;
         bool _started;
-        readonly List<AcceptedRuntimeObservation> _acceptedRuntimeObservations =
-            new List<AcceptedRuntimeObservation>();
-        readonly HashSet<string> _acceptedRuntimeKeys = new HashSet<string>(
-            StringComparer.Ordinal);
+        readonly PalmAcceptedObservationState _legacyAcceptedState =
+            new PalmAcceptedObservationState();
 
         public IReadOnlyList<AcceptedRuntimeObservation> AcceptedRuntimeObservations =>
-            _acceptedRuntimeObservations;
+            _legacyAcceptedState.Observations;
 
         public IReadOnlyList<PalmManipulationRecord> CaptureDeterministicRecords()
         {
@@ -631,94 +633,23 @@ namespace Neuralife.VirtualHand.Interaction.Manipulation
             out AcceptedRuntimeObservation accepted,
             out string invalidReason)
         {
-            accepted = default;
-            invalidReason = string.Empty;
             if (captureMode != PalmManipulationCaptureMode.AcceptedRuntimeObservation)
-                return RuntimeFailure("accepted_runtime_mode_required", out invalidReason);
-            if (host == null)
-                return RuntimeFailure("missing_host", out invalidReason);
-            if (string.IsNullOrWhiteSpace(trajectoryId))
-                return RuntimeFailure("missing_trajectory_id", out invalidReason);
-            if (string.IsNullOrWhiteSpace(sampleId))
-                return RuntimeFailure("missing_sample_id", out invalidReason);
-            if ((uint)expectedHand.Hand > (uint)FingerContactHand.Right)
-                return RuntimeFailure("hand_mismatch", out invalidReason);
-            if (expectedHand.SourceEpoch <= 0)
-                return RuntimeFailure("hand_epoch_mismatch", out invalidReason);
-            if (expectedHand.SourceRevision <= 0)
-                return RuntimeFailure("hand_revision_mismatch", out invalidReason);
-            if (!PalmRelativePoseSample.IsFinite(expectedHand.SourceTimestampS) ||
-                expectedHand.SourceTimestampS < 0d)
-                return RuntimeFailure("hand_source_timestamp_mismatch", out invalidReason);
-
-            SeatedHandSide side = expectedHand.Hand == FingerContactHand.Left
-                ? SeatedHandSide.Left : SeatedHandSide.Right;
-            if (!host.TryGetContactFrame(side, out HandTrackingFrame frame,
-                                         out long epoch, out long revision))
-                return RuntimeFailure("contact_frame_unavailable", out invalidReason);
-            if (frame.side != side)
-                return RuntimeFailure("hand_mismatch", out invalidReason);
-            if (epoch != expectedHand.SourceEpoch)
-                return RuntimeFailure("hand_epoch_mismatch", out invalidReason);
-            if (revision != expectedHand.SourceRevision)
-                return RuntimeFailure("hand_revision_mismatch", out invalidReason);
-            if (BitConverter.DoubleToInt64Bits(frame.timestamp) !=
-                BitConverter.DoubleToInt64Bits(expectedHand.SourceTimestampS))
-                return RuntimeFailure("hand_source_timestamp_mismatch", out invalidReason);
-            if (!string.Equals(frame.inputSource, "replay", StringComparison.Ordinal))
-                return RuntimeFailure("unsupported_runtime_source", out invalidReason);
-
-            FingerContactHand expectedSide = expectedHand.Hand;
-            ElenaSkinContactSampler sampler = handSamplers?.FirstOrDefault(value =>
-                value != null && value.hand == expectedSide);
-            if (sampler == null || !sampler.TryResolve(out _) || sampler.PalmReference == null ||
-                host.GetHand(side) != sampler.handDriver)
-                return RuntimeFailure("hand_rig_mismatch", out invalidReason);
-            if (configuredTarget == null || objects == null ||
-                !objects.Contains(configuredTarget) || !configuredTarget.TryValidate(out _))
-                return RuntimeFailure("unconfigured_target", out invalidReason);
-            if (configuredTarget.objectId != objectObservation.ObjectId)
-                return RuntimeFailure("object_id_mismatch", out invalidReason);
-            if (!string.Equals(configuredTarget.targetId, objectObservation.TargetId,
-                               StringComparison.Ordinal))
-                return RuntimeFailure("target_id_mismatch", out invalidReason);
-            if (ShapeOf(configuredTarget) != objectObservation.ObjectShape)
-                return RuntimeFailure("object_shape_mismatch", out invalidReason);
-            if (!PalmRelativePoseSample.IsFinite(objectObservation.WorldPose.TimestampS) ||
-                objectObservation.WorldPose.TimestampS < 0d)
-                return RuntimeFailure("invalid_object_timestamp", out invalidReason);
-
-            var palmPose = new TimedRigidPose(frame.timestamp,
-                sampler.PalmReference.position, sampler.PalmReference.rotation);
-            if (!PalmRelativePoseSample.TryCreate(trajectoryId, sampleId,
-                    expectedHand.SourceEpoch, expectedHand.Hand,
-                    objectObservation.ObjectId, objectObservation.ObjectShape,
-                    palmPose, objectObservation.WorldPose, timestampToleranceS,
-                    out PalmRelativePoseSample relative))
-                return RuntimeFailure(relative.InvalidReason, out invalidReason);
-
-            string key = RuntimeKey(expectedHand, objectObservation);
-            if (!_acceptedRuntimeKeys.Add(key))
-                return RuntimeFailure("duplicate_runtime_observation", out invalidReason);
-            accepted = new AcceptedRuntimeObservation(expectedHand, objectObservation,
-                relative, frame.inputSource, frame.trackingOriginId);
-            _acceptedRuntimeObservations.Add(accepted);
-            return true;
+            {
+                accepted = default;
+                invalidReason = "accepted_runtime_mode_required";
+                return false;
+            }
+            return PalmAcceptedObservationPipeline.TryRecord(_legacyAcceptedState,
+                host, expectedHand, configuredTarget, objectObservation, trajectoryId,
+                sampleId, handSamplers, objects, timestampToleranceS, out accepted,
+                out invalidReason);
         }
 
-        public void ClearAcceptedRuntimeObservations()
-        {
-            _acceptedRuntimeObservations.Clear();
-            _acceptedRuntimeKeys.Clear();
-        }
+        public void ClearAcceptedRuntimeObservations() =>
+            _legacyAcceptedState.Clear();
 
-        public string BuildAcceptedRuntimeNdjson()
-        {
-            var builder = new StringBuilder(_acceptedRuntimeObservations.Count * 768);
-            foreach (AcceptedRuntimeObservation value in _acceptedRuntimeObservations)
-                builder.Append(SerializeAcceptedRuntime(value)).Append('\n');
-            return builder.ToString();
-        }
+        public string BuildAcceptedRuntimeNdjson() =>
+            PalmAcceptedObservationPipeline.BuildNdjson(_legacyAcceptedState);
 
         public string Export(string absolutePath)
         {
@@ -932,57 +863,6 @@ namespace Neuralife.VirtualHand.Interaction.Manipulation
                 pair.Key.transform.SetPositionAndRotation(pair.Value.position, pair.Value.rotation);
             foreach (KeyValuePair<GraspGeometryTarget, Pose> pair in targets)
                 pair.Key.transform.SetPositionAndRotation(pair.Value.position, pair.Value.rotation);
-        }
-
-        static bool RuntimeFailure(string reason, out string invalidReason)
-        {
-            invalidReason = string.IsNullOrEmpty(reason) ? "unknown" : reason;
-            return false;
-        }
-
-        static string RuntimeKey(in RoutedHandObservationKey hand,
-                                 in TimedObjectPoseObservation value) =>
-            ((int)hand.Hand).ToString(CultureInfo.InvariantCulture) + "\u001f" +
-            hand.SourceEpoch.ToString(CultureInfo.InvariantCulture) + "\u001f" +
-            hand.SourceRevision.ToString(CultureInfo.InvariantCulture) + "\u001f" +
-            BitConverter.DoubleToInt64Bits(hand.SourceTimestampS).ToString("X16",
-                CultureInfo.InvariantCulture) + "\u001f" +
-            value.ObjectId.ToString(CultureInfo.InvariantCulture) + "\u001f" +
-            value.TargetId + "\u001f" +
-            BitConverter.DoubleToInt64Bits(value.WorldPose.TimestampS).ToString("X16",
-                CultureInfo.InvariantCulture);
-
-        static string SerializeAcceptedRuntime(AcceptedRuntimeObservation value)
-        {
-            PalmRelativePoseSample pose = value.RelativePose;
-            var b = new StringBuilder(768).Append('{');
-            Field(b, "schema_version", AcceptedRuntimeSchema).Append(',');
-            Field(b, "trajectory_id", pose.TrajectoryId).Append(',');
-            Field(b, "sample_id", pose.SampleId).Append(',');
-            Field(b, "hand", value.HandKey.Hand.ToString().ToLowerInvariant()).Append(',');
-            Number(b, "source_epoch", value.HandKey.SourceEpoch).Append(',');
-            Number(b, "source_revision", value.HandKey.SourceRevision).Append(',');
-            Number(b, "hand_source_timestamp_s", value.HandKey.SourceTimestampS).Append(',');
-            Field(b, "input_source", value.InputSource).Append(',');
-            Field(b, "tracking_origin_id", value.TrackingOriginId).Append(',');
-            Number(b, "object_id", value.Object.ObjectId).Append(',');
-            Field(b, "target_id", value.Object.TargetId).Append(',');
-            Field(b, "object_shape", value.Object.ObjectShape.ToString().ToLowerInvariant())
-                .Append(',');
-            Number(b, "object_timestamp_s", value.Object.WorldPose.TimestampS).Append(',');
-            Number(b, "pose_pair_skew_s", Math.Abs(value.HandKey.SourceTimestampS -
-                value.Object.WorldPose.TimestampS)).Append(',');
-            Vector(b, "palm_world_position_m", pose.PalmWorldPositionM).Append(',');
-            QuaternionField(b, "palm_world_rotation_xyzw", pose.PalmWorldRotation).Append(',');
-            Vector(b, "object_world_position_m", pose.ObjectWorldPositionM).Append(',');
-            QuaternionField(b, "object_world_rotation_xyzw", pose.ObjectWorldRotation).Append(',');
-            Vector(b, "object_palm_local_position_m", pose.PalmRelativePositionM).Append(',');
-            QuaternionField(b, "object_palm_local_rotation_xyzw", pose.PalmRelativeRotation)
-                .Append(',');
-            Field(b, "source_type", PalmRelativePoseSample.SourceReplay).Append(',');
-            Bool(b, "validity", pose.Valid).Append(',');
-            NullableField(b, "invalid_reason", pose.Valid ? null : pose.InvalidReason);
-            return b.Append('}').ToString();
         }
 
         static string Serialize(PalmManipulationRecord value)

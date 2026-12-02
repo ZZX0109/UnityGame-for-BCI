@@ -3,6 +3,8 @@ using System.Collections;
 using System.Linq;
 using Neuralife.VirtualHand.Experiments.ContactGrasp;
 using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Interaction.Geometry;
+using Neuralife.VirtualHand.Interaction.Grasp;
 using Neuralife.VirtualHand.Interaction.Grasp.Preview;
 using Neuralife.VirtualHand.Interaction.Manipulation;
 using NUnit.Framework;
@@ -56,6 +58,14 @@ namespace Neuralife.VirtualHand.PlayTests
                 Assert.IsTrue(driver.Records.Any(value => value.ScenarioId == "A_LEFT_PINCH" &&
                     value.GraspTransition == "GraspMaintained" &&
                     value.GraspMode == "Power" && value.PreviewCommand == "Update"));
+                CollectionAssert.IsSubsetOf(
+                    new[] { GripShape.PadPinch, GripShape.Tripod, GripShape.PowerWrap },
+                    driver.AcceptedDiagnostics.GripVerdicts.Select(value => value.Shape).ToArray());
+                Assert.IsNotEmpty(driver.AcceptedDiagnostics.PalmTransferLog);
+                Assert.IsNotEmpty(driver.AcceptedDiagnostics.FingerGaitLog);
+                Assert.IsTrue(driver.AcceptedDiagnostics.BimanualAccountingLog.Any(value =>
+                    value.Hand == FingerContactHand.Right &&
+                    value.Reason == "handover_completed"));
                 string[] scenarioB = Commands(driver, "B_HANDOVER");
                 CollectionAssert.IsSubsetOf(new[] { "Attach", "Transfer", "Release" }, scenarioB);
                 Assert.IsTrue(driver.Records.Any(value => value.ScenarioId == "B_HANDOVER" &&
@@ -106,8 +116,13 @@ namespace Neuralife.VirtualHand.PlayTests
                     "\"mapper_observation_hand\":null"));
 
                 Assert.IsNotNull(driver.palmRuntimeRecorder);
-                Assert.AreEqual(PalmManipulationCaptureMode.AcceptedRuntimeObservation,
-                    driver.palmRuntimeRecorder.captureMode);
+                Assert.IsNull(driver.GetComponent<PalmManipulationRecorder>(),
+                    "the Contact lab must not host the transform-driving diagnostic recorder");
+                Assert.IsNull(typeof(PalmAcceptedObservationRecorder).GetMethod("Update",
+                    System.Reflection.BindingFlags.Instance |
+                    System.Reflection.BindingFlags.Public |
+                    System.Reflection.BindingFlags.NonPublic),
+                    "the accepted observation recorder must remain callback-free and read-only");
                 AcceptedRuntimeObservation[] observations = driver.palmRuntimeRecorder
                     .AcceptedRuntimeObservations.ToArray();
                 Assert.IsNotEmpty(observations);
@@ -121,6 +136,49 @@ namespace Neuralife.VirtualHand.PlayTests
                     $"{value.HandKey.Hand}:{value.HandKey.SourceEpoch}:" +
                     $"{value.HandKey.SourceRevision}:{value.Object.ObjectId}").Distinct().Count(),
                     "accepted runtime observations must be keyed, never index-paired");
+                Assert.That(driver.palmRuntimeRecorder.BuildAcceptedRuntimeNdjson(),
+                    Does.Contain("\"schema_version\":\"" +
+                                 PalmAcceptedObservationRecorder.SchemaVersion + "\""));
+
+                AcceptedRuntimeObservation[] pair = observations.GroupBy(value =>
+                    (value.HandKey.Hand, value.HandKey.SourceEpoch, value.Object.ObjectId,
+                     value.Object.TargetId)).First(group => group.Count() > 1).Take(2).ToArray();
+                var transferDiagnostic = new GLMH10101Runtime(float.MaxValue);
+                transferDiagnostic.Consume(new[] { new FingerContactEvent
+                {
+                    Hand = pair[0].HandKey.Hand,
+                    Finger = FingerContactFinger.Index,
+                    ObjectId = pair[0].Object.ObjectId,
+                    Type = FingerContactEventType.Down,
+                    Time = pair[0].HandKey.SourceTimestampS,
+                } }, pair[0].HandKey.SourceTimestampS);
+                transferDiagnostic.FeedAcceptedObservation(pair[0]);
+                transferDiagnostic.FeedAcceptedObservation(pair[1]);
+                transferDiagnostic.FeedAcceptedObservation(pair[1]);
+                var trajectory = transferDiagnostic.TrajectoryOf(pair[0].HandKey.Hand);
+                Assert.AreEqual(2, trajectory.Count, "reject a repeated accepted revision");
+                Assert.AreEqual(pair[1].HandKey.SourceEpoch, trajectory[1].SourceEpoch);
+                Assert.AreEqual(pair[1].RelativePose.PalmWorldPositionM,
+                    trajectory[1].PalmWorldPositionM, "retain the recorder's real palm pose");
+
+                // The last automatic sample may expire before autoComplete is
+                // signalled. Submit and recheck a fresh pair in the same tick.
+                int beforeFreshPair = driver.palmRuntimeRecorder.AcceptedRuntimeObservations.Count;
+                Assert.IsTrue(driver.StepReplay("VERIFY", "duplicate_gate",
+                    ContactGraspReplayLayout.Separated,
+                    observations.Max(value => value.HandKey.SourceTimestampS) + 1d / 60d,
+                    leftEpoch: 2, rightEpoch: 2));
+                var currentObservations = driver.palmRuntimeRecorder.AcceptedRuntimeObservations;
+                Assert.Greater(currentObservations.Count, beforeFreshPair);
+                AcceptedRuntimeObservation duplicate = currentObservations[currentObservations.Count - 1];
+                GraspGeometryTarget duplicateTarget = driver.targets.Single(value =>
+                    value.objectId == duplicate.Object.ObjectId &&
+                    value.targetId == duplicate.Object.TargetId);
+                Assert.IsFalse(driver.palmRuntimeRecorder.TryRecordAcceptedRuntimeObservation(
+                    driver.host, duplicate.HandKey, duplicateTarget, duplicate.Object,
+                    duplicate.RelativePose.TrajectoryId, duplicate.RelativePose.SampleId,
+                    out _, out string duplicateReason));
+                Assert.AreEqual("duplicate_runtime_observation", duplicateReason);
 
                 driver.enabled = false;
                 Assert.IsFalse(driver.host.TryGetContactFrame(SeatedHandSide.Left,

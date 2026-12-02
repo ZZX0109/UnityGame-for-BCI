@@ -22,17 +22,20 @@ namespace Neuralife.VirtualHand.Editor
             "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab";
         public const string TargetPrefabPath =
             "Assets/VirtualHand/Experiments/GraspGeometry/GraspGeometryTarget.prefab";
+        static readonly GraspGeometryTargetAuthoring.Dimensions TargetDimensions =
+            new GraspGeometryTargetAuthoring.Dimensions(
+                0.04f, new Vector3(0.07f, 0.05f, 0.07f),
+                0.035f, 0.09f, new Vector2(0.10f, 0.10f));
 
         [MenuItem("Neuralife/Virtual Hand/Build R18 Contact Grasp Lab")]
         public static void BuildScene()
         {
             EnsureFolders();
             GameObject handsAsset = AssetDatabase.LoadAssetAtPath<GameObject>(HandsPrefabPath);
-            GameObject targetAsset = AssetDatabase.LoadAssetAtPath<GameObject>(TargetPrefabPath);
+            GameObject targetAsset =
+                GraspGeometryTargetAuthoring.LoadRequiredTargetPrefab(TargetPrefabPath);
             if (handsAsset == null)
                 throw new InvalidOperationException("Missing FirstPersonHands prefab: " + HandsPrefabPath);
-            if (targetAsset == null || targetAsset.GetComponent<GraspGeometryTarget>() == null)
-                throw new InvalidOperationException("Missing reusable H09 target prefab: " + TargetPrefabPath);
 
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,
                 NewSceneMode.Single);
@@ -90,12 +93,10 @@ namespace Neuralife.VirtualHand.Editor
             driver.targets = targets;
             driver.autoRun = true;
             driver.exportRelativePath = TracePath;
-            var palmRecorder = driverObject.AddComponent<PalmManipulationRecorder>();
-            palmRecorder.captureMode = PalmManipulationCaptureMode.AcceptedRuntimeObservation;
+            var palmRecorder = driverObject.AddComponent<PalmAcceptedObservationRecorder>();
             palmRecorder.handSamplers = samplers;
             palmRecorder.objects = targets;
             palmRecorder.timestampToleranceS = 0d;
-            palmRecorder.playOnStart = false;
             palmRecorder.exportRelativePath =
                 Directory + "/PalmAcceptedRuntimeObservations.ndjson";
             driver.palmRuntimeRecorder = palmRecorder;
@@ -116,46 +117,19 @@ namespace Neuralife.VirtualHand.Editor
                                                 GraspGeometryTarget.SurfaceShape shape,
                                                 Color color)
         {
-            var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab,
-                parent.gameObject.scene);
-            instance.name = targetId;
-            instance.transform.SetParent(parent, false);
-            instance.transform.position = new Vector3(0f, -3f - objectId * 0.001f, 0f);
-            instance.transform.rotation = Quaternion.identity;
-            instance.transform.localScale = Vector3.one;
-            var target = instance.GetComponent<GraspGeometryTarget>();
-            target.objectId = objectId;
-            target.targetId = targetId;
-            target.shape = shape;
-            target.sphereRadiusM = 0.04f;
-            target.boxSizeM = new Vector3(0.07f, 0.05f, 0.07f);
-            target.cylinderRadiusM = 0.035f;
-            target.cylinderHeightM = 0.09f;
-
-            PrimitiveType primitive = shape == GraspGeometryTarget.SurfaceShape.Sphere
-                ? PrimitiveType.Sphere : shape == GraspGeometryTarget.SurfaceShape.Box
-                    ? PrimitiveType.Cube : PrimitiveType.Cylinder;
-            GameObject visual = GameObject.CreatePrimitive(primitive);
-            visual.name = "Visual_" + shape;
-            visual.transform.SetParent(instance.transform, false);
-            visual.transform.localPosition = Vector3.zero;
-            visual.transform.localRotation = Quaternion.identity;
-            visual.transform.localScale = shape == GraspGeometryTarget.SurfaceShape.Sphere
-                ? Vector3.one * target.sphereRadiusM * 2f
-                : shape == GraspGeometryTarget.SurfaceShape.Box ? target.boxSizeM
-                : new Vector3(target.cylinderRadiusM * 2f,
-                    target.cylinderHeightM * 0.5f, target.cylinderRadiusM * 2f);
-            target.sceneCollider = visual.GetComponent<Collider>();
-            var renderer = visual.GetComponent<Renderer>();
-            if (renderer != null)
+            Shader shader = Shader.Find("Standard");
+            if (shader == null)
+                throw new InvalidOperationException("Unity Standard shader is unavailable.");
+            var material = new Material(shader)
             {
-                var material = new Material(Shader.Find("Standard"))
-                {
-                    name = targetId + "_LabMaterial",
-                    color = color,
-                };
-                renderer.sharedMaterial = material;
-            }
+                name = targetId + "_LabMaterial",
+                color = color,
+            };
+            GraspGeometryTarget target = GraspGeometryTargetAuthoring.InstantiateTarget(
+                prefab, parent, objectId, targetId, shape, TargetDimensions,
+                material, "Visual_");
+            target.transform.SetPositionAndRotation(
+                new Vector3(0f, -3f - objectId * 0.001f, 0f), Quaternion.identity);
             return target;
         }
 

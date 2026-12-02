@@ -45,7 +45,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
         public XRHandsPoseProvider trackedProvider;
         public ElenaSkinContactSampler[] handSamplers = Array.Empty<ElenaSkinContactSampler>();
         public GraspGeometryTarget[] targets = Array.Empty<GraspGeometryTarget>();
-        public PalmManipulationRecorder palmRuntimeRecorder;
+        public PalmAcceptedObservationRecorder palmRuntimeRecorder;
 
         [Header("Deterministic experiment")]
         public bool autoRun = true;
@@ -237,10 +237,13 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
         readonly List<TraceRecord> _records = new List<TraceRecord>();
         readonly ObservationContext[] _observations =
             { new ObservationContext(), new ObservationContext() };
+        readonly List<AcceptedRuntimeObservation> _acceptedPalmThisStep =
+            new List<AcceptedRuntimeObservation>();
         readonly string[] _contactStates = new string[10];
         DeterministicReplaySource _source;
         RecordingGraspPreviewCommandSink _sink;
         GraspConstraintCommandMapper _mapper;
+        ContactGraspAcceptedDiagnostics _acceptedDiagnostics;
         GraspGeometryTarget[] _orderedTargets;
         AutoStage[] _autoStages;
         int _autoStageIndex;
@@ -254,6 +257,8 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
         public IReadOnlyList<TraceRecord> Records => _records;
         public IReadOnlyList<GraspPreviewCommand> PreviewCommands =>
             _sink?.Commands ?? Array.Empty<GraspPreviewCommand>();
+        public ContactGraspAcceptedDiagnostics AcceptedDiagnostics =>
+            _acceptedDiagnostics;
         public bool AutoComplete => _autoComplete;
 
         void Start()
@@ -289,6 +294,8 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             _source = null;
             _sink = null;
             _mapper = null;
+            _acceptedDiagnostics = null;
+            _acceptedPalmThisStep.Clear();
             _orderedTargets = null;
             _autoStages = null;
             _autoStageIndex = _autoRepeatIndex = _sampleSequence = 0;
@@ -344,6 +351,8 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             host.AuthorizeDeterministicReplayContacts(true);
             _sink = new RecordingGraspPreviewCommandSink();
             _mapper = new GraspConstraintCommandMapper(_sink);
+            _acceptedDiagnostics = new ContactGraspAcceptedDiagnostics(
+                _orderedTargets);
             _autoStages = RequiredStages();
             for (int i = 0; i < _contactStates.Length; i++)
                 _contactStates[i] = "Free";
@@ -360,6 +369,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                 throw new ArgumentOutOfRangeException(nameof(sourceTimestamp));
             for (int i = 0; i < _observations.Length; i++)
                 _observations[i].Valid = false;
+            _acceptedPalmThisStep.Clear();
             ConfigureReplayHandPlacement(layout);
             _source.Publish(sourceTimestamp, leftEpoch, rightEpoch, running);
             trackedProvider.PollFromSource();
@@ -520,10 +530,11 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                     ShapeOf(relativeTarget),
                     new TimedRigidPose(frame.timestamp, relativeTarget.transform.position,
                         relativeTarget.transform.rotation));
-                palmRuntimeRecorder.TryRecordAcceptedRuntimeObservation(host, handKey,
+                if (palmRuntimeRecorder.TryRecordAcceptedRuntimeObservation(host, handKey,
                     relativeTarget, objectObservation, scenario,
                     scenario + "-" + hand.ToString().ToLowerInvariant() + "-" + revision,
-                    out _, out _);
+                    out AcceptedRuntimeObservation accepted, out _))
+                    _acceptedPalmThisStep.Add(accepted);
             }
             return true;
         }
@@ -532,6 +543,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
         {
             GraspTransition[] transitions = host.DrainGraspTransitions();
             FingerContactEvent[] events = host.DrainFingerContactEvents();
+            _acceptedDiagnostics.ObserveContacts(events);
             foreach (FingerContactEvent contact in events)
             {
                 ObservationContext context = _observations[(int)contact.Hand];
@@ -558,6 +570,10 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                 row.Validity = true;
                 _records.Add(row);
             }
+
+            foreach (AcceptedRuntimeObservation observation in _acceptedPalmThisStep)
+                _acceptedDiagnostics.ObserveAcceptedPalm(observation);
+            _acceptedDiagnostics.ObserveTransitions(transitions);
 
             foreach (GraspTransition transition in transitions)
             {
@@ -832,6 +848,8 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             statusText.text = scenario + " / " + phase + "\n" +
                 "contacts: " + string.Join(" ", _contactStates) + "\n" +
                 "owner: " + owners + "\n" +
+                "last classified grip: " + (_acceptedDiagnostics?.LatestGripShape.ToString() ??
+                    GripShape.None.ToString()) + "\n" +
                 "fake commands: " + (_sink?.Count ?? 0);
         }
 

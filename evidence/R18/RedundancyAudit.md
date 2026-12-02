@@ -16,7 +16,9 @@ geometry, recorder, or constraint subsystem was introduced.
 | Object ownership/handover | `BimanualGraspCoordinator` | Drained existing transitions; no parallel owner table. |
 | Input/source authority | `VirtualHandHost` + `HandInputRouter` | Kept production route; added a narrow internal deterministic-replay opt-in. |
 | Preview command mapping | `GraspConstraintCommandMapper` | Reused with `RecordingGraspPreviewCommandSink`. |
-| Palm-relative recording | `PalmManipulationRecorder` | Added `AcceptedRuntimeObservation` mode to the existing recorder. |
+| Palm-relative recording | `PalmAcceptedObservationRecorder` and `PalmRelativePoseSample` | One accepted validation and serialization pipeline. The diagnostic replay component delegates its legacy accepted API to it. |
+| Editor target authoring | `GraspGeometryTargetAuthoring` | Geometry, palm and contact labs share prefab validation, shape dimensions and visual/collider creation. |
+| Experimental diagnostics | `ContactGraspAcceptedDiagnostics` | Fans out the driver's existing Host batches to the accepted GLM observers. |
 | Elena hand actuation | `HandRigDriver` | Standard `FirstPersonHands.prefab` instances only. |
 
 ## New classes and why they exist
@@ -47,6 +49,6 @@ unchanged with their identities.
   contracts.
 - No modification of original Elena prefabs, FBX/GLB assets, or the BCI-Game
   submodule pointer.
-- H12/H15 GLM worktrees were clean and used disjoint files at the final
-  collaboration check; no GLM result was copied or replaced.
+- GLM task branches retain their evidence and history. The integration guide
+  records which upstream sources entered this release.
 

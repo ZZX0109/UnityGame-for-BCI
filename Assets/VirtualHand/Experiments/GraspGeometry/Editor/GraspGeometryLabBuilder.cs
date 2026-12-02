@@ -24,7 +24,8 @@ namespace Neuralife.VirtualHand.Editor
         public static void BuildScene()
         {
             EnsureFolders();
-            GameObject targetPrefab = BuildReusableTargetPrefab();
+            GameObject targetPrefab =
+                GraspGeometryTargetAuthoring.EnsureReusableTargetPrefab(TargetPrefabPath);
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             scene.name = "GraspGeometryLab";
 
@@ -38,16 +39,23 @@ namespace Neuralife.VirtualHand.Editor
 
             var targetsRoot = new GameObject("ReusableSurfaceTargets");
             targetsRoot.transform.SetParent(root.transform, false);
+            var dimensions = new GraspGeometryTargetAuthoring.Dimensions(
+                0.03f, new Vector3(0.04f, 0.02f, 0.06f),
+                0.02f, 0.08f, new Vector2(0.10f, 0.10f));
             var targets = new[]
             {
-                CreateTarget(targetPrefab, targetsRoot.transform, 101, "sphere-left-index",
-                    GraspGeometryTarget.SurfaceShape.Sphere),
-                CreateTarget(targetPrefab, targetsRoot.transform, 102, "box-left-thumb",
-                    GraspGeometryTarget.SurfaceShape.Box),
-                CreateTarget(targetPrefab, targetsRoot.transform, 103, "cylinder-right-index",
-                    GraspGeometryTarget.SurfaceShape.Cylinder),
-                CreateTarget(targetPrefab, targetsRoot.transform, 104, "plane-right-middle",
-                    GraspGeometryTarget.SurfaceShape.Plane),
+                GraspGeometryTargetAuthoring.InstantiateTarget(targetPrefab,
+                    targetsRoot.transform, 101, "sphere-left-index",
+                    GraspGeometryTarget.SurfaceShape.Sphere, dimensions),
+                GraspGeometryTargetAuthoring.InstantiateTarget(targetPrefab,
+                    targetsRoot.transform, 102, "box-left-thumb",
+                    GraspGeometryTarget.SurfaceShape.Box, dimensions),
+                GraspGeometryTargetAuthoring.InstantiateTarget(targetPrefab,
+                    targetsRoot.transform, 103, "cylinder-right-index",
+                    GraspGeometryTarget.SurfaceShape.Cylinder, dimensions),
+                GraspGeometryTargetAuthoring.InstantiateTarget(targetPrefab,
+                    targetsRoot.transform, 104, "plane-right-middle",
+                    GraspGeometryTarget.SurfaceShape.Plane, dimensions),
             };
 
             PlaceOnActualElenaSurface(targets[0], samplers[(int)FingerContactHand.Left],
@@ -126,84 +134,6 @@ namespace Neuralife.VirtualHand.Editor
                 samplers[(int)side] = sampler;
             }
             return samplers;
-        }
-
-        static GameObject BuildReusableTargetPrefab()
-        {
-            var existing = AssetDatabase.LoadAssetAtPath<GameObject>(TargetPrefabPath);
-            if (existing != null)
-            {
-                if (!existing.TryGetComponent<GraspGeometryTarget>(out _))
-                    throw new InvalidOperationException("Existing H09 prefab is missing its geometry target.");
-                return existing;
-            }
-            var root = new GameObject("GraspGeometryTarget");
-            try
-            {
-                var target = root.AddComponent<GraspGeometryTarget>();
-                target.objectId = 1;
-                target.targetId = "configure-in-scene";
-                target.shape = GraspGeometryTarget.SurfaceShape.Sphere;
-                return PrefabUtility.SaveAsPrefabAsset(root, TargetPrefabPath);
-            }
-            finally
-            {
-                UnityEngine.Object.DestroyImmediate(root);
-            }
-        }
-
-        static GraspGeometryTarget CreateTarget(GameObject prefab, Transform parent, int objectId,
-                                               string targetId, GraspGeometryTarget.SurfaceShape shape)
-        {
-            var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent.gameObject.scene);
-            instance.transform.SetParent(parent, false);
-            instance.name = targetId;
-            instance.transform.localScale = Vector3.one;
-            var target = instance.GetComponent<GraspGeometryTarget>();
-            target.objectId = objectId;
-            target.targetId = targetId;
-            target.shape = shape;
-            target.sphereRadiusM = 0.03f;
-            target.boxSizeM = new Vector3(0.04f, 0.02f, 0.06f);
-            target.cylinderRadiusM = 0.02f;
-            target.cylinderHeightM = 0.08f;
-            target.planeSizeM = new Vector2(0.10f, 0.10f);
-            AddTargetVisual(instance.transform, target);
-            return target;
-        }
-
-        static void AddTargetVisual(Transform parent, GraspGeometryTarget target)
-        {
-            PrimitiveType primitive;
-            Vector3 size;
-            switch (target.shape)
-            {
-                case GraspGeometryTarget.SurfaceShape.Sphere:
-                    primitive = PrimitiveType.Sphere;
-                    size = Vector3.one * (target.sphereRadiusM * 2f);
-                    break;
-                case GraspGeometryTarget.SurfaceShape.Box:
-                    primitive = PrimitiveType.Cube;
-                    size = target.boxSizeM;
-                    break;
-                case GraspGeometryTarget.SurfaceShape.Cylinder:
-                    primitive = PrimitiveType.Cylinder;
-                    size = new Vector3(target.cylinderRadiusM * 2f,
-                        target.cylinderHeightM * 0.5f, target.cylinderRadiusM * 2f);
-                    break;
-                default:
-                    primitive = PrimitiveType.Cube;
-                    size = new Vector3(target.planeSizeM.x, 0.001f, target.planeSizeM.y);
-                    break;
-            }
-
-            GameObject visual = GameObject.CreatePrimitive(primitive);
-            visual.name = "SurfaceVisual_" + target.shape;
-            visual.transform.SetParent(parent, false);
-            visual.transform.localPosition = Vector3.zero;
-            visual.transform.localRotation = Quaternion.identity;
-            visual.transform.localScale = size;
-            target.sceneCollider = visual.GetComponent<Collider>();
         }
 
         static void PlaceOnActualElenaSurface(GraspGeometryTarget target,

@@ -96,3 +96,19 @@
 - Conflict/blocker: none; GLM H01 files do not overlap.
 - Next stage: commit, push refreshed data/evidence, and append a Blackboard
   supersession message so GLM does not consume the earlier data hashes.
+
+## 2026-12-02 12:48 +08:00
+
+- Company machine status is `CLOUD_UNKNOWN`. Blackboard v1191 had no
+  `IN_PROGRESS` entry at this check. The accessible repository and board
+  show the latest queried release and GLM submissions, but do not confirm
+  the company machine's process state.
+- Published R17 repair `fc52eed`, published R16 capability tail `b739066`,
+  and published Astra ContactGrasp `e25cb02` are the integration sources.
+- Work has moved to the integration worktree on
+  `codex/virtual-hand-cycle01-r18-integration`. At the check its last
+  committed change was `9cf44d4` and the recorder, diagnostic fan-out and
+  shared target-authoring changes were pending commit.
+- The standalone Astra worktree was clean. No parallel task worktree was
+  edited during the consolidation. The integration guide records merged
+  and deferred GLM features.
