@@ -1,0 +1,18 @@
+{
+  "task": "GLM-H12-105",
+  "round": "r8",
+  "review_round": "hb-20261203 review (codex counterexamples)",
+  "suite": "Neuralife.VirtualHand.Tests.GLMH12105Tests (EditMode)",
+  "total": 16,
+  "passed": 16,
+  "failed": 0,
+  "exitCode": 0,
+  "changes": [
+    "SECOND-WRITER/EVENT-STEALING FIXED: the bridge no longer steps host.ContactsStateMachine - it is reverted to its OWN private FSM pair (distinct instances) for the piano probe pipeline; the host's global contact FSM and DrainFingerContactEvents are left exclusively to the host authority line",
+    "R7 test rewritten: asserts AreNotSame against the host FSM + distinct private instances (the r7 shared-identity premise was the defect)",
+    "PER-CHANNEL WATERMARKS in PianoContactPlayer: _channelSequence/_channelTime per (hand,finger); a replayed/late Down after Up is refused as stale-down (ZERO new onsets) and stale-up similarly gated; watermarks advance only on ADMITTED Down/Up",
+    "R8_ReplayedOlderDown_AfterUp_CreatesNoFalseOnset: full first episode (onset -> release), then the OLD Down (seq 1, t=1.0) re-injected through a test seam must be refused with onset count unchanged",
+    "host authorization still travels per-sample via the TryGetContactFrame gate (requireAuthorizedFrame flip test retained)"
+  ],
+  "sanitization": "evidence logs carry no username (residual 0)"
+}

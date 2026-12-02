@@ -93,16 +93,13 @@ namespace Neuralife.VirtualHand.Experiments.Piano.Editor
             var bridge = root.gameObject.AddComponent<PianoContactHostBridge>();
             bridge.driver = driver;
             bridge.keysRoot = root.transform;
-            // r7 (hb-20261202-2219 review): the bridge consumes the HOST-OWNED
-            // contact FSM (the same instance the host's SubmitFingerContact
-            // path steps — never a second, never-ticked pair). The isolated
-            // lab has no tracking rig: TryGetContactFrame refuses every
-            // frame, so requireAuthorizedFrame stays false and the
-            // engine-truth probes remain the DECLARED software source;
-            // bridge.hostFrameSource is still bound so a rig-bearing scene
-            // (or an r7 test) can flip the gate and prove unauthorized
-            // frames emit zero notes.
-            bridge.InjectMachines(host.ContactsStateMachine, host.ContactsStateMachine);
+            // r8 (hb-20261203 review round 2): the bridge keeps its OWN FSM
+            // pair - stepping the host's global contact FSM from the piano
+            // probes made the bridge a SECOND WRITER into the host authority
+            // line and DrainToDriver STOLE the host's queued events. Host
+            // authorization still travels per-sample (the Valid flag via
+            // the TryGetContactFrame gate); piano episodes are a separate
+            // downstream consumer fed through the bridge driver.
             bridge.hostFrameSource = host;
             // r5: probes REST HOVERING ABOVE the keys (no contact) — the
             // scene must start with NO touching truth; a key press moves a

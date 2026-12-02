@@ -66,6 +66,29 @@ namespace Neuralife.VirtualHand.Experiments.Piano
         /// <summary>Host frames processed through the bridge (denominator).</summary>
         public int FramesBridged { get; private set; }
 
+        /// <summary>
+        /// r8 (hb-20261203 review): test-only seam - re-injects an OLD
+        /// Down event (given sequence/time) directly into the driver's
+        /// player, bypassing the probes. The per-channel watermarks in
+        /// PianoContactPlayer must refuse it: zero new onsets.
+        /// </summary>
+        public void ReplayOldDownForTest(int fingerSlot, int objectId, double time)
+        {
+            var hand = fingerSlot < 5 ? FingerContactHand.Left : FingerContactHand.Right;
+            var finger = (FingerContactFinger)(fingerSlot % 5);
+            var evt = new FingerContactEvent
+        {
+                Type = FingerContactEventType.Down,
+                Hand = hand,
+                Finger = finger,
+                ObjectId = objectId,
+                Time = time,
+                Sequence = 1, // the OLD first-Down sequence
+                TruthSource = FingerContactTruthSource.EngineCollision,
+            };
+            EnsureDriver();
+            driver.ConsumeAuthorizedBatch(new[] { evt });
+        }
         /// <summary>Authorization batches delivered into the scene driver.</summary>
         public int BatchesDelivered { get; private set; }
 

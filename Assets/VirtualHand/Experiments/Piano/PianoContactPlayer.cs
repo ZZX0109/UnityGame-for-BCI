@@ -59,7 +59,14 @@ namespace Neuralife.VirtualHand.Experiments.Piano
         readonly List<Refusal> _refusals = new List<Refusal>();
         readonly bool _acceptsInferred;
 
+        // r8 (hb-20261203 review): per-channel monotonic watermarks - after
+        // Up, a REPLAYED older Down must NOT create a false new onset.
+        readonly Dictionary<long, ulong> _channelSequence = new Dictionary<long, ulong>();
+        readonly Dictionary<long, double> _channelTime = new Dictionary<long, double>();
+
         double _lastOnsetTime;
+        // r8 (hb-20261203 review): per-channel monotonic watermarks -
+        // after Up, a REPLAYED older Down must NOT create a false onset.
         bool _hasLastOnset;
 
         public PianoContactPlayer(Dictionary<int, string> noteByKeyObjectId, bool acceptsInferred = false)
@@ -126,6 +133,14 @@ namespace Neuralife.VirtualHand.Experiments.Piano
         void ConsumeDown(in FingerContactEvent e)
         {
             var key = EpisodeKey(e.Hand, e.Finger);
+            // r8 (hb-20261203 review): per-channel monotonic watermarks.
+            // A replayed/late Down (seq <= watermark, or time regression)
+            // must produce ZERO notes even after Up closed the episode.
+            if (IsStale(key, e))
+            {
+                Refuse("stale-down", e);
+                return;
+            }
             if (_openEpisodes.ContainsKey(key))
             {
                 // Duplicate Down for a finger that already holds an episode.
@@ -141,8 +156,24 @@ namespace Neuralife.VirtualHand.Experiments.Piano
             _openEpisodes[key] = new Episode { ObjectId = e.ObjectId, Note = note };
             _activeHolderCounts.TryGetValue(note, out var n);
             _activeHolderCounts[note] = n + 1;
+            AdvanceWatermarks(key, e);
 
             RecordOnset(e, note);
+        }
+
+        bool IsStale(long key, in FingerContactEvent e)
+        {
+            if (_channelSequence.TryGetValue(key, out var seq)
+                && e.Sequence <= seq) return true;
+            if (_channelTime.TryGetValue(key, out var t)
+                && e.Time < t) return true;
+            return false;
+        }
+
+        void AdvanceWatermarks(long key, in FingerContactEvent e)
+        {
+            _channelSequence[key] = e.Sequence;
+            _channelTime[key] = e.Time;
         }
 
         void ConsumeHeld(in FingerContactEvent e)
@@ -164,8 +195,14 @@ namespace Neuralife.VirtualHand.Experiments.Piano
                 Refuse("late-up", e);
                 return;
             }
+            if (IsStale(key, e))
+            {
+                Refuse("stale-up", e);
+                return;
+            }
 
             _openEpisodes.Remove(key);
+            AdvanceWatermarks(key, e);
             _activeHolderCounts[ep.Note]--;
 
             _ledger.Add(new NoteEvent

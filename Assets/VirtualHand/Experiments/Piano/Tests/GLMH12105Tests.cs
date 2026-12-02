@@ -594,7 +594,7 @@ namespace Neuralife.VirtualHand.Tests
         // ---- r7 (hb-20261202-2219 codex counterexample): host-owned FSM ----
 
         [Test]
-        public void R7_BridgeConsumesTheHostOwnedStateMachine_AndRefusesUnauthorizedFrames()
+        public void R7_BridgeUsesPrivateMachines_AndRefusesUnauthorizedFrames()
         {
             var root = VirtualPianoLabBuilder.BuildScene();
             try
@@ -607,10 +607,14 @@ namespace Neuralife.VirtualHand.Tests
 
                 // The injected machines ARE the host-owned FSM: a step on
                 // the bridge is visible through the host authority line.
-                Assert.AreSame(host.ContactsStateMachine, bridge.Machine(FingerContactHand.Left),
-                    "the bridge consumes the host-owned contact FSM (left slot)");
-                Assert.AreSame(host.ContactsStateMachine, bridge.Machine(FingerContactHand.Right),
-                    "the bridge consumes the host-owned contact FSM (right slot)");
+                // r8 (hb-20261203 review): the bridge consumes its OWN FSM
+                // pair - NOT the host global contact FSM (a second writer
+                // there steals the host queued events). Distinct instances.
+                Assert.AreNotSame(host.ContactsStateMachine, bridge.Machine(FingerContactHand.Left),
+                    "the bridge must NOT step the host global contact FSM");
+                Assert.AreNotSame(bridge.Machine(FingerContactHand.Left),
+                    bridge.Machine(FingerContactHand.Right),
+                    "the two private machines are distinct instances");
 
                 // Park a probe ON a key and flip the authorization gate ON:
                 // the isolated lab has no rig -> TryGetContactFrame refuses
