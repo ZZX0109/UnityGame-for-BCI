@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="19" result="Passed" total="19" passed="19" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-02 18:35:33Z" end-time="2026-12-02 18:35:33Z" duration="0.2135866">
+  <test-suite type="TestSuite" id="1777" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="679" result="Passed" start-time="2026-12-02 18:35:33Z" end-time="2026-12-02 18:35:33Z" duration="0.213587" total="19" passed="19" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1859" name="Neuralife.VirtualHand.Piano.Tests.dll" fullname="C:/Users/user/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h12-105/Library/ScriptAssemblies/Neuralife.VirtualHand.Piano.Tests.dll" runstate="Runnable" testcasecount="19" result="Passed" start-time="2026-12-02 18:35:33Z" end-time="2026-12-02 18:35:33Z" duration="0.199950" total="19" passed="19" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="65332" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1860" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="19" result="Passed" start-time="2026-12-02 18:35:33Z" end-time="2026-12-02 18:35:33Z" duration="0.199572" total="19" passed="19" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1861" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="19" result="Passed" start-time="2026-12-02 18:35:33Z" end-time="2026-12-02 18:35:33Z" duration="0.197126" total="19" passed="19" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1862" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="19" result="Passed" start-time="2026-12-02 18:35:33Z" end-time="2026-12-02 18:35:33Z" duration="0.194025" total="19" passed="19" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1839" name="GLMH12105Tests" fullname="Neuralife.VirtualHand.Tests.GLMH12105Tests" classname="Neuralife.VirtualHand.Tests.GLMH12105Tests" runstate="Runnable" testcasecount="19" result="Passed" start-time="2026-12-02 18:35:33Z" end-time="2026-12-02 18:35:33Z" duration="0.189632" total="19" passed="19" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1840" name="BimanualThreeNoteChord_HitsThreeNotes_WithThreeIdentities" fullname="Neuralife.VirtualHand.Tests.GLMH12105Tests.BimanualThreeNoteChord_HitsThreeNotes_WithThreeIdentities" methodname="BimanualThreeNoteChord_HitsThreeNotes_WithThreeIdentities" classname="Neuralife.VirtualHand.Tests.GLMH12105Tests" runstate="Runnable" seed="894323244" result="Passed" start-time="2026-12-02 18:35:33Z" end-time="2026-12-02 18:35:33Z" duration="0.012587" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1846" name="DriverExportTrace_Deterministic_WithPerOnsetDeltas" fullname="Neuralife.VirtualHand.Tests.GLMH12105Tests.DriverExportTrace_Deterministic_WithPerOnsetDeltas" methodname="DriverExportTrace_Deterministic_WithPerOnsetDeltas" classname="Neuralife.VirtualHand.Tests.GLMH12105Tests" runstate="Runnable" seed="883484882" result="Passed" start-time="2026-12-02 18:35:33Z" end-time="2026-12-02 18:35:33Z" duration="0.003109" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1847" name="LegalPlay_OnsetsAndTerminalsPairExactly" fullname="Neuralife.VirtualHand.Tests.GLMH12105Tests.LegalPlay_OnsetsAndTerminalsPairExactly" methodname="LegalPlay_OnsetsAndTerminalsPairExactly" classname="Neuralife.VirtualHand.Tests.GLMH12105Tests" runstate="Runnable" seed="984625804" result="Passed" start-time="2026-12-02 18:35:33Z" end-time="2026-12-02 18:35:33Z" duration="0.000578" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1845" name="PredictedOrUnauthorizedInput_ProducesZeroFakeNotes" fullname="Neuralife.VirtualHand.Tests.GLMH12105Tests.PredictedOrUnauthorizedInput_ProducesZeroFakeNotes" methodname="PredictedOrUnauthorizedInput_ProducesZeroFakeNotes" classname="Neuralife.VirtualHand.Tests.GLMH12105Tests" runstate="Runnable" seed="1452349602" result="Passed" start-time="2026-12-02 18:35:33Z" end-time="2026-12-02 18:35:33Z" duration="0.000417" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1848" name="R2_SceneDriver_ConsumesAuthorizedBatch_AndLightsKeys" fullname="Neuralife.VirtualHand.Tests.GLMH12105Tests.R2_SceneDriver_ConsumesAuthorizedBatch_AndLightsKeys" methodname="R2_SceneDriver_ConsumesAuthorizedBatch_AndLightsKeys" classname="Neuralife.VirtualHand.Tests.GLMH12105Tests" runstate="Runnable" seed="643269161" result="Passed" start-time="2026-12-02 18:35:33Z" end-time="2026-12-02 18:35:33Z" duration="0.008767" asserts="0">
+                <properties />
+                <output><![CDATA[Cannot add component of type 'Renderer' because it is abstract. Add component of type that is derived from 'Renderer' instead.
+Cannot add component of type 'Renderer' because it is abstract. Add component of type that is derived from 'Renderer' instead.
+Cannot add component of type 'Renderer' because it is abstract. Add component of type that is derived from 'Renderer' instead.
+Cannot add component of type 'Renderer' because it is abstract. Add component of type that is derived from 'Renderer' instead.
+Cannot add component of type 'Renderer' because it is abstract. Add component of type that is derived from 'Renderer' instead.
+Cannot add component of type 'Renderer' because it is abstract. Add component of type that is derived from 'Renderer' instead.
+Cannot add component of type 'Renderer' because it is abstract. Add component of type that is derived from 'Renderer' instead.
+Cannot add component of type 'Renderer' because it is abstract. Add component of type that is derived from 'Renderer' instead.
+Cannot add component of type 'Renderer' because it is abstract. Add component of type that is derived from 'Renderer' instead.
+Cannot add component of type 'Renderer' because it is abstract. Add component of type that is derived from 'Renderer' instead.
+Cannot add component of type 'Renderer' because it is abstract. Add component of type that is derived from 'Renderer' instead.
+Cannot add component of type 'Renderer' because it is abstract. Add component of type that is derived from 'Renderer' instead.
+Cannot add component of type 'Renderer' because it is abstract. Add component of type that is derived from 'Renderer' instead.
+Cannot add component of type 'Renderer' because it is abstract. Add component of type that is derived from 'Renderer' instead.
+]]></output>
+              </test-case>
+              <test-case id="1849" name="R2_SceneDriver_UnauthorizedBatch_ProducesNothing" fullname="Neuralife.VirtualHand.Tests.GLMH12105Tests.R2_SceneDriver_UnauthorizedBatch_ProducesNothing" methodname="R2_SceneDriver_UnauthorizedBatch_ProducesNothing" classname="Neuralife.VirtualHand.Tests.GLMH12105Tests" runstate="Runnable" seed="1816720982" result="Passed" start-time="2026-12-02 18:35:33Z" end-time="2026-12-02 18:35:33Z" duration="0.003061" asserts="0">
+                <properties />
+                <output><![CDATA[Cannot add component of type 'Renderer' because it is abstract. Add component of type that is derived from 'Renderer' instead.
+Cannot add component of type 'Renderer' because it is abstract. Add component of type that is derived from 'Renderer' instead.
+Cannot add component of type 'Renderer' because it is abstract. Add component of type that is derived from 'Renderer' instead.
+Cannot add component of type 'Renderer' because it is abstract. Add component of type that is derived from 'Renderer' instead.
+Cannot add component of type 'Renderer' because it is abstract. Add component of type that is derived from 'Renderer' instead.
+Cannot add component of type 'Renderer' because it is abstract. Add component of type that is derived from 'Renderer' instead.
+Cannot add component of type 'Renderer' because it is abstract. Add component of type that is derived from 'Renderer' instead.
+Cannot add component of type 'Renderer' because it is abstract. Add component of type that is derived from 'Renderer' instead.
+Cannot add component of type 'Renderer' because it is abstract. Add component of type that is derived from 'Renderer' instead.
+Cannot add component of type 'Renderer' because it is abstract. Add component of type that is derived from 'Renderer' instead.
+Cannot add component of type 'Renderer' because it is abstract. Add component of type that is derived from 'Renderer' instead.
+Cannot add component of type 'Renderer' because it is abstract. Add component of type that is derived from 'Renderer' instead.
+Cannot add component of type 'Renderer' because it is abstract. Add component of type that is derived from 'Renderer' instead.
+Cannot add component of type 'Renderer' because it is abstract. Add component of type that is derived from 'Renderer' instead.
+]]></output>
+              </test-case>
+              <test-case id="1850" name="R3_HostBridge_ProducesRealAuthorizedBatches_ThreeIndependentFingers" fullname="Neuralife.VirtualHand.Tests.GLMH12105Tests.R3_HostBridge_ProducesRealAuthorizedBatches_ThreeIndependentFingers" methodname="R3_HostBridge_ProducesRealAuthorizedBatches_ThreeIndependentFingers" classname="Neuralife.VirtualHand.Tests.GLMH12105Tests" runstate="Runnable" seed="1096246449" result="Passed" start-time="2026-12-02 18:35:33Z" end-time="2026-12-02 18:35:33Z" duration="0.097073" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1851" name="R3_ProbeOffKey_ProducesNoFalseOnset" fullname="Neuralife.VirtualHand.Tests.GLMH12105Tests.R3_ProbeOffKey_ProducesNoFalseOnset" methodname="R3_ProbeOffKey_ProducesNoFalseOnset" classname="Neuralife.VirtualHand.Tests.GLMH12105Tests" runstate="Runnable" seed="228466673" result="Passed" start-time="2026-12-02 18:35:33Z" end-time="2026-12-02 18:35:33Z" duration="0.007704" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1852" name="R4_HostChainDrivesBridge_ViaIHostFrameTick" fullname="Neuralife.VirtualHand.Tests.GLMH12105Tests.R4_HostChainDrivesBridge_ViaIHostFrameTick" methodname="R4_HostChainDrivesBridge_ViaIHostFrameTick" classname="Neuralife.VirtualHand.Tests.GLMH12105Tests" runstate="Runnable" seed="1279289597" result="Passed" start-time="2026-12-02 18:35:33Z" end-time="2026-12-02 18:35:33Z" duration="0.008581" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1854" name="R5_HostUpdateChain_VariableProbeTruth_TypesOnPressOnly" fullname="Neuralife.VirtualHand.Tests.GLMH12105Tests.R5_HostUpdateChain_VariableProbeTruth_TypesOnPressOnly" methodname="R5_HostUpdateChain_VariableProbeTruth_TypesOnPressOnly" classname="Neuralife.VirtualHand.Tests.GLMH12105Tests" runstate="Runnable" seed="442891888" result="Passed" start-time="2026-12-02 18:35:33Z" end-time="2026-12-02 18:35:33Z" duration="0.006645" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1853" name="R5_SceneCarriesWiredHost_AndBridgeOnSameRoot" fullname="Neuralife.VirtualHand.Tests.GLMH12105Tests.R5_SceneCarriesWiredHost_AndBridgeOnSameRoot" methodname="R5_SceneCarriesWiredHost_AndBridgeOnSameRoot" classname="Neuralife.VirtualHand.Tests.GLMH12105Tests" runstate="Runnable" seed="921413619" result="Passed" start-time="2026-12-02 18:35:33Z" end-time="2026-12-02 18:35:33Z" duration="0.006205" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1855" name="R7_BridgeUsesPrivateMachines_AndRefusesUnauthorizedFrames" fullname="Neuralife.VirtualHand.Tests.GLMH12105Tests.R7_BridgeUsesPrivateMachines_AndRefusesUnauthorizedFrames" methodname="R7_BridgeUsesPrivateMachines_AndRefusesUnauthorizedFrames" classname="Neuralife.VirtualHand.Tests.GLMH12105Tests" runstate="Runnable" seed="290061512" result="Passed" start-time="2026-12-02 18:35:33Z" end-time="2026-12-02 18:35:33Z" duration="0.006530" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1857" name="R9_FanOut_IsNonDestructive_TwoConsumersBothSeeEveryBatch" fullname="Neuralife.VirtualHand.Tests.GLMH12105Tests.R9_FanOut_IsNonDestructive_TwoConsumersBothSeeEveryBatch" methodname="R9_FanOut_IsNonDestructive_TwoConsumersBothSeeEveryBatch" classname="Neuralife.VirtualHand.Tests.GLMH12105Tests" runstate="Runnable" seed="2011740730" result="Passed" start-time="2026-12-02 18:35:33Z" end-time="2026-12-02 18:35:33Z" duration="0.006128" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1856" name="R9_ProductionMode_ConsumesHostAuthorizedBatch_NoParallelPipeline" fullname="Neuralife.VirtualHand.Tests.GLMH12105Tests.R9_ProductionMode_ConsumesHostAuthorizedBatch_NoParallelPipeline" methodname="R9_ProductionMode_ConsumesHostAuthorizedBatch_NoParallelPipeline" classname="Neuralife.VirtualHand.Tests.GLMH12105Tests" runstate="Runnable" seed="795289754" result="Passed" start-time="2026-12-02 18:35:33Z" end-time="2026-12-02 18:35:33Z" duration="0.006656" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1858" name="R9_RightOnlyAuthorization_ProducesRightOnsets_SilencesLeft" fullname="Neuralife.VirtualHand.Tests.GLMH12105Tests.R9_RightOnlyAuthorization_ProducesRightOnsets_SilencesLeft" methodname="R9_RightOnlyAuthorization_ProducesRightOnsets_SilencesLeft" classname="Neuralife.VirtualHand.Tests.GLMH12105Tests" runstate="Runnable" seed="235344788" result="Passed" start-time="2026-12-02 18:35:33Z" end-time="2026-12-02 18:35:33Z" duration="0.004865" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1842" name="SameFingerLiftAndRepress_SecondOnsetWithRecomputableInterval" fullname="Neuralife.VirtualHand.Tests.GLMH12105Tests.SameFingerLiftAndRepress_SecondOnsetWithRecomputableInterval" methodname="SameFingerLiftAndRepress_SecondOnsetWithRecomputableInterval" classname="Neuralife.VirtualHand.Tests.GLMH12105Tests" runstate="Runnable" seed="616244116" result="Passed" start-time="2026-12-02 18:35:33Z" end-time="2026-12-02 18:35:33Z" duration="0.000486" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1841" name="SustainedHeld_ProducesNoRepeatedAttack" fullname="Neuralife.VirtualHand.Tests.GLMH12105Tests.SustainedHeld_ProducesNoRepeatedAttack" methodname="SustainedHeld_ProducesNoRepeatedAttack" classname="Neuralife.VirtualHand.Tests.GLMH12105Tests" runstate="Runnable" seed="1126444935" result="Passed" start-time="2026-12-02 18:35:33Z" end-time="2026-12-02 18:35:33Z" duration="0.000272" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1844" name="TrackingLossCancel_ReleasesOnlyAddressedHand" fullname="Neuralife.VirtualHand.Tests.GLMH12105Tests.TrackingLossCancel_ReleasesOnlyAddressedHand" methodname="TrackingLossCancel_ReleasesOnlyAddressedHand" classname="Neuralife.VirtualHand.Tests.GLMH12105Tests" runstate="Runnable" seed="1658920330" result="Passed" start-time="2026-12-02 18:35:33Z" end-time="2026-12-02 18:35:33Z" duration="0.000769" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1843" name="TwoFingersSameNote_OneReleaseDoesNotEarlyMute" fullname="Neuralife.VirtualHand.Tests.GLMH12105Tests.TwoFingersSameNote_OneReleaseDoesNotEarlyMute" methodname="TwoFingersSameNote_OneReleaseDoesNotEarlyMute" classname="Neuralife.VirtualHand.Tests.GLMH12105Tests" runstate="Runnable" seed="259637091" result="Passed" start-time="2026-12-02 18:35:33Z" end-time="2026-12-02 18:35:33Z" duration="0.000421" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

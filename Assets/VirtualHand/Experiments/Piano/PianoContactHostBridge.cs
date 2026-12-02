@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using Neuralife.VirtualHand.Interaction;
@@ -146,6 +147,41 @@ namespace Neuralife.VirtualHand.Experiments.Piano
             if (hostFrameSource == null) hostFrameSource = GetComponent<VirtualHandHost>();
         }
 
+        IDisposable _contactSubscription;
+
+        /// <summary>
+        /// r10: subscribes to the host's single-drain fan-out while the
+        /// bridge runs in production mode. OnEnable/OnDisable manage the
+        /// lifetime; the host never holds a dead reference.
+        /// </summary>
+        void OnEnable()
+        {
+            if (requireAuthorizedFrame && hostFrameSource != null && _contactSubscription == null)
+                _contactSubscription = hostFrameSource.SubscribeFingerContactConsumer(
+                    OnHostContactBatch);
+        }
+
+        void OnDisable()
+        {
+            _contactSubscription?.Dispose();
+            _contactSubscription = null;
+        }
+
+        /// <summary>
+        /// r10: the fan-out delivery — a COPY of the host's authorized batch
+        /// for this frame, forwarded into the piano driver verbatim (the
+        /// events keep their hand/finger/object identity and sequence).
+        /// </summary>
+        [UnityEngine.Tooltip("r10: invoked by the host fan-out subscription; public for cross-assembly test observation")]
+        public void OnHostContactBatch(FingerContactEvent[] batch)
+        {
+            if (batch == null || batch.Length == 0) return;
+            EnsureDriver();
+            if (driver == null) return;
+            driver.ConsumeAuthorizedBatch(batch);
+            BatchesDelivered++;
+        }
+
         /// <summary>
         /// One host frame: for every finger probe, run the engine-truth
         /// proximity query against the registered keys, step that hand's
@@ -164,24 +200,18 @@ namespace Neuralife.VirtualHand.Experiments.Piano
             EnsureDriver();
             if (driver == null) return;
 
-            // r9 (hb-20261203 review): when a routed authorized frame is
-            // REQUIRED (production mode), the bridge consumes the HOST's
-            // authorized FingerContactEvent batch — the ONE existing
-            // contact-decision pipeline — instead of running its own
-            // proximity-query + private-FSM decision path in parallel.
-            // The host owns the FSM; the bridge is a pure consumer that
-            // forwards the authorized events into the piano driver.
+            // r10 (hb-20261203 review): production mode consumes the host's
+            // authorized batch through the SUBSCRIPTION fan-out — the host
+            // Update performs the ONE destructive drain and delivers a copy
+            // to every subscriber, so the bridge cannot steal events from
+            // ContactGraspLabDriver or any other consumer. No drain call
+            // exists on this path; events arrive via OnHostContactBatch.
             if (requireAuthorizedFrame)
             {
-                if (hostFrameSource != null)
-                {
-                    var authorized = hostFrameSource.DrainFingerContactEvents();
-                    if (authorized != null && authorized.Length > 0)
-                    {
-                        driver.ConsumeAuthorizedBatch(authorized);
-                        BatchesDelivered++;
-                    }
-                }
+                // Lazy subscription: the flag can be flipped after enable.
+                if (hostFrameSource != null && _contactSubscription == null)
+                    _contactSubscription = hostFrameSource.SubscribeFingerContactConsumer(
+                        OnHostContactBatch);
                 FramesBridged++;
                 return;
             }

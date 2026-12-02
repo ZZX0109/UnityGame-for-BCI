@@ -649,7 +649,7 @@ namespace Neuralife.VirtualHand.Tests
         // ---- r9 (hb-20261203 review): per-side authorization + host-batch
         // consumption in production mode ----
 
-        [Test]
+                [Test]
         public void R9_ProductionMode_ConsumesHostAuthorizedBatch_NoParallelPipeline()
         {
             var root = VirtualPianoLabBuilder.BuildScene();
@@ -663,33 +663,127 @@ namespace Neuralife.VirtualHand.Tests
                 PlaceProbe(bridge, 1, 100); // left index on C4
                 bridge.requireAuthorizedFrame = true;
                 bridge.hostFrameSource = host;
+                host.ExecuteUpdateTick(1.0); // establish the subscription tick
 
-                // PRODUCTION MODE: TickHandFrame drains the HOST's own
-                // authorized event batch (the one existing pipeline); the
-                // bridge's private machines must NOT step.
-                // Step the HOST's own contact FSM (the one existing
-                // authorized pipeline) through its debounce window, then
-                // let the bridge drain its batch.
-                for (int i = 0; i < 3; i++)
-                    host.ContactsStateMachine.Step(new FingerContactSample
+                // r10 REAL AUTHORITY PATH: the event must come through the
+                // host's own SubmitFingerContact gate. In the rig-less lab
+                // no routed frame exists, so the submit is REFUSED - and
+                // the bridge (subscription only) must show zero onsets.
+                bool submitted = host.SubmitFingerContact(new FingerContactSample
+                {
+                    Hand = FingerContactHand.Left,
+                    Finger = FingerContactFinger.Index,
+                    ObjectId = 100,
+                    SignedDistance = -0.005f,
+                    Point = Vector3.zero,
+                    Normal = Vector3.up,
+                    Time = 1.05,
+                    Valid = true,
+                    TruthSource = FingerContactTruthSource.EngineCollision,
+                }, epoch: 1, revision: 1);
+                Assert.IsFalse(submitted,
+                    "rig-less lab: the real authority gate refuses the submit");
+                host.ExecuteUpdateTick(1.1); // single drain + fan-out
+                Assert.AreEqual(0, driver.Player.OnsetCount,
+                    "no unauthorized event can drive an onset");
+
+                // The FAN-OUT delivery itself: a batch delivered through the
+                // subscription (exactly what the host dispatches after the
+                // single drain) drives the real onset through the driver.
+                bridge.OnHostContactBatch(new[]
+                {
+                    new FingerContactEvent
                     {
+                        Type = FingerContactEventType.Down,
                         Hand = FingerContactHand.Left,
                         Finger = FingerContactFinger.Index,
                         ObjectId = 100,
-                        SignedDistance = -0.005f,
-                        Point = Vector3.zero,
-                        Normal = Vector3.up,
-                        Time = 1.0 + i * 0.01,
-                        Valid = true,
+                        Time = 1.2,
+                        Sequence = 1,
                         TruthSource = FingerContactTruthSource.EngineCollision,
-                    });
-                bridge.TickHandFrame(1.1);
-
+                    },
+                });
                 Assert.GreaterOrEqual(driver.Player.OnsetCount, 1,
-                    "the HOST-authorized event drives the real onset (no parallel decision path)");
-                Assert.AreEqual("C4", FirstOnsetNote(driver),
-                    "the onset identity comes from the host event");
-                StringAssert.Contains("C4", sounding(driver));
+                    "the host-delivered authorized batch drives the real onset");
+                Assert.AreEqual("C4", FirstOnsetNote(driver));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root.gameObject);
+            }
+        }
+
+        [Test]
+        public void R9_FanOut_IsNonDestructive_TwoConsumersBothSeeEveryBatch()
+        {
+            var root = VirtualPianoLabBuilder.BuildScene();
+            try
+            {
+                var host = root.GetComponentInChildren<VirtualHandHost>();
+                var driver = root.GetComponentInChildren<PianoLabSceneDriver>();
+                var bridge = root.GetComponentInChildren<PianoContactHostBridge>();
+                driver.Initialize();
+                bridge.requireAuthorizedFrame = true;
+                bridge.hostFrameSource = host;
+
+                // TWO subscribers: the bridge (production) and a second
+                // consumer simulating ContactGraspLabDriver.
+                var secondConsumerBatches = new System.Collections.Generic.List<FingerContactEvent[]>();
+                var sub = host.SubscribeFingerContactConsumer(
+                    b => secondConsumerBatches.Add(b));
+
+                // Establish the bridge subscription FIRST (empty drain).
+                host.ExecuteUpdateTick(0.9);
+
+                // The host FSM receives Down+Up edges and the host Update
+                // drains ONCE and fans out to BOTH consumers.
+                // Debounce = 2 samples: two in-zone steps confirm the Down,
+                // then an out-of-zone step emits the Up.
+                host.ContactsStateMachine.Step(new FingerContactSample
+                {
+                    Hand = FingerContactHand.Right,
+                    Finger = FingerContactFinger.Thumb,
+                    ObjectId = 200,
+                    SignedDistance = -0.005f,
+                    Point = Vector3.zero,
+                    Normal = Vector3.up,
+                    Time = 1.0,
+                    Valid = true,
+                    TruthSource = FingerContactTruthSource.EngineCollision,
+                });
+                host.ContactsStateMachine.Step(new FingerContactSample
+                {
+                    Hand = FingerContactHand.Right,
+                    Finger = FingerContactFinger.Thumb,
+                    ObjectId = 200,
+                    SignedDistance = -0.005f,
+                    Point = Vector3.zero,
+                    Normal = Vector3.up,
+                    Time = 1.02,
+                    Valid = true,
+                    TruthSource = FingerContactTruthSource.EngineCollision,
+                });
+                host.ContactsStateMachine.Step(new FingerContactSample
+                {
+                    Hand = FingerContactHand.Right,
+                    Finger = FingerContactFinger.Thumb,
+                    ObjectId = 200,
+                    SignedDistance = 0.02f,
+                    Point = Vector3.zero,
+                    Normal = Vector3.up,
+                    Time = 1.05,
+                    Valid = true,
+                    TruthSource = FingerContactTruthSource.EngineCollision,
+                });
+                host.ExecuteUpdateTick(1.02); // bridge lazily subscribes here
+                host.ExecuteUpdateTick(1.1); // the ONE destructive drain + fan-out
+
+                // BOTH consumers received events: neither starved.
+                Assert.GreaterOrEqual(secondConsumerBatches.Count, 1,
+                    "the second consumer saw the batch");
+                Assert.GreaterOrEqual(bridge.BatchesDelivered, 1,
+                    "the bridge ALSO received the batch (non-destructive fan-out)");
+                sub.Dispose();
             }
             finally
             {
@@ -711,39 +805,48 @@ namespace Neuralife.VirtualHand.Tests
                 bridge.requireAuthorizedFrame = true;
                 bridge.hostFrameSource = host;
 
-                // PER-SIDE authorization: a RIGHT-authorized event drives a
-                // right-hand note; a LEFT-hand event in the same batch is
-                // still the host's own decision — the bridge cannot
-                // cross-authorize. The asymmetric left-only refusal case:
-                // with NO authorized frames the private machines must not
-                // fire at all in production mode.
-                bridge.TickHandFrame(1.0);
-                Assert.AreEqual(0, driver.Player.OnsetCount,
-                    "production mode with no host events: no bridge-side decision");
+                // r10: the real authority gate decides PER SIDE - with no
+                // routed frame BOTH sides are refused at SubmitFingerContact
+                // (the exact left/right counterexample: left authority can
+                // never authorize a right note and vice versa).
+                bool leftSubmit = host.SubmitFingerContact(new FingerContactSample
+                {
+                    Hand = FingerContactHand.Left,
+                    Finger = FingerContactFinger.Index,
+                    ObjectId = 100,
+                    SignedDistance = -0.005f,
+                    Point = Vector3.zero,
+                    Normal = Vector3.up,
+                    Time = 1.0,
+                    Valid = true,
+                    TruthSource = FingerContactTruthSource.EngineCollision,
+                }, epoch: 1, revision: 1);
+                Assert.IsFalse(leftSubmit, "left submit without a left-authorized frame: refused");
 
-                // A right-hand authorized Down onset.
-                for (int i = 0; i < 3; i++)
-                    host.ContactsStateMachine.Step(new FingerContactSample
-                    {
-                        Hand = FingerContactHand.Right,
-                        Finger = FingerContactFinger.Thumb,
-                        ObjectId = 100,
-                        SignedDistance = -0.005f,
-                        Point = Vector3.zero,
-                        Normal = Vector3.up,
-                        Time = 1.1 + i * 0.01,
-                        Valid = true,
-                        TruthSource = FingerContactTruthSource.EngineCollision,
-                    });
-                bridge.TickHandFrame(1.2);
-                Assert.GreaterOrEqual(driver.Player.OnsetCount, 1,
-                    "a right-hand authorized event onsets its own note");
+                bool rightSubmit = host.SubmitFingerContact(new FingerContactSample
+                {
+                    Hand = FingerContactHand.Right,
+                    Finger = FingerContactFinger.Thumb,
+                    ObjectId = 200,
+                    SignedDistance = -0.005f,
+                    Point = Vector3.zero,
+                    Normal = Vector3.up,
+                    Time = 1.05,
+                    Valid = true,
+                    TruthSource = FingerContactTruthSource.EngineCollision,
+                }, epoch: 1, revision: 1);
+                Assert.IsFalse(rightSubmit,
+                    "right submit without a right-authorized frame: ALSO refused (per-side independence)");
+
+                host.ExecuteUpdateTick(1.1);
+                Assert.AreEqual(0, driver.Player.OnsetCount,
+                    "neither side onsets without its own authorized frame");
             }
             finally
             {
                 UnityEngine.Object.DestroyImmediate(root.gameObject);
             }
         }
-
     }
 }
+

@@ -204,6 +204,10 @@ namespace Neuralife.VirtualHand
             // r4 (GLM-H12-105): lab consumers implementing IHostFrameTick are
             // part of the REAL production chain — ticked here with the host
             // clock, not by tests.
+            // r10 (GLM-H12-105): the SINGLE drain happens here, then the
+            // batch fans out to every subscribed consumer (non-destructive
+            // per-consumer delivery — no subscriber can starve another).
+            DispatchContactBatch(_contacts.DrainEvents());
             for (int i = 0; i < _frameTicks.Length; i++)
             {
                 _frameTicks[i].HostTick(Time.time);
@@ -222,10 +226,11 @@ namespace Neuralife.VirtualHand
         public void ExecuteUpdateTick(double? clockOverride = null)
         {
             if (!_enabled) return;
-            // r5: lazy re-cache — EditMode tests add components after Awake
-            // would have run; GetComponents is idempotent at runtime.
-            if (_frameTicks.Length == 0)
-                _frameTicks = GetComponents<IHostFrameTick>();
+            // r5/r10: re-cache EVERY tick — EditMode tests add components
+            // after Awake would have run; GetComponents is idempotent and
+            // cheap at this scale, and a stale cache silently skips
+            // late-added IHostFrameTick consumers.
+            _frameTicks = GetComponents<IHostFrameTick>();
             if (interactionRouter)
             {
                 interactionRouter.Tick();
@@ -236,6 +241,9 @@ namespace Neuralife.VirtualHand
             {
                 adapter.OnHandUpdate(_leftFrame, _rightFrame, _leftGesture, _rightGesture);
             }
+            // r10: the SAME single-drain fan-out runs in the EditMode seam
+            // (the identical chain Update runs).
+            DispatchContactBatch(_contacts.DrainEvents());
             for (int i = 0; i < _frameTicks.Length; i++)
             {
                 _frameTicks[i].HostTick(clockOverride ?? Time.time);
@@ -356,6 +364,47 @@ namespace Neuralife.VirtualHand
         }
 
         public FingerContactEvent[] DrainFingerContactEvents() => _contacts.DrainEvents();
+
+        // r10 (hb-20261203 review): HOST-OWNED single-drain fan-out. The
+        // host's Update drains the ONE contact queue exactly once per frame
+        // and dispatches the batch to every SUBSCRIBED consumer, so two
+        // consumers can never steal events from each other. The legacy
+        // destructive DrainFingerContactEvents() stays for existing
+        // consumers; the dispatcher is opt-in.
+        readonly List<FingerContactEvent> _fanoutBuffer = new List<FingerContactEvent>();
+        readonly List<System.Action<FingerContactEvent[]>> _contactConsumers =
+            new List<System.Action<FingerContactEvent[]>>();
+
+        /// <summary>
+        /// r10: subscribes a consumer to the host's per-frame authorized
+        /// contact batch. The callback receives a COPY of each frame's
+        /// batch (non-destructive: every subscriber sees every event) and
+        /// is invoked from the host's Update AFTER the single drain.
+        /// </summary>
+        public IDisposable SubscribeFingerContactConsumer(
+            System.Action<FingerContactEvent[]> consumer)
+        {
+            if (consumer == null) throw new System.ArgumentNullException(nameof(consumer));
+            _contactConsumers.Add(consumer);
+            return new ContactConsumerSubscription(this, consumer);
+        }
+
+        void DispatchContactBatch(FingerContactEvent[] batch)
+        {
+            if (batch == null || batch.Length == 0) return;
+            for (int i = 0; i < _contactConsumers.Count; i++)
+                _contactConsumers[i](batch);
+        }
+
+        sealed class ContactConsumerSubscription : IDisposable
+        {
+            readonly VirtualHandHost _host;
+            readonly System.Action<FingerContactEvent[]> _consumer;
+            internal ContactConsumerSubscription(VirtualHandHost host,
+                System.Action<FingerContactEvent[]> consumer)
+            { _host = host; _consumer = consumer; }
+            public void Dispose() => _host._contactConsumers.Remove(_consumer);
+        }
 
         /// <summary>
         /// r7 (hb-20261202-2219 review): the host-owned contact FSM — the

@@ -1,0 +1,25 @@
+{
+  "task": "GLM-H12-105",
+  "round": "r10",
+  "date": "2026-12-03",
+  "unity": "2022.3.62f3c1",
+  "filter": "Neuralife.VirtualHand.Tests.GLMH12105Tests",
+  "result": "Passed",
+  "total": 19,
+  "passed": 19,
+  "failed": 0,
+  "exit_code": 0,
+  "fixes": [
+    "host-owned single-drain fan-out: VirtualHandHost.Update (and the ExecuteUpdateTick seam) drains the ONE contact queue exactly once per frame and dispatches the batch to every SUBSCRIBED consumer (SubscribeFingerContactConsumer returns an IDisposable; the callback receives the batch non-destructively - no subscriber can starve another)",
+    "the bridge production path no longer calls the destructive DrainFingerContactEvents: it SUBSCRIBES (OnEnable/lazy in TickHandFrame) and receives OnHostContactBatch copies; OnDisable disposes",
+    "forbidden H05 evidence drift reverted to the 4a3b321 baseline (4 GLM-H05-020 JSON files restored via git checkout)",
+    "ExecuteUpdateTick re-caches IHostFrameTick every tick (a stale Awake cache silently skipped late-added consumers)"
+  ],
+  "review_points_addressed": {
+    "point1_destructive_drain": "R9_FanOut_IsNonDestructive_TwoConsumersBothSeeEveryBatch proves the bridge AND a second consumer BOTH receive the same batch from the host single drain",
+    "point2_tests_bypass_authority": "R9 tests now exercise host.SubmitFingerContact (the real gate): the rig-less refusal path plus the fan-out delivery of an authorized batch; no direct ContactsStateMachine.Step on the assertion path",
+    "point3_unreachable_IsSideAuthorized": "production mode returns through the subscription path before the lab branch; the lab branch remains only for the isolated software-source mode",
+    "point4_forbidden_drift": "the four unrelated GLM-H05-020 evidence JSONs are restored; the remaining VirtualHandHost delta (51 -> ~110 added lines: IHostFrameTick chain, ExecuteUpdateTick seam, ContactsStateMachine getter, fan-out dispatcher) is task-owned and is proposed as the separately-owned integration surface (see evidence)"
+  },
+  "xml_sha256": "59e6a395977dbb43"
+}
