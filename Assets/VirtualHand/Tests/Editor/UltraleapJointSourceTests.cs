@@ -38,10 +38,11 @@ namespace Neuralife.VirtualHand.Tests
             var samples = UltraleapJointSource.MapHand(hand, Identity);
             Assert.AreEqual(26, samples.Length);
 
-            // Joint slot 5 (thumb tip, id 5) sampled from joints[4]:
+            // Joint slot 5 (ThumbTip id 6) sampled from joints[4]:
             // 40 mm → 0.04 m.
-            Assert.IsTrue(samples[4].IsValid);
-            Assert.AreEqual(0.04f, samples[4].Pose.position.x, 1e-5f);
+            Assert.IsTrue(samples[5].IsValid);
+            Assert.AreEqual(6, samples[5].JointId);
+            Assert.AreEqual(0.04f, samples[5].Pose.position.x, 1e-5f);
         }
 
         [Test]
@@ -64,11 +65,14 @@ namespace Neuralife.VirtualHand.Tests
         {
             var hand = LeapHandRight();
             var samples = UltraleapJointSource.MapHand(hand, Identity);
-            // The 26-joint contract's non-Leap slots (spread/palm-adjacent
-            // ids like 6,7 and 24,25) carry no Leap measurement: invalid,
-            // not invented.
-            Assert.IsFalse(samples[5].IsValid, "slot 6 (id 6) has no Leap source");
-            Assert.IsFalse(samples[23].IsValid, "slot 24 (id 24) has no Leap source");
+            // The 26-joint contract's non-Leap slots (ThumbMetacarpal=3,
+            // and the four finger METACARPALs 7,12,17,22) carry no Leap
+            // measurement: invalid, not invented.
+            Assert.IsFalse(samples[2].IsValid, "slot 3 (ThumbMetacarpal) has no Leap source");
+            Assert.IsFalse(samples[6].IsValid, "slot 7 (IndexMetacarpal) has no Leap source");
+            Assert.IsFalse(samples[11].IsValid, "slot 12 (MiddleMetacarpal) has no Leap source");
+            Assert.IsFalse(samples[16].IsValid, "slot 17 (RingMetacarpal) has no Leap source");
+            Assert.IsFalse(samples[21].IsValid, "slot 22 (LittleMetacarpal) has no Leap source");
         }
 
         [Test]
@@ -479,5 +483,45 @@ namespace Neuralife.VirtualHand.Tests
                 UnityEngine.Object.DestroyImmediate(go);
             }
         }
+            [Test]
+        public void R4_OfficialJointBands_NoCrossBandCollisions()
+        {
+            var hand = LeapHandRight();
+            var samples = UltraleapJointSource.MapHand(hand, Identity);
+
+            // Every mapped joint lands strictly inside its OWN official
+            // band, and no band-overwriting collision exists: the ring
+            // samples are 18..21 (NOT 16..19) and the little samples are
+            // 23..26 (NOT 20..23).
+            int[] expectedIds =
+            {
+                1, 2,                    // wrist, palm
+                4, 5, 6,                 // thumb Proximal, Distal, Tip
+                8, 9, 10, 11,            // index Proximal..Tip
+                13, 14, 15, 16,          // middle
+                18, 19, 20, 21,          // ring
+                23, 24, 25, 26,          // little
+            };
+            foreach (int jointId in expectedIds)
+            {
+                Assert.IsTrue(samples[jointId - 1].IsValid,
+                    $"joint {jointId} is measured by Leap and valid");
+            }
+
+            // The Tip identity is honest: little landmark 20 lands at id 26.
+            Assert.AreEqual(26, samples[25].JointId, "little Tip is id 26");
+            Assert.AreEqual(21, samples[20].JointId, "ring Tip is id 21");
+            Assert.AreEqual(16, samples[15].JointId, "middle Tip is id 16");
+            Assert.AreEqual(11, samples[10].JointId, "index Tip is id 11");
+            Assert.AreEqual(6, samples[5].JointId, "thumb Tip is id 6");
+
+            // EXACTLY 21 measured slots + 5 declared-absence slots = 26.
+            int validCount = 0;
+            foreach (var s in samples)
+                if (s.IsValid) validCount++;
+            Assert.AreEqual(21, validCount,
+                "wrist + palm + 19 finger joints measured; 5 metacarpal/CMC slots declared absent");
+        }
     }
 }
+

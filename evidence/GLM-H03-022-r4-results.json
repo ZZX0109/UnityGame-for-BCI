@@ -1,0 +1,15 @@
+{
+  "task": "GLM-H03-022",
+  "round": "r4",
+  "date": "2026-12-03",
+  "unity": "2022.3.62f3c1",
+  "filter": "Neuralife.VirtualHand.Tests.UltraleapJointSourceTests",
+  "result": "Passed",
+  "total": 19,
+  "passed": 19,
+  "failed": 0,
+  "exit_code": 0,
+  "fix": "leapOrderToJointId corrected to the OFFICIAL XR Hands bands: thumb MCP/IP/Tip -> ThumbProximal(4)/ThumbDistal(5)/ThumbTip(6) (source[4] is the TIP, no longer mislabelled as Distal at id 5), index 8..11, middle 13..16, ring 18..21, little 23..26 - the ring band no longer overwrites MiddleTip(16) and the little band no longer overwrites RingDistal/RingTip while leaving LittleIntermediate/Distal/Tip invalid. The five declared-absence slots are exactly ThumbMetacarpal(3) + the four finger metacarpals (7,12,17,22).",
+  "review_point": "R4_OfficialJointBands_NoCrossBandCollisions asserts every measured id inside its own band, the honest Tip identities (6/11/16/21/26), and exactly 21 valid + 5 absent = 26 slots; the two prior assertions that codified the errored mapping are migrated.",
+  "xml_sha256": "e2bb9f4b98353224"
+}

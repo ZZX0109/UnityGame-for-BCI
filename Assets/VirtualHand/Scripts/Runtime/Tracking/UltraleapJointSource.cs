@@ -209,19 +209,22 @@ namespace Neuralife.VirtualHand.Tracking
             // Leap's 25-array layout in service order: [0]=wrist, [1]=palm
             // center, [2..4]=thumb MCP/IP/Tip, [5..8]=index, [9..12]=middle,
             // [13..16]=ring, [17..20]=little, [21..24]=elbow/extras.
-            // Canonical joint ids: wrist(1); palm center → Palm(2); thumb
-            // MCP/IP/Tip(3,4,5); index(8..11); middle(12..15); ring(16..19);
-            // little(20..23). The thumb CMC slot of the 26-contract has no
-            // Leap measurement (declared absence — never invented).
+            // r4 (hb-20261203 review): the OFFICIAL XR Hands joint bands are
+            // Thumb 3..6, Index 7..11, Middle 12..16, Ring 17..21, Little
+            // 22..26 (metacarpal first, tip last). Leap's finger landmarks
+            // are the MCP/PIP/DIP/Tip chain (NO metacarpal measurement), so
+            // each finger maps MCP→Proximal, PIP→Intermediate, DIP→Distal,
+            // Tip→Tip, and the thumb MCP/IP/Tip map to Thumb 4/5/6 — the
+            // thumb CMC slot (3) has no Leap measurement (declared absence).
             int[] leapOrderToJointId =
             {
                 1,                              // 0 wrist
                 2,                              // 1 palm center → Palm
-                3, 4, 5,                        // 2-4 thumb MCP,IP,Tip
-                8, 9, 10, 11,                   // 5-8 index
-                12, 13, 14, 15,                 // 9-12 middle
-                16, 17, 18, 19,                 // 13-16 ring
-                20, 21, 22, 23,                 // 17-20 little
+                4, 5, 6,                        // 2-4 thumb MCP,IP,Tip → Proximal,Distal,Tip
+                8, 9, 10, 11,                   // 5-8 index MCP,PIP,DIP,Tip → Proximal..Tip
+                13, 14, 15, 16,                 // 9-12 middle → 13..16
+                18, 19, 20, 21,                 // 13-16 ring → 18..21
+                23, 24, 25, 26,                 // 17-20 little → 23..26
                 0, 0, 0, 0,                     // 21-24 elbow/extras: not joints
             };
 
