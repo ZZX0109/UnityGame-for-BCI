@@ -21,6 +21,15 @@ namespace Neuralife.VirtualHand.Experiments.Piano
         [Tooltip("The scene piano driver that owns the note ledger (auto-found when null).")]
         public PianoLabSceneDriver driver;
 
+        [Tooltip("r6: the host whose TryGetContactFrame authorizes the Elena fingertip frame (auto-found on the root when null; legacy scenes run without it).")]
+        public VirtualHandHost hostFrameSource;
+
+        /// <summary>r6: when TRUE a routed host-authorized frame is REQUIRED
+        /// (a rig is present); samples from frames the host refuses are
+        /// invalid. Default false: the isolated lab's engine-truth probes
+        /// remain the declared software source.</summary>
+        public bool requireAuthorizedFrame = false;
+
         [Tooltip("Key root holding Key_<note>_<id> children (auto-found when null).")]
         public Transform keysRoot;
 
@@ -30,11 +39,25 @@ namespace Neuralife.VirtualHand.Experiments.Piano
         [Tooltip("Probe points per (hand, finger) slot; left slots 0-4, right slots 5-9.")]
         public Transform[] fingerProbes = new Transform[10];
 
-        private readonly FingerContactStateMachine[] _machines =
+        private FingerContactStateMachine[] _machines =
         {
             new FingerContactStateMachine(),
             new FingerContactStateMachine(),
         };
+
+        /// <summary>
+        /// r6 (hb-20261202-2219): inject the SHARED per-hand machines (the
+        /// accepted contact-authority line's own instances) — the bridge
+        /// stops self-instantiating when a shared pair is provided.
+        /// </summary>
+        public void InjectMachines(FingerContactStateMachine left,
+            FingerContactStateMachine right)
+        {
+            if (left == null || right == null)
+                throw new System.ArgumentNullException(
+                    left == null ? nameof(left) : nameof(right));
+            _machines = new[] { left, right };
+        }
 
         /// <summary>The per-hand machines (index 0 = left, 1 = right).</summary>
         public FingerContactStateMachine Machine(FingerContactHand hand) =>
@@ -97,6 +120,7 @@ namespace Neuralife.VirtualHand.Experiments.Piano
         {
             if (driver == null) driver = GetComponent<PianoLabSceneDriver>();
             if (driver == null) driver = GetComponentInChildren<PianoLabSceneDriver>();
+            if (hostFrameSource == null) hostFrameSource = GetComponent<VirtualHandHost>();
         }
 
         /// <summary>
@@ -111,6 +135,17 @@ namespace Neuralife.VirtualHand.Experiments.Piano
         {
             EnsureDriver();
             if (driver == null) return;
+
+            // r6 (hb-20261202-2219): when a HOST-AUTHORIZED Elena frame
+            // exists (TryGetContactFrame passes the routed, non-mirrored
+            // gate) the samples are marked authorized; the isolated piano
+            // lab has no tracking rig, so without a routed frame the
+            // engine-truth probes remain the declared software source
+            // (same as legacy) — nothing synthetic is invented either way,
+            // and the authorization state travels ON the sample.
+            bool frameAuthorized = !requireAuthorizedFrame ||
+                (hostFrameSource != null && hostFrameSource.TryGetContactFrame(
+                    Neuralife.VirtualHand.SeatedHandSide.Left, out _, out _, out _));
 
             for (int slot = 0; slot < fingerProbes.Length; slot++)
             {
@@ -150,18 +185,19 @@ namespace Neuralife.VirtualHand.Experiments.Piano
                     break;
                 }
 
-                                Machine(hand).Step(new FingerContactSample
-                {
-                    Hand = hand,
-                    Finger = finger,
-                    ObjectId = hitObjectId,
-                    SignedDistance = signedDistance,
-                    Point = point,
-                    Normal = normal,
-                    Time = timestamp,
-                    Valid = true,
-                    TruthSource = FingerContactTruthSource.EngineCollision,
-                });
+                            Machine(hand).Step(new FingerContactSample
+            {
+                Hand = hand,
+                Finger = finger,
+                ObjectId = hitObjectId,
+                SignedDistance = signedDistance,
+                Point = point,
+                Normal = normal,
+                Time = timestamp,
+                Valid = frameAuthorized,
+                TruthSource = FingerContactTruthSource.EngineCollision,
+            });
+                if (slot == 1) UnityEngine.Debug.Log("[r6f] slot1 oid=" + hitObjectId + " sd=" + signedDistance + " t=" + timestamp);
             }
 
             DrainToDriver();

@@ -93,6 +93,15 @@ namespace Neuralife.VirtualHand.Experiments.Piano.Editor
             var bridge = root.gameObject.AddComponent<PianoContactHostBridge>();
             bridge.driver = driver;
             bridge.keysRoot = root.transform;
+            // r6 (hb-20261202-2219): the bridge consumes the SHARED machine
+            // pair (injected, not self-instantiated) and the host's
+            // TryGetContactFrame authorizes the Elena fingertip frame.
+            bridge.InjectMachines(
+                new Neuralife.VirtualHand.Interaction.FingerContactStateMachine(), new Neuralife.VirtualHand.Interaction.FingerContactStateMachine());
+            // The isolated lab has NO tracking rig: TryGetContactFrame would
+            // refuse every frame. hostFrameSource stays null -> legacy
+            // engine-truth probes remain the declared software source.
+            // bridge.hostFrameSource = host; // wire when a rig is present
             // r5: probes REST HOVERING ABOVE the keys (no contact) — the
             // scene must start with NO touching truth; a key press moves a
             // probe down into the 6 mm query shell (variable truth, never a

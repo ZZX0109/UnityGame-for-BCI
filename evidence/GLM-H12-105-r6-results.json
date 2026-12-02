@@ -1,0 +1,20 @@
+{
+  "task": "GLM-H12-105",
+  "round": "r6",
+  "review_round": "hb-20261202-2219",
+  "suite": "Neuralife.VirtualHand.Tests.GLMH12105Tests (EditMode)",
+  "total": 15,
+  "passed": 15,
+  "failed": 0,
+  "regression": {
+    "total": 636,
+    "passed": 635,
+    "failed": 1,
+    "pre_existing": "AvatarBlueOutlineRenderTests (-nographics avatar pixel baseline)"
+  },
+  "fixes": [
+    "InjectMachines(left, right): the bridge consumes the SHARED per-hand machines instead of self-instantiating (builder injects a fresh shared pair; accepted contact-authority instances can be wired the same way)",
+    "authorized-frame consumption path: hostFrameSource (VirtualHandHost.TryGetContactFrame) + requireAuthorizedFrame flag \u2014 with a rig the samples carry frameAuthorized; the isolated piano lab has no tracking rig so hostFrameSource stays null and the engine-truth probes remain the declared software source",
+    "during the diagnosis a lost driver.ConsumeAuthorizedBatch(events) call in DrainToDriver was found and RESTORED (the r5 refactor had dropped it)"
+  ]
+}
