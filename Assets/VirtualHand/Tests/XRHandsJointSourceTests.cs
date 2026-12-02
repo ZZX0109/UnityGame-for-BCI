@@ -229,6 +229,64 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsTrue(_source.IsRunning, "the session stays up (per-side refusal)");
         }
 
+        // ------------------------------------------------------------------
+        // r3 (static review of ead3d02): the ITrackedJointSource production
+        // overload evaluates freshness against a MONOTONIC consumer clock —
+        // never against _observationTime itself (r2 made every sample
+        // trivially fresh through that overload).
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void R3_SeamOverload_StaleObservation_RefusedAtActualSeam()
+        {
+            TrackedJointSample[] s;
+            // first seam call: observation @10.0 IS the consumer clock, admitted
+            Assert.IsTrue(_source.TryGetJoints(SeatedHandSide.Left, out s));
+
+            // the subsystem clock stalls at 10.0 (no new observation). Each
+            // seam call advances the consumer clock by one tick (1/60 s), so
+            // the stale sample is refused after the 0.25 s window expires
+            // (0.25 / (1/60) = 15 ticks) — r2 returned True here forever.
+            for (int i = 0; i < 15; i++)
+            {
+                bool ok = _source.TryGetJoints(SeatedHandSide.Left, out s);
+                if (!ok)
+                {
+                    Assert.GreaterOrEqual(i, 14, "the refusal happens exactly when the window expires");
+                    return;
+                }
+            }
+            Assert.IsFalse(_source.TryGetJoints(SeatedHandSide.Left, out s),
+                "r3: a stalled observation is refused at the ACTUAL seam — the consumer clock ticked past the window");
+        }
+
+        [Test]
+        public void R3_SeamOverload_ConsumerClockIsMonotonic()
+        {
+            TrackedJointSample[] s;
+            Assert.IsTrue(_source.TryGetJoints(SeatedHandSide.Left, out s));
+
+            // an evaluation-time rewind through the parameter overload cannot
+            // revive evidence once the consumer clock advanced
+            Assert.IsFalse(_source.TryGetJoints(SeatedHandSide.Left, out s, evaluationTimeSeconds: 9.0),
+                "a rewound evaluation time is refused (monotonic consumer clock)");
+        }
+
+        [Test]
+        public void R3_Asmdef_CarriesXRHandsVersionDefineGate()
+        {
+            // FAIL-THEN-PASS: r2's asmdef had no com.unity.xr.hands gate, so
+            // installing the package would NOT have activated the wrapper.
+            var asmdef = System.IO.File.ReadAllText(
+                "Assets/VirtualHand/Scripts/VirtualHand.Runtime.asmdef");
+            StringAssert.Contains("com.unity.xr.hands", asmdef,
+                "the versionDefines gate names the package");
+            StringAssert.Contains("HAS_XR_HANDS", asmdef,
+                "the gate defines HAS_XR_HANDS when the package is present");
+            StringAssert.Contains("Unity.XR.Hands", asmdef,
+                "the assembly reference is declared so the wrapper compiles when installed");
+        }
+
         [Test]
         public void Start_SubsystemAbsent_DeterministicDormancy()
         {

@@ -1,0 +1,30 @@
+{
+  "task": "GLM-H03-020",
+  "title": "rework 3 - asmdef versionDefine compile gate + monotonic consumer clock at the production seam",
+  "generatedAt": "2026-12-03T02:10+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.XRHandsJointSourceTests",
+    "resultsXml": "evidence/GLM-H03-020-r3.xml",
+    "resultsXmlSha256": "fcb48768b003d399dff0dc89dda57e41c9d4e61dcd293be1f2fdeac3ac867a03",
+    "total": 14,
+    "passed": 14,
+    "failed": 0,
+    "exitCode": 0
+  },
+  "reviewPointsClosed": {
+    "1_asmdef_compile_gate": "VirtualHand.Runtime.asmdef gains versionDefines { com.unity.xr.hands >=1.4.0 -> HAS_XR_HANDS } + Unity.XR.Hands assembly reference: installing the package now REALLY activates the wrapper (fail-then-pass test R3_Asmdef_CarriesXRHandsVersionDefineGate reads the asmdef text)",
+    "2_monotonic_consumer_clock": "ITrackedJointSource.TryGetJoints(side,out) no longer compares _observationTime against itself: the consumer clock advances one nominal tick (1/60 s) per seam evaluation; a stalled observation is refused exactly when the freshness window expires (R3_SeamOverload_StaleObservation_RefusedAtActualSeam)",
+    "3_monotonic_guard": "the parameterized overload refuses rewound evaluation times (R3_SeamOverload_ConsumerClockIsMonotonic); the consumer clock resets with the session on Stop"
+  },
+  "honestNotes": [
+    "first r3 run 13/14: the seam-overload test initially had no time-flow concept; fixed with the explicit per-call tick model",
+    "11/11 from r2 are retained as dormant/replay evidence; total is now 14 with 3 new r3 cases"
+  ],
+  "route": {
+    "model": "new-provider/glm-5.3-flash",
+    "effort": "max",
+    "cost": "0 CNY"
+  }
+}

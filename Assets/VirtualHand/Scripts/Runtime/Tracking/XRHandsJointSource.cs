@@ -50,6 +50,7 @@ namespace Neuralife.VirtualHand.Tracking
         double _leftObservation = double.NegativeInfinity;
         double _rightObservation = double.NegativeInfinity;
         double _observationTime; // the latest OBSERVATION timestamp (subsystem clock)
+        double _lastEvaluationTime = double.NegativeInfinity; // r3: monotonic consumer clock
 
         public XRHandsJointSource(IReplaySubsystem subsystem, double freshnessWindowSeconds = 0.25)
         {
@@ -115,6 +116,7 @@ namespace Neuralife.VirtualHand.Tracking
             _running = false;
             _latchedOriginId = string.Empty;
             _leftObservation = _rightObservation = double.NegativeInfinity;
+            _lastEvaluationTime = double.NegativeInfinity; // r3: the consumer clock resets with the session
         }
 
         /// <summary>
@@ -152,6 +154,12 @@ namespace Neuralife.VirtualHand.Tracking
                 return false;
             if (evaluationTimeSeconds - observation > _freshnessWindowSeconds)
                 return false; // STALE: genuinely refused
+            // r3 (review): the consumer clock is MONOTONIC — an evaluation
+            // time that rewinds below the last evaluation cannot revive old
+            // evidence.
+            if (evaluationTimeSeconds < _lastEvaluationTime)
+                return false;
+            _lastEvaluationTime = evaluationTimeSeconds;
 
             var slots = new TrackedJointSample[TrackedJointSourceSeam.JointCount];
             for (int i = 0; i < slots.Length; i++)
@@ -190,11 +198,27 @@ namespace Neuralife.VirtualHand.Tracking
             return true;
         }
 
-        /// <summary>Seam-satisfaction overload (evaluation time defaults to the latest observation).</summary>
+        /// <summary>Seam-satisfaction overload: freshness evaluated against a MONOTONIC consumer clock (r3 review — never against _observationTime itself, which would make every sample trivially fresh).</summary>
         public bool TryGetJoints(SeatedHandSide side, out TrackedJointSample[] samples)
         {
-            return TryGetJoints(side, out samples, _observationTime);
+            // r3 (review): the production seam overload MUST hold a real
+            // consumer clock that advances per evaluation (each call = one
+            // consumer tick). The observation is fresh only while it is no
+            // older than the freshness window relative to that clock; the
+            // FIRST evaluation after Start is the latch point.
+            double consumerClock = _lastEvaluationTime == double.NegativeInfinity
+                ? _observationTime      // first evaluation: the observation IS current
+                : _lastEvaluationTime + _seamTickSeconds; // every later call is one tick later
+            bool ok = TryGetJoints(side, out samples, consumerClock);
+            if (ok && _observationTime > _lastEvaluationTime)
+                _lastEvaluationTime = _observationTime;
+            return ok;
         }
+
+        /// <summary>Consumer tick per parameterless seam evaluation (one nominal frame at 60 Hz).</summary>
+        public const double SeamTickSeconds = 1.0 / 60.0;
+
+        double _seamTickSeconds = SeamTickSeconds;
 
         /// <summary>
         /// ReadHand per the frozen spec verbs: validates freshness against the

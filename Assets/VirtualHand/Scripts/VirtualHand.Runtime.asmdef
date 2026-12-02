@@ -3,7 +3,8 @@
     "rootNamespace": "Neuralife.VirtualHand",
     "references": [
         "UnityEngine.UI",
-        "Unity.InputSystem"
+        "Unity.InputSystem",
+        "Unity.XR.Hands"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
@@ -17,6 +18,11 @@
             "name": "com.unity.inputsystem",
             "expression": "1.7.0",
             "define": "VIRTUALHAND_INPUTSYSTEM"
+        },
+        {
+            "name": "com.unity.xr.hands",
+            "expression": "1.4.0",
+            "define": "HAS_XR_HANDS"
         }
     ],
     "noEngineReferences": false

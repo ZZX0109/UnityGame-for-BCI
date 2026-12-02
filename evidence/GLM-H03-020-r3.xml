@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="14" result="Passed" total="14" passed="14" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-02 17:55:26Z" end-time="2026-12-02 17:55:27Z" duration="0.0849953">
+  <test-suite type="TestSuite" id="1223" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="181" result="Passed" start-time="2026-12-02 17:55:26Z" end-time="2026-12-02 17:55:27Z" duration="0.084995" total="14" passed="14" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1433" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h03-020/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="156" result="Passed" start-time="2026-12-02 17:55:26Z" end-time="2026-12-02 17:55:27Z" duration="0.052747" total="14" passed="14" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="46220" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1434" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="154" result="Passed" start-time="2026-12-02 17:55:26Z" end-time="2026-12-02 17:55:27Z" duration="0.039400" total="14" passed="14" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1435" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="154" result="Passed" start-time="2026-12-02 17:55:26Z" end-time="2026-12-02 17:55:27Z" duration="0.036510" total="14" passed="14" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1437" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="129" result="Passed" start-time="2026-12-02 17:55:26Z" end-time="2026-12-02 17:55:27Z" duration="0.030632" total="14" passed="14" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1418" name="XRHandsJointSourceTests" fullname="Neuralife.VirtualHand.Tests.XRHandsJointSourceTests" classname="Neuralife.VirtualHand.Tests.XRHandsJointSourceTests" runstate="Runnable" testcasecount="14" result="Passed" start-time="2026-12-02 17:55:26Z" end-time="2026-12-02 17:55:27Z" duration="0.026158" total="14" passed="14" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1425" name="DormantBuild_WrapperNeverRuns" fullname="Neuralife.VirtualHand.Tests.XRHandsJointSourceTests.DormantBuild_WrapperNeverRuns" methodname="DormantBuild_WrapperNeverRuns" classname="Neuralife.VirtualHand.Tests.XRHandsJointSourceTests" runstate="Runnable" seed="1168740768" result="Passed" start-time="2026-12-02 17:55:27Z" end-time="2026-12-02 17:55:27Z" duration="0.006577" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1421" name="FreshnessWindow_InfinityAndNaN_RefusedAtConstruction" fullname="Neuralife.VirtualHand.Tests.XRHandsJointSourceTests.FreshnessWindow_InfinityAndNaN_RefusedAtConstruction" methodname="FreshnessWindow_InfinityAndNaN_RefusedAtConstruction" classname="Neuralife.VirtualHand.Tests.XRHandsJointSourceTests" runstate="Runnable" seed="1562948584" result="Passed" start-time="2026-12-02 17:55:27Z" end-time="2026-12-02 17:55:27Z" duration="0.001405" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1424" name="HandLoss_EmptySnapshot_TypedRefusal_ThenRecovery" fullname="Neuralife.VirtualHand.Tests.XRHandsJointSourceTests.HandLoss_EmptySnapshot_TypedRefusal_ThenRecovery" methodname="HandLoss_EmptySnapshot_TypedRefusal_ThenRecovery" classname="Neuralife.VirtualHand.Tests.XRHandsJointSourceTests" runstate="Runnable" seed="208174466" result="Passed" start-time="2026-12-02 17:55:27Z" end-time="2026-12-02 17:55:27Z" duration="0.002623" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1426" name="Mapper_ExplicitTable_HandWristSwap_NoSentinelMapped" fullname="Neuralife.VirtualHand.Tests.XRHandsJointSourceTests.Mapper_ExplicitTable_HandWristSwap_NoSentinelMapped" methodname="Mapper_ExplicitTable_HandWristSwap_NoSentinelMapped" classname="Neuralife.VirtualHand.Tests.XRHandsJointSourceTests" runstate="Runnable" seed="1151978314" result="Passed" start-time="2026-12-02 17:55:27Z" end-time="2026-12-02 17:55:27Z" duration="0.000475" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1428" name="OriginChange_AfterStart_Refused_SessionSurvives" fullname="Neuralife.VirtualHand.Tests.XRHandsJointSourceTests.OriginChange_AfterStart_Refused_SessionSurvives" methodname="OriginChange_AfterStart_Refused_SessionSurvives" classname="Neuralife.VirtualHand.Tests.XRHandsJointSourceTests" runstate="Runnable" seed="212493923" result="Passed" start-time="2026-12-02 17:55:27Z" end-time="2026-12-02 17:55:27Z" duration="0.000169" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1431" name="R3_Asmdef_CarriesXRHandsVersionDefineGate" fullname="Neuralife.VirtualHand.Tests.XRHandsJointSourceTests.R3_Asmdef_CarriesXRHandsVersionDefineGate" methodname="R3_Asmdef_CarriesXRHandsVersionDefineGate" classname="Neuralife.VirtualHand.Tests.XRHandsJointSourceTests" runstate="Runnable" seed="122371814" result="Passed" start-time="2026-12-02 17:55:27Z" end-time="2026-12-02 17:55:27Z" duration="0.000918" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1430" name="R3_SeamOverload_ConsumerClockIsMonotonic" fullname="Neuralife.VirtualHand.Tests.XRHandsJointSourceTests.R3_SeamOverload_ConsumerClockIsMonotonic" methodname="R3_SeamOverload_ConsumerClockIsMonotonic" classname="Neuralife.VirtualHand.Tests.XRHandsJointSourceTests" runstate="Runnable" seed="1627139507" result="Passed" start-time="2026-12-02 17:55:27Z" end-time="2026-12-02 17:55:27Z" duration="0.000157" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1429" name="R3_SeamOverload_StaleObservation_RefusedAtActualSeam" fullname="Neuralife.VirtualHand.Tests.XRHandsJointSourceTests.R3_SeamOverload_StaleObservation_RefusedAtActualSeam" methodname="R3_SeamOverload_StaleObservation_RefusedAtActualSeam" classname="Neuralife.VirtualHand.Tests.XRHandsJointSourceTests" runstate="Runnable" seed="1799638463" result="Passed" start-time="2026-12-02 17:55:27Z" end-time="2026-12-02 17:55:27Z" duration="0.000767" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1427" name="ReadHand_MapsAll26OfficialIds_ThroughRealChain" fullname="Neuralife.VirtualHand.Tests.XRHandsJointSourceTests.ReadHand_MapsAll26OfficialIds_ThroughRealChain" methodname="ReadHand_MapsAll26OfficialIds_ThroughRealChain" classname="Neuralife.VirtualHand.Tests.XRHandsJointSourceTests" runstate="Runnable" seed="1492003959" result="Passed" start-time="2026-12-02 17:55:27Z" end-time="2026-12-02 17:55:27Z" duration="0.000200" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1420" name="Stale_Boundary_ExactlyWindow_IsAdmitted_BeyondIsRefused" fullname="Neuralife.VirtualHand.Tests.XRHandsJointSourceTests.Stale_Boundary_ExactlyWindow_IsAdmitted_BeyondIsRefused" methodname="Stale_Boundary_ExactlyWindow_IsAdmitted_BeyondIsRefused" classname="Neuralife.VirtualHand.Tests.XRHandsJointSourceTests" runstate="Runnable" seed="2026629096" result="Passed" start-time="2026-12-02 17:55:27Z" end-time="2026-12-02 17:55:27Z" duration="0.000085" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1419" name="Stale_ObservationOlderThanWindow_Refused_ThenFreshPasses" fullname="Neuralife.VirtualHand.Tests.XRHandsJointSourceTests.Stale_ObservationOlderThanWindow_Refused_ThenFreshPasses" methodname="Stale_ObservationOlderThanWindow_Refused_ThenFreshPasses" classname="Neuralife.VirtualHand.Tests.XRHandsJointSourceTests" runstate="Runnable" seed="1021777242" result="Passed" start-time="2026-12-02 17:55:27Z" end-time="2026-12-02 17:55:27Z" duration="0.000089" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1422" name="Start_OriginMismatch_RefusedAndRetryLegal" fullname="Neuralife.VirtualHand.Tests.XRHandsJointSourceTests.Start_OriginMismatch_RefusedAndRetryLegal" methodname="Start_OriginMismatch_RefusedAndRetryLegal" classname="Neuralife.VirtualHand.Tests.XRHandsJointSourceTests" runstate="Runnable" seed="1354796179" result="Passed" start-time="2026-12-02 17:55:27Z" end-time="2026-12-02 17:55:27Z" duration="0.000145" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1432" name="Start_SubsystemAbsent_DeterministicDormancy" fullname="Neuralife.VirtualHand.Tests.XRHandsJointSourceTests.Start_SubsystemAbsent_DeterministicDormancy" methodname="Start_SubsystemAbsent_DeterministicDormancy" classname="Neuralife.VirtualHand.Tests.XRHandsJointSourceTests" runstate="Runnable" seed="1990887414" result="Passed" start-time="2026-12-02 17:55:27Z" end-time="2026-12-02 17:55:27Z" duration="0.000099" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1423" name="SubsystemStops_MidSession_TypedRefusal" fullname="Neuralife.VirtualHand.Tests.XRHandsJointSourceTests.SubsystemStops_MidSession_TypedRefusal" methodname="SubsystemStops_MidSession_TypedRefusal" classname="Neuralife.VirtualHand.Tests.XRHandsJointSourceTests" runstate="Runnable" seed="1321266056" result="Passed" start-time="2026-12-02 17:55:27Z" end-time="2026-12-02 17:55:27Z" duration="0.000078" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
