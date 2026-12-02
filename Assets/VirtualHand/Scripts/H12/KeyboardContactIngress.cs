@@ -61,6 +61,9 @@ namespace Neuralife.VirtualHand
 
         public string Text { get { return buffer.Text; } }
 
+        /// <summary>r8: whether the ingress currently holds a live episode for the letter finger (mirror of buffer state).</summary>
+        public bool IsHeld(KeyboardLab.Finger finger) { return buffer.HeldByFinger.ContainsKey(finger); }
+
         public IReadOnlyDictionary<KeyboardLab.Finger, char> HeldByFinger { get { return buffer.HeldByFinger; } }
 
         /// <summary>

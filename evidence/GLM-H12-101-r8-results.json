@@ -1,0 +1,20 @@
+{
+  "task": "GLM-H12-101",
+  "title": "keyboard lab — rework 8 (per-joint fingertip consumption, deterministic mapping, trust gate preserved)",
+  "generatedAt": "2026-12-02T15:00+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.KeyboardLabTests;Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests",
+    "resultsXml": "Logs/glm-h12-101-r8-results.xml",
+    "resultsXmlSha256": "83b0a37f02c1e2935038085a8c7f02e99965c52ea62771a9f6a8e571345d53b2",
+    "total": 22, "passed": 22, "failed": 0, "exitCode": 0
+  },
+  "reviewDefectClosed": "WHOLE-HAND EDGE STANDING IN FOR FINGERTIP CONTACT (codex review 20261202): KeyboardContactBridge now consumes PER-DIGIT canonical 26-joint frames through ITrackedJointSource (the same injectable seam the Host pose pipeline uses; test fakes and future XR adapters both implement it). The five intended fingertips (ThumbTip=6, IndexTip=11, MiddleTip=16, RingTip=21, LittleTip=26) are read with per-joint VALIDITY; each tip's board-local point probes the canonical 19mm seam; entering a key extent opens a typed episode Down, leaving it (or validity loss) closes with the matching Up. GraspStart/End edges and trackedHandRoot are GONE. hostAuthorized (Host trust gate) is preserved; an invalid joint is a typed skip (InvalidJointSkips), never a fabricated press; no live XR/device input claimed.",
+  "deterministicMappingTests": [
+    "R8_Bridge_ConsumesPerJointFramesDeterministically: IndexTip inside F extent -> exactly one typed Down; same frame idempotent; tip lift -> matching Up",
+    "R8_Bridge_MapsEveryIntendedFingertipToItsOwnKey: five tips over Q W E R T -> 5 confirmed, 0 missed, buffer text QWERT (deterministic finger->key mapping)",
+    "R8_Bridge_RefusesEverythingWhileHostUnauthorized: trust gate closed -> 0 contacts, empty text"
+  ],
+  "sceneIntegrity": "scene references unchanged (Ingress/Bridge/MeshBuilder by GUID); mesh builder still renders 26 key cuboids; scripted driver remains out of the scene"
+}

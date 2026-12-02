@@ -1,6 +1,9 @@
+using System;
+using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEditor.SceneManagement;
+using Neuralife.VirtualHand.Tracking;
 using Neuralife.VirtualHand;
 
 namespace Neuralife.VirtualHand.Tests
@@ -23,13 +26,13 @@ namespace Neuralife.VirtualHand.Tests
             var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
             Assert.IsTrue(scene.IsValid(), "scene must load");
 
-            var ingress = Object.FindObjectOfType<KeyboardContactIngress>();
-            var bridge = Object.FindObjectOfType<KeyboardContactBridge>();
-            var meshes = Object.FindObjectOfType<KeyboardBoardMeshBuilder>();
+            var ingress = UnityEngine.Object.FindObjectOfType<KeyboardContactIngress>();
+            var bridge = UnityEngine.Object.FindObjectOfType<KeyboardContactBridge>();
+            var meshes = UnityEngine.Object.FindObjectOfType<KeyboardBoardMeshBuilder>();
             Assert.IsNotNull(ingress, "KeyboardContactIngress must be present in the scene");
             Assert.IsNotNull(bridge, "KeyboardContactBridge must be present in the scene");
             Assert.IsNotNull(meshes, "KeyboardBoardMeshBuilder must be present in the scene");
-            Assert.IsNull(Object.FindObjectOfType<KeyboardLabSceneDriver>(),
+            Assert.IsNull(UnityEngine.Object.FindObjectOfType<KeyboardLabSceneDriver>(),
                 "the scripted test-only driver must NOT be part of the scene contact path");
 
             // Serialized wiring: bridge.ingress is a real reference, not the
@@ -39,33 +42,145 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
-        public void R7_BridgeConsumesOnlyTrustedRouterEdges()
+        public void R8_Bridge_ConsumesPerJointFramesDeterministically()
         {
             var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
-            var ingress = Object.FindObjectOfType<KeyboardContactIngress>();
-            var bridge = Object.FindObjectOfType<KeyboardContactBridge>();
+            var ingress = UnityEngine.Object.FindObjectOfType<KeyboardContactIngress>();
+            var bridge = UnityEngine.Object.FindObjectOfType<KeyboardContactBridge>();
             Assert.IsTrue(scene.IsValid() && bridge != null && ingress != null);
 
-            // Idle host (no router edges, no tracked rig): the bridge must
-            // stay inert — zero confirmations, zero fabricated probes.
-            ingress.ResetSession();
-            bridge.Tick();
-            int confirmed, duplicate, missed, cancelled, staleUp;
-            ingress.Counters(out confirmed, out duplicate, out missed, out cancelled, out staleUp);
-            Assert.AreEqual(0, confirmed, "an idle host produces no contacts");
-            Assert.AreEqual(0, ingress.Text.Length, "no characters without authorized edges");
+            // Deterministic fake source: F key position under the IndexTip,
+            // every joint valid.
+            var fake = new FakeJointSource();
+            bridge.jointSource = fake;
+            var keyF = KeyboardLab.KeyCenterMeters('F');
+            fake.SetTip(TrackedJoint.IndexTip, transform: null, boardLocalPoint: new Vector3(keyF.x, keyF.y, 0f));
 
-            // Untrusted input: even a GraspStart edge must be refused.
-            // (The bridge refuses when router.InputTrusted is false.)
-            Assert.AreEqual(0, bridge.TrustedRefusals + bridge.OffBoardProbes + 0,
-                "no refusals accumulated while idle");
+            ingress.ResetSession();
+            bridge.hostAuthorized = true;
+            bridge.ConsumeJointFrame();
+
+            Assert.AreEqual(1, ingress.ConfirmedCount,
+                "the IndexTip inside F's extent is a typed Down through the canonical seam");
+
+            // Same frame again: episode is open, no duplicate Down.
+            bridge.ConsumeJointFrame();
+            ingress.Counters(out var confirmed, out var dup, out var missed, out var cancelled, out var staleUp);
+            Assert.AreEqual(1, confirmed, "holding the tip inside the extent is idempotent");
+            Assert.AreEqual(0, dup);
+
+            // Tip lifts off the board: matching Up closes the episode.
+            fake.ClearTip(TrackedJoint.IndexTip);
+            bridge.ConsumeJointFrame();
+            Assert.IsFalse(ingress.IsHeld(KeyboardLab.Finger.LeftIndex),
+                "leaving the extent is the matching Up");
+        }
+
+        [Test]
+        public void R8_Bridge_MapsEveryIntendedFingertipToItsOwnKey()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var ingress = UnityEngine.Object.FindObjectOfType<KeyboardContactIngress>();
+            var bridge = UnityEngine.Object.FindObjectOfType<KeyboardContactBridge>();
+            Assert.IsTrue(scene.IsValid() && bridge != null && ingress != null);
+
+            var fake = new FakeJointSource();
+            bridge.jointSource = fake;
+            // Five tips over five distinct keys: Q W E R T on the left hand's
+            // five fingers in canonical finger order (thumb..little).
+            var keys = new[] { 'Q', 'W', 'E', 'R', 'T' };
+            var tipIds = new[] { TrackedJoint.ThumbTip, TrackedJoint.IndexTip,
+                TrackedJoint.MiddleTip, TrackedJoint.RingTip, TrackedJoint.LittleTip };
+            for (int i = 0; i < 5; i++)
+            {
+                var c = KeyboardLab.KeyCenterMeters(keys[i]);
+                fake.SetTip(tipIds[i], null, new Vector3(c.x, c.y, 0f));
+            }
+
+            ingress.ResetSession();
+            bridge.jointSource = fake;
+            bridge.hostAuthorized = true;
+            bridge.ConsumeJointFrame();
+
+            ingress.Counters(out var confirmed, out var dup, out var missed, out var cancelled, out var staleUp);
+            Assert.AreEqual(5, confirmed, "every intended fingertip maps to its own key Down");
+            Assert.AreEqual(0, missed, "no per-joint misses on valid tips over key centers");
+            Assert.AreEqual("QWERT", ingress.Text,
+                "the deterministic finger->key mapping types QWERT");
+        }
+
+        [Test]
+        public void R8_Bridge_RefusesEverythingWhileHostUnauthorized()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var ingress = UnityEngine.Object.FindObjectOfType<KeyboardContactIngress>();
+            var bridge = UnityEngine.Object.FindObjectOfType<KeyboardContactBridge>();
+            Assert.IsTrue(scene.IsValid() && bridge != null && ingress != null);
+
+            var fake = new FakeJointSource();
+            var keyF = KeyboardLab.KeyCenterMeters('F');
+            fake.SetTip(TrackedJoint.IndexTip, null, new Vector3(keyF.x, keyF.y, 0f));
+
+            ingress.ResetSession();
+            bridge.hostAuthorized = false; // Host trust gate closed
+            bridge.ConsumeJointFrame();
+
+            Assert.AreEqual(0, ingress.ConfirmedCount, "untrusted input produces no contacts");
+            Assert.AreEqual(0, ingress.Text.Length, "untrusted input types nothing");
+        }
+
+        /// <summary>
+        /// Deterministic fake joint source: 26-joint frame assembled from
+        /// explicit per-joint poses; validity is per-joint.
+        /// </summary>
+        private class FakeJointSource : ITrackedJointSource
+        {
+            private readonly Dictionary<int, Pose> _poses = new Dictionary<int, Pose>();
+            private readonly Dictionary<int, bool> _valid = new Dictionary<int, bool>();
+            public double Timestamp => 1.0;
+            public bool IsRunning => true;
+            public string TrackingOriginId => "test-origin";
+            public string InputSource => "synthetic-fake"; // never a device label
+
+            public void SetTip(TrackedJoint joint, Transform transform, Vector3 boardLocalPoint)
+            {
+                _poses[(int)joint] = Pose.identity;
+                _valid[(int)joint] = true;
+                _boardPoints[(int)joint] = boardLocalPoint;
+            }
+
+            internal readonly Dictionary<int, Vector3> _boardPoints = new Dictionary<int, Vector3>();
+
+            public void ClearTip(TrackedJoint joint)
+            {
+                _valid[(int)joint] = false;
+            }
+
+            public bool TryGetJoints(SeatedHandSide side, out TrackedJointSample[] samples)
+            {
+                samples = new TrackedJointSample[TrackedJointSourceSeam.JointCount];
+                for (int id = 1; id <= 26; id++)
+                {
+                    var pose = _poses.ContainsKey(id) ? _poses[id] : Pose.identity;
+                    bool valid = _valid.ContainsKey(id) && _valid[id];
+                    if (valid && _boardPoints.ContainsKey(id))
+                        pose = new Pose(_boardPoints[id], Quaternion.identity);
+                    samples[id - 1] = new TrackedJointSample
+                    {
+                        JointId = id,
+                        Pose = pose,
+                        IsValid = valid,
+                    };
+                }
+                return true;
+            }
         }
 
         [Test]
         public void R7_BoardHasRenderedKeyGeometry()
         {
             var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
-            var meshes = Object.FindObjectOfType<KeyboardBoardMeshBuilder>();
+            var meshes = UnityEngine.Object.FindObjectOfType<KeyboardBoardMeshBuilder>();
             Assert.IsTrue(scene.IsValid() && meshes != null);
 
             Assert.AreEqual(26, meshes.GeneratedKeyCount,
