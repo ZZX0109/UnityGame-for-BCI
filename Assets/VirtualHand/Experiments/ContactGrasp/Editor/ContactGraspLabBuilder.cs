@@ -15,6 +15,23 @@ namespace Neuralife.VirtualHand.Editor
     /// <summary>Builds the R18 production-chain contact/grasp experiment.</summary>
     public static class ContactGraspLabBuilder
     {
+        /// <summary>
+        /// Editor-only authored content shared by the diagnostic and physical
+        /// labs. Runtime authority remains inside the instantiated Host.
+        /// </summary>
+        public sealed class SceneContents
+        {
+            public GameObject Root;
+            public GameObject Hands;
+            public VirtualHandHost Host;
+            public HandInputRouter Router;
+            public XRHandsPoseProvider Provider;
+            public ElenaSkinContactSampler[] Samplers;
+            public GraspGeometryTarget[] Targets;
+            public ContactGraspLabDriver Driver;
+            public PalmAcceptedObservationRecorder PalmRecorder;
+        }
+
         public const string Directory = "Assets/VirtualHand/Experiments/ContactGrasp";
         public const string ScenePath = Directory + "/ContactGraspLab.unity";
         public const string TracePath = Directory + "/ContactGraspTrace.ndjson";
@@ -31,16 +48,35 @@ namespace Neuralife.VirtualHand.Editor
         public static void BuildScene()
         {
             EnsureFolders();
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,
+                NewSceneMode.Single);
+            scene.name = "ContactGraspLab";
+            CreateSceneContents(scene, "R18_Astra_ContactGraspLab", TracePath,
+                Directory + "/PalmAcceptedRuntimeObservations.ndjson",
+                previewOnlyMarkers: true);
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene, ScenePath))
+                throw new InvalidOperationException("Could not save " + ScenePath);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[R18] Built " + ScenePath);
+        }
+
+        /// <summary>
+        /// Builds the single Host/Router/Elena/geometry pipeline without
+        /// saving a scene. R19 adds only physics execution and its environment
+        /// to this returned graph instead of copying the contact pipeline.
+        /// </summary>
+        public static SceneContents CreateSceneContents(
+            Scene scene, string rootName, string tracePath, string palmTracePath,
+            bool previewOnlyMarkers)
+        {
             GameObject handsAsset = AssetDatabase.LoadAssetAtPath<GameObject>(HandsPrefabPath);
             GameObject targetAsset =
                 GraspGeometryTargetAuthoring.LoadRequiredTargetPrefab(TargetPrefabPath);
             if (handsAsset == null)
                 throw new InvalidOperationException("Missing FirstPersonHands prefab: " + HandsPrefabPath);
 
-            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,
-                NewSceneMode.Single);
-            scene.name = "ContactGraspLab";
-            var root = new GameObject("R18_Astra_ContactGraspLab");
+            var root = new GameObject(rootName);
             AddEnvironment(root.transform);
 
             var hands = (GameObject)PrefabUtility.InstantiatePrefab(handsAsset, scene);
@@ -92,22 +128,30 @@ namespace Neuralife.VirtualHand.Editor
             driver.handSamplers = samplers;
             driver.targets = targets;
             driver.autoRun = true;
-            driver.exportRelativePath = TracePath;
+            driver.exportRelativePath = tracePath;
             var palmRecorder = driverObject.AddComponent<PalmAcceptedObservationRecorder>();
             palmRecorder.handSamplers = samplers;
             palmRecorder.objects = targets;
             palmRecorder.timestampToleranceS = 0d;
-            palmRecorder.exportRelativePath =
-                Directory + "/PalmAcceptedRuntimeObservations.ndjson";
+            palmRecorder.exportRelativePath = palmTracePath;
             driver.palmRuntimeRecorder = palmRecorder;
 
             CreateVisuals(root.transform, driver);
-            AddContractMarkers(root.transform);
-            EditorSceneManager.MarkSceneDirty(scene);
-            if (!EditorSceneManager.SaveScene(scene, ScenePath))
-                throw new InvalidOperationException("Could not save " + ScenePath);
-            AssetDatabase.SaveAssets();
-            Debug.Log("[R18] Built " + ScenePath);
+            if (previewOnlyMarkers)
+                AddContractMarkers(root.transform);
+
+            return new SceneContents
+            {
+                Root = root,
+                Hands = hands,
+                Host = host,
+                Router = router,
+                Provider = provider,
+                Samplers = samplers,
+                Targets = targets,
+                Driver = driver,
+                PalmRecorder = palmRecorder,
+            };
         }
 
         public static void BuildSceneFromCommandLine() => BuildScene();

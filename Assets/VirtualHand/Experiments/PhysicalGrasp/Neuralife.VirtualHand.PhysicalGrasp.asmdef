@@ -1,0 +1,17 @@
+{
+  "name": "Neuralife.VirtualHand.PhysicalGrasp",
+  "rootNamespace": "Neuralife.VirtualHand.Experiments.PhysicalGrasp",
+  "references": [
+    "Neuralife.VirtualHand.Runtime",
+    "Neuralife.VirtualHand.ContactGrasp"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

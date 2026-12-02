@@ -4,6 +4,7 @@
     "references": [
         "Neuralife.VirtualHand.Runtime",
         "Neuralife.VirtualHand.ContactGrasp",
+        "Neuralife.VirtualHand.PhysicalGrasp",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "Unity.InputSystem"
