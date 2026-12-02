@@ -253,10 +253,19 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             yield return RunScenario(driver,
                 InHandManipulationScenario.FingerTransferRegrasp);
 
+            string[] continuousTransferPhases =
+            {
+                "little_overlap",
+                "ring_to_little_transfer",
+                "ring_regrasp",
+                "thumb_release_to_other_fingers",
+                "other_fingers_active_translation",
+                "thumb_return_overlap",
+                "other_fingers_release_to_thumb",
+            };
             InHandManipulationLabDriver.TraceRecord[] transfer = driver.Records
-                .Where(value => value.phase == "little_overlap" ||
-                                value.phase == "ring_to_little_transfer" ||
-                                value.phase == "ring_regrasp").ToArray();
+                .Where(value => continuousTransferPhases.Contains(value.phase))
+                .ToArray();
             Assert.That(transfer, Is.Not.Empty);
             Assert.That(transfer.All(value => value.constraint_active &&
                                                 value.active_binding_count == 1),
@@ -268,7 +277,11 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             Assert.That(transfer.All(value => string.IsNullOrEmpty(value.terminal)),
                 Is.True, "Transfer/regrasp must not emit a physical terminal.");
             foreach (string phase in new[]
-                     { "little_overlap", "ring_to_little_transfer", "ring_regrasp" })
+                     {
+                         "little_overlap", "ring_to_little_transfer",
+                         "ring_regrasp", "thumb_release_to_other_fingers",
+                         "thumb_return_overlap", "other_fingers_release_to_thumb",
+                     })
                 Assert.That(transfer.Count(value => value.phase == phase &&
                     value.target_refusal == "reference_captured"), Is.EqualTo(1),
                     phase + " must rebase exactly once.");
@@ -276,6 +289,10 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             AssertMask(transfer, "little_overlap", 31);
             AssertMask(transfer, "ring_to_little_transfer", 23);
             AssertMask(transfer, "ring_regrasp", 31);
+            AssertMask(transfer, "thumb_release_to_other_fingers", 30);
+            AssertMask(transfer, "other_fingers_active_translation", 30);
+            AssertMask(transfer, "thumb_return_overlap", 31);
+            AssertMask(transfer, "other_fingers_release_to_thumb", 3);
 
             int originalJoint = transfer.Where(value =>
                     value.binding_joint_instance_id != 0)
@@ -285,33 +302,60 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     "thumb_release_to_other_fingers").ToArray();
             Assert.That(thumbRelease, Is.Not.Empty);
             Assert.That(thumbRelease.All(value =>
-                    value.requested_finger_mask == 14 &&
-                    value.contact_eligibility_mask == 14), Is.True,
-                "Thumb release must leave Index+Middle+Ring eligible, not relabel " +
-                "the preceding Ring/Little substitution.");
+                    value.requested_finger_mask == 30 &&
+                    value.contact_eligibility_mask == 30), Is.True,
+                "Thumb release must leave all four non-thumb fingers eligible.");
             Assert.That(thumbRelease.Any(value =>
-                    value.active_finger_mask == 14), Is.True,
+                    value.active_finger_mask == 30), Is.True,
                 "The no-thumb contact set never became observable.");
-            InHandManipulationLabDriver.TraceRecord[] thumbTerminals = thumbRelease
-                .Where(value => !string.IsNullOrEmpty(value.terminal)).ToArray();
-            Assert.That(thumbTerminals, Has.Length.EqualTo(1),
-                "Removing the required Thumb must terminate exactly one binding.");
-            Assert.That(thumbTerminals[0].terminal,
-                Is.EqualTo(PhysicalGraspTerminal.Released.ToString()));
-            int terminalIndex = Array.IndexOf(thumbRelease, thumbTerminals[0]);
-            Assert.That(thumbRelease.Skip(terminalIndex).All(value =>
-                    !value.has_owner && !value.constraint_active &&
-                    value.active_binding_count == 0), Is.True,
-                "Other-finger support must not be reported as a canonical owned " +
-                "grasp after Thumb release.");
+            Assert.That(thumbRelease.All(value => value.has_owner &&
+                    value.constraint_active && value.active_binding_count == 1 &&
+                    string.IsNullOrEmpty(value.terminal)), Is.True,
+                "Thumb-to-finger transfer must preserve the live owner/binding.");
+            Assert.That(thumbRelease.Any(value => value.grasp_mode ==
+                    GraspMode.FingerCage.ToString()), Is.True,
+                "The no-thumb interval was not admitted as the explicit FingerCage mode.");
 
             ContactGraspLabDriver.TraceRecord[] thumbTransitions =
                 driver.contactDriver.Records.Where(value =>
                     value.Phase == "thumb_release_to_other_fingers" &&
                     value.GraspTransition ==
-                        GraspTransitionType.GraspReleased.ToString()).ToArray();
+                        GraspTransitionType.GraspMaintained.ToString() &&
+                    value.GraspMode == GraspMode.FingerCage.ToString()).ToArray();
             Assert.That(thumbTransitions, Has.Length.EqualTo(1),
-                "The frozen coordinator must provide the release evidence.");
+                "The single coordinator must explicitly maintain FingerCage ownership.");
+            Assert.That(driver.contactDriver.Records.Any(value =>
+                    value.Phase == "thumb_release_to_other_fingers" &&
+                    value.GraspTransition ==
+                        GraspTransitionType.GraspReleased.ToString()), Is.False,
+                "A continuous thumb-to-finger transfer must not become a release.");
+
+            InHandManipulationLabDriver.TraceRecord[] otherFingerMotion =
+                driver.Records.Where(value => value.phase ==
+                    "other_fingers_active_translation").ToArray();
+            Assert.That(otherFingerMotion, Is.Not.Empty);
+            Assert.That(otherFingerMotion.Any(value =>
+                    value.manipulation_counted && value.has_owner &&
+                    value.constraint_active && value.active_finger_mask == 30 &&
+                    value.finger_control_delta_l2 >= 0.05f &&
+                    value.target_request_accepted &&
+                    value.target_update_accepted &&
+                    value.target_commit_count == 1 &&
+                    value.target_commit_host_physics_step > 0 &&
+                    value.binding_generation > 0), Is.True,
+                "Other fingers never produced admitted physical motion while Thumb was open.");
+            Vector3 otherFingerStart =
+                otherFingerMotion[0].actual_palm_relative_position_m;
+            float otherFingerTravel = otherFingerMotion.Max(value =>
+                Vector3.Distance(otherFingerStart,
+                    value.actual_palm_relative_position_m));
+            Assert.That(otherFingerTravel, Is.GreaterThan(0.0001f),
+                "Thumb-open requests produced no realized Rigidbody motion.");
+            Assert.That(otherFingerMotion.Where(value =>
+                    value.binding_joint_instance_id != 0)
+                .Select(value => value.binding_joint_instance_id).Distinct().Single(),
+                Is.EqualTo(originalJoint),
+                "Other-finger active motion must keep the original physical binding.");
 
             long initialEpoch = transfer.Max(value => value.source_epoch);
             InHandManipulationLabDriver.TraceRecord[] separation = driver.Records

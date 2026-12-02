@@ -17,7 +17,8 @@ through the same production input path.
 2. Enter Play Mode. `SphereTranslation` runs automatically by default.
 3. Select another scenario through `InHandManipulationLabDriver.initialScenario`,
    or invoke `SelectScenario`, `StepDemo`, `StartAutoDemo` and `ResetLab` from a
-   test or Editor control.
+   test or Editor control. `StepDemo` queues one tick for the next real
+   `FixedUpdate`; repeated UI calls before that step coalesce.
 4. Completion automatically writes the configured trace. The component context
    menu **Export Stage 2 In-Hand NDJSON** exports the current records on demand.
 
@@ -138,12 +139,17 @@ that represents the visible cylinder rather than rounded capsule caps.
 The requested palm-relative pose is submitted to
 `PhysicalGraspExecutor.TryUpdateAuthorizedPalmRelativeTarget`. That method
 accepts only a live binding with the matching canonical owner, epoch, monotonic
-revision/timestamp, a binding-scoped one-use relative-target cursor, finite
-caller poses and a finite live Rigidbody pose. Replaying one observation cannot
-ratchet a target or rebase through the envelope. It bounds the target against both the
-Attach/Transfer reference pose and the previous target. It updates the existing
-constraint; it does not create ownership, infer contact or create a second
-joint. The Stage 2 driver never writes an object's runtime `Transform`.
+revision/timestamp, finite caller poses and a finite live Rigidbody pose. The
+absolute request is queued against the current binding generation; a newer
+revision replaces it, an exact identity/payload replay is idempotent and an
+equal-identity conflict is refused. Only the next distinct Host physics step
+can commit it, once per object, with one clamp against both the Attach/Transfer
+reference pose and the previous committed target using the actual step `dt`.
+An authorized newer palm observation expires an older pending request instead
+of allowing its palm pose, timestamp or evidence identity to roll backward.
+It updates the existing constraint; it does not create ownership, infer contact
+or create a second joint. The Stage 2 driver never writes an object's runtime
+`Transform`.
 
 At each reference or contact-set boundary,
 `TryRebaseAuthorizedPalmRelativeTarget` derives a new safety-envelope origin
@@ -159,7 +165,7 @@ prevents the active-finger target from being dominated by acquisition latency.
 | `CylinderTranslation` | Thumb+Index translate while Middle remains at curl `0.34` as a stable third support, with the palm locked |
 | `CylinderRotationX` | Measured three-finger rotation magnitude/sign constrained to palm-local X |
 | `CylinderRotationY` | Measured three-finger rotation magnitude/sign constrained to palm-local Y |
-| `FingerTransferRegrasp` | Continuous Ring/Little substitution, then explicit Thumb-to-other-fingers controlled release and fresh-epoch Thumb reacquisition |
+| `FingerTransferRegrasp` | Continuous Ring/Little substitution, Thumb-to-four-finger-cage transfer and active motion on the same binding, Thumb return, then a separate fresh-epoch reacquisition case |
 | `TrackingLossRecovery` | Loss terminal, separation, fresh source epoch, reacquisition and resumed finger motion |
 | `WristDrivenNegativeControl` | Wrist-only object motion that must not be counted as in-hand manipulation |
 | `SphereTranslationOutward` | Reverse palm-to-fingertip translation with radial direction checks |
@@ -180,13 +186,17 @@ hold it. It never keeps submitting a changing manipulation target while a
 finger is entering or leaving. Translation and rotation occur only in the
 dedicated manipulation stages that follow.
 
-All default coordinator modes require Thumb. Consequently the explicit
-Thumb-to-other-fingers transfer does not claim that Index+Middle+Ring retain
-physical ownership. It keeps those real contacts observable, records the one
-canonical `GraspReleased`/`Released` terminal when Thumb leaves, separates on a
-fresh source epoch, and reacquires through Thumb+Index with a new physical
-binding. This preserves the frozen ownership policy while distinguishing the
-required Thumb transfer from the separate Ring/Little substitution.
+The single production coordinator now has one additive `FingerCage` policy for
+Index+Middle+Ring+Little. It is evaluated after the historical Thumb-backed
+Power/Tripod/Pinch policies, so existing all-finger and Thumb grasps keep their
+original labels. It is continuation-only: four non-Thumb contacts cannot cold
+acquire or become a handover receiver, and an already-pending receiver takes
+priority over cage continuation. During the explicit Thumb-to-other-fingers
+transfer the same uncontested owner, runtime Joint and binding remain live
+while those four fingers produce admitted active motion; Thumb then returns
+before the other fingers release.
+The later fresh-epoch separation/reacquisition remains a distinct regrasp case
+and is not used to claim continuity.
 
 Each positive translation/rotation scenario also contains an explicit
 `*_zero_finger_motion` phase. The wrist stays locked, routed finger controls do
@@ -246,13 +256,24 @@ row is counted only when all of the following are observed in that same step:
 
 - the stage is a finger translation or rotation stage;
 - the canonical owner is the left hand and the original R19 binding is live;
-- the authorized palm-relative target update was accepted;
+- the authorized absolute palm-relative request was accepted and exactly one
+  `relative_target_commit` consumed it in that Host physics step;
 - palm drift is at most 1 mm and 1 degree from the locked reference;
 - routed 20-channel finger controls differ from the reference by at least 0.05
   in L2 norm.
 - requested, replay-eligible and observed active finger masks agree exactly,
   selected analytic and Collider signed distances both lie in
   `[-8 mm, +6 mm]`, and their surface points agree within 3 mm.
+
+The main trace deliberately distinguishes request admission from execution:
+`target_request_accepted` is the queue result, while
+`target_update_accepted`, `target_commit_count`,
+`target_commit_host_physics_step` and `target_clamped` come from the matching
+executor commit after `PhysicsStep`. Queue preview clamp metadata is kept only
+as `target_request_preview_clamped`. Executor traces use
+`neuralife.physical_grasp.v1.1.0`; v1 consumers must migrate from the old
+`relative_target` event to `relative_target_commit` before treating a request
+as applied motion.
 
 The trace retains the requested and active finger masks, actual Elena
 palm-local skin points, routed controls, wrist drift, source epoch/revision,
@@ -290,11 +311,13 @@ wrist-only negative control must remain uncounted.
 ## Verification receipts
 
 Verification is recorded by generated XML/NDJSON receipts and the delivery
-evidence manifest, not asserted by this README. The committed delivery contains
-26/26 focused EditMode tests, 12/12 Stage 2 PlayMode tests, the existing R19
-physics 7/7 and scene 2/2 regressions, fourteen accepted scenario quartets, a
-manifest and SHA-256 hashes. Exact commands, UTC timestamps and measurements
-are in `evidence/R19-stage2/Results.md`.
+evidence manifest, not asserted by this README. Receipts generated before the
+pending-target and continuous `FingerCage` transfer revision are superseded;
+their XML, NDJSON, manifest and hashes must not be cited for this source tree.
+After code freeze, the focused Stage 2 and affected R19 suites, fourteen
+scenario quartets and offline verifier are regenerated once. Exact commands,
+UTC timestamps and final measurements belong in
+`evidence/R19-stage2/Results.md`.
 
 `evidence/R19-stage2/verify_stage2_traces.ps1` independently recomputes
 non-trivial translation/rotation from actual palm-relative poses, enforces the

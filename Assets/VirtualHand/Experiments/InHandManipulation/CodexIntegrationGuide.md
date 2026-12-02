@@ -30,7 +30,8 @@ REPLAY 26-joint frame
 
 Elena skin constellation + authorized palm observation
   -> InHandManipulationMath
-  -> authorized live-pose rebase / bounded palm-relative target
+  -> authorized live-pose rebase / pending absolute palm-relative target
+  -> one bounded commit per object and explicit Host physics-step identity
   -> same PhysicalGraspExecutor binding
 ```
 
@@ -47,8 +48,9 @@ active-contact, grasp-mode or ownership mask.
 | --- | --- |
 | `ContactGraspLabDriver.cs` | Deterministic per-finger replay seam, normalized joint quaternions, latest-step read-only snapshots, and opt-in preferred-depth/stable-object filters whose defaults preserve R19 behavior |
 | `ElenaSkinContactSampler.cs` | Opt-in selection of the real Elena skin vertex nearest a preferred signed depth; existing mesh readback and default closest-surface selection are retained |
-| `PhysicalGraspLabDriver.cs` | Opt-in external experiment control; legacy default remains false; existing mass/friction acquire windows gain a symmetric two-sample debounce margin |
-| `PhysicalGraspExecutor.cs` | Bounded target update plus live-Rigidbody reference rebase on an already-authorized binding |
+| `PhysicalGraspLabDriver.cs` | Opt-in external experiment control; manual stepping is queued to the next real FixedUpdate; legacy defaults and the existing mass/friction behavior remain otherwise intact |
+| `BimanualGraspCoordinator.cs` | One continuation-only four-non-thumb `FingerCage` policy; cold acquisition, receiver candidacy and pending-handover interception are forbidden |
+| `PhysicalGraspExecutor.cs` | Binding-generation-scoped pending target, newer-anchor expiry and one bounded commit per Host physics step; commit records carry the actual identity and clamp |
 | `PhysicalGraspExecutorTests.cs` | Owner/epoch/time/finite/envelope/rebase/refusal tests |
 
 All other runtime, scene and test additions are under the Stage 2 experiment,
@@ -67,33 +69,38 @@ manipulation math or evidence paths.
 6. Confirm the Stage 2 scene references the deterministic 120-segment convex
    `Stage2CylinderCollider.asset`; it must not fall back to the primitive
    capsule collider.
-7. For every counted row, independently reconstruct each hand surface point
+7. Confirm the Thumb-open transfer interval reports `FingerCage`, retains one
+   canonical owner and one original runtime Joint, and includes admitted
+   non-Thumb finger-driven motion before Thumb returns.
+   Also confirm four non-Thumb contacts cannot cold-acquire or receive a
+   handover and that an existing receiver still completes on owner release.
+8. For every counted row, independently reconstruct each hand surface point
    from the recorded rigid palm pose and palm-local point. Require both
    analytic and Collider signed distances in `[-0.008, +0.006] m` and at most
    `0.003 m` separation between their surface points. These review constants
    must not be read from the scene's serialized gate.
-8. Check contact/authorization on counted command rows, but evaluate the
+9. Check contact/authorization on counted command rows, but evaluate the
    realized Rigidbody displacement/rotation on the subsequent settle row in
    the same stage and binding. The soft joint response is asynchronous.
-9. Confirm `gravity_compensated=true` and
+10. Confirm `gravity_compensated=true` and
    `support_collision_ignored=true` are exported for this free-space lab, and
    that object motion still goes only through the existing executor/joint.
-10. For every `ContactSetRebase`, require two consecutive exact-mask frames,
+11. For every `ContactSetRebase`, require two consecutive exact-mask frames,
     one reference capture/rebase, and only held-reference rows afterward. No
     changing relative target may be submitted until the dedicated manipulation
     stage.
-11. Confirm dynamic fresh reacquisition uses observed Rigidbody velocity only
+12. Confirm dynamic fresh reacquisition uses observed Rigidbody velocity only
     as feed-forward in the routed wrist command. There must be no target
     Transform or Rigidbody-velocity assignment.
-12. Confirm acquisition fitting and eligibility remain distinct: all-five
+13. Confirm acquisition fitting and eligibility remain distinct: all-five
     fitting for initial transfer/gait acquisition, Thumb-through-Ring fitting
     for initial mode-switch acquisition, and the original requested mask for
     FSM eligibility. Depth targets are
     `-6.5 mm` for those scenarios and `-7 mm` for tracking-loss fresh-epoch
     recovery, all under the same `[-8 mm, +6 mm]` final gate.
-13. In `CylinderTranslation`, confirm Middle stays at curl `0.34` from
+14. In `CylinderTranslation`, confirm Middle stays at curl `0.34` from
     reference through the translation while Thumb and Index change.
-14. Verify `ContactGraspTrace.ndjson` is byte-identical to the baseline; test
+15. Verify `ContactGraspTrace.ndjson` is byte-identical to the baseline; test
    runs must not replace the committed R18 fixture.
 
 ## Downstream interface
@@ -117,17 +124,26 @@ FreeHandSandbox manual input must enter the existing router/Host authority path;
 it cannot copy this deterministic replay source or directly write a rig or
 object Transform.
 
-The explicit Thumb-to-other-fingers phase intentionally releases canonical
-ownership when Thumb leaves because the existing coordinator modes require
-Thumb. It then separates, advances the source epoch and reacquires Thumb+Index
-with a new binding. Integrators must not require that transition to preserve
-the pre-release joint; only the Ring/Little overlap gait keeps one binding.
+The explicit Thumb-to-other-fingers phase uses the additive four-non-thumb
+`FingerCage` mode. It is legal only as continuation of an uncontested existing
+grasp. It must preserve the canonical owner, original runtime Joint and one
+binding while Thumb is open, admit non-Thumb finger-driven Rigidbody motion,
+then overlap Thumb before the other fingers release. A later separation, source
+epoch advance and Thumb+Index reacquisition deliberately exercises the distinct
+fresh-binding regrasp path; it is not evidence for the continuous transfer.
 
 Consumers must treat `contact_set_rebase_held` as a lifecycle/reference row,
 not as manipulation actuation. Realized manipulation evidence begins only in a
 following translation or rotation stage. Likewise, acquisition velocity
 feed-forward describes routed-hand pursuit of a moving target; it is not an
 authored object trajectory or physical-result sample.
+
+Executor schema `neuralife.physical_grasp.v1.1.0` splits request events
+(`relative_target_queued`, `relative_target_replaced`,
+`relative_target_duplicate`) from physical application
+(`relative_target_commit`/`relative_target_commit_refused`). Integrators must
+join a commit by object, observation identity, binding generation and Host step;
+queue acceptance alone is never an applied-motion result.
 
 ## Rollback
 

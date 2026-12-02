@@ -24,7 +24,8 @@ No Stage 2 class is allowed to replace or vote against one of these owners.
   model finger identity, centroid motion, a non-collinear basis or contact-set
   rebasing. The new helper builds on it instead of copying it.
 - `InHandManipulationLabDriver` owns scenario sequencing, fixed-wrist evidence
-  gates and the four-file experiment export. Runtime contact, ownership and
+  gates, post-step commit correlation and the four-file experiment export.
+  Runtime contact, ownership and
   binding state are queried from their canonical owners. This responsibility
   does not belong in `VirtualHandHost` or the production executor.
 - `ContactGraspLabDriver.SetReplayFingerCurl` extends the already-owned
@@ -111,8 +112,9 @@ No Stage 2 class is allowed to replace or vote against one of these owners.
 | --- | --- |
 | `ContactGraspLabDriver.cs` | Finger-curl, explicit replay contact-eligibility, preferred-depth and stable-object filters plus read-only latest-step contact/transition snapshots; all new production defaults are off/zero |
 | `ElenaSkinContactSampler.cs` | Optional preferred-depth choice among existing real Elena skin vertices; no duplicate mesh readback and default closest-surface behavior unchanged |
-| `PhysicalGraspLabDriver.cs` | One opt-in external-control guard; plus a 7→9-sample symmetric acquisition margin in the existing mass/friction regression so its debounce transition cannot cross the phase boundary |
-| `PhysicalGraspExecutor.cs` | Bounded one-observation target update and live-Rigidbody rebase on an already-live binding; no new authority or constraint owner |
+| `PhysicalGraspLabDriver.cs` | One opt-in external-control guard plus FixedUpdate-only manual step dispatch; it cannot mint two executor steps from repeated UI calls |
+| `BimanualGraspCoordinator.cs` | One exact four-non-thumb continuation policy; it cannot cold-acquire, receive or intercept an already-pending handover, so the unique historical owner ledger remains authoritative |
+| `PhysicalGraspExecutor.cs` | Absolute requests queue per live binding generation and commit once per Host step; newer anchors/rebases expire old work, and v1.1 commit records carry the consumed identity and real clamp without adding a second owner |
 
 The scene and driver reuse the R19 sphere, box and cylinder targets. The one
 new `Stage2CylinderCollider.asset` is a deterministic 120-segment convex mesh
@@ -136,16 +138,16 @@ uses the existing 20-channel route with Middle curl fixed at `0.34` while
 Thumb and Index change, providing support without introducing a new policy
 component or direct rig write.
 
-## Verification completed for review
+## Verification receipt boundary
 
 This audit describes ownership boundaries; the measurements and receipts are
 kept separately in `evidence/R19-stage2/Results.md`, `manifest.tsv` and
-`SHA256SUMS.txt`. The final gate passed 26/26 focused EditMode tests, 12/12
-Stage 2 PlayMode tests, the existing R19 physics 7/7 and scene 2/2 regressions,
-and independent four-stream verification of all fourteen scenarios. Positive
-command rows pass the independent analytic/Collider band and surface-agreement
-checks; later stage-settle rows contain observed fixed-palm relative Rigidbody
-motion. Wrist and preset controls remain excluded; gaiting preserves one
-binding, while the explicit Thumb release produces one canonical terminal and
-fresh-epoch reacquisition with a new binding. Drop and tracking-loss recovery
-likewise require a fresh epoch and new binding.
+`SHA256SUMS.txt`. Receipts from the pre-pending-target revision are stale and
+must be regenerated once after this code is frozen. The final gate must still
+show independent four-stream verification of all fourteen scenarios: positive
+command rows pass the analytic/Collider band and surface-agreement checks;
+later settle rows contain fixed-palm relative Rigidbody motion; wrist and
+preset controls stay excluded. Ring/Little gaiting and the Thumb-open
+`FingerCage` interval preserve one binding, while the deliberately separate
+fresh-epoch reacquisition, drop and tracking-loss recovery paths use a new
+binding.

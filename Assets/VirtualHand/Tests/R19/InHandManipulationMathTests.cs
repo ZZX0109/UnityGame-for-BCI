@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Interaction.Grasp;
 using Neuralife.VirtualHand.Interaction.Manipulation;
 using NUnit.Framework;
 using UnityEngine;
@@ -235,5 +236,156 @@ namespace Neuralife.VirtualHand.Tests.R19
                     palm.position + palm.rotation * localPoints[i].WorldPositionM));
             return result;
         }
+    }
+
+    public sealed class Stage2GraspCoordinatorPolicyTests
+    {
+        [Test]
+        public void FourNonThumbContacts_CannotColdAcquireOrBecomeReceiver()
+        {
+            var cold = new BimanualGraspCoordinator();
+            ulong sequence = 0;
+            const int coldObject = 900;
+            foreach (FingerContactFinger finger in NonThumbFingers())
+                Assert.That(cold.ConsumeAuthorizedEvents(Contact(
+                    FingerContactEventType.Down, finger, coldObject,
+                    ++sequence)), Is.Empty);
+            Assert.That(cold.TryGetOwner(coldObject, out _), Is.False,
+                "FingerCage must never grant cold ownership.");
+
+            var handover = new BimanualGraspCoordinator();
+            sequence = 0;
+            const int ownedObject = 902;
+            handover.ConsumeAuthorizedEvents(Contact(
+                FingerContactEventType.Down, FingerContactFinger.Thumb,
+                ownedObject, ++sequence));
+            handover.ConsumeAuthorizedEvents(Contact(
+                FingerContactEventType.Down, FingerContactFinger.Index,
+                ownedObject, ++sequence));
+            Assert.That(handover.TryGetOwner(ownedObject,
+                out FingerContactHand owner), Is.True);
+            Assert.That(owner, Is.EqualTo(FingerContactHand.Left));
+
+            foreach (FingerContactFinger finger in NonThumbFingers())
+                Assert.That(handover.ConsumeAuthorizedEvents(Contact(
+                    FingerContactEventType.Down, finger, ownedObject,
+                    ++sequence, FingerContactHand.Right)), Is.Empty,
+                    "FingerCage must not seed a receiver grasp.");
+            Assert.That(handover.TryGetOwner(ownedObject, out owner), Is.True);
+            Assert.That(owner, Is.EqualTo(FingerContactHand.Left));
+        }
+
+        [Test]
+        public void PendingReceiver_TakesPriorityOverFingerCageContinuation()
+        {
+            var coordinator = new BimanualGraspCoordinator();
+            ulong sequence = 0;
+            const int objectId = 903;
+            foreach (FingerContactFinger finger in new[]
+                     {
+                         FingerContactFinger.Thumb,
+                         FingerContactFinger.Index,
+                         FingerContactFinger.Middle,
+                         FingerContactFinger.Ring,
+                         FingerContactFinger.Little,
+                     })
+                coordinator.ConsumeAuthorizedEvents(Contact(
+                    FingerContactEventType.Down, finger, objectId, ++sequence));
+
+            coordinator.ConsumeAuthorizedEvents(Contact(
+                FingerContactEventType.Down, FingerContactFinger.Thumb,
+                objectId, ++sequence, FingerContactHand.Right));
+            IReadOnlyList<GraspTransition> pending =
+                coordinator.ConsumeAuthorizedEvents(Contact(
+                    FingerContactEventType.Down, FingerContactFinger.Index,
+                    objectId, ++sequence, FingerContactHand.Right));
+            Assert.That(pending, Has.Count.EqualTo(1));
+            Assert.That(pending[0].Type,
+                Is.EqualTo(GraspTransitionType.HandoverPending));
+
+            IReadOnlyList<GraspTransition> completed =
+                coordinator.ConsumeAuthorizedEvents(Contact(
+                    FingerContactEventType.Up, FingerContactFinger.Thumb,
+                    objectId, ++sequence));
+            Assert.That(completed, Has.Count.EqualTo(1));
+            Assert.That(completed[0].Type,
+                Is.EqualTo(GraspTransitionType.HandoverCompleted));
+            Assert.That(completed[0].OwnerHand,
+                Is.EqualTo(FingerContactHand.Right));
+            Assert.That(coordinator.TryGetOwner(objectId,
+                out FingerContactHand owner), Is.True);
+            Assert.That(owner, Is.EqualTo(FingerContactHand.Right));
+        }
+
+        [Test]
+        public void FourNonThumbContacts_KeepOneOwnerUntilCageBreaks()
+        {
+            var coordinator = new BimanualGraspCoordinator();
+            ulong sequence = 0;
+            const int objectId = 901;
+
+            foreach (FingerContactFinger finger in new[]
+                     {
+                         FingerContactFinger.Thumb,
+                         FingerContactFinger.Index,
+                         FingerContactFinger.Middle,
+                         FingerContactFinger.Ring,
+                         FingerContactFinger.Little,
+                     })
+                coordinator.ConsumeAuthorizedEvents(Contact(
+                    FingerContactEventType.Down, finger, objectId, ++sequence));
+
+            IReadOnlyList<GraspTransition> transfer =
+                coordinator.ConsumeAuthorizedEvents(Contact(
+                    FingerContactEventType.Up, FingerContactFinger.Thumb,
+                    objectId, ++sequence));
+
+            Assert.That(transfer, Has.Count.EqualTo(1));
+            Assert.That(transfer[0].Type,
+                Is.EqualTo(GraspTransitionType.GraspMaintained));
+            Assert.That(transfer[0].Reason,
+                Is.EqualTo(GraspTransitionReason.GraspCompositionChanged));
+            Assert.That(transfer[0].Mode, Is.EqualTo(GraspMode.FingerCage));
+            Assert.That(transfer[0].HasOwner, Is.True);
+            Assert.That(transfer[0].OwnerHand,
+                Is.EqualTo(FingerContactHand.Left));
+            Assert.That(coordinator.TryGetOwner(objectId,
+                out FingerContactHand owner), Is.True);
+            Assert.That(owner, Is.EqualTo(FingerContactHand.Left));
+
+            IReadOnlyList<GraspTransition> cageBroken =
+                coordinator.ConsumeAuthorizedEvents(Contact(
+                    FingerContactEventType.Up, FingerContactFinger.Ring,
+                    objectId, ++sequence));
+            Assert.That(cageBroken, Has.Count.EqualTo(1));
+            Assert.That(cageBroken[0].Type,
+                Is.EqualTo(GraspTransitionType.GraspReleased));
+            Assert.That(coordinator.TryGetOwner(objectId, out _), Is.False,
+                "FingerCage must require all four non-thumb contacts.");
+        }
+
+        static FingerContactFinger[] NonThumbFingers() => new[]
+        {
+            FingerContactFinger.Index,
+            FingerContactFinger.Middle,
+            FingerContactFinger.Ring,
+            FingerContactFinger.Little,
+        };
+
+        static FingerContactEvent Contact(FingerContactEventType type,
+            FingerContactFinger finger, int objectId, ulong sequence,
+            FingerContactHand hand = FingerContactHand.Left) =>
+            new FingerContactEvent
+            {
+                Type = type,
+                Hand = hand,
+                Finger = finger,
+                ObjectId = objectId,
+                Point = Vector3.zero,
+                Normal = Vector3.up,
+                Time = sequence * 0.01d,
+                Sequence = sequence,
+                TruthSource = FingerContactTruthSource.EngineCollision,
+            };
     }
 }

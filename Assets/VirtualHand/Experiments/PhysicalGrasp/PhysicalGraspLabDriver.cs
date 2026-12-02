@@ -232,10 +232,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         int _stageRepeat;
         int _sampleSequence;
         int _scenarioFixedStep;
+        ulong _executorHostStepSequence;
         double _sourceTimestampS;
         float _nextAutoStepTime;
         bool _initialized;
         bool _autoComplete;
+        bool _manualStepRequested;
         string _lastStatus = "not initialized";
 
         public IReadOnlyList<PhysicalTraceRecord> Records => _records;
@@ -262,6 +264,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if (externalExperimentControl)
                 return;
 
+            if (_manualStepRequested)
+            {
+                _manualStepRequested = false;
+                ExecuteNextStage(useManualSelections: true);
+                return;
+            }
+
             if (autoRun && !_autoComplete && Time.fixedTime >= _nextAutoStepTime)
             {
                 _nextAutoStepTime = Time.fixedTime + Mathf.Max(0.02f, autoStepIntervalS);
@@ -271,7 +280,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
             // The lab disables the executor's own FixedUpdate so exactly one
             // explicit physics update follows the latest accepted palm sample.
-            executor.PhysicsStep(Time.fixedDeltaTime);
+            executor.PhysicsStep(++_executorHostStepSequence,
+                Time.fixedDeltaTime);
         }
 
         void OnDisable()
@@ -328,12 +338,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             UpdateStatus();
         }
 
-        /// <summary>Runs one stage tick using the selected object/pattern override.</summary>
+        /// <summary>
+        /// Queues one selected stage tick for the next real Unity FixedUpdate.
+        /// Multiple UI calls before that step coalesce, so they cannot mint
+        /// multiple executor identities inside one Host physics step.
+        /// </summary>
         public void StepDemo()
         {
             Initialize();
             autoRun = false;
-            ExecuteNextStage(useManualSelections: true);
+            _manualStepRequested = true;
         }
 
         public void ResetLab()
@@ -349,6 +363,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _records.Clear();
             _sampleSequence = 0;
             _scenarioFixedStep = 0;
+            _executorHostStepSequence = 0;
+            _manualStepRequested = false;
             _stageIndex = 0;
             _stageRepeat = 0;
             _autoComplete = false;
@@ -503,7 +519,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 ContactGraspReplayLayout.Separated, _sourceTimestampS,
                 stage.LeftEpoch, stage.RightEpoch, stage.Running);
             RefreshAuthorizedAnchors();
-            executor.PhysicsStep(Time.fixedDeltaTime);
+            executor.PhysicsStep(++_executorHostStepSequence,
+                Time.fixedDeltaTime);
             RecordBodies(stage);
 
             _stageRepeat++;

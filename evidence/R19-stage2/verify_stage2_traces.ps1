@@ -148,6 +148,42 @@ foreach ($scenario in $required) {
         $executorRows.Count -eq 0 -or $palmRows.Count -eq 0) {
         Fail "one or more aligned streams are empty for $scenario"
     }
+    if (@($executorRows | Where-Object {
+        $_.schema_version -ne "neuralife.physical_grasp.v1.1.0"
+    }).Count -ne 0) {
+        Fail "executor trace does not declare the Host-step commit schema in $scenario"
+    }
+    $commitRows = @($executorRows | Where-Object {
+        $_.event_type -eq "relative_target_commit"
+    })
+    if (@($commitRows | Where-Object {
+        -not $_.accepted -or $_.binding_generation -le 0 -or
+        $_.host_physics_step -le 0 -or
+        -not (Is-Finite $_.physics_step_dt_s) -or
+        $_.physics_step_dt_s -le 0 -or $_.relative_target_pending -or
+        $_.relative_target_commit_count -le 0
+    }).Count -ne 0) {
+        Fail "executor commit step/generation contract violated by $scenario"
+    }
+    $duplicateCommitSteps = @($commitRows | Group-Object {
+        "{0}|{1}|{2}" -f $_.object_id, $_.binding_generation,
+            $_.host_physics_step
+    } | Where-Object { $_.Count -gt 1 })
+    if ($duplicateCommitSteps.Count -ne 0) {
+        Fail "more than one target commit occurred per object/generation/step in $scenario"
+    }
+    $lastCommitCount = @{}
+    foreach ($commit in @($commitRows | Sort-Object record_sequence)) {
+        $generationKey = "{0}|{1}" -f $commit.object_id,
+            $commit.binding_generation
+        if ($lastCommitCount.ContainsKey($generationKey) -and
+            $commit.relative_target_commit_count -ne
+                ($lastCommitCount[$generationKey] + 1)) {
+            Fail "target commit count skipped or repeated in $scenario"
+        }
+        $lastCommitCount[$generationKey] =
+            [long]$commit.relative_target_commit_count
+    }
     if (@($mainRows | Where-Object {
         $_.schema_version -ne "neuralife.r19-inhand/1.2.0" -or
         $_.source_type -ne "REPLAY" -or
@@ -237,20 +273,34 @@ foreach ($scenario in $required) {
             }
         }
 
-        # Executor rows have no scenario_id/sample_id. Join an accepted target
-        # through its strongest composite identity instead of inventing a key.
+        # Executor rows have no scenario_id/sample_id. Join the single physical
+        # commit (not a queued/replaced request) through its strongest composite
+        # identity instead of inventing a key.
         if ($row.target_update_accepted) {
+            if (-not $row.target_request_accepted -or
+                $row.target_commit_count -ne 1 -or
+                $row.target_commit_host_physics_step -le 0 -or
+                $row.binding_generation -le 0) {
+                Fail "main row claims a target update without one committed request in $scenario/$($row.sample_id)"
+            }
             $executorMatches = @($executorRows | Where-Object {
-                $_.event_type -eq "relative_target" -and $_.accepted -and
+                $_.event_type -eq "relative_target_commit" -and $_.accepted -and
                 $_.object_id -eq $row.object_id -and
                 $_.hand -ieq $row.hand -and
                 $_.source_epoch -eq $row.source_epoch -and
                 $_.source_revision -eq $row.source_revision -and
                 $_.command_sequence -eq $row.command_sequence -and
-                $_.transition_sequence -eq $row.transition_sequence
+                $_.transition_sequence -eq $row.transition_sequence -and
+                $_.binding_generation -eq $row.binding_generation -and
+                $_.host_physics_step -eq
+                    $row.target_commit_host_physics_step
             })
             if ($executorMatches.Count -ne 1) {
                 Fail "main/executor target join is not one-to-one in $scenario/$($row.sample_id)"
+            }
+            if ([bool]$executorMatches[0].relative_target_clamped -ne
+                [bool]$row.target_clamped) {
+                Fail "main/executor committed clamp disagrees in $scenario/$($row.sample_id)"
             }
         }
     }
@@ -275,6 +325,7 @@ foreach ($scenario in $required) {
             -not $_.support_collision_ignored -or
             -not $_.has_owner -or $_.owner_hand -ne "left" -or
             $_.active_binding_count -ne 1 -or
+            $_.binding_generation -le 0 -or
             $_.binding_joint_instance_id -eq 0 -or
             $_.wrist_translation_from_reference_m -gt 0.001 -or
             $_.wrist_rotation_from_reference_rad -gt
@@ -485,46 +536,105 @@ if ($slipDrops.Count -ne 1) {
     Fail "executor did not record exactly one SlipExceeded/SlipDropped"
 }
 
+$continuousTransferPhases = @(
+    "little_overlap",
+    "ring_to_little_transfer",
+    "ring_regrasp",
+    "thumb_release_to_other_fingers",
+    "other_fingers_active_translation",
+    "thumb_return_overlap",
+    "other_fingers_release_to_thumb"
+)
 $transfer = @($allTraces["FingerTransferRegrasp"].Main |
-    Where-Object { $_.phase -in @(
-        "little_overlap", "ring_to_little_transfer", "ring_regrasp") })
-if (@($transfer | Where-Object {
-    -not $_.constraint_active -or $_.active_binding_count -ne 1 -or
-    -not [string]::IsNullOrEmpty($_.terminal)
-}).Count -ne 0 -or
-    @($transfer.binding_joint_instance_id | Where-Object { $_ -ne 0 } |
-        Sort-Object -Unique).Count -ne 1) {
-    Fail "transfer/regrasp did not preserve one live binding"
+    Where-Object { $_.phase -in $continuousTransferPhases })
+$transferJoints = @($transfer.binding_joint_instance_id |
+    Where-Object { $_ -ne 0 } | Sort-Object -Unique)
+if ($transfer.Count -eq 0 -or
+    @($transfer | Where-Object {
+        -not $_.has_owner -or -not $_.constraint_active -or
+        $_.active_binding_count -ne 1 -or
+        -not [string]::IsNullOrEmpty($_.terminal)
+    }).Count -ne 0 -or $transferJoints.Count -ne 1) {
+    Fail "continuous transfer did not preserve one owner, Joint and binding"
 }
-$transferJoint = @($transfer.binding_joint_instance_id |
-    Where-Object { $_ -ne 0 } | Sort-Object -Unique)[0]
+$transferJoint = $transferJoints[0]
 $transferInitialEpoch = ($transfer.source_epoch |
     Measure-Object -Maximum).Maximum
-$thumbRelease = @($allTraces["FingerTransferRegrasp"].Main |
-    Where-Object { $_.phase -eq "thumb_release_to_other_fingers" })
-$thumbReleaseTerminals = @($thumbRelease |
-    Where-Object { -not [string]::IsNullOrEmpty($_.terminal) })
-if ($thumbRelease.Count -eq 0 -or
-    @($thumbRelease | Where-Object {
-        $_.requested_finger_mask -ne 14 -or
-        $_.contact_eligibility_mask -ne 14
-    }).Count -ne 0 -or
-    @($thumbRelease | Where-Object {
-        $_.active_finger_mask -eq 14
-    }).Count -eq 0 -or
-    $thumbReleaseTerminals.Count -ne 1 -or
-    $thumbReleaseTerminals[0].terminal -ne "Released") {
-    Fail "explicit Thumb-to-other-fingers controlled release evidence is missing"
+
+$transferMasks = [ordered]@{
+    little_overlap = 31
+    ring_to_little_transfer = 23
+    ring_regrasp = 31
+    thumb_release_to_other_fingers = 30
+    other_fingers_active_translation = 30
+    thumb_return_overlap = 31
+    other_fingers_release_to_thumb = 3
 }
-$thumbReleaseTransition = @($allTraces["FingerTransferRegrasp"].Contacts |
+foreach ($phaseName in $transferMasks.Keys) {
+    $expectedMask = [int]$transferMasks[$phaseName]
+    $phaseRows = @($transfer | Where-Object { $_.phase -eq $phaseName })
+    if ($phaseRows.Count -eq 0 -or
+        @($phaseRows | Where-Object {
+            $_.requested_finger_mask -ne $expectedMask -or
+            $_.contact_eligibility_mask -ne $expectedMask
+        }).Count -ne 0 -or
+        @($phaseRows | Where-Object {
+            $_.active_finger_mask -eq $expectedMask
+        }).Count -eq 0) {
+        Fail "continuous transfer mask contract failed in $phaseName"
+    }
+}
+
+$thumbRelease = @($transfer |
+    Where-Object { $_.phase -eq "thumb_release_to_other_fingers" })
+if (@($thumbRelease | Where-Object {
+        $_.grasp_mode -eq "FingerCage" -and
+        $_.active_finger_mask -eq 30
+    }).Count -eq 0) {
+    Fail "Thumb-open interval never reached the explicit FingerCage mode"
+}
+$thumbMaintained = @($allTraces["FingerTransferRegrasp"].Contacts |
+    Where-Object {
+        $_.record_kind -eq "grasp_transition" -and
+        $_.phase -eq "thumb_release_to_other_fingers" -and
+        $_.grasp_transition -eq "GraspMaintained" -and
+        $_.grasp_mode -eq "FingerCage"
+    })
+$thumbReleased = @($allTraces["FingerTransferRegrasp"].Contacts |
     Where-Object {
         $_.record_kind -eq "grasp_transition" -and
         $_.phase -eq "thumb_release_to_other_fingers" -and
         $_.grasp_transition -eq "GraspReleased"
     })
-if ($thumbReleaseTransition.Count -ne 1) {
-    Fail "canonical coordinator did not emit exactly one Thumb release"
+if ($thumbMaintained.Count -ne 1 -or $thumbReleased.Count -ne 0) {
+    Fail "coordinator did not maintain exactly one FingerCage transition"
 }
+
+$otherFingerPhase = @($transfer | Where-Object {
+    $_.phase -eq "other_fingers_active_translation"
+})
+$otherFingerMotion = @($otherFingerPhase | Where-Object {
+    $_.manipulation_counted -and $_.has_owner -and
+    $_.constraint_active -and $_.active_binding_count -eq 1 -and
+    $_.active_finger_mask -eq 30 -and
+    $_.finger_control_delta_l2 -ge 0.05 -and
+    $_.target_update_accepted -and
+    $_.binding_joint_instance_id -eq $transferJoint
+})
+if ($otherFingerMotion.Count -eq 0) {
+    Fail "non-Thumb fingers produced no admitted motion on the original binding"
+}
+$otherFingerStart = $otherFingerPhase[0].actual_palm_relative_position_m
+$otherFingerTravel = 0.0
+foreach ($row in $otherFingerPhase) {
+    $distance = Vec3-Distance $otherFingerStart `
+        $row.actual_palm_relative_position_m
+    $otherFingerTravel = [math]::Max($otherFingerTravel, $distance)
+}
+if ($otherFingerTravel -le 0.0001) {
+    Fail "Thumb-open phase has target requests but no realized Rigidbody motion"
+}
+
 $transferSeparation = @($allTraces["FingerTransferRegrasp"].Main |
     Where-Object {
         $_.phase -eq "thumb_transfer_fresh_epoch_separation"

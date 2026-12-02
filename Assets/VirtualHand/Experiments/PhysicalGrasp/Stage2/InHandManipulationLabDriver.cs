@@ -152,7 +152,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             public Vector3 rotation_axis_constraint_palm_local;
             public Vector3 desired_palm_relative_position_m;
             public Quaternion desired_palm_relative_rotation_xyzw;
+            public bool target_request_accepted;
+            public bool target_request_preview_clamped;
             public bool target_update_accepted;
+            public int target_commit_count;
+            public ulong target_commit_host_physics_step;
             public bool target_clamped;
             public string target_refusal;
             public bool has_owner;
@@ -161,6 +165,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             public bool constraint_active;
             public int active_binding_count;
             public int binding_joint_instance_id;
+            public ulong binding_generation;
             public float slip_m;
             public float max_slip_m;
             public float slip_limit_m;
@@ -216,6 +221,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Settle,
         }
 
+        struct ExecutorStepOutcome
+        {
+            public string Terminal;
+            public int CommitCount;
+            public bool CommitAccepted;
+            public bool CommitClamped;
+            public string CommitRefusal;
+            public ulong CommitHostPhysicsStep;
+        }
+
         sealed class Stage
         {
             public string Phase;
@@ -241,12 +256,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         int _stageRepeat;
         int _sampleSequence;
         int _fixedStepIndex;
+        ulong _executorHostStepSequence;
         int _executorRecordCursor;
         double _sourceTimestampS;
         float _nextAutoStep;
         bool _initialized;
         bool _autoComplete;
         bool _locked;
+        bool _manualStepRequested;
         Pose _lockedTrackedWrist;
         Pose _lockedPalm;
         bool _referenceValid;
@@ -302,6 +319,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             if (!_initialized)
                 Initialize();
+            if (_manualStepRequested)
+            {
+                _manualStepRequested = false;
+                ExecuteNextStage();
+                return;
+            }
             if (!autoRun || _autoComplete || Time.fixedTime < _nextAutoStep)
                 return;
             _nextAutoStep = Time.fixedTime + Mathf.Max(0.02f, autoStepIntervalS);
@@ -369,7 +392,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             Initialize();
             autoRun = false;
-            ExecuteNextStage();
+            _manualStepRequested = true;
         }
 
         public void ResetLab()
@@ -381,6 +404,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             palmRecorder.ClearAcceptedRuntimeObservations();
             _records.Clear();
             _stageIndex = _stageRepeat = _sampleSequence = _fixedStepIndex = 0;
+            _executorHostStepSequence = 0;
+            _manualStepRequested = false;
             _executorRecordCursor = executor.Records.Count;
             _autoComplete = false;
             _locked = false;
@@ -521,10 +546,32 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 hasObservation && hasBinding)
                 ApplySlipFailure(body, beforeTarget, palmPose);
 
-            executor.PhysicsStep(Time.fixedDeltaTime);
-            string terminal = ConsumeExecutorTerminal(target.objectId);
+            bool targetRequestAccepted = _lastTargetAccepted;
+            bool targetRequestPreviewClamped = _lastTargetClamped;
+            ulong targetBindingGeneration = executor.TryGetBinding(
+                    target.objectId, out PhysicalGraspBindingSnapshot stepBinding)
+                ? stepBinding.BindingGeneration
+                : 0;
+            executor.PhysicsStep(++_executorHostStepSequence,
+                Time.fixedDeltaTime);
+            ExecutorStepOutcome executorOutcome = ConsumeExecutorStep(
+                target.objectId, hasObservation ? identity : default,
+                targetBindingGeneration);
+            if (targetRequestAccepted)
+            {
+                _lastTargetAccepted = executorOutcome.CommitCount == 1 &&
+                    executorOutcome.CommitAccepted;
+                _lastTargetClamped = _lastTargetAccepted &&
+                    executorOutcome.CommitClamped;
+                if (!_lastTargetAccepted)
+                    _lastTargetRefusal =
+                        !string.IsNullOrEmpty(executorOutcome.CommitRefusal)
+                            ? "commit:" + executorOutcome.CommitRefusal
+                            : "missing_or_duplicate_relative_target_commit";
+            }
             Record(stage, target, body, hasObservation, identity, palmPose,
-                timestampS, anchorRefusal, terminal);
+                timestampS, anchorRefusal, executorOutcome,
+                targetRequestAccepted, targetRequestPreviewClamped);
 
             if (stage.Action == StageAction.Acquire &&
                 executor.TryGetBinding(target.objectId, out _))
@@ -1319,7 +1366,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         void Record(Stage stage, GraspGeometryTarget target, PhysicalGraspBody profile,
             bool hasObservation, GraspObservationIdentity identity, Pose palmPose,
-            double timestampS, string anchorRefusal, string terminal)
+            double timestampS, string anchorRefusal,
+            ExecutorStepOutcome executorOutcome, bool targetRequestAccepted,
+            bool targetRequestPreviewClamped)
         {
             bool hasBinding = executor.TryGetBinding(target.objectId,
                 out PhysicalGraspBindingSnapshot binding);
@@ -1456,7 +1505,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     ? axisConstraint : Vector3.zero,
                 desired_palm_relative_position_m = desired.position,
                 desired_palm_relative_rotation_xyzw = desired.rotation,
+                target_request_accepted = targetRequestAccepted,
+                target_request_preview_clamped =
+                    targetRequestPreviewClamped,
                 target_update_accepted = _lastTargetAccepted,
+                target_commit_count = executorOutcome.CommitCount,
+                target_commit_host_physics_step =
+                    executorOutcome.CommitHostPhysicsStep,
                 target_clamped = _lastTargetClamped,
                 target_refusal = _lastTargetRefusal,
                 has_owner = hasOwner,
@@ -1467,6 +1522,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 active_binding_count = executor.ActiveBindingCount,
                 binding_joint_instance_id = hasBinding && binding.Joint != null
                     ? binding.Joint.GetInstanceID() : 0,
+                binding_generation = hasBinding
+                    ? binding.BindingGeneration : 0,
                 slip_m = hasBinding ? binding.SlipM : 0f,
                 max_slip_m = hasBinding ? binding.MaxObservedSlipM : 0f,
                 slip_limit_m = profile.maxSlipM,
@@ -1497,7 +1554,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 marker_object_local_rotation_xyzw = hasMarker
                     ? PalmRelativePoseSample.Canonicalize(
                         orientationMarker.localRotation) : Quaternion.identity,
-                terminal = terminal,
+                terminal = executorOutcome.Terminal,
                 actuation_kind = ActuationKind(stage.Action),
                 manipulation_counted = counted,
                 exclusion_reason = exclusion,
@@ -1520,23 +1577,53 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _records.Add(row);
         }
 
-        string ConsumeExecutorTerminal(int objectId)
+        ExecutorStepOutcome ConsumeExecutorStep(int objectId,
+            GraspObservationIdentity identity, ulong bindingGeneration)
         {
-            string terminal = string.Empty;
+            var outcome = new ExecutorStepOutcome
+            {
+                Terminal = string.Empty,
+                CommitRefusal = string.Empty,
+            };
             IReadOnlyList<PhysicalGraspRecord> records = executor.Records;
             int start = Mathf.Clamp(_executorRecordCursor, 0, records.Count);
             for (int i = start; i < records.Count; i++)
             {
                 PhysicalGraspRecord value = records[i];
-                if (value.object_id == objectId &&
-                    !string.IsNullOrEmpty(value.terminal) &&
+                if (value.object_id != objectId)
+                    continue;
+                if (!string.IsNullOrEmpty(value.terminal) &&
                     !string.Equals(value.terminal,
                         PhysicalGraspTerminal.None.ToString(),
                         StringComparison.Ordinal))
-                    terminal = value.terminal;
+                    outcome.Terminal = value.terminal;
+                bool sameIdentity = identity.IsValid &&
+                    value.source_epoch == identity.Epoch &&
+                    value.source_revision == identity.Revision;
+                bool sameBinding = bindingGeneration > 0 &&
+                    value.binding_generation == bindingGeneration;
+                if (sameIdentity && sameBinding &&
+                    value.host_physics_step == _executorHostStepSequence &&
+                    string.Equals(value.event_type, "relative_target_commit",
+                        StringComparison.Ordinal))
+                {
+                    outcome.CommitCount++;
+                    outcome.CommitAccepted |= value.accepted;
+                    outcome.CommitClamped |= value.relative_target_clamped;
+                    outcome.CommitHostPhysicsStep = value.host_physics_step;
+                }
+                else if (sameIdentity && sameBinding &&
+                    value.host_physics_step == _executorHostStepSequence &&
+                    string.Equals(value.event_type,
+                        "relative_target_commit_refused",
+                        StringComparison.Ordinal))
+                {
+                    outcome.CommitRefusal = value.refusal;
+                    outcome.CommitHostPhysicsStep = value.host_physics_step;
+                }
             }
             _executorRecordCursor = records.Count;
-            return terminal;
+            return outcome;
         }
 
         static string ExclusionReason(Stage stage, bool hasObservation,
@@ -1817,7 +1904,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             int power = Mask(0, 1, 2, 3);
             int substituted = Mask(0, 1, 2, 4);
             int all = Mask(0, 1, 2, 3, 4);
-            int otherFingersOnly = Mask(1, 2, 3);
+            int otherFingersOnly = Mask(1, 2, 3, 4);
             int thumbIndex = Mask(0, 1);
             float[] baseCurls = C(0.45f, 0.45f, 0.45f, 0.45f, 0.10f);
             // Acquisition fits all five actual Elena tips to the surface while
@@ -1827,7 +1914,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // not admissible contact evidence.
             float[] allCurls = C(0.45f, 0.45f, 0.45f, 0.45f, 0.18f);
             float[] substitutedCurls = C(0.45f, 0.45f, 0.45f, 0.02f, 0.18f);
-            float[] otherFingersCurls = C(0.02f, 0.45f, 0.45f, 0.45f, 0.10f);
+            float[] otherFingersCurls = C(0.02f, 0.45f, 0.45f, 0.45f, 0.18f);
+            // Four 0.03 control deltas keep the routed L2 magnitude above the
+            // same 0.05 evidence/actuation gate without pushing any fingertip
+            // outside the strict analytic/PhysX surface band.
+            float[] otherFingersDriveCurls = C(0.02f, 0.48f, 0.48f, 0.48f, 0.21f);
             float[] pinchCurls = C(0.45f, 0.45f, 0.08f, 0.08f, 0.08f);
             return new[]
             {
@@ -1844,21 +1935,32 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     substitutedCurls),
                 S("ring_regrasp", GraspGeometryTarget.SurfaceShape.Box,
                     StageAction.ContactSetRebase, 8, all, substitutedCurls, allCurls),
-                // Every canonical coordinator mode requires Thumb.  Removing it
-                // while the other fingers remain in contact therefore proves a
-                // controlled thumb-to-other-fingers release; it must terminate
-                // the sole physical binding rather than silently claiming an
-                // unsupported no-thumb grasp.
+                // Establish the coordinator's explicit four-finger cage before
+                // releasing Thumb.  This keeps the same owner, Joint and
+                // binding while the object is physically supported by the
+                // other fingers instead of turning the transfer into a drop.
                 S("thumb_release_to_other_fingers",
                     GraspGeometryTarget.SurfaceShape.Box,
                     StageAction.ContactSetRebase, 8, otherFingersOnly,
                     allCurls, otherFingersCurls),
-                // The coordinator/source contract forbids seeding a new grasp
-                // from held contacts after release.  Separate on a fresh epoch,
-                // then reacquire through the same authorized chain.
+                S("other_fingers_active_translation",
+                    GraspGeometryTarget.SurfaceShape.Box,
+                    StageAction.ManipulateTranslation, 16, otherFingersOnly,
+                    otherFingersCurls, otherFingersDriveCurls),
+                S("thumb_return_overlap",
+                    GraspGeometryTarget.SurfaceShape.Box,
+                    StageAction.ContactSetRebase, 8, all,
+                    otherFingersDriveCurls, allCurls),
+                S("other_fingers_release_to_thumb",
+                    GraspGeometryTarget.SurfaceShape.Box,
+                    StageAction.ContactSetRebase, 8, thumbIndex,
+                    allCurls, pinchCurls),
+                // After proving a continuous round-trip transfer on the same
+                // binding, separate on a fresh epoch and reacquire through the
+                // same authorized chain to retain the explicit regrasp case.
                 S("thumb_transfer_fresh_epoch_separation",
                     GraspGeometryTarget.SurfaceShape.Box,
-                    StageAction.RecoverySeparation, 5, otherFingersOnly,
+                    StageAction.RecoverySeparation, 5, thumbIndex,
                     OpenCurls, OpenCurls, 2),
                 S("fresh_epoch_thumb_reacquire",
                     GraspGeometryTarget.SurfaceShape.Box,
