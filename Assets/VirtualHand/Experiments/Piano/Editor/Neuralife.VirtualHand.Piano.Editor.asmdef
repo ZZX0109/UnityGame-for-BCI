@@ -1,0 +1,19 @@
+{
+    "name": "Neuralife.VirtualHand.Piano.Editor",
+    "rootNamespace": "Neuralife.VirtualHand.Experiments.Piano.Editor",
+    "references": [
+        "Neuralife.VirtualHand.Runtime",
+        "Neuralife.VirtualHand.Piano"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -1,0 +1,43 @@
+{
+  "task": "GLM-H12-105",
+  "spec_version": 2,
+  "worktree": "glm-h12-105",
+  "git_baseline": "4a3b32180585f18728c2e25b9f7431be3dfe665c",
+  "model": "new-provider/glm-5.3-flash (max reasoning)",
+  "test_filter": "Neuralife.VirtualHand.Tests.GLMH12105Tests",
+  "test_platform": "EditMode",
+  "unity": "2022.3.62f3c1 batchmode",
+  "tests": {
+    "total": 8,
+    "passed": 8,
+    "failed": 0,
+    "skipped": 0
+  },
+  "first_run": {
+    "total": 8,
+    "passed": 7,
+    "failed": 1,
+    "note": "SameFingerLiftAndRepress TerminalCount expectation wrong in test (Down/Up/Down leaves second episode open); expectation corrected, production code unchanged"
+  },
+  "scene": "Assets/VirtualHand/Experiments/Piano/VirtualPianoLab.unity",
+  "scene_generated_by": "Neuralife.VirtualHand.Experiments.Piano.Editor.VirtualPianoLabBuilder.GenerateScene",
+  "edge_cases": [
+    "bimanual three-note chord 3/3 with three identities",
+    "sustained Held no repeated attack",
+    "lift-and-repress second onset with recomputable 1.0 s interval",
+    "two-finger unison early-mute guard",
+    "tracking-loss Cancel releases only addressed hand",
+    "predicted/unauthorized input silent (zero fake notes, 4 refusals recorded)"
+  ],
+  "metrics": {
+    "chord_hit": "3/3 notes, hand+finger+source+sequence+time preserved",
+    "pairing": "legal play onsets==terminals; illegal input produces 0 note events",
+    "timing": "per-onset delta_prev_onset exported; deterministic byte-identical replay"
+  },
+  "modified_existing_files": [
+    "Assets/VirtualHand/Tests/VirtualHand.Tests.asmdef (+1 reference: Neuralife.VirtualHand.Piano, mirroring ContactGrasp precedent)"
+  ],
+  "log": "evidence/targeted.log",
+  "results_xml": "evidence/targeted.xml",
+  "first_run_xml": "evidence/targeted-first.xml"
+}

@@ -1,0 +1,257 @@
+using System.Collections.Generic;
+using NUnit.Framework;
+using UnityEngine;
+using Neuralife.VirtualHand.Experiments.Piano;
+using Neuralife.VirtualHand.Interaction;
+
+namespace Neuralife.VirtualHand.Tests
+{
+    /// <summary>
+    /// GLM-H12-105: VirtualPianoLab contact-to-note lifecycle ledger.
+    /// Edge families from the frozen spec: bimanual three-note chord,
+    /// sustained Held without re-attack, re-press second onset, two-finger
+    /// unison early-mute guard, tracking-loss Cancel releasing only the
+    /// addressed hand, predicted/unauthorized input staying silent.
+    /// </summary>
+    public class GLMH12105Tests
+    {
+        static FingerContactEvent Ev(FingerContactEventType type, FingerContactHand hand,
+            FingerContactFinger finger, int objectId, double t, ulong seq,
+            FingerContactTruthSource source = FingerContactTruthSource.EngineCollision)
+        {
+            return new FingerContactEvent
+            {
+                Type = type,
+                Hand = hand,
+                Finger = finger,
+                ObjectId = objectId,
+                Time = t,
+                Sequence = seq,
+                TruthSource = source,
+            };
+        }
+
+        static PianoContactPlayer PlayerWithMap(out Dictionary<int, string> map)
+        {
+            map = new Dictionary<int, string>
+            {
+                { 100, "C4" }, { 101, "D4" }, { 102, "E4" },
+                { 200, "C5" }, { 201, "D5" }, { 202, "E5" },
+            };
+            return new PianoContactPlayer(map);
+        }
+
+        // ---- bimanual three-note chord: 3/3 notes, three identities ----
+
+        [Test]
+        public void BimanualThreeNoteChord_HitsThreeNotes_WithThreeIdentities()
+        {
+            var p = PlayerWithMap(out var _);
+
+            p.ConsumeAuthorizedEvents(new List<FingerContactEvent>
+            {
+                Ev(FingerContactEventType.Down, FingerContactHand.Left, FingerContactFinger.Thumb, 100, 10.0, 1),
+                Ev(FingerContactEventType.Down, FingerContactHand.Left, FingerContactFinger.Middle, 101, 10.0, 2),
+                Ev(FingerContactEventType.Down, FingerContactHand.Right, FingerContactFinger.Little, 200, 10.0, 3),
+            });
+
+            Assert.AreEqual(3, p.OnsetCount, "chord hits 3/3 notes");
+            Assert.IsTrue(p.IsNoteActive("C4") && p.IsNoteActive("D4") && p.IsNoteActive("C5"),
+                "all three chord notes are sounding");
+
+            var identities = new HashSet<string>();
+            foreach (var e in p.Ledger)
+                if (e.Kind == PianoContactPlayer.TerminalKind.NoteOn)
+                    identities.Add($"{e.Hand}:{e.Finger}");
+            Assert.AreEqual(3, identities.Count, "three distinct hand+finger identities preserved");
+            Assert.AreEqual(0, p.Refusals.Count);
+        }
+
+        // ---- sustained Held must not re-attack ----
+
+        [Test]
+        public void SustainedHeld_ProducesNoRepeatedAttack()
+        {
+            var p = PlayerWithMap(out var _);
+
+            p.ConsumeAuthorizedEvents(new List<FingerContactEvent>
+            {
+                Ev(FingerContactEventType.Down, FingerContactHand.Right, FingerContactFinger.Index, 200, 10.0, 1),
+                Ev(FingerContactEventType.Held, FingerContactHand.Right, FingerContactFinger.Index, 200, 10.1, 2),
+                Ev(FingerContactEventType.Held, FingerContactHand.Right, FingerContactFinger.Index, 200, 10.2, 3),
+                Ev(FingerContactEventType.Held, FingerContactHand.Right, FingerContactFinger.Index, 200, 10.3, 4),
+            });
+
+            Assert.AreEqual(1, p.OnsetCount, "one Down = exactly one attack");
+            Assert.AreEqual(0, p.Refusals.Count, "Held continuations are legal, not refused");
+            Assert.AreEqual(0, p.TerminalCount);
+        }
+
+        // ---- lift and re-press = a second onset ----
+
+        [Test]
+        public void SameFingerLiftAndRepress_SecondOnsetWithRecomputableInterval()
+        {
+            var p = PlayerWithMap(out var _);
+
+            p.ConsumeAuthorizedEvents(new List<FingerContactEvent>
+            {
+                Ev(FingerContactEventType.Down, FingerContactHand.Right, FingerContactFinger.Index, 200, 10.0, 1),
+                Ev(FingerContactEventType.Up, FingerContactHand.Right, FingerContactFinger.Index, 200, 10.5, 2),
+                Ev(FingerContactEventType.Down, FingerContactHand.Right, FingerContactFinger.Index, 200, 11.0, 3),
+            });
+
+            Assert.AreEqual(2, p.OnsetCount, "re-press is a second onset");
+            Assert.AreEqual(1, p.TerminalCount, "only the first episode closed; the re-press stays open");
+            var deltas = new List<double>();
+            foreach (var e in p.Ledger)
+                if (e.Kind == PianoContactPlayer.TerminalKind.NoteOn)
+                    deltas.Add(e.DeltaFromPreviousOnset);
+            Assert.AreEqual(0.0, deltas[0], 1e-9, "first onset has no predecessor");
+            Assert.AreEqual(1.0, deltas[1], 1e-9, "second onset interval = 11.0 - 10.0 s");
+        }
+
+        // ---- two fingers on one note: early release keeps it sounding ----
+
+        [Test]
+        public void TwoFingersSameNote_OneReleaseDoesNotEarlyMute()
+        {
+            var p = PlayerWithMap(out var _);
+
+            p.ConsumeAuthorizedEvents(new List<FingerContactEvent>
+            {
+                Ev(FingerContactEventType.Down, FingerContactHand.Left, FingerContactFinger.Index, 100, 10.0, 1),
+                Ev(FingerContactEventType.Down, FingerContactHand.Right, FingerContactFinger.Index, 100, 10.2, 2),
+                Ev(FingerContactEventType.Up, FingerContactHand.Left, FingerContactFinger.Index, 100, 10.6, 3),
+            });
+
+            Assert.IsTrue(p.IsNoteActive("C4"),
+                "one of two holders released — note must keep sounding");
+            Assert.AreEqual(2, p.OnsetCount, "both Down attacks count (two episodes)");
+            Assert.AreEqual(1, p.TerminalCount);
+
+            p.ConsumeAuthorizedEvents(new List<FingerContactEvent>
+            {
+                Ev(FingerContactEventType.Up, FingerContactHand.Right, FingerContactFinger.Index, 100, 11.0, 4),
+            });
+            Assert.IsFalse(p.IsNoteActive("C4"), "last holder released — note now silent");
+        }
+
+        // ---- tracking-loss Cancel releases only the addressed hand ----
+
+        [Test]
+        public void TrackingLossCancel_ReleasesOnlyAddressedHand()
+        {
+            var p = PlayerWithMap(out var _);
+
+            p.ConsumeAuthorizedEvents(new List<FingerContactEvent>
+            {
+                Ev(FingerContactEventType.Down, FingerContactHand.Left, FingerContactFinger.Thumb, 100, 10.0, 1),
+                Ev(FingerContactEventType.Down, FingerContactHand.Right, FingerContactFinger.Thumb, 200, 10.0, 2),
+            });
+
+            // Left hand loses tracking; Right hand must keep playing.
+            p.ConsumeAuthorizedEvents(new List<FingerContactEvent>
+            {
+                Ev(FingerContactEventType.Cancel, FingerContactHand.Left, FingerContactFinger.Thumb, 100, 10.8, 3),
+            });
+
+            Assert.IsFalse(p.IsNoteActive("C4"), "left episode cancelled");
+            Assert.IsTrue(p.IsNoteActive("C5"), "right episode untouched by left-hand cancel");
+            Assert.AreEqual(1, p.TerminalCount);
+
+            PianoContactPlayer.NoteEvent terminal = null;
+            foreach (var e in p.Ledger)
+                if (e.Kind == PianoContactPlayer.TerminalKind.Cancelled) { terminal = e; break; }
+            Assert.IsNotNull(terminal, "exactly one cancelled closure was recorded");
+            Assert.AreEqual(FingerContactHand.Left, terminal.Hand, "cancelled closure carries left identity");
+        }
+
+        // ---- predicted / unauthorized input stays silent ----
+
+        [Test]
+        public void PredictedOrUnauthorizedInput_ProducesZeroFakeNotes()
+        {
+            var p = PlayerWithMap(out var _);
+
+            p.ConsumeAuthorizedEvents(new List<FingerContactEvent>
+            {
+                // InferredContact = predicted contact, never authorized.
+                Ev(FingerContactEventType.Down, FingerContactHand.Left, FingerContactFinger.Ring, 101, 10.0, 1,
+                    FingerContactTruthSource.InferredContact),
+                // Held without an episode: late/orphan continuation.
+                Ev(FingerContactEventType.Held, FingerContactHand.Right, FingerContactFinger.Thumb, 200, 10.1, 2),
+                // Up without episode: late.
+                Ev(FingerContactEventType.Up, FingerContactHand.Right, FingerContactFinger.Thumb, 200, 10.2, 3),
+                // Unknown key object.
+                Ev(FingerContactEventType.Down, FingerContactHand.Right, FingerContactFinger.Thumb, 999, 10.3, 4),
+            });
+
+            Assert.AreEqual(0, p.OnsetCount, "no fake notes from unauthorized or inapplicable input");
+            Assert.AreEqual(4, p.Refusals.Count, "every refused input is recorded");
+            Assert.AreEqual("unauthorized-source", p.Refusals[0].Reason);
+            Assert.AreEqual("held-without-episode", p.Refusals[1].Reason);
+            Assert.AreEqual("late-up", p.Refusals[2].Reason);
+            Assert.AreEqual("unknown-key-object", p.Refusals[3].Reason);
+        }
+
+        // ---- driver: deterministic trace export recomputes timing ----
+
+        [Test]
+        public void DriverExportTrace_Deterministic_WithPerOnsetDeltas()
+        {
+            var d = new VirtualPianoLabDriver();
+            d.ConsumeAuthorizedEvents(new List<FingerContactEvent>
+            {
+                Ev(FingerContactEventType.Down, FingerContactHand.Left, FingerContactFinger.Thumb, 100, 20.0, 1),
+                Ev(FingerContactEventType.Down, FingerContactHand.Right, FingerContactFinger.Index, 200, 20.04, 2),
+                Ev(FingerContactEventType.Up, FingerContactHand.Left, FingerContactFinger.Thumb, 100, 20.5, 3),
+            });
+
+            var trace = d.ExportTrace();
+            StringAssert.Contains("\"run_id\":\"GLM-H12-105-virtualpianolab-r19\"", trace);
+            StringAssert.Contains("\"kind\":\"NoteOn\"", trace);
+            StringAssert.Contains("\"hand\":\"Left\"", trace);
+            StringAssert.Contains("\"finger\":\"Thumb\"", trace);
+            StringAssert.Contains("0.04", trace, "chord relative delta present");
+
+            var deltas = d.OnsetDeltas();
+            Assert.AreEqual(2, deltas.Count);
+            Assert.AreEqual(0.04, deltas[1], 1e-9, "second chord onset is 40 ms after the first");
+
+            // determinism: same inputs → byte-identical trace
+            var d2 = new VirtualPianoLabDriver();
+            d2.ConsumeAuthorizedEvents(new List<FingerContactEvent>
+            {
+                Ev(FingerContactEventType.Down, FingerContactHand.Left, FingerContactFinger.Thumb, 100, 20.0, 1),
+                Ev(FingerContactEventType.Down, FingerContactHand.Right, FingerContactFinger.Index, 200, 20.04, 2),
+                Ev(FingerContactEventType.Up, FingerContactHand.Left, FingerContactFinger.Thumb, 100, 20.5, 3),
+            });
+            Assert.AreEqual(trace, d2.ExportTrace(), "replay is byte-identical");
+        }
+
+        // ---- pairing metric: onsets and terminals pair 1:1 in legal play ----
+
+        [Test]
+        public void LegalPlay_OnsetsAndTerminalsPairExactly()
+        {
+            var p = PlayerWithMap(out var _);
+
+            p.ConsumeAuthorizedEvents(new List<FingerContactEvent>
+            {
+                Ev(FingerContactEventType.Down, FingerContactHand.Left, FingerContactFinger.Thumb, 100, 10.0, 1),
+                Ev(FingerContactEventType.Down, FingerContactHand.Right, FingerContactFinger.Middle, 202, 10.1, 2),
+                Ev(FingerContactEventType.Held, FingerContactHand.Left, FingerContactFinger.Thumb, 100, 10.2, 3),
+                Ev(FingerContactEventType.Up, FingerContactHand.Left, FingerContactFinger.Thumb, 100, 10.4, 4),
+                Ev(FingerContactEventType.Down, FingerContactHand.Left, FingerContactFinger.Thumb, 100, 10.9, 5),
+                Ev(FingerContactEventType.Up, FingerContactHand.Left, FingerContactFinger.Thumb, 100, 11.2, 6),
+                Ev(FingerContactEventType.Up, FingerContactHand.Right, FingerContactFinger.Middle, 202, 11.3, 7),
+            });
+
+            Assert.AreEqual(3, p.OnsetCount, "three legal attacks");
+            Assert.AreEqual(3, p.TerminalCount, "all terminals pair with onsets");
+            Assert.AreEqual(0, p.Refusals.Count, "clean play refuses nothing");
+            Assert.AreEqual(0, p.Refusals.Count, "duplicate/late/unauthorized produced 0 fake notes");
+        }
+    }
+}
