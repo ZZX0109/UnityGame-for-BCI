@@ -165,9 +165,11 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 return InvalidSample("invalid_finger", ref sample);
             if (!ValidateTargetAndRig(target, out string reason))
                 return InvalidSample(reason, ref sample);
+            // A real Bake attempt supersedes any keyed snapshot even when the
+            // renderer later refuses the new readback.
+            InvalidateAcceptedSnapshot();
             if (!BakeWorldSnapshot(out reason))
                 return InvalidSample(reason, ref sample);
-            _hasAcceptedSnapshot = false;
             return ProjectFingerSnapshot(target, (int)finger, ref sample);
         }
 
@@ -183,11 +185,9 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             samples = NewSamples();
             if (!ValidateTargetAndRig(target, out string reason))
                 return InvalidateAll(reason, samples);
+            InvalidateAcceptedSnapshot();
             if (!BakeWorldSnapshot(out reason))
                 return InvalidateAll(reason, samples);
-            // An unkeyed editor read must never be mistaken for an accepted
-            // runtime observation on a subsequent keyed call.
-            _hasAcceptedSnapshot = false;
             return ProjectSnapshot(target, samples);
         }
 
@@ -212,6 +212,9 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
 
             if (!_hasAcceptedSnapshot || _snapshotEpoch != epoch || _snapshotRevision != revision)
             {
+                // Commit a key only after its Bake succeeds. A failed newer
+                // observation must not leave an older accepted key reusable.
+                InvalidateAcceptedSnapshot();
                 if (!BakeWorldSnapshot(out reason))
                     return InvalidateAll(reason, samples);
                 _snapshotEpoch = epoch;

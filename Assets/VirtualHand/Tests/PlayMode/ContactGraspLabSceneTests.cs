@@ -59,6 +59,13 @@ namespace Neuralife.VirtualHand.PlayTests
                     value.ContactEvent == "Cancel"));
                 Assert.IsTrue(driver.Records.Any(value => value.ScenarioId == "C_LOST_SWITCH" &&
                     value.CancelReason == "ObjectSwitch"));
+                Assert.IsTrue(driver.Records.Any(value => value.ScenarioId == "C_LOST_SWITCH" &&
+                    value.ObjectId == 202 && value.GraspTransition == "GraspAcquired" &&
+                    value.PreviewCommand == "Attach"),
+                    "object 202 must pass debounce and become the new confirmed grasp");
+                Assert.IsTrue(driver.Records.Any(value => value.ScenarioId == "C_LOST_SWITCH" &&
+                    value.ObjectId == 202 && value.ContactEvent == "Up"),
+                    "the confirmed replacement object must end with a real separation");
                 Assert.IsTrue(driver.PreviewCommands.Any(value =>
                     value.Type == GraspPreviewCommandType.Transfer &&
                     value.PreviousOwnerHand == FingerContactHand.Left &&

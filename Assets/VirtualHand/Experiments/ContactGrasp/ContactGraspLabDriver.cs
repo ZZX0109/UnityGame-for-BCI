@@ -21,6 +21,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
         BothSphere = 2,
         RightSphere = 3,
         LeftCube = 4,
+        SeparatedCube = 5,
     }
 
     /// <summary>
@@ -647,6 +648,13 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                     FitBox(Target(GraspGeometryTarget.SurfaceShape.Box),
                         FingerContactHand.Left);
                     break;
+                case ContactGraspReplayLayout.SeparatedCube:
+                    // Keep the released object's identity closest while every
+                    // surface is well outside the exit band. This produces a
+                    // real Up instead of fabricating a second ObjectSwitch.
+                    Target(GraspGeometryTarget.SurfaceShape.Box).transform.position =
+                        new Vector3(0f, -2.5f, 0f);
+                    break;
             }
         }
 
@@ -698,9 +706,9 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             for (int i = 1; i < tips.Count; i++) bounds.Encapsulate(tips[i]);
             target.transform.SetPositionAndRotation(bounds.center, Quaternion.identity);
             target.boxSizeM = new Vector3(
-                Mathf.Max(0.025f, bounds.size.x + 0.024f),
-                Mathf.Max(0.025f, bounds.size.y + 0.024f),
-                Mathf.Max(0.025f, bounds.size.z + 0.024f));
+                Mathf.Max(0.025f, bounds.size.x + 0.052f),
+                Mathf.Max(0.025f, bounds.size.y + 0.052f),
+                Mathf.Max(0.025f, bounds.size.z + 0.052f));
         }
 
         List<Vector3> GatherGraspTips(IEnumerable<FingerContactHand> hands)
@@ -775,7 +783,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                 leftEpoch: 2, rightEpoch: 2),
             new AutoStage("C_LOST_SWITCH", "object_switch_101_to_202", ContactGraspReplayLayout.LeftCube, 2,
                 leftEpoch: 2, rightEpoch: 2),
-            new AutoStage("C_LOST_SWITCH", "release_202_left", ContactGraspReplayLayout.Separated, 2,
+            new AutoStage("C_LOST_SWITCH", "release_202_left", ContactGraspReplayLayout.SeparatedCube, 2,
                 leftEpoch: 2, rightEpoch: 2),
         };
 

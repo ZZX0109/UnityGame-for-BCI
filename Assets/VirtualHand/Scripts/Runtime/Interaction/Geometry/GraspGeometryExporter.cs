@@ -94,9 +94,15 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                     batchError = "invalid_timestamp";
                 else if (!IsFinite(maximumSurfaceDistanceM) || maximumSurfaceDistanceM <= 0f)
                     batchError = "invalid_surface_tolerance";
-                else if (!sampler.TrySampleAllClosestSurfaces(target, out batch))
-                    batchError = batch != null && batch.Length != 0
-                        ? batch[0].InvalidReason : "skin_batch_failed";
+                else
+                {
+                    // A complete five-element batch can be partially invalid:
+                    // preserve each finger's own reason instead of promoting
+                    // Thumb's result to a hand-wide failure.
+                    sampler.TrySampleAllClosestSurfaces(target, out batch);
+                    if (batch == null || batch.Length != 5)
+                        batchError = "skin_batch_failed";
+                }
 
                 for (int fingerIndex = 0; fingerIndex < 5; fingerIndex++)
                 {
