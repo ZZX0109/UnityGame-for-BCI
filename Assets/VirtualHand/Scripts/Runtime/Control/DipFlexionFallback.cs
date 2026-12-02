@@ -33,15 +33,12 @@ namespace Neuralife.VirtualHand.Control
         /// r5 (hb-20261202-2119): frozen IMMUTABLE — a caller mutating the
         /// public array must not be able to redirect the fallback to
         /// arbitrary channels (the review's DIP6→MCP4 redirect).
+        /// r2 (hb-20261203 review): the exposed surface is a READ-ONLY
+        /// view over a private array — external mutation is impossible by
+        /// construction, not merely detected and denied afterwards.
         /// </summary>
-        public static readonly int[] Pairs = { 5, 6, 9, 10, 13, 14, 17, 18 };
+        public static IReadOnlyList<int> Pairs => FrozenPairView;
         public const int PairCount = 4;
-
-        /// <summary>
-        /// Snapshot of the frozen pairs safe to hand out / mutate-check
-        /// against: <see cref="Pairs"/> is re-frozen on every access path.
-        /// </summary>
-        public static IReadOnlyList<int> FrozenPairs => Pairs;
 
         /// <summary>Per-pair configuration. Default: disabled, ratio 0.</summary>
         public struct PairConfig
@@ -84,9 +81,12 @@ namespace Neuralife.VirtualHand.Control
 
         readonly PairConfig[] _pairs;
 
-        /// <summary>Private pristine copy used to detect external mutation
-        /// of the public <see cref="Pairs"/> array (fail-closed).</summary>
+        /// <summary>The private frozen pair table — the ONLY copy. The
+        /// public <see cref="Pairs"/> view wraps it read-only, so no
+        /// external code can redirect the inference channels.</summary>
         static readonly int[] FrozenPairIndices = { 5, 6, 9, 10, 13, 14, 17, 18 };
+        static readonly IReadOnlyList<int> FrozenPairView =
+            Array.AsReadOnly(FrozenPairIndices);
 
         /// <summary>
         /// Creates the fallback with an EXPLICIT config array of exactly four
@@ -132,14 +132,10 @@ namespace Neuralife.VirtualHand.Control
                 return new Result(Outcome.InvalidInput, null,
                     "epoch must be positive (missing/unknown epoch is refused)");
 
-            // r5: the pair indices are frozen — a caller mutating the
-            // public Pairs array cannot redirect the inference channels.
-            for (int k = 0; k < Pairs.Length; k++)
-            {
-                if (Pairs[k] != FrozenPairIndices[k])
-                    return new Result(Outcome.InvalidConfig, null,
-                        "frozen PIP/DIP pair table was mutated; inference disabled");
-            }
+            // r2 (hb-20261203 review): the pair table is immutable by
+            // construction (read-only view over a private array), so the
+            // previous detect-mutated-table check is retired — there is
+            // no externally reachable mutable copy to check against.
 
             // Fail-closed config validation happens on EVERY call, so a
             // config change can never quietly re-emit stale inference.

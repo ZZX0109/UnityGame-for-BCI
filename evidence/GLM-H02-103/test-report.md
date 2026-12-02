@@ -83,3 +83,20 @@ Unity 2022.3.62f3c1 batchmode EditMode
 （unity-results.xml SHA-256
 39411ad94e79866b7618bbef827df40cd7ffb7598cec6d6e2a1c7753b1504a6c（脱敏后））。
 原 11 例全部保留且绿。
+
+## r3（hb-20261203 复审逐点）
+
+1. **公共表不可变（构造级）**：`Pairs` 改为 `IReadOnlyList<int>` 只读视图
+   （`Array.AsReadOnly` 包装私有数组），外部**无法**写入 —— 旧"检测到
+   变异后永久拒绝"路径退役（无外部可变副本可检测）。新测试断言公共
+   面不是 `int[]`、修改分离副本不影响适配器、冻结表内容恒为
+   5/6, 9/10, 13/14, 17/18。
+2. **骨级无串扰证明**（替代仅控制槽对照）：先
+   `SetControls(measOnly.Controls)` 快照**全部非目标骨**
+   （index/middle/ring/pinky _02 + index_01）的 localRotation，再
+   `SetControls(完整组合)`，逐骨断言角度差 <0.01° —— 直接比较实际
+   Elena 刚体输出，驱动器自身聚合无法隐藏串扰通道。
+   `R5_BothHands_2x4_RealElenaBones_NoCrosstalk` 名称与实证一致。
+
+**运行**：14/14 passed / 0 failed，exit 0（XML SHA 重新生成于
+unity-results.xml；净化后入库）。

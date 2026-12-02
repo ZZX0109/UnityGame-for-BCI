@@ -10,7 +10,7 @@
     "passed": 14,
     "failed": 0,
     "exitCode": 0,
-    "xmlSha256": "39411ad94e79866b7618bbef827df40cd7ffb7598cec6d6e2a1c7753b1504a6c"
+    "xmlSha256": "0e9d32d5fa7e54e66afac61dacac6d6aeffda52a947ec5cf1300ab3e603547af"
   },
   "changes_r2": [
     "identity gates: unknown/null side label and epoch<=0 now produce typed InvalidInput with NO layer (previously epoch=0/unknown side still produced a masked DIP layer)",

@@ -372,22 +372,25 @@ namespace Neuralife.VirtualHand.Tests
                 Cfg(true, 0.5f), Cfg(false, 0f), Cfg(false, 0f), Cfg(false, 0f),
             });
 
-            // The review attack: redirect a pair through the public array —
-            // DIP 6 -> MCP 4 (an unauthorized channel).
-            int saved = DipFlexionFallback.Pairs[1];
-            DipFlexionFallback.Pairs[1] = 4;
-            try
-            {
-                var result = fallback.TryBuildLayer(measured, epoch: 1, "Left");
-                Assert.AreEqual(DipFlexionFallback.Outcome.InvalidConfig, result.Outcome,
-                    "a mutated frozen pair table fails closed");
-                Assert.IsNull(result.Layer,
-                    "a mutated pair table must NOT redirect inference to another channel");
-            }
-            finally
-            {
-                DipFlexionFallback.Pairs[1] = saved;
-            }
+            // r2 (hb-20261203 review): the exposed pair surface must be
+            // READ-ONLY by construction, not merely mutation-detected.
+            Assert.IsNotInstanceOf<int[]>(DipFlexionFallback.Pairs,
+                "the public pair surface must not expose the mutable array");
+
+            // The old review attack (redirect DIP 6 -> MCP 4) cannot even
+            // compile against the read-only view; the closest a caller can
+            // do is mutate a COPY — which must leave the adapter untouched.
+            var copy = new int[DipFlexionFallback.Pairs.Count];
+            for (int i = 0; i < copy.Length; i++) copy[i] = DipFlexionFallback.Pairs[i];
+            copy[1] = 4; // the attack, on a harmless copy
+
+            var result = fallback.TryBuildLayer(measured, epoch: 1, "Left");
+            Assert.AreEqual(DipFlexionFallback.Outcome.Produced, result.Outcome,
+                "the adapter is unaffected by mutations of detached copies");
+            int[] canonical = { 5, 6, 9, 10, 13, 14, 17, 18 };
+            for (int i = 0; i < canonical.Length; i++)
+                Assert.AreEqual(canonical[i], DipFlexionFallback.Pairs[i],
+                    "the frozen table itself never changes");
         }
 
         [Test]
@@ -472,11 +475,8 @@ namespace Neuralife.VirtualHand.Tests
 
                     // Crosstalk at the controls contract level: two FRESH
                     // composers isolate the inference contribution — the
-                    // ONLY channel difference must be the four DIPs. (A
-                    // bone-level PIP comparison is intentionally NOT used:
-                    // the driver's own palm-closure aggregates mix all curl
-                    // controls by design, which is rig kinematics, not
-                    // adapter crosstalk.)
+                    // ONLY channel difference must be the four DIPs. The
+                    // BONE-level proof follows below (r2 differential pose).
                     var composerA = new JointCommandComposer(DefaultLimits());
                     var measOnly = composerA.Compose(new List<JointCommandLayer>
                     {
@@ -496,6 +496,32 @@ namespace Neuralife.VirtualHand.Tests
                                 "(the only expected deltas are the four DIP channels; " +
                                 "sub-1e-3 wiggle is the projector's one-step temporal rounding)");
                     }
+
+                    // r2 (hb-20261203 review): BONE-LEVEL crosstalk proof.
+                    // Apply the measurement-only controls FIRST, snapshot
+                    // every NON-TARGET bone's localRotation, then apply the
+                    // full composition — each non-target bone must sit at
+                    // exactly the same pose. This compares the actual Elena
+                    // rig output (not control slots), so the driver's own
+                    // aggregates cannot hide a crosstalk channel.
+                    driver.SetControls(measOnly.Controls);
+                    var nonTargetNames = new[]
+                    { "index_02", "middle_02", "ring_02", "pinky_02", "index_01" };
+                    var nonTarget = new Transform[nonTargetNames.Length];
+                    var nonTargetPose = new Quaternion[nonTargetNames.Length];
+                    for (int i = 0; i < nonTargetNames.Length; i++)
+                    {
+                        nonTarget[i] = FindBone(driver, nonTargetNames[i]);
+                        Assert.IsNotNull(nonTarget[i],
+                            $"{side} {nonTargetNames[i]} must exist");
+                        nonTargetPose[i] = nonTarget[i].localRotation;
+                    }
+                    driver.SetControls(composition.Controls);
+                    for (int i = 0; i < nonTargetNames.Length; i++)
+                        Assert.Less(Quaternion.Angle(nonTargetPose[i],
+                                        nonTarget[i].localRotation), 0.01f,
+                            $"{side} non-target bone {nonTargetNames[i]} must be " +
+                            "pose-identical under the inference (bone-level no-crosstalk)");
 
                     UnityEngine.Object.DestroyImmediate(instance);
                 }
