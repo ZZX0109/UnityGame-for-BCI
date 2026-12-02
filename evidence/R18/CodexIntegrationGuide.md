@@ -1,5 +1,10 @@
 # R18 Integration Guide
 
+The current branch, task and worktree dispositions are maintained in
+`evidence/R18/IntegrationRegistry.md` and its machine-readable JSON companion.
+Run `Tools/verify_virtual_hand_integration.ps1` after fetching refs before
+admitting another task branch.
+
 ## Shared GitHub baseline
 
 Use `codex/virtual-hand-cycle01-r18-integration` for the combined virtual-hand
