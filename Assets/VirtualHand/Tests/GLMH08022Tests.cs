@@ -1,6 +1,7 @@
 using NUnit.Framework;
 using UnityEngine;
 using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Tracking;
 
 namespace Neuralife.VirtualHand.Tests
 {
@@ -329,6 +330,90 @@ namespace Neuralife.VirtualHand.Tests
             log.Record(sm.DrainEvents());
             Assert.AreEqual(2, log.Episodes.Count);
             Assert.AreEqual(2, log.OpenEpisodeCount, "left and right episode evidence are independent");
+        }
+
+        [Test]
+        public void R2_InferredContact_NotAcceptedByDefault()
+        {
+            var logger = new ContactEpisodeEvidenceLogger();
+            var reason = logger.EvaluateEligibility(Sample(
+                FingerContactHand.Left, FingerContactFinger.Index, 1, Enter, 1.0,
+                FingerContactTruthSource.InferredContact));
+            Assert.AreEqual(ContactEligibilityReason.TruthSourceRefused, reason,
+                "inferred contact is a display concern, not evidence truth — refused by default");
+        }
+
+        [Test]
+        public void R2_NonFiniteTime_IsRefused()
+        {
+            var logger = new ContactEpisodeEvidenceLogger();
+            var reason = logger.EvaluateEligibility(Sample(
+                FingerContactHand.Left, FingerContactFinger.Index, 1, Enter, double.NaN));
+            Assert.AreEqual(ContactEligibilityReason.NonFiniteSample, reason,
+                "a non-finite timestamp can neither watermark nor evidence");
+        }
+
+        [Test]
+        public void R2_TerminalObjectMismatch_PreservesDownIdentity()
+        {
+            var sm = new FingerContactStateMachine();
+            var logger = new ContactEpisodeEvidenceLogger();
+            // Confirm Down on object 1 for Left/Index.
+            ConfirmDown(sm, FingerContactHand.Left, FingerContactFinger.Index, 1, 1.0);
+            logger.Record(sm.DrainEvents());
+
+            // A terminal carrying a DIFFERENT object id (2) must NOT close
+            // episode A nor be recorded as A's terminal.
+            var foreignTerminal = new FingerContactEvent
+            {
+                Type = FingerContactEventType.Up, Hand = FingerContactHand.Left,
+                Finger = FingerContactFinger.Index, ObjectId = 2, Time = 2.0, Sequence = 99,
+            };
+            logger.RecordEvent(foreignTerminal);
+
+            Assert.AreEqual(1, logger.OpenEpisodeCount, "episode A stays open after a foreign-object terminal");
+            StringAssert.Contains("IDENTITY_MISMATCH", logger.Refusals[logger.Refusals.Count - 1],
+                "the mismatch is a typed refusal");
+
+            // The CORRECT terminal still closes A by its original identity.
+            var correct = new FingerContactEvent
+            {
+                Type = FingerContactEventType.Up, Hand = FingerContactHand.Left,
+                Finger = FingerContactFinger.Index, ObjectId = 1, Time = 2.5, Sequence = 100,
+            };
+            logger.RecordEvent(correct);
+            Assert.AreEqual(0, logger.OpenEpisodeCount);
+            Assert.AreEqual(1, logger.Episodes[0].ObjectId, "A's identity preserved end to end");
+        }
+
+        [Test]
+        public void R2_JointEvidence_RecordsRequiredValidMissingWithEpochSequence()
+        {
+            var logger = new ContactEpisodeEvidenceLogger();
+            logger.DeclareRequiredJoints(FingerContactHand.Left, FingerContactFinger.Index,
+                new[] { 7, 8, 11 }); // IndexMC, IndexProximal, IndexTip
+
+            var samples = new TrackedJointSample[26];
+            for (int id = 1; id <= 26; id++)
+            {
+                samples[id - 1] = new TrackedJointSample
+                {
+                    JointId = id,
+                    Pose = new Pose(Vector3.zero, Quaternion.identity),
+                    IsValid = id != 11, // IndexTip missing
+                };
+            }
+            logger.RecordJointEvidence(FingerContactHand.Left, FingerContactFinger.Index,
+                samples, frameEpoch: 7, frameSequence: 42);
+
+            var line = logger.JointEvidenceOf(FingerContactHand.Left, FingerContactFinger.Index);
+            StringAssert.Contains("required=3", line);
+            StringAssert.Contains("valid=2", line);
+            StringAssert.Contains("missing=[11]", line);
+            StringAssert.Contains("epoch=7", line);
+            StringAssert.Contains("seq=42", line);
+            Assert.AreEqual(7, logger.LastFrameEpoch);
+            Assert.AreEqual(42UL, logger.LastFrameSequence);
         }
     }
 }

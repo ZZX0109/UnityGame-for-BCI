@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Neuralife.VirtualHand.Tracking;
 
 namespace Neuralife.VirtualHand.Interaction
 {
@@ -121,9 +122,10 @@ namespace Neuralife.VirtualHand.Interaction
             }
             else
             {
+                // r2 review: InferredContact is NOT accepted by default —
+                // inferred contact is a display concern, not evidence truth.
                 _acceptedSources.Add(FingerContactTruthSource.EngineCollision);
                 _acceptedSources.Add(FingerContactTruthSource.ExternalTruth);
-                _acceptedSources.Add(FingerContactTruthSource.InferredContact);
             }
         }
 
@@ -162,6 +164,12 @@ namespace Neuralife.VirtualHand.Interaction
                 return ContactEligibilityReason.TrackingLost;
             }
             if (!Finite(s.SignedDistance) || !Finite(s.Point) || !Finite(s.Normal))
+            {
+                return ContactEligibilityReason.NonFiniteSample;
+            }
+            // r2 review: TIME finiteness is part of the sample contract — a
+            // non-finite timestamp can neither watermark nor evidence.
+            if (!Finite(s.Time))
             {
                 return ContactEligibilityReason.NonFiniteSample;
             }
@@ -244,8 +252,10 @@ namespace Neuralife.VirtualHand.Interaction
             }
             long id = ++_nextEpisodeId;
             perFinger[e.Finger] = id;
-            _episodes.Add(new ContactEpisodeRecord(id, e.Hand, e.Finger, e.ObjectId, e.Time, e.Sequence,
-                double.NaN, false, null));
+            var record = new ContactEpisodeRecord(id, e.Hand, e.Finger, e.ObjectId, e.Time, e.Sequence,
+                double.NaN, false, null);
+            _episodes.Add(record);
+            _episodeById[id] = record;
         }
 
         private void CloseEpisode(in FingerContactEvent e)
@@ -267,6 +277,19 @@ namespace Neuralife.VirtualHand.Interaction
                 }
                 return;
             }
+            // r2 review: PRESERVE THE DOWN'S IDENTITY. The open episode A
+            // was opened against ObjectId A; a terminal carrying a different
+            // object id B must NOT close A and must NOT be recorded as B's
+            // terminal — it is a typed refusal and A stays open with its
+            // original identity.
+            var openById = _episodeById[id];
+            if (openById.ObjectId != e.ObjectId)
+            {
+                _refusals.Add($"IDENTITY_MISMATCH t={e.Time.ToString("R")} {e.Type} — " +
+                    $"terminal obj={e.ObjectId} does not match open episode obj={openById.ObjectId}; episode preserved");
+                return;
+            }
+
             perFinger.Remove(e.Finger);
             // close the newest matching record (it is by construction the open one)
             for (int i = _episodes.Count - 1; i >= 0; i--)
@@ -285,6 +308,10 @@ namespace Neuralife.VirtualHand.Interaction
                 }
             }
         }
+
+        // r2 review: id -> record index map for identity-checked closure.
+        readonly Dictionary<long, ContactEpisodeRecord> _episodeById =
+            new Dictionary<long, ContactEpisodeRecord>();
 
         private Dictionary<FingerContactFinger, long> OpenMap(FingerContactHand h)
         {
@@ -315,7 +342,68 @@ namespace Neuralife.VirtualHand.Interaction
             return trace;
         }
 
+        // r2 review: per-(hand,finger) REQUIRED joint mask and the last
+        // observed VALID/MISSING joint positions + frame epoch/sequence, so
+        // the evidence can be audited against the joint contract without
+        // re-running the frame.
+        readonly HashSet<string> _requiredJoints = new HashSet<string>();
+        readonly Dictionary<string, string> _jointEvidence = new Dictionary<string, string>();
+        long _lastFrameEpoch;
+        ulong _lastFrameSequence;
+
+        /// <summary>
+        /// r2 review: declares which joint ids (official 1..26) are REQUIRED
+        /// for a (hand,finger) to be eligible. The evidence line records
+        /// required/valid/missing per finger.
+        /// </summary>
+        public void DeclareRequiredJoints(FingerContactHand hand, FingerContactFinger finger,
+            IEnumerable<int> officialJointIds)
+        {
+            foreach (var id in officialJointIds)
+            {
+                _requiredJoints.Add($"{hand}/{finger}/{id}");
+            }
+        }
+
+        /// <summary>
+        /// r2 review: records the frame's joint validity against the
+        /// required mask for one (hand,finger) — the evidence line carries
+        /// required/valid/missing counts and the frame epoch/sequence.
+        /// </summary>
+        public void RecordJointEvidence(FingerContactHand hand, FingerContactFinger finger,
+            IList<TrackedJointSample> samples, long frameEpoch, ulong frameSequence)
+        {
+            int required = 0, valid = 0;
+            var missing = new List<int>();
+            for (int id = 1; id <= 26; id++)
+            {
+                if (!_requiredJoints.Contains($"{hand}/{finger}/{id}")) continue;
+                required++;
+                int idx = id - 1; // official id -> 0-based slot
+                if (idx < samples.Count && samples[idx].IsValid) valid++;
+                else missing.Add(id);
+            }
+            _lastFrameEpoch = frameEpoch;
+            _lastFrameSequence = frameSequence;
+            _jointEvidence[$"{hand}/{finger}"] =
+                $"required={required} valid={valid} missing=[{string.Join(",", missing)}] " +
+                $"epoch={frameEpoch} seq={frameSequence}";
+        }
+
+        /// <summary>r2 review: auditable joint-evidence line for (hand,finger), or "" when none.</summary>
+        public string JointEvidenceOf(FingerContactHand hand, FingerContactFinger finger)
+        {
+            return _jointEvidence.TryGetValue($"{hand}/{finger}", out var line) ? line : "";
+        }
+
+        /// <summary>r2 review: last recorded frame epoch (evidence audit).</summary>
+        public long LastFrameEpoch { get { return _lastFrameEpoch; } }
+
+        /// <summary>r2 review: last recorded frame sequence (evidence audit).</summary>
+        public ulong LastFrameSequence { get { return _lastFrameSequence; } }
+
         static bool Finite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
         static bool Finite(Vector3 v) => Finite(v.x) && Finite(v.y) && Finite(v.z);
+        static bool Finite(double v) => !double.IsNaN(v) && !double.IsInfinity(v);
     }
 }

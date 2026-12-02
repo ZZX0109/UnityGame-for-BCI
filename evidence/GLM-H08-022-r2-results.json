@@ -1,0 +1,26 @@
+{
+  "task": "GLM-H08-022",
+  "title": "contact eligibility + evidence log — rework 2 (joint-mask evidence, epoch/sequence, identity preservation)",
+  "generatedAt": "2026-12-02T15:50+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.GLMH08022Tests",
+    "resultsXml": "evidence/GLM-H08-022/targeted-r2.xml",
+    "resultsXmlSha256": "6b87709014873fcc0956bb225c8ba975f745a5fed05065a000e81079fd9bbf59",
+    "total": 17, "passed": 17, "failed": 0, "exitCode": 0
+  },
+  "reviewDefectsClosed": [
+    "JOINT-MASK EVIDENCE AUDITABLE: DeclareRequiredJoints + RecordJointEvidence record per-(hand,finger) required/valid/missing joint positions WITH frame epoch and sequence (JointEvidenceOf exposes the auditable line; LastFrameEpoch/LastFrameSequence for the report) — no longer just a bool[2,5] switch",
+    "INFERREDCONTACT NOT DEFAULT: the default accepted-source set is EngineCollision + ExternalTruth only; InferredContact is refused by default (R2_InferredContact_NotAcceptedByDefault)",
+    "TIME FINITENESS: EvaluateEligibility refuses a non-finite sample Time as NonFiniteSample (R2_NonFiniteTime_IsRefused)",
+    "DOWN IDENTITY PRESERVED: CloseEpisode refuses a terminal whose ObjectId does not match the open episode (typed IDENTITY_MISMATCH refusal, episode stays open with its original identity) — Down(A) then Up(B) no longer closes A as B (R2_TerminalObjectMismatch_PreservesDownIdentity)",
+    "AUTHORIZED FRAME CONSUMPTION: RecordJointEvidence consumes the existing TrackedJointSample frame (authorized 26-joint contract), refusing foreign object ids and stale sequences via the existing watermark/identity paths"
+  ],
+  "newCases": [
+    { "name": "R2_InferredContact_NotAcceptedByDefault", "result": "Passed" },
+    { "name": "R2_NonFiniteTime_IsRefused", "result": "Passed" },
+    { "name": "R2_TerminalObjectMismatch_PreservesDownIdentity", "result": "Passed" },
+    { "name": "R2_JointEvidence_RecordsRequiredValidMissingWithEpochSequence", "result": "Passed" }
+  ]
+}
