@@ -445,5 +445,76 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsFalse(rt.Rotate(1, 1.5f, Quaternion.identity, 1.2),
                 "the scalar path must not corrupt a sample-driven rotation ledger");
         }
+
+        // ---- r7 (hb-20261202-1613): real initial pose, swing/twist
+        // decomposition, orthogonal-axis control --------------------------
+
+        [Test]
+        public void R7_InitialPoseSeed_NoFalseFirstSegmentTravel()
+        {
+            var rt = new GLMH10102Runtime();
+            // A NON-neutral held pose: 90 deg about Y at grasp time.
+            var initial = Quaternion.Euler(0f, 90f, 0f);
+            rt.BeginRotate(1, isSphere: false, 1.0, Acquired(1), initial);
+
+            // The first sample EQUALS the initial pose: zero displacement —
+            // the old identity seed would have booked a full 90 deg of
+            // phantom twist from the object's own initial orientation.
+            Assert.IsTrue(rt.RotateFromSample(1, initial, 1.1, "d"));
+            Assert.AreEqual(0f, rt.CumulativeRotation(1), 1e-4f,
+                "a static non-neutral object must not accrue first-segment travel");
+
+            // A subsequent real 90 deg twist still reads correctly from
+            // the actual-pose seed.
+            Assert.IsTrue(rt.RotateFromSample(
+                1, Quaternion.Euler(0f, 180f, 0f), 1.2, "d"));
+            Assert.AreEqual(Mathf.PI / 2f, rt.CumulativeRotation(1), 1e-4f);
+        }
+
+        [Test]
+        public void R7_PureSwingAboutX_ContributesZeroTwist()
+        {
+            var rt = new GLMH10102Runtime();
+            rt.BeginRotate(1, isSphere: false, 1.0, Acquired(1));
+
+            // Pure 90 deg rotation about the palm X axis (⊥ twist axis Y):
+            // the old code booked its full magnitude as twist (sign from
+            // delta.y); the decomposition must route ALL of it to swing.
+            Assert.IsTrue(rt.RotateFromSample(
+                1, Quaternion.Euler(90f, 0f, 0f), 1.1, "d"));
+            Assert.AreEqual(0f, rt.CumulativeRotation(1), 1e-4f,
+                "swing about X must not enter the twist ledger");
+            Assert.AreEqual(Mathf.PI / 2f, rt.SwingDisplacementOf(1), 1e-4f,
+                "the swing displacement carries the X rotation");
+            Assert.AreEqual(1, rt.OrthogonalAxisEventsOf(1),
+                "the sample is an orthogonal-axis control observation");
+        }
+
+        [Test]
+        public void R7_SignedTwist_StillCorrect_AfterDecomposition()
+        {
+            var rt = new GLMH10102Runtime();
+            rt.BeginRotate(1, isSphere: false, 1.0, Acquired(1));
+            rt.RotateFromSample(1, Quaternion.Euler(0f, 90f, 0f), 1.1, "d");
+            rt.RotateFromSample(1, Quaternion.Euler(0f, 30f, 0f), 1.2, "d");
+            // +90 then back -60 = +30 deg net, arc 150 deg.
+            Assert.AreEqual(Mathf.PI / 6f, rt.CumulativeRotation(1), 1e-4f,
+                "signed net twist survives the swing/twist decomposition");
+            Assert.AreEqual(Mathf.PI / 2f + Mathf.PI / 3f,
+                rt.TraveledArcOf(1), 1e-4f, "traveled arc: 90 + 60 deg = 150 deg");
+            Assert.AreEqual(0, rt.OrthogonalAxisEventsOf(1),
+                "pure-Y samples are never orthogonal-axis events");
+            Assert.AreEqual(0f, rt.SwingDisplacementOf(1), 1e-4f);
+        }
+
+        [Test]
+        public void R7_Sphere_RemainsAxisFree()
+        {
+            var rt = new GLMH10102Runtime();
+            rt.BeginRotate(2, isSphere: true, 1.0, Acquired(2));
+            rt.RotateFromSample(2, Quaternion.Euler(90f, 0f, 0f), 1.1, "d");
+            Assert.AreEqual(Mathf.PI / 2f, rt.CumulativeRotation(2), 1e-4f,
+                "a sphere is axis-free: every displacement is twist");
+        }
     }
 }

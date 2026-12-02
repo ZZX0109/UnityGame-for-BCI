@@ -99,6 +99,13 @@ namespace Neuralife.VirtualHand.Interaction
             // after that the caller-supplied scalar path is refused (the
             // object's rotation story comes from samples only).
             public bool SampleDriven;
+            // r7 review: cumulative |swing| displacement — rotation about
+            // axes ⊥ the twist axis never enters the twist ledger.
+            public float SwingDisplacement;
+            // r7 review: orthogonal-axis control observations — every
+            // accepted sample whose swing component exceeded the twist
+            // component (the object was driven about a non-twist axis).
+            public int OrthogonalAxisEvents;
         }
 
         /// <summary>Rework r4: one recorded contact phase of the object.</summary>
@@ -154,7 +161,8 @@ namespace Neuralife.VirtualHand.Interaction
         /// <paramref name="isSphere"/> selects the sphere (axis-free)
         /// versus cylinder (long-axis) model.
         /// </summary>
-        public bool BeginRotate(int objectId, bool isSphere, double time, GraspTransition acquireTransition)
+        public bool BeginRotate(int objectId, bool isSphere, double time, GraspTransition acquireTransition,
+            Quaternion? initialPalmRelativeRotation = null)
         {
             if (acquireTransition.Type != GraspTransitionType.GraspAcquired ||
                 acquireTransition.ObjectId != objectId ||
@@ -181,7 +189,12 @@ namespace Neuralife.VirtualHand.Interaction
                 LastSampleSource = string.Empty,
                 // identity, NOT default(Quaternion) (0,0,0,0) — a zero quat
                 // would poison the first derived delta with a 180° artifact.
-                LastPalmRelativeRotation = Quaternion.identity,
+                // r7 review: when the caller supplies the object's ACTUAL
+                // initial palm-relative pose, that pose is the seed instead
+                // of identity — a non-neutral held object must not accrue
+                // false first-segment travel from its own initial pose.
+                LastPalmRelativeRotation = Canonicalize(
+                    initialPalmRelativeRotation ?? Quaternion.identity),
             };
             state.ContactPhases.Add(new ContactPhase { Phase = "on_fingertip", EnteredTimeSeconds = time });
             _held[objectId] = state;
@@ -291,24 +304,42 @@ namespace Neuralife.VirtualHand.Interaction
                     return false;
 
                 // Signed twist delta between consecutive ABSOLUTE samples:
-                // delta = q_cur * inverse(q_prev), shortest signed angle on
-                // the twist axis. q and -q of the same rotation yield the
-                // same delta (both quaternion signs are canonicalized).
+                // delta = q_cur * inverse(q_prev). r7 review: the delta is
+                // DECOMPOSED into swing (axis ⊥ palm Y) + twist (axis ∥
+                // palm Y) — swing about X must contribute ZERO twist, not
+                // its full magnitude with a borrowed sign. q and -q of the
+                // same rotation yield the same decomposition (both
+                // quaternion signs are canonicalized).
                 Quaternion prev = Canonicalize(s.LastPalmRelativeRotation);
                 Quaternion cur = Canonicalize(palmRelativeRotation);
                 Quaternion delta = Canonicalize(cur * Quaternion.Inverse(prev));
                 float magnitude = 2f * Mathf.Acos(Mathf.Clamp(
                     Mathf.Abs(delta.w), -1f, 1f));
 
-                // r6: the SIGNED net angle needs a direction. For the
-                // cylinder model the twist axis is the palm-relative long
-                // axis (Y): a delta rotating the opposite way is negative.
-                // The sphere is axis-free — every displacement is positive.
-                float angle = magnitude;
-                if (!s.IsSphere)
+                // r7 review: swing/twist decomposition of the delta about
+                // the palm-relative long axis (Y) for the cylinder model.
+                // The sphere is axis-free — every displacement is twist.
+                float angle = 0f;
+                if (s.IsSphere)
                 {
-                    float alongTwist = delta.y; // delta axis · palm Y axis
-                    if (alongTwist < 0f) angle = -magnitude;
+                    angle = magnitude;
+                }
+                else
+                {
+                    Quaternion twist = SwingTwist(delta, Vector3.up, out var swing);
+                    float twistMagnitude = 2f * Mathf.Acos(Mathf.Clamp(
+                        Mathf.Abs(twist.w), -1f, 1f));
+                    // Sign: the twist quaternion's axis is ±palm-Y by
+                    // construction; its dot with +Y disambiguates direction.
+                    angle = twist.y >= 0f ? twistMagnitude : -twistMagnitude;
+                    // r7: the swing component about an axis ⊥ Y is NOT
+                    // twist — it flows to the flip/orthogonal-axis story,
+                    // never into the cumulative twist ledger.
+                    float swingMagnitude = 2f * Mathf.Acos(Mathf.Clamp(
+                        Mathf.Abs(swing.w), -1f, 1f));
+                    s.SwingDisplacement += swingMagnitude;
+                    if (swingMagnitude > twistMagnitude)
+                        s.OrthogonalAxisEvents++;
                 }
 
                 // r6: the ledger keeps BOTH stories — the signed net angle
@@ -338,6 +369,40 @@ namespace Neuralife.VirtualHand.Interaction
         }
 
         /// <summary>
+        /// r7 review: decomposes a rotation q (in the palm-relative frame)
+        /// into twist about <paramref name="twistAxis"/> and the residual
+        /// swing. Returns the twist quaternion; outputs the swing via
+        /// <paramref name="swing"/>. Standard swing-twist factorization:
+        /// projection of the rotation axis onto the twist axis, then
+        /// renormalization (degenerate: axis ⊥ twist axis → identity twist,
+        /// all swing).
+        /// </summary>
+        private static Quaternion SwingTwist(Quaternion q, Vector3 twistAxis, out Quaternion swing)
+        {
+            Vector3 axis = new Vector3(q.x, q.y, q.z);
+            Vector3 projection = Vector3.Project(axis, twistAxis);
+            if (projection.sqrMagnitude < 1e-12f)
+            {
+                swing = q;
+                return Quaternion.identity;
+            }
+            Quaternion twist = new Quaternion(
+                projection.x, projection.y, projection.z, q.w);
+            float norm = Mathf.Sqrt(
+                twist.x * twist.x + twist.y * twist.y +
+                twist.z * twist.z + twist.w * twist.w);
+            if (norm < 1e-8f)
+            {
+                swing = q;
+                return Quaternion.identity;
+            }
+            twist = new Quaternion(twist.x / norm, twist.y / norm,
+                twist.z / norm, twist.w / norm);
+            swing = Canonicalize(Quaternion.Inverse(twist) * q);
+            return Canonicalize(twist);
+        }
+
+        /// <summary>
         /// Rework r4: the cumulative rotation as a CANONICAL palm-relative
         /// Quaternion (composed from the ledgered samples); identity when
         /// no sample has been applied.
@@ -359,6 +424,28 @@ namespace Neuralife.VirtualHand.Interaction
         {
             State s;
             return _held.TryGetValue(objectId, out s) ? s.TraveledArc : 0f;
+        }
+
+        /// <summary>
+        /// r7 review: cumulative |swing| displacement (rotation about axes
+        /// ⊥ the palm-relative long axis) — the orthogonal-axis story the
+        /// twist ledger must NOT absorb.
+        /// </summary>
+        public float SwingDisplacementOf(int objectId)
+        {
+            State s;
+            return _held.TryGetValue(objectId, out s) ? s.SwingDisplacement : 0f;
+        }
+
+        /// <summary>
+        /// r7 review: how many accepted samples were dominated by swing
+        /// (swing magnitude > twist magnitude) — the orthogonal-axis
+        /// control comparator for the frozen acceptance matrix.
+        /// </summary>
+        public int OrthogonalAxisEventsOf(int objectId)
+        {
+            State s;
+            return _held.TryGetValue(objectId, out s) ? s.OrthogonalAxisEvents : 0;
         }
 
         /// <summary>Rework r4: the ACTUAL contact phases recorded for the object.</summary>
