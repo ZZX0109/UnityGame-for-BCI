@@ -1,0 +1,50 @@
+{
+  "task": "GLM-H03-020",
+  "title": "real XR Hands adapter behind the neutral 26-joint seam (replay-tested)",
+  "generatedAt": "2026-12-03T01:05+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.XRHandsJointSourceTests",
+    "resultsXml": "evidence/GLM-H03-020-targeted-r2.xml",
+    "resultsXmlSha256": "1b06951b90f6e4ecf6b65802fcc49cdb6596df289668f6d60a5da736eba1b30e",
+    "total": 11,
+    "passed": 11,
+    "failed": 0,
+    "exitCode": 0
+  },
+  "compatibility": {
+    "com.unity.xr.hands": "NOT resolvable from packages.unity.cn (H03-011 baseline note); real integration behind #if HAS_XR_HANDS; adapter deterministically DORMANT without the package — no synthetic observation fabricated",
+    "licenceGate": "no package install performed (forbidden scope); Unity package licence receipt remains a Codex-side gate"
+  },
+  "metrics": {
+    "idsMapped": "26 official ids (Wrist=1..LittleTip=26) indexed by id-1, poses carried verbatim",
+    "sentinelsMapped": "0 — Invalid=0/EndMarker=27/negative/out-of-range all refused via TrackedJointSourceSeam.TryGetJointIndex",
+    "lossRestart": "loss = typed refusal + deterministic; restart = explicit Stop->Start; refused Start does not consume the session slot"
+  },
+  "edgeFamilies": [
+    "subsystem absent (dormant)",
+    "one hand (other side typed refusal)",
+    "tracking flags carried verbatim",
+    "restart (explicit)",
+    "origin change after Start (refused, session survives)",
+    "BeginMarker aliases/sentinels dropped"
+  ],
+  "iteration": [
+    {
+      "run": 1,
+      "result": "10/11",
+      "note": "Start-failure consumed the session slot; fixed: a refused Start no longer sets _started (retry legal)"
+    },
+    {
+      "run": 2,
+      "result": "11/11",
+      "note": "final"
+    }
+  ],
+  "route": {
+    "model": "new-provider/glm-5.3-flash",
+    "effort": "max",
+    "cost": "0 CNY"
+  }
+}
