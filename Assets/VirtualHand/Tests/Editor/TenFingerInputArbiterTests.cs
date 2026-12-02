@@ -380,15 +380,15 @@ namespace Neuralife.VirtualHand.Tests
                 "the thumb press must reach the ingress as a confirmed Down");
             Assert.AreEqual(1, ingress.ConfirmedCount);
 
-            // Release forwards the Up through the bridge: the proxy finger
-            // goes idle at the ingress (mirror of arbiter truth).
+            // Release forwards the Up through the bridge on the thumb's OWN
+            // channel (r9: no Index aliasing).
             char key;
             TenFingerInputArbiter.RefusalReason refusal;
             Assert.IsTrue(arb.ReleaseDigit(HandDigit.LeftThumb, press.EpisodeId, 1.5,
                 out key, out refusal));
             Assert.AreEqual(' ', key);
-            Assert.IsFalse(ingress.IsHeld(KeyboardLab.Finger.LeftIndex),
-                "the proxy finger must be released at the ingress");
+            Assert.IsFalse(ingress.IsThumbHeld((int)HandDigit.LeftThumb),
+                "the thumb channel must be released at the ingress");
         }
 
         [Test]
@@ -431,11 +431,61 @@ namespace Neuralife.VirtualHand.Tests
             TenFingerInputArbiter.RefusalReason refusal;
             Assert.IsTrue(arb.ReleaseDigit(HandDigit.LeftThumb, l.EpisodeId, 1.5, out key, out refusal));
 
-            // The right thumb proxy is STILL live at the ingress: only the
-            // left proxy's Up was forwarded.
-            Assert.IsFalse(ingress.IsHeld(KeyboardLab.Finger.LeftIndex));
-            Assert.IsTrue(ingress.IsHeld(KeyboardLab.Finger.RightIndex),
-                "the right thumb's proxy finger must remain live after only the left released");
+            // The right thumb channel is STILL live at the ingress: only the
+            // left thumb's Up was forwarded.
+            Assert.IsFalse(ingress.IsThumbHeld((int)HandDigit.LeftThumb));
+            Assert.IsTrue(ingress.IsThumbHeld((int)HandDigit.RightThumb),
+                "the right thumb channel must remain live after only the left released");
+        }
+
+        [Test]
+        public void R9_SameSideThumbAndIndex_NeverCollide()
+        {
+            var arb = new TenFingerInputArbiter();
+            var ingress = new GameObject("ingress").AddComponent<KeyboardContactIngress>();
+            arb.BindIngress(ingress);
+
+            // Same-side thumb and index both hold: distinct channels, both
+            // live, identities preserved end to end.
+            var thumb = arb.PressDigit(HandDigit.LeftThumb, Vector3.zero, 1.0);
+            var index = arb.Press(KeyboardLab.Finger.LeftIndex, 'F', Probe('F'), 1.1);
+            Assert.IsTrue(thumb.Granted && index.Granted);
+            Assert.AreEqual(1, arb.TypeGrantedPresses(new[] { thumb.EpisodeId }, ingress));
+            Assert.AreEqual(1, arb.TypeGrantedPresses(new[] { index.EpisodeId }, ingress));
+            Assert.AreEqual(2, ingress.ConfirmedCount, "both episodes admitted independently");
+
+            char key;
+            TenFingerInputArbiter.RefusalReason refusal;
+            Assert.IsTrue(arb.ReleaseDigit(HandDigit.LeftThumb, thumb.EpisodeId, 1.5, out key, out refusal));
+            Assert.AreEqual(' ', key, "thumb release returns space");
+            Assert.IsFalse(ingress.IsThumbHeld((int)HandDigit.LeftThumb));
+            Assert.IsTrue(ingress.IsHeld(KeyboardLab.Finger.LeftIndex),
+                "the real index episode is untouched by the thumb release");
+        }
+
+        [Test]
+        public void R9_InvalidSpaceDeclaration_IsRefused()
+        {
+            var arb = new TenFingerInputArbiter();
+            var ingress = new GameObject("ingress2").AddComponent<KeyboardContactIngress>();
+            arb.BindIngress(ingress);
+
+            // Thumbs can only hold space: a thumb Down declaring a letter
+            // must be refused at the ingress (typed miss), nothing typed.
+            var thumb = arb.PressDigit(HandDigit.RightThumb, Vector3.zero, 1.0);
+            Assert.IsTrue(thumb.Granted);
+            Assert.IsFalse(ingress.HandleThumbDown(thumb.EpisodeId, (int)HandDigit.RightThumb, 'F', Vector3.zero),
+                "a thumb declaring a letter is a typed miss");
+            Assert.AreEqual(0, ingress.ConfirmedCount);
+
+            // A letter finger cannot use the thumb channel either: once the
+            // index episode has TYPED through the letter path, the thumb
+            // channel refuses its id (cross-channel identity theft guard).
+            var index = arb.Press(KeyboardLab.Finger.LeftIndex, 'F', Probe('F'), 1.2);
+            Assert.IsTrue(index.Granted);
+            Assert.AreEqual(1, arb.TypeGrantedPresses(new[] { index.EpisodeId }, ingress));
+            Assert.IsFalse(ingress.HandleThumbDown(index.EpisodeId, (int)HandDigit.LeftIndex, ' ', Vector3.zero),
+                "a letter episode may not re-enter via the thumb channel");
         }
     }
 }

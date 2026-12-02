@@ -1,0 +1,22 @@
+{
+  "task": "GLM-H12-102",
+  "title": "ten-finger arbitration — rework 9 (thumb channels first-class: no Index aliasing, identity preserved end to end)",
+  "generatedAt": "2026-12-02T15:45+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.TenFingerInputArbiterTests",
+    "resultsXml": "Logs/glm-h12-102-r9-results.xml",
+    "resultsXmlSha256": "cecea113c4819e84b2cacc75b340697943293b3a277d769cb426aa76b91a154d",
+    "total": 21, "passed": 21, "failed": 0, "exitCode": 0
+  },
+  "reviewDefectClosed": "THUMB/INDEX ALIAS COLLISION (codex review hb-20261202-1409): the ingress no longer aliases a thumb to the same-side Index finger. Thumb episodes now flow through a dedicated first-class channel path: TypeGrantedPresses resolves the thumb channel (TryGetThumbChannel) and calls HandleThumbDown (space identity-validated, off-grid), ReleaseDigit forwards HandleThumbUp on the SAME channel; the buffer keeps an independent thumbLive store so thumb and index episodes hold simultaneously without collision. Cross-channel identity theft is guarded (an episode id typed through the letter path is refused on the thumb channel and vice versa). Invalid space declaration refused as a typed miss.",
+  "newCases": [
+    { "name": "R9_SameSideThumbAndIndex_NeverCollide", "result": "Passed" },
+    { "name": "R9_InvalidSpaceDeclaration_IsRefused", "result": "Passed" },
+    { "name": "R8_ThumbPress_TypesSpaceThroughIngress (r9 channel semantics)", "result": "Passed" },
+    { "name": "R8_ThumbSpace_ReachesIngressText (r9 channel semantics)", "result": "Passed" },
+    { "name": "R8_ThumbReleaseForwarding_MirrorsArbiterTruth (r9 channel semantics)", "result": "Passed" }
+  ],
+  "ingressRoute": "PressDigit(thumb) -> TypeGrantedPresses -> TryGetThumbChannel -> ingress.HandleThumbDown(space) -> buffer.DownThumb types space; ReleaseDigit -> HandleThumbUp(same channel) for typed episodes; letter path unchanged (HandleContactDown/Up)"
+}

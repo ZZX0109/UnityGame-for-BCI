@@ -270,6 +270,63 @@ namespace Neuralife.VirtualHand
             return heldByFinger.Remove(finger);
         }
 
+        // r9: THUMB channels — independent live-episode store keyed by an
+        // explicit thumb channel id (disjoint from KeyboardLab.Finger), so
+        // a same-side thumb and index episode never alias or collide.
+        private readonly Dictionary<int, long> thumbLive =
+            new Dictionary<int, long>();
+
+        /// <summary>
+        /// r9: typed thumb Down onto the SPACE channel. Validated by
+        /// authorization + episode identity (space is off the A-Z grid);
+        /// appends the space character on admission. Transactional.
+        /// </summary>
+        public bool DownThumb(long episodeId, int thumbChannel, bool contactAuthorized)
+        {
+            if (!contactAuthorized)
+            {
+                cancelledCount++;
+                return false;
+            }
+            if (confirmedEpisodes.Contains(episodeId))
+            {
+                duplicateCount++;
+                return false;
+            }
+            if (thumbLive.ContainsKey(thumbChannel))
+            {
+                duplicateCount++;
+                return false;
+            }
+            confirmedEpisodes.Add(episodeId);
+            episodeFinger[episodeId] = KeyboardLab.Finger.LeftPinky; // provenance placeholder
+            thumbLive[thumbChannel] = episodeId;
+            typed.Append(' ');
+            confirmedCount++;
+            return true;
+        }
+
+        /// <summary>
+        /// r9: typed thumb Up by episode identity. A stale id is a counted
+        /// no-op that leaves the live hold intact.
+        /// </summary>
+        public bool UpThumb(long episodeId)
+        {
+            int? channel = null;
+            foreach (var kv in thumbLive)
+            {
+                if (kv.Value == episodeId) { channel = kv.Key; break; }
+            }
+            if (channel.HasValue) thumbLive.Remove(channel.Value);
+            return channel.HasValue;
+        }
+
+        /// <summary>r9: whether the episode id already typed through ANY channel.</summary>
+        public bool KnowsEpisode(long episodeId)
+        {
+            return confirmedEpisodes.Contains(episodeId);
+        }
+
         public bool Backspace()
         {
             if (typed.Length == 0)

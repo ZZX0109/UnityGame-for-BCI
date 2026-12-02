@@ -278,16 +278,13 @@ namespace Neuralife.VirtualHand
                 releasedKey = ep.Key;
                 releasedCount++;
                 releasedThumbProbes[episodeId] = ep.ProbePositionMeters;
-                // r8: THUMB release forwards the Up through the bridge for
-                // TYPED episodes — the ingress live-state must mirror
-                // arbiter truth (r6 contract extended to all ten digits).
-                // The proxy finger is the same one fingerOfEpisode resolved.
+                releasedThumbChannels[episodeId] = (int)digit;
+                // r9: THUMB release forwards the Up through the dedicated
+                // thumb channel (independent ids end to end — no Index
+                // aliasing), mirroring arbiter truth at the ingress.
                 if (_bridgeIngress != null && typedEpisodes.Contains(episodeId))
                 {
-                    var proxy = digit == HandDigit.LeftThumb
-                        ? KeyboardLab.Finger.LeftIndex
-                        : KeyboardLab.Finger.RightIndex;
-                    _bridgeIngress.HandleContactUp(episodeId, proxy);
+                    _bridgeIngress.HandleThumbUp(episodeId, (int)digit);
                 }
                 return true;
             }
@@ -499,6 +496,16 @@ namespace Neuralife.VirtualHand
                 // admitted the Down; a transactionally refused Down (finger
                 // busy) leaves the episode un-typed, so the retry path stays
                 // open instead of being blackholed as "already replayed".
+                // r9: THUMB episodes take the dedicated thumb channel route
+                // (independent live-episode keys — no letter-finger alias).
+                if (TryGetThumbChannel(episodeId, out var channel))
+                {
+                    if (ingress.HandleThumbDown(episodeId, channel, key, probePosition))
+                    {
+                        typedEpisodes.Add(episodeId);
+                    }
+                    continue;
+                }
                 if (ingress.HandleContactDown(episodeId, fingerOfEpisode(episodeId), key, probePosition))
                 {
                     typedEpisodes.Add(episodeId);
@@ -506,6 +513,23 @@ namespace Neuralife.VirtualHand
             }
             return ingress.ConfirmedCount - typedBefore;
         }
+
+        /// <summary>r9: resolves the thumb channel for a thumb episode id.</summary>
+        private bool TryGetThumbChannel(long episodeId, out int channel)
+        {
+            foreach (var kv in thumbHolds)
+            {
+                if (kv.Value.Id == episodeId)
+                {
+                    channel = (int)kv.Key;
+                    return true;
+                }
+            }
+            return releasedThumbChannels.TryGetValue(episodeId, out channel);
+        }
+
+        private readonly Dictionary<long, int> releasedThumbChannels =
+            new Dictionary<long, int>();
 
         private KeyboardLab.Finger fingerOfEpisode(long episodeId)
         {
