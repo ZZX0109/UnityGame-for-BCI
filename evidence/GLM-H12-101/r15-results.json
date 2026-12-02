@@ -1,0 +1,139 @@
+{
+  "task": "GLM-H12-101",
+  "round": "r15",
+  "review_round": "hb-20261202-2219",
+  "filter": "Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests",
+  "total": 23,
+  "passed": 23,
+  "failed": 0,
+  "regression": {
+    "filter": "Neuralife.VirtualHand.Tests",
+    "total": 213,
+    "passed": 212,
+    "failed": 1,
+    "pre_existing": "AvatarBlueOutlineRenderTests (-nographics avatar pixel baseline)"
+  },
+  "fixes": [
+    "Host now HOLDS the current per-hand authorized source: RegisterAuthoritySource(side, source) + AuthorizedSource(side)",
+    "TakeFrameAuthority requires the presenting source to ReferenceEquals the registered one \u2014 stale/detached/impostor producers can never grant",
+    "KeyboardHostAuthorityLink.BindSource registers the bound source into the host; Drive presents _source as the ticket identity",
+    "R15 tests: unregistered/swapped/disowned source refusals + auto-drill Submit bound-ticket grant + impostor replay refusal"
+  ],
+  "cases": [
+    {
+      "name": "Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R10_AuthorityLink_DrivesGrantRevokeByTrackingLifecycle",
+      "result": "Passed",
+      "duration_ms": 173
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R10_LinkBindsSourceAndBridge_NoFileIdZero",
+      "result": "Passed",
+      "duration_ms": 141
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R10_LinkEpochLifecycle_GrantRevokeRegrant",
+      "result": "Passed",
+      "duration_ms": 171
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R10_LinkSamplesSourceOnce_FrameSequenceBound",
+      "result": "Passed",
+      "duration_ms": 152
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R10_RevokeTerminatesOpenEpisodes_ThroughRealIngress",
+      "result": "Passed",
+      "duration_ms": 149
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R10_StaleEpoch_CannotRevokeOrRegrant",
+      "result": "Passed",
+      "duration_ms": 141
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R12_HostTicket_GrantedExactlyOnce_PerFramePerSide",
+      "result": "Passed",
+      "duration_ms": 1
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R12_Link_JoinsHostTicket_TrackedFrameAloneCannotGrant",
+      "result": "Passed",
+      "duration_ms": 153
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R12_Source_TimestampAdvances_SideHonesty_StopClears",
+      "result": "Passed",
+      "duration_ms": 2
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R13_SourceSessionEpoch_IncrementsAcrossStops",
+      "result": "Passed",
+      "duration_ms": 0
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R13_TicketLedgerIsBounded_FifoEviction",
+      "result": "Passed",
+      "duration_ms": 1
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R14_EvictedTicket_MayReQualify_WhileLiveOnesStayConsumed",
+      "result": "Passed",
+      "duration_ms": 4
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R14_ProductionDrill_TypesThroughSubmitAndAuthorityRoute",
+      "result": "Passed",
+      "duration_ms": 160
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R14_TicketIdentityIsLossless_DistinctProducersDoNotCollide",
+      "result": "Passed",
+      "duration_ms": 0
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R15_AutoDrillSubmit_BindsTheRegisteredSource",
+      "result": "Passed",
+      "duration_ms": 0
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R15_TicketFromUnregisteredOrSwappedSource_IsRefused",
+      "result": "Passed",
+      "duration_ms": 0
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R7_BoardHasRenderedKeyGeometry",
+      "result": "Passed",
+      "duration_ms": 162
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R7_Scene_ReferencesIngressBridgeMesh_NoOrphanGuids",
+      "result": "Passed",
+      "duration_ms": 148
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R8_Bridge_ConsumesPerJointFramesDeterministically",
+      "result": "Passed",
+      "duration_ms": 153
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R8_Bridge_MapsEveryIntendedFingertipToItsOwnKey",
+      "result": "Passed",
+      "duration_ms": 155
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R8_Bridge_RefusesEverythingWhileHostUnauthorized",
+      "result": "Passed",
+      "duration_ms": 145
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R9_RevokedAuthority_TerminatesActiveEpisodes",
+      "result": "Passed",
+      "duration_ms": 149
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R9_SidedFingerMapping_LeftAndRightNeverMix",
+      "result": "Passed",
+      "duration_ms": 147
+    }
+  ]
+}

@@ -53,6 +53,13 @@ namespace Neuralife.VirtualHand
                 bridge.jointSource = source;
                 bridge.side = side;
             }
+            // r15 (hb-20261202-2219): the host HOLDS the current per-hand
+            // authorized source - every TakeFrameAuthority ticket this
+            // link presents is bound to the source now registered.
+            if (host != null)
+            {
+                host.RegisterAuthoritySource(side, source);
+            }
         }
 
         private void Awake()
@@ -153,7 +160,7 @@ namespace Neuralife.VirtualHand
             // bridge watermark nor revoke a later session.
             bool ticket = tracked && host != null && host.IsEnabled &&
                 host.TakeFrameAuthority(_side, _sourceTimestamp,
-                    _sourceEpoch, _sourceSequence);
+                    _sourceEpoch, _sourceSequence, _source);
             bool canAuthorize = tracked && (host == null || ticket);
             if (canAuthorize && !_authorizedLastDrive)
             {

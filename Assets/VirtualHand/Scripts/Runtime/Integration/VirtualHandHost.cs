@@ -1,4 +1,5 @@
 using UnityEngine;
+using Neuralife.VirtualHand.Tracking;
 using System.Collections.Generic;
 
 namespace Neuralife.VirtualHand
@@ -85,6 +86,31 @@ namespace Neuralife.VirtualHand
         readonly HashSet<(SeatedHandSide side, long tsBits, long epoch, ulong seq)> _grantedFrames
             = new HashSet<(SeatedHandSide, long, long, ulong)>();
 
+        // r15 (hb-20261202-2219): the CURRENT authorized source per hand.
+        // A ticket is only valid when it was presented by the source now
+        // registered for that hand — the auto-drill's synthetic Submit
+        // point binds to the live producer, and a stale/unregistered one
+        // can never grant.
+        readonly ITrackedJointSource[] _authorizedSources =
+            new ITrackedJointSource[2];
+
+        /// <summary>
+        /// r15: registers the CURRENT authorized joint source for one hand
+        /// (called by KeyboardHostAuthorityLink.BindSource). Passing null
+        // disowns the hand (tracking loss/session close).
+        /// </summary>
+        public void RegisterAuthoritySource(SeatedHandSide side,
+            ITrackedJointSource source)
+        {
+            _authorizedSources[side == SeatedHandSide.Left ? 0 : 1] = source;
+        }
+
+        /// <summary>r15: the source currently authorized for a hand (or null).</summary>
+        public ITrackedJointSource AuthorizedSource(SeatedHandSide side)
+        {
+            return _authorizedSources[side == SeatedHandSide.Left ? 0 : 1];
+        }
+
         /// <summary>r13: bounded ticket ledger (FIFO eviction).</summary>
         public const int MaxTickets = 4096;
         private readonly Queue<(SeatedHandSide, long, long, ulong)> _ticketOrder = new Queue<(SeatedHandSide, long, long, ulong)>();
@@ -98,9 +124,17 @@ namespace Neuralife.VirtualHand
         /// BOUNDED — entries evict FIFO, so it cannot grow unbounded.
         /// </summary>
         public bool TakeFrameAuthority(SeatedHandSide side, double frameTimestamp,
-            long producerEpoch, ulong frameSequence)
+            long producerEpoch, ulong frameSequence,
+            ITrackedJointSource presentingSource = null)
         {
             if (!_enabled) return false;
+            // r15 (hb-20261202-2219): a ticket is only valid when presented
+            // by the CURRENT registered authorized source for that hand —
+            // a stale/detached producer can never grant through old handles.
+            var current = AuthorizedSource(side);
+            if (current == null || presentingSource == null
+                || !ReferenceEquals(current, presentingSource))
+                return false;
             if (double.IsNaN(frameTimestamp) || double.IsInfinity(frameTimestamp)) return false;
             if (producerEpoch <= 0) return false;   // an unnamed producer epoch grants nothing
             if (frameSequence == 0) return false;   // unstamped frames grant nothing

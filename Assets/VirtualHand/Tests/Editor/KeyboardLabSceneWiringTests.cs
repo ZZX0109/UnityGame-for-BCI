@@ -481,24 +481,27 @@ namespace Neuralife.VirtualHand.Tests
             var hostGo = new GameObject("host");
             var host = hostGo.AddComponent<VirtualHandHost>();
             host.IsEnabled = true;
+            var src = new FakeJointSource();
+            host.RegisterAuthoritySource(SeatedHandSide.Left, src);
+            host.RegisterAuthoritySource(SeatedHandSide.Right, src);
 
-            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 10.0, 1, 1),
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 10.0, 1, 1, src),
                 "the first presentation of a frame is granted");
-            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, 10.0, 1, 1),
+            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, 10.0, 1, 1, src),
                 "the SAME frame identity is once-consumed — a replay cannot re-arm");
-            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Right, 10.0, 1, 1),
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Right, 10.0, 1, 1, src),
                 "the other side is an independent identity");
-            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Right, 10.0, 1, 1));
-            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 11.0, 1, 2),
+            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Right, 10.0, 1, 1, src));
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 11.0, 1, 2, src),
                 "a NEWER frame is a fresh ticket");
             // r13: an unnamed producer epoch or unstamped sequence grants nothing.
-            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, 12.0, 0, 3),
+            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, 12.0, 0, 3, src),
                 "epoch 0 grants nothing");
-            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, 12.0, 1, 0),
+            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, 12.0, 1, 0, src),
                 "sequence 0 grants nothing");
 
             host.IsEnabled = false; // disabled host grants nothing
-            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, 12.0, 1, 4),
+            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, 12.0, 1, 4, src),
                 "a disabled host grants no authority");
 
             UnityEngine.Object.DestroyImmediate(hostGo);
@@ -517,6 +520,9 @@ namespace Neuralife.VirtualHand.Tests
             var hostGo = new GameObject("host");
             var host = hostGo.AddComponent<VirtualHandHost>();
             host.IsEnabled = true;
+            var src = new FakeJointSource();
+            host.RegisterAuthoritySource(SeatedHandSide.Left, src);
+            host.RegisterAuthoritySource(SeatedHandSide.Right, src);
             link.host = host;
             link.BindSource(source, SeatedHandSide.Left);
 
@@ -552,17 +558,20 @@ namespace Neuralife.VirtualHand.Tests
             var hostGo = new GameObject("hostBounded");
             var host = hostGo.AddComponent<VirtualHandHost>();
             host.IsEnabled = true;
+            var src = new FakeJointSource();
+            host.RegisterAuthoritySource(SeatedHandSide.Left, src);
+            host.RegisterAuthoritySource(SeatedHandSide.Right, src);
 
             // Fill beyond the ledger bound with UNIQUE identities.
             for (int i = 1; i <= VirtualHandHost.MaxTickets + 100; i++)
             {
-                host.TakeFrameAuthority(SeatedHandSide.Left, 1000.0 + i, 1, (ulong)i);
+                host.TakeFrameAuthority(SeatedHandSide.Left, 1000.0 + i, 1, (ulong)i, src);
             }
 
             // The OLDEST tickets have been evicted FIFO: replaying one of
             // them now SUCCEEDS again (its identity was forgotten) — that is
             // the documented bound. Unbounded growth is impossible.
-            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 1001.0, 1, 1),
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 1001.0, 1, 1, src),
                 "the oldest ticket was evicted: the ledger is bounded");
 
             UnityEngine.Object.DestroyImmediate(hostGo);
@@ -596,21 +605,24 @@ namespace Neuralife.VirtualHand.Tests
             var hostGo = new GameObject("hostLossless");
             var host = hostGo.AddComponent<VirtualHandHost>();
             host.IsEnabled = true;
+            var src = new FakeJointSource();
+            host.RegisterAuthoritySource(SeatedHandSide.Left, src);
+            host.RegisterAuthoritySource(SeatedHandSide.Right, src);
 
             // The r13 layout compressed epoch/seq into 16 bits and XOR-mixed
             // them into the timestamp bits — distinct identities could fold
             // onto one key. The tuple key must distinguish ALL of these:
             // same timestamp, epoch/seq pairs that agreed modulo 2^16.
             double t = 42.0;
-            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, t, 1, 1),
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, t, 1, 1, src),
                 "first producer frame is admitted");
-            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, t, 1, 1),
+            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, t, 1, 1, src),
                 "the SAME identity is once-consumed");
-            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, t, 1, 65537),
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, t, 1, 65537, src),
                 "seq 65537 (low 16 bits = 1) is a DISTINCT ticket, not a replay");
-            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, t, 65537, 1),
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, t, 65537, 1, src),
                 "epoch 65537 (low 16 bits = 1) is a DISTINCT ticket");
-            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Right, t, 1, 1),
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Right, t, 1, 1, src),
                 "the other side is a DISTINCT ticket at the same stamp");
 
             UnityEngine.Object.DestroyImmediate(hostGo);
@@ -622,24 +634,27 @@ namespace Neuralife.VirtualHand.Tests
             var hostGo = new GameObject("hostEvict");
             var host = hostGo.AddComponent<VirtualHandHost>();
             host.IsEnabled = true;
+            var src = new FakeJointSource();
+            host.RegisterAuthoritySource(SeatedHandSide.Left, src);
+            host.RegisterAuthoritySource(SeatedHandSide.Right, src);
 
             // Ticket 1 is admitted, then pushed out of the FIFO window by
             // MaxTickets NEWER tickets — its identity is FORGOTTEN, so the
             // same tuple may be admitted again (documented bound).
-            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 7.0, 1, 1),
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 7.0, 1, 1, src),
                 "ticket 1 admitted");
             for (int i = 2; i <= VirtualHandHost.MaxTickets + 1; i++)
             {
-                Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 7.0 + i, 1, (ulong)i),
+                Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 7.0 + i, 1, (ulong)i, src),
                     "fresh ticket " + i + " admitted");
             }
 
             // Ticket 1 was evicted: re-presenting it qualifies again.
-            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 7.0, 1, 1),
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 7.0, 1, 1, src),
                 "the evicted oldest ticket re-qualifies (bounded FIFO)");
 
             // A ticket still INSIDE the window stays once-consumed.
-            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, 7.0 + VirtualHandHost.MaxTickets + 1, 1, (ulong)(VirtualHandHost.MaxTickets + 1)),
+            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, 7.0 + VirtualHandHost.MaxTickets + 1, 1, (ulong)(VirtualHandHost.MaxTickets + 1), src),
                 "a live (non-evicted) ticket cannot be consumed twice");
 
             UnityEngine.Object.DestroyImmediate(hostGo);
@@ -665,6 +680,9 @@ namespace Neuralife.VirtualHand.Tests
             var hostGo = new GameObject("prodHost");
             var host = hostGo.AddComponent<VirtualHandHost>();
             host.IsEnabled = true;
+            var src = new FakeJointSource();
+            host.RegisterAuthoritySource(SeatedHandSide.Left, src);
+            host.RegisterAuthoritySource(SeatedHandSide.Right, src);
 
             // Production wiring (EditMode runs no Awake): the link owns the
             // bridge's trust gate AND the Host ticket gate — grant requires
@@ -716,6 +734,85 @@ namespace Neuralife.VirtualHand.Tests
             UnityEngine.Object.DestroyImmediate(hostGo);
             if (source.gameObject.name == "prodSource")
                 UnityEngine.Object.DestroyImmediate(source.gameObject);
+        }
+
+        // ---- r15 (hb-20261202-2219): the Host HOLDS the current per-hand
+        // authorized source; tickets bind to it ----
+
+        [Test]
+        public void R15_TicketFromUnregisteredOrSwappedSource_IsRefused()
+        {
+            var hostGo = new GameObject("hostSrcBind");
+            var host = hostGo.AddComponent<VirtualHandHost>();
+            host.IsEnabled = true;
+            var registered = new FakeJointSource();
+            host.RegisterAuthoritySource(SeatedHandSide.Left, registered);
+
+            // The REGISTERED source presents: granted.
+            Assert.IsTrue(host.TakeFrameAuthority(
+                SeatedHandSide.Left, 10.0, 1, 1, registered),
+                "the registered source is granted");
+
+            // An UNREGISTERED source presenting the same identity: refused.
+            var stranger = new FakeJointSource();
+            Assert.IsFalse(host.TakeFrameAuthority(
+                SeatedHandSide.Left, 10.0, 1, 1, stranger),
+                "an unregistered source can never grant");
+
+            // SWITCH: re-registering a new source disowns the old one.
+            host.RegisterAuthoritySource(SeatedHandSide.Left, stranger);
+            Assert.IsFalse(host.TakeFrameAuthority(
+                SeatedHandSide.Left, 11.0, 1, 2, registered),
+                "the OLD source is disowned after the switch");
+            Assert.IsTrue(host.TakeFrameAuthority(
+                SeatedHandSide.Left, 11.0, 1, 2, stranger),
+                "the NEW source is the authorized one");
+
+            // DISOWN: unregistering (null) closes the hand entirely.
+            host.RegisterAuthoritySource(SeatedHandSide.Left, null);
+            Assert.IsFalse(host.TakeFrameAuthority(
+                SeatedHandSide.Left, 12.0, 1, 3, stranger),
+                "a disowned hand grants nothing");
+
+            UnityEngine.Object.DestroyImmediate(hostGo);
+        }
+
+        [Test]
+        public void R15_AutoDrillSubmit_BindsTheRegisteredSource()
+        {
+            // The production chain end-to-end: the driver auto-drill Submit
+            // point feeds frames THROUGH the registered source; the link
+            // presents tickets bound to it and the host grants.
+            var sourceGo = new GameObject("drillSource");
+            var source = sourceGo.AddComponent<TrackedJointFrameSource>();
+            var hostGo = new GameObject("drillHost");
+            var host = hostGo.AddComponent<VirtualHandHost>();
+            host.IsEnabled = true;
+            host.RegisterAuthoritySource(SeatedHandSide.Left, source);
+
+            var samples = new TrackedJointSample[TrackedJointSourceSeam.JointCount];
+            for (int id = 1; id <= 26; id++)
+                samples[id - 1] = new TrackedJointSample { JointId = id, Pose = Pose.identity, IsValid = true };
+            source.Submit(samples, 1.0, SeatedHandSide.Left);
+
+            // The link-style presentation: bound to the registered source.
+            Assert.IsTrue(host.TakeFrameAuthority(
+                SeatedHandSide.Left, source.Timestamp, source.ProducerEpoch,
+                source.ProducerSequence, source),
+                "the auto-drill bound ticket is granted");
+
+            // A DIFFERENT source replaying the identity is refused.
+            var impostorGo = new GameObject("impostorSource");
+            var impostor = impostorGo.AddComponent<TrackedJointFrameSource>();
+            impostor.Submit(samples, 1.0, SeatedHandSide.Left);
+            Assert.IsFalse(host.TakeFrameAuthority(
+                SeatedHandSide.Left, impostor.Timestamp, impostor.ProducerEpoch,
+                impostor.ProducerSequence, impostor),
+                "an impostor producer cannot reuse the identity");
+
+            UnityEngine.Object.DestroyImmediate(hostGo);
+            UnityEngine.Object.DestroyImmediate(sourceGo);
+            UnityEngine.Object.DestroyImmediate(impostorGo);
         }
 
     }
