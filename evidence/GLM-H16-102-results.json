@@ -1,0 +1,57 @@
+{
+  "task": "GLM-H16-102",
+  "spec_version": "v1 (freeze doc evidence/task-freezes/GLM-H16-102-v1.md)",
+  "worktree": "glm-h16-102",
+  "git_baseline": "84ff3626d0eb055c2b77213877fd695b3fb3579f",
+  "model": "new-provider/glm-5.3-flash (max reasoning)",
+  "reproduce_command": [
+    "Unity 2022.3.62f3c1 batchmode EditMode",
+    "-testFilter Neuralife.VirtualHand.Tests.GLMH16102Tests",
+    "-testResults evidence/targeted.xml",
+    "-logFile evidence/targeted.log"
+  ],
+  "exit_code": 0,
+  "tests": {
+    "total": 8,
+    "passed": 8,
+    "failed": 0
+  },
+  "targeted_xml_sha256": "d3813fa88384312551bb773c32f912c0dcd5f35da7be1d27717fa400d33e83d2",
+  "condition_matrix": {
+    "modes": [
+      "UserAutonomous",
+      "OnDemandAssistance",
+      "FullAssistance"
+    ],
+    "sources": [
+      "SyntheticMeasured",
+      "InferredIntent",
+      "MirroredDisplayOnly"
+    ],
+    "unique_ids": 9
+  },
+  "label_discipline": {
+    "mirror_never_measured_path": true,
+    "mirror_never_grants_contact": true,
+    "inference_never_relabelled": true,
+    "synthetic_labelled_not_real_sensor": true
+  },
+  "suppression": {
+    "stop_latch": true,
+    "lost_tracking": true,
+    "invalid_source": true,
+    "non_finite_clock": true,
+    "resume_separately_recorded": true
+  },
+  "cue_timestamps_separate": [
+    "requested",
+    "injected",
+    "observed"
+  ],
+  "astra_dev": "none present; fully autonomous",
+  "honest_notes": [
+    "no second arbiter, feedback scheduler or contact/measurement source created — reuses accepted GLMH15101Runtime.Step and GLMH16101Runtime cue delivery only",
+    "mirror condition emits Visual display-only cue, never audio/FES/haptics",
+    "no participant, clinical or real-device outcome claim"
+  ]
+}
