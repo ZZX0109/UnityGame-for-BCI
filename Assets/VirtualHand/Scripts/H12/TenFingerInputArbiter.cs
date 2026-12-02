@@ -16,6 +16,13 @@ namespace Neuralife.VirtualHand
     /// finger is FREE and the target key is not held by another finger.
     /// Every request yields exactly one typed outcome; granted + refused +
     /// stale-released counts sum to the explicit request denominator.
+    ///
+    /// Naming note (r6): the "TenFinger" label is the task title. The
+    /// arbitrated layout is the SHARED 8-finger KeyboardLab.Finger enum
+    /// (standard touch typing — thumbs are not letter fingers) inherited
+    /// from the accepted H12-101 shared types; extending it to ten would
+    /// ripple through accepted H12-101 code and the frozen keyboard
+    /// geometry. The arbiter is layout-generic over the enum's range.
     /// </summary>
     public sealed class TenFingerInputArbiter
     {
@@ -207,8 +214,11 @@ namespace Neuralife.VirtualHand
             {
                 // Terminal pre-dates acquisition: causally impossible, never
                 // consume it (it cannot terminate a hold it precedes).
+                // r6: InvalidTerminalTime counts in the REFUSED denominator —
+                // one refusal reason must not land in two denominators (NaN
+                // and pre-dating terminals are both malformed requests).
                 refusal = RefusalReason.InvalidTerminalTime;
-                staleReleaseCount++;
+                refusedCount++;
                 return false;
             }
             if (episode.Id != episodeId)
@@ -227,6 +237,16 @@ namespace Neuralife.VirtualHand
             releasedEpisodeFingers[episode.Id] = finger;
             holds.Remove(finger);
             releasedCount++;
+            // r6: forward the Up through the bridge for TYPED episodes —
+            // the ingress live-state must mirror arbiter truth, or the next
+            // press on the same finger is transactionally blackholed.
+            // Never forwarded for un-typed episodes (their Down never
+            // reached the ingress). Aborted episodes (AbortAll) forward
+            // nothing — they die unrecorded by design.
+            if (_bridgeIngress != null && typedEpisodes.Contains(episode.Id))
+            {
+                _bridgeIngress.HandleContactUp(episode.Id, finger);
+            }
             return true;
         }
 
@@ -260,6 +280,11 @@ namespace Neuralife.VirtualHand
                     ReleaseTimeSeconds = timeSeconds,
                     WasStale = false,
                 });
+                // r6: forward the Up for typed episodes (see BindIngress).
+                if (_bridgeIngress != null && typedEpisodes.Contains(kv.Value.Id))
+                {
+                    _bridgeIngress.HandleContactUp(kv.Value.Id, kv.Key);
+                }
             }
             holds.Clear();
             return terminals;
@@ -310,10 +335,15 @@ namespace Neuralife.VirtualHand
                 {
                     continue; // unknown/fabricated episode: nothing to type
                 }
-                typedEpisodes.Add(episodeId);
-                // Route through the real scene caller's typed contact path:
-                // the canonical seam re-classifies the positioned probe.
-                ingress.HandleContactDown(episodeId, fingerOfEpisode(episodeId), key, probePosition);
+                // r6 (kimi-k3 review): COMMIT AFTER ACCEPTANCE, never before.
+                // The episode is marked typed only when the ingress actually
+                // admitted the Down; a transactionally refused Down (finger
+                // busy) leaves the episode un-typed, so the retry path stays
+                // open instead of being blackholed as "already replayed".
+                if (ingress.HandleContactDown(episodeId, fingerOfEpisode(episodeId), key, probePosition))
+                {
+                    typedEpisodes.Add(episodeId);
+                }
             }
             return ingress.ConfirmedCount - typedBefore;
         }
@@ -373,5 +403,19 @@ namespace Neuralife.VirtualHand
         }
 
         private readonly Dictionary<long, char> releasedEpisodeKeys = new Dictionary<long, char>();
+
+        private KeyboardContactIngress _bridgeIngress;
+
+        /// <summary>
+        /// r6: binds the bridge's UP counterpart. While bound, every TYPED
+        /// episode the arbiter releases (Release / ReleaseAll) forwards its
+        /// Up to this ingress, so the ingress never keeps a finger busy for
+        /// an episode that has already ended in arbiter truth. Pass null to
+        /// unbind. Un-typed and aborted episodes forward nothing.
+        /// </summary>
+        public void BindIngress(KeyboardContactIngress ingress)
+        {
+            _bridgeIngress = ingress;
+        }
     }
 }

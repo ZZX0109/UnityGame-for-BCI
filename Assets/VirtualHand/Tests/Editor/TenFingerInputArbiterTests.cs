@@ -82,6 +82,12 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(TenFingerInputArbiter.RefusalReason.InvalidTerminalTime, refusal);
 
             Assert.AreEqual(1, arbiter.ActiveHoldCount);
+
+            // r6: BOTH InvalidTerminalTime refusals land in the SAME
+            // (refused) denominator — a refusal reason must not be split
+            // across two denominators.
+            Assert.AreEqual(2, arbiter.RefusedCount);
+            Assert.AreEqual(0, arbiter.StaleReleaseCount);
         }
 
         // ------------------------------------------------------------------
@@ -159,32 +165,98 @@ namespace Neuralife.VirtualHand.Tests
         [Test]
         public void BridgePropagatesAdmissionRefusalWithoutInflatingCount()
         {
-            // Two granted episodes on the SAME finger: the second Down is
-            // transactionally refused by the ingress (finger busy) — the
-            // bridge must propagate that refusal without inflating the count.
-            arbiter.Press(KeyboardLab.Finger.LeftIndex, 'F', Probe('F'), 0.1);
+            var ingress = new GameObject("IngressAdmission").AddComponent<KeyboardContactIngress>();
+            arbiter.BindIngress(ingress);
+
+            // A second press on a busy finger is refused by the ARBITER —
+            // counted, never granted, never bridged.
+            var first = arbiter.Press(KeyboardLab.Finger.LeftIndex, 'F', Probe('F'), 0.1);
+            Assert.IsTrue(first.Granted);
             arbiter.Press(KeyboardLab.Finger.LeftIndex, 'F', Probe('F'), 0.2); // refused: holding
+
+            // Type ep1, then release it: the Up flows through the bound
+            // ingress (bridge-managed — no manual HandleContactUp).
+            Assert.AreEqual(1, arbiter.TypeGrantedPresses(new List<long> { first.EpisodeId }, ingress));
             char k;
             var refusal = TenFingerInputArbiter.RefusalReason.None;
-            arbiter.Release(KeyboardLab.Finger.LeftIndex, 1, 0.3, out k, out refusal);
+            Assert.IsTrue(arbiter.Release(KeyboardLab.Finger.LeftIndex, first.EpisodeId, 0.3, out k, out refusal));
+
             var second = arbiter.Press(KeyboardLab.Finger.LeftIndex, 'F', Probe('F'), 0.4);
             Assert.IsTrue(second.Granted);
-
-            var ingress = new GameObject("IngressAdmission").AddComponent<KeyboardContactIngress>();
-            // Episode 1 (already released) types via its retained identity.
-            Assert.AreEqual(1, arbiter.TypeGrantedPresses(new List<long> { 1 }, ingress));
-
-            // The real contact flow: episode 1's hold ended with an Up, so the
-            // ingress finger state must be released before episode 2 lands
-            // (a second Down on a busy finger is transactionally refused and
-            // the refusal must NOT inflate the confirmed count).
-            ingress.HandleContactUp(1, KeyboardLab.Finger.LeftIndex);
-
-            Assert.AreEqual(1, arbiter.TypeGrantedPresses(new List<long> { second.EpisodeId }, ingress));
+            Assert.AreEqual(1, arbiter.TypeGrantedPresses(new List<long> { second.EpisodeId }, ingress),
+                "the arbiter-refused press never inflated the confirmed count");
             Assert.AreEqual("FF", ingress.Text);
 
             // Replay both: zero further typing.
-            Assert.AreEqual(0, arbiter.TypeGrantedPresses(new List<long> { 1, second.EpisodeId }, ingress));
+            Assert.AreEqual(0, arbiter.TypeGrantedPresses(new List<long> { first.EpisodeId, second.EpisodeId }, ingress));
+            Assert.AreEqual("FF", ingress.Text);
+        }
+
+        // ------------------------------------------------------------------
+        // r6 core (kimi-k3 review): commit AFTER acceptance + Up forwarding
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// The FF regression, bridge-managed end to end: press → type →
+        /// release → press → type. The release forwards the Up through the
+        /// bound ingress, so the same-finger re-press is NOT blackholed.
+        /// No manual HandleContactUp anywhere.
+        /// </summary>
+        [Test]
+        public void Rework6_FFConsecutivePresses_TypedWithoutManualUp()
+        {
+            var ingress = new GameObject("IngressFF").AddComponent<KeyboardContactIngress>();
+            arbiter.BindIngress(ingress);
+
+            var first = arbiter.Press(KeyboardLab.Finger.LeftIndex, 'F', Probe('F'), 0.1);
+            Assert.IsTrue(first.Granted);
+            Assert.AreEqual(1, arbiter.TypeGrantedPresses(new List<long> { first.EpisodeId }, ingress));
+            Assert.AreEqual("F", ingress.Text);
+
+            char k;
+            var refusal = TenFingerInputArbiter.RefusalReason.None;
+            Assert.IsTrue(arbiter.Release(KeyboardLab.Finger.LeftIndex, first.EpisodeId, 0.3, out k, out refusal),
+                "the release is real arbiter truth");
+
+            var second = arbiter.Press(KeyboardLab.Finger.LeftIndex, 'F', Probe('F'), 0.4);
+            Assert.IsTrue(second.Granted);
+            Assert.AreEqual(1, arbiter.TypeGrantedPresses(new List<long> { second.EpisodeId }, ingress),
+                "the re-press types because the release forwarded its Up");
+            Assert.AreEqual("FF", ingress.Text);
+        }
+
+        /// <summary>
+        /// Commit-before-acceptance is gone: a Down the ingress refuses
+        /// (finger busy) must NOT mark the episode typed — the retry stays
+        /// open and succeeds once the finger is freed. Under v19 the retry
+        /// was silently skipped as replayed and FF could never type.
+        /// </summary>
+        [Test]
+        public void Rework6_RefusedDownNotMarkedTyped_RetrySucceedsAfterFingerFrees()
+        {
+            var ingress = new GameObject("IngressRetry").AddComponent<KeyboardContactIngress>();
+
+            // Stale history typed in one batch: episode 1 released BEFORE
+            // binding, so its Up was never forwarded — the ingress finger
+            // stays busy through the first batch.
+            var first = arbiter.Press(KeyboardLab.Finger.LeftIndex, 'F', Probe('F'), 0.1);
+            char k;
+            var refusal = TenFingerInputArbiter.RefusalReason.None;
+            arbiter.Release(KeyboardLab.Finger.LeftIndex, first.EpisodeId, 0.2, out k, out refusal);
+            var third = arbiter.Press(KeyboardLab.Finger.LeftIndex, 'F', Probe('F'), 0.3);
+            Assert.IsTrue(third.Granted);
+
+            // Batch: ep1 Down admitted (typed); ep3 Down refused (busy) —
+            // and crucially NOT marked typed.
+            Assert.AreEqual(1, arbiter.TypeGrantedPresses(new List<long> { first.EpisodeId, third.EpisodeId }, ingress));
+            Assert.AreEqual("F", ingress.Text);
+
+            // Recovery: the scene ends episode 1's live contact.
+            Assert.IsTrue(ingress.HandleContactUp(first.EpisodeId, KeyboardLab.Finger.LeftIndex));
+
+            // The retry SUCCEEDS — proof episode 3 was never committed
+            // before acceptance (v19 skipped it as replayed forever).
+            Assert.AreEqual(1, arbiter.TypeGrantedPresses(new List<long> { third.EpisodeId }, ingress));
             Assert.AreEqual("FF", ingress.Text);
         }
 

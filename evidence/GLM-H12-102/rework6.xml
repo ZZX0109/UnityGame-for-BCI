@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="13" result="Passed" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-02 03:02:39Z" end-time="2026-12-02 03:02:39Z" duration="0.0513387">
+  <test-suite type="TestSuite" id="1255" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="211" result="Passed" start-time="2026-12-02 03:02:39Z" end-time="2026-12-02 03:02:39Z" duration="0.051339" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1497" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h12-102/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="186" result="Passed" start-time="2026-12-02 03:02:39Z" end-time="2026-12-02 03:02:39Z" duration="0.042119" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="50680" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1498" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="184" result="Passed" start-time="2026-12-02 03:02:39Z" end-time="2026-12-02 03:02:39Z" duration="0.040928" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1499" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="184" result="Passed" start-time="2026-12-02 03:02:39Z" end-time="2026-12-02 03:02:39Z" duration="0.037512" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1501" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="159" result="Passed" start-time="2026-12-02 03:02:39Z" end-time="2026-12-02 03:02:39Z" duration="0.034318" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1345" name="TenFingerInputArbiterTests" fullname="Neuralife.VirtualHand.Tests.TenFingerInputArbiterTests" classname="Neuralife.VirtualHand.Tests.TenFingerInputArbiterTests" runstate="Runnable" testcasecount="13" result="Passed" start-time="2026-12-02 03:02:39Z" end-time="2026-12-02 03:02:39Z" duration="0.030224" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1354" name="BridgePropagatesAdmissionRefusalWithoutInflatingCount" fullname="Neuralife.VirtualHand.Tests.TenFingerInputArbiterTests.BridgePropagatesAdmissionRefusalWithoutInflatingCount" methodname="BridgePropagatesAdmissionRefusalWithoutInflatingCount" classname="Neuralife.VirtualHand.Tests.TenFingerInputArbiterTests" runstate="Runnable" seed="397617791" result="Passed" start-time="2026-12-02 03:02:39Z" end-time="2026-12-02 03:02:39Z" duration="0.013672" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1351" name="BridgeTypesThroughSceneIngressByEpisodeReference" fullname="Neuralife.VirtualHand.Tests.TenFingerInputArbiterTests.BridgeTypesThroughSceneIngressByEpisodeReference" methodname="BridgeTypesThroughSceneIngressByEpisodeReference" classname="Neuralife.VirtualHand.Tests.TenFingerInputArbiterTests" runstate="Runnable" seed="1439169271" result="Passed" start-time="2026-12-02 03:02:39Z" end-time="2026-12-02 03:02:39Z" duration="0.000396" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1357" name="CountersSumToTotalRequestDenominator" fullname="Neuralife.VirtualHand.Tests.TenFingerInputArbiterTests.CountersSumToTotalRequestDenominator" methodname="CountersSumToTotalRequestDenominator" classname="Neuralife.VirtualHand.Tests.TenFingerInputArbiterTests" runstate="Runnable" seed="474134200" result="Passed" start-time="2026-12-02 03:02:39Z" end-time="2026-12-02 03:02:39Z" duration="0.000262" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1346" name="EpisodesCarveUniqueIdsAndProbePositions" fullname="Neuralife.VirtualHand.Tests.TenFingerInputArbiterTests.EpisodesCarveUniqueIdsAndProbePositions" methodname="EpisodesCarveUniqueIdsAndProbePositions" classname="Neuralife.VirtualHand.Tests.TenFingerInputArbiterTests" runstate="Runnable" seed="812994315" result="Passed" start-time="2026-12-02 03:02:39Z" end-time="2026-12-02 03:02:39Z" duration="0.002576" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1352" name="FabricatedEpisodeIdsTypeNothing" fullname="Neuralife.VirtualHand.Tests.TenFingerInputArbiterTests.FabricatedEpisodeIdsTypeNothing" methodname="FabricatedEpisodeIdsTypeNothing" classname="Neuralife.VirtualHand.Tests.TenFingerInputArbiterTests" runstate="Runnable" seed="439961959" result="Passed" start-time="2026-12-02 03:02:39Z" end-time="2026-12-02 03:02:39Z" duration="0.000432" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1358" name="IdenticalSequencesProduceIdenticalOutcomes" fullname="Neuralife.VirtualHand.Tests.TenFingerInputArbiterTests.IdenticalSequencesProduceIdenticalOutcomes" methodname="IdenticalSequencesProduceIdenticalOutcomes" classname="Neuralife.VirtualHand.Tests.TenFingerInputArbiterTests" runstate="Runnable" seed="935629127" result="Passed" start-time="2026-12-02 03:02:39Z" end-time="2026-12-02 03:02:39Z" duration="0.000337" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1350" name="ReleaseAllConsumesTerminalsAndAbortAllDiscardsThem" fullname="Neuralife.VirtualHand.Tests.TenFingerInputArbiterTests.ReleaseAllConsumesTerminalsAndAbortAllDiscardsThem" methodname="ReleaseAllConsumesTerminalsAndAbortAllDiscardsThem" classname="Neuralife.VirtualHand.Tests.TenFingerInputArbiterTests" runstate="Runnable" seed="1193326433" result="Passed" start-time="2026-12-02 03:02:39Z" end-time="2026-12-02 03:02:39Z" duration="0.000506" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1349" name="ReleaseAllRejectsInvalidTimeAndAbortsNothing" fullname="Neuralife.VirtualHand.Tests.TenFingerInputArbiterTests.ReleaseAllRejectsInvalidTimeAndAbortsNothing" methodname="ReleaseAllRejectsInvalidTimeAndAbortsNothing" classname="Neuralife.VirtualHand.Tests.TenFingerInputArbiterTests" runstate="Runnable" seed="2079251407" result="Passed" start-time="2026-12-02 03:02:39Z" end-time="2026-12-02 03:02:39Z" duration="0.000211" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1348" name="ReleaseRejectsNonFiniteAndPreAcquisitionTimes" fullname="Neuralife.VirtualHand.Tests.TenFingerInputArbiterTests.ReleaseRejectsNonFiniteAndPreAcquisitionTimes" methodname="ReleaseRejectsNonFiniteAndPreAcquisitionTimes" classname="Neuralife.VirtualHand.Tests.TenFingerInputArbiterTests" runstate="Runnable" seed="1478893959" result="Passed" start-time="2026-12-02 03:02:39Z" end-time="2026-12-02 03:02:39Z" duration="0.000233" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1355" name="Rework6_FFConsecutivePresses_TypedWithoutManualUp" fullname="Neuralife.VirtualHand.Tests.TenFingerInputArbiterTests.Rework6_FFConsecutivePresses_TypedWithoutManualUp" methodname="Rework6_FFConsecutivePresses_TypedWithoutManualUp" classname="Neuralife.VirtualHand.Tests.TenFingerInputArbiterTests" runstate="Runnable" seed="1457502272" result="Passed" start-time="2026-12-02 03:02:39Z" end-time="2026-12-02 03:02:39Z" duration="0.000435" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1356" name="Rework6_RefusedDownNotMarkedTyped_RetrySucceedsAfterFingerFrees" fullname="Neuralife.VirtualHand.Tests.TenFingerInputArbiterTests.Rework6_RefusedDownNotMarkedTyped_RetrySucceedsAfterFingerFrees" methodname="Rework6_RefusedDownNotMarkedTyped_RetrySucceedsAfterFingerFrees" classname="Neuralife.VirtualHand.Tests.TenFingerInputArbiterTests" runstate="Runnable" seed="319821711" result="Passed" start-time="2026-12-02 03:02:39Z" end-time="2026-12-02 03:02:39Z" duration="0.000872" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1347" name="StaleReleaseCannotTerminateReacquiredHold" fullname="Neuralife.VirtualHand.Tests.TenFingerInputArbiterTests.StaleReleaseCannotTerminateReacquiredHold" methodname="StaleReleaseCannotTerminateReacquiredHold" classname="Neuralife.VirtualHand.Tests.TenFingerInputArbiterTests" runstate="Runnable" seed="816993912" result="Passed" start-time="2026-12-02 03:02:39Z" end-time="2026-12-02 03:02:39Z" duration="0.000242" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1353" name="TwoHandChordTypesInRequestedOrder" fullname="Neuralife.VirtualHand.Tests.TenFingerInputArbiterTests.TwoHandChordTypesInRequestedOrder" methodname="TwoHandChordTypesInRequestedOrder" classname="Neuralife.VirtualHand.Tests.TenFingerInputArbiterTests" runstate="Runnable" seed="566298428" result="Passed" start-time="2026-12-02 03:02:39Z" end-time="2026-12-02 03:02:39Z" duration="0.000284" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
