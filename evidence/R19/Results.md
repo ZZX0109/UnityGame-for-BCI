@@ -27,6 +27,23 @@ bound-to-unbound-to-rebound tracking recovery; stale epoch cancellation and
 fresh-epoch reacquisition; post-release independence; insufficient-contact
 refusal; and distinct mass/friction profiles and responses.
 
+## Corrective gate closure (2026-12-02)
+
+An independent H08 differential audit found three `Held` events without their
+frozen `Contact` mirrors in the mass/friction trace. A separate H09 evidence
+audit found that the full reset between low and high profiles retained both main
+observations but cleared the low-profile contact/executor sinks. The corrective
+revision fixes the missing re-entry mirror, archives completed evidence sessions
+before the required reset, and exports all three sibling streams through one
+cohesive export operation.
+
+Fresh receipts under `../R19-repair-20261202/` show contact contract 12/12,
+R19 EditMode 13/13, R19 PlayMode 9/9, H08 grammar 12 streams / 2,163 events /
+0 issues, and independently closed low/high mass-friction episodes. Raw Unity
+NDJSON is not claimed to be byte-identical across processes; Host decision time
+and some floating simulation values are run observations. Functional outcomes,
+identity, ownership, lifecycle, terminals, and gate results are stable.
+
 ## Scenario observations
 
 | Scenario | Live constraint samples | Observed owners |

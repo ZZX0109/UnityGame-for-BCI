@@ -1,0 +1,106 @@
+{
+  "event_count": 2163,
+  "gate": "r19_contact_grammar",
+  "grammar_issue_count": 0,
+  "passed": true,
+  "schema_version": "neuralife.codex-h08-contact-differential/1.0.0",
+  "trace_count": 12,
+  "traces": [
+    {
+      "event_count": 155,
+      "grammar_issue_count": 0,
+      "grammar_issues": [],
+      "path": "C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261202/codex-physical-grasp-r19/evidence/R19/traces/CylinderTransport.contacts.ndjson",
+      "scenario": "CylinderTransport",
+      "sha256": "08cdb2fdca4e41f50069d3d59038755cafbb3c46d93899a16064cd714e2e2e86"
+    },
+    {
+      "event_count": 145,
+      "grammar_issue_count": 0,
+      "grammar_issues": [],
+      "path": "C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261202/codex-physical-grasp-r19/evidence/R19/traces/FinePinch.contacts.ndjson",
+      "scenario": "FinePinch",
+      "sha256": "8c836dd0aa9aac8fc43f69604f2383ca6325f5712f8fb1042d291c3e0463a7e1"
+    },
+    {
+      "event_count": 330,
+      "grammar_issue_count": 0,
+      "grammar_issues": [],
+      "path": "C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261202/codex-physical-grasp-r19/evidence/R19/traces/IndependentObjects.contacts.ndjson",
+      "scenario": "IndependentObjects",
+      "sha256": "fbd4cc0766c1f37310abebad1db3352275dbe8a538a39b9dc69431c7ee444242"
+    },
+    {
+      "event_count": 0,
+      "grammar_issue_count": 0,
+      "grammar_issues": [],
+      "path": "C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261202/codex-physical-grasp-r19/evidence/R19/traces/InsufficientContactRefusal.contacts.ndjson",
+      "scenario": "InsufficientContactRefusal",
+      "sha256": "03b4772786847db655c8787e18cf1b09f6bc516c4883a0708ec6c4f9c77f93ce"
+    },
+    {
+      "event_count": 215,
+      "grammar_issue_count": 0,
+      "grammar_issues": [],
+      "path": "C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261202/codex-physical-grasp-r19/evidence/R19/traces/LeftCubePlacement.contacts.ndjson",
+      "scenario": "LeftCubePlacement",
+      "sha256": "48dbc7bb77346e59505ce6b27ca9f419356e9d232eae3d0c5327cf53a2611d8b"
+    },
+    {
+      "event_count": 260,
+      "grammar_issue_count": 0,
+      "grammar_issues": [],
+      "path": "C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261202/codex-physical-grasp-r19/evidence/R19/traces/LeftToRightHandover.contacts.ndjson",
+      "scenario": "LeftToRightHandover",
+      "sha256": "be6b6eb60df7a8557938340c30e6e5c644c57eede76d73a396c2d97001168a8b"
+    },
+    {
+      "event_count": 252,
+      "grammar_issue_count": 0,
+      "grammar_issues": [],
+      "path": "C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261202/codex-physical-grasp-r19/evidence/R19/traces/MassFrictionComparison.contacts.ndjson",
+      "scenario": "MassFrictionComparison",
+      "sha256": "c2ab517a4ce5af38dbd6252570dbb11c805e7e553a6ba598fd5642df03ae799f"
+    },
+    {
+      "event_count": 125,
+      "grammar_issue_count": 0,
+      "grammar_issues": [],
+      "path": "C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261202/codex-physical-grasp-r19/evidence/R19/traces/ReleasedObjectIndependence.contacts.ndjson",
+      "scenario": "ReleasedObjectIndependence",
+      "sha256": "5620a02d51a3c1576bec94291e4d6f5168bba712b312d5c7e26e5ce884fdb5ef"
+    },
+    {
+      "event_count": 175,
+      "grammar_issue_count": 0,
+      "grammar_issues": [],
+      "path": "C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261202/codex-physical-grasp-r19/evidence/R19/traces/RightSphereRotation.contacts.ndjson",
+      "scenario": "RightSphereRotation",
+      "sha256": "7d53d3602c10d11306ee91dd0030e15d52183b553789b49b46f49db1374737f0"
+    },
+    {
+      "event_count": 276,
+      "grammar_issue_count": 0,
+      "grammar_issues": [],
+      "path": "C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261202/codex-physical-grasp-r19/evidence/R19/traces/RightToLeftHandover.contacts.ndjson",
+      "scenario": "RightToLeftHandover",
+      "sha256": "b8a4321643b5fbf8cceb6eebafcd90efebac9ac9a427fe22e999e7be7b57326b"
+    },
+    {
+      "event_count": 130,
+      "grammar_issue_count": 0,
+      "grammar_issues": [],
+      "path": "C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261202/codex-physical-grasp-r19/evidence/R19/traces/StaleDuplicateProtection.contacts.ndjson",
+      "scenario": "StaleDuplicateProtection",
+      "sha256": "17706efb618936645b91eaef1e9274fb07675543cb99da47b56b87bdcf2d22b0"
+    },
+    {
+      "event_count": 100,
+      "grammar_issue_count": 0,
+      "grammar_issues": [],
+      "path": "C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261202/codex-physical-grasp-r19/evidence/R19/traces/TrackingLossRecovery.contacts.ndjson",
+      "scenario": "TrackingLossRecovery",
+      "sha256": "420152da91b184f86ea4de32e7022bf848db511ab42b9ef8b2cbf5a9181792af"
+    }
+  ]
+}

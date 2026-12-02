@@ -204,6 +204,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         }
 
         readonly List<PhysicalTraceRecord> _records = new List<PhysicalTraceRecord>();
+        readonly List<string> _archivedContactSessions = new List<string>();
+        readonly List<string> _archivedExecutorSessions = new List<string>();
         readonly Dictionary<int, PhysicalGraspBody> _bodyById =
             new Dictionary<int, PhysicalGraspBody>();
         readonly Dictionary<int, GraspGeometryTarget> _targetById =
@@ -334,6 +336,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // A newly attached replay source must start from a monotonic clock.
             // Reset before priming the Host's anti-stale separation gate.
             _sourceTimestampS = 0d;
+            _archivedContactSessions.Clear();
+            _archivedExecutorSessions.Clear();
             ResetPipelineAndBodies();
             _records.Clear();
             _sampleSequence = 0;
@@ -421,7 +425,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 Directory.CreateDirectory(directory);
             File.WriteAllText(absolutePath, BuildNdjson(), new UTF8Encoding(false));
             File.WriteAllText(ExecutorTracePathFor(absolutePath),
-                executor != null ? executor.BuildNdjson() : string.Empty,
+                BuildExecutorNdjson(),
+                new UTF8Encoding(false));
+            File.WriteAllText(ContactTracePathFor(absolutePath),
+                BuildContactNdjson(),
                 new UTF8Encoding(false));
             _lastStatus = "exported " + _records.Count + " records";
             UpdateStatus();
@@ -434,6 +441,21 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             string stem = Path.GetFileNameWithoutExtension(physicalTracePath);
             return Path.Combine(directory, stem + ".executor.ndjson");
         }
+
+        public static string ContactTracePathFor(string physicalTracePath)
+        {
+            string directory = Path.GetDirectoryName(physicalTracePath) ?? string.Empty;
+            string stem = Path.GetFileNameWithoutExtension(physicalTracePath);
+            return Path.Combine(directory, stem + ".contacts.ndjson");
+        }
+
+        public string BuildContactNdjson() => CombineEvidenceSessions(
+            _archivedContactSessions,
+            contactDriver != null ? contactDriver.BuildNdjson() : string.Empty);
+
+        public string BuildExecutorNdjson() => CombineEvidenceSessions(
+            _archivedExecutorSessions,
+            executor != null ? executor.BuildNdjson() : string.Empty);
 
         [ContextMenu("Export Physical Grasp Trace")]
         public void ExportConfiguredPath()
@@ -522,7 +544,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         void PrepareStage(DemoStage stage)
         {
             if (stage.ResetPhysics)
-                ResetPipelineAndBodies();
+                ResetPipelineAndBodies(preserveEvidence: _records.Count > 0);
 
             if (Finite(stage.MassKg) || Finite(stage.StaticFriction) ||
                 Finite(stage.DynamicFriction))
@@ -786,8 +808,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             return string.Empty;
         }
 
-        void ResetPipelineAndBodies()
+        void ResetPipelineAndBodies(bool preserveEvidence = false)
         {
+            if (preserveEvidence)
+            {
+                if (executor.ActiveBindingCount != 0)
+                    throw new InvalidOperationException(
+                        "profile_reset_requires_authorized_release");
+                ArchiveCurrentEvidenceSession();
+            }
             executor.ReleaseAll();
             RestoreBodies();
 
@@ -803,6 +832,18 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Array.Clear(_anchors, 0, _anchors.Length);
             ResetReplayWristPoses();
             PrimeSeparatedReplay();
+        }
+
+        void ArchiveCurrentEvidenceSession()
+        {
+            string contacts = contactDriver != null
+                ? contactDriver.BuildNdjson() : string.Empty;
+            string executorRows = executor != null
+                ? executor.BuildNdjson() : string.Empty;
+            if (!string.IsNullOrWhiteSpace(contacts))
+                _archivedContactSessions.Add(contacts);
+            if (!string.IsNullOrWhiteSpace(executorRows))
+                _archivedExecutorSessions.Add(executorRows);
         }
 
         /// <summary>
@@ -824,6 +865,26 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     ContactGraspReplayLayout.Separated, _sourceTimestampS,
                     leftEpoch: 1, rightEpoch: 1, running: true);
             }
+        }
+
+        static string CombineEvidenceSessions(IReadOnlyList<string> archived,
+                                              string current)
+        {
+            var builder = new StringBuilder();
+            for (int i = 0; i < archived.Count; i++)
+                AppendNdjson(builder, archived[i]);
+            AppendNdjson(builder, current);
+            return builder.ToString();
+        }
+
+        static void AppendNdjson(StringBuilder builder, string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return;
+            string trimmed = value.TrimEnd('\r', '\n');
+            if (builder.Length > 0 && builder[builder.Length - 1] != '\n')
+                builder.Append('\n');
+            builder.Append(trimmed).Append('\n');
         }
 
         void ConfigureContactChain()

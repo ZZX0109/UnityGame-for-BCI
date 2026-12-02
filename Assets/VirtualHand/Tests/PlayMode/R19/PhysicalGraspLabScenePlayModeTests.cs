@@ -18,9 +18,6 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             "Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity";
         const string TraceRelativePath =
             "evidence/R19/traces/LeftCubePlacement.ndjson";
-        const string ContactTraceRelativePath =
-            "evidence/R19/traces/LeftCubePlacement.contacts.ndjson";
-
         [UnityTest]
         public IEnumerator ProductionScene_ReplayCreatesAndReleasesPhysicalConstraint()
         {
@@ -52,8 +49,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             Assert.That(cube, Is.Not.Empty);
 
             string projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
-            driver.contactDriver.Export(Path.GetFullPath(Path.Combine(projectRoot,
-                ContactTraceRelativePath)));
+            driver.Export(Path.GetFullPath(Path.Combine(projectRoot, TraceRelativePath)));
             Assert.That(cube.Any(value => value.has_owner && value.constraint_active), Is.True,
                 "the real Elena/Host/Coordinator/Mapper chain never authorized a cube constraint");
             Assert.That(cube.Any(value => value.phase == "release_in_goal" &&
@@ -62,6 +58,8 @@ namespace Neuralife.VirtualHand.PlayTests.R19
 
             string tracePath = Path.GetFullPath(Path.Combine(projectRoot, TraceRelativePath));
             Assert.That(File.Exists(tracePath), Is.True);
+            Assert.That(File.Exists(PhysicalGraspLabDriver.ContactTracePathFor(tracePath)),
+                Is.True);
             string[] lines = File.ReadAllLines(tracePath)
                 .Where(value => !string.IsNullOrWhiteSpace(value)).ToArray();
             Assert.That(lines.Length, Is.EqualTo(driver.Records.Count));
@@ -121,8 +119,12 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                         "\"event_type\":\"physics_step\""))
                     scenarioFailures.Add(stem +
                         ": exported no live soft-constraint evidence");
-                driver.contactDriver.Export(Path.Combine(projectRoot,
-                    "evidence/R19/traces/" + stem + ".contacts.ndjson"));
+                string contactPath = PhysicalGraspLabDriver.ContactTracePathFor(physicsPath);
+                Assert.That(File.Exists(contactPath), Is.True,
+                    stem + " contact trace missing");
+                if (scenario == PhysicalGraspScenario.MassFrictionComparison)
+                    AssertMassProfilesHaveContinuousThreeStreamEvidence(
+                        contactPath, executorPath, scenarioFailures);
                 yield return null;
             }
             Assert.That(scenarioFailures, Is.Empty,
@@ -229,6 +231,37 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     Assert.Fail("unhandled physical grasp scenario " + scenario);
                     break;
             }
+        }
+
+        static void AssertMassProfilesHaveContinuousThreeStreamEvidence(
+            string contactPath, string executorPath,
+            System.Collections.Generic.List<string> failures)
+        {
+            string[] contacts = File.ReadAllLines(contactPath);
+            bool lowAttach = contacts.Any(value =>
+                value.Contains("\"phase\":\"low_mass_low_friction_acquire\"") &&
+                value.Contains("\"grasp_transition\":\"GraspAcquired\""));
+            bool lowTerminal = contacts.Any(value =>
+                value.Contains("\"phase\":\"low_profile_release\"") &&
+                value.Contains("\"grasp_transition\":\"GraspCancelled\""));
+            bool highAttach = contacts.Any(value =>
+                value.Contains("\"phase\":\"high_mass_high_friction_acquire\"") &&
+                value.Contains("\"grasp_transition\":\"GraspAcquired\""));
+            bool highTerminal = contacts.Any(value =>
+                value.Contains("\"phase\":\"high_profile_release\"") &&
+                value.Contains("\"grasp_transition\":\"GraspCancelled\""));
+
+            string[] commands = File.ReadAllLines(executorPath).Where(value =>
+                value.Contains("\"event_type\":\"command\"")).ToArray();
+            int attaches = commands.Count(value =>
+                value.Contains("\"command_type\":\"Attach\""));
+            int releases = commands.Count(value =>
+                value.Contains("\"command_type\":\"Release\""));
+
+            if (!lowAttach || !lowTerminal || !highAttach || !highTerminal ||
+                attaches != 2 || releases != 2)
+                failures.Add("MassFrictionComparison: low/high profiles are not " +
+                    "independently closed across contact and executor streams");
         }
 
         static void AssertMoved(PhysicalGraspLabDriver.PhysicalTraceRecord[] rows,
