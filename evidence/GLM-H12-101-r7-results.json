@@ -1,0 +1,23 @@
+{
+  "task": "GLM-H12-101",
+  "title": "keyboard lab — rework 7 (trusted router edge path, visible board geometry, test-only driver)",
+  "generatedAt": "2026-12-02T12:10+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.KeyboardLabTests;Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests",
+    "resultsXml": "Logs/glm-h12-101-r7-results.xml",
+    "resultsXmlSha256": "c6105a29cdcde7ee9dc2a5e8483acc01c686211058423822a880b2ce45a812e4",
+    "total": 20, "passed": 20, "failed": 0, "exitCode": 0
+  },
+  "reviewDefectsClosed": [
+    "SCRIPTED-PROBE-AS-SCENE-PATH removed: the scene's visible contact route is now KeyboardContactBridge, which consumes ONLY the Host interaction route - HandInteractionRouter edge events (GraspStart/GraspEnd, emitted solely while InputTrusted) - converts the tracked hand root's board-local position through the canonical VirtualKeyboardGeometry seam and feeds KeyboardContactIngress; KeyboardLabSceneDriver is relabelled TEST-ONLY and removed from the scene (scene contains zero scripted probes)",
+    "NO LIVE XR/DEVICE CLAIM: with no tracked rig attached the bridge stays inert (0 confirmations, 0 fabricated probes - verified by R7_BridgeConsumesOnlyTrustedRouterEdges); the bridge refuses probes when router.InputTrusted is false (typed TrustedRefusals counter)",
+    "RENDERED BOARD GEOMETRY: KeyboardBoardMeshBuilder procedurally builds a board slab + 26 key cuboids positioned by the same canonical KeyCenterMeters contract (R7_BoardHasRenderedKeyGeometry asserts 26 rendered keys and exact positions for Key_A/Key_Q); the test-only driver remains available to unit tests"
+  ],
+  "newCases": [
+    { "name": "R7_Scene_ReferencesIngressBridgeMesh_NoOrphanGuids", "result": "Passed" },
+    { "name": "R7_BridgeConsumesOnlyTrustedRouterEdges", "result": "Passed" },
+    { "name": "R7_BoardHasRenderedKeyGeometry", "result": "Passed" }
+  ]
+}

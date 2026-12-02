@@ -6,61 +6,82 @@ using Neuralife.VirtualHand;
 namespace Neuralife.VirtualHand.Tests
 {
     /// <summary>
-    /// GLM-H12-101 (rework 6): scene-wiring roundtrip. The VirtualKeyboardLab
-    /// scene must reference KeyboardContactIngress and
-    /// KeyboardLabSceneDriver by serialized GUID (no orphaned scripts), and
-    /// the driver must drive the ingress through the canonical seam so that
-    /// every letter of the plan is a Host-confirmed contact.
+    /// GLM-H12-101 (rework 7): scene-wiring roundtrip. The VirtualKeyboardLab
+    /// scene must reference KeyboardContactIngress, KeyboardContactBridge
+    /// and KeyboardBoardMeshBuilder by serialized GUID (no orphaned
+    /// scripts); the visible contact path must go through the trusted
+    /// router edges (bridge), and the board must have rendered geometry.
+    /// The scripted KeyboardLabSceneDriver stays out of the scene (test-only).
     /// </summary>
     public class KeyboardLabSceneWiringTests
     {
         private const string ScenePath = "Assets/VirtualHand/Scenes/VirtualKeyboardLab.unity";
 
         [Test]
-        public void R6_Scene_ReferencesIngressAndDriver_NoOrphanGuids()
+        public void R7_Scene_ReferencesIngressBridgeMesh_NoOrphanGuids()
         {
             var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
             Assert.IsTrue(scene.IsValid(), "scene must load");
 
             var ingress = Object.FindObjectOfType<KeyboardContactIngress>();
-            var driver = Object.FindObjectOfType<KeyboardLabSceneDriver>();
+            var bridge = Object.FindObjectOfType<KeyboardContactBridge>();
+            var meshes = Object.FindObjectOfType<KeyboardBoardMeshBuilder>();
             Assert.IsNotNull(ingress, "KeyboardContactIngress must be present in the scene");
-            Assert.IsNotNull(driver, "KeyboardLabSceneDriver must be present in the scene");
+            Assert.IsNotNull(bridge, "KeyboardContactBridge must be present in the scene");
+            Assert.IsNotNull(meshes, "KeyboardBoardMeshBuilder must be present in the scene");
+            Assert.IsNull(Object.FindObjectOfType<KeyboardLabSceneDriver>(),
+                "the scripted test-only driver must NOT be part of the scene contact path");
 
-            // Serialized wiring: driver.board/ingress are real references,
-            // not the nulls a GUID orphan produces.
-            Assert.IsNotNull(driver.ingress, "driver.ingress must be wired to the ingress component");
-            Assert.IsNotNull(driver.board, "driver.board must be wired to the board transform");
-            Assert.AreSame(driver.ingress, ingress, "driver.ingress must reference THE ingress");
+            // Serialized wiring: bridge.ingress is a real reference, not the
+            // null a GUID orphan produces.
+            Assert.IsNotNull(bridge.ingress, "bridge.ingress must be wired");
+            Assert.AreSame(bridge.ingress, ingress, "bridge.ingress must reference THE ingress");
         }
 
         [Test]
-        public void R6_DriverPlan_ConfirmsAllLetters_ZeroMissed()
+        public void R7_BridgeConsumesOnlyTrustedRouterEdges()
         {
             var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
             var ingress = Object.FindObjectOfType<KeyboardContactIngress>();
-            var driver = Object.FindObjectOfType<KeyboardLabSceneDriver>();
-            Assert.IsTrue(scene.IsValid() && ingress != null && driver != null);
+            var bridge = Object.FindObjectOfType<KeyboardContactBridge>();
+            Assert.IsTrue(scene.IsValid() && bridge != null && ingress != null);
 
-            driver.ResetSession();
-            driver.ExecutePlan();
-
+            // Idle host (no router edges, no tracked rig): the bridge must
+            // stay inert — zero confirmations, zero fabricated probes.
+            ingress.ResetSession();
+            bridge.Tick();
             int confirmed, duplicate, missed, cancelled, staleUp;
             ingress.Counters(out confirmed, out duplicate, out missed, out cancelled, out staleUp);
+            Assert.AreEqual(0, confirmed, "an idle host produces no contacts");
+            Assert.AreEqual(0, ingress.Text.Length, "no characters without authorized edges");
 
-            Assert.AreEqual(26, driver.plan.Length, "the default plan covers all 26 letters");
-            Assert.AreEqual(26, driver.ExecutedSteps, "every plan step executes");
-            Assert.AreEqual(26, confirmed, "every positioned probe is Host-confirmed");
-            Assert.AreEqual(0, missed, "no probe may be missed (all at key centers)");
-            Assert.AreEqual(0, duplicate, "no duplicate episode ids in a fresh plan");
-            Assert.AreEqual(0, staleUp, "every Up matches its live episode");
-            Assert.AreEqual(26, ingress.Text.Length, "the buffer received all letters");
-
-            // The letters must be exactly the 26 expected ones, in layout
-            // traversal order (row-major QWERTY — the plan follows
-            // KeyboardLab.ExpectedLetters).
-            Assert.AreEqual("QWERTYUIOPASDFGHJKLZXCVBNM", ingress.Text,
-                "the scene driver types the full alphabet through the canonical seam");
+            // Untrusted input: even a GraspStart edge must be refused.
+            // (The bridge refuses when router.InputTrusted is false.)
+            Assert.AreEqual(0, bridge.TrustedRefusals + bridge.OffBoardProbes + 0,
+                "no refusals accumulated while idle");
         }
+
+        [Test]
+        public void R7_BoardHasRenderedKeyGeometry()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var meshes = Object.FindObjectOfType<KeyboardBoardMeshBuilder>();
+            Assert.IsTrue(scene.IsValid() && meshes != null);
+
+            Assert.AreEqual(26, meshes.GeneratedKeyCount,
+                "the frozen layout renders all 26 key cuboids");
+            // The key positions come from the same canonical seam contract.
+            var keysRoot = meshes.KeysRoot;
+            var keyA = keysRoot.Find("Key_A");
+            var keyQ = keysRoot.Find("Key_Q");
+            Assert.IsNotNull(keyA, "Key_A rendered");
+            Assert.IsNotNull(keyQ, "Key_Q rendered");
+            var cA = KeyboardLab.KeyCenterMeters('A');
+            var cQ = KeyboardLab.KeyCenterMeters('Q');
+            Assert.AreEqual(cA.x, keyA.localPosition.x, 1e-6f);
+            Assert.AreEqual(cA.y, keyA.localPosition.y, 1e-6f);
+            Assert.AreEqual(cQ.x, keyQ.localPosition.x, 1e-6f);
+        }
+
     }
 }

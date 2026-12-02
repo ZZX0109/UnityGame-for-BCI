@@ -4,18 +4,13 @@ using UnityEngine;
 namespace Neuralife.VirtualHand
 {
     /// <summary>
-    /// GLM-H12-101 (rework 6): the concrete scene-side contact SOURCE that
-    /// the class documentation previously referenced only as a phantom
-    /// ("VirtualKeyboardLabSceneBuilder"). This component lives IN the
-    /// VirtualKeyboardLab scene next to the KeyboardContactIngress and
-    /// generates Host-confirmed contact events from positioned board-local
-    /// probe points (the scene builder role, realized).
-    ///
-    /// The driver replays a scripted probe plan: each step positions a
-    /// fingertip at a key's board-local center (via KeyboardLab.KeyCenterMeters,
-    /// the frozen 19 mm contract), emits HandleContactDown/Up on the
-    /// ingress and mirrors the episode ids so the ingest path is exercised
-    /// exactly as a runtime Host would drive it. No direct buffer writes.
+    /// GLM-H12-101 (rework 7): TEST-ONLY scripted probe source. This is NOT
+    /// part of the scene's contact path any more — the scene's visible
+    /// route is KeyboardContactBridge (trusted router edges → canonical
+    /// seam → ingress). The driver exists so unit tests can exercise the
+    /// ingress contract deterministically; it never claims to consume
+    /// measured or Host-authorized contact events, and no live XR/device
+    /// input is claimed.
     /// </summary>
     [AddComponentMenu("Neuralife/Virtual Hand/Keyboard Lab Scene Driver")]
     [DisallowMultipleComponent]
