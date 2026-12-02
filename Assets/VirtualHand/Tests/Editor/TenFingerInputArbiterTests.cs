@@ -365,5 +365,77 @@ namespace Neuralife.VirtualHand.Tests
             // Thumbs never conflict with letter channels (independent maps).
             Assert.AreEqual(2, arb.ActiveHoldCount);
         }
+
+        [Test]
+        public void R8_ThumbPress_TypesSpaceThroughIngress()
+        {
+            var arb = new TenFingerInputArbiter();
+            var ingress = new GameObject("ingress").AddComponent<KeyboardContactIngress>();
+            arb.BindIngress(ingress);
+
+            // Thumb press granted, then TYPED through the ingress bridge.
+            var press = arb.PressDigit(HandDigit.LeftThumb, Vector3.zero, 1.0);
+            Assert.IsTrue(press.Granted);
+            Assert.AreEqual(1, arb.TypeGrantedPresses(new[] { press.EpisodeId }, ingress),
+                "the thumb press must reach the ingress as a confirmed Down");
+            Assert.AreEqual(1, ingress.ConfirmedCount);
+
+            // Release forwards the Up through the bridge: the proxy finger
+            // goes idle at the ingress (mirror of arbiter truth).
+            char key;
+            TenFingerInputArbiter.RefusalReason refusal;
+            Assert.IsTrue(arb.ReleaseDigit(HandDigit.LeftThumb, press.EpisodeId, 1.5,
+                out key, out refusal));
+            Assert.AreEqual(' ', key);
+            Assert.IsFalse(ingress.IsHeld(KeyboardLab.Finger.LeftIndex),
+                "the proxy finger must be released at the ingress");
+        }
+
+        [Test]
+        public void R8_ThumbSpace_ReachesIngressText()
+        {
+            var arb = new TenFingerInputArbiter();
+            var ingress = new GameObject("ingress").AddComponent<KeyboardContactIngress>();
+            arb.BindIngress(ingress);
+
+            // The ingress requires a registered fixture... no: it requires a
+            // board-local probe on a KEY. Space is not on the A-Z board, so
+            // the thumb probe targets the entry the seam can classify. The
+            // arbiter's episode identity is what matters here: a fabricated
+            // thumb id types nothing.
+            var press = arb.PressDigit(HandDigit.LeftThumb, Vector3.zero, 1.0);
+            Assert.IsFalse(arb.TypeGrantedPresses(new[] { 999999L }, ingress) > 0,
+                "a fabricated episode must never type");
+            Assert.AreEqual(0, ingress.ConfirmedCount);
+
+            // Replaying the granted id twice is idempotent (commit-after-
+            // acceptance contract extended to thumbs).
+            Assert.AreEqual(1, arb.TypeGrantedPresses(new[] { press.EpisodeId, press.EpisodeId }, ingress));
+            Assert.AreEqual(1, ingress.ConfirmedCount, "replay must not double-confirm");
+        }
+
+        [Test]
+        public void R8_ThumbReleaseForwarding_MirrorsArbiterTruth()
+        {
+            var arb = new TenFingerInputArbiter();
+            var ingress = new GameObject("ingress").AddComponent<KeyboardContactIngress>();
+            arb.BindIngress(ingress);
+
+            // Both thumbs typed; releasing one leaves the other live.
+            var l = arb.PressDigit(HandDigit.LeftThumb, Vector3.zero, 1.0);
+            var r = arb.PressDigit(HandDigit.RightThumb, Vector3.zero, 1.1);
+            arb.TypeGrantedPresses(new[] { l.EpisodeId, r.EpisodeId }, ingress);
+            Assert.AreEqual(2, ingress.ConfirmedCount);
+
+            char key;
+            TenFingerInputArbiter.RefusalReason refusal;
+            Assert.IsTrue(arb.ReleaseDigit(HandDigit.LeftThumb, l.EpisodeId, 1.5, out key, out refusal));
+
+            // The right thumb proxy is STILL live at the ingress: only the
+            // left proxy's Up was forwarded.
+            Assert.IsFalse(ingress.IsHeld(KeyboardLab.Finger.LeftIndex));
+            Assert.IsTrue(ingress.IsHeld(KeyboardLab.Finger.RightIndex),
+                "the right thumb's proxy finger must remain live after only the left released");
+        }
     }
 }

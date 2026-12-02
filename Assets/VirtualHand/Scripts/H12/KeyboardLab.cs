@@ -217,25 +217,32 @@ namespace Neuralife.VirtualHand
                 return false;
             }
 
-            if (!VirtualKeyboardGeometry.TryGetCandidate(
-                fingertipPositionMeters.x, fingertipPositionMeters.y, fingertipPositionMeters.z,
-                out var candidate))
+            // r8: the SPACE bar is a physical key OUTSIDE the A-Z grid —
+            // a thumb-declared space bypasses grid classification (validated
+            // by identity upstream) and types the space character.
+            if (key != ' ')
             {
-                missedCount++;
-                return false;
-            }
-            if (candidate.Key != char.ToUpperInvariant(key))
-            {
-                // Probe and declared key identity disagree: treat as missed.
-                missedCount++;
-                return false;
+                if (!VirtualKeyboardGeometry.TryGetCandidate(
+                    fingertipPositionMeters.x, fingertipPositionMeters.y, fingertipPositionMeters.z,
+                    out var candidate))
+                {
+                    missedCount++;
+                    return false;
+                }
+                if (candidate.Key != char.ToUpperInvariant(key))
+                {
+                    // Probe and declared key identity disagree: treat as missed.
+                    missedCount++;
+                    return false;
+                }
+                key = candidate.Key;
             }
 
             confirmedEpisodes.Add(episodeId);
             episodeFinger[episodeId] = finger;
             fingerLiveEpisode[finger] = episodeId;
-            heldByFinger[finger] = candidate.Key;
-            typed.Append(candidate.Key);
+            heldByFinger[finger] = key;
+            typed.Append(key);
             confirmedCount++;
             return true;
         }

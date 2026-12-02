@@ -60,6 +60,9 @@ namespace Neuralife.VirtualHand
 
         public string Text { get { return buffer.Text; } }
 
+        /// <summary>r8: whether the ingress currently holds a live episode for the letter finger (mirror of buffer state).</summary>
+        public bool IsHeld(KeyboardLab.Finger finger) { return buffer.HeldByFinger.ContainsKey(finger); }
+
         public IReadOnlyDictionary<KeyboardLab.Finger, char> HeldByFinger { get { return buffer.HeldByFinger; } }
 
         /// <summary>
@@ -77,6 +80,24 @@ namespace Neuralife.VirtualHand
                 return false; // duplicate episode: already consumed exactly once
             }
 
+            // r8: the SPACE bar is a physical key OUTSIDE the A-Z grid —
+            // the canonical seam classifies letters only. A thumb-declared
+            // space is validated by identity (declared space, authorized
+            // episode) instead of grid classification; anything else still
+            // requires the canonical seam to agree.
+            if (declaredKey == ' ')
+            {
+                if (!buffer.Down(episodeId, ' ', finger,
+                    new Vector3(boardLocalPositionMeters.x, boardLocalPositionMeters.y, boardLocalPositionMeters.z),
+                    true))
+                {
+                    return false;
+                }
+                consumedEpisodes.Add(episodeId);
+                liveEpisodes[finger] = episodeId;
+                confirmedCount++;
+                return true;
+            }
             if (!VirtualKeyboardGeometry.TryGetCandidate(
                 boardLocalPositionMeters.x, boardLocalPositionMeters.y, boardLocalPositionMeters.z,
                 out var candidate))

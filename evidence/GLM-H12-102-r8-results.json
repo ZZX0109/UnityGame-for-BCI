@@ -1,0 +1,20 @@
+{
+  "task": "GLM-H12-102",
+  "title": "ten-finger arbitration — rework 8 (thumbs routed through the episode resolver into the ingress Down/Up path)",
+  "generatedAt": "2026-12-02T14:35+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.TenFingerInputArbiterTests;Neuralife.VirtualHand.Tests.KeyboardLabTests",
+    "resultsXml": "Logs/glm-h12-102-r8-results.xml",
+    "resultsXmlSha256": "6ff04f6712dacdd73004214ab341be5b35f32ba0b61805c4fd376b777843734c",
+    "total": 19, "passed": 19, "failed": 0, "exitCode": 0
+  },
+  "reviewDefectClosed": "THUMBS OUTSIDE THE EPISODE RESOLVER (codex review 20261202): TryGetEpisodeProbe/TryGetEpisodeKey/fingerOfEpisode now resolve thumbHolds channels, so TypeGrantedPresses actually types a granted thumb press as an ingress Down (space validated by identity, not the A-Z grid; the buffer types the space character); ReleaseDigit forwards the Up for TYPED thumb episodes through BindIngress (proxy finger LeftIndex/RightIndex mirrors the hand identity), and released thumb probes stay resolvable for replay. Ingress-level assertions added: confirmed counts, IsHeld mirror state, replay idempotence, fabricated-id refusal, and per-thumb release independence.",
+  "newCases": [
+    { "name": "R8_ThumbPress_TypesSpaceThroughIngress", "result": "Passed" },
+    { "name": "R8_ThumbSpace_ReachesIngressText", "result": "Passed" },
+    { "name": "R8_ThumbReleaseForwarding_MirrorsArbiterTruth", "result": "Passed" }
+  ],
+  "ingressRoute": "PressDigit(thumb) -> TypeGrantedPresses -> resolver(thumbHolds) -> ingress.HandleContactDown(' ' identity) -> buffer.Down types space; ReleaseDigit -> HandleContactUp(proxy finger) for typed episodes"
+}

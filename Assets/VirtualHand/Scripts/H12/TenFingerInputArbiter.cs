@@ -277,6 +277,18 @@ namespace Neuralife.VirtualHand
                 thumbHolds.Remove(digit);
                 releasedKey = ep.Key;
                 releasedCount++;
+                releasedThumbProbes[episodeId] = ep.ProbePositionMeters;
+                // r8: THUMB release forwards the Up through the bridge for
+                // TYPED episodes — the ingress live-state must mirror
+                // arbiter truth (r6 contract extended to all ten digits).
+                // The proxy finger is the same one fingerOfEpisode resolved.
+                if (_bridgeIngress != null && typedEpisodes.Contains(episodeId))
+                {
+                    var proxy = digit == HandDigit.LeftThumb
+                        ? KeyboardLab.Finger.LeftIndex
+                        : KeyboardLab.Finger.RightIndex;
+                    _bridgeIngress.HandleContactUp(episodeId, proxy);
+                }
                 return true;
             }
             return Release(DigitToLetterFinger(digit), episodeId, timeSeconds,
@@ -504,6 +516,17 @@ namespace Neuralife.VirtualHand
                     return kv.Key;
                 }
             }
+            // r8: thumb episodes carry the HAND's identity through the
+            // ingress (the ingress keys live episodes per letter finger).
+            foreach (var kv in thumbHolds)
+            {
+                if (kv.Value.Id == episodeId)
+                {
+                    return kv.Key == HandDigit.LeftThumb
+                        ? KeyboardLab.Finger.LeftIndex
+                        : KeyboardLab.Finger.RightIndex;
+                }
+            }
             KeyboardLab.Finger finger;
             if (releasedEpisodeFingers.TryGetValue(episodeId, out finger))
             {
@@ -528,8 +551,23 @@ namespace Neuralife.VirtualHand
                     return true;
                 }
             }
+            // r8: THUMB channels are first-class episodes — the resolver must
+            // find them or TypeGrantedPresses silently skips a granted space.
+            foreach (var kv in thumbHolds)
+            {
+                if (kv.Value.Id == episodeId)
+                {
+                    probePosition = kv.Value.ProbePositionMeters;
+                    return true;
+                }
+            }
+            if (releasedThumbProbes.TryGetValue(episodeId, out probePosition))
+                return true;
             return releasedEpisodeProbes.TryGetValue(episodeId, out probePosition);
         }
+
+        private readonly Dictionary<long, Vector3> releasedThumbProbes =
+            new Dictionary<long, Vector3>();
 
         private readonly Dictionary<long, Vector3> releasedEpisodeProbes = new Dictionary<long, Vector3>();
 
@@ -538,6 +576,15 @@ namespace Neuralife.VirtualHand
         private bool TryGetEpisodeKey(long episodeId, out char key)
         {
             foreach (var kv in holds)
+            {
+                if (kv.Value.Id == episodeId)
+                {
+                    key = kv.Value.Key;
+                    return true;
+                }
+            }
+            // r8: thumb channels resolve to their held key (space).
+            foreach (var kv in thumbHolds)
             {
                 if (kv.Value.Id == episodeId)
                 {
