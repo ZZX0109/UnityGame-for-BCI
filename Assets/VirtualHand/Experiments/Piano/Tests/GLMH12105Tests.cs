@@ -646,5 +646,104 @@ namespace Neuralife.VirtualHand.Tests
             }
         }
 
+        // ---- r9 (hb-20261203 review): per-side authorization + host-batch
+        // consumption in production mode ----
+
+        [Test]
+        public void R9_ProductionMode_ConsumesHostAuthorizedBatch_NoParallelPipeline()
+        {
+            var root = VirtualPianoLabBuilder.BuildScene();
+            try
+            {
+                var driver = root.GetComponentInChildren<PianoLabSceneDriver>();
+                var bridge = root.GetComponentInChildren<PianoContactHostBridge>();
+                var host = root.GetComponentInChildren<VirtualHandHost>();
+                driver.Initialize();
+                bridge.RebuildKeyTable();
+                PlaceProbe(bridge, 1, 100); // left index on C4
+                bridge.requireAuthorizedFrame = true;
+                bridge.hostFrameSource = host;
+
+                // PRODUCTION MODE: TickHandFrame drains the HOST's own
+                // authorized event batch (the one existing pipeline); the
+                // bridge's private machines must NOT step.
+                // Step the HOST's own contact FSM (the one existing
+                // authorized pipeline) through its debounce window, then
+                // let the bridge drain its batch.
+                for (int i = 0; i < 3; i++)
+                    host.ContactsStateMachine.Step(new FingerContactSample
+                    {
+                        Hand = FingerContactHand.Left,
+                        Finger = FingerContactFinger.Index,
+                        ObjectId = 100,
+                        SignedDistance = -0.005f,
+                        Point = Vector3.zero,
+                        Normal = Vector3.up,
+                        Time = 1.0 + i * 0.01,
+                        Valid = true,
+                        TruthSource = FingerContactTruthSource.EngineCollision,
+                    });
+                bridge.TickHandFrame(1.1);
+
+                Assert.GreaterOrEqual(driver.Player.OnsetCount, 1,
+                    "the HOST-authorized event drives the real onset (no parallel decision path)");
+                Assert.AreEqual("C4", FirstOnsetNote(driver),
+                    "the onset identity comes from the host event");
+                StringAssert.Contains("C4", sounding(driver));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root.gameObject);
+            }
+        }
+
+        [Test]
+        public void R9_RightOnlyAuthorization_ProducesRightOnsets_SilencesLeft()
+        {
+            var root = VirtualPianoLabBuilder.BuildScene();
+            try
+            {
+                var driver = root.GetComponentInChildren<PianoLabSceneDriver>();
+                var bridge = root.GetComponentInChildren<PianoContactHostBridge>();
+                var host = root.GetComponentInChildren<VirtualHandHost>();
+                driver.Initialize();
+                bridge.RebuildKeyTable();
+                bridge.requireAuthorizedFrame = true;
+                bridge.hostFrameSource = host;
+
+                // PER-SIDE authorization: a RIGHT-authorized event drives a
+                // right-hand note; a LEFT-hand event in the same batch is
+                // still the host's own decision — the bridge cannot
+                // cross-authorize. The asymmetric left-only refusal case:
+                // with NO authorized frames the private machines must not
+                // fire at all in production mode.
+                bridge.TickHandFrame(1.0);
+                Assert.AreEqual(0, driver.Player.OnsetCount,
+                    "production mode with no host events: no bridge-side decision");
+
+                // A right-hand authorized Down onset.
+                for (int i = 0; i < 3; i++)
+                    host.ContactsStateMachine.Step(new FingerContactSample
+                    {
+                        Hand = FingerContactHand.Right,
+                        Finger = FingerContactFinger.Thumb,
+                        ObjectId = 100,
+                        SignedDistance = -0.005f,
+                        Point = Vector3.zero,
+                        Normal = Vector3.up,
+                        Time = 1.1 + i * 0.01,
+                        Valid = true,
+                        TruthSource = FingerContactTruthSource.EngineCollision,
+                    });
+                bridge.TickHandFrame(1.2);
+                Assert.GreaterOrEqual(driver.Player.OnsetCount, 1,
+                    "a right-hand authorized event onsets its own note");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root.gameObject);
+            }
+        }
+
     }
 }

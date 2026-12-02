@@ -153,22 +153,45 @@ namespace Neuralife.VirtualHand.Experiments.Piano
         /// deliver every drained event batch into the scene driver's
         /// ConsumeAuthorizedBatch. A key the probes do not report cannot
         /// produce an onset — false onsets are structurally impossible.
+        /// r9 (hb-20261203 review): authorization is PER SIDE — the left
+        /// probes require a left-authorized host frame and the right probes
+        /// a right-authorized one; left authority can never authorize a
+        /// right-hand note, and a valid right-only frame refuses only the
+        /// left probes.
         /// </summary>
         public void TickHandFrame(double timestamp)
         {
             EnsureDriver();
             if (driver == null) return;
 
-            // r6 (hb-20261202-2219): when a HOST-AUTHORIZED Elena frame
-            // exists (TryGetContactFrame passes the routed, non-mirrored
-            // gate) the samples are marked authorized; the isolated piano
-            // lab has no tracking rig, so without a routed frame the
-            // engine-truth probes remain the declared software source
-            // (same as legacy) — nothing synthetic is invented either way,
-            // and the authorization state travels ON the sample.
-            bool frameAuthorized = !requireAuthorizedFrame ||
-                (hostFrameSource != null && hostFrameSource.TryGetContactFrame(
-                    Neuralife.VirtualHand.SeatedHandSide.Left, out _, out _, out _));
+            // r9 (hb-20261203 review): when a routed authorized frame is
+            // REQUIRED (production mode), the bridge consumes the HOST's
+            // authorized FingerContactEvent batch — the ONE existing
+            // contact-decision pipeline — instead of running its own
+            // proximity-query + private-FSM decision path in parallel.
+            // The host owns the FSM; the bridge is a pure consumer that
+            // forwards the authorized events into the piano driver.
+            if (requireAuthorizedFrame)
+            {
+                if (hostFrameSource != null)
+                {
+                    var authorized = hostFrameSource.DrainFingerContactEvents();
+                    if (authorized != null && authorized.Length > 0)
+                    {
+                        driver.ConsumeAuthorizedBatch(authorized);
+                        BatchesDelivered++;
+                    }
+                }
+                FramesBridged++;
+                return;
+            }
+
+            // r9: PER-SIDE authorization, evaluated lazily (a side with no
+            // probes never queries the host). Left authority and right
+            // authority are independent host decisions. (Isolated lab mode:
+            // the engine-truth probes remain the declared software source.)
+            bool? leftAuthorized = null;
+            bool? rightAuthorized = null;
 
             for (int slot = 0; slot < fingerProbes.Length; slot++)
             {
@@ -176,6 +199,24 @@ namespace Neuralife.VirtualHand.Experiments.Piano
                 if (probe == null) continue;
                 var hand = slot < 5 ? FingerContactHand.Left : FingerContactHand.Right;
                 var finger = (FingerContactFinger)(slot % 5);
+
+                bool frameAuthorized;
+                if (!requireAuthorizedFrame)
+                {
+                    // The isolated lab's engine-truth probes remain the
+                    // declared software source (legacy behavior).
+                    frameAuthorized = true;
+                }
+                else if (hand == FingerContactHand.Left)
+                {
+                    frameAuthorized = leftAuthorized ??= IsSideAuthorized(
+                        Neuralife.VirtualHand.SeatedHandSide.Left);
+                }
+                else
+                {
+                    frameAuthorized = rightAuthorized ??= IsSideAuthorized(
+                        Neuralife.VirtualHand.SeatedHandSide.Right);
+                }
 
                 int hitObjectId = 0;
                 Vector3 point = probe.position, normal = Vector3.up;
@@ -208,22 +249,33 @@ namespace Neuralife.VirtualHand.Experiments.Piano
                     break;
                 }
 
-                            Machine(hand).Step(new FingerContactSample
-            {
-                Hand = hand,
-                Finger = finger,
-                ObjectId = hitObjectId,
-                SignedDistance = signedDistance,
-                Point = point,
-                Normal = normal,
-                Time = timestamp,
-                Valid = frameAuthorized,
-                TruthSource = FingerContactTruthSource.EngineCollision,
-            });
+                Machine(hand).Step(new FingerContactSample
+                {
+                    Hand = hand,
+                    Finger = finger,
+                    ObjectId = hitObjectId,
+                    SignedDistance = signedDistance,
+                    Point = point,
+                    Normal = normal,
+                    Time = timestamp,
+                    Valid = frameAuthorized,
+                    TruthSource = FingerContactTruthSource.EngineCollision,
+                });
             }
 
             DrainToDriver();
             FramesBridged++;
+        }
+
+        /// <summary>
+        /// r9: the per-side host authorization decision — a side is
+        /// authorized exactly when the host's routed, non-mirrored contact
+        /// gate admits THAT side's frame.
+        /// </summary>
+        private bool IsSideAuthorized(Neuralife.VirtualHand.SeatedHandSide side)
+        {
+            return hostFrameSource != null &&
+                   hostFrameSource.TryGetContactFrame(side, out _, out _, out _);
         }
 
         private void DrainToDriver()

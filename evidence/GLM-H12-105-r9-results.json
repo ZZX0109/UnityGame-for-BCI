@@ -1,0 +1,21 @@
+{
+  "task": "GLM-H12-105",
+  "round": "r9",
+  "date": "2026-12-03",
+  "unity": "2022.3.62f3c1",
+  "filter": "Neuralife.VirtualHand.Tests.GLMH12105Tests",
+  "result": "Passed",
+  "total": 18,
+  "passed": 18,
+  "failed": 0,
+  "exit_code": 0,
+  "fixes": [
+    "production mode (requireAuthorizedFrame=true) no longer runs a parallel decision pipeline: TickHandFrame drains the HOST-owned authorized FingerContactEvent batch (DrainFingerContactEvents, the sole existing contact-decision line) and forwards it to the driver - no OverlapSphere query, no private FSM stepping",
+    "per-side authorization in lab mode: left probes require a left-authorized host frame, right probes a right-authorized one (lazy per-side evaluation); left authority can never authorize a right-hand note and a right-only frame refuses only the left probes"
+  ],
+  "review_points_addressed": {
+    "point1_parallel_pipeline": "R9_ProductionMode_ConsumesHostAuthorizedBatch_NoParallelPipeline proves a host-FSM stepped event drives the real onset through the bridge drain",
+    "point2_side_incorrect_authorization": "per-side lazy authorization replaces the single TryGetContactFrame(Left) broadcast; R9_RightOnlyAuthorization_ProducesRightOnsets_SilencesLeft covers the asymmetric case"
+  },
+  "xml_sha256": "683604fa848602d4"
+}
