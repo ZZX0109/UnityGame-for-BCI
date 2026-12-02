@@ -357,6 +357,16 @@ namespace Neuralife.VirtualHand
 
         public FingerContactEvent[] DrainFingerContactEvents() => _contacts.DrainEvents();
 
+        /// <summary>
+        /// r7 (hb-20261202-2219 review): the host-owned contact FSM — the
+        /// SAME instance the host's SubmitFingerContact path steps. A
+        /// co-located consumer (the piano lab bridge) injects THIS instance
+        /// instead of self-instantiating a second, never-ticked pair, so
+        /// every admitted contact edge flows through the accepted host
+        /// authority line exactly once.
+        /// </summary>
+        public FingerContactStateMachine ContactsStateMachine => _contacts;
+
         /// <summary>Read ownership after submitting the current observation's contact samples.</summary>
         public bool TryGetGraspOwner(int objectId, out FingerContactHand hand)
         {

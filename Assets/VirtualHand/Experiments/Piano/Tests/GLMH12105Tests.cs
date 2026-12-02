@@ -591,5 +591,56 @@ namespace Neuralife.VirtualHand.Tests
             }
         }
 
+        // ---- r7 (hb-20261202-2219 codex counterexample): host-owned FSM ----
+
+        [Test]
+        public void R7_BridgeConsumesTheHostOwnedStateMachine_AndRefusesUnauthorizedFrames()
+        {
+            var root = VirtualPianoLabBuilder.BuildScene();
+            try
+            {
+                var driver = root.GetComponentInChildren<PianoLabSceneDriver>();
+                var bridge = root.GetComponentInChildren<PianoContactHostBridge>();
+                var host = root.GetComponentInChildren<VirtualHandHost>();
+                driver.Initialize();
+                bridge.RebuildKeyTable();
+
+                // The injected machines ARE the host-owned FSM: a step on
+                // the bridge is visible through the host authority line.
+                Assert.AreSame(host.ContactsStateMachine, bridge.Machine(FingerContactHand.Left),
+                    "the bridge consumes the host-owned contact FSM (left slot)");
+                Assert.AreSame(host.ContactsStateMachine, bridge.Machine(FingerContactHand.Right),
+                    "the bridge consumes the host-owned contact FSM (right slot)");
+
+                // Park a probe ON a key and flip the authorization gate ON:
+                // the isolated lab has no rig -> TryGetContactFrame refuses
+                // every frame -> the authorized edge NEVER arrives.
+                PlaceProbe(bridge, 1, 100); // LeftIndex on C4
+                bridge.requireAuthorizedFrame = true;
+                bridge.hostFrameSource = host;
+
+                bridge.TickHandFrame(1.0);
+                bridge.TickHandFrame(1.1);
+                bridge.TickHandFrame(1.2);
+
+                Assert.AreEqual(0, driver.Player.OnsetCount,
+                    "unauthorized (rig-less) frames emit ZERO notes");
+                Assert.AreEqual(0, sounding(driver).Length,
+                    "nothing sounds while the authorization gate is up");
+
+                // With the gate back on the declared software source, the
+                // SAME probe through the SAME host-owned FSM does sound.
+                bridge.requireAuthorizedFrame = false;
+                bridge.TickHandFrame(2.0);
+                bridge.TickHandFrame(2.1);
+                StringAssert.Contains("C4", sounding(driver),
+                    "the authorized edge through the host FSM sounds the key");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root.gameObject);
+            }
+        }
+
     }
 }

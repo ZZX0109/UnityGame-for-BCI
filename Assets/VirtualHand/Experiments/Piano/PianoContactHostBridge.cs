@@ -197,7 +197,6 @@ namespace Neuralife.VirtualHand.Experiments.Piano
                 Valid = frameAuthorized,
                 TruthSource = FingerContactTruthSource.EngineCollision,
             });
-                if (slot == 1) UnityEngine.Debug.Log("[r6f] slot1 oid=" + hitObjectId + " sd=" + signedDistance + " t=" + timestamp);
             }
 
             DrainToDriver();
@@ -206,9 +205,16 @@ namespace Neuralife.VirtualHand.Experiments.Piano
 
         private void DrainToDriver()
         {
+            // r7: the two slots may hold the SAME host-owned FSM instance
+            // (one state machine serves both hands internally) — drain each
+            // DISTINCT instance exactly once, or every event batch doubles.
+            FingerContactStateMachine seen = null;
             for (int i = 0; i < _machines.Length; i++)
             {
-                var events = _machines[i].DrainEvents();
+                var machine = _machines[i];
+                if (machine == null || ReferenceEquals(machine, seen)) continue;
+                seen = machine;
+                var events = machine.DrainEvents();
                 if (events == null || events.Length == 0) continue;
                 driver.ConsumeAuthorizedBatch(events);
                 BatchesDelivered++;

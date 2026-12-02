@@ -1,0 +1,18 @@
+{
+  "task": "GLM-H12-105",
+  "round": "r7",
+  "review_round": "hb-20261202-2219 (codex counterexample)",
+  "suite": "Neuralife.VirtualHand.Tests.GLMH12105Tests (EditMode)",
+  "total": 16,
+  "passed": 16,
+  "failed": 0,
+  "exitCode": 0,
+  "changes": [
+    "VirtualHandHost exposes its OWNED contact FSM (ContactsStateMachine) - the same instance the SubmitFingerContact authority line steps",
+    "VirtualPianoLabBuilder injects host.ContactsStateMachine into the bridge (the previously injected new FSM() pair was never ticked by the host)",
+    "bridge.hostFrameSource bound to the real host; DrainToDriver dedupes by FSM reference (same instance in both slots must drain exactly once)",
+    "r7 Debug.Log removed (0 remaining)",
+    "R7_BridgeConsumesTheHostOwnedStateMachine_AndRefusesUnauthorizedFrames: AreSame identity binding + requireAuthorizedFrame=true with a rig-less lab => ZERO onsets and nothing sounding; flipping back to the declared software source sounds C4 through the SAME host-owned FSM"
+  ],
+  "sanitization": "evidence logs carry no username (residual 0)"
+}
