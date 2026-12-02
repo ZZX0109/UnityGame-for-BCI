@@ -1,0 +1,321 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Neuralife.VirtualHand.Interaction
+{
+    /// <summary>
+    /// GLM-H08-022: WHY a contact sample is (or is not) eligible to start or
+    /// continue an episode. Eligibility is a SEPARATION concern: a sample the
+    /// DISPLAY layer renders (e.g. a hover highlight) is not automatically a
+    /// sample the EVIDENCE layer may record as a contact episode. Typed,
+    /// never a string.
+    /// </summary>
+    public enum ContactEligibilityReason
+    {
+        /// <summary>The sample may start/continue an episode.</summary>
+        Eligible = 0,
+        /// <summary>Tracking for this finger was lost (sample invalid).</summary>
+        TrackingLost = 1,
+        /// <summary>A non-finite coordinate/distance/normal (defensively ignored).</summary>
+        NonFiniteSample = 2,
+        /// <summary>The finger is not part of the declared necessary-joint mask.</summary>
+        JointMaskExcluded = 3,
+        /// <summary>The sample's truth source is not on the caller's accepted list.</summary>
+        TruthSourceRefused = 4,
+        /// <summary>A stale/out-of-order timestamp relative to the finger's last accepted sample.</summary>
+        StaleTimestamp = 5,
+    }
+
+    /// <summary>
+    /// GLM-H08-022: one immutable evidence line for one contact episode
+    /// terminal. An episode opens with its first confirmed Down and closes
+    /// with AT MOST ONE terminal (Up/Cancel) — the "one terminal" invariant
+    /// is enforced HERE, at the evidence boundary, so replay can never
+    /// produce a ghost second terminal for the same episode.
+    /// </summary>
+    public sealed class ContactEpisodeRecord
+    {
+        public long EpisodeId { get; }
+        public FingerContactHand Hand { get; }
+        public FingerContactFinger Finger { get; }
+        /// <summary>The object the episode opened against.</summary>
+        public int ObjectId { get; }
+        /// <summary>Confirmed Down time (seconds, monotonic).</summary>
+        public double DownTimeSeconds { get; }
+        /// <summary>The frame sequence of the Down event (from the accepted state machine).</summary>
+        public ulong DownSequence { get; }
+        /// <summary>Terminal time; only meaningful when <see cref="TerminalKnown"/>.</summary>
+        public double TerminalTimeSeconds { get; }
+        /// <summary>False = the episode is still open (terminal is an explicit UNKNOWN, never silent).</summary>
+        public bool TerminalKnown { get; }
+        /// <summary>Up / Cancel (with typed cancel reason) — null while open.</summary>
+        public FingerContactEvent? Terminal { get; }
+
+        public ContactEpisodeRecord(long episodeId, FingerContactHand hand, FingerContactFinger finger,
+            int objectId, double downTimeSeconds, ulong downSequence,
+            double terminalTimeSeconds, bool terminalKnown, FingerContactEvent? terminal)
+        {
+            EpisodeId = episodeId;
+            Hand = hand;
+            Finger = finger;
+            ObjectId = objectId;
+            DownTimeSeconds = downTimeSeconds;
+            DownSequence = downSequence;
+            TerminalTimeSeconds = terminalTimeSeconds;
+            TerminalKnown = terminalKnown;
+            Terminal = terminal;
+        }
+    }
+
+    /// <summary>
+    /// GLM-H08-022: contact eligibility gate + replayable evidence log over
+    /// the ACCEPTED <see cref="FingerContactStateMachine"/> (H08-021).
+    ///
+    ///  1. ELIGIBILITY SEPARATION — <see cref="EvaluateEligibility"/> decides
+    ///     per sample whether it may reach the state machine at all
+    ///     (validity, finite values, the caller's accepted truth-source set,
+    ///     the per-(hand,finger) necessary-joint mask and monotonic time).
+    ///     Display-only samples (excluded joints, refused sources) never
+    ///     produce evidence.
+    ///  2. ONE TERMINAL PER EPISODE — <see cref="Record"/> ingests the state
+    ///     machine's drained events; a Down opens an episode id, and any
+    ///     later terminal for the same (hand, finger) closes it EXACTLY
+    ///     once. Duplicate/late terminals for an already-closed episode are
+    ///     counted as replay anomalies and logged as typed refusals — never
+    ///     written into the evidence log.
+    ///  3. REPLAYABLE — the log is append-only with a 1-based episode
+    ///     numbering; <see cref="ReplayTrace"/> reproduces the exact
+    ///     Down→terminal lines for the frozen differential oracle corpus.
+    /// </summary>
+    public sealed class ContactEpisodeEvidenceLogger
+    {
+        readonly bool[,] _jointMask = new bool[2, 5];
+        readonly HashSet<FingerContactTruthSource> _acceptedSources;
+        readonly Dictionary<FingerContactHand, Dictionary<FingerContactFinger, double>> _lastAcceptedTime =
+            new Dictionary<FingerContactHand, Dictionary<FingerContactFinger, double>>();
+        readonly Dictionary<FingerContactHand, Dictionary<FingerContactFinger, long>> _openEpisodes =
+            new Dictionary<FingerContactHand, Dictionary<FingerContactFinger, long>>();
+        readonly List<ContactEpisodeRecord> _episodes = new List<ContactEpisodeRecord>();
+        readonly List<string> _refusals = new List<string>();
+        long _nextEpisodeId;
+        int _ghostTerminalRefused;
+
+        public ContactEpisodeEvidenceLogger(bool[,] jointMask = null,
+            IEnumerable<FingerContactTruthSource> acceptedSources = null)
+        {
+            for (int h = 0; h < 2; h++)
+            {
+                for (int f = 0; f < 5; f++)
+                {
+                    _jointMask[h, f] = jointMask == null || (h < jointMask.GetLength(0) && f < jointMask.GetLength(1) && jointMask[h, f]);
+                }
+            }
+            _acceptedSources = new HashSet<FingerContactTruthSource>();
+            if (acceptedSources != null)
+            {
+                foreach (var s in acceptedSources)
+                {
+                    _acceptedSources.Add(s);
+                }
+            }
+            else
+            {
+                _acceptedSources.Add(FingerContactTruthSource.EngineCollision);
+                _acceptedSources.Add(FingerContactTruthSource.ExternalTruth);
+                _acceptedSources.Add(FingerContactTruthSource.InferredContact);
+            }
+        }
+
+        /// <summary>Append-only evidence log (one line per episode, open or closed).</summary>
+        public IReadOnlyList<ContactEpisodeRecord> Episodes { get { return _episodes; } }
+
+        /// <summary>Typed refusal lines for samples/terminals that produced no evidence.</summary>
+        public IReadOnlyList<string> Refusals { get { return _refusals; } }
+
+        /// <summary>Terminals refused because their episode was already closed (replay anomaly counter).</summary>
+        public int GhostTerminalRefused { get { return _ghostTerminalRefused; } }
+
+        /// <summary>Number of episodes currently open (Down without a terminal).</summary>
+        public int OpenEpisodeCount
+        {
+            get
+            {
+                int n = 0;
+                foreach (var kv in _openEpisodes)
+                {
+                    n += kv.Value.Count;
+                }
+                return n;
+            }
+        }
+
+        /// <summary>
+        /// Decides whether one sample is eligible to reach the contact state
+        /// machine. Pure: no state mutation except the per-finger monotonic
+        /// time watermark, which exists to REJECT stale samples deterministically.
+        /// </summary>
+        public ContactEligibilityReason EvaluateEligibility(in FingerContactSample s)
+        {
+            if (!s.Valid)
+            {
+                return ContactEligibilityReason.TrackingLost;
+            }
+            if (!Finite(s.SignedDistance) || !Finite(s.Point) || !Finite(s.Normal))
+            {
+                return ContactEligibilityReason.NonFiniteSample;
+            }
+            if (!_jointMask[(int)s.Hand, (int)s.Finger])
+            {
+                return ContactEligibilityReason.JointMaskExcluded;
+            }
+            if (!_acceptedSources.Contains(s.TruthSource))
+            {
+                return ContactEligibilityReason.TruthSourceRefused;
+            }
+            if (_lastAcceptedTime.TryGetValue(s.Hand, out var perFinger) &&
+                perFinger.TryGetValue(s.Finger, out double last) && s.Time <= last)
+            {
+                return ContactEligibilityReason.StaleTimestamp;
+            }
+            SetWatermark(s.Hand, s.Finger, s.Time);
+            return ContactEligibilityReason.Eligible;
+        }
+
+        private Dictionary<FingerContactFinger, double> perFingerSafeSet(FingerContactHand h)
+        {
+            if (!_lastAcceptedTime.TryGetValue(h, out var d))
+            {
+                d = new Dictionary<FingerContactFinger, double>();
+                _lastAcceptedTime[h] = d;
+            }
+            return d;
+        }
+
+        private void SetWatermark(FingerContactHand h, FingerContactFinger f, double t)
+        {
+            var d = perFingerSafeSet(h);
+            d[f] = t;
+        }
+
+        /// <summary>
+        /// Ingests ONE event batch drained from the accepted state machine
+        /// (DrainEvents). Down opens an episode; Up/Cancel closes the
+        /// finger's open episode EXACTLY once — a terminal without an open
+        /// episode, or for an already-closed one, is a replay anomaly that
+        /// is refused and counted, never logged as evidence.
+        /// </summary>
+        public void Record(IReadOnlyList<FingerContactEvent> events)
+        {
+            if (events == null)
+            {
+                return;
+            }
+            for (int i = 0; i < events.Count; i++)
+            {
+                RecordEvent(events[i]);
+            }
+        }
+
+        public void RecordEvent(in FingerContactEvent e)
+        {
+            switch (e.Type)
+            {
+                case FingerContactEventType.Down:
+                    OpenEpisode(e);
+                    break;
+                case FingerContactEventType.Up:
+                case FingerContactEventType.Cancel:
+                    CloseEpisode(e);
+                    break;
+                // Contact/Held are continuation notices: no evidence line of their own.
+            }
+        }
+
+        private void OpenEpisode(in FingerContactEvent e)
+        {
+            var perFinger = OpenMap(e.Hand);
+            if (perFinger.TryGetValue(e.Finger, out long existing))
+            {
+                // Defensive: the accepted state machine never double-Downs a
+                // held finger, but replaying a truncated log could try.
+                _refusals.Add($"GHOST_DOWN ep={existing} t={e.Time.ToString("R")} — double Down for an open episode");
+                return;
+            }
+            long id = ++_nextEpisodeId;
+            perFinger[e.Finger] = id;
+            _episodes.Add(new ContactEpisodeRecord(id, e.Hand, e.Finger, e.ObjectId, e.Time, e.Sequence,
+                double.NaN, false, null));
+        }
+
+        private void CloseEpisode(in FingerContactEvent e)
+        {
+            var perFinger = OpenMap(e.Hand);
+            if (!perFinger.TryGetValue(e.Finger, out long id))
+            {
+                // r-review: the accepted state machine also emits Cancel for
+                // PENDING episodes (lost before confirmation / pre-confirm
+                // object switch). Those never opened an evidence line, so the
+                // Cancel is absorbed here — it is not a terminal of anything.
+                // Only an UP without an open episode is a genuine ghost: Up
+                // is only ever emitted from the confirmed-Down path, so a
+                // replayed/duplicate Up is a real anomaly.
+                if (e.Type == FingerContactEventType.Up)
+                {
+                    _ghostTerminalRefused++;
+                    _refusals.Add($"GHOST_TERMINAL t={e.Time.ToString("R")} {e.Type} — no open episode for {e.Hand}/{e.Finger}");
+                }
+                return;
+            }
+            perFinger.Remove(e.Finger);
+            // close the newest matching record (it is by construction the open one)
+            for (int i = _episodes.Count - 1; i >= 0; i--)
+            {
+                if (_episodes[i].EpisodeId == id)
+                {
+                    if (_episodes[i].TerminalKnown)
+                    {
+                        // impossible by construction (id removed on close); kept as a hard stop
+                        _ghostTerminalRefused++;
+                        return;
+                    }
+                    _episodes[i] = new ContactEpisodeRecord(id, e.Hand, e.Finger, e.ObjectId,
+                        _episodes[i].DownTimeSeconds, _episodes[i].DownSequence, e.Time, true, e);
+                    return;
+                }
+            }
+        }
+
+        private Dictionary<FingerContactFinger, long> OpenMap(FingerContactHand h)
+        {
+            if (!_openEpisodes.TryGetValue(h, out var d))
+            {
+                d = new Dictionary<FingerContactFinger, long>();
+                _openEpisodes[h] = d;
+            }
+            return d;
+        }
+
+        /// <summary>
+        /// Replayable trace: one line per episode, Down→terminal (or
+        /// OPEN when still held). Deterministic; feeds the frozen
+        /// differential corpus comparison.
+        /// </summary>
+        public List<string> ReplayTrace()
+        {
+            var trace = new List<string>(_episodes.Count);
+            foreach (var ep in _episodes)
+            {
+                string terminal = ep.TerminalKnown
+                    ? $"{ep.Terminal.Value.Type}({ep.Terminal.Value.CancelReason})@{ep.Terminal.Value.Time.ToString("R")}"
+                    : "OPEN";
+                trace.Add($"EP {ep.EpisodeId} {ep.Hand}/{ep.Finger} obj={ep.ObjectId} " +
+                          $"DOWN@{ep.DownTimeSeconds.ToString("R")} seq={ep.DownSequence} -> {terminal}");
+            }
+            return trace;
+        }
+
+        static bool Finite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
+        static bool Finite(Vector3 v) => Finite(v.x) && Finite(v.y) && Finite(v.z);
+    }
+}

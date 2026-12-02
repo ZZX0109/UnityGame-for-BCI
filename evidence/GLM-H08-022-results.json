@@ -1,0 +1,62 @@
+{
+  "task": "GLM-H08-022",
+  "title": "contact eligibility separation + one-terminal-per-episode evidence log",
+  "generatedAt": "2026-12-02T14:35+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.GLMH08022Tests",
+    "resultsXml": "evidence/GLM-H08-022-targeted-r3.xml",
+    "resultsXmlSha256": "c704eb200a8e8e8f992036c4a6d5f620e90b1109434421e4631c6baad991c282",
+    "total": 13,
+    "passed": 13,
+    "failed": 0,
+    "exitCode": 0
+  },
+  "metrics": {
+    "noGhostDown": "double Down for an open episode refused via typed GHOST_DOWN line",
+    "oneTerminalMax": "Up/Cancel closes the episode exactly once; replayed Up = counted ghost anomaly",
+    "differentialTrace": "ReplayTrace() byte-identical across independent runs (ReplayTrace_DeterministicAcrossRuns)"
+  },
+  "edgeCasesCovered": [
+    "confirmed object switch",
+    "implicit (pre-confirm) switch",
+    "tracking loss",
+    "recover inside",
+    "segment reset (CancelHand)"
+  ],
+  "faultFamilies": [
+    "tracking lost",
+    "non-finite sample",
+    "joint-mask excluded",
+    "truth-source refused",
+    "stale timestamp",
+    "ghost terminal (Up)"
+  ],
+  "comparators": [
+    "eligible measurement path vs display-only (mask/refused-source) path",
+    "open episode vs closed episode evidence lines"
+  ],
+  "iteration": [
+    {
+      "run": 1,
+      "result": "8/13",
+      "note": "4 test-side misuse (debounce frames, watermark order) + 1 real semantic fix: pre-confirmation Cancels are absorbed, only Up without open episode is a ghost"
+    },
+    {
+      "run": 2,
+      "result": "12/13",
+      "note": "assertion updated to the corrected ghost semantics"
+    },
+    {
+      "run": 3,
+      "result": "13/13",
+      "note": "final; earlier XMLs retained as evidence/GLM-H08-022-targeted.xml and -r2.xml"
+    }
+  ],
+  "route": {
+    "model": "new-provider/glm-5.3-flash",
+    "effort": "max",
+    "cost": "0 CNY"
+  }
+}

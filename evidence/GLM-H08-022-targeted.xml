@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="13" result="Failed(Child)" total="13" passed="8" failed="5" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-02 06:18:02Z" end-time="2026-12-02 06:18:02Z" duration="0.0566906">
+  <test-suite type="TestSuite" id="1493" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="431" result="Failed" site="Child" start-time="2026-12-02 06:18:02Z" end-time="2026-12-02 06:18:02Z" duration="0.056691" total="13" passed="8" failed="5" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1973" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h08-022/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="406" result="Failed" site="Child" start-time="2026-12-02 06:18:02Z" end-time="2026-12-02 06:18:02Z" duration="0.045211" total="13" passed="8" failed="5" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="18404" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1974" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="404" result="Failed" site="Child" start-time="2026-12-02 06:18:02Z" end-time="2026-12-02 06:18:02Z" duration="0.043443" total="13" passed="8" failed="5" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1975" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="404" result="Failed" site="Child" start-time="2026-12-02 06:18:02Z" end-time="2026-12-02 06:18:02Z" duration="0.039446" total="13" passed="8" failed="5" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1977" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="379" result="Failed" site="Child" start-time="2026-12-02 06:18:02Z" end-time="2026-12-02 06:18:02Z" duration="0.035884" total="13" passed="8" failed="5" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1780" name="GLMH08022Tests" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" testcasecount="13" result="Failed" site="Child" start-time="2026-12-02 06:18:02Z" end-time="2026-12-02 06:18:02Z" duration="0.030494" total="13" passed="8" failed="5" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1793" name="BothHands_IndependentEpisodes" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.BothHands_IndependentEpisodes" methodname="BothHands_IndependentEpisodes" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="2061393316" result="Passed" start-time="2026-12-02 06:18:02Z" end-time="2026-12-02 06:18:02Z" duration="0.011965" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1787" name="EdgeCase_ConfirmedObjectSwitch_OldEpisodeCancelledNewOpened" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.EdgeCase_ConfirmedObjectSwitch_OldEpisodeCancelledNewOpened" methodname="EdgeCase_ConfirmedObjectSwitch_OldEpisodeCancelledNewOpened" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="1217611956" result="Failed" start-time="2026-12-02 06:18:02Z" end-time="2026-12-02 06:18:02Z" duration="0.003615" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[  old episode closed by Cancel + fresh episode on the new object
+  Expected: 2
+  But was:  1
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.Tests.GLMH08022Tests.EdgeCase_ConfirmedObjectSwitch_OldEpisodeCancelledNewOpened () [0x00066] in C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h08-022\Assets\VirtualHand\Tests\GLMH08022Tests.cs:185
+]]></stack-trace>
+                </failure>
+              </test-case>
+              <test-case id="1790" name="EdgeCase_ImplicitSwitch_PendingDownCancelledBeforeConfirm" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.EdgeCase_ImplicitSwitch_PendingDownCancelledBeforeConfirm" methodname="EdgeCase_ImplicitSwitch_PendingDownCancelledBeforeConfirm" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="203694104" result="Failed" start-time="2026-12-02 06:18:02Z" end-time="2026-12-02 06:18:02Z" duration="0.000557" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[  the pre-confirmation Cancel is absorbed by the state machine, never surfacing as a ghost
+  Expected: 0
+  But was:  1
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.Tests.GLMH08022Tests.EdgeCase_ImplicitSwitch_PendingDownCancelledBeforeConfirm () [0x000be] in C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h08-022\Assets\VirtualHand\Tests\GLMH08022Tests.cs:242
+]]></stack-trace>
+                </failure>
+              </test-case>
+              <test-case id="1789" name="EdgeCase_RecoverInside_AfterLoss_OpensFreshEpisode" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.EdgeCase_RecoverInside_AfterLoss_OpensFreshEpisode" methodname="EdgeCase_RecoverInside_AfterLoss_OpensFreshEpisode" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="484328534" result="Passed" start-time="2026-12-02 06:18:02Z" end-time="2026-12-02 06:18:02Z" duration="0.001809" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1791" name="EdgeCase_SegmentReset_ClosedByResetPath" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.EdgeCase_SegmentReset_ClosedByResetPath" methodname="EdgeCase_SegmentReset_ClosedByResetPath" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="26042297" result="Passed" start-time="2026-12-02 06:18:02Z" end-time="2026-12-02 06:18:02Z" duration="0.000293" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1788" name="EdgeCase_TrackingLoss_CancelsNeverFabricatesUp" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.EdgeCase_TrackingLoss_CancelsNeverFabricatesUp" methodname="EdgeCase_TrackingLoss_CancelsNeverFabricatesUp" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="513177693" result="Passed" start-time="2026-12-02 06:18:02Z" end-time="2026-12-02 06:18:02Z" duration="0.000166" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1783" name="Eligibility_FaultFamilies_TypedAndDistinct" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.Eligibility_FaultFamilies_TypedAndDistinct" methodname="Eligibility_FaultFamilies_TypedAndDistinct" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="712316255" result="Failed" start-time="2026-12-02 06:18:02Z" end-time="2026-12-02 06:18:02Z" duration="0.001498" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[  Expected: StaleTimestamp
+  But was:  Eligible
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.Tests.GLMH08022Tests.Eligibility_FaultFamilies_TypedAndDistinct () [0x0006a] in C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h08-022\Assets\VirtualHand\Tests\GLMH08022Tests.cs:91
+]]></stack-trace>
+                </failure>
+              </test-case>
+              <test-case id="1781" name="Eligibility_JointMaskExcluded_NeverReachesStateMachine" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.Eligibility_JointMaskExcluded_NeverReachesStateMachine" methodname="Eligibility_JointMaskExcluded_NeverReachesStateMachine" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="1233175208" result="Failed" start-time="2026-12-02 06:18:02Z" end-time="2026-12-02 06:18:02Z" duration="0.000293" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[  excluded-joint contact never opens an episode
+  Expected: 0
+  But was:  1
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.Tests.GLMH08022Tests.Eligibility_JointMaskExcluded_NeverReachesStateMachine () [0x000b4] in C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h08-022\Assets\VirtualHand\Tests\GLMH08022Tests.cs:68
+]]></stack-trace>
+                </failure>
+              </test-case>
+              <test-case id="1782" name="Eligibility_TruthSourceRefused_BeforeStateMachine" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.Eligibility_TruthSourceRefused_BeforeStateMachine" methodname="Eligibility_TruthSourceRefused_BeforeStateMachine" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="269049783" result="Passed" start-time="2026-12-02 06:18:02Z" end-time="2026-12-02 06:18:02Z" duration="0.000435" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1784" name="Episode_OpenedOnDown_ClosedOnUp_ExactlyOnce" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.Episode_OpenedOnDown_ClosedOnUp_ExactlyOnce" methodname="Episode_OpenedOnDown_ClosedOnUp_ExactlyOnce" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="687445276" result="Failed" start-time="2026-12-02 06:18:02Z" end-time="2026-12-02 06:18:02Z" duration="0.000304" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[  Expected: 1
+  But was:  0
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.Tests.GLMH08022Tests.Episode_OpenedOnDown_ClosedOnUp_ExactlyOnce () [0x00047] in C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h08-022\Assets\VirtualHand\Tests\GLMH08022Tests.cs:113
+]]></stack-trace>
+                </failure>
+              </test-case>
+              <test-case id="1785" name="Episode_ReplayedTerminal_IsGhostRefused_NeverLogged" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.Episode_ReplayedTerminal_IsGhostRefused_NeverLogged" methodname="Episode_ReplayedTerminal_IsGhostRefused_NeverLogged" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="1214937123" result="Passed" start-time="2026-12-02 06:18:02Z" end-time="2026-12-02 06:18:02Z" duration="0.000348" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1792" name="ReplayTrace_DeterministicAcrossRuns" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.ReplayTrace_DeterministicAcrossRuns" methodname="ReplayTrace_DeterministicAcrossRuns" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="1595660625" result="Passed" start-time="2026-12-02 06:18:02Z" end-time="2026-12-02 06:18:02Z" duration="0.000998" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1786" name="TerminalWithoutOpenEpisode_IsGhostRefused" fullname="Neuralife.VirtualHand.Tests.GLMH08022Tests.TerminalWithoutOpenEpisode_IsGhostRefused" methodname="TerminalWithoutOpenEpisode_IsGhostRefused" classname="Neuralife.VirtualHand.Tests.GLMH08022Tests" runstate="Runnable" seed="1443548102" result="Passed" start-time="2026-12-02 06:18:02Z" end-time="2026-12-02 06:18:02Z" duration="0.000175" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
