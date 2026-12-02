@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="17" result="Passed" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-02 03:28:59Z" end-time="2026-12-02 03:28:59Z" duration="0.0484152">
+  <test-suite type="TestSuite" id="1685" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="607" result="Passed" start-time="2026-12-02 03:28:59Z" end-time="2026-12-02 03:28:59Z" duration="0.048415" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2355" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h15-101/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="568" result="Passed" start-time="2026-12-02 03:28:59Z" end-time="2026-12-02 03:28:59Z" duration="0.037689" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="49844" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2356" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="566" result="Passed" start-time="2026-12-02 03:28:59Z" end-time="2026-12-02 03:28:59Z" duration="0.035535" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2357" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="566" result="Passed" start-time="2026-12-02 03:28:59Z" end-time="2026-12-02 03:28:59Z" duration="0.031466" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2359" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="541" result="Passed" start-time="2026-12-02 03:28:59Z" end-time="2026-12-02 03:28:59Z" duration="0.027277" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2102" name="GLMH15101Tests" fullname="Neuralife.VirtualHand.Tests.GLMH15101Tests" classname="Neuralife.VirtualHand.Tests.GLMH15101Tests" runstate="Runnable" testcasecount="17" result="Passed" start-time="2026-12-02 03:28:59Z" end-time="2026-12-02 03:28:59Z" duration="0.022410" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2119" name="Constructor_RejectsBadTimeout" fullname="Neuralife.VirtualHand.Tests.GLMH15101Tests.Constructor_RejectsBadTimeout" methodname="Constructor_RejectsBadTimeout" classname="Neuralife.VirtualHand.Tests.GLMH15101Tests" runstate="Runnable" seed="792734373" result="Passed" start-time="2026-12-02 03:28:59Z" end-time="2026-12-02 03:28:59Z" duration="0.004960" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2116" name="GovernorJournal_IsAppendOnlyAndComplete" fullname="Neuralife.VirtualHand.Tests.GLMH15101Tests.GovernorJournal_IsAppendOnlyAndComplete" methodname="GovernorJournal_IsAppendOnlyAndComplete" classname="Neuralife.VirtualHand.Tests.GLMH15101Tests" runstate="Runnable" seed="1383809911" result="Passed" start-time="2026-12-02 03:28:59Z" end-time="2026-12-02 03:28:59Z" duration="0.003912" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2104" name="Ladder_DeEscalationTypedRefused_ModeUnchanged" fullname="Neuralife.VirtualHand.Tests.GLMH15101Tests.Ladder_DeEscalationTypedRefused_ModeUnchanged" methodname="Ladder_DeEscalationTypedRefused_ModeUnchanged" classname="Neuralife.VirtualHand.Tests.GLMH15101Tests" runstate="Runnable" seed="544611265" result="Passed" start-time="2026-12-02 03:28:59Z" end-time="2026-12-02 03:28:59Z" duration="0.000784" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2103" name="Ladder_EscalationAccepted_SameRungAccepted" fullname="Neuralife.VirtualHand.Tests.GLMH15101Tests.Ladder_EscalationAccepted_SameRungAccepted" methodname="Ladder_EscalationAccepted_SameRungAccepted" classname="Neuralife.VirtualHand.Tests.GLMH15101Tests" runstate="Runnable" seed="483670101" result="Passed" start-time="2026-12-02 03:28:59Z" end-time="2026-12-02 03:28:59Z" duration="0.000148" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2107" name="LostTracking_NonFiniteMeasurement_LatchesStop" fullname="Neuralife.VirtualHand.Tests.GLMH15101Tests.LostTracking_NonFiniteMeasurement_LatchesStop" methodname="LostTracking_NonFiniteMeasurement_LatchesStop" classname="Neuralife.VirtualHand.Tests.GLMH15101Tests" runstate="Runnable" seed="1447824466" result="Passed" start-time="2026-12-02 03:28:59Z" end-time="2026-12-02 03:28:59Z" duration="0.000199" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2106" name="LostTracking_NullMeasurement_LatchesStopAndNeverCallsArbiter" fullname="Neuralife.VirtualHand.Tests.GLMH15101Tests.LostTracking_NullMeasurement_LatchesStopAndNeverCallsArbiter" methodname="LostTracking_NullMeasurement_LatchesStopAndNeverCallsArbiter" classname="Neuralife.VirtualHand.Tests.GLMH15101Tests" runstate="Runnable" seed="1444913566" result="Passed" start-time="2026-12-02 03:28:59Z" end-time="2026-12-02 03:28:59Z" duration="0.000238" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2113" name="ModeChangeWhileStopped_Refused" fullname="Neuralife.VirtualHand.Tests.GLMH15101Tests.ModeChangeWhileStopped_Refused" methodname="ModeChangeWhileStopped_Refused" classname="Neuralife.VirtualHand.Tests.GLMH15101Tests" runstate="Runnable" seed="643213701" result="Passed" start-time="2026-12-02 03:28:59Z" end-time="2026-12-02 03:28:59Z" duration="0.000076" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2118" name="NonFiniteStepTime_TypedRefusal" fullname="Neuralife.VirtualHand.Tests.GLMH15101Tests.NonFiniteStepTime_TypedRefusal" methodname="NonFiniteStepTime_TypedRefusal" classname="Neuralife.VirtualHand.Tests.GLMH15101Tests" runstate="Runnable" seed="1094209531" result="Passed" start-time="2026-12-02 03:28:59Z" end-time="2026-12-02 03:28:59Z" duration="0.000058" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2111" name="OnDemand_PassesDemandedAuthority_FullForcesOne" fullname="Neuralife.VirtualHand.Tests.GLMH15101Tests.OnDemand_PassesDemandedAuthority_FullForcesOne" methodname="OnDemand_PassesDemandedAuthority_FullForcesOne" classname="Neuralife.VirtualHand.Tests.GLMH15101Tests" runstate="Runnable" seed="1769669923" result="Passed" start-time="2026-12-02 03:28:59Z" end-time="2026-12-02 03:28:59Z" duration="0.000405" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2114" name="PerChannelAuthority_RecomputesExactlyFromLedger" fullname="Neuralife.VirtualHand.Tests.GLMH15101Tests.PerChannelAuthority_RecomputesExactlyFromLedger" methodname="PerChannelAuthority_RecomputesExactlyFromLedger" classname="Neuralife.VirtualHand.Tests.GLMH15101Tests" runstate="Runnable" seed="561935517" result="Passed" start-time="2026-12-02 03:28:59Z" end-time="2026-12-02 03:28:59Z" duration="0.000680" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2115" name="PerChannelAuthority_RefusedEntry_AllZero" fullname="Neuralife.VirtualHand.Tests.GLMH15101Tests.PerChannelAuthority_RefusedEntry_AllZero" methodname="PerChannelAuthority_RefusedEntry_AllZero" classname="Neuralife.VirtualHand.Tests.GLMH15101Tests" runstate="Runnable" seed="1345042927" result="Passed" start-time="2026-12-02 03:28:59Z" end-time="2026-12-02 03:28:59Z" duration="0.000977" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2108" name="StaleInput_BeyondTimeout_LatchesStop" fullname="Neuralife.VirtualHand.Tests.GLMH15101Tests.StaleInput_BeyondTimeout_LatchesStop" methodname="StaleInput_BeyondTimeout_LatchesStop" classname="Neuralife.VirtualHand.Tests.GLMH15101Tests" runstate="Runnable" seed="1974199480" result="Passed" start-time="2026-12-02 03:28:59Z" end-time="2026-12-02 03:28:59Z" duration="0.000148" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2117" name="StepDenominators_ExplicitAndConsistent" fullname="Neuralife.VirtualHand.Tests.GLMH15101Tests.StepDenominators_ExplicitAndConsistent" methodname="StepDenominators_ExplicitAndConsistent" classname="Neuralife.VirtualHand.Tests.GLMH15101Tests" runstate="Runnable" seed="1519821584" result="Passed" start-time="2026-12-02 03:28:59Z" end-time="2026-12-02 03:28:59Z" duration="0.000115" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2109" name="StopLatch_UnlocksWithResume_OnlyThenProductionRestarts" fullname="Neuralife.VirtualHand.Tests.GLMH15101Tests.StopLatch_UnlocksWithResume_OnlyThenProductionRestarts" methodname="StopLatch_UnlocksWithResume_OnlyThenProductionRestarts" classname="Neuralife.VirtualHand.Tests.GLMH15101Tests" runstate="Runnable" seed="1346903536" result="Passed" start-time="2026-12-02 03:28:59Z" end-time="2026-12-02 03:28:59Z" duration="0.000115" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2105" name="StopResetsLadder_FromAnyRung_DownIsThenExplicit" fullname="Neuralife.VirtualHand.Tests.GLMH15101Tests.StopResetsLadder_FromAnyRung_DownIsThenExplicit" methodname="StopResetsLadder_FromAnyRung_DownIsThenExplicit" classname="Neuralife.VirtualHand.Tests.GLMH15101Tests" runstate="Runnable" seed="514244252" result="Passed" start-time="2026-12-02 03:28:59Z" end-time="2026-12-02 03:28:59Z" duration="0.000106" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2110" name="UserAutonomous_ForcesZeroAuthority_UserContributionExact" fullname="Neuralife.VirtualHand.Tests.GLMH15101Tests.UserAutonomous_ForcesZeroAuthority_UserContributionExact" methodname="UserAutonomous_ForcesZeroAuthority_UserContributionExact" classname="Neuralife.VirtualHand.Tests.GLMH15101Tests" runstate="Runnable" seed="2000275958" result="Passed" start-time="2026-12-02 03:28:59Z" end-time="2026-12-02 03:28:59Z" duration="0.000149" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2112" name="Veto_LatchesStop_RecordsLedgerIndex_AndResetsLadder" fullname="Neuralife.VirtualHand.Tests.GLMH15101Tests.Veto_LatchesStop_RecordsLedgerIndex_AndResetsLadder" methodname="Veto_LatchesStop_RecordsLedgerIndex_AndResetsLadder" classname="Neuralife.VirtualHand.Tests.GLMH15101Tests" runstate="Runnable" seed="1939930793" result="Passed" start-time="2026-12-02 03:28:59Z" end-time="2026-12-02 03:28:59Z" duration="0.000152" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
