@@ -169,7 +169,12 @@ namespace Neuralife.VirtualHand.Interaction
             if (!t.HasOwner) return;
             _roles[(int)t.OwnerHand] = HandRole.Operating;
             if (t.ReceiverHand.HasValue)
-                _roles[(int)t.ReceiverHand.Value] = HandRole.Idle;
+            {
+                int receiver = (int)t.ReceiverHand.Value;
+                _roles[receiver] = HandRole.Idle;
+                _contacts[receiver] = 0;
+                _object[receiver] = -1;
+            }
             _log.Add(new HandAccountingEntry
             {
                 Time = time, Hand = t.OwnerHand, Role = HandRole.Operating,

@@ -88,7 +88,16 @@ namespace Neuralife.VirtualHand.Tests
 
             Assert.AreEqual(HandRole.Operating, rt.RoleOf(FingerContactHand.Right));
             Assert.AreEqual(HandRole.Idle, rt.RoleOf(FingerContactHand.Left));
+            Assert.AreEqual(-1, rt.ObjectOf(FingerContactHand.Left),
+                "aborted receiver must not retain a ghost object binding");
             StringAssert.Contains("handover_aborted", rt.Log[rt.Log.Count - 1].Reason);
+
+            int beforeRelease = rt.Log.Count;
+            rt.Consume(new[] { T(GraspTransitionType.GraspReleased, FingerContactHand.Right, 2,
+                FingerContactFinger.Thumb, FingerContactFinger.Index) }, 2.5);
+            Assert.AreEqual(beforeRelease + 1, rt.Log.Count,
+                "release must account only the surviving owner after abort");
+            Assert.AreEqual(FingerContactHand.Right, rt.Log[rt.Log.Count - 1].Hand);
         }
 
         [Test]
