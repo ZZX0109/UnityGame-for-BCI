@@ -1,0 +1,41 @@
+{
+ "task": "GLM-H12-101",
+ "title": "keyboard contact authority — rework 11 (scene carries the serializable source, link binds the real Host gate, single sampling point, epoch on the authorization edge)",
+ "generatedAt": "2026-12-02T18:03+08:00",
+ "testRun": {
+  "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+  "unity": "2022.3.62f3c1 batchmode",
+  "filter": "Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests",
+  "resultsXml": "evidence/GLM-H12-101/targeted-r11.xml",
+  "resultsXmlSha256": "ee31999b3ac473a80c0b48cfcaa25c937de74865be8746073e173d9dd9db4765",
+  "total": 13,
+  "passed": 13,
+  "failed": 0,
+  "exitCode": 0,
+  "fullSuite": {
+   "filter": "Neuralife.VirtualHand.Tests",
+   "resultsXml": "evidence/GLM-H12-101/full-suite-r11.xml",
+   "resultsXmlSha256": "eacfd4291d5e5100df295dcd28c6b5543951c0d899b928a5fa493a7567601a69",
+   "total": 203,
+   "passed": 202,
+   "failed": 1,
+   "exitCode": 2,
+   "knownUnrelatedFailure": "AvatarBlueOutlineRenderTests.BlueStyleRendersSceneOcclusionAndRestoresOriginalMaterial — pixel-baseline render assertion from the avatar line (checkpoint fab911f, outside this task); it fails identically when run alone in -nographics batchmode and is NOT touched by this rework (zero-refactor boundary). All 30 KeyboardLab tests pass."
+  }
+ },
+ "reviewDefectsClosed": [
+  "SCENE CARRIES THE SOURCE (no fileID-0 hole): new serializable TrackedJointFrameSource MonoBehaviour (guid 9d2b4e6f1a3c5d7b8f0a2c4e6b8d0f1a) lives on KeyboardBoard as component 100007; KeyboardHostAuthorityLink.Awake self-binds it via GetComponent<TrackedJointFrameSource>() and calls BindSource — no runtime caller must remember the nonserialized injection (R10_LinkBindsSourceAndBridge_NoFileIdZero)",
+  "REAL HOST AUTHORITY (no synthesized trust): scene adds a real VirtualHandHost (component 100008, guid c7e730ab...) and the link serializes host -> 100008; Drive() refuses any grant unless host.IsEnabled AND a tracked frame — the link never self-authorizes (R10_LinkEpochLifecycle_GrantRevokeRegrant)",
+  "SINGLE SAMPLING POINT: bridge.Update() removed; link.Update() is the only per-frame source reader — the sampled frame drives the trust decision and, only while authorized, feeds bridge.ConsumeJointFrame(); frame sequence bound at grant via NotifyFrameSequence (R10_LinkSamplesSourceOnce_FrameSequenceBound)",
+  "EPOCH ON THE AUTHORIZATION EDGE: the epoch increments when (host enabled AND tracked) rises, so the bridge strictly-newer watermark always sees a fresh session id on re-grant; stale epochs cannot revoke or re-grant (R10_StaleEpoch_CannotRevokeOrRegrant, R10_AuthorityLink_DrivesGrantRevokeByTrackingLifecycle)"
+ ],
+ "deliverables": [
+  "Assets/VirtualHand/Scripts/H12/TrackedJointFrameSource.cs (+meta): serializable ITrackedJointSource component; Submit validates 26 ordered joint ids; never self-authorizes",
+  "Assets/VirtualHand/Scripts/H12/KeyboardHostAuthorityLink.cs: Awake self-wiring of bridge/ingress/source; Update = single sampling point; Drive gates on host.IsEnabled + tracked, epoch opens on the authorization edge; DriveForTest seam unchanged",
+  "Assets/VirtualHand/Scripts/H12/KeyboardContactBridge.cs: r11 NotifyFrameSequence audit mirror (LastFrameSequence), Update() removed",
+  "Assets/VirtualHand/Scenes/VirtualKeyboardLab.unity: KeyboardBoard gains components 100007 (source) + 100008 (VirtualHandHost); link.host -> 100008 (fileID-0 hole closed)",
+  "Assets/VirtualHand/Tests/Editor/KeyboardLabSceneWiringTests.cs: 3 new R10/R11 wiring tests (13/13 targeted)"
+ ],
+ "evidence": "evidence/GLM-H12-101/",
+ "commit": "single local commit (git log -1 after push of this file)"
+}

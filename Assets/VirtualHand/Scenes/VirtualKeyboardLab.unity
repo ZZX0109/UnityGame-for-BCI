@@ -79,6 +79,8 @@ GameObject:
   - component: {fileID: 100003}
   - component: {fileID: 100004}
   - component: {fileID: 100005}
+  - component: {fileID: 100007}
+  - component: {fileID: 100008}
   m_Layer: 0
   m_Name: KeyboardBoard
   m_TagString: Untagged
@@ -141,7 +143,36 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   bridge: {fileID: 100003}
   ingress: {fileID: 100002}
-  host: {fileID: 0}
+  host: {fileID: 100008}
+--- !u!114 &100007
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9d2b4e6f1a3c5d7b8f0a2c4e6b8d0f1a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+--- !u!114 &100008
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c7e730ab17a89cb48a858e714b1c7051, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  inputRouter: {fileID: 0}
+  interactionRouter: {fileID: 0}
+  guidanceOverlayEnabled: 1
+  guidance: {fileID: 0}
+  appearance: {fileID: 0}
 --- !u!114 &100004
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -96,6 +96,17 @@ namespace Neuralife.VirtualHand
             return true;
         }
 
+        /// <summary>r11: records the authoritative frame sequence sampled by the link (audit).</summary>
+        public void NotifyFrameSequence(ulong seq)
+        {
+            _lastFrameSequence = seq;
+        }
+
+        private ulong _lastFrameSequence;
+
+        /// <summary>r11: last authoritative frame sequence (audit).</summary>
+        public ulong LastFrameSequence { get { return _lastFrameSequence; } }
+
         /// <summary>The five intended fingertips with their canonical joint ids.</summary>
         public static readonly TrackedJoint[] TipJoints =
         {
@@ -117,15 +128,9 @@ namespace Neuralife.VirtualHand
                 ingress = GetComponent<KeyboardContactIngress>();
         }
 
-        /// <summary>r9: the SCENE's runtime caller — ConsumeJointFrame runs
-        /// every frame while the host authorizes; revocation terminates.</summary>
-        private void Update()
-        {
-            if (_hostAuthorized)
-            {
-                ConsumeJointFrame();
-            }
-        }
+        // r11: the bridge has NO Update of its own — KeyboardHostAuthorityLink
+        // is the SINGLE sampling point for the joint source (the review
+        // flagged the duplicated per-path sampling).
 
         /// <summary>
         /// Consumes one canonical 26-joint frame. For every intended

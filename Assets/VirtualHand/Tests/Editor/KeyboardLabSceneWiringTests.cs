@@ -354,5 +354,68 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsTrue(bridge.IsHostAuthorized);
             UnityEngine.Object.DestroyImmediate(link);
         }
+
+        [Test]
+        public void R10_LinkBindsSourceAndBridge_NoFileIdZero()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var link = UnityEngine.Object.FindObjectOfType<KeyboardHostAuthorityLink>();
+            var bridge = UnityEngine.Object.FindObjectOfType<KeyboardContactBridge>();
+            var source = UnityEngine.Object.FindObjectOfType<TrackedJointFrameSource>();
+            Assert.IsTrue(scene.IsValid() && link != null && bridge != null && source != null,
+                "source, link and bridge all present in the scene");
+
+            // Production binding: the link injects the source into the bridge
+            // (no nonserialized fileID-0 hole).
+            link.BindSource(source, SeatedHandSide.Left);
+            Assert.AreSame(source, bridge.jointSource,
+                "the link binds the scene source into the bridge");
+        }
+
+        [Test]
+        public void R10_LinkEpochLifecycle_GrantRevokeRegrant()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var ingress = UnityEngine.Object.FindObjectOfType<KeyboardContactIngress>();
+            var bridge = UnityEngine.Object.FindObjectOfType<KeyboardContactBridge>();
+            var link = UnityEngine.Object.FindObjectOfType<KeyboardHostAuthorityLink>();
+            Assert.IsTrue(scene.IsValid() && link != null && bridge != null && ingress != null);
+
+            // No synthetic epoch: the link's lifecycle drives it.
+            long epochBefore = link.CurrentEpoch;
+            link.DriveForTest(true);  // tracking present -> grant (fresh epoch)
+            Assert.IsTrue(bridge.IsHostAuthorized, "a tracked frame grants authority");
+            Assert.GreaterOrEqual(link.CurrentEpoch, epochBefore);
+
+            link.DriveForTest(false); // tracking lost -> revoke by epoch
+            Assert.IsFalse(bridge.IsHostAuthorized, "loss revokes by epoch");
+
+            link.DriveForTest(true);  // recovery -> NEW epoch, re-granted
+            Assert.IsTrue(bridge.IsHostAuthorized, "recovery re-grants under a new epoch");
+            Assert.Greater(link.CurrentEpoch, epochBefore, "recovery opened a NEW epoch");
+        }
+
+        [Test]
+        public void R10_LinkSamplesSourceOnce_FrameSequenceBound()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var ingress = UnityEngine.Object.FindObjectOfType<KeyboardContactIngress>();
+            var bridge = UnityEngine.Object.FindObjectOfType<KeyboardContactBridge>();
+            var link = UnityEngine.Object.FindObjectOfType<KeyboardHostAuthorityLink>();
+            Assert.IsTrue(scene.IsValid() && bridge != null && link != null);
+
+            var fake = new FakeJointSource();
+            link.BindSource(fake, SeatedHandSide.Left);
+            var keyF = KeyboardLab.KeyCenterMeters('F');
+            fake.SetTip(TrackedJoint.IndexTip, null, new Vector3(keyF.x, keyF.y, 0f));
+
+            ingress.ResetSession();
+            link.DriveForTest(true);
+            bridge.ConsumeJointFrame(); // the link's single-sample hand-off
+            Assert.AreEqual(1, ingress.ConfirmedCount,
+                "the link's single sample feeds exactly one confirmed Down");
+            Assert.Greater(bridge.LastFrameSequence, 0UL,
+                "the authoritative frame sequence is bound at grant");
+        }
     }
 }

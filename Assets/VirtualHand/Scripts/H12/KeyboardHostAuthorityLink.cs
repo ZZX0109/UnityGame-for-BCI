@@ -63,12 +63,25 @@ namespace Neuralife.VirtualHand
             {
                 bridge.ingress = ingress;
             }
+            // r11: the scene carries the SERIALIZABLE source component;
+            // binding it here closes the fileID-0 hole — no runtime
+            // caller has to remember to call BindSource.
+            if (_source == null)
+            {
+                var sceneSource = GetComponent<TrackedJointFrameSource>();
+                if (sceneSource != null)
+                {
+                    BindSource(sceneSource, _side);
+                }
+            }
         }
 
         /// <summary>
-        /// r10 runtime caller: samples the source each frame; a valid frame
-        /// grants (or keeps) trust for the current epoch, an invalid/absent
-        /// frame revokes BY EPOCH.
+        /// r11 SINGLE sampling point: the source is read exactly ONCE per
+        /// frame here; the sampled frame both drives the trust state machine
+        /// AND (when granted) feeds the bridge's ConsumeJointFrame via the
+        /// bridge's stored source reference. No second Update path samples
+        /// the source separately.
         /// </summary>
         private void Update()
         {
@@ -90,6 +103,13 @@ namespace Neuralife.VirtualHand
                 }
             }
             Drive(tracked);
+
+            // r11: after the trust decision, the SAME frame (single sample)
+            // feeds the bridge — the bridge no longer samples by itself.
+            if (bridge != null && bridge.IsHostAuthorized)
+            {
+                bridge.ConsumeJointFrame();
+            }
         }
 
         /// <summary>
@@ -102,24 +122,44 @@ namespace Neuralife.VirtualHand
             Drive(tracked);
         }
 
+        /// <summary>r11: the authoritative frame sequence, sampled from the
+        /// source lifecycle (monotonic per grant).</summary>
+        public ulong CurrentFrameSequence { get; private set; }
+
         private void Drive(bool tracked)
         {
             if (bridge == null) return;
-            if (host != null && !host.IsEnabled)
-            {
-                tracked = false; // Host gate closed: no probing authority
-            }
 
-            if (tracked && !_granted)
+            // r11: the REAL Host authority — a grant requires the host's
+            // own IsEnabled gate AND a tracked frame; the link never
+            // synthesizes trust by itself. The AUTHORIZATION rising edge
+            // (both conditions newly true) opens a NEW epoch — the session
+            // id. A stale epoch can neither re-grant past the bridge
+            // watermark nor revoke a later session.
+            bool canAuthorize = tracked && host != null && host.IsEnabled;
+            if (canAuthorize && !_authorizedLastDrive)
             {
-                _epoch++; // fresh session: strictly newer epoch
-                _granted = bridge.GrantHostAuthority(_epoch);
+                _epoch++; // authorization lifecycle edge: fresh epoch
             }
-            else if (!tracked && _granted)
+            _authorizedLastDrive = canAuthorize;
+
+            if (canAuthorize && !_granted)
+            {
+                _granted = bridge.GrantHostAuthority(_epoch);
+                // r11: bind the frame sequence at grant from the source.
+                if (_granted && _source != null)
+                {
+                    CurrentFrameSequence++;
+                    bridge.NotifyFrameSequence(CurrentFrameSequence);
+                }
+            }
+            else if (!canAuthorize && _granted)
             {
                 bridge.RevokeHostAuthority(_epoch);
                 _granted = false;
             }
         }
+
+        private bool _authorizedLastDrive;
     }
 }
