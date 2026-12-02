@@ -97,20 +97,57 @@ namespace Neuralife.VirtualHand
             new ITrackedJointSource[2];
 
         /// <summary>
+        /// r17 (hb-20261203 review): the watermark is keyed to the SOURCE
+        /// GENERATION — every register/disown bumps the generation for the
+        /// hand, so a REAL replacement source (or a re-registered one)
+        /// starts with a disarmed watermark instead of inheriting the old
+        /// source's (epoch, seq) ceiling.
+        /// </summary>
+        readonly int[] _sourceGeneration = new int[2];
+
+        /// <summary>
+        /// r17: the last granted frame timestamp per side (finite-checked).
+        /// A newer tuple whose timestamp REGRESSES below it is refused —
+        /// sequence/epoch advance alone cannot launder a rewound clock.
+        /// Reset on source re-registration.
+        /// </summary>
+        readonly double?[] _lastGrantedTime = new double?[2];
+
+        /// <summary>
         /// r15: registers the CURRENT authorized joint source for one hand
         /// (called by KeyboardHostAuthorityLink.BindSource). Passing null
         // disowns the hand (tracking loss/session close).
+        /// r17: registration BUMPS the source generation and disarms the
+        /// per-side watermark + granted-time anchor — a real replacement
+        /// source starting its own (epoch=1, seq=1) must be admitted.
         /// </summary>
         public void RegisterAuthoritySource(SeatedHandSide side,
             ITrackedJointSource source)
         {
-            _authorizedSources[side == SeatedHandSide.Left ? 0 : 1] = source;
+            int idx = SideIndex(side);
+            if (idx < 0) return; // Unspecified/unknown: nothing to bind
+            _authorizedSources[idx] = source;
+            _sourceGeneration[idx]++;
+            _watermark[idx] = (0, 0);        // disarmed: fresh identity
+            _lastGrantedTime[idx] = null;    // fresh time anchor
         }
 
         /// <summary>r15: the source currently authorized for a hand (or null).</summary>
         public ITrackedJointSource AuthorizedSource(SeatedHandSide side)
         {
-            return _authorizedSources[side == SeatedHandSide.Left ? 0 : 1];
+            int idx = SideIndex(side);
+            return idx < 0 ? null : _authorizedSources[idx];
+        }
+
+        /// <summary>
+        /// r17: strict side mapping — Unspecified/unknown values are
+        /// INVALID (previously they silently aliased Right).
+        /// </summary>
+        static int SideIndex(SeatedHandSide side)
+        {
+            if (side == SeatedHandSide.Left) return 0;
+            if (side == SeatedHandSide.Right) return 1;
+            return -1;
         }
 
         /// <summary>r13: bounded ticket ledger (r16: monotonic watermarks).</summary>
@@ -144,6 +181,8 @@ namespace Neuralife.VirtualHand
             ITrackedJointSource presentingSource = null)
         {
             if (!_enabled) return false;
+            int idx = SideIndex(side);
+            if (idx < 0) return false; // Unspecified/unknown side grants nothing
             // r15 (hb-20261202-2219): a ticket is only valid when presented
             // by the CURRENT registered authorized source for that hand —
             // a stale/detached producer can never grant through old handles.
@@ -155,7 +194,13 @@ namespace Neuralife.VirtualHand
             if (producerEpoch <= 0) return false;   // an unnamed producer epoch grants nothing
             if (frameSequence == 0) return false;   // unstamped frames grant nothing
 
-            int idx = side == SeatedHandSide.Left ? 0 : 1;
+            // r17 (hb-20261203 review): a NEWER tuple whose timestamp
+            // REGRESSES below the last granted one launders a rewound
+            // clock through the (epoch, seq) watermark — refused.
+            double? lastTime = _lastGrantedTime[idx];
+            if (lastTime.HasValue && frameTimestamp < lastTime.Value)
+                return false;
+
             var (wmEpoch, wmSeq) = _watermark[idx];
 
             if (producerEpoch > wmEpoch)
@@ -165,6 +210,7 @@ namespace Neuralife.VirtualHand
                 // entry point — a new epoch starting at an arbitrary high
                 // sequence is accepted as-is (the epoch anchor moved).
                 _watermark[idx] = (producerEpoch, frameSequence);
+                _lastGrantedTime[idx] = frameTimestamp;
                 return true;
             }
             if (producerEpoch < wmEpoch)
@@ -175,6 +221,7 @@ namespace Neuralife.VirtualHand
             if (frameSequence <= wmSeq)
                 return false;
             _watermark[idx] = (wmEpoch, frameSequence);
+            _lastGrantedTime[idx] = frameTimestamp;
             return true;
         }
 

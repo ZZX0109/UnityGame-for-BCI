@@ -831,5 +831,114 @@ namespace Neuralife.VirtualHand.Tests
             UnityEngine.Object.DestroyImmediate(impostorGo);
         }
 
+        // ---- r17 (hb-20261203 review): source-lifecycle authority semantics ----
+
+        [Test]
+        public void R17_ReplacementSourceStartingANormalEpochStream_IsAdmitted()
+        {
+            var hostGo = new GameObject("r17host");
+            var host = hostGo.AddComponent<VirtualHandHost>();
+            host.IsEnabled = true;
+            var oldSrc = new FakeJointSource();
+            var newSrc = new FakeJointSource();
+            host.RegisterAuthoritySource(SeatedHandSide.Left, oldSrc);
+            host.RegisterAuthoritySource(SeatedHandSide.Right, oldSrc);
+
+            // The old source drives its watermark deep into epoch 1.
+            for (ulong i = 1; i <= 10; i++)
+                Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 1.0 + i, 1, i, oldSrc),
+                    "old source frame " + i + " admitted");
+
+            // A REAL replacement source (re-registration) starting its own
+            // NORMAL (epoch=1, seq=1) stream must be ADMITTED - the r16
+            // watermark keyed only to the side would refuse it forever.
+            host.RegisterAuthoritySource(SeatedHandSide.Left, newSrc);
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 50.0, 1, 1, newSrc),
+                "a real replacement source starts its own epoch-1 stream at seq 1");
+
+            // The OLD source is now disowned: its tickets grant nothing.
+            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, 51.0, 1, 11, oldSrc),
+                "the old source is not the registered authority anymore");
+
+            // The new source's own watermark is once-consumed.
+            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, 50.0, 1, 1, newSrc),
+                "the replacement source's first ticket is once-consumed");
+
+            UnityEngine.Object.DestroyImmediate(hostGo);
+        }
+
+        [Test]
+        public void R17_ReRegisteredSameSource_RearmsWatermark()
+        {
+            var hostGo = new GameObject("r17hostB");
+            var host = hostGo.AddComponent<VirtualHandHost>();
+            host.IsEnabled = true;
+            var src = new FakeJointSource();
+            host.RegisterAuthoritySource(SeatedHandSide.Right, src);
+            for (ulong i = 1; i <= 5; i++)
+                Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Right, 1.0 + i, 3, i, src),
+                    "epoch 3 frame " + i + " admitted");
+
+            // Unregister (disown) then re-register the SAME source: the
+            // review's "unregister/re-register preserves old watermark"
+            // must be closed - a fresh session re-arms from seq 1.
+            host.RegisterAuthoritySource(SeatedHandSide.Right, null);
+            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Right, 9.0, 3, 6, src),
+                "while disowned nothing grants");
+            host.RegisterAuthoritySource(SeatedHandSide.Right, src);
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Right, 9.0, 3, 1, src),
+                "re-registration re-arms: seq 1 of a fresh session admitted");
+
+            UnityEngine.Object.DestroyImmediate(hostGo);
+        }
+
+        [Test]
+        public void R17_UnspecifiedSide_IsInvalid_NotRightAlias()
+        {
+            var hostGo = new GameObject("r17hostC");
+            var host = hostGo.AddComponent<VirtualHandHost>();
+            host.IsEnabled = true;
+            var src = new FakeJointSource();
+            host.RegisterAuthoritySource(SeatedHandSide.Right, src);
+
+            // The old (side == Left ? 0 : 1) mapping aliased Unspecified
+            // and any unknown value onto Right; now it must refuse.
+            Assert.IsFalse(host.TakeFrameAuthority(
+                (SeatedHandSide)0, 1.0, 1, 1, src),
+                "Unspecified side grants nothing (no Right alias)");
+            Assert.IsFalse(host.TakeFrameAuthority(
+                (SeatedHandSide)99, 1.0, 1, 1, src),
+                "an unknown side value grants nothing");
+            // The legitimate right hand still works.
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Right, 1.0, 1, 1, src),
+                "the real Right side still grants");
+
+            UnityEngine.Object.DestroyImmediate(hostGo);
+        }
+
+        [Test]
+        public void R17_TimeRegressingNewerTuple_IsRefused()
+        {
+            var hostGo = new GameObject("r17hostD");
+            var host = hostGo.AddComponent<VirtualHandHost>();
+            host.IsEnabled = true;
+            var src = new FakeJointSource();
+            host.RegisterAuthoritySource(SeatedHandSide.Left, src);
+
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 10.0, 1, 1, src),
+                "frame at t=10 admitted; time anchor set");
+            // A NEWER (epoch, seq) tuple whose clock REGRESSES must not
+            // launder through the watermark.
+            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, 9.0, 1, 2, src),
+                "newer seq with a regressed timestamp is refused");
+            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, 5.0, 2, 1, src),
+                "a newer epoch with a regressed timestamp is refused too");
+            // Forward time still advances.
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 10.1, 1, 2, src),
+                "monotonic time with a newer seq admits");
+
+            UnityEngine.Object.DestroyImmediate(hostGo);
+        }
+
     }
 }

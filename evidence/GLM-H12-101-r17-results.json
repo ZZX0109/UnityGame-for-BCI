@@ -1,0 +1,17 @@
+{
+  "task": "GLM-H12-101",
+  "round": "r17",
+  "review_round": "hb-20261203 review (codex counterexamples)",
+  "suite": "Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests (EditMode)",
+  "total": 27,
+  "passed": 27,
+  "failed": 0,
+  "exitCode": 0,
+  "changes": [
+    "watermark is SOURCE-LIFECYCLE keyed: RegisterAuthoritySource bumps a per-side source generation and DISARMS the (epoch,seq) watermark + granted-time anchor - a REAL replacement source starting its own (epoch=1, seq=1) stream is admitted; unregister/re-register re-arms likewise (review point 1+2)",
+    "strict side mapping: SideIndex refuses Unspecified/unknown values instead of aliasing them onto Right (review point 3)",
+    "monotonic granted-time anchor per side: a newer (epoch, seq) tuple whose timestamp REGRESSES below the last granted time is refused - sequence advance cannot launder a rewound clock; anchor disarmed on re-registration (review point 4)",
+    "4 new R17 tests: replacement-source admission, re-registration re-arm, Unspecified/unknown-side refusal, time-regression refusal (same-epoch and cross-epoch) with monotonic-time positive control"
+  ],
+  "sanitization": "evidence logs carry no username (residual 0)"
+}
