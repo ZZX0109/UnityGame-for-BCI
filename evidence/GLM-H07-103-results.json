@@ -1,0 +1,25 @@
+{
+  "task": "GLM-H07-103",
+  "title": "TrackingLab — replay crossover occlusion, high-speed switching and long sequences through existing filter+supervisor entries",
+  "generatedAt": "2026-12-02T15:25+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.GLMH07103Tests",
+    "resultsXml": "evidence/GLM-H07-103/targeted.xml",
+    "resultsXmlSha256": "d49b6f9d787b81c7c0ef03d00174e7a148fc3069f9c5c089ea4757b9f8f97beb",
+    "total": 5, "passed": 5, "failed": 0, "exitCode": 0
+  },
+  "acceptance": {
+    "crossTalkZero": "CrossTalkCount pinned at 0 (R8/ZeroCrossTalk test); each side's filtered trace stays on its own anchor",
+    "bucketInvariant": "valid + refused + missing == input frames per side (ThreeBucketInvariant test, both sides)",
+    "longReplayRecomputable": "3000-frame linear sweep replayed; per-frame |filtered - truth| stored in OutputRecord; max error within one key pitch (LongReplay test); trajectory/error/recovery recomputable from the record alone"
+  },
+  "deliverables": {
+    "driver": "Assets/VirtualHand/Experiments/Tracking/TrackingLabDriver.cs (PlayScenario/RecoveryTimeSeconds/Summary)",
+    "builder": "Assets/VirtualHand/Experiments/Tracking/Editor/TrackingLabBuilder.cs (synthetic fixtures: baseline, crossover, high-speed switch, clock gap, recovery, 3000-frame sweep)",
+    "tests": "Assets/VirtualHand/Tests/GLMH07103Tests.cs",
+    "reusedEntries": "TrackingStabilityFilter.ProcessWithRotations (accepted filter) + GLMH07102Runtime.Report (accepted supervisor, r5 epoch semantics); the lab only drives and records - no production routing writes"
+  },
+  "provenance": "every record carries side, time, measured flag, supervision code and source letter (m/l/r); coordinates are world metres, seconds clock"
+}

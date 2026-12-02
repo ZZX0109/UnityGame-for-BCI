@@ -1,0 +1,16 @@
+{
+    "name": "Neuralife.VirtualHand.Experiments.Tracking",
+    "rootNamespace": "Neuralife.VirtualHand.Experiments.Tracking",
+    "references": [
+        "Neuralife.VirtualHand.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
