@@ -62,7 +62,9 @@
 - Completed actual functionality: all mandatory R18 P0 and P1 work, including
   reviewer-found fail-closed, identity-nullability, Transfer-pose, and replay
   lifecycle corrections.
-- Data: 322 contact/grasp rows and 48 accepted palm observations; SHA-256 values
+- Data: the pre-mode-coverage checkpoint had 322 contact/grasp rows and 48
+  accepted palm observations; its hashes were superseded after the final
+  Pinch/Tripod/Power coverage pass. Current SHA-256 values
   are frozen in `DataHashes.sha256`.
 - Verification: R18 EditMode 2/2, R18 PlayMode 1/1, full PlayMode 84/84. Full
   EditMode 509/510 with the unrelated NullGfx outline pixel test failing again
@@ -74,3 +76,23 @@
   failure remains outside R18 scope.
 - Next stage: commit sanitized evidence, push the Astra branch, and append the
   delivery receipt to the Blackboard interaction area.
+
+## 2026-12-02 11:55:13 +08:00
+
+- Cloud status: `CLOUD_ACTIVE`; after the first delivery, GLM claimed
+  `GLM-H01-104` (anthropometry profile) in its isolated worktree. Its scope is
+  disjoint from R18 ContactGrasp/Host/geometry files.
+- Astra published checkpoint: `fef9752`; a final mode-coverage commit is being
+  prepared because data inspection showed the first published trace exercised
+  only Pinch.
+- Completed actual functionality added: Trace A now progresses through Pinch,
+  Tripod, and Power using real confirmed finger contacts and existing
+  coordinator `GraspMaintained` transitions/mapper `Update` commands.
+- Final data: 408 contact/grasp rows and 56 accepted palm observations, with
+  refreshed hashes in `DataHashes.sha256`.
+- Verification after the addition: targeted ContactGrasp PlayMode 1/1 and full
+  PlayMode 84/84 passed. The previously recorded full EditMode result and its
+  stable unrelated NullGfx failure are unchanged.
+- Conflict/blocker: none; GLM H01 files do not overlap.
+- Next stage: commit, push refreshed data/evidence, and append a Blackboard
+  supersession message so GLM does not consume the earlier data hashes.

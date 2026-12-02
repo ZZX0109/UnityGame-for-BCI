@@ -1,22 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-02 03:45:27Z" end-time="2026-12-02 03:45:30Z" duration="3.3279829">
-  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="84" result="Passed" start-time="2026-12-02 03:45:27Z" end-time="2026-12-02 03:45:30Z" duration="3.327983" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-02 03:53:21Z" end-time="2026-12-02 03:53:25Z" duration="3.8123895">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="84" result="Passed" start-time="2026-12-02 03:53:21Z" end-time="2026-12-02 03:53:25Z" duration="3.812390" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
     <properties />
-    <test-suite type="Assembly" id="1112" name="Neuralife.VirtualHand.PlayTests.dll" fullname="WORKTREE/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="84" result="Passed" start-time="2026-12-02 03:45:27Z" end-time="2026-12-02 03:45:30Z" duration="3.322083" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <test-suite type="Assembly" id="1112" name="Neuralife.VirtualHand.PlayTests.dll" fullname="WORKTREE/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="84" result="Passed" start-time="2026-12-02 03:53:21Z" end-time="2026-12-02 03:53:25Z" duration="3.806693" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
       <properties>
-        <property name="_PID" value="50844" />
+        <property name="_PID" value="20700" />
         <property name="_APPDOMAIN" value="Unity Child Domain" />
         <property name="platform" value="PlayMode" />
       </properties>
-      <test-suite type="TestSuite" id="1113" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="80" result="Passed" start-time="2026-12-02 03:45:27Z" end-time="2026-12-02 03:45:30Z" duration="3.321697" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <test-suite type="TestSuite" id="1113" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="80" result="Passed" start-time="2026-12-02 03:53:21Z" end-time="2026-12-02 03:53:25Z" duration="3.806351" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
         <properties />
-        <test-suite type="TestSuite" id="1114" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="80" result="Passed" start-time="2026-12-02 03:45:27Z" end-time="2026-12-02 03:45:30Z" duration="3.321529" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <test-suite type="TestSuite" id="1114" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="80" result="Passed" start-time="2026-12-02 03:53:21Z" end-time="2026-12-02 03:53:25Z" duration="3.806227" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
           <properties />
-          <test-suite type="TestSuite" id="1116" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="65" result="Passed" start-time="2026-12-02 03:45:27Z" end-time="2026-12-02 03:45:30Z" duration="3.321240" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <test-suite type="TestSuite" id="1116" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="65" result="Passed" start-time="2026-12-02 03:53:21Z" end-time="2026-12-02 03:53:25Z" duration="3.805948" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
             <properties />
-            <test-suite type="TestFixture" id="1029" name="ContactGraspLabSceneTests" fullname="Neuralife.VirtualHand.PlayTests.ContactGraspLabSceneTests" classname="Neuralife.VirtualHand.PlayTests.ContactGraspLabSceneTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-02 03:45:27Z" end-time="2026-12-02 03:45:30Z" duration="3.319895" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <test-suite type="TestFixture" id="1029" name="ContactGraspLabSceneTests" fullname="Neuralife.VirtualHand.PlayTests.ContactGraspLabSceneTests" classname="Neuralife.VirtualHand.PlayTests.ContactGraspLabSceneTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-02 03:53:21Z" end-time="2026-12-02 03:53:25Z" duration="3.804669" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
               <properties />
-              <test-case id="1030" name="SceneReplayProducesPinchHandoverLostAndSwitchTrace" fullname="Neuralife.VirtualHand.PlayTests.ContactGraspLabSceneTests.SceneReplayProducesPinchHandoverLostAndSwitchTrace" methodname="SceneReplayProducesPinchHandoverLostAndSwitchTrace" classname="Neuralife.VirtualHand.PlayTests.ContactGraspLabSceneTests" runstate="Runnable" seed="1514202485" result="Passed" start-time="2026-12-02 03:45:27Z" end-time="2026-12-02 03:45:30Z" duration="3.314595" asserts="0">
+              <test-case id="1030" name="SceneReplayProducesPinchHandoverLostAndSwitchTrace" fullname="Neuralife.VirtualHand.PlayTests.ContactGraspLabSceneTests.SceneReplayProducesPinchHandoverLostAndSwitchTrace" methodname="SceneReplayProducesPinchHandoverLostAndSwitchTrace" classname="Neuralife.VirtualHand.PlayTests.ContactGraspLabSceneTests" runstate="Runnable" seed="1036001074" result="Passed" start-time="2026-12-02 03:53:21Z" end-time="2026-12-02 03:53:25Z" duration="3.799447" asserts="0">
                 <properties>
                   <property name="_JOINTYPE" value="UnityCombinatorial" />
                 </properties>

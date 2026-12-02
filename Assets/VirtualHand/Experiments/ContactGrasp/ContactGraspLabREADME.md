@@ -46,7 +46,9 @@ one another.
 
 ## Required scenarios
 
-- A: left pinch on object 101, then release.
+- A: left pinch on object 101, then live Tripod and Power upgrades, then
+  release. The existing coordinator emits each mode change; the lab does not
+  classify grasps itself.
 - B: left ownership, right receiver grasp, pending handover, transfer, and right
   release.
 - C: tracking loss, epoch restart, explicit separation, reacquisition, then

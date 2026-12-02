@@ -8,8 +8,9 @@
   `FirstPersonHands.prefab` with sphere 101, cube 202, and cylinder 303.
 - Actual Elena skin geometry -> Host authorization -> existing contact FSM ->
   existing bimanual ownership -> existing preview mapper/sink.
-- Pinch, Tripod, and Power updates arise from the existing coordinator as
-  eligible fingers enter; no experiment-side grasp classification.
+- Pinch, Tripod, and Power are all exercised in Trace A. Mode updates arise
+  from the existing coordinator as eligible fingers enter; no experiment-side
+  grasp classification.
 - Trace A: left attach/release; Trace B: left-to-right transfer/release; Trace C:
   tracking loss, epoch-safe separated recovery, and `ObjectSwitch` cancellation.
 - Accepted palm/object observations reuse `PalmManipulationRecorder` without
@@ -29,8 +30,8 @@ non-mirrored frame whose exact `inputSource` is `replay`; replay cannot claim
 
 ## Generated data
 
-- `ContactGraspTrace.ndjson`: 322 records in the latest final run.
-- `PalmAcceptedRuntimeObservations.ndjson`: 48 accepted observations in the
+- `ContactGraspTrace.ndjson`: 408 records in the latest final run.
+- `PalmAcceptedRuntimeObservations.ndjson`: 56 accepted observations in the
   latest final run.
 - Both files use deterministic invariant-culture serialization and declare
   synthetic provenance.
@@ -56,7 +57,8 @@ test run.
 - Contact/Host/scene/test: `5291c69`.
 - Fail-closed snapshot and confirmed object-switch grasp: `afac4f9`.
 - Transfer pose, trace identity, and replay-lifecycle fixes: `1c15cea`.
-- Evidence/documentation: this file's containing commit.
+- Initial evidence/documentation: `fef9752`.
+- Mode-coverage and refreshed evidence: this file's containing commit.
 
 ## Independent review corrections
 
