@@ -1,0 +1,16 @@
+{
+  "task": "GLM-H02-103",
+  "title": "Configurable DIP flexion inference fallback over the frozen 20-control contract",
+  "testRun": {
+    "framework": "Unity 2022.3.62f3c1 batchmode EditMode",
+    "filter": "Neuralife.VirtualHand.Tests.GLMH02103Tests",
+    "total": 11,
+    "passed": 11,
+    "failed": 0,
+    "exitCode": 0,
+    "xmlSha256": "af84e1130ffb24bf8911e97e566e39996eeb04d87e7a49714718fbaf7651db64"
+  },
+  "pairs": "5/6, 9/10, 13/14, 17/18 (frozen HandJointLab labels)",
+  "provenance": "input measurement and Inference output strictly separated; no authority promotion; software-only fixture",
+  "integration": "existing JointCommandComposer.Compose + existing Elena HandRigDriver.SetControls drive the real index DIP bone (>2 deg) in an isolated fixture"
+}

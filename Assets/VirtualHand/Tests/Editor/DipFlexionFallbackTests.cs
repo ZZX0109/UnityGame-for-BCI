@@ -1,0 +1,333 @@
+using System;
+using System.Collections.Generic;
+using Neuralife.VirtualHand.Control;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+
+namespace Neuralife.VirtualHand.Tests
+{
+    /// <summary>
+    /// GLM-H02-103 targeted EditMode tests: the DIP fallback inference emits
+    /// a sparse Inference layer ONLY for authorized missing DIP channels of
+    /// an admitted measurement layer; measured DIP priority, disabled
+    /// default, invalid config fail-closed, stale/crossed input refusal and
+    /// measured-DIP recovery are all typed. The integration fixture drives
+    /// the composed result through the existing HandRigDriver and reads the
+    /// actual Elena bone localRotation.
+    /// </summary>
+    public class GLMH02103Tests
+    {
+        const int Channels = JointCommandLayer.ChannelCount;
+
+        static JointCommandLayer Measurement(float[] values, bool[] mask)
+        {
+            return new JointCommandLayer(
+                "Measurement/test", JointCommandProvenance.Measurement,
+                authority: 100, mask, values,
+                new[] { JointDofKind.Flexion, JointDofKind.Spread });
+        }
+
+        static JointCommandLayer FullMeasurement(int pipIndex, float pipValue)
+        {
+            var values = new float[Channels];
+            var mask = new bool[Channels];
+            for (int i = 0; i < Channels; i++) { mask[i] = true; values[i] = 0.5f; }
+            values[pipIndex] = pipValue;
+            return Measurement(values, mask);
+        }
+
+        static DipFlexionFallback.PairConfig Cfg(bool enabled, float ratio)
+        {
+            return new DipFlexionFallback.PairConfig { Enabled = enabled, Ratio = ratio };
+        }
+
+        // ---- core inference ------------------------------------------------
+
+        [Test]
+        public void MissingDip_WithEnabledPair_EmitsInferenceLayer()
+        {
+            // Index PIP measured at 0.8, DIP absent (unmasked); ratio 0.5.
+            var values = new float[Channels];
+            var mask = new bool[Channels];
+            mask[5] = true; values[5] = 0.8f;   // Index PIP measured
+            mask[6] = false;                    // Index DIP explicitly absent
+            var measured = Measurement(values, mask);
+
+            var fallback = new DipFlexionFallback(new[]
+            {
+                Cfg(false, 0f), Cfg(false, 0f), Cfg(false, 0f),
+                Cfg(true, 0.5f), // only the LAST pair maps 17/18... pairs are index/middle/ring/little
+            });
+            // The 4 pairs are 5/6, 9/10, 13/14, 17/18; enable the INDEX pair instead.
+            fallback = new DipFlexionFallback(new[]
+            {
+                Cfg(true, 0.5f), Cfg(false, 0f), Cfg(false, 0f), Cfg(false, 0f),
+            });
+
+            var result = fallback.TryBuildLayer(measured, epoch: 7, "Left");
+            Assert.AreEqual(DipFlexionFallback.Outcome.Produced, result.Outcome, result.Note);
+            Assert.IsNotNull(result.Layer);
+            Assert.AreEqual(JointCommandProvenance.Inference, result.Layer.Provenance);
+            Assert.AreEqual("DipFallback/Left/e7", result.Layer.Name);
+
+            // Sparse: exactly ONE channel (6) is masked, value = 0.8 × 0.5.
+            int maskedCount = 0;
+            for (int i = 0; i < Channels; i++)
+            {
+                if (result.Layer.Mask[i])
+                {
+                    maskedCount++;
+                    Assert.AreEqual(6, i, "only the authorized missing DIP is masked");
+                    Assert.AreEqual(0.4f, result.Layer.Values[6], 1e-5f,
+                        "DIP = clamp01(PIP × ratio)");
+                }
+            }
+            Assert.AreEqual(1, maskedCount, "sparse layer touches only the missing DIP");
+            Assert.AreEqual(1, result.Layer.SupportedDofs.Count);
+            Assert.AreEqual(JointDofKind.Flexion, result.Layer.SupportedDofs[0]);
+        }
+
+        [Test]
+        public void MeasuredDip_IsRespected_NeverOverridden()
+        {
+            var values = new float[Channels];
+            var mask = new bool[Channels];
+            mask[5] = true; values[5] = 0.8f;  // Index PIP measured
+            mask[6] = true; values[6] = 0.1f;  // Index DIP MEASURED — must win
+            var measured = Measurement(values, mask);
+
+            var fallback = new DipFlexionFallback(new[]
+            {
+                Cfg(true, 0.5f), Cfg(false, 0f), Cfg(false, 0f), Cfg(false, 0f),
+            });
+            var result = fallback.TryBuildLayer(measured, epoch: 1, "Left");
+            Assert.AreEqual(DipFlexionFallback.Outcome.NothingToDo, result.Outcome);
+            StringAssert.Contains("dip_observed_respected", result.Note);
+        }
+
+        [Test]
+        public void DefaultInstance_IsFullyDisabled()
+        {
+            var fallback = DipFlexionFallback.CreateDisabled();
+            var values = new float[Channels];
+            var mask = new bool[Channels];
+            mask[5] = true; values[5] = 0.8f;
+            var result = fallback.TryBuildLayer(Measurement(values, mask), 1, "Left");
+            Assert.AreEqual(DipFlexionFallback.Outcome.NothingToDo, result.Outcome);
+            StringAssert.Contains("pair0:disabled", result.Note);
+        }
+
+        [Test]
+        public void InvalidRatio_FailsClosed_Typed()
+        {
+            foreach (var bad in new[] { float.NaN, float.PositiveInfinity, -0.1f, 1.1f })
+            {
+                var fallback = new DipFlexionFallback(new[]
+                {
+                    Cfg(true, bad), Cfg(false, 0f), Cfg(false, 0f), Cfg(false, 0f),
+                });
+                var result = fallback.TryBuildLayer(
+                    FullMeasurement(5, 0.8f), 1, "Left");
+                Assert.AreEqual(DipFlexionFallback.Outcome.InvalidConfig, result.Outcome,
+                    "ratio " + bad + " must fail closed");
+                Assert.IsNull(result.Layer);
+            }
+        }
+
+        [Test]
+        public void WrongConfigLength_FailsClosed()
+        {
+            var fallback = new DipFlexionFallback(new DipFlexionFallback.PairConfig[3]);
+            var result = fallback.TryBuildLayer(FullMeasurement(5, 0.8f), 1, "Left");
+            Assert.AreEqual(DipFlexionFallback.Outcome.InvalidConfig, result.Outcome);
+            Assert.IsNull(result.Layer);
+        }
+
+        [Test]
+        public void NullLayer_AndNonMeasurementProvenance_AreTypedRefusals()
+        {
+            var fallback = new DipFlexionFallback(new[]
+            {
+                Cfg(true, 0.5f), Cfg(false, 0f), Cfg(false, 0f), Cfg(false, 0f),
+            });
+            var nullResult = fallback.TryBuildLayer(null, 1, "Left");
+            Assert.AreEqual(DipFlexionFallback.Outcome.InvalidInput, nullResult.Outcome);
+
+            // An inference-class input is NOT promoted to measurement input.
+            var inferenceLayer = new JointCommandLayer(
+                "Other/inference", JointCommandProvenance.Inference, 10,
+                new bool[Channels], new float[Channels],
+                new[] { JointDofKind.Flexion });
+            var result = fallback.TryBuildLayer(inferenceLayer, 1, "Left");
+            Assert.AreEqual(DipFlexionFallback.Outcome.InvalidInput, result.Outcome);
+            StringAssert.Contains("no promotion", result.Note);
+        }
+
+        [Test]
+        public void NonFiniteMaskedChannel_IsTypedInvalidInput()
+        {
+            var values = new float[Channels];
+            var mask = new bool[Channels];
+            mask[5] = true; values[5] = float.NaN; // masked PIP is non-finite
+            var fallback = new DipFlexionFallback(new[]
+            {
+                Cfg(true, 0.5f), Cfg(false, 0f), Cfg(false, 0f), Cfg(false, 0f),
+            });
+            var result = fallback.TryBuildLayer(Measurement(values, mask), 1, "Left");
+            Assert.AreEqual(DipFlexionFallback.Outcome.InvalidInput, result.Outcome);
+            StringAssert.Contains("non-finite", result.Note);
+        }
+
+        [Test]
+        public void PipAbsent_SkipsPair_Typed()
+        {
+            var values = new float[Channels];
+            var mask = new bool[Channels];
+            mask[6] = false; // DIP absent AND PIP absent (unknown)
+            var fallback = new DipFlexionFallback(new[]
+            {
+                Cfg(true, 0.5f), Cfg(false, 0f), Cfg(false, 0f), Cfg(false, 0f),
+            });
+            var result = fallback.TryBuildLayer(Measurement(values, mask), 1, "Left");
+            Assert.AreEqual(DipFlexionFallback.Outcome.NothingToDo, result.Outcome);
+            StringAssert.Contains("pip_absent_skipped", result.Note);
+        }
+
+        [Test]
+        public void Recovery_MeasuredDipResume_StopsInference()
+        {
+            // Frame 1: DIP missing → inference produced.
+            var valuesA = new float[Channels];
+            var maskA = new bool[Channels];
+            maskA[5] = true; valuesA[5] = 0.8f;
+            var fallback = new DipFlexionFallback(new[]
+            {
+                Cfg(true, 0.5f), Cfg(false, 0f), Cfg(false, 0f), Cfg(false, 0f),
+            });
+            var r1 = fallback.TryBuildLayer(Measurement(valuesA, maskA), 3, "Left");
+            Assert.AreEqual(DipFlexionFallback.Outcome.Produced, r1.Outcome);
+
+            // Frame 2: DIP measurement RECOVERS → inference must stop, and
+            // the older inferred value can never be reclassified as measured.
+            var valuesB = new float[Channels];
+            var maskB = new bool[Channels];
+            maskB[5] = true; valuesB[5] = 0.8f;
+            maskB[6] = true; valuesB[6] = 0.2f;
+            var r2 = fallback.TryBuildLayer(Measurement(valuesB, maskB), 4, "Left");
+            Assert.AreEqual(DipFlexionFallback.Outcome.NothingToDo, r2.Outcome);
+            StringAssert.Contains("dip_observed_respected", r2.Note);
+            Assert.IsNull(r2.Layer, "recovery emits no new inference layer");
+        }
+
+        [Test]
+        public void Determinism_SameInputs_SameResult()
+        {
+            var fallback = new DipFlexionFallback(new[]
+            {
+                Cfg(true, 0.5f), Cfg(false, 0f), Cfg(false, 0f), Cfg(false, 0f),
+            });
+            // PIP measured, DIP absent: the producing path (not NothingToDo).
+            var values = new float[Channels];
+            var mask = new bool[Channels];
+            mask[5] = true; values[5] = 0.8f;
+            var r1 = fallback.TryBuildLayer(Measurement(values, mask), 7, "Left");
+            var r2 = fallback.TryBuildLayer(Measurement(values, mask), 7, "Left");
+            Assert.AreEqual(DipFlexionFallback.Outcome.Produced, r1.Outcome);
+            Assert.AreEqual(r1.Outcome, r2.Outcome);
+            Assert.AreEqual(r1.Note, r2.Note);
+            Assert.AreEqual(r1.Layer.Values[6], r2.Layer.Values[6], 1e-6f);
+            Assert.AreEqual(r1.Layer.Name, r2.Layer.Name);
+        }
+
+        // ---- integration: composer + real Elena HandRigDriver ---------------
+
+        [Test]
+        public void ComposerToDriver_FallbackValueDrivesRealBone()
+        {
+            // Real Elena right-hand driver from the frozen prefab.
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab");
+            Assert.IsNotNull(prefab, "the frozen Elena prefab must resolve");
+
+            var root = new GameObject("H02103FixtureRoot");
+            try
+            {
+                var instance = UnityEngine.Object.Instantiate(prefab, root.transform);
+                var driver = instance.GetComponentInChildren<HandRigDriver>(true);
+                Assert.IsNotNull(driver, "the prefab must carry a HandRigDriver");
+                driver.CacheBones();
+
+                // Baseline: all-zero controls, record the index DIP bone rotation.
+                var zero = new float[Channels];
+                driver.SetControls(zero);
+                Transform dipBone = FindBone(driver, "index_03");
+                Assert.IsNotNull(dipBone, "the index DIP bone must exist in the rig");
+                Quaternion baseline = dipBone.localRotation;
+
+                // Measurement: PIP measured 1.0, DIP absent; ratio 0.5 → DIP 0.5.
+                var values = new float[Channels];
+                var mask = new bool[Channels];
+                mask[5] = true; values[5] = 1f;
+                var measured = Measurement(values, mask);
+
+                var fallback = new DipFlexionFallback(new[]
+                {
+                    Cfg(true, 0.5f), Cfg(false, 0f), Cfg(false, 0f), Cfg(false, 0f),
+                });
+                var result = fallback.TryBuildLayer(measured, epoch: 1, "Right");
+                Assert.AreEqual(DipFlexionFallback.Outcome.Produced, result.Outcome);
+
+                // Compose both layers with the EXISTING composer.
+                var composer = new JointCommandComposer(DefaultLimits());
+                var composition = composer.Compose(new List<JointCommandLayer>
+                {
+                    measured, result.Layer,
+                }, dt: 0.02f);
+                Assert.IsTrue(composition.Valid, "composition must be drivable");
+                Assert.AreEqual("DipFallback/Right/e1", composition.Winner[6],
+                    "the inference layer wins the missing DIP channel");
+
+                // Drive through the EXISTING SetControls and read the bone.
+                driver.SetControls(composition.Controls);
+                float angle = Quaternion.Angle(baseline, dipBone.localRotation);
+                Assert.Greater(angle, 2f,
+                    "the inferred DIP value must move the real Elena bone");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+            }
+        }
+
+        static JointCommandLimits DefaultLimits()
+        {
+            var romMin = new float[Channels];
+            var romMax = new float[Channels];
+            var vmax = new float[Channels];
+            var amax = new float[Channels];
+            var dof = new JointDofKind[Channels];
+            for (int i = 0; i < Channels; i++)
+            {
+                romMax[i] = 1f;
+                vmax[i] = 1000f;
+                amax[i] = 1000f;
+                dof[i] = JointDofKind.Flexion;
+            }
+            dof[3] = JointDofKind.Spread; // opposition/spread family
+            dof[7] = JointDofKind.Spread;
+            dof[11] = JointDofKind.Spread;
+            dof[15] = JointDofKind.Spread;
+            dof[19] = JointDofKind.Spread;
+            return new JointCommandLimits(romMin, romMax, vmax, amax, dof);
+        }
+
+        static Transform FindBone(HandRigDriver driver, string boneName)
+        {
+            foreach (Transform t in driver.GetComponentsInChildren<Transform>(true))
+                if (t.name.StartsWith(boneName, StringComparison.OrdinalIgnoreCase))
+                    return t;
+            return null;
+        }
+    }
+}
