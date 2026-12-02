@@ -6,15 +6,16 @@ using Neuralife.VirtualHand.Diagnostics;
 namespace Neuralife.VirtualHand
 {
     /// <summary>
-    /// GLM-H12-101 (rework 4): the real SCENE caller for the keyboard lab.
+    /// GLM-H12-101 (rework 6): the real SCENE caller for the keyboard lab.
     ///
-    /// A scene contact source (e.g. VirtualKeyboardLabSceneBuilder board +
-    /// SetProbe) reports positioned fingertip contacts in BOARD-LOCAL space;
-    /// this component owns the episode lifecycle (Down/Up with explicit
-    /// episode ids), feeds every authorized contact through the frozen
-    /// canonical seam, and drives a KeyboardTextBuffer. Direct character
-    /// injection is impossible: the buffer is private and only reachable
-    /// through positioned, authorized, episode-identified events.
+    /// A scene contact source (the KeyboardLabSceneDriver component that
+    /// ships IN VirtualKeyboardLab.unity, building board + probe points)
+    /// reports positioned fingertip contacts in BOARD-LOCAL space; this
+    /// component owns the episode lifecycle (Down/Up with explicit episode
+    /// ids), feeds every authorized contact through the frozen canonical
+    /// seam, and drives a KeyboardTextBuffer. Direct character injection is
+    /// impossible: the buffer is private and only reachable through
+    /// positioned, authorized, episode-identified events.
     /// </summary>
     [AddComponentMenu("Neuralife/Virtual Hand/Keyboard Contact Ingress")]
     [DisallowMultipleComponent]

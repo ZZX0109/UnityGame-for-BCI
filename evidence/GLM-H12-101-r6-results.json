@@ -1,0 +1,23 @@
+{
+  "task": "GLM-H12-101",
+  "title": "keyboard lab — rework 6 (scene wiring, phantom type realized, report refreshed)",
+  "generatedAt": "2026-12-02T11:05+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.KeyboardLabTests;Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests",
+    "resultsXml": "Logs/glm-h12-101-r6-results.xml",
+    "resultsXmlSha256": "d69c6dd71da5d8e37938f0275a5839c96e2d08f4ea23609b5900458ddd881984",
+    "total": 19, "passed": 19, "failed": 0, "exitCode": 0
+  },
+  "reviewDefectsClosed": [
+    "zero .unity/.prefab/.asset changes -> new Assets/VirtualHand/Scenes/VirtualKeyboardLab.unity (+.meta); KeyboardBoard GameObject serializes KeyboardContactIngress (guid b01347bd677943d4b81edb5d080ec472) and KeyboardLabSceneDriver (guid 7c1f4a2e9d3b48c6a0e5d21b8f6c9a33) with real fileID cross-references; Ingress GUID serialized references 0 -> 1 scene",
+    "phantom VirtualKeyboardLabSceneBuilder -> realized as the concrete KeyboardLabSceneDriver component present IN the scene; both class docs updated to reference the real type",
+    "stale report.md -> fully refreshed to the actual implementation: frozen 19 mm pitch, episode-identity event model, KeyboardLabTests 17/17 + new wiring tests 2/2"
+  ],
+  "newCases": [
+    { "name": "R6_Scene_ReferencesIngressAndDriver_NoOrphanGuids", "result": "Passed" },
+    { "name": "R6_DriverPlan_ConfirmsAllLetters_ZeroMissed", "result": "Passed", "detail": "driver executes 26 probe steps -> confirmed=26, missed/duplicate/staleUp=0, buffer text == QWERTYUIOPASDFGHJKLZXCVBNM (row-major ExpectedLetters order)" }
+  ],
+  "hostAuthorityNote": "events flow scene source -> ingress.HandleContactDown/Up -> private buffer through the canonical VirtualKeyboardGeometry seam; no direct injection path added"
+}
