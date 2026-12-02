@@ -447,9 +447,9 @@ namespace Neuralife.VirtualHand
                     out decision);
 
             EnsureDrivers();
-            if (!route.Driver || !route.Driver.isActiveAndEnabled)
+            if (!route.Driver || !route.Driver.enabled)
                 return Reject(route, frame, AuthorizedHandInputRefusal.DriverUnavailable,
-                    "No active claimed HandRigDriver exists for this side.", out decision);
+                    "No enabled claimed HandRigDriver exists for this side.", out decision);
             if (frame.Epoch <= 0)
                 return Reject(route, frame, AuthorizedHandInputRefusal.InvalidEpoch,
                     "epoch must be positive.", out decision);
@@ -668,6 +668,13 @@ namespace Neuralife.VirtualHand
                 if (left) left.ReleaseControlWriter(this);
                 return false;
             }
+            if ((left && !left.PrepareRoutedControls(this)) ||
+                (right && !right.PrepareRoutedControls(this)))
+            {
+                if (left) left.ReleaseControlWriter(this);
+                if (right) right.ReleaseControlWriter(this);
+                return false;
+            }
             _left.Driver = left;
             _right.Driver = right;
             return true;
@@ -738,7 +745,18 @@ namespace Neuralife.VirtualHand
                 return false;
             var ingress = route.Ingress;
             if (!ingress.Provider.TryGetWrist(side, out var position, out var rotation))
-                return false;
+            {
+                // ControllerHandPair runs before the router. A software frame may
+                // therefore need its admitted wrist to reveal the visual root before
+                // the first finger write can publish FINAL_OUTPUT. Exposing only this
+                // pending wrist breaks that cold-start cycle without treating the
+                // software lane as measured input or bypassing the sole rig writer.
+                LaneState pending = SelectHighestWristLane(ingress);
+                if (pending == null || !pending.Active || !pending.HasWrist)
+                    return false;
+                position = pending.WristPositionM;
+                rotation = pending.WristRotation;
+            }
             pose = new Pose(position, rotation);
             return true;
         }
@@ -817,7 +835,7 @@ namespace Neuralife.VirtualHand
             }
 
             LoseTracked(side, route);
-            if (!driver || !driver.isActiveAndEnabled)
+            if (!driver || !driver.enabled)
             {
                 if (route.Ingress.HasAuthorizedSoftware)
                     LoseAllAuthorizedLanes(route,
@@ -829,6 +847,15 @@ namespace Neuralife.VirtualHand
             CaptureIntentLanes(side, route);
             if (ApplyAuthorized(route, dt, updateTick))
                 return;
+
+            // Hidden seated/mirror hands retain authorized state through the
+            // path above, but non-authorized providers must not wake or advance a
+            // visual root that ControllerHandPair intentionally hid.
+            if (!driver.isActiveAndEnabled)
+            {
+                route.ControllerPose = false;
+                return;
+            }
 
             if (IntentSource != null && (!controllerPair || controllerPair.CanRouteIntent(side)))
             {

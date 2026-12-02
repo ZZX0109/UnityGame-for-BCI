@@ -281,6 +281,12 @@ namespace Neuralife.VirtualHand
                 ClearIntent();
             if (inputRouter)
             {
+                // Revoke synchronously at the Host boundary. Unity does not invoke
+                // MonoBehaviour.OnDisable for every edit-time/manual lifecycle
+                // transition, and callers must never be able to reuse a capability
+                // after IsEnabled has crossed false.
+                if (!_enabled)
+                    inputRouter.RevokeAllAuthorizedInput();
                 inputRouter.enabled = _enabled;
                 if (inputRouter.controllerPair)
                 {

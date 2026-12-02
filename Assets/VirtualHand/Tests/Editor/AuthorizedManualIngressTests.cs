@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -284,10 +285,13 @@ namespace Neuralife.VirtualHand.Tests
         {
             using var h = new ProductionHandsFixture();
             var grant = h.Authorize(AuthorizedHandInputSource.Manual, "sandbox.wrist-only");
-            var zero = Controls(0f);
+            // A wrist-only logical update carries the currently displayed finger
+            // controls unchanged. Elena's authored open pose has 0.5 spread on five
+            // channels, so a zero array would be a real finger command, not a no-op.
+            var unchanged = (float[])h.Pair.leftHand.LastControls.Clone();
             Assert.That(h.Submit(grant, Frame(SeatedHandSide.Left,
                 AuthorizedHandInputSource.Manual, "sandbox.wrist-only", 1, 1, 1d,
-                zero, true, Vector3.left * 0.1f, Quaternion.identity)), Is.True);
+                unchanged, true, Vector3.left * 0.1f, Quaternion.identity)), Is.True);
             h.Router.RouteInputForTesting(0.02f, 1);
             h.Pair.ApplyBeforeRenderWristSamples(default, default);
             h.Host.TryGetAuthorizedInputSnapshot(SeatedHandSide.Left, out var first);
@@ -297,7 +301,7 @@ namespace Neuralife.VirtualHand.Tests
 
             Assert.That(h.Submit(grant, Frame(SeatedHandSide.Left,
                 AuthorizedHandInputSource.Manual, "sandbox.wrist-only", 1, 2, 2d,
-                zero, true, Vector3.left * 0.2f,
+                unchanged, true, Vector3.left * 0.2f,
                 Quaternion.Euler(0f, 10f, 0f))), Is.True);
             h.Router.RouteInputForTesting(0.02f, 2);
             h.Pair.ApplyBeforeRenderWristSamples(default, default);
@@ -550,7 +554,13 @@ namespace Neuralife.VirtualHand.Tests
                     Left = Load("ElenaHand_L", true);
                     Right = Load("ElenaHand_R", false);
                     Router = Root.AddComponent<HandInputRouter>();
+                    // Plain EditMode objects do not receive MonoBehaviour.Awake.
+                    // Invoke the production initializer instead of duplicating its
+                    // driver-binding logic in this fixture.
+                    InvokePrivateLifecycle(Router, "Awake");
                     Host = Root.AddComponent<VirtualHandHost>();
+                    Host.inputRouter = Router;
+                    InvokePrivateLifecycle(Host, "Awake");
                     Assert.That(Host.inputRouter, Is.SameAs(Router));
                 }
                 catch
@@ -627,12 +637,19 @@ namespace Neuralife.VirtualHand.Tests
                     var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
                     Assert.That(prefab, Is.Not.Null);
                     Root = (GameObject)PrefabUtility.InstantiatePrefab(prefab, Origin.transform);
-                    Router = Root.GetComponent<HandInputRouter>();
-                    Host = Root.GetComponent<VirtualHandHost>();
-                    Pair = Root.GetComponent<ControllerHandPair>();
+                    Router = Root.GetComponentInChildren<HandInputRouter>(true);
+                    Host = Root.GetComponentInChildren<VirtualHandHost>(true);
+                    Pair = Root.GetComponentInChildren<ControllerHandPair>(true);
                     Assert.That(Router, Is.Not.Null);
                     Assert.That(Host, Is.Not.Null);
                     Assert.That(Pair, Is.Not.Null);
+                    Assert.That(Pair.leftHand, Is.Not.Null);
+                    Assert.That(Pair.rightHand, Is.Not.Null);
+                    Assert.That(Pair.leftHand.CacheBones(), Is.True);
+                    Assert.That(Pair.rightHand.CacheBones(), Is.True);
+                    InvokePrivateLifecycle(Router, "Awake");
+                    Host.inputRouter = Router;
+                    InvokePrivateLifecycle(Host, "Awake");
                     Assert.That(Pair.leftHand.HasNativeProfileBindings, Is.True);
                     Assert.That(Pair.rightHand.HasNativeProfileBindings, Is.True);
                 }
@@ -671,6 +688,15 @@ namespace Neuralife.VirtualHand.Tests
                 else
                     PlayerPrefs.DeleteKey(key);
             }
+        }
+
+        static void InvokePrivateLifecycle(MonoBehaviour target, string methodName)
+        {
+            MethodInfo method = target.GetType().GetMethod(methodName,
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(method, Is.Not.Null,
+                $"{target.GetType().Name}.{methodName} must exist");
+            method.Invoke(target, null);
         }
     }
 }

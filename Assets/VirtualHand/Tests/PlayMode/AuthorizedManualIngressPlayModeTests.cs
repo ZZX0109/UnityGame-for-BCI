@@ -30,19 +30,25 @@ namespace Neuralife.VirtualHand.PlayTests
 
             var manual = h.Authorize(AuthorizedHandInputSource.Manual, "play.manual");
             var replay = h.Authorize(AuthorizedHandInputSource.Replay, "play.replay");
-            float[] manualIndex = Controls(4, 5, 6);
-            float[] replayMiddle = Controls(8, 9, 10);
+            float[] manualIndex = Controls(h.Pair.leftHand, 4, 5, 6);
+            float[] replayMiddleLeft = Controls(h.Pair.leftHand, 8, 9, 10);
+            float[] replayMiddleRight = Controls(h.Pair.rightHand, 8, 9, 10);
             h.Submit(manual, Frame(SeatedHandSide.Left,
                 AuthorizedHandInputSource.Manual, "play.manual", 1, 1, 1d,
                 manualIndex));
             h.Submit(replay, Frame(SeatedHandSide.Left,
                 AuthorizedHandInputSource.Replay, "play.replay", 1, 1, 1d,
-                replayMiddle));
+                replayMiddleLeft));
             h.Submit(replay, Frame(SeatedHandSide.Right,
                 AuthorizedHandInputSource.Replay, "play.replay", 1, 1, 1d,
-                replayMiddle));
+                replayMiddleRight));
 
-            for (int frame = 0; frame < 8; frame++)
+            // Batchmode can advance with sub-millisecond deltaTime. Wait for a
+            // measured control displacement (bounded by one real second) instead
+            // of assuming a fixed frame count, while auditing the one-writer
+            // invariant on every production step.
+            double deadline = Time.realtimeSinceStartupAsDouble + 1d;
+            do
             {
                 long leftBefore = h.Router.ControlWrites(SeatedHandSide.Left);
                 long rightBefore = h.Router.ControlWrites(SeatedHandSide.Right);
@@ -52,11 +58,14 @@ namespace Neuralife.VirtualHand.PlayTests
                 Assert.That(h.Router.ControlWrites(SeatedHandSide.Right) - rightBefore,
                     Is.InRange(0, 1), "right production writer exceeded one call in a frame");
             }
+            while ((h.Pair.leftHand.LastControls[4] < 0.01f ||
+                    h.Pair.rightHand.LastControls[8] < 0.01f) &&
+                   Time.realtimeSinceStartupAsDouble < deadline);
 
-            Assert.That(h.Pair.leftHand.LastControls[4], Is.GreaterThan(0f));
+            Assert.That(h.Pair.leftHand.LastControls[4], Is.GreaterThanOrEqualTo(0.01f));
             Assert.That(h.Pair.leftHand.LastControls[8], Is.EqualTo(0f).Within(1e-6f),
                 "Replay must not replace the higher-authority Manual lane.");
-            Assert.That(h.Pair.rightHand.LastControls[8], Is.GreaterThan(0f));
+            Assert.That(h.Pair.rightHand.LastControls[8], Is.GreaterThanOrEqualTo(0.01f));
             Assert.That(Quaternion.Angle(leftIndexBefore, leftIndex.localRotation),
                 Is.GreaterThan(0.05f));
             Assert.That(Quaternion.Angle(leftMiddleBefore, leftMiddle.localRotation),
@@ -80,7 +89,7 @@ namespace Neuralife.VirtualHand.PlayTests
             var manual = h.Authorize(AuthorizedHandInputSource.Manual, "play.manual");
             h.Submit(manual, Frame(SeatedHandSide.Left,
                 AuthorizedHandInputSource.Manual, "play.manual", 4, 1, 1d,
-                Controls(4, 5, 6)));
+                Controls(h.Pair.leftHand, 4, 5, 6)));
             yield return null;
             Assert.That(h.Host.TryGetContactFrame(SeatedHandSide.Left,
                 out _, out _, out _), Is.False);
@@ -110,11 +119,11 @@ namespace Neuralife.VirtualHand.PlayTests
 
             Assert.That(h.Host.TrySubmitAuthorizedInput(manual,
                 Frame(SeatedHandSide.Left, AuthorizedHandInputSource.Manual,
-                    "play.manual", 4, 2, 3d, Controls(4)), out var stale), Is.False);
+                    "play.manual", 4, 2, 3d, Controls(h.Pair.leftHand, 4)), out var stale), Is.False);
             Assert.That(stale.Refusal, Is.EqualTo(AuthorizedHandInputRefusal.StaleEpoch));
             h.Submit(manual, Frame(SeatedHandSide.Left,
                 AuthorizedHandInputSource.Manual, "play.manual", 5, 1, 3d,
-                Controls(4)));
+                Controls(h.Pair.leftHand, 4)));
             yield return null;
             h.Host.TryGetAuthorizedInputSnapshot(SeatedHandSide.Left, out var recovered);
             Assert.That(recovered.Source, Is.EqualTo(AuthorizedHandInputSource.Manual));
@@ -136,11 +145,11 @@ namespace Neuralife.VirtualHand.PlayTests
             var replay = h.Authorize(AuthorizedHandInputSource.Replay, "mirror.replay");
             h.Submit(manual, Frame(SeatedHandSide.Left,
                 AuthorizedHandInputSource.Manual, "mirror.manual", 1, 1, 1d,
-                Controls(4, 5, 6)));
+                Controls(h.Pair.leftHand, 4, 5, 6)));
             h.Submit(replay, Frame(SeatedHandSide.Right,
                 AuthorizedHandInputSource.Replay, "mirror.replay", 1, 1, 1d,
-                Controls(8, 9, 10)));
-            for (int i = 0; i < 4; i++)
+                Controls(h.Pair.rightHand, 8, 9, 10)));
+            for (int i = 0; i < 8; i++)
                 yield return null;
 
             Assert.That(h.Pair.leftHand.LastControls[4], Is.GreaterThan(0f));
@@ -172,13 +181,19 @@ namespace Neuralife.VirtualHand.PlayTests
             SeatedHandSide side, AuthorizedHandInputSource source, string sourceId,
             long epoch, long revision, double timestamp, float[] controls)
         {
+            Vector3 wrist = side == SeatedHandSide.Left
+                ? new Vector3(-0.18f, 0.05f, 0.35f)
+                : new Vector3(0.18f, 0.05f, 0.35f);
             return new AuthorizedHandInputFrame(side, source, sourceId, epoch,
-                revision, timestamp, controls);
+                revision, timestamp, controls, true, wrist, Quaternion.identity);
         }
 
-        static float[] Controls(params int[] active)
+        static float[] Controls(HandRigDriver driver, params int[] active)
         {
-            var controls = new float[20];
+            Assert.That(driver, Is.Not.Null);
+            Assert.That(driver.LastControls, Is.Not.Null);
+            Assert.That(driver.LastControls.Length, Is.EqualTo(20));
+            var controls = (float[])driver.LastControls.Clone();
             foreach (int index in active)
                 controls[index] = 1f;
             return controls;
