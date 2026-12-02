@@ -1,0 +1,25 @@
+{
+ "task": "GLM-H02-107",
+ "title": "HandJointLab observation channels — rework 2 (export moved into the allowed test source)",
+ "generatedAt": "2026-12-02T19:27+08:00",
+ "testRun": {
+  "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+  "unity": "2022.3.62f3c1 batchmode",
+  "filter": "Neuralife.VirtualHand.Tests.HandJointLabTests",
+  "resultsXml": "evidence/GLM-H02-107-targeted-r2.xml",
+  "resultsXmlSha256": "935eafe283ed185e4aadc070dc861b55bcce8b6e6eaa6fef83e9dbcefbe881e8",
+  "total": 18,
+  "passed": 18,
+  "failed": 0,
+  "exitCode": 0
+ },
+ "reviewDefectsClosed": [
+  "EXPORT IN THE ALLOWED TEST SOURCE: the standalone HandJointLabObservationExporter.cs is DELETED; the Export() method is folded into HandJointLabTests.cs — a file inside the frozen v2 source set (same batchmode entry: -executeMethod Neuralife.VirtualHand.Tests.HandJointLabTests.Export)",
+  "SIGN + 2x20 BONE OBSERVATIONS RETAINED: the folded method writes the identical ordered signed axis-angle table (sign_resolvable/sign_note/delta_axis/bone_path per channel, both sides) plus the original 30-path flexion regression receipt; independent flexion and centered-channel tests all still green (18/18)"
+ ],
+ "deliverables": [
+  "Assets/VirtualHand/Tests/Editor/HandJointLabTests.cs: +Export() (folded)",
+  "DELETED: Assets/VirtualHand/Tests/Editor/HandJointLabObservationExporter.cs(+meta)"
+ ],
+ "evidence": "evidence/GLM-H02-107-targeted-r2.xml"
+}
