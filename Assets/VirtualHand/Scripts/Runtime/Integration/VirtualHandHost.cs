@@ -201,15 +201,28 @@ namespace Neuralife.VirtualHand
         /// </summary>
         readonly ulong[] _lastPushedSequence = new ulong[2];
         readonly double?[] _lastPushedFrameTime = new double?[2];
-        const string ContactProvenance = "device";
 
         /// <summary>
-        /// r8: pulls the latest authorized frames from the bound provider
+        /// r10 (hb-20261203 review): the ONLY provenance label eligible for
+        /// measured device contact. The provenance lattice is preserved:
+        /// "replay"/"manual"/"mirror"/"inferred" frames are never laundered
+        /// into measured contact eligibility, and an UNDECLARED label is
+        /// refused just as hard (fail closed).
+        /// </summary>
+        internal const string ContactProvenance = "device";
+
+        /// <summary>
+        /// r10: pulls the latest authorized frames from the bound provider
         /// into the shared buffer so the contact consumers' TickFromHost
-        /// consumes REAL host-fed frames. r9: per-side sequence (global
-        /// watermark stays monotonic), freshness gate (a side is pushed
-        /// only on NEW data), measured provenance, and per-side time
-        /// regression guard.
+        /// consumes REAL host-fed frames. Integrity gates, in order: the
+        /// frame must be a MEASURED DEVICE frame (declared inputSource,
+        /// not mirrored, not inferred/replayed), carry a finite timestamp,
+        /// and actually hold valid joint data — then the per-side
+        /// freshness gate admits it (a side is pushed only on NEWER data).
+        /// Segment resets are handled by the provider switching its
+        /// timestamp domain: a REGRESSED (not merely non-advancing)
+        /// timestamp re-arms that side's anchor instead of a permanent
+        /// lockout.
         /// </summary>
         internal void UpdateContactFrameFeeds()
         {
@@ -224,6 +237,24 @@ namespace Neuralife.VirtualHand
                 if (frame.jointPoses == null || frame.jointValidity == null
                     || frame.jointPoses.Length == 0)
                     continue; // no authorized frame for this side yet
+
+                // r10 provenance lattice: ONLY measured device frames are
+                // eligible for contact production. Mirrored (display-only),
+                // replayed, manual and inferred frames are refused here so
+                // they can never enter the contact pipeline as "device".
+                if (frame.isMirrored)
+                    continue;
+                if (!string.Equals(frame.inputSource, ContactProvenance,
+                        System.StringComparison.Ordinal))
+                    continue;
+                // r10: an all-invalid frame carries no measured data.
+                if (!frame.AnyJointValid)
+                    continue;
+
+                // r10: a non-finite timestamp defeats every monotonic
+                // comparison — refused before it can poison the anchor.
+                if (double.IsNaN(frame.timestamp) || double.IsInfinity(frame.timestamp))
+                    continue;
 
                 // Freshness: a side is pushed only on NEWER data. Cached
                 // frames never re-enter the buffer with a new sequence —
@@ -242,6 +273,19 @@ namespace Neuralife.VirtualHand
                 int n = System.Math.Min(samples.Length, frame.jointPoses.Length);
                 for (int j = 0; j < n; j++)
                 {
+                    // r10: non-finite joint poses are refused per joint —
+                    // an untrusted position can never become a valid sample.
+                    var p = frame.jointPoses[j].position;
+                    if (float.IsNaN(p.x) || float.IsNaN(p.y) || float.IsNaN(p.z)
+                        || float.IsInfinity(p.x) || float.IsInfinity(p.y) || float.IsInfinity(p.z))
+                    {
+                        samples[j] = new Neuralife.VirtualHand.Tracking.TrackedJointSample
+                        {
+                            JointId = j + 1,
+                            IsValid = false,
+                        };
+                        continue;
+                    }
                     samples[j] = new Neuralife.VirtualHand.Tracking.TrackedJointSample
                     {
                         JointId = j + 1, // official ids are 1..26, array is 0..25
@@ -254,6 +298,19 @@ namespace Neuralife.VirtualHand
                 buffer.Push(side, samples, frame.timestamp, ContactProvenance,
                     _contactFrameSequence, measured: true);
             }
+        }
+
+        /// <summary>
+        /// r10 (hb-20261203 review): a source/segment RESET (provider restart,
+        /// session reopen) re-arms the per-side freshness anchors so the new
+        /// segment's timestamps — whatever domain they restart from — are
+        /// admitted. Without this, a reset provider could be permanently
+        /// locked out by the old segment's ceiling.
+        /// </summary>
+        internal void ResetContactFeedsForSegment()
+        {
+            _lastPushedFrameTime[0] = _lastPushedFrameTime[1] = null;
+            _lastPushedSequence[0] = _lastPushedSequence[1] = 0;
         }
 void ApplyEnabled()
         {

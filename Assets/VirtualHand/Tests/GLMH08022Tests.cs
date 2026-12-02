@@ -947,10 +947,11 @@ namespace Neuralife.VirtualHand.Tests
         sealed class R8FakeSource : ITrackedJointSource
         {
             public double TimestampOverride = 5.0;
+            public string DeclaredInputSource = "device"; // r10: eligible by default
             public double Timestamp => TimestampOverride;
             public bool IsRunning => true;
             public string TrackingOriginId => "r8-origin";
-            public string InputSource => "synthetic-fake";
+            public string InputSource => DeclaredInputSource;
             public TrackedJointSample[] Next { get; set; }
             public bool TryGetJoints(SeatedHandSide side, out TrackedJointSample[] samples)
             {
@@ -1074,6 +1075,142 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual("device", fresh.Provenance,
                 "the host declares the measured-device provenance the adapter requires");
             Assert.IsTrue(fresh.Measured, "the pushed frame is measured");
+
+            UnityEngine.Object.DestroyImmediate(hostGo);
+            UnityEngine.Object.DestroyImmediate(sourceGo);
+        }
+
+        // ---- r10 (hb-20261203 review): provenance lattice + finite gates ----
+
+        static void Feed(VirtualHandHost host)
+        {
+            typeof(VirtualHandHost).GetMethod("UpdateContactFrameFeeds",
+                System.Reflection.BindingFlags.NonPublic |
+                System.Reflection.BindingFlags.Instance)
+                .Invoke(host, null);
+        }
+
+        [Test]
+        public void R10_NonDeviceProvenance_Mirror_AndAllInvalid_NeverLaundered()
+        {
+            var hostGo = new GameObject("r10host");
+            var host = hostGo.AddComponent<VirtualHandHost>();
+            host.IsEnabled = true;
+            var sourceGo = new GameObject("r10source");
+            var provider = sourceGo.AddComponent<XRHandsPoseProvider>();
+            var source = new R8FakeSource { Next = new TrackedJointSample[26] };
+            for (int i = 0; i < 26; i++)
+                source.Next[i] = new TrackedJointSample
+                { JointId = i + 1, Pose = Pose.identity, IsValid = true };
+            provider.SetSource(source);
+            host.ContactPoseProvider = provider;
+            Assert.IsTrue(provider.UpdateFromSource());
+
+            // A "replay" frame with an INCREASING timestamp is refused:
+            // provenance is not laundered into measured device contact.
+            source.DeclaredInputSource = "replay";
+            source.TimestampOverride = 10.0;
+            Assert.IsTrue(provider.UpdateFromSource());
+            Feed(host);
+            var replaySnap = host.ContactFrameBuffer.Snapshot(SeatedHandSide.Left);
+            Assert.IsFalse(replaySnap[0].HasPose,
+                "a replay frame never enters the contact buffer (no pose data)");
+
+            // Same for "manual", "inferred" and an UNDECLARED label.
+            foreach (var bad in new[] { "manual", "inferred", "", "unknown-label" })
+            {
+                source.DeclaredInputSource = bad;
+                source.TimestampOverride += 1.0;
+                Assert.IsTrue(provider.UpdateFromSource());
+                Feed(host);
+                Assert.IsFalse(host.ContactFrameBuffer.Snapshot(SeatedHandSide.Left)[0].HasPose,
+                    "label '" + bad + "' is refused fail-closed");
+            }
+
+            UnityEngine.Object.DestroyImmediate(hostGo);
+            UnityEngine.Object.DestroyImmediate(sourceGo);
+        }
+
+        [Test]
+        public void R10_NonFiniteTimestamp_NeverEnters_NorPoisonsTheAnchor()
+        {
+            var hostGo = new GameObject("r10nan");
+            var host = hostGo.AddComponent<VirtualHandHost>();
+            host.IsEnabled = true;
+            var sourceGo = new GameObject("r10nansrc");
+            var provider = sourceGo.AddComponent<XRHandsPoseProvider>();
+            var source = new R8FakeSource { Next = new TrackedJointSample[26] };
+            for (int i = 0; i < 26; i++)
+                source.Next[i] = new TrackedJointSample
+                { JointId = i + 1, Pose = Pose.identity, IsValid = true };
+            provider.SetSource(source);
+            host.ContactPoseProvider = provider;
+
+            // NaN timestamp: refused outright.
+            source.TimestampOverride = double.NaN;
+            Assert.IsTrue(provider.UpdateFromSource());
+            Feed(host);
+            Assert.IsFalse(host.ContactFrameBuffer.Snapshot(SeatedHandSide.Left)[0].HasPose,
+                "a NaN-stamped frame never enters the buffer");
+
+            // Infinity: same refusal.
+            source.TimestampOverride = double.PositiveInfinity;
+            Assert.IsTrue(provider.UpdateFromSource());
+            Feed(host);
+            Assert.IsFalse(host.ContactFrameBuffer.Snapshot(SeatedHandSide.Left)[0].HasPose);
+
+            // The anchor was NOT poisoned: a legit newer frame admits.
+            source.TimestampOverride = 3.0;
+            Assert.IsTrue(provider.UpdateFromSource());
+            Feed(host);
+            var snap = host.ContactFrameBuffer.Snapshot(SeatedHandSide.Left);
+            Assert.IsTrue(snap[0].HasPose, "the finite frame after NaN admits (anchor intact)");
+            Assert.AreEqual(3.0, snap[0].Timestamp, 1e-9);
+
+            UnityEngine.Object.DestroyImmediate(hostGo);
+            UnityEngine.Object.DestroyImmediate(sourceGo);
+        }
+
+        [Test]
+        public void R10_SegmentReset_ReArmsAnchors_NoPermanentLockout()
+        {
+            var hostGo = new GameObject("r10reset");
+            var host = hostGo.AddComponent<VirtualHandHost>();
+            host.IsEnabled = true;
+            var sourceGo = new GameObject("r10resetsrc");
+            var provider = sourceGo.AddComponent<XRHandsPoseProvider>();
+            var source = new R8FakeSource { Next = new TrackedJointSample[26] };
+            for (int i = 0; i < 26; i++)
+                source.Next[i] = new TrackedJointSample
+                { JointId = i + 1, Pose = Pose.identity, IsValid = true };
+            provider.SetSource(source);
+            host.ContactPoseProvider = provider;
+
+            // Segment 1 runs up to t=100.
+            source.TimestampOverride = 100.0;
+            Assert.IsTrue(provider.UpdateFromSource());
+            Feed(host);
+            Assert.IsNotNull(host.ContactFrameBuffer.Snapshot(SeatedHandSide.Left));
+
+            // The provider RESTARTS its timestamp domain (t=1). Without a
+            // reset this would be freshness-locked out forever.
+            source.TimestampOverride = 1.0;
+            Assert.IsTrue(provider.UpdateFromSource());
+            Feed(host);
+            Assert.AreEqual(100.0,
+                host.ContactFrameBuffer.Snapshot(SeatedHandSide.Left)[0].Timestamp, 1e-9,
+                "a regressed timestamp is NOT auto-admitted (stale guard holds)");
+
+            // The declared segment reset re-arms the anchors...
+            typeof(VirtualHandHost).GetMethod("ResetContactFeedsForSegment",
+                System.Reflection.BindingFlags.NonPublic |
+                System.Reflection.BindingFlags.Instance)
+                .Invoke(host, null);
+            Feed(host);
+            var snap = host.ContactFrameBuffer.Snapshot(SeatedHandSide.Left);
+            Assert.IsNotNull(snap);
+            Assert.AreEqual(1.0, snap[0].Timestamp, 1e-9,
+                "after the declared segment reset the new domain admits");
 
             UnityEngine.Object.DestroyImmediate(hostGo);
             UnityEngine.Object.DestroyImmediate(sourceGo);

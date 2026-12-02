@@ -1,0 +1,24 @@
+{
+  "task": "GLM-H08-022",
+  "round": "r10",
+  "date": "2026-12-03",
+  "unity": "2022.3.62f3c1",
+  "filter": "Neuralife.VirtualHand.Tests.GLMH08022Tests",
+  "result": "Passed",
+  "total": 37,
+  "passed": 37,
+  "failed": 0,
+  "exit_code": 0,
+  "fixes": [
+    "provenance lattice preserved: only frames whose DECLARED inputSource equals \"device\" are eligible for contact production; replay/manual/inferred/undeclared labels and mirrored frames are refused before entering the buffer",
+    "AnyJointValid gate: an all-invalid frame carries no measured data and is refused",
+    "finite gates: NaN/Infinity timestamps refused BEFORE the freshness comparison (they can no longer defeat (NaN<=last) and poison the anchor); non-finite joint positions are rejected per joint (IsValid=false)",
+    "segment reset: ResetContactFeedsForSegment() re-arms the per-side freshness anchors so a restarted provider timestamp domain is not permanently locked out; a regressed timestamp WITHOUT a declared reset stays refused"
+  ],
+  "review_points_addressed": {
+    "point1_provenance_laundering": "R10_NonDeviceProvenance_Mirror_AndAllInvalid_NeverLaundered proves replay/manual/inferred/empty/unknown labels never enter the buffer",
+    "point2_NaN_defeats_monotonicity": "R10_NonFiniteTimestamp_NeverEnters_NorPoisonsTheAnchor proves NaN/Inf refused and a legit frame afterwards still admits",
+    "point3_segment_lockout": "R10_SegmentReset_ReArmsAnchors_NoPermanentLockout proves regressed ts refused without reset, admitted after the declared reset"
+  },
+  "xml_sha256": "403ed6e2aabd7946"
+}
