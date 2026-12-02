@@ -1,0 +1,659 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections;
+using System.Linq;
+using Neuralife.VirtualHand.Experiments.ContactGrasp;
+using Neuralife.VirtualHand.Experiments.PhysicalGrasp;
+using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Interaction.Geometry;
+using Neuralife.VirtualHand.Interaction.Grasp;
+using Neuralife.VirtualHand.Interaction.Grasp.Physics;
+using NUnit.Framework;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace Neuralife.VirtualHand.PlayTests.R19
+{
+    public sealed class InHandManipulationLabScenePlayModeTests
+    {
+        const string ScenePath =
+            "Assets/VirtualHand/Experiments/InHandManipulation/InHandManipulationLab.unity";
+
+        [UnityTest]
+        public IEnumerator ProductionScene_ReusesOneHostRouterAndExecutor()
+        {
+            yield return LoadScene();
+
+            Assert.That(All<VirtualHandHost>(), Has.Length.EqualTo(1),
+                "Stage 2 must reuse the accepted production Host.");
+            Assert.That(All<HandInputRouter>(), Has.Length.EqualTo(1),
+                "Stage 2 must reuse the accepted production input router.");
+            Assert.That(All<PhysicalGraspExecutor>(), Has.Length.EqualTo(1),
+                "Stage 2 must reuse the accepted physical executor.");
+            Assert.That(All<InHandManipulationLabDriver>(), Has.Length.EqualTo(1));
+            PhysicalGraspLabDriver physical = All<PhysicalGraspLabDriver>().Single();
+            Assert.That(physical.externalExperimentControl, Is.True);
+            Assert.That(physical.autoRun, Is.False);
+            Assert.That(All<Joint>(), Is.Empty,
+                "The saved lab must not contain a serialized physics constraint; " +
+                "the sole executor creates it only after authorized acquisition.");
+
+            GraspGeometryTarget[] targets = All<GraspGeometryTarget>();
+            Assert.That(targets, Is.Not.Empty);
+            Assert.That(targets.Any(value =>
+                value.shape == GraspGeometryTarget.SurfaceShape.Sphere), Is.True,
+                "The reusable sphere target is missing.");
+            Assert.That(targets.Any(value =>
+                value.shape == GraspGeometryTarget.SurfaceShape.Box), Is.True,
+                "The reusable box target is missing.");
+            Assert.That(targets.Any(value =>
+                value.shape == GraspGeometryTarget.SurfaceShape.Cylinder), Is.True,
+                "The reusable cylinder target is missing.");
+
+            ContactGraspLabDriver contact = All<ContactGraspLabDriver>().Single();
+            Assert.That(contact.repositionTargetsForReplay, Is.False,
+                "Stage 2 must never teleport an object into a replay layout.");
+            Assert.That(contact.configureReplayHandPlacement, Is.False,
+                "Stage 2 must not synthesize a hand placement around an object.");
+            Assert.That(contact.handSamplers, Has.Length.EqualTo(2));
+            Assert.That(contact.handSamplers.Select(value => value.hand),
+                Is.EquivalentTo(new[]
+                {
+                    FingerContactHand.Left,
+                    FingerContactHand.Right,
+                }));
+            foreach (ElenaSkinContactSampler sampler in contact.handSamplers)
+            {
+                Assert.That(sampler, Is.Not.Null);
+                Assert.That(sampler.handDriver, Is.Not.Null);
+                Assert.That(sampler.handDriver.nativeProfile, Is.Not.Null,
+                    sampler.hand + " must use the Elena native rig profile.");
+                Assert.That(sampler.skinRenderer, Is.Not.Null);
+                Assert.That(sampler.skinRenderer.sharedMesh, Is.Not.Null,
+                    sampler.hand + " must sample the imported Elena skin mesh.");
+                string expected = sampler.hand == FingerContactHand.Left
+                    ? "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab"
+                    : "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab";
+                GameObject expectedPrefab = UnityEditor.AssetDatabase
+                    .LoadAssetAtPath<GameObject>(expected);
+                Assert.That(expectedPrefab, Is.Not.Null);
+                HandRigDriver expectedDriver = expectedPrefab
+                    .GetComponentInChildren<HandRigDriver>(true);
+                Assert.That(expectedDriver, Is.Not.Null);
+                Assert.That(sampler.handDriver.nativeProfile,
+                    Is.SameAs(expectedDriver.nativeProfile),
+                    sampler.hand + " must use the profile from the real Elena asset.");
+                Assert.That(expectedPrefab.GetComponentsInChildren<
+                        SkinnedMeshRenderer>(true)
+                    .Select(value => value.sharedMesh),
+                    Does.Contain(sampler.skinRenderer.sharedMesh),
+                    sampler.hand + " must use a skin mesh from the real Elena asset.");
+            }
+
+            GraspGeometryTarget[] markerTargets = targets.Where(value =>
+                value.shape == GraspGeometryTarget.SurfaceShape.Sphere ||
+                value.shape == GraspGeometryTarget.SurfaceShape.Cylinder).ToArray();
+            Assert.That(markerTargets, Is.Not.Empty);
+            Assert.That(markerTargets.Any(value =>
+                value.shape == GraspGeometryTarget.SurfaceShape.Sphere), Is.True);
+            Assert.That(markerTargets.Any(value =>
+                value.shape == GraspGeometryTarget.SurfaceShape.Cylinder), Is.True);
+            foreach (GraspGeometryTarget target in markerTargets)
+            {
+                Transform[] markers = target.transform.Cast<Transform>()
+                    .Where(value => value.name == "OrientationMarker").ToArray();
+                Assert.That(markers, Has.Length.EqualTo(1), target.name);
+                Assert.That(markers[0].GetComponent<Renderer>(), Is.Not.Null);
+                Assert.That(markers[0].GetComponent<Collider>(), Is.Null);
+                Assert.That(markers[0].GetComponent<Rigidbody>(), Is.Null);
+                Assert.That(markers[0].GetComponent<Joint>(), Is.Null);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SphereTranslation_FixedWristFingerReplayIsCounted()
+        {
+            yield return LoadScene();
+            InHandManipulationLabDriver driver =
+                All<InHandManipulationLabDriver>().Single();
+
+            yield return RunScenario(driver,
+                InHandManipulationScenario.SphereTranslation);
+
+            InHandManipulationLabDriver.TraceRecord[] manipulation = driver.Records
+                .Where(value => value.actuation_kind == "FINGER_REPLAY" &&
+                                value.phase.Contains("finger_translation"))
+                .ToArray();
+            Assert.That(manipulation, Is.Not.Empty);
+            Assert.That(manipulation.Any(value => value.target_update_accepted &&
+                                                  value.manipulation_counted), Is.True,
+                "No fixed-wrist Elena finger update reached the existing constraint.");
+            Assert.That(manipulation.Where(value => value.manipulation_counted)
+                .All(value => value.wrist_within_bound &&
+                              value.wrist_translation_from_reference_m <=
+                              driver.wristPositionBoundM + 1e-6f &&
+                              value.wrist_rotation_from_reference_rad <=
+                              driver.wristRotationBoundDeg * Mathf.Deg2Rad + 1e-6f &&
+                              value.finger_control_delta_l2 >= 0.05f &&
+                              value.has_owner && value.constraint_active), Is.True);
+            Assert.That(manipulation.Max(value => value.relative_displacement_norm_m),
+                Is.GreaterThan(0.0005f),
+                "The Rigidbody never moved relative to the locked palm.");
+            Assert.That(driver.Records.All(value =>
+                value.source_type == InHandManipulationLabDriver.SourceType &&
+                value.physics_source == InHandManipulationLabDriver.PhysicsSource &&
+                !value.direct_object_transform_write && value.validity), Is.True);
+
+            InHandManipulationLabDriver.TraceRecord[] zeroMotion = driver.Records
+                .Where(value => value.actuation_kind ==
+                    "FIXED_WRIST_ZERO_FINGER_NEGATIVE_CONTROL").ToArray();
+            Assert.That(zeroMotion, Is.Not.Empty);
+            Assert.That(zeroMotion.All(value => !value.target_update_accepted &&
+                !value.manipulation_counted && value.wrist_within_bound &&
+                value.finger_control_delta_l2 < 0.02f), Is.True,
+                "Fixed-wrist zero-finger motion must remain an explicit negative control.");
+        }
+
+        [UnityTest]
+        public IEnumerator CylinderRotation_TwoAxesAreFingerDrivenInsideWristBound()
+        {
+            yield return LoadScene();
+            InHandManipulationLabDriver driver =
+                All<InHandManipulationLabDriver>().Single();
+            var scenarios = new[]
+            {
+                InHandManipulationScenario.CylinderRotationX,
+                InHandManipulationScenario.CylinderRotationY,
+            };
+            foreach (InHandManipulationScenario scenario in scenarios)
+            {
+                yield return RunScenario(driver, scenario);
+                InHandManipulationLabDriver.TraceRecord[] rotation = driver.Records
+                    .Where(value => value.phase.Contains("finger_rotation"))
+                    .ToArray();
+                Assert.That(rotation, Is.Not.Empty, scenario.ToString());
+                Assert.That(rotation.Any(value => value.target_update_accepted &&
+                    value.manipulation_counted), Is.True,
+                    scenario + " did not reach the existing physical constraint.");
+                Assert.That(rotation.Where(value => value.manipulation_counted)
+                    .All(value => value.wrist_within_bound && value.has_owner &&
+                        value.constraint_active && value.active_binding_count == 1 &&
+                        value.binding_joint_instance_id != 0), Is.True);
+                Assert.That(rotation.Max(value => value.relative_rotation_rad),
+                    Is.GreaterThan(0.02f),
+                    scenario + " produced no non-trivial palm-relative rotation.");
+                Vector3 expectedAxis = scenario ==
+                    InHandManipulationScenario.CylinderRotationX
+                        ? Vector3.right : Vector3.up;
+                InHandManipulationLabDriver.TraceRecord[] countedRotation =
+                    rotation.Where(value => value.manipulation_counted).ToArray();
+                Assert.That(countedRotation.Length, Is.GreaterThan(2));
+                Quaternion actualDelta = countedRotation[countedRotation.Length - 1]
+                    .actual_palm_relative_rotation_xyzw * Quaternion.Inverse(
+                        countedRotation[0].actual_palm_relative_rotation_xyzw);
+                if (actualDelta.w < 0f)
+                    actualDelta = new Quaternion(-actualDelta.x, -actualDelta.y,
+                        -actualDelta.z, -actualDelta.w);
+                Vector3 actualAxis = new Vector3(actualDelta.x, actualDelta.y,
+                    actualDelta.z).normalized;
+                Assert.That(Mathf.Abs(Vector3.Dot(actualAxis, expectedAxis)),
+                    Is.GreaterThan(0.85f),
+                    scenario + " did not produce the declared palm-local axis.");
+                Assert.That(rotation.All(value =>
+                    value.rotation_axis_constraint_enabled &&
+                    Vector3.Distance(value.rotation_axis_constraint_palm_local,
+                        expectedAxis) <= 1e-6f), Is.True,
+                    scenario + " must export its finger-driven axis constraint.");
+                Assert.That(rotation.All(value =>
+                    value.base_geometry_orientation_observability ==
+                        "AXIS_DIRECTION_ONLY_AXIAL_SPIN_UNOBSERVABLE" &&
+                    value.orientation_observability ==
+                        "AXIS_AND_AXIAL_SPIN_VIA_MARKER" &&
+                    value.orientation_unobservable_reason ==
+                        "symmetric_cylinder_surface_has_no_axial_spin_cue" &&
+                    value.symmetry_axis == "object_local_y" &&
+                    Vector3.Distance(value.symmetry_axis_object_local,
+                        Vector3.up) <= 1e-6f &&
+                    value.axial_spin_observable && value.marker_enabled &&
+                    value.has_marker_pose), Is.True,
+                    scenario + " lost the cylinder symmetry/marker contract.");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator FingerTransfer_RebasesOnceAndKeepsOneBinding()
+        {
+            yield return LoadScene();
+            InHandManipulationLabDriver driver =
+                All<InHandManipulationLabDriver>().Single();
+            yield return RunScenario(driver,
+                InHandManipulationScenario.FingerTransferRegrasp);
+
+            InHandManipulationLabDriver.TraceRecord[] transfer = driver.Records
+                .Where(value => value.phase == "little_overlap" ||
+                                value.phase == "ring_to_little_transfer" ||
+                                value.phase == "ring_regrasp").ToArray();
+            Assert.That(transfer, Is.Not.Empty);
+            Assert.That(transfer.All(value => value.constraint_active &&
+                                                value.active_binding_count == 1),
+                Is.True, "Every transfer/regrasp sample must keep one live binding.");
+            Assert.That(transfer.Where(value => value.constraint_active)
+                .Select(value => value.binding_joint_instance_id).Where(value => value != 0)
+                .Distinct().Count(), Is.EqualTo(1),
+                "Finger transfer must keep the original physical binding.");
+            Assert.That(transfer.All(value => string.IsNullOrEmpty(value.terminal)),
+                Is.True, "Transfer/regrasp must not emit a physical terminal.");
+            foreach (string phase in new[]
+                     { "little_overlap", "ring_to_little_transfer", "ring_regrasp" })
+                Assert.That(transfer.Count(value => value.phase == phase &&
+                    value.target_refusal == "reference_captured"), Is.EqualTo(1),
+                    phase + " must rebase exactly once.");
+
+            AssertMask(transfer, "little_overlap", 31);
+            AssertMask(transfer, "ring_to_little_transfer", 23);
+            AssertMask(transfer, "ring_regrasp", 31);
+        }
+
+        [UnityTest]
+        public IEnumerator TrackingLossRecovery_UsesOneTerminalAndFreshEpoch()
+        {
+            yield return LoadScene();
+            InHandManipulationLabDriver driver =
+                All<InHandManipulationLabDriver>().Single();
+            yield return RunScenario(driver,
+                InHandManipulationScenario.TrackingLossRecovery);
+
+            InHandManipulationLabDriver.TraceRecord[] loss = driver.Records
+                .Where(value => value.phase == "tracking_loss").ToArray();
+            Assert.That(loss, Is.Not.Empty);
+            Assert.That(loss.All(value => !value.validity &&
+                value.invalid_reason == "missing_authorized_palm" &&
+                !value.has_owner && !value.constraint_active &&
+                value.active_binding_count == 0), Is.True,
+                "Tracking loss must leave no owner or physical binding.");
+            int recoveredIndex = driver.Records.ToList().FindIndex(value =>
+                value.phase == "fresh_epoch_reacquire");
+            Assert.That(recoveredIndex, Is.GreaterThan(0));
+            InHandManipulationLabDriver.TraceRecord[] preRecoveryTerminals =
+                driver.Records.Take(recoveredIndex).Where(value =>
+                    !string.IsNullOrEmpty(value.terminal)).ToArray();
+            Assert.That(preRecoveryTerminals, Has.Length.EqualTo(1),
+                "The pre-recovery loss episode must emit exactly one terminal.");
+            Assert.That(preRecoveryTerminals[0].terminal,
+                Is.EqualTo(PhysicalGraspTerminal.Cancelled.ToString()));
+            long initialEpoch = driver.Records.Where(value => value.validity &&
+                value.phase == "initial_reference").Max(value => value.source_epoch);
+            InHandManipulationLabDriver.TraceRecord[] recovered = driver.Records
+                .Where(value => value.phase == "recovered_finger_translation")
+                .ToArray();
+            Assert.That(recovered.Any(value => value.manipulation_counted &&
+                value.source_epoch > initialEpoch), Is.True,
+                "Recovery must reacquire and manipulate only on a fresh epoch.");
+        }
+
+        [UnityTest]
+        public IEnumerator WristDrivenNegativeControl_IsNeverCountedAsManipulation()
+        {
+            yield return LoadScene();
+            InHandManipulationLabDriver driver =
+                All<InHandManipulationLabDriver>().Single();
+
+            yield return RunScenario(driver,
+                InHandManipulationScenario.WristDrivenNegativeControl);
+
+            InHandManipulationLabDriver.TraceRecord[] wristRows = driver.Records
+                .Where(value => value.actuation_kind ==
+                    "WRIST_REPLAY_NEGATIVE_CONTROL")
+                .ToArray();
+            Assert.That(wristRows, Is.Not.Empty);
+            Assert.That(driver.Records.Any(value => value.manipulation_counted),
+                Is.False, "Wrist-only movement must not count as in-hand manipulation.");
+            Assert.That(wristRows.All(value =>
+                value.exclusion_reason == "wrist_driven_negative_control"), Is.True);
+            Assert.That(wristRows.Max(value => value.wrist_translation_from_reference_m),
+                Is.GreaterThan(driver.wristPositionBoundM),
+                "The negative control never crossed the configured wrist bound.");
+        }
+
+        [UnityTest]
+        public IEnumerator Translation_MultipleShapesAndDirectionsFollowElenaTipCentroid()
+        {
+            yield return LoadScene();
+            InHandManipulationLabDriver driver =
+                All<InHandManipulationLabDriver>().Single();
+            foreach (InHandManipulationScenario scenario in new[]
+                     {
+                         InHandManipulationScenario.SphereTranslation,
+                         InHandManipulationScenario.SphereTranslationOutward,
+                         InHandManipulationScenario.CylinderTranslation,
+                     })
+            {
+                yield return RunScenario(driver, scenario);
+                InHandManipulationLabDriver.TraceRecord[] rows = driver.Records
+                    .Where(value => value.phase.Contains("finger_translation") &&
+                                    value.target_update_accepted)
+                    .ToArray();
+                Assert.That(rows.Length, Is.GreaterThan(2), scenario.ToString());
+                Vector3 firstTipCentroid = Centroid(
+                    rows[0].active_tip_palm_local_positions_m);
+                Vector3 lastTipCentroid = Centroid(rows[rows.Length - 1]
+                    .active_tip_palm_local_positions_m);
+                Vector3 tipTravel = lastTipCentroid - firstTipCentroid;
+                Vector3 objectTravel =
+                    rows[rows.Length - 1].actual_palm_relative_position_m -
+                    rows[0].actual_palm_relative_position_m;
+                Assert.That(tipTravel.magnitude, Is.GreaterThan(0.0005f));
+                Assert.That(objectTravel.magnitude, Is.GreaterThan(0.0005f));
+                Assert.That(Vector3.Dot(tipTravel, objectTravel), Is.GreaterThan(0f),
+                    scenario + " object motion opposed the active Elena tips.");
+                if (scenario == InHandManipulationScenario.SphereTranslation)
+                {
+                    Assert.That(lastTipCentroid.magnitude,
+                        Is.LessThan(firstTipCentroid.magnitude - 0.001f));
+                    Assert.That(rows[rows.Length - 1]
+                            .actual_palm_relative_position_m.magnitude,
+                        Is.LessThan(rows[0].actual_palm_relative_position_m.magnitude -
+                                    0.0005f),
+                        "Fingertip-to-palm control must move the Rigidbody inward.");
+                }
+                else if (scenario ==
+                         InHandManipulationScenario.SphereTranslationOutward)
+                {
+                    Assert.That(lastTipCentroid.magnitude,
+                        Is.GreaterThan(firstTipCentroid.magnitude + 0.001f));
+                    Assert.That(rows[rows.Length - 1]
+                            .actual_palm_relative_position_m.magnitude,
+                        Is.GreaterThan(rows[0].actual_palm_relative_position_m.magnitude +
+                                       0.0005f),
+                        "Palm-to-fingertip control must move the Rigidbody outward.");
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SphereAndBoxRotation_DeclareCorrectObservability()
+        {
+            yield return LoadScene();
+            InHandManipulationLabDriver driver =
+                All<InHandManipulationLabDriver>().Single();
+            foreach (InHandManipulationScenario scenario in new[]
+                     {
+                         InHandManipulationScenario.SphereRotation,
+                         InHandManipulationScenario.BoxRotation,
+                     })
+            {
+                yield return RunScenario(driver, scenario);
+                InHandManipulationLabDriver.TraceRecord[] rows = driver.Records
+                    .Where(value => value.phase.Contains("finger_rotation"))
+                    .ToArray();
+                Assert.That(rows.Any(value => value.manipulation_counted), Is.True,
+                    scenario.ToString());
+                Assert.That(rows.Max(value => value.relative_rotation_rad),
+                    Is.GreaterThan(0.01f), scenario.ToString());
+                if (scenario == InHandManipulationScenario.SphereRotation)
+                {
+                    Assert.That(rows.All(value =>
+                        value.base_geometry_orientation_observability ==
+                            "UNOBSERVABLE_SPHERICAL_SYMMETRY" &&
+                        value.orientation_observability ==
+                            "FULL_TRANSFORM_VIA_ASYMMETRIC_MARKER" &&
+                        value.marker_enabled && value.has_marker_pose &&
+                        !value.axial_spin_observable), Is.True);
+                    foreach (InHandManipulationLabDriver.TraceRecord row in rows)
+                    {
+                        Vector3 recomputedPosition = row.object_world_position_m +
+                            row.object_world_rotation_xyzw *
+                            row.marker_object_local_position_m;
+                        Quaternion recomputedRotation =
+                            row.object_world_rotation_xyzw *
+                            row.marker_object_local_rotation_xyzw;
+                        Assert.That(Vector3.Distance(recomputedPosition,
+                            row.marker_world_position_m), Is.LessThan(1e-5f));
+                        AssertSameRotationUpToSign(recomputedRotation,
+                            row.marker_world_rotation_xyzw, 1e-5f);
+                    }
+                }
+                else
+                {
+                    Assert.That(rows.All(value =>
+                        value.base_geometry_orientation_observability ==
+                            "FULL_SHAPE_ORIENTATION" &&
+                        value.orientation_observability ==
+                            "FULL_ORIENTATION_FROM_ASYMMETRIC_GEOMETRY" &&
+                        !value.marker_enabled), Is.True);
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator FingerGaiting_TwoCyclesKeepOneBindingAndExactMasks()
+        {
+            yield return LoadScene();
+            InHandManipulationLabDriver driver =
+                All<InHandManipulationLabDriver>().Single();
+            yield return RunScenario(driver, InHandManipulationScenario.FingerGaiting);
+
+            InHandManipulationLabDriver.TraceRecord[] gait = driver.Records
+                .Where(value => value.phase.StartsWith("gait_cycle") ||
+                                value.phase == "gait_final_regrasp").ToArray();
+            Assert.That(gait, Is.Not.Empty);
+            Assert.That(gait.All(value => value.constraint_active &&
+                                          value.active_binding_count == 1 &&
+                                          string.IsNullOrEmpty(value.terminal)), Is.True);
+            Assert.That(gait.Select(value => value.binding_joint_instance_id)
+                .Where(value => value != 0).Distinct().Count(), Is.EqualTo(1));
+            AssertMask(gait, "gait_cycle1_overlap_little", 31);
+            AssertMask(gait, "gait_cycle1_release_ring", 23);
+            AssertMask(gait, "gait_cycle1_recontact_ring", 31);
+            AssertMask(gait, "gait_cycle1_release_little", 15);
+            AssertMask(gait, "gait_cycle2_overlap_little", 31);
+            AssertMask(gait, "gait_cycle2_release_ring", 23);
+            AssertMask(gait, "gait_cycle2_recontact_ring", 31);
+            Assert.That(gait.Where(value => value.phase.StartsWith("gait_cycle"))
+                .GroupBy(value => value.phase)
+                .All(group => group.Count(value =>
+                    value.target_refusal == "reference_captured") == 1), Is.True);
+            AssertMask(gait, "gait_final_regrasp", 31);
+            Assert.That(gait.Count(value =>
+                value.phase == "gait_final_regrasp" &&
+                value.target_refusal == "reference_captured"), Is.EqualTo(1),
+                "The final five-finger regrasp must rebase exactly once.");
+        }
+
+        [UnityTest]
+        public IEnumerator SlipDropRecovery_EmitsOneDropAndReacquiresFreshEpoch()
+        {
+            yield return LoadScene();
+            InHandManipulationLabDriver driver =
+                All<InHandManipulationLabDriver>().Single();
+            yield return RunScenario(driver,
+                InHandManipulationScenario.SlipDropRecovery);
+
+            InHandManipulationLabDriver.TraceRecord[] fault = driver.Records
+                .Where(value => value.phase == "slip_limit_failure").ToArray();
+            Assert.That(fault, Is.Not.Empty);
+            Assert.That(fault.Count(value =>
+                value.terminal == PhysicalGraspTerminal.SlipDropped.ToString()),
+                Is.EqualTo(1));
+            Assert.That(fault.Any(value =>
+                value.fault_injection ==
+                    "RIGIDBODY_VELOCITY_CHANGE_AND_TEMP_SLIP_LIMIT" &&
+                value.impulse_velocity_delta_mps > 0f &&
+                value.pre_drop_position_error_m >
+                    value.injected_slip_limit_m &&
+                !value.direct_object_transform_write), Is.True);
+            PhysicalGraspRecord[] drops = driver.executor.Records.Where(value =>
+                value.event_type == "physical_drop").ToArray();
+            Assert.That(drops, Has.Length.EqualTo(1));
+            Assert.That(drops[0].refusal,
+                Is.EqualTo(PhysicalGraspRefusal.SlipExceeded.ToString()));
+            Assert.That(drops[0].terminal,
+                Is.EqualTo(PhysicalGraspTerminal.SlipDropped.ToString()));
+            long initialEpoch = driver.Records.Where(value =>
+                    value.phase == "slip_reference" && value.validity)
+                .Max(value => value.source_epoch);
+            Assert.That(driver.Records.Where(value =>
+                    value.phase == "slip_recovered_translation")
+                .Any(value => value.manipulation_counted &&
+                              value.source_epoch > initialEpoch), Is.True);
+            float injectedLimit = fault.Max(value =>
+                value.injected_slip_limit_m);
+            Assert.That(driver.Records.Where(value =>
+                    value.phase == "slip_recovered_translation" &&
+                    value.constraint_active)
+                .All(value => value.slip_limit_m > injectedLimit), Is.True,
+                "Recovery must restore the nominal positive slip limit.");
+        }
+
+        [UnityTest]
+        public IEnumerator PresetTrajectory_MovesConstraintButIsNeverActiveManipulation()
+        {
+            yield return LoadScene();
+            InHandManipulationLabDriver driver =
+                All<InHandManipulationLabDriver>().Single();
+            yield return RunScenario(driver,
+                InHandManipulationScenario.PresetTrajectoryNegativeControl);
+
+            InHandManipulationLabDriver.TraceRecord[] preset = driver.Records
+                .Where(value => value.actuation_kind ==
+                    "PRESET_OBJECT_TRAJECTORY_NEGATIVE_CONTROL").ToArray();
+            Assert.That(preset, Is.Not.Empty);
+            Assert.That(preset.Any(value => value.target_update_accepted), Is.True);
+            Assert.That(preset.All(value => !value.manipulation_counted &&
+                value.exclusion_reason ==
+                    "preset_object_trajectory_negative_control" &&
+                value.finger_control_delta_l2 < 0.02f &&
+                value.wrist_within_bound), Is.True);
+            InHandManipulationLabDriver.TraceRecord[] applied = preset
+                .Where(value => value.target_update_accepted).ToArray();
+            Assert.That(applied.Length, Is.GreaterThan(2));
+            Assert.That(Vector3.Distance(
+                    applied[0].actual_palm_relative_position_m,
+                    applied[applied.Length - 1].actual_palm_relative_position_m),
+                Is.GreaterThan(0.0005f),
+                "Preset motion must be measured between preset-stage endpoints, " +
+                "not satisfied by acquisition settling.");
+        }
+
+        [UnityTest]
+        public IEnumerator GraspModeSwitch_UsesCanonicalCoordinatorAndOneBinding()
+        {
+            yield return LoadScene();
+            InHandManipulationLabDriver driver =
+                All<InHandManipulationLabDriver>().Single();
+            yield return RunScenario(driver,
+                InHandManipulationScenario.GraspModeSwitch);
+
+            InHandManipulationLabDriver.TraceRecord[] acquire = driver.Records
+                .Where(value => value.phase == "mode_switch_acquire" &&
+                                value.constraint_active).ToArray();
+            Assert.That(acquire, Is.Not.Empty);
+            Assert.That(acquire.Any(value =>
+                value.grasp_mode == GraspMode.Pinch.ToString()), Is.True);
+            Assert.That(acquire.All(value =>
+                value.active_finger_mask == 3), Is.True,
+                "The acquisition phase must remain an honest two-finger pinch.");
+
+            InHandManipulationLabDriver.TraceRecord[] held = driver.Records
+                .Where(value => value.phase.StartsWith("mode_") &&
+                                value.phase != "mode_release" &&
+                                value.constraint_active).ToArray();
+            Assert.That(held.All(value => value.active_binding_count == 1 &&
+                                          string.IsNullOrEmpty(value.terminal)),
+                Is.True);
+            Assert.That(held.Select(value => value.binding_joint_instance_id)
+                .Where(value => value != 0).Distinct().Count(), Is.EqualTo(1));
+            AssertMask(held, "mode_partial_release_tripod_contacts", 7);
+            AssertMask(held, "mode_partial_release_pinch_contacts", 3);
+            AssertMask(held, "mode_regrasp_power_contacts", 15);
+
+            ContactGraspLabDriver.TraceRecord[] transitions = driver.contactDriver
+                .Records.Where(value =>
+                    (value.Phase == "mode_switch_acquire" ||
+                     value.Phase == "mode_power_reference") &&
+                    !string.IsNullOrEmpty(value.GraspTransition)).ToArray();
+            int pinchTransition = Array.FindIndex(transitions, value =>
+                value.GraspMode == GraspMode.Pinch.ToString());
+            int powerTransition = Array.FindIndex(transitions, value =>
+                value.GraspMode == GraspMode.Power.ToString() &&
+                value.GraspTransition == "GraspMaintained");
+            Assert.That(pinchTransition, Is.GreaterThanOrEqualTo(0));
+            Assert.That(powerTransition, Is.GreaterThan(pinchTransition),
+                "The contact stream must contain the canonical pinch-to-power " +
+                "coordinator transition, not only a Stage2 self-report.");
+        }
+
+        static IEnumerator LoadScene()
+        {
+            yield return EditorSceneManager.LoadSceneInPlayMode(ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            InHandManipulationLabDriver driver =
+                All<InHandManipulationLabDriver>().Single();
+            driver.StopAutoDemo();
+        }
+
+        static Vector3 Centroid(Vector3[] values)
+        {
+            Assert.That(values, Is.Not.Null.And.Not.Empty);
+            Vector3 sum = Vector3.zero;
+            foreach (Vector3 value in values)
+                sum += value;
+            return sum / values.Length;
+        }
+
+        static void AssertMask(
+            InHandManipulationLabDriver.TraceRecord[] records,
+            string phase, int expected)
+        {
+            InHandManipulationLabDriver.TraceRecord[] phaseRows = records
+                .Where(value => value.phase == phase).ToArray();
+            Assert.That(phaseRows, Is.Not.Empty, phase);
+            int capture = Array.FindIndex(phaseRows, value =>
+                value.target_refusal == "reference_captured");
+            Assert.That(capture, Is.GreaterThanOrEqualTo(0),
+                phase + " never reached its exact contact set");
+            Assert.That(phaseRows.Take(capture).All(value =>
+                    !value.target_update_accepted &&
+                    value.target_refusal == "contact_set_mismatch"), Is.True,
+                phase + " transient contact-set changes must be explicitly refused");
+            Assert.That(phaseRows.Skip(capture).All(value =>
+                    value.requested_finger_mask == expected &&
+                    value.contact_eligibility_mask == expected &&
+                    value.active_finger_mask == expected), Is.True,
+                phase + " settled active contact mask");
+        }
+
+        static void AssertSameRotationUpToSign(Quaternion expected,
+            Quaternion actual, float tolerance)
+        {
+            float dot = Mathf.Abs(Quaternion.Dot(expected.normalized,
+                actual.normalized));
+            Assert.That(1f - dot, Is.LessThan(tolerance),
+                "Quaternion comparison must preserve whole q/-q equivalence.");
+        }
+
+        static IEnumerator RunScenario(InHandManipulationLabDriver driver,
+            InHandManipulationScenario scenario)
+        {
+            driver.exportRelativePath = "evidence/R19-stage2/test-traces/" +
+                                        scenario + ".acceptance.ndjson";
+            driver.SelectScenario((int)scenario);
+            driver.StartAutoDemo();
+            int fixedSteps = 0;
+            while (!driver.AutoComplete && fixedSteps++ < 800)
+                yield return new WaitForFixedUpdate();
+            Assert.That(driver.AutoComplete, Is.True,
+                scenario + " did not terminate within the deterministic step budget.");
+            Assert.That(driver.Records, Is.Not.Empty);
+        }
+
+        static T[] All<T>() where T : Component =>
+            Resources.FindObjectsOfTypeAll<T>()
+                .Where(value => value != null && value.gameObject.scene.IsValid())
+                .ToArray();
+    }
+}
+#endif

@@ -73,6 +73,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         [Header("Deterministic replay")]
         public bool autoRun = true;
+        [Tooltip("When enabled, a task-specific experiment owns replay and physics stepping " +
+                 "through this driver's initialized production chain. The R19 scenario loop " +
+                 "stays idle; contact, ownership and the physical executor remain unchanged.")]
+        public bool externalExperimentControl;
         [Min(0.02f)] public float autoStepIntervalS = 0.12f;
         [Min(0.001f)] public float replaySourceStepS = 1f / 60f;
         [Min(0f)] public float resetSettleDelayS = 0.05f;
@@ -254,6 +258,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             if (!_initialized)
                 Initialize();
+
+            if (externalExperimentControl)
+                return;
 
             if (autoRun && !_autoComplete && Time.fixedTime >= _nextAutoStepTime)
             {
@@ -1418,7 +1425,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             DemoStage low = S(PhysicalGraspScenario.MassFrictionComparison,
                 "low_mass_low_friction_acquire", GraspGeometryTarget.SurfaceShape.Box,
                 PhysicalGraspPattern.PowerWrap, HandDirective.Contact,
-                HandDirective.Away, 7);
+                // Keep the acquisition inside this phase even when analytic
+                // nearest-surface selection reaches the cube one frame later
+                // at a floating-point boundary. Nine samples leave one full
+                // debounce sample of margin without changing grasp policy.
+                HandDirective.Away, 9);
             low.ResetPhysics = true;
             low.MassKg = 0.10f;
             low.StaticFriction = 0.25f;
@@ -1436,7 +1447,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             DemoStage high = S(PhysicalGraspScenario.MassFrictionComparison,
                 "high_mass_high_friction_acquire", GraspGeometryTarget.SurfaceShape.Box,
                 PhysicalGraspPattern.PowerWrap, HandDirective.Contact,
-                HandDirective.Away, 7);
+                HandDirective.Away, 9);
             high.ResetPhysics = true;
             high.MassKg = 0.80f;
             high.StaticFriction = 0.90f;
