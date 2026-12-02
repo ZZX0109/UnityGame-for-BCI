@@ -1,0 +1,50 @@
+{
+  "task": "GLM-H03-020",
+  "title": "rework 2 - conditionally compiled XRHandSubsystem wrapper, explicit joint-id mapping, executable two-clock freshness gate",
+  "generatedAt": "2026-12-03T01:35+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.XRHandsJointSourceTests",
+    "resultsXml": "evidence/GLM-H03-020-r2.xml",
+    "resultsXmlSha256": "ee67b94086b2571b5d6f2f9a3e065eaa36f1e1b018b242d9f8b1f6341eeff825",
+    "total": 11,
+    "passed": 11,
+    "failed": 0,
+    "exitCode": 0
+  },
+  "reviewPointsClosed": {
+    "1_conditional_wrapper": "XRHandJointIdMapper.cs: explicit XRHandJointID(0..32 XR layout) -> official 1..26 table (Hand/Wrist swap spelled out, sentinels -1) + XRHandSubsystemWrapper compiled ONLY under #if HAS_XR_HANDS (real XRHandSubsystem event adapter); dormant build references no package type",
+    "2_two_clocks": "observation time (subsystem event clock, LatestObservationTimeSeconds) separated from evaluation time (caller-supplied); TryGetJoints(side, out, evaluationTimeSeconds) refuses when evaluation - observation > window (Stale_ObservationOlderThanWindow_Refused_ThenFreshPasses)",
+    "3_infinity_refused": "freshnessWindowSeconds Infinity/NaN/negative all throw at construction (FreshnessWindow_InfinityAndNaN_RefusedAtConstruction)",
+    "4_origin_validation": "Start validates the SUBSYSTEM's declared origin against the caller's (Start_OriginMismatch_RefusedAndRetryLegal); refused Start does not consume the session slot",
+    "5_stop_loss_dormant": "subsystem stop mid-session = typed refusal (Sub_sytemStops_MidSession_TypedRefusal); hand loss = typed refusal then deterministic recovery; dormant build pinned via never-running stub (DormantBuild_WrapperNeverRuns)"
+  },
+  "iteration": [
+    {
+      "run": 1,
+      "result": "compile error",
+      "note": "wrapper missing LatestObservationTimeSeconds on both #if branches"
+    },
+    {
+      "run": 2,
+      "result": "compile error",
+      "note": "dormant wrapper private ctor vs test new(); test reworked to pin dormancy through the adapter"
+    },
+    {
+      "run": 3,
+      "result": "10/11",
+      "note": "real defect: subsystem stop mid-session returned a stale repeat; fixed with a live IsRunning check"
+    },
+    {
+      "run": 4,
+      "result": "11/11",
+      "note": "final"
+    }
+  ],
+  "route": {
+    "model": "new-provider/glm-5.3-flash",
+    "effort": "max",
+    "cost": "0 CNY"
+  }
+}

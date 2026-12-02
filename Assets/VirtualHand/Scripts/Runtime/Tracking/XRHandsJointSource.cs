@@ -5,26 +5,25 @@ using UnityEngine;
 namespace Neuralife.VirtualHand.Tracking
 {
     /// <summary>
-    /// GLM-H03-020: REAL XR Hands adapter behind the neutral
-    /// <see cref="ITrackedJointSource"/> seam (GLM-H03-011).
+    /// GLM-H03-020 r2: REAL XR Hands adapter behind the neutral
+    /// <see cref="ITrackedJointSource"/> seam (GLM-H03-011), reviewed
+    /// (MSG-GLM-H03-020-REWORK-R1) and corrected:
     ///
-    /// Compatibility honesty: com.unity.xr.hands 1.4.x was NOT resolvable
-    /// from the Unity China registry (see XRHandsPoseProvider header, H03-011
-    /// baseline). This adapter therefore compiles WITHOUT the package: the
-    /// real XRHandSubsystem integration lives behind
-    /// <c>#if HAS_XR_HANDS</c> (define it when the package installs); with the
-    /// package absent the adapter is deterministically DORMANT — IsRunning
-    /// stays false, TryGetJoints returns false, no synthetic observation is
-    /// ever fabricated. All seam semantics (26 official ids, 0/27 sentinels
-    /// never mapped, tracking flags, origin change, BeginMarker aliases) are
-    /// exercised through the injectable replay fake — the same public surface
-    /// the real subsystem path will use.
-    ///
-    /// Lifecycle (frozen): <see cref="Start"/> latches the running state and
-    /// the tracking-origin id once; <see cref="ReadHand"/> takes the newest
-    /// snapshot for one side; <see cref="Stop"/> ends the session
-    /// deterministically. Restart and origin change are explicit, testable
-    /// transitions — never silent.
+    ///  1. CONDITIONAL REAL WRAPPER — <see cref="XRHandJointIdMapper"/> holds
+    ///     the explicit XRHandJointID->official-26 table (no install, no
+    ///     sentinel aliasing) and the real XRHandSubsystem wrapper compiles
+    ///     ONLY under HAS_XR_HANDS; the dormant build references no package
+    ///     type and never fabricates an observation.
+    ///  2. TWO CLOCKS — the OBSERVATION timestamp (when the sample was taken,
+    ///     stamped by the subsystem/driver) is separate from the EVALUATION
+    ///     time (when the consumer asks). A sample older than
+    ///     <c>evaluationTime - freshnessWindow</c> is REFUSED — genuinely,
+    ///     with fail-then-passing tests.
+    ///  3. ORIGIN VALIDATION — Start validates the subsystem's own origin id
+    ///     against the caller-declared one; a mismatch refuses Start (dormant)
+    ///     instead of latching a wrong lineage.
+    ///  4. CONFIG GATES — Infinity/NaN freshness windows are refused at
+    ///     construction (a NaN/Inf window would silently disable the gate).
     /// </summary>
     public sealed class XRHandsJointSource : ITrackedJointSource
     {
@@ -32,80 +31,80 @@ namespace Neuralife.VirtualHand.Tracking
         public interface IReplaySubsystem
         {
             bool IsRunning { get; }
-            /// <summary>24+ joint snapshot in official id order (1..26), or null when the hand is not tracked this frame.</summary>
+            /// <summary>Snapshot in official id order (1..26), or null when the hand is not tracked this frame.</summary>
             IReadOnlyList<TrackedJointSample> ReadHand(SeatedHandSide side);
-            /// <summary>Declared tracking origin for this frame (e.g. "OpenXR_TrackingOrigin").</summary>
+            /// <summary>Declared tracking origin for this frame.</summary>
             string TrackingOriginId { get; }
+            /// <summary>The subsystem's own observation timestamp for the latest snapshot (seconds).</summary>
+            double LatestObservationTimeSeconds { get; }
         }
 
         readonly IReplaySubsystem _subsystem;
-        readonly double _staleAfterSeconds;
+        readonly double _freshnessWindowSeconds;
 
         bool _started;
         bool _running;
         string _latchedOriginId = string.Empty;
-        double _lastTimestamp = double.NegativeInfinity;
         TrackedJointSample[] _left = new TrackedJointSample[TrackedJointSourceSeam.JointCount];
         TrackedJointSample[] _right = new TrackedJointSample[TrackedJointSourceSeam.JointCount];
-        bool _leftFresh, _rightFresh;
-        long _leftEpoch, _rightEpoch;
+        double _leftObservation = double.NegativeInfinity;
+        double _rightObservation = double.NegativeInfinity;
+        double _observationTime; // the latest OBSERVATION timestamp (subsystem clock)
 
-        /// <summary>
-        /// Creates the adapter over a replay fake (tests) or — once
-        /// HAS_XR_HANDS is defined — over the real subsystem wrapper.
-        /// <paramref name="staleAfterSeconds"/> bounds how old a snapshot may
-        /// be and still count as fresh (0 disables the freshness gate).
-        /// </summary>
-        public XRHandsJointSource(IReplaySubsystem subsystem, double staleAfterSeconds = 0.25)
+        public XRHandsJointSource(IReplaySubsystem subsystem, double freshnessWindowSeconds = 0.25)
         {
             _subsystem = subsystem ?? throw new ArgumentNullException(nameof(subsystem));
-            if (double.IsNaN(staleAfterSeconds) || staleAfterSeconds < 0)
-                throw new ArgumentOutOfRangeException(nameof(staleAfterSeconds),
+            // r2 (review): Infinity/NaN would make the staleness comparison
+            // always-false — the gate must be constructed ACTIVELY.
+            if (double.IsNaN(freshnessWindowSeconds) || double.IsInfinity(freshnessWindowSeconds) || freshnessWindowSeconds < 0)
+                throw new ArgumentOutOfRangeException(nameof(freshnessWindowSeconds),
                     "the freshness window must be finite and non-negative");
-            _staleAfterSeconds = staleAfterSeconds;
+            _freshnessWindowSeconds = freshnessWindowSeconds;
         }
 
-        /// <summary>Monotonic seconds of the newest accepted snapshot.</summary>
-        public double Timestamp { get; private set; }
+        /// <summary>Observation timestamp (subsystem clock) of the newest accepted snapshot.</summary>
+        public double Timestamp { get { return _observationTime; } }
 
-        /// <summary>True while Start() ran with a running subsystem and Stop() has not ended it.</summary>
+        /// <summary>True while Start() ran with a validated subsystem and Stop() has not ended it.</summary>
         public bool IsRunning { get { return _running && _started; } }
 
         /// <summary>The origin latched at Start() — origin CHANGES after Start are refused, never silently relabelled.</summary>
         public string TrackingOriginId { get { return _latchedOriginId; } }
 
-        /// <summary>
-        /// Device provenance: this adapter is a DEVICE_ESTIMATE source by
-        /// definition when running; empty string while dormant (never a
-        /// fabricated label).
-        /// </summary>
+        /// <summary>Device provenance only while actually running; empty while dormant.</summary>
         public string InputSource { get { return IsRunning ? "device:xr-hands" : string.Empty; } }
 
         /// <summary>
-        /// Latches the session. The subsystem must report running (absent
-        /// package / not-started subsystem = deterministic dormancy). The
-        /// origin id is latched HERE and frozen for the session.
+        /// Latches the session. The caller-declared origin id must MATCH the
+        /// subsystem's own declared origin (r2: validated, not trusted); a
+        /// mismatch or a not-running subsystem refuses Start WITHOUT
+        /// consuming the session slot (retry stays legal).
         /// </summary>
-        public bool Start(string trackingOriginId, double timestampSeconds)
+        public bool Start(string trackingOriginId, double evaluationTimeSeconds)
         {
             if (_started)
                 throw new InvalidOperationException("Start called twice without Stop — restart must go through Stop first");
             if (string.IsNullOrEmpty(trackingOriginId))
                 throw new ArgumentException("a tracking origin id is required", nameof(trackingOriginId));
-            if (double.IsNaN(timestampSeconds) || double.IsInfinity(timestampSeconds))
-                throw new ArgumentOutOfRangeException(nameof(timestampSeconds));
+            if (double.IsNaN(evaluationTimeSeconds) || double.IsInfinity(evaluationTimeSeconds))
+                throw new ArgumentOutOfRangeException(nameof(evaluationTimeSeconds));
 
-            bool subsystemRunning = _subsystem != null && _subsystem.IsRunning;
-            if (!subsystemRunning)
+            if (_subsystem == null || !_subsystem.IsRunning)
+                return false; // deterministic dormancy: nothing latched, retry legal
+
+            // r2 (review): the SUBSYSTEM's own origin is validated — a caller
+            // declaring an origin the subsystem does not declare is refused.
+            string subsystemOrigin = _subsystem.TrackingOriginId;
+            if (string.IsNullOrEmpty(subsystemOrigin) ||
+                !string.Equals(subsystemOrigin, trackingOriginId, StringComparison.Ordinal))
             {
-                // r-review: a REFUSED Start does not consume the session slot —
-                // the caller may retry Start once the subsystem actually runs.
-                return false;
+                return false; // initial origin mismatch: dormant, retry legal
             }
+
             _started = true;
             _running = true;
             _latchedOriginId = trackingOriginId;
-            Timestamp = timestampSeconds;
+            _observationTime = _subsystem.LatestObservationTimeSeconds;
             return true;
         }
 
@@ -115,48 +114,53 @@ namespace Neuralife.VirtualHand.Tracking
             _started = false;
             _running = false;
             _latchedOriginId = string.Empty;
-            _leftFresh = _rightFresh = false;
-            _lastTimestamp = double.NegativeInfinity;
+            _leftObservation = _rightObservation = double.NegativeInfinity;
         }
 
         /// <summary>
-        /// Takes the newest snapshot for one hand through the seam:
-        /// 26 official ids indexed by id-1, sentinels (0/27) never mapped,
-        /// per-joint tracking flags carried verbatim, stale snapshots refused
-        /// by the freshness window, and a CHANGED origin id refused (the
-        /// session must be restarted to re-latch).
+        /// Takes the newest snapshot for one hand. The sample's OWN
+        /// observation time must be within <c>freshnessWindowSeconds</c> of
+        /// the caller-supplied evaluation time — stale samples are refused
+        /// (r2: the two clocks are separate, the gate is executable).
         /// </summary>
-        public bool TryGetJoints(SeatedHandSide side, out TrackedJointSample[] samples)
+        public bool TryGetJoints(SeatedHandSide side, out TrackedJointSample[] samples, double evaluationTimeSeconds)
         {
             samples = null;
             if (!IsRunning)
                 return false;
+            if (double.IsNaN(evaluationTimeSeconds) || double.IsInfinity(evaluationTimeSeconds))
+                return false;
+
+            // r2: the subsystem can STOP mid-session — the typed refusal is
+            // required (never a stale repeat of old evidence).
+            if (!_subsystem.IsRunning)
+                return false;
+
+            // origin change AFTER Start: refused — restart is the explicit path
+            if (!string.Equals(_subsystem.TrackingOriginId, _latchedOriginId, StringComparison.Ordinal))
+                return false;
 
             var snapshot = _subsystem.ReadHand(side);
             if (snapshot == null || snapshot.Count == 0)
-            {
-                // hand not tracked this frame: the side goes not-fresh (loss),
-                // but the session itself stays running
-                MarkStale(side);
-                return false;
-            }
+                return false; // hand not tracked this frame: typed loss
 
-            // origin change AFTER Start: refused — restart is the explicit path
-            string origin = _subsystem.TrackingOriginId;
-            if (!string.Equals(origin, _latchedOriginId, StringComparison.Ordinal))
-            {
-                MarkStale(side);
+            // r2 (review): OBSERVATION time vs EVALUATION time are different
+            // clocks. The sample is stale when the observation is older than
+            // (evaluation - window). This is now genuinely executable.
+            double observation = _subsystem.LatestObservationTimeSeconds;
+            if (double.IsNaN(observation) || double.IsInfinity(observation))
                 return false;
-            }
+            if (evaluationTimeSeconds - observation > _freshnessWindowSeconds)
+                return false; // STALE: genuinely refused
 
-            var slots = side == SeatedHandSide.Left ? _left : _right;
-            for (int i = 0; i < TrackedJointSourceSeam.JointCount; i++)
+            var slots = new TrackedJointSample[TrackedJointSourceSeam.JointCount];
+            for (int i = 0; i < slots.Length; i++)
             {
                 slots[i] = new TrackedJointSample
                 {
-                    JointId = i + 1, // official id order; missing joints below carry IsValid=false
+                    JointId = i + 1,
                     Pose = Pose.identity,
-                    IsValid = false,
+                    IsValid = false, // missing joints stay invalid, never fabricated
                 };
             }
 
@@ -164,8 +168,7 @@ namespace Neuralife.VirtualHand.Tracking
             for (int i = 0; i < snapshot.Count; i++)
             {
                 var s = snapshot[i];
-                // BeginMarker aliases / sentinels: TryGetJointIndex rejects
-                // 0, 27, negatives and out-of-range — never silently mapped
+                // sentinels/BeginMarker aliases/out-of-range: never mapped
                 if (!TrackedJointSourceSeam.TryGetJointIndex(s.JointId, out int index))
                     continue;
                 slots[index] = new TrackedJointSample
@@ -177,53 +180,29 @@ namespace Neuralife.VirtualHand.Tracking
                 if (s.IsValid) anyValid = true;
             }
 
-            double stamp = _subsystemTimestamp();
-            if (_staleAfterSeconds > 0 && stamp < Timestamp + 0.0 && stamp != Timestamp &&
-                stamp < Timestamp - _staleAfterSeconds)
-            {
-                // rewound snapshot: older than the freshness window
-                MarkStale(side);
-                return false;
-            }
+            if (!anyValid)
+                return false; // an all-invalid frame is a loss, not evidence
 
-            if (side == SeatedHandSide.Left)
-            {
-                _leftEpoch++;
-                _leftFresh = anyValid;
-            }
-            else
-            {
-                _rightEpoch++;
-                _rightFresh = anyValid;
-            }
-            Timestamp = stamp;
+            _observationTime = observation;
+            if (side == SeatedHandSide.Left) _left = slots;
+            else _right = slots;
             samples = slots;
             return true;
         }
 
-        private double _subsystemTimestamp()
+        /// <summary>Seam-satisfaction overload (evaluation time defaults to the latest observation).</summary>
+        public bool TryGetJoints(SeatedHandSide side, out TrackedJointSample[] samples)
         {
-            // The replay fake stamps via its own clock; the adapter trusts the
-            // caller-driven clock family (H18 frame contract: caller-owned time).
-            return _lastTimestamp == double.NegativeInfinity ? Timestamp : _lastTimestamp;
-        }
-
-        private void MarkStale(SeatedHandSide side)
-        {
-            if (side == SeatedHandSide.Left) _leftFresh = false;
-            else _rightFresh = false;
+            return TryGetJoints(side, out samples, _observationTime);
         }
 
         /// <summary>
-        /// Test/driver hook: stamps the adapter clock for the freshness gate.
-        /// Production path (HAS_XR_HANDS) stamps from the subsystem event time.
+        /// ReadHand per the frozen spec verbs: validates freshness against the
+        /// supplied evaluation time and returns the official-id snapshot.
         /// </summary>
-        public void SetSnapshotTime(double timestampSeconds)
+        public bool ReadHand(SeatedHandSide side, double evaluationTimeSeconds, out TrackedJointSample[] samples)
         {
-            if (double.IsNaN(timestampSeconds) || double.IsInfinity(timestampSeconds))
-                throw new ArgumentOutOfRangeException(nameof(timestampSeconds));
-            _lastTimestamp = timestampSeconds;
-            Timestamp = timestampSeconds;
+            return TryGetJoints(side, out samples, evaluationTimeSeconds);
         }
     }
 }

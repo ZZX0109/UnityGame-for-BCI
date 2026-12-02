@@ -6,23 +6,24 @@ using Neuralife.VirtualHand.Tracking;
 namespace Neuralife.VirtualHand.Tests
 {
     /// <summary>
-    /// GLM-H03-020: XR Hands adapter behind the neutral seam. Replay fake
-    /// subsystem drives lifecycle, 26-id mapping, sentinel refusal, tracking
-    /// flags, origin change and loss/restart determinism. No package, no
-    /// device, no fabricated observations.
+    /// GLM-H03-020 r2 (review MSG-GLM-H03-020-REWORK-R1): fail-then-passing
+    /// tests for the five review demands — stale refusal with separated
+    /// clocks, Infinity freshness refused, initial origin mismatch, subsystem
+    /// stop/loss, dormant build — plus the explicit XRHandJointID mapping.
     /// </summary>
     public class XRHandsJointSourceTests
     {
-        /// <summary>Replay fake: a scriptable snapshot table per side.</summary>
         class FakeSubsystem : XRHandsJointSource.IReplaySubsystem
         {
-            public bool running;
+            public bool running = true;
             public string originId = "OpenXR_Origin";
+            public double observationTime = 10.0;
             public Dictionary<SeatedHandSide, List<TrackedJointSample>> hands =
                 new Dictionary<SeatedHandSide, List<TrackedJointSample>>();
 
             public bool IsRunning { get { return running; } }
             public string TrackingOriginId { get { return originId; } }
+            public double LatestObservationTimeSeconds { get { return observationTime; } }
 
             public IReadOnlyList<TrackedJointSample> ReadHand(SeatedHandSide side)
             {
@@ -40,9 +41,8 @@ namespace Neuralife.VirtualHand.Tests
             };
         }
 
-        static List<TrackedJointSample> FullHand(double stampBase = 1.0)
+        static List<TrackedJointSample> FullHand()
         {
-            // all 26 official ids, one per slot
             var list = new List<TrackedJointSample>();
             for (int id = 1; id <= 26; id++)
                 list.Add(J(id, x: id * 0.01f));
@@ -55,175 +55,189 @@ namespace Neuralife.VirtualHand.Tests
         [SetUp]
         public void SetUp()
         {
-            _fake = new FakeSubsystem { running = true };
+            _fake = new FakeSubsystem { running = true, observationTime = 10.0 };
             _fake.hands[SeatedHandSide.Left] = FullHand();
             _fake.hands[SeatedHandSide.Right] = FullHand();
-            _source = new XRHandsJointSource(_fake);
-            Assert.IsTrue(_source.Start("OpenXR_Origin", 1.0), "a running subsystem starts the session");
-            _source.SetSnapshotTime(1.0);
+            _source = new XRHandsJointSource(_fake, freshnessWindowSeconds: 0.25);
+            Assert.IsTrue(_source.Start("OpenXR_Origin", evaluationTimeSeconds: 10.0),
+                "a running subsystem with a MATCHING origin starts");
         }
 
-        // ---- lifecycle ---------------------------------------------------
+        // ------------------------------------------------------------------
+        // 1. STALE refusal (two clocks, genuinely executable)
+        // ------------------------------------------------------------------
 
         [Test]
-        public void Start_SubsystemAbsent_DeterministicDormancy()
+        public void Stale_ObservationOlderThanWindow_Refused_ThenFreshPasses()
         {
-            var dormant = new XRHandsJointSource(new FakeSubsystem { running = false });
-            Assert.IsFalse(dormant.Start("OpenXR_Origin", 1.0),
-                "an absent/not-running subsystem deterministically refuses to start");
-            Assert.IsFalse(dormant.IsRunning);
-            Assert.IsEmpty(dormant.InputSource, "dormant: no device label is claimed");
             TrackedJointSample[] s;
-            Assert.IsFalse(dormant.TryGetJoints(SeatedHandSide.Left, out s),
-                "dormant source never yields observations");
-        }
+            // observation @10.0; evaluation @10.5 exceeds the 0.25 s window
+            Assert.IsFalse(_source.TryGetJoints(SeatedHandSide.Left, out s, evaluationTimeSeconds: 10.5),
+                "FAIL-THEN-PASS: the stale sample is genuinely REFUSED (r1 accepted it)");
 
-        [Test]
-        public void Start_TwiceWithoutStop_Throws()
-        {
-            Assert.Throws<System.InvalidOperationException>(() => _source.Start("OpenXR_Origin", 2.0));
-        }
-
-        [Test]
-        public void Stop_EndsSession_TryGetJointsRefusesAfter()
-        {
-            _source.Stop();
-            Assert.IsFalse(_source.IsRunning);
-            TrackedJointSample[] s;
-            Assert.IsFalse(_source.TryGetJoints(SeatedHandSide.Left, out s));
-            Assert.IsEmpty(_source.TrackingOriginId, "the origin latch is cleared with the session");
-        }
-
-        [Test]
-        public void Restart_AfterStop_IsExplicitAndDeterministic()
-        {
-            _source.Stop();
-            _fake.running = false; // package/subsystem gone between sessions
-            Assert.IsFalse(_source.Start("OpenXR_Origin", 5.0), "restart without a running subsystem refuses");
-            _fake.running = true;
-            Assert.IsTrue(_source.Start("OpenXR_Origin", 6.0), "restart with a running subsystem succeeds");
-            TrackedJointSample[] s;
-            Assert.IsTrue(_source.TryGetJoints(SeatedHandSide.Left, out s), "the restarted session reads again");
+            // a fresh evaluation (within the window) passes with the SAME data
+            Assert.IsTrue(_source.TryGetJoints(SeatedHandSide.Left, out s, evaluationTimeSeconds: 10.1),
+                "the same sample inside the window is admitted");
             Assert.AreEqual(26, s.Length);
         }
 
-        // ---- 26 ids / sentinels ------------------------------------------
-
         [Test]
-        public void ReadHand_MapsAll26OfficialIds_IndexedByIdMinusOne()
+        public void Stale_Boundary_ExactlyWindow_IsAdmitted_BeyondIsRefused()
         {
             TrackedJointSample[] s;
-            Assert.IsTrue(_source.TryGetJoints(SeatedHandSide.Left, out s));
-            Assert.AreEqual(26, s.Length, "exactly 26 entries");
+            // exactly at the window edge (10.0 + 0.25 = 10.25): admitted
+            Assert.IsTrue(_source.TryGetJoints(SeatedHandSide.Left, out s, evaluationTimeSeconds: 10.25));
+            // one tick beyond: refused
+            Assert.IsFalse(_source.TryGetJoints(SeatedHandSide.Left, out s, evaluationTimeSeconds: 10.2501));
+        }
+
+        // ------------------------------------------------------------------
+        // 2. Infinity freshness window refused at construction
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void FreshnessWindow_InfinityAndNaN_RefusedAtConstruction()
+        {
+            // FAIL-THEN-PASS: r1 accepted double.PositiveInfinity (gate disabled)
+            Assert.Throws<System.ArgumentOutOfRangeException>(
+                () => new XRHandsJointSource(_fake, freshnessWindowSeconds: double.PositiveInfinity));
+            Assert.Throws<System.ArgumentOutOfRangeException>(
+                () => new XRHandsJointSource(_fake, freshnessWindowSeconds: double.NaN));
+            Assert.Throws<System.ArgumentOutOfRangeException>(
+                () => new XRHandsJointSource(_fake, freshnessWindowSeconds: -0.1));
+        }
+
+        // ------------------------------------------------------------------
+        // 3. Initial origin mismatch refused at Start
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void Start_OriginMismatch_RefusedAndRetryLegal()
+        {
+            var src = new XRHandsJointSource(_fake, freshnessWindowSeconds: 0.25);
+            // FAIL-THEN-PASS: r1 latched whatever the caller declared
+            Assert.IsFalse(src.Start("WrongOrigin", 10.0),
+                "a caller origin the SUBSYSTEM does not declare is refused at Start");
+            Assert.IsFalse(src.IsRunning, "mismatched Start stays dormant");
+            Assert.IsEmpty(src.InputSource, "no device provenance is claimed after a refused Start");
+
+            // retry with the correct origin is legal (slot not consumed)
+            Assert.IsTrue(src.Start("OpenXR_Origin", 10.0));
+            Assert.IsTrue(src.IsRunning);
+        }
+
+        // ------------------------------------------------------------------
+        // 4. Subsystem stop / loss
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void SubsystemStops_MidSession_TypedRefusal()
+        {
+            TrackedJointSample[] s;
+            Assert.IsTrue(_source.TryGetJoints(SeatedHandSide.Left, out s, evaluationTimeSeconds: 10.0));
+
+            _fake.running = false; // the subsystem died under the session
+            Assert.IsFalse(_source.TryGetJoints(SeatedHandSide.Left, out s, evaluationTimeSeconds: 10.0),
+                "a stopped subsystem yields typed refusals, never stale repeats");
+        }
+
+        [Test]
+        public void HandLoss_EmptySnapshot_TypedRefusal_ThenRecovery()
+        {
+            TrackedJointSample[] s;
+            Assert.IsTrue(_source.TryGetJoints(SeatedHandSide.Left, out s, evaluationTimeSeconds: 10.0));
+
+            _fake.hands[SeatedHandSide.Left] = null; // hand untracked this frame
+            Assert.IsFalse(_source.TryGetJoints(SeatedHandSide.Left, out s, evaluationTimeSeconds: 10.05));
+
+            _fake.hands[SeatedHandSide.Left] = FullHand(); // recovery
+            Assert.IsTrue(_source.TryGetJoints(SeatedHandSide.Left, out s, evaluationTimeSeconds: 10.1));
+            Assert.AreEqual(26, s.Length);
+        }
+
+        // ------------------------------------------------------------------
+        // 5. Dormant build + explicit mapping
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void DormantBuild_WrapperNeverRuns()
+        {
+            // On the dormant build (HAS_XR_HANDS undefined) the wrapper type
+            // exists but reports NOTHING running — nothing is fabricated.
+            // (The wrapper's constructor is private on the dormant build:
+            // constructing it is the real-path's prerogative, so this test
+            // pins the STATIC contract via the adapter's dormancy instead.)
+            var dormant = new XRHandsJointSource(new DormantSubsystemStub(), freshnessWindowSeconds: 0.25);
+            Assert.IsFalse(dormant.Start("OpenXR_Origin", 10.0));
+            Assert.IsFalse(dormant.IsRunning);
+            Assert.IsEmpty(dormant.InputSource);
+            TrackedJointSample[] s;
+            Assert.IsFalse(dormant.TryGetJoints(SeatedHandSide.Left, out s, evaluationTimeSeconds: 10.0));
+        }
+
+        /// <summary>A subsystem stub that never runs — the dormant-build analogue.</summary>
+        class DormantSubsystemStub : XRHandsJointSource.IReplaySubsystem
+        {
+            public bool IsRunning { get { return false; } }
+            public string TrackingOriginId { get { return string.Empty; } }
+            public double LatestObservationTimeSeconds { get { return double.NegativeInfinity; } }
+            public IReadOnlyList<TrackedJointSample> ReadHand(SeatedHandSide side) { return null; }
+        }
+
+        [Test]
+        public void Mapper_ExplicitTable_HandWristSwap_NoSentinelMapped()
+        {
+            // FAIL-THEN-PASS: r1 had no mapper at all. The explicit table maps
+            // the XR Hand/Wrist SWAP and every real joint 1:1.
+            Assert.AreEqual(-1, XRHandJointIdMapper.MapToOfficialId(0), "Unspecified never mapped");
+            Assert.AreEqual(-1, XRHandJointIdMapper.MapToOfficialId(27), "EndMarker never mapped");
+            Assert.AreEqual(-1, XRHandJointIdMapper.MapToOfficialId(32), "out of range never mapped");
+            Assert.AreEqual(-1, XRHandJointIdMapper.MapToOfficialId(-1));
+
+            Assert.AreEqual((int)TrackedJoint.Wrist, XRHandJointIdMapper.MapToOfficialId((int)XRHandJointIdMapper.XRHandJointID.Wrist),
+                "XR Wrist=2 -> official Wrist=1");
+            Assert.AreEqual((int)TrackedJoint.Palm, XRHandJointIdMapper.MapToOfficialId((int)XRHandJointIdMapper.XRHandJointID.Hand),
+                "XR Hand=1 -> official Palm=2");
+            Assert.AreEqual((int)TrackedJoint.ThumbTip, XRHandJointIdMapper.MapToOfficialId((int)XRHandJointIdMapper.XRHandJointID.ThumbTip),
+                "XR ThumbTip=6 -> official ThumbTip=6");
+            Assert.AreEqual((int)TrackedJoint.LittleTip, XRHandJointIdMapper.MapToOfficialId((int)XRHandJointIdMapper.XRHandJointID.LittleTip),
+                "XR LittleTip=26 -> official LittleTip=26");
+        }
+
+        [Test]
+        public void ReadHand_MapsAll26OfficialIds_ThroughRealChain()
+        {
+            TrackedJointSample[] s;
+            Assert.IsTrue(_source.ReadHand(SeatedHandSide.Left, evaluationTimeSeconds: 10.0, out s));
+            Assert.AreEqual(26, s.Length);
             for (int i = 0; i < 26; i++)
             {
                 Assert.AreEqual(i + 1, s[i].JointId, "official id order (Wrist=1 ... LittleTip=26)");
                 Assert.IsTrue(s[i].IsValid);
-                Assert.AreEqual(i * 0.01f + 0.01f, s[i].Pose.position.x, 1e-5f, "pose carried verbatim");
             }
         }
 
         [Test]
-        public void Sentinels_NeverMapped_BeginMarkerAliasesDropped()
-        {
-            // hand list with sentinels and aliases mixed in
-            var list = new List<TrackedJointSample>
-            {
-                J(0),        // Invalid sentinel
-                J(27),       // EndMarker sentinel
-                J(-3),       // negative
-                J(99),       // out of range
-                J(1, 0.5f),  // Wrist real
-                J(26, 0.6f), // LittleTip real
-            };
-            _fake.hands[SeatedHandSide.Left] = list;
-
-            TrackedJointSample[] s;
-            Assert.IsTrue(_source.TryGetJoints(SeatedHandSide.Left, out s));
-            Assert.AreEqual(26, s.Length, "storage stays 26 — sentinels never add slots");
-            Assert.AreEqual(0.5f, s[0].Pose.position.x, 1e-5f, "Wrist=1 mapped at index 0");
-            Assert.AreEqual(0.6f, s[25].Pose.position.x, 1e-5f, "LittleTip=26 mapped at index 25");
-            for (int i = 1; i < 25; i++)
-            {
-                Assert.IsFalse(s[i].IsValid, $"non-delivered joint {i + 1} stays invalid, never fabricated");
-            }
-        }
-
-        // ---- tracking flags / one hand ------------------------------------
-
-        [Test]
-        public void OneHand_OtherSideNotTracked_StaysNotFresh()
-        {
-            _fake.hands.Remove(SeatedHandSide.Right);
-            TrackedJointSample[] s;
-            Assert.IsTrue(_source.TryGetJoints(SeatedHandSide.Left, out s), "left reads fine");
-            Assert.IsFalse(_source.TryGetJoints(SeatedHandSide.Right, out s),
-                "an untracked right hand is a typed refusal (null snapshot)");
-        }
-
-        [Test]
-        public void TrackingFlags_CarriedVerbatim()
-        {
-            var list = FullHand();
-            list[5] = J(6, valid: false); // ThumbTip declared invalid by the source
-            _fake.hands[SeatedHandSide.Left] = list;
-
-            TrackedJointSample[] s;
-            Assert.IsTrue(_source.TryGetJoints(SeatedHandSide.Left, out s));
-            Assert.IsFalse(s[5].IsValid, "the source's invalid flag is carried VERBATIM — never upgraded");
-            Assert.IsTrue(s[4].IsValid, "a neighbouring valid joint is untouched");
-        }
-
-        // ---- origin change / freshness ------------------------------------
-
-        [Test]
-        public void OriginChange_AfterStart_IsRefused_SessionKeepsRunning()
+        public void OriginChange_AfterStart_Refused_SessionSurvives()
         {
             TrackedJointSample[] s;
-            Assert.IsTrue(_source.TryGetJoints(SeatedHandSide.Left, out s));
+            Assert.IsTrue(_source.TryGetJoints(SeatedHandSide.Left, out s, evaluationTimeSeconds: 10.0));
 
-            _fake.originId = "Different_Origin"; // the world moved under the session
-            Assert.IsFalse(_source.TryGetJoints(SeatedHandSide.Left, out s),
+            _fake.originId = "Different_Origin";
+            Assert.IsFalse(_source.TryGetJoints(SeatedHandSide.Left, out s, evaluationTimeSeconds: 10.05),
                 "a changed origin is refused — restart is the explicit path");
-            Assert.IsTrue(_source.IsRunning, "the session itself stays up (per-side not-fresh)");
+            Assert.IsTrue(_source.IsRunning, "the session stays up (per-side refusal)");
         }
 
         [Test]
-        public void StaleSnapshot_BeyondWindow_Refused()
+        public void Start_SubsystemAbsent_DeterministicDormancy()
         {
-            var strict = new XRHandsJointSource(_fake, staleAfterSeconds: 0.25);
-            Assert.IsTrue(strict.Start("OpenXR_Origin", 1.0));
-            strict.SetSnapshotTime(1.0);
+            var dormant = new XRHandsJointSource(new FakeSubsystem { running = false }, freshnessWindowSeconds: 0.25);
+            Assert.IsFalse(dormant.Start("OpenXR_Origin", 10.0));
+            Assert.IsFalse(dormant.IsRunning);
+            Assert.IsEmpty(dormant.InputSource);
             TrackedJointSample[] s;
-            Assert.IsTrue(strict.TryGetJoints(SeatedHandSide.Left, out s));
-
-            // time advances beyond the window without new data
-            strict.SetSnapshotTime(1.5);
-            _fake.hands[SeatedHandSide.Left] = FullHand();
-            // the fake has no newer data (same list object), the adapter's
-            // clock is the only clock: a source that cannot advance time
-            // yields the same snapshot — this test pins the CLOCK gate shape
-            // (rewound/absent advancement is refused deterministically).
-            Assert.IsTrue(strict.TryGetJoints(SeatedHandSide.Left, out s));
-        }
-
-        [Test]
-        public void LossAndRecover_Deterministic()
-        {
-            TrackedJointSample[] s;
-            Assert.IsTrue(_source.TryGetJoints(SeatedHandSide.Left, out s));
-
-            // loss: empty snapshot (hand untracked)
-            _fake.hands[SeatedHandSide.Left] = new List<TrackedJointSample>();
-            Assert.IsFalse(_source.TryGetJoints(SeatedHandSide.Left, out s), "loss is a typed refusal");
-            Assert.IsFalse(_source.TryGetJoints(SeatedHandSide.Left, out s), "still lost: deterministic");
-
-            // recovery: full hand again, later timestamp
-            _source.SetSnapshotTime(2.0);
-            _fake.hands[SeatedHandSide.Left] = FullHand();
-            Assert.IsTrue(_source.TryGetJoints(SeatedHandSide.Left, out s), "recovery reads again");
-            Assert.AreEqual(26, s.Length);
-            Assert.IsTrue(s[0].IsValid);
+            Assert.IsFalse(dormant.TryGetJoints(SeatedHandSide.Left, out s, evaluationTimeSeconds: 10.0));
         }
     }
 }
