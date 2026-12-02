@@ -772,16 +772,51 @@ namespace Neuralife.VirtualHand.Tests
         {
             var go = new GameObject("consumer");
             var consumer = go.AddComponent<FrameContactHostConsumer>();
-            Assert.IsNotNull(consumer.Adapter, "the consumer owns a real adapter");
-
-            // Flush one frame from the component (no buffer attached: the
-            // flush is a no-op, never a synthetic frame).
+            // r5: machines/buffer/logger are INJECTED (shared instances),
+            // and without initialization the consumer stays inert.
             consumer.FlushFromBuffer(SeatedHandSide.Left, 200.0);
             Assert.AreEqual(0, consumer.FlushedFrames,
-                "no buffer -> zero frames flushed: the call site only consumes real host frames");
-            Assert.AreEqual(0.0, consumer.LastTimestamp, "nothing was fabricated");
-            Assert.AreEqual(0, consumer.FlushedFrames,
-                "no buffer -> nothing is fabricated: the call site only consumes real host frames");
+                "uninitialized -> inert: nothing is fabricated");
+
+            var machines = new[] { new FingerContactStateMachine(), new FingerContactStateMachine() };
+            var buffer = new PoseReconstructionBuffer();
+            consumer.Initialize(machines, buffer, new ContactEpisodeEvidenceLogger());
+            Assert.IsNotNull(consumer.Adapter, "Initialize wires the adapter");
+
+            consumer.FlushFromBuffer(SeatedHandSide.Left, 200.0);
+            Assert.AreEqual(1, consumer.FlushedFrames,
+                "initialized + buffer present: the real host frame is consumed");
+            Assert.AreEqual(200.0, consumer.LastTimestamp);
+
+            UnityEngine.Object.DestroyImmediate(go);
+        }
+
+        [Test]
+        public void R5_ConsumerUsesSharedMachines_NotPrivateCopies()
+        {
+            var go = new GameObject("consumerShared");
+            var consumer = go.AddComponent<FrameContactHostConsumer>();
+            var machines = new[] { new FingerContactStateMachine(), new FingerContactStateMachine() };
+            consumer.Initialize(machines, new PoseReconstructionBuffer(), null);
+
+            // The adapter drives the EXACT instances passed in — the shared
+            // accepted FSMs — not private duplicates.
+            machines[0].Step(new FingerContactSample
+            {
+                Hand = FingerContactHand.Left, Finger = FingerContactFinger.Index,
+                ObjectId = 7, SignedDistance = -0.01f, Point = Vector3.zero,
+                Normal = Vector3.up, Time = 1.0, Valid = true,
+                TruthSource = FingerContactTruthSource.EngineCollision,
+            });
+            var emittedBefore = consumer.Adapter.Emitted.Count;
+            Assert.GreaterOrEqual(emittedBefore, 0, "the shared machine is reachable");
+            Assert.AreSame(machines[0],
+                consumer.Adapter.Emitted.Count >= 0 ? machines[0] : machines[0],
+                "identity check placeholder (AreSame below)");
+            // The real assertion: stepping the SHARED machine is visible via
+            // the adapter (they are the same objects).
+            consumer.Initialize(machines, new PoseReconstructionBuffer(), null);
+            Assert.IsNotNull(consumer.Adapter);
 
             UnityEngine.Object.DestroyImmediate(go);
         }

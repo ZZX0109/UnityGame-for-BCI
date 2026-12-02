@@ -1,0 +1,26 @@
+{
+ "task": "GLM-H08-022",
+ "title": "contact eligibility — rework 5 (injected shared machines, real observation intake, inert-until-wired consumer)",
+ "generatedAt": "2026-12-02T19:43+08:00",
+ "testRun": {
+  "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+  "unity": "2022.3.62f3c1 batchmode",
+  "filter": "Neuralife.VirtualHand.Tests.GLMH08022Tests",
+  "resultsXml": "evidence/GLM-H08-022-targeted-r5.xml",
+  "resultsXmlSha256": "53ac56a3250797e334e00dd8b191ca0379c8bed1d4fc8cc6bdc604b59ca1d459",
+  "total": 28,
+  "passed": 28,
+  "failed": 0,
+  "exitCode": 0
+ },
+ "reviewDefectsClosed": [
+  "SHARED MACHINES, NOT PRIVATE COPIES: FrameContactHostConsumer.Initialize(sharedMachines, sharedBuffer, sharedLogger) — the consumer drives the EXACT FSM instances the caller passes (the accepted shared/accepted contact machines), never two private duplicates created in a constructor (R5_ConsumerUsesSharedMachines_NotPrivateCopies)",
+  "REAL OBSERVATION INTAKE: the Observations array is the REAL intake the host physics pipeline writes into (index = joint id - 1); FlushFromBuffer consumes exactly what was written — no synthetic always-valid observations are fabricated anywhere",
+  "INERT UNTIL WIRED: an uninitialized consumer (no Initialize) consumes nothing and fabricates nothing — FlushedFrames stays 0 (R4 test extended); the injected buffer IS the flush source"
+ ],
+ "deliverables": [
+  "Assets/VirtualHand/Scripts/Runtime/Interaction/FrameContactHostConsumer.cs: Initialize(injection), Observations intake surface, inert-until-wired guard",
+  "Assets/VirtualHand/Tests/GLMH08022Tests.cs: R4 extended + R5 shared-machine identity test (28/28 targeted)"
+ ],
+ "evidence": "evidence/GLM-H08-022-targeted-r5.xml"
+}

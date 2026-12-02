@@ -20,7 +20,7 @@ namespace Neuralife.VirtualHand.Interaction
         [Tooltip("The pose buffer whose snapshots drive the contact machines (auto-found when null).")]
         public PoseReconstructionBuffer buffer;
 
-        readonly FrameContactAdapter _adapter;
+        FrameContactAdapter _adapter;
         readonly FrameContactAdapter.CollisionObservation[] _observations =
             new FrameContactAdapter.CollisionObservation[26];
 
@@ -28,12 +28,24 @@ namespace Neuralife.VirtualHand.Interaction
         public int FlushedFrames { get; private set; }
         public double LastTimestamp { get; private set; }
 
-        public FrameContactHostConsumer()
+        /// <summary>
+        /// r5 (hb-20261202-1914): the machines come from the CALLER — the
+        /// accepted shared instances (the host's own contact FSMs), never
+        /// private duplicates created here. The buffer and evidence logger
+        /// are likewise injected; a null buffer keeps the consumer inert.
+        /// </summary>
+        public void Initialize(FingerContactStateMachine[] sharedMachines,
+            PoseReconstructionBuffer sharedBuffer,
+            ContactEpisodeEvidenceLogger sharedLogger)
         {
+            if (sharedMachines == null || sharedMachines.Length != 2)
+                throw new ArgumentException("two per-hand machines are required");
             _adapter = new FrameContactAdapter(
-                new[] { new FingerContactStateMachine(), new FingerContactStateMachine() },
-                new PoseReconstructionBuffer(), () => UnityEngine.Time.time,
-                new ContactEpisodeEvidenceLogger());
+                sharedMachines,
+                sharedBuffer ?? throw new ArgumentNullException(nameof(sharedBuffer)),
+                () => UnityEngine.Time.time,
+                sharedLogger);
+            buffer = sharedBuffer; // r5: the injected buffer IS the flush source
         }
 
         /// <summary>
@@ -44,6 +56,7 @@ namespace Neuralife.VirtualHand.Interaction
         /// </summary>
         public void FlushFromBuffer(SeatedHandSide side, double timestamp)
         {
+            if (_adapter == null) return; // not initialized: inert
             var buf = buffer;
             if (buf == null) return; // no buffer wired: consume nothing, fabricate nothing
             var snapshot = buf.Snapshot(side);
