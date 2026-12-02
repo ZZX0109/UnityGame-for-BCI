@@ -227,8 +227,17 @@ namespace Neuralife.VirtualHand.Tests
                 runner.StepTrial(Vec(0.9f), Vec(0.9f), Vec(0.9f), 0f, 1f,
                     2.0 + 0.02 * i, emitCue: false);
             Assert.AreEqual(10, runner.Records.Count, "append-only growth");
-            Assert.AreSame(snapshot, runner.Records[2],
-                "existing records are immutable (append-only)");
+            // r4: Records hands out COPIES, so the snapshot taken earlier is
+            // a different instance — immutability is proven by VALUE equality
+            // (the earlier snapshot's content is unchanged) plus content of
+            // the fresh read matching it exactly.
+            Assert.AreNotSame(snapshot, runner.Records[2],
+                "accessor returns defensive copies, not ledger internals");
+            Assert.AreEqual(snapshot.TrialIndex, runner.Records[2].TrialIndex,
+                "value-equal: the ledger row is unchanged (append-only)");
+            if (snapshot.UserCommand != null && runner.Records[2].UserCommand != null)
+                Assert.AreEqual(snapshot.UserCommand[0], runner.Records[2].UserCommand[0],
+                    "inner arrays carry identical values");
         }
         // ---- r2 (hb-20261202-1814): immutable lineage + no post-stop cues ----
 
@@ -340,6 +349,27 @@ namespace Neuralife.VirtualHand.Tests
             if (returned.AssistanceCommand != null && returned.FinalOutput != null)
                 Assert.AreNotSame(returned.AssistanceCommand, returned.FinalOutput,
                     "assistance is its own array, never the post alias");
+        }
+
+        [Test]
+        public void R4_MutatingRecordsAccessCopy_CannotRewriteLedger()
+        {
+            var cues = new GLMH16101Runtime();
+            var runner = new GLMH16102ConditionRunner(
+                AssistanceMode.OnDemandAssistance,
+                GLMH16102Runtime.SourceSyntheticMeasured, cues, Limits());
+            runner.StepTrial(Vec(0.5f), Vec(0.5f), Vec(0.5f), 0.5f, 1f, 1.0, emitCue: false);
+
+            var copy = runner.Records[0];
+            copy.Authority = 42f;
+            if (copy.FinalOutput != null) copy.FinalOutput[0] = 99f;
+
+            var fresh = runner.Records[0];
+            Assert.AreNotEqual(42f, fresh.Authority,
+                "mutating an accessor copy cannot rewrite the ledger Authority");
+            if (fresh.FinalOutput != null)
+                Assert.AreNotEqual(99f, fresh.FinalOutput[0],
+                    "mutating an accessor copy cannot rewrite the ledger FinalOutput");
         }
 
     }

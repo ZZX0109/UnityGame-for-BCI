@@ -202,7 +202,19 @@ namespace Neuralife.VirtualHand.Experiments.Embodied
         public AssistanceMode Mode { get { return _mode; } }
         public string SourceCondition { get { return _source; } }
         public GLMH15101Runtime Governor { get { return _governor; } }
-        public IReadOnlyList<EmbodiedTrialRecord> Records => _records;
+        // r4 (hb-20261202-2219): the accessor hands out DEFENSIVE COPIES —
+        // the ledger's records and their inner arrays can never be reached
+        // by callers (r3's CopyRecord is applied on the way out too).
+        public System.Collections.Generic.IReadOnlyList<EmbodiedTrialRecord> Records
+        {
+            get
+            {
+                var copies = new EmbodiedTrialRecord[_records.Count];
+                for (int i = 0; i < _records.Count; i++)
+                    copies[i] = CopyRecord(_records[i]);
+                return copies;
+            }
+        }
 
         /// <summary>True when this condition may drive the measured path.</summary>
         public bool DrivesMeasuredPath =>
