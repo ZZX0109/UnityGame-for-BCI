@@ -139,5 +139,90 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsTrue(summary.Contains("\"crossTalk\": 0"));
             Assert.IsTrue(summary.Contains("\"valid\": 10"));
         }
+        // ---- r3 (hb-20261202-1517): scene entry, export, fault contrast ----
+
+        [Test]
+        public void R3_SwapFault_MakesCrossTalkDetectorNonZero()
+        {
+            var clean = NewDriver();
+            double t = 0;
+            for (int i = 0; i < 120; i++)
+            {
+                AddFrame(clean, t, true, "m",
+                    new Vector3(0.1f, 1f, 0.2f), new Vector3(-0.1f, 1f, 0.2f));
+                t += 0.0166;
+            }
+            clean.PlayScenario();
+            Assert.AreEqual(0, clean.CrossTalkCount,
+                "a clean crossed-phase replay must NOT trip the detector");
+
+            var faulty = NewDriver();
+            faulty.injectSideSwapFault = true; // crossed FEED at the junction
+            t = 0;
+            for (int i = 0; i < 120; i++)
+            {
+                AddFrame(faulty, t, true, "m",
+                    new Vector3(0.1f, 1f, 0.2f), new Vector3(-0.1f, 1f, 0.2f));
+                t += 0.0166;
+            }
+            faulty.PlayScenario();
+            Assert.Greater(faulty.CrossTalkCount, 0,
+                "the crossed-feed fault MUST be caught: non-zero cross-talk");
+        }
+
+        [Test]
+        public void R3_ExportTrace_DenominatorsAndRecoveryRecomputable()
+        {
+            var d = NewDriver();
+            double t = 0;
+            for (int i = 0; i < 3050; i++)
+            {
+                bool measured = !(i >= 100 && i < 110); // one loss window
+                AddFrame(d, t, measured, measured ? "m" : "l",
+                    new Vector3(0.1f, 1f, 0.2f), new Vector3(-0.1f, 1f, 0.2f));
+                t += 0.0166;
+            }
+            d.PlayScenario();
+
+            var path = System.IO.Path.Combine(
+                System.IO.Directory.GetParent(Application.dataPath).FullName,
+                "Logs", "GLM-H07-103-trace-test.json");
+            int written = d.ExportTrace(path);
+            var json = System.IO.File.ReadAllText(path);
+
+            Assert.GreaterOrEqual(written, 3000, "long replay exported");
+            StringAssert.Contains("\"denominators\"", json,
+                "per-side denominators exported");
+            StringAssert.Contains("\"inputFrames\": 3050", json,
+                "the input denominator equals the fixture length");
+            StringAssert.Contains("\"firstOutputSequence\": "
+                + d.FirstRecoveryOutputSequence(SeatedHandSide.Left), json,
+                "recovery sequence is recomputable from the trace");
+            Assert.Greater(d.FirstRecoveryOutputSequence(SeatedHandSide.Left), 0UL,
+                "the loss window produced a recovery record");
+        }
+
+        [Test]
+        public void R3_SceneEntry_CarriesAutoPlayDriver()
+        {
+#if UNITY_EDITOR
+            var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(
+                "Assets/VirtualHand/Experiments/Tracking/TrackingLab.unity",
+                UnityEditor.SceneManagement.OpenSceneMode.Single);
+            Assert.IsTrue(scene.IsValid(), "TrackingLab.unity opens");
+            var driver = UnityEngine.Object.FindObjectOfType<TrackingLabDriver>();
+            Assert.IsNotNull(driver, "the scene carries the driver");
+            Assert.IsTrue(driver.autoBuildAndPlay,
+                "the committed scene is the executable entry (auto-play)");
+            driver.autoBuildAndPlay = false; // deterministic: build once here
+            driver.BuildStandardFixtures();
+            Assert.GreaterOrEqual(driver.left.Frames.Count, 3000,
+                "the scene entry replays >=3000 frames per side");
+            driver.PlayScenario();
+            Assert.GreaterOrEqual(driver.Outputs.Count, 6000,
+                "both sides replayed in full");
+#endif
+        }
+
     }
 }
