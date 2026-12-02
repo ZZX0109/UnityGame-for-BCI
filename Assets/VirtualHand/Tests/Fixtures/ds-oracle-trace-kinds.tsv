@@ -1,3 +1,4 @@
+confirmed_switch_parity	Down|Cancel|Down
 hysteresis_band_hold	Down|Held|Held|Held|Up
 loss_cancel	Down|Cancel
 press_hold_release	Down|Held|Held|Held|Up

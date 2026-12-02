@@ -99,6 +99,18 @@ namespace Neuralife.VirtualHand.Tests
         };
 
         /// <summary>
+        /// MSG-H08-CONFIRMED-SWITCH-PARITY: the switch-trace scenario pairs
+        /// each frame with its object id — a confirmed Down on cube-1
+        /// followed by contact on cube-2. Encoded as (t, dist, objectId).
+        /// </summary>
+        static Dictionary<string, List<object[]>> SwitchScenario() => new Dictionary<string, List<object[]>>
+        {
+            { "confirmed_switch_parity", new List<object[]> {
+                new object[] { 6.0, -0.010, 42 }, new object[] { 6.1, -0.010, 42 },
+                new object[] { 6.2, -0.010, 43 }, new object[] { 6.3, -0.010, 43 } } },
+        };
+
+        /// <summary>
         /// Differential gate: for every scenario the adapter's event kinds
         /// (ordered) must equal the frozen oracle's event kinds. Distances
         /// and object ids agree by construction (single channel, cube-1); the
@@ -122,11 +134,15 @@ namespace Neuralife.VirtualHand.Tests
             var exported = new StringBuilder();
             foreach (var pair in ScenarioMatrix())
             {
-                // Adapter run (C# domain; NaN = loss frame). The C# machine
-                // also emits Contact mirrors and Held state events per the
-                // H08-023 contract; the oracle (emit_contact=False) does not.
-                // The differential is therefore over the EDGE stream
-                // (Down/Up/Cancel) — the semantic payload both sides share.
+                // Adapter run (C# domain; NaN = loss frame). Both sides emit
+                // Held: the oracle DOES mirror per-frame state (the vendored
+                // fixture contains 9 Held events), and the C# machine emits
+                // Held on latched frames plus Contact mirrors per the H08-023
+                // contract. The differential domain is therefore the EDGE
+                // stream (Down/Up/Cancel): Held emission CADENCE differs
+                // between the two implementations (per-latched-frame vs
+                // oracle's own cadence), while the edge decisions are the
+                // shared semantic payload.
                 var adapterKinds = new List<string>();
                 var snap = AllValid();
                 foreach (var f in pair.Value)
@@ -181,6 +197,55 @@ namespace Neuralife.VirtualHand.Tests
 
             foreach (var e in _adapter.Emitted)
                 Assert.AreEqual(Obj, e.ObjectId, "the generic cube id flows through untouched");
+        }
+
+        /// <summary>
+        /// MSG-H08-CONFIRMED-SWITCH-PARITY: a confirmed Down(cube-1) followed
+        /// by contact on cube-2 must produce Down | Cancel(OBJECT_SWITCH) |
+        /// Down — the same edge stream the frozen oracle recorded for the
+        /// identical input matrix (fresh state machine per SetUp).
+        /// </summary>
+        [Test]
+        public void R3_ConfirmedSwitchParity_MatchesFrozenOracle()
+        {
+            var tracePath = Path.Combine(Application.dataPath,
+                "VirtualHand", "Tests", "Fixtures", "ds-oracle-trace-kinds.tsv");
+            Assert.IsTrue(File.Exists(tracePath),
+                "the frozen oracle kind-stream table must be vendored: " + tracePath);
+            string[] oracleKinds = null;
+            foreach (var line in File.ReadAllLines(tracePath))
+            {
+                if (line.StartsWith("confirmed_switch_parity", System.StringComparison.Ordinal))
+                    oracleKinds = line.Split('\t')[1].Split('|');
+            }
+            Assert.IsNotNull(oracleKinds, "switch scenario missing from the frozen table");
+
+            var adapterKinds = new List<string>();
+            var snap = AllValid();
+            foreach (var f in SwitchScenario()["confirmed_switch_parity"])
+            {
+                double t = (double)f[0];
+                float dist = (float)(double)f[1];
+                int objectId = (int)f[2];
+                _adapter.ProcessFrame(SeatedHandSide.Left, snap, LeftThumbTouch(dist, objectId), t);
+                foreach (var e in _adapter.Emitted)
+                {
+                    if (e.Type == FingerContactEventType.Down ||
+                        e.Type == FingerContactEventType.Up ||
+                        e.Type == FingerContactEventType.Cancel)
+                        adapterKinds.Add(e.Type.ToString());
+                }
+                _adapter.ClearEmitted();
+            }
+
+            Assert.AreEqual(oracleKinds.Length, adapterKinds.Count,
+                "[confirmed_switch_parity] edge event count must match the frozen oracle; adapter edge stream was: " +
+                string.Join(", ", adapterKinds));
+            for (int i = 0; i < oracleKinds.Length; i++)
+            {
+                Assert.AreEqual(oracleKinds[i], adapterKinds[i],
+                    $"[confirmed_switch_parity] edge event #{i} must match the frozen oracle");
+            }
         }
     }
 }

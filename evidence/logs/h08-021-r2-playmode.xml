@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Passed" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-02 01:28:34Z" end-time="2026-12-02 01:28:34Z" duration="0.0289599">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="74" result="Passed" start-time="2026-12-02 01:28:34Z" end-time="2026-12-02 01:28:34Z" duration="0.028960" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1098" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h08-frame-contact/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="74" result="Passed" start-time="2026-12-02 01:28:34Z" end-time="2026-12-02 01:28:34Z" duration="0.022964" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="50604" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1099" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="70" result="Passed" start-time="2026-12-02 01:28:34Z" end-time="2026-12-02 01:28:34Z" duration="0.022635" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1100" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="70" result="Passed" start-time="2026-12-02 01:28:34Z" end-time="2026-12-02 01:28:34Z" duration="0.022506" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1101" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="55" result="Passed" start-time="2026-12-02 01:28:34Z" end-time="2026-12-02 01:28:34Z" duration="0.022228" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1006" name="GenericContactFixturePlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.GenericContactFixturePlayModeTests" classname="Neuralife.VirtualHand.PlayTests.GenericContactFixturePlayModeTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-02 01:28:34Z" end-time="2026-12-02 01:28:34Z" duration="0.021078" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1008" name="ButtonThenCube_ObjectSwitchCancelsOldEpisode" fullname="Neuralife.VirtualHand.PlayTests.GenericContactFixturePlayModeTests.ButtonThenCube_ObjectSwitchCancelsOldEpisode" methodname="ButtonThenCube_ObjectSwitchCancelsOldEpisode" classname="Neuralife.VirtualHand.PlayTests.GenericContactFixturePlayModeTests" runstate="Runnable" seed="1844316930" result="Passed" start-time="2026-12-02 01:28:34Z" end-time="2026-12-02 01:28:34Z" duration="0.012917" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1007" name="CubeFixture_FullEpisode_NoKeyboardPath" fullname="Neuralife.VirtualHand.PlayTests.GenericContactFixturePlayModeTests.CubeFixture_FullEpisode_NoKeyboardPath" methodname="CubeFixture_FullEpisode_NoKeyboardPath" classname="Neuralife.VirtualHand.PlayTests.GenericContactFixturePlayModeTests" runstate="Runnable" seed="261261167" result="Passed" start-time="2026-12-02 01:28:34Z" end-time="2026-12-02 01:28:34Z" duration="0.002792" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

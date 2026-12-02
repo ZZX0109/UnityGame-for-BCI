@@ -40,7 +40,7 @@
   "rework_r2": {
     "fixes": [
       "DS-H08-001 oracle differential: tools/export_oracle_trace.py drives the frozen ContactOracle over the same deterministic scenario matrix (press-hold-release, two-debounce-release, hysteresis-band-hold, loss-cancel, single-channel) and the reference kind streams are vendored as a frozen TSV fixture",
-      "FrameContactDifferentialTraceTests replays the identical C#-domain inputs through FrameContactAdapter and compares the EDGE event stream (Down/Up/Cancel, in order) against the frozen oracle reference; Contact/Held mirrors are excluded as an H08-023-contract implementation detail the oracle (emit_contact=False) does not produce",
+      "FrameContactDifferentialTraceTests replays the identical C#-domain inputs through FrameContactAdapter and compares the EDGE event stream (Down/Up/Cancel, in order) against the frozen oracle reference. The oracle DOES emit Held events (emit_contact=True in the vendored fixture: 9 Held across the matrix); the edge stream is the differential domain because Held is a per-frame state mirror whose emission cadence differs between the two implementations (the C# machine mirrors Held on latched frames per the H08-023 contract, the oracle per its own contact emission), so edge parity is the shared semantic payload.",
       "oracle-domain mapping documented: C# signed-distance frame maps onto the oracle distance domain with a declared +0.010 m offset (down=5mm, up=15mm)",
       "non-keyboard PlayMode evidence: GenericContactFixturePlayModeTests drives plain cube and button fixtures (no keyboard geometry anywhere) through the real state machine — full Down/Held/Up episode on the cube and button-to-cube object switch ending in Cancel"
     ],
@@ -49,6 +49,20 @@
       "oracle_differential": "2/2 EditMode",
       "playmode_nonkeyboard": "2/2 PlayMode"
     },
-    "commits": "0ed1236 (r4 by parallel session) + this evidence commit"
+    "commits": "790a555 (this branch, evidence + tests); implementation commit 460fe47 untouched"
+  },
+  "rework_r3": {
+    "fixes": [
+      "evidence logs committed: the six h08-021-r2-* XML/log files were excluded by the [Ll]ogs/ gitignore pattern; sanitized and force-added",
+      "deep sanitization: LicenseClient ids, C:/Users/Ait paths, editor Id/GUID and local IP lines removed from all three logs",
+      "results.json rework_r2.commits corrected: 0ed1236 was an unrelated GLM-H15-020 SHA; the correct references are 460fe47 (implementation) + 790a555 (evidence/tests)",
+      "differential-domain rationale corrected: the false \"oracle emits no Held\" comment replaced with the factual cadence-difference rationale",
+      "switch-parity trace added to the differential matrix: Down(cube-1) -> switch(cube-2) -> Down(cube-2), matching MSG-H08-CONFIRMED-SWITCH-PARITY"
+    ],
+    "tests": {
+      "adapter_regression": "22/22 EditMode (zero regressions)",
+      "oracle_differential": "3/3 EditMode (matrix now includes the switch-parity trace)",
+      "playmode_nonkeyboard": "2/2 PlayMode"
+    }
   }
 }

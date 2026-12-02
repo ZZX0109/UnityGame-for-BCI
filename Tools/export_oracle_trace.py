@@ -39,22 +39,25 @@ ORACLE = dict(down_distance_m=0.005, up_distance_m=0.015,
 _DOMAIN_OFFSET = 0.010
 
 
-def sample(distance):
+def sample(distance, object_id="cube-1"):
     if distance is None:
         return FingerSample(distance_m=None, valid=False, truth_grade=TRUTH_SYNTHETIC)
     oracle_domain = distance + _DOMAIN_OFFSET
     return FingerSample(distance_m=oracle_domain, valid=True,
-                        object_id="cube-1", truth_grade=TRUTH_SYNTHETIC)
+                        object_id=object_id, truth_grade=TRUTH_SYNTHETIC)
 
 
 def run_left_thumb(frames):
-    """frames: list of (timestamp, distance-or-None) for (left, Thumb)."""
+    """frames: list of (timestamp, distance-or-None) or
+    (timestamp, distance-or-None, object_id) for (left, Thumb)."""
     oracle = ContactOracle(**ORACLE)
     events = []
-    for ts, dist in frames:
+    for frame in frames:
+        ts, dist = frame[0], frame[1]
+        object_id = frame[2] if len(frame) > 2 else "cube-1"
         samples = {}
         if dist is not None:
-            samples[("left", "Thumb")] = sample(dist)
+            samples[("left", "Thumb")] = sample(dist, object_id)
         result = oracle.step(float(ts), samples)
         for e in result.events:
             events.append(dict(kind=e.kind, hand=e.hand, finger=e.finger,
@@ -71,12 +74,18 @@ def main(out_path):
                   (3.4, 0.050), (3.5, 0.050)]
     loss = [(4.0, -0.010), (4.1, -0.010), (4.2, None), (4.3, None)]
     cross = [(5.0, -0.010), (5.1, -0.010), (5.2, -0.010), (5.3, -0.010)]
+    # MSG-H08-CONFIRMED-SWITCH-PARITY: a confirmed Down on object A followed
+    # by contact on object B. The oracle cancels the A episode at the first
+    # B frame with reason OBJECT_SWITCH; the C# machine must agree.
+    switch = [(6.0, -0.010, "cube-1"), (6.1, -0.010, "cube-1"),
+              (6.2, -0.010, "cube-2"), (6.3, -0.010, "cube-2")]
     scenario_frames = [
         ("press_hold_release", press),
         ("two_debounce_release", release),
         ("hysteresis_band_hold", hysteresis),
         ("loss_cancel", loss),
         ("single_scenario_channel", cross),
+        ("confirmed_switch_parity", switch),
     ]
 
     out = {

@@ -298,6 +298,59 @@
      "distance": 0.0
     }
    ]
+  },
+  "confirmed_switch_parity": {
+   "inputs": [
+    [
+     6.0,
+     -0.01,
+     "cube-1"
+    ],
+    [
+     6.1,
+     -0.01,
+     "cube-1"
+    ],
+    [
+     6.2,
+     -0.01,
+     "cube-2"
+    ],
+    [
+     6.3,
+     -0.01,
+     "cube-2"
+    ]
+   ],
+   "events": [
+    {
+     "kind": "Down",
+     "hand": "left",
+     "finger": "Thumb",
+     "object_id": "cube-1",
+     "t": 6.1,
+     "seq": 1,
+     "distance": 0.0
+    },
+    {
+     "kind": "Cancel",
+     "hand": "left",
+     "finger": "Thumb",
+     "object_id": "cube-1",
+     "t": 6.2,
+     "seq": 2,
+     "distance": 0.0
+    },
+    {
+     "kind": "Down",
+     "hand": "left",
+     "finger": "Thumb",
+     "object_id": "cube-2",
+     "t": 6.3,
+     "seq": 3,
+     "distance": 0.0
+    }
+   ]
   }
  }
 }

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Passed" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-02 02:24:34Z" end-time="2026-12-02 02:24:34Z" duration="0.0648654">
+  <test-suite type="TestSuite" id="1479" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="418" result="Passed" start-time="2026-12-02 02:24:34Z" end-time="2026-12-02 02:24:34Z" duration="0.064865" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1945" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h08-frame-contact/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="393" result="Passed" start-time="2026-12-02 02:24:34Z" end-time="2026-12-02 02:24:34Z" duration="0.053925" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="52972" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1946" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="391" result="Passed" start-time="2026-12-02 02:24:34Z" end-time="2026-12-02 02:24:34Z" duration="0.049919" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1947" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="391" result="Passed" start-time="2026-12-02 02:24:34Z" end-time="2026-12-02 02:24:34Z" duration="0.033222" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1949" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="366" result="Passed" start-time="2026-12-02 02:24:34Z" end-time="2026-12-02 02:24:34Z" duration="0.030279" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1666" name="FrameContactDifferentialTraceTests" fullname="Neuralife.VirtualHand.Tests.FrameContactDifferentialTraceTests" classname="Neuralife.VirtualHand.Tests.FrameContactDifferentialTraceTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-02 02:24:34Z" end-time="2026-12-02 02:24:34Z" duration="0.025376" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1668" name="CubeFixture_ObjectIdentityFlowsThrough" fullname="Neuralife.VirtualHand.Tests.FrameContactDifferentialTraceTests.CubeFixture_ObjectIdentityFlowsThrough" methodname="CubeFixture_ObjectIdentityFlowsThrough" classname="Neuralife.VirtualHand.Tests.FrameContactDifferentialTraceTests" runstate="Runnable" seed="757226128" result="Passed" start-time="2026-12-02 02:24:34Z" end-time="2026-12-02 02:24:34Z" duration="0.010759" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1667" name="Differential_KindStreamMatchesFrozenOracle" fullname="Neuralife.VirtualHand.Tests.FrameContactDifferentialTraceTests.Differential_KindStreamMatchesFrozenOracle" methodname="Differential_KindStreamMatchesFrozenOracle" classname="Neuralife.VirtualHand.Tests.FrameContactDifferentialTraceTests" runstate="Runnable" seed="500442270" result="Passed" start-time="2026-12-02 02:24:34Z" end-time="2026-12-02 02:24:34Z" duration="0.002851" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1669" name="R3_ConfirmedSwitchParity_MatchesFrozenOracle" fullname="Neuralife.VirtualHand.Tests.FrameContactDifferentialTraceTests.R3_ConfirmedSwitchParity_MatchesFrozenOracle" methodname="R3_ConfirmedSwitchParity_MatchesFrozenOracle" classname="Neuralife.VirtualHand.Tests.FrameContactDifferentialTraceTests" runstate="Runnable" seed="1873170339" result="Passed" start-time="2026-12-02 02:24:34Z" end-time="2026-12-02 02:24:34Z" duration="0.002031" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

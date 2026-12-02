@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="22" result="Passed" total="22" passed="22" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-02 01:28:54Z" end-time="2026-12-02 01:28:55Z" duration="0.0491918">
+  <test-suite type="TestSuite" id="1478" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="417" result="Passed" start-time="2026-12-02 01:28:54Z" end-time="2026-12-02 01:28:55Z" duration="0.049192" total="22" passed="22" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1943" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h08-frame-contact/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="392" result="Passed" start-time="2026-12-02 01:28:54Z" end-time="2026-12-02 01:28:55Z" duration="0.039986" total="22" passed="22" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="30864" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1944" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="390" result="Passed" start-time="2026-12-02 01:28:54Z" end-time="2026-12-02 01:28:55Z" duration="0.039133" total="22" passed="22" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1945" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="390" result="Passed" start-time="2026-12-02 01:28:54Z" end-time="2026-12-02 01:28:55Z" duration="0.035533" total="22" passed="22" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1947" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="365" result="Passed" start-time="2026-12-02 01:28:54Z" end-time="2026-12-02 01:28:55Z" duration="0.032509" total="22" passed="22" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1642" name="FrameContactAdapterTests" fullname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests" classname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests" runstate="Runnable" testcasecount="22" result="Passed" start-time="2026-12-02 01:28:54Z" end-time="2026-12-02 01:28:55Z" duration="0.025804" total="22" passed="22" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1648" name="Determinism_SameTrace_SameEvents" fullname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests.Determinism_SameTrace_SameEvents" methodname="Determinism_SameTrace_SameEvents" classname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests" runstate="Runnable" seed="905831981" result="Passed" start-time="2026-12-02 01:28:54Z" end-time="2026-12-02 01:28:54Z" duration="0.010780" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1643" name="FullEpisode_DownHeldUp_NoGhostDown" fullname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests.FullEpisode_DownHeldUp_NoGhostDown" methodname="FullEpisode_DownHeldUp_NoGhostDown" classname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests" runstate="Runnable" seed="810005383" result="Passed" start-time="2026-12-02 01:28:54Z" end-time="2026-12-02 01:28:54Z" duration="0.000476" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1647" name="InvalidFingertip_LossProducesCancelNotUp" fullname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests.InvalidFingertip_LossProducesCancelNotUp" methodname="InvalidFingertip_LossProducesCancelNotUp" classname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests" runstate="Runnable" seed="644941954" result="Passed" start-time="2026-12-02 01:28:54Z" end-time="2026-12-02 01:28:55Z" duration="0.000213" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1646" name="ObjectSwitch_ProducesCancelThenFreshDown_NoIdentitySwap" fullname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests.ObjectSwitch_ProducesCancelThenFreshDown_NoIdentitySwap" methodname="ObjectSwitch_ProducesCancelThenFreshDown_NoIdentitySwap" classname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests" runstate="Runnable" seed="2118119536" result="Passed" start-time="2026-12-02 01:28:55Z" end-time="2026-12-02 01:28:55Z" duration="0.000206" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1644" name="OneHandLost_OtherHandUntouched" fullname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests.OneHandLost_OtherHandUntouched" methodname="OneHandLost_OtherHandUntouched" classname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests" runstate="Runnable" seed="183453091" result="Passed" start-time="2026-12-02 01:28:55Z" end-time="2026-12-02 01:28:55Z" duration="0.000324" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1650" name="Rework2_HeldPreviousSegmentTip_NeverProducesContact" fullname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests.Rework2_HeldPreviousSegmentTip_NeverProducesContact" methodname="Rework2_HeldPreviousSegmentTip_NeverProducesContact" classname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests" runstate="Runnable" seed="1921846510" result="Passed" start-time="2026-12-02 01:28:55Z" end-time="2026-12-02 01:28:55Z" duration="0.000756" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1649" name="Rework2_MalformedLaterObservation_MachinesUntouched" fullname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests.Rework2_MalformedLaterObservation_MachinesUntouched" methodname="Rework2_MalformedLaterObservation_MachinesUntouched" classname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests" runstate="Runnable" seed="156937590" result="Passed" start-time="2026-12-02 01:28:55Z" end-time="2026-12-02 01:28:55Z" duration="0.001202" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1651" name="Rework2_UnspecifiedSide_Refused" fullname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests.Rework2_UnspecifiedSide_Refused" methodname="Rework2_UnspecifiedSide_Refused" classname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests" runstate="Runnable" seed="1589533229" result="Passed" start-time="2026-12-02 01:28:55Z" end-time="2026-12-02 01:28:55Z" duration="0.000226" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1654" name="Rework3_NonDeviceProvenance_NeverDrivesContact" fullname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests.Rework3_NonDeviceProvenance_NeverDrivesContact" methodname="Rework3_NonDeviceProvenance_NeverDrivesContact" classname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests" runstate="Runnable" seed="1598279764" result="Passed" start-time="2026-12-02 01:28:55Z" end-time="2026-12-02 01:28:55Z" duration="0.000216" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1655" name="Rework3_RealBuffer_FreshVsHeldDistinction" fullname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests.Rework3_RealBuffer_FreshVsHeldDistinction" methodname="Rework3_RealBuffer_FreshVsHeldDistinction" classname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests" runstate="Runnable" seed="103253025" result="Passed" start-time="2026-12-02 01:28:55Z" end-time="2026-12-02 01:28:55Z" duration="0.000348" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1652" name="Rework3_SameSegmentHeld_NeverDrivesContact" fullname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests.Rework3_SameSegmentHeld_NeverDrivesContact" methodname="Rework3_SameSegmentHeld_NeverDrivesContact" classname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests" runstate="Runnable" seed="2026293155" result="Passed" start-time="2026-12-02 01:28:55Z" end-time="2026-12-02 01:28:55Z" duration="0.000072" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1656" name="Rework3_SameTimeLoss_StillCancels" fullname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests.Rework3_SameTimeLoss_StillCancels" methodname="Rework3_SameTimeLoss_StillCancels" classname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests" runstate="Runnable" seed="1466851340" result="Passed" start-time="2026-12-02 01:28:55Z" end-time="2026-12-02 01:28:55Z" duration="0.000158" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1657" name="Rework3_SameTimeSegmentReset_CancelsBothHands" fullname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests.Rework3_SameTimeSegmentReset_CancelsBothHands" methodname="Rework3_SameTimeSegmentReset_CancelsBothHands" classname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests" runstate="Runnable" seed="1472384489" result="Passed" start-time="2026-12-02 01:28:55Z" end-time="2026-12-02 01:28:55Z" duration="0.000188" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1653" name="Rework3_Unmeasured_NeverDrivesContact" fullname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests.Rework3_Unmeasured_NeverDrivesContact" methodname="Rework3_Unmeasured_NeverDrivesContact" classname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests" runstate="Runnable" seed="860127741" result="Passed" start-time="2026-12-02 01:28:55Z" end-time="2026-12-02 01:28:55Z" duration="0.000062" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1660" name="Rework4_EpochAdvance_ReArmsAdmission" fullname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests.Rework4_EpochAdvance_ReArmsAdmission" methodname="Rework4_EpochAdvance_ReArmsAdmission" classname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests" runstate="Runnable" seed="1882530897" result="Passed" start-time="2026-12-02 01:28:55Z" end-time="2026-12-02 01:28:55Z" duration="0.000418" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1659" name="Rework4_NewIngress_Admitted" fullname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests.Rework4_NewIngress_Admitted" methodname="Rework4_NewIngress_Admitted" classname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests" runstate="Runnable" seed="1552242504" result="Passed" start-time="2026-12-02 01:28:55Z" end-time="2026-12-02 01:28:55Z" duration="0.000244" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1658" name="Rework4_RepeatedReadsSameFrame_OneDecision" fullname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests.Rework4_RepeatedReadsSameFrame_OneDecision" methodname="Rework4_RepeatedReadsSameFrame_OneDecision" classname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests" runstate="Runnable" seed="28463636" result="Passed" start-time="2026-12-02 01:28:55Z" end-time="2026-12-02 01:28:55Z" duration="0.000205" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1663" name="Rework5_DelayedSameAndOldEpoch_Refused" fullname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests.Rework5_DelayedSameAndOldEpoch_Refused" methodname="Rework5_DelayedSameAndOldEpoch_Refused" classname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests" runstate="Runnable" seed="1197733636" result="Passed" start-time="2026-12-02 01:28:55Z" end-time="2026-12-02 01:28:55Z" duration="0.000189" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1664" name="Rework5_MalformedRetry_SameIdentityAdmitted" fullname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests.Rework5_MalformedRetry_SameIdentityAdmitted" methodname="Rework5_MalformedRetry_SameIdentityAdmitted" classname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests" runstate="Runnable" seed="1776613610" result="Passed" start-time="2026-12-02 01:28:55Z" end-time="2026-12-02 01:28:55Z" duration="0.000244" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1662" name="Rework5_SequenceZero_RefusedAfterStampedSource" fullname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests.Rework5_SequenceZero_RefusedAfterStampedSource" methodname="Rework5_SequenceZero_RefusedAfterStampedSource" classname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests" runstate="Runnable" seed="583239524" result="Passed" start-time="2026-12-02 01:28:55Z" end-time="2026-12-02 01:28:55Z" duration="0.000124" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1661" name="Rework5_StaleMiddleFrame_RefusedNotAdmitted" fullname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests.Rework5_StaleMiddleFrame_RefusedNotAdmitted" methodname="Rework5_StaleMiddleFrame_RefusedNotAdmitted" classname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests" runstate="Runnable" seed="374390264" result="Passed" start-time="2026-12-02 01:28:55Z" end-time="2026-12-02 01:28:55Z" duration="0.000113" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1645" name="SegmentReset_CancelsBothHandsExactlyOnce" fullname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests.SegmentReset_CancelsBothHandsExactlyOnce" methodname="SegmentReset_CancelsBothHandsExactlyOnce" classname="Neuralife.VirtualHand.Tests.FrameContactAdapterTests" runstate="Runnable" seed="845951905" result="Passed" start-time="2026-12-02 01:28:55Z" end-time="2026-12-02 01:28:55Z" duration="0.000211" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
