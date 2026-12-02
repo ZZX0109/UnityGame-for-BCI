@@ -1,0 +1,21 @@
+{
+  "task": "GLM-H03-022",
+  "round": "r3",
+  "date": "2026-12-03",
+  "unity": "2022.3.62f3c1",
+  "filter": "Neuralife.VirtualHand.Tests.UltraleapJointSourceTests",
+  "result": "Passed",
+  "total": 18,
+  "passed": 18,
+  "failed": 0,
+  "exit_code": 0,
+  "fixes": [
+    "post-transform finite validation: every TRANSFORMED output position (all mapped joints + the optional wrist) is finite-checked AFTER MultiplyPoint3x4 - a finite input overflowing the declared transform to Infinity throws instead of returning IsValid=true",
+    "monotonic timestamp watermark per side: an increasing FrameId with a REGRESSING clock value is refused (regressing-clock note); the watermark commits only with an admitted frame and disarms on Stop"
+  ],
+  "review_points_addressed": {
+    "point1_post_transform_overflow": "R3_FiniteInputOverflowingTransform_IsRefused (finite 1e33 mm joint x finite 1e20 scale matrix overflows -> ArgumentException, joint and wrist paths)",
+    "point2_frameid_regressing_clock": "R3_IncreasingFrameId_RegressingClock_IsRefused (id 100@50.0 admits, id 101@49.0 refused with regressing-clock note, Timestamp stays 50.0, id 102@50.5 admits)"
+  },
+  "xml_sha256": "fb2056a5531c0da7"
+}

@@ -71,6 +71,10 @@ namespace Neuralife.VirtualHand.Tracking
         /// <summary>r2: the last consumed service frame id per side — the
         /// duplicate/regression watermark (long comparison, no floats).</summary>
         readonly long[] _lastFrameId = new long[2];
+
+        /// <summary>r3: the last granted consumer-clock value per side — the
+        /// timestamp watermark that keeps published Timestamps monotonic.</summary>
+        readonly double[] _lastGrantedTime = new double[2];
         readonly bool[] _hasFrameId = new bool[2];
 
         /// <summary>r2: the adapters CURRENTLY bound as the hand authority
@@ -156,6 +160,7 @@ namespace Neuralife.VirtualHand.Tracking
             _bound = false;
             _hasFrameId[0] = _hasFrameId[1] = false;
             _lastFrameId[0] = _lastFrameId[1] = 0;
+            _lastGrantedTime[0] = _lastGrantedTime[1] = 0;
             lock (ActiveAuthorities)
             {
                 ActiveAuthorities.Remove(this);
@@ -226,6 +231,13 @@ namespace Neuralife.VirtualHand.Tracking
                 if (jointId == 0) continue;
                 Vector3 metres = leapFrameToTracking.MultiplyPoint3x4(
                     hand.JointPositionsMm[i] * MillimetreScale);
+                // r3 (hb-20261203 review): a FINITE input times a FINITE
+                // matrix can still overflow to Infinity — every TRANSFORMED
+                // output must be finite too, or the slot stays invalid.
+                if (!metres.x.IsFinite() || !metres.y.IsFinite() || !metres.z.IsFinite())
+                    throw new ArgumentException(
+                        $"joint position {i} overflows the declared transform (non-finite output)",
+                        nameof(hand));
                 samples[jointId - 1] = new TrackedJointSample
                 {
                     JointId = jointId,
@@ -241,6 +253,11 @@ namespace Neuralife.VirtualHand.Tracking
             {
                 Vector3 wrist = leapFrameToTracking.MultiplyPoint3x4(
                     hand.WristPositionMm.Value * MillimetreScale);
+                // r3: the transformed wrist is validated like every slot.
+                if (!wrist.x.IsFinite() || !wrist.y.IsFinite() || !wrist.z.IsFinite())
+                    throw new ArgumentException(
+                        "the transformed wrist position overflows the declared transform",
+                        nameof(hand));
                 samples[0] = new TrackedJointSample
                 {
                     JointId = 1,
@@ -315,8 +332,18 @@ namespace Neuralife.VirtualHand.Tracking
                 LastNote = "non-finite-clock";
                 return false;
             }
+            // r3 (hb-20261203 review): an INCREASING frame id with a
+            // REGRESSING clock value must not publish a regressed
+            // Timestamp — the session's timestamp watermark is monotonic
+            // and commits only with the frame id.
+            if (_hasFrameId[idx] && now < _lastGrantedTime[idx])
+            {
+                LastNote = $"regressing-clock t={now:F3} last={_lastGrantedTime[idx]:F3}";
+                return false;
+            }
             _hasFrameId[idx] = true;
             _lastFrameId[idx] = hand.Value.FrameId;
+            _lastGrantedTime[idx] = now;
             _timestamp = now;
             return true;
         }

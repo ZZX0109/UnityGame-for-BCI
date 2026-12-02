@@ -400,5 +400,84 @@ namespace Neuralife.VirtualHand.Tests
                 source.Stop();
             }
         }
+
+        // ---- r3 (hb-20261203 review): post-transform finite gate + monotonic timestamp ----
+
+        [Test]
+        public void R3_FiniteInputOverflowingTransform_IsRefused()
+        {
+            // A finite joint near float.MaxValue times a finite large
+            // translation overflows MultiplyPoint3x4 to Infinity — the
+            // transformed OUTPUT must be finite, or the frame is refused.
+            var joints = new Vector3[25];
+            for (int i = 0; i < 25; i++)
+                joints[i] = new Vector3(i * 10f, 300f + i, i * 5f);
+            joints[7] = new Vector3(1e33f, 0f, 0f); // finite mm -> 1e30 m
+            var hand = new UltraleapJointSource.LeapHand
+            {
+                Handedness = "right",
+                JointPositionsMm = joints,
+                WristPositionMm = joints[0],
+                ElbowPositionMm = null,
+                FrameId = 1,
+            };
+            var huge = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(1e20f, 1e20f, 1e20f));
+            Assert.Throws<ArgumentException>(() =>
+                UltraleapJointSource.MapHand(hand, huge),
+                "a finite input whose TRANSFORMED output overflows is refused, never IsValid=true");
+
+            // The optional wrist overflows the same way and is validated.
+            var wristHand = new UltraleapJointSource.LeapHand
+            {
+                Handedness = "right",
+                JointPositionsMm = joints,
+                WristPositionMm = new Vector3(1e33f, 0f, 0f),
+                ElbowPositionMm = null,
+                FrameId = 1,
+            };
+            Assert.Throws<ArgumentException>(() =>
+                UltraleapJointSource.MapHand(wristHand, huge),
+                "the transformed wrist is validated like every slot");
+        }
+
+        [Test]
+        public void R3_IncreasingFrameId_RegressingClock_IsRefused()
+        {
+            var go = new GameObject("ulR3clock");
+            UltraleapJointSource source = null;
+            try
+            {
+                double now = 50.0;
+                long frameId = 100;
+                source = new UltraleapJointSource(
+                    side => LeapHandRight(frameId: frameId), Identity, clock: () => now,
+                    trackingOriginId: "ul-replay", inputSource: "software-replay");
+                source.Start();
+
+                Assert.IsTrue(source.TryGetJoints(SeatedHandSide.Right, out _));
+                Assert.AreEqual(50.0, source.Timestamp, 1e-9);
+
+                // Frame id INCREASES but the clock REGRESSES: the frame is
+                // refused and the published Timestamp never regresses.
+                frameId = 101;
+                now = 49.0;
+                Assert.IsFalse(source.TryGetJoints(SeatedHandSide.Right, out _),
+                    "an increasing frame id cannot publish a regressed timestamp");
+                StringAssert.Contains("regressing-clock", source.LastNote);
+                Assert.AreEqual(50.0, source.Timestamp, 1e-9,
+                    "the published Timestamp stays at the last granted value");
+
+                // A monotonic clock admits normally.
+                frameId = 102;
+                now = 50.5;
+                Assert.IsTrue(source.TryGetJoints(SeatedHandSide.Right, out _));
+                Assert.AreEqual(50.5, source.Timestamp, 1e-9);
+            }
+            finally
+            {
+                source?.Stop(); // authority-slot hygiene: no leaks across tests
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
     }
 }
