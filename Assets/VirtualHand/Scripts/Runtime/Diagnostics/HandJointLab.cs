@@ -11,14 +11,36 @@ namespace Neuralife.VirtualHand.Diagnostics
         Right = 1
     }
 
-    /// <summary>Observed state of one driven joint, relative to the lab baseline.</summary>
-    public struct DrivenJointReading
-    {
-        public bool Valid;
-        public string BonePath;
-        /// <summary>Angle in degrees between the baseline and current local rotation.</summary>
-        public float DeltaDeg;
-    }
+        /// <summary>Observed state of one driven joint, relative to the lab baseline.</summary>
+        public struct DrivenJointReading
+        {
+            public bool Valid;
+            public string BonePath;
+            /// <summary>Angle in degrees between the baseline and current local rotation.</summary>
+            public float DeltaDeg;
+        }
+
+        /// <summary>
+        /// GLM-H02-107: signed axis-angle observation for one driven joint.
+        /// The angle is signed against an EXPLICIT reference axis in the
+        /// bone-local frame; the rotation direction (positive/negative) is
+        /// resolved from the delta's axis projection onto it. When the two
+        /// directions cannot be distinguished (delta axis ⊥ reference axis)
+        /// the reading is valid but <see cref="SignResolvable"/> is false.
+        /// </summary>
+        public struct SignedJointReading
+        {
+            public bool Valid;
+            public string BonePath;
+            /// <summary>Signed angle in degrees (reference-axis convention).</summary>
+            public float SignedDeltaDeg;
+            /// <summary>The delta's rotation axis in the same local frame.</summary>
+            public Vector3 DeltaAxis;
+            /// <summary>False when the direction cannot be distinguished.</summary>
+            public bool SignResolvable;
+            /// <summary>Typed no-direction reason when SignResolvable is false.</summary>
+            public string SignNote;
+        }
 
     /// <summary>
     /// Manual joint lab (GLM-H02-151): exposes the accepted HandRigDriver
@@ -45,6 +67,16 @@ namespace Neuralife.VirtualHand.Diagnostics
         public static readonly int[] FlexionControlIndices =
             { 0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18 };
 
+        /// <summary>
+        /// GLM-H02-107: the observation channel control indices — the frozen
+        /// contract's spread channels (7, 11, 15, 19) and the thumb
+        /// opposition channel (3). These stay centered in the flexion
+        /// baseline; the lab now also observes and drives them explicitly.
+        /// </summary>
+        public static readonly int[] ObservationControlIndices =
+            { 3, 7, 11, 15, 19 };
+        public const int ObservationChannelCount = 5;
+
         public static readonly string[] ControlLabels =
         {
             "Thumb MCP", "Thumb PIP", "Thumb DIP", "Thumb Opposition",
@@ -68,6 +100,14 @@ namespace Neuralife.VirtualHand.Diagnostics
             new Dictionary<HandSide, Dictionary<int, List<string>>>();
         private readonly Dictionary<HandSide, Dictionary<Transform, Quaternion>> _restRotations =
             new Dictionary<HandSide, Dictionary<Transform, Quaternion>>();
+
+        // GLM-H02-107: per-side observation-channel bindings (5 per hand).
+        private readonly Dictionary<HandSide, Dictionary<int, Transform>> _obsBoundBones =
+            new Dictionary<HandSide, Dictionary<int, Transform>>();
+        private readonly Dictionary<HandSide, Dictionary<int, string>> _obsBoundPaths =
+            new Dictionary<HandSide, Dictionary<int, string>>();
+        private readonly Dictionary<HandSide, Dictionary<int, List<string>>> _obsCoupled =
+            new Dictionary<HandSide, Dictionary<int, List<string>>>();
 
         public bool IsBound => _boundBones.ContainsKey(HandSide.Left) &&
                                _boundBones.ContainsKey(HandSide.Right);
@@ -167,10 +207,23 @@ namespace Neuralife.VirtualHand.Diagnostics
             var coupled = new Dictionary<int, List<string>>();
             var rest = _restRotations[side];
 
-            for (int channel = 0; channel < FlexionChannelCount; channel++)
+            // GLM-H02-107: the calibration set now includes the observation
+            // channels (spread + opposition). Their bindings live in their
+            // own maps so the flexion channel numbering (0..14) and the
+            // original 30-path flexion API stay untouched.
+            var obsBones = new Dictionary<int, Transform>();
+            var obsPaths = new Dictionary<int, string>();
+            var obsCoupled = new Dictionary<int, List<string>>();
+
+            for (int slot = 0; slot < FlexionChannelCount + ObservationChannelCount; slot++)
             {
+                bool isObservation = slot >= FlexionChannelCount;
+                int controlIndex = isObservation
+                    ? ObservationControlIndices[slot - FlexionChannelCount]
+                    : FlexionControlIndices[slot];
+
                 float[] controls = (float[])_baseline.Clone();
-                controls[FlexionControlIndices[channel]] = 1f;
+                controls[controlIndex] = 1f;
                 driver.SetControls(controls);
 
                 Transform best = null;
@@ -192,18 +245,30 @@ namespace Neuralife.VirtualHand.Diagnostics
 
                 if (best == null)
                     throw new InvalidOperationException(
-                        $"[HandJointLab] control index {FlexionControlIndices[channel]} on '{driver.name}' " +
+                        $"[HandJointLab] control index {controlIndex} on '{driver.name}' " +
                         "moved no native bone by more than 2 degrees; the accepted mapping appears broken.");
 
-                bones[channel] = best;
-                paths[channel] = BonePath(driver.transform, best);
-                coupled[channel] = moved;
+                if (isObservation)
+                {
+                    obsBones[slot - FlexionChannelCount] = best;
+                    obsPaths[slot - FlexionChannelCount] = BonePath(driver.transform, best);
+                    obsCoupled[slot - FlexionChannelCount] = moved;
+                }
+                else
+                {
+                    bones[slot] = best;
+                    paths[slot] = BonePath(driver.transform, best);
+                    coupled[slot] = moved;
+                }
                 driver.SetControls((float[])_baseline.Clone());
             }
 
             _boundBones[side] = bones;
             _boundPaths[side] = paths;
             _coupled[side] = coupled;
+            _obsBoundBones[side] = obsBones;
+            _obsBoundPaths[side] = obsPaths;
+            _obsCoupled[side] = obsCoupled;
         }
 
         private static string BonePath(Transform root, Transform bone)
@@ -297,6 +362,151 @@ namespace Neuralife.VirtualHand.Diagnostics
             reading.BonePath = _boundPaths[side][channel];
             reading.DeltaDeg = Quaternion.Angle(rest, bone.localRotation);
             return reading;
+        }
+
+        /// <summary>
+        /// GLM-H02-107: sets one observation channel (spread/opposition,
+        /// normalized 0..1, centered at <see cref="NeutralSpread"/>) through
+        /// the same driver mapping. Preserves the flexion API untouched.
+        /// </summary>
+        public bool SetObservationControl(HandSide side, int channel, float value)
+        {
+            ValidateSide(side);
+            if (channel < 0 || channel >= ObservationChannelCount)
+                throw new ArgumentOutOfRangeException(nameof(channel), channel,
+                    $"observation channel must be 0..{ObservationChannelCount - 1}");
+            if (float.IsNaN(value) || float.IsInfinity(value)) return false;
+            if (!_obsBoundBones.TryGetValue(side, out var bones) ||
+                bones == null || !bones.ContainsKey(channel))
+                return false;
+
+            SetStoredControl(side, ObservationControlIndices[channel], Mathf.Clamp01(value));
+            ApplySide(side);
+            return true;
+        }
+
+        /// <summary>Current normalized value of one observation channel.</summary>
+        public float GetObservationControl(HandSide side, int channel)
+        {
+            ValidateSide(side);
+            if (channel < 0 || channel >= ObservationChannelCount)
+                throw new ArgumentOutOfRangeException(nameof(channel), channel,
+                    $"observation channel must be 0..{ObservationChannelCount - 1}");
+            return Control(side, ObservationControlIndices[channel]);
+        }
+
+        /// <summary>
+        /// GLM-H02-107: reads the observation channel's driven bone with a
+        /// SIGNED axis-angle delta. The sign is resolved against the
+        /// bone-local reference axis <paramref name="referenceAxisLocal"/>
+        /// (expressed in the bone's rest frame): the delta's rotation axis
+        /// projection onto it disambiguates the two directions. A delta ⊥
+        /// the reference axis (or a zero delta) reports the typed
+        /// no-direction state instead of inventing a sign.
+        /// </summary>
+        public SignedJointReading ReadSignedJoint(HandSide side, int channel, Vector3 referenceAxisLocal)
+        {
+            ValidateSide(side);
+            if (channel < 0 || channel >= ObservationChannelCount)
+                throw new ArgumentOutOfRangeException(nameof(channel), channel,
+                    $"observation channel must be 0..{ObservationChannelCount - 1}");
+
+            var reading = new SignedJointReading { SignResolvable = true };
+            if (!_obsBoundBones.TryGetValue(side, out var bones) ||
+                bones == null || !bones.TryGetValue(channel, out Transform bone) || bone == null)
+                return reading;
+
+            Quaternion rest = _restRotations[side][bone];
+            reading.Valid = true;
+            reading.BonePath = _obsBoundPaths[side][channel];
+
+            Quaternion delta = bone.localRotation * Quaternion.Inverse(rest);
+            float angle = Quaternion.Angle(rest, bone.localRotation);
+            reading.SignedDeltaDeg = angle; // provisional unsigned value
+
+            if (angle < 1e-3f)
+            {
+                reading.SignResolvable = false;
+                reading.SignNote = "ZERO_DELTA";
+                reading.SignedDeltaDeg = 0f;
+                return reading;
+            }
+
+            Vector3 localDelta = new Vector3(delta.x, delta.y, delta.z);
+            float axisNorm = localDelta.magnitude;
+            if (axisNorm < 1e-8f)
+            {
+                // A near-identity delta with a nonzero Quaternion.Angle is
+                // numerically impossible; keep the raw vector (typed note).
+                reading.SignResolvable = false;
+                reading.SignNote = "DEGENERATE_DELTA_AXIS";
+                reading.DeltaAxis = localDelta;
+                return reading;
+            }
+            localDelta /= axisNorm;
+
+            float projection = Vector3.Dot(localDelta, referenceAxisLocal.normalized);
+            if (Mathf.Abs(projection) < 1e-6f)
+            {
+                // The two directions cannot be distinguished against this
+                // reference axis — typed, with the actual delta axis recorded.
+                reading.SignResolvable = false;
+                reading.SignNote = "AXIS_PERPENDICULAR_NO_DIRECTION";
+                reading.DeltaAxis = localDelta;
+                return reading;
+            }
+            reading.SignedDeltaDeg = angle * Mathf.Sign(projection);
+            reading.DeltaAxis = localDelta;
+            return reading;
+        }
+
+        /// <summary>Paths that moved >2° while this observation channel was calibrated.</summary>
+        public IReadOnlyList<string> GetObservationCoupledPaths(HandSide side, int channel)
+        {
+            ValidateSide(side);
+            if (channel < 0 || channel >= ObservationChannelCount)
+                throw new ArgumentOutOfRangeException(nameof(channel));
+            if (_obsCoupled.TryGetValue(side, out var perChannel) &&
+                perChannel.TryGetValue(channel, out var list))
+                return list;
+            return Array.Empty<string>();
+        }
+
+        /// <summary>
+        /// GLM-H02-107: reads the non-target bones and the OTHER hand's
+        /// locality — returns the observed local-rotation drift (degrees) of
+        /// bones not bound to any channel of this side, separating numeric
+        /// float, configuration coupling and unmapped bones. Used by the
+        /// evidence exporter; never mutates anything.
+        /// </summary>
+        public float MaxNonTargetDriftDeg(HandSide side)
+        {
+            ValidateSide(side);
+            if (!_restRotations.TryGetValue(side, out var rest)) return 0f;
+            float max = 0f;
+            var own = _boundBones.TryGetValue(side, out var fb) ? fb : null;
+            var ownObs = _obsBoundBones.TryGetValue(side, out var ob) ? ob : null;
+            foreach (var kv in rest)
+            {
+                bool isTarget = false;
+                if (own != null) { foreach (var b in own.Values) if (b == kv.Key) { isTarget = true; break; } }
+                if (!isTarget && ownObs != null)
+                { foreach (var b in ownObs.Values) if (b == kv.Key) { isTarget = true; break; } }
+                if (isTarget) continue;
+                float angle = Quaternion.Angle(kv.Value, kv.Key.localRotation);
+                if (angle > max) max = angle;
+            }
+            return max;
+        }
+
+        /// <summary>
+        /// GLM-H02-107: the other hand's max local-rotation drift while this
+        /// side is driven — the cross-hand coupling observation.
+        /// </summary>
+        public float MaxOtherHandDriftDeg(HandSide side)
+        {
+            ValidateSide(side);
+            return MaxNonTargetDriftDeg(side == HandSide.Left ? HandSide.Right : HandSide.Left);
         }
 
         /// <summary>

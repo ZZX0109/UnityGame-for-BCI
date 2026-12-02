@@ -1,0 +1,13 @@
+side|channel|control_index|label|centered_value|excursion_value|signed_delta_deg|sign_resolvable|sign_note|delta_axis|bone_path|coupled_count
+Left|obs0|3|Thumb Opposition|0.50|1.00|-35.926|True||(-0.870,-0.079,0.486)|Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03|1
+Left|obs1|7|Index Spread|0.50|1.00|10.000|True||(0.998,0.057,0.036)|Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017|1
+Left|obs2|11|Middle Spread|0.50|1.00|10.000|True||(0.981,-0.046,0.189)|Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025|1
+Left|obs3|15|Ring Spread|0.50|1.00|-10.000|True||(-0.998,0.008,-0.066)|Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033|1
+Left|obs4|19|Little Spread|0.50|1.00|-10.000|True||(-0.996,-0.063,-0.069)|Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041|1
+Left|REGRESSION|flexion_targets_moved=15/15
+Right|obs0|3|Thumb Opposition|0.50|1.00|-35.926|True||(-0.870,-0.079,0.486)|Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03|1
+Right|obs1|7|Index Spread|0.50|1.00|10.000|True||(0.998,0.057,0.036)|Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017|1
+Right|obs2|11|Middle Spread|0.50|1.00|10.000|True||(0.981,-0.046,0.189)|Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025|1
+Right|obs3|15|Ring Spread|0.50|1.00|-10.000|True||(-0.998,0.008,-0.066)|Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033|1
+Right|obs4|19|Little Spread|0.50|1.00|-10.000|True||(-0.996,-0.063,-0.069)|Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041|1
+Right|REGRESSION|flexion_targets_moved=15/15

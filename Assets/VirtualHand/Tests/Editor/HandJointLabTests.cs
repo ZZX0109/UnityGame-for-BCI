@@ -259,5 +259,117 @@ namespace Neuralife.VirtualHand.Tests
                 UnityEngine.Object.DestroyImmediate(lab.gameObject);
             }
         }
+
+        // ---- GLM-H02-107: spread/opposition observation channels ----------
+
+        [Test]
+        public void Bind_AllFiveObservationChannelsResolveOnBothHands()
+        {
+            for (int channel = 0; channel < HandJointLab.ObservationChannelCount; channel++)
+            {
+                Assert.GreaterOrEqual(_lab.GetObservationCoupledPaths(HandSide.Left, channel).Count, 1,
+                    $"left observation channel {channel} must have been calibrated");
+                Assert.GreaterOrEqual(_lab.GetObservationCoupledPaths(HandSide.Right, channel).Count, 1,
+                    $"right observation channel {channel} must have been calibrated");
+            }
+        }
+
+        [Test]
+        public void ObservationChannel_DrivesBoneBeyondTwoDegrees()
+        {
+            foreach (HandSide side in new[] { HandSide.Left, HandSide.Right })
+            {
+                _lab.ResetControls(side);
+                for (int channel = 0; channel < HandJointLab.ObservationChannelCount; channel++)
+                {
+                    Assert.IsTrue(_lab.SetObservationControl(side, channel, 1f),
+                        "the observation channel must accept a full excursion");
+                    var signed = _lab.ReadSignedJoint(side, channel, Vector3.right);
+                    Assert.IsTrue(signed.Valid,
+                        $"{side} observation channel {channel} must resolve its driven bone");
+                    Assert.GreaterOrEqual(Mathf.Abs(signed.SignedDeltaDeg), MoveThresholdDeg,
+                        $"{side} observation channel {channel} must move its bone by more than 2 degrees");
+                    _lab.ResetControls(side);
+                }
+            }
+        }
+
+        [Test]
+        public void SignedAngle_ReflectsBothDirections()
+        {
+            // Drive the first spread channel both ways from center: the
+            // signed angle must change SIGN between the two excursions
+            // (positive one way, negative the other) when the reference
+            // axis can distinguish the directions.
+            int channel = 0;
+            _lab.ResetControls(HandSide.Left);
+            Assert.IsTrue(_lab.SetObservationControl(HandSide.Left, channel, 1f));
+            var up = _lab.ReadSignedJoint(HandSide.Left, channel, Vector3.right);
+
+            _lab.ResetControls(HandSide.Left);
+            Assert.IsTrue(_lab.SetControl(HandSide.Left, HandJointLab.ObservationControlIndices[channel], 0f));
+            var down = _lab.ReadSignedJoint(HandSide.Left, channel, Vector3.right);
+
+            if (up.SignResolvable && down.SignResolvable)
+            {
+                Assert.Less(up.SignedDeltaDeg * down.SignedDeltaDeg, 0f,
+                    "the two excursion directions must carry opposite signs");
+            }
+            else
+            {
+                // Typed no-direction state: the delta axis is perpendicular
+                // to the reference axis — recorded, not invented.
+                StringAssert.Contains("NO_DIRECTION", up.SignNote ?? down.SignNote);
+            }
+        }
+
+        [Test]
+        public void ObservationCentering_PreservedByFlexionBaseline()
+        {
+            // The flexion baseline still centers the spread/opposition
+            // channels; flexion drives must not erase them.
+            Assert.AreEqual(HandJointLab.NeutralSpread,
+                _lab.GetObservationControl(HandSide.Left, 0), 1e-6f);
+            Assert.IsTrue(_lab.SetFlexionControl(HandSide.Left, 0, 1f));
+            Assert.AreEqual(HandJointLab.NeutralSpread,
+                _lab.GetObservationControl(HandSide.Left, 0), 1e-6f,
+                "a flexion drive must not move the centered observation channel");
+        }
+
+        [Test]
+        public void NonTargetAndOtherHandDrift_StayBounded()
+        {
+            _lab.ResetControls();
+            Assert.IsTrue(_lab.SetObservationControl(HandSide.Left, 0, 1f));
+            Assert.LessOrEqual(_lab.MaxNonTargetDriftDeg(HandSide.Left), 2f,
+                "driving one observation channel must not move this side's non-target bones");
+            Assert.LessOrEqual(_lab.MaxOtherHandDriftDeg(HandSide.Left), OppositeHandMaxDeg,
+                "driving the left observation channel must not move the right hand");
+        }
+
+        [Test]
+        public void ObservationAPIs_ValidateChannelsAndSides()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                _lab.SetObservationControl(HandSide.Left, -1, 0.5f));
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                _lab.SetObservationControl(HandSide.Left, HandJointLab.ObservationChannelCount, 0.5f));
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                _lab.ReadSignedJoint(HandSide.Left, HandJointLab.ObservationChannelCount, Vector3.right));
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                _lab.GetObservationCoupledPaths((HandSide)99, 0));
+            Assert.IsFalse(_lab.SetObservationControl(HandSide.Left, 0, float.NaN),
+                "NaN must be refused on the observation path too");
+        }
+
+        [Test]
+        public void OriginalFlexionRegress_ThirtyTargetsStillMove()
+        {
+            // The original 30-path regression: every flexion channel still
+            // moves its recorded bone after the observation wiring.
+            var failures = _lab.ValidateBindings();
+            Assert.AreEqual(0, failures.Count,
+                "the original flexion API must regress clean: " + string.Join(", ", failures));
+        }
     }
 }

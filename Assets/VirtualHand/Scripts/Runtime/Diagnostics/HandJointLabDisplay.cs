@@ -145,16 +145,56 @@ namespace Neuralife.VirtualHand.Diagnostics
             DrawControlColumn(side, 10, 20, columnWidth);
             GUILayout.EndHorizontal();
 
-            if (_selectedSide == side && HandJointLab.TryGetFlexionChannel(_selectedControl, out int flexion))
+            if (_selectedSide == side)
             {
-                DrivenJointReading reading = lab.ReadDrivenJoint(side, flexion);
-                GUILayout.Space(4f);
-                GUILayout.Label(reading.Valid
-                    ? $"Observed: {reading.BonePath}   {reading.DeltaDeg:0.0} deg"
-                    : "Observed bone unavailable", _statusStyle);
-                GUILayout.Label($"Coupled movers: {lab.GetCoupledPaths(side, flexion).Count}", _statusStyle);
+                // GLM-H02-107: signed axis-angle readout for observation
+                // channels; the flexion API readout is unchanged.
+                if (HandJointLab.TryGetFlexionChannel(_selectedControl, out int flexion))
+                {
+                    DrivenJointReading reading = lab.ReadDrivenJoint(side, flexion);
+                    GUILayout.Space(4f);
+                    GUILayout.Label(reading.Valid
+                        ? $"Observed: {reading.BonePath}   {reading.DeltaDeg:0.0} deg"
+                        : "Observed bone unavailable", _statusStyle);
+                    GUILayout.Label($"Coupled movers: {lab.GetCoupledPaths(side, flexion).Count}", _statusStyle);
+                }
+                else
+                {
+                    int obsChannel = ObservationSlotOf(_selectedControl);
+                    if (obsChannel >= 0)
+                    {
+                        var signed = lab.ReadSignedJoint(side, obsChannel, SignedReferenceAxis(side, obsChannel));
+                        GUILayout.Space(4f);
+                        GUILayout.Label(signed.Valid
+                            ? $"Observed (signed): {signed.BonePath}   {signed.SignedDeltaDeg:0.0} deg"
+                            : "Observed bone unavailable", _statusStyle);
+                        GUILayout.Label(signed.SignResolvable
+                            ? $"axis ({signed.DeltaAxis.x:F2},{signed.DeltaAxis.y:F2},{signed.DeltaAxis.z:F2})"
+                            : $"no direction: {signed.SignNote}", _statusStyle);
+                        GUILayout.Label($"Coupled movers: {lab.GetObservationCoupledPaths(side, obsChannel).Count}", _statusStyle);
+                    }
+                }
             }
             GUILayout.EndArea();
+        }
+
+        /// <summary>
+        /// GLM-H02-107: the bone-local reference axis for the signed angle —
+        /// the display convention pins flexion-plane bones on their local X
+        /// (the anatomical flexion axis) so positive/negative directions are
+        /// stable across runs.
+        /// </summary>
+        private static Vector3 SignedReferenceAxis(HandSide side, int obsChannel)
+        {
+            return Vector3.right; // bone-local X in the rest frame
+        }
+
+        private static int ObservationSlotOf(int controlIndex)
+        {
+            for (int i = 0; i < HandJointLab.ObservationControlIndices.Length; i++)
+                if (HandJointLab.ObservationControlIndices[i] == controlIndex)
+                    return i;
+            return -1;
         }
 
         private void DrawControlColumn(HandSide side, int start, int end, float width)

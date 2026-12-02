@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="18" result="Passed" total="18" passed="18" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-02 09:53:55Z" end-time="2026-12-02 09:53:55Z" duration="0.2075481">
+  <test-suite type="TestSuite" id="1760" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="667" result="Passed" start-time="2026-12-02 09:53:55Z" end-time="2026-12-02 09:53:55Z" duration="0.207548" total="18" passed="18" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2504" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h02-107/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="617" result="Passed" start-time="2026-12-02 09:53:55Z" end-time="2026-12-02 09:53:55Z" duration="0.194625" total="18" passed="18" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="37984" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2505" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="615" result="Passed" start-time="2026-12-02 09:53:55Z" end-time="2026-12-02 09:53:55Z" duration="0.191253" total="18" passed="18" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2506" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="615" result="Passed" start-time="2026-12-02 09:53:55Z" end-time="2026-12-02 09:53:55Z" duration="0.187357" total="18" passed="18" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2508" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="590" result="Passed" start-time="2026-12-02 09:53:55Z" end-time="2026-12-02 09:53:55Z" duration="0.183762" total="18" passed="18" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1990" name="HandJointLabTests" fullname="Neuralife.VirtualHand.Tests.HandJointLabTests" classname="Neuralife.VirtualHand.Tests.HandJointLabTests" runstate="Runnable" testcasecount="18" result="Passed" start-time="2026-12-02 09:53:55Z" end-time="2026-12-02 09:53:55Z" duration="0.177770" total="18" passed="18" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1991" name="Bind_AllFifteenFlexionChannelsResolveOnBothHands" fullname="Neuralife.VirtualHand.Tests.HandJointLabTests.Bind_AllFifteenFlexionChannelsResolveOnBothHands" methodname="Bind_AllFifteenFlexionChannelsResolveOnBothHands" classname="Neuralife.VirtualHand.Tests.HandJointLabTests" runstate="Runnable" seed="1889549014" result="Passed" start-time="2026-12-02 09:53:55Z" end-time="2026-12-02 09:53:55Z" duration="0.032586" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="2002" name="Bind_AllFiveObservationChannelsResolveOnBothHands" fullname="Neuralife.VirtualHand.Tests.HandJointLabTests.Bind_AllFiveObservationChannelsResolveOnBothHands" methodname="Bind_AllFiveObservationChannelsResolveOnBothHands" classname="Neuralife.VirtualHand.Tests.HandJointLabTests" runstate="Runnable" seed="2123911586" result="Passed" start-time="2026-12-02 09:53:55Z" end-time="2026-12-02 09:53:55Z" duration="0.008978" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1996" name="CoupledMovers_AreResolvableFullBonePaths" fullname="Neuralife.VirtualHand.Tests.HandJointLabTests.CoupledMovers_AreResolvableFullBonePaths" methodname="CoupledMovers_AreResolvableFullBonePaths" classname="Neuralife.VirtualHand.Tests.HandJointLabTests" runstate="Runnable" seed="531345068" result="Passed" start-time="2026-12-02 09:53:55Z" end-time="2026-12-02 09:53:55Z" duration="0.007014" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1998" name="DisplayPresets_AreBoundedAndKeyboardPoseUsesAllFingerGroups" fullname="Neuralife.VirtualHand.Tests.HandJointLabTests.DisplayPresets_AreBoundedAndKeyboardPoseUsesAllFingerGroups" methodname="DisplayPresets_AreBoundedAndKeyboardPoseUsesAllFingerGroups" classname="Neuralife.VirtualHand.Tests.HandJointLabTests" runstate="Runnable" seed="901422660" result="Passed" start-time="2026-12-02 09:53:55Z" end-time="2026-12-02 09:53:55Z" duration="0.009990" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="2006" name="NonTargetAndOtherHandDrift_StayBounded" fullname="Neuralife.VirtualHand.Tests.HandJointLabTests.NonTargetAndOtherHandDrift_StayBounded" methodname="NonTargetAndOtherHandDrift_StayBounded" classname="Neuralife.VirtualHand.Tests.HandJointLabTests" runstate="Runnable" seed="1397873727" result="Passed" start-time="2026-12-02 09:53:55Z" end-time="2026-12-02 09:53:55Z" duration="0.007124" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="2007" name="ObservationAPIs_ValidateChannelsAndSides" fullname="Neuralife.VirtualHand.Tests.HandJointLabTests.ObservationAPIs_ValidateChannelsAndSides" methodname="ObservationAPIs_ValidateChannelsAndSides" classname="Neuralife.VirtualHand.Tests.HandJointLabTests" runstate="Runnable" seed="1901634638" result="Passed" start-time="2026-12-02 09:53:55Z" end-time="2026-12-02 09:53:55Z" duration="0.007360" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="2005" name="ObservationCentering_PreservedByFlexionBaseline" fullname="Neuralife.VirtualHand.Tests.HandJointLabTests.ObservationCentering_PreservedByFlexionBaseline" methodname="ObservationCentering_PreservedByFlexionBaseline" classname="Neuralife.VirtualHand.Tests.HandJointLabTests" runstate="Runnable" seed="1263095652" result="Passed" start-time="2026-12-02 09:53:55Z" end-time="2026-12-02 09:53:55Z" duration="0.006694" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="2003" name="ObservationChannel_DrivesBoneBeyondTwoDegrees" fullname="Neuralife.VirtualHand.Tests.HandJointLabTests.ObservationChannel_DrivesBoneBeyondTwoDegrees" methodname="ObservationChannel_DrivesBoneBeyondTwoDegrees" classname="Neuralife.VirtualHand.Tests.HandJointLabTests" runstate="Runnable" seed="501237596" result="Passed" start-time="2026-12-02 09:53:55Z" end-time="2026-12-02 09:53:55Z" duration="0.007001" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="2008" name="OriginalFlexionRegress_ThirtyTargetsStillMove" fullname="Neuralife.VirtualHand.Tests.HandJointLabTests.OriginalFlexionRegress_ThirtyTargetsStillMove" methodname="OriginalFlexionRegress_ThirtyTargetsStillMove" classname="Neuralife.VirtualHand.Tests.HandJointLabTests" runstate="Runnable" seed="686773602" result="Passed" start-time="2026-12-02 09:53:55Z" end-time="2026-12-02 09:53:55Z" duration="0.010010" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1995" name="PublicEntries_RejectInvalidHandSide" fullname="Neuralife.VirtualHand.Tests.HandJointLabTests.PublicEntries_RejectInvalidHandSide" methodname="PublicEntries_RejectInvalidHandSide" classname="Neuralife.VirtualHand.Tests.HandJointLabTests" runstate="Runnable" seed="653273066" result="Passed" start-time="2026-12-02 09:53:55Z" end-time="2026-12-02 09:53:55Z" duration="0.007165" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="2000" name="ResetControls_ReturnsDrivenBoneToBaseline" fullname="Neuralife.VirtualHand.Tests.HandJointLabTests.ResetControls_ReturnsDrivenBoneToBaseline" methodname="ResetControls_ReturnsDrivenBoneToBaseline" classname="Neuralife.VirtualHand.Tests.HandJointLabTests" runstate="Runnable" seed="522533460" result="Passed" start-time="2026-12-02 09:53:55Z" end-time="2026-12-02 09:53:55Z" duration="0.007923" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1994" name="SetFlexionControl_NaNAndInvalidChannels_AreRejectedWithoutThrowing" fullname="Neuralife.VirtualHand.Tests.HandJointLabTests.SetFlexionControl_NaNAndInvalidChannels_AreRejectedWithoutThrowing" methodname="SetFlexionControl_NaNAndInvalidChannels_AreRejectedWithoutThrowing" classname="Neuralife.VirtualHand.Tests.HandJointLabTests" runstate="Runnable" seed="98440245" result="Passed" start-time="2026-12-02 09:53:55Z" end-time="2026-12-02 09:53:55Z" duration="0.006408" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="2004" name="SignedAngle_ReflectsBothDirections" fullname="Neuralife.VirtualHand.Tests.HandJointLabTests.SignedAngle_ReflectsBothDirections" methodname="SignedAngle_ReflectsBothDirections" classname="Neuralife.VirtualHand.Tests.HandJointLabTests" runstate="Runnable" seed="1346695179" result="Passed" start-time="2026-12-02 09:53:55Z" end-time="2026-12-02 09:53:55Z" duration="0.006786" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1992" name="Sweep_EveryChannelOnEveryHand_MovesBoneByMoreThanTwoDegrees" fullname="Neuralife.VirtualHand.Tests.HandJointLabTests.Sweep_EveryChannelOnEveryHand_MovesBoneByMoreThanTwoDegrees" methodname="Sweep_EveryChannelOnEveryHand_MovesBoneByMoreThanTwoDegrees" classname="Neuralife.VirtualHand.Tests.HandJointLabTests" runstate="Runnable" seed="1423157570" result="Passed" start-time="2026-12-02 09:53:55Z" end-time="2026-12-02 09:53:55Z" duration="0.009515" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1993" name="Sweep_OneHand_KeepsOppositeHandStationary" fullname="Neuralife.VirtualHand.Tests.HandJointLabTests.Sweep_OneHand_KeepsOppositeHandStationary" methodname="Sweep_OneHand_KeepsOppositeHandStationary" classname="Neuralife.VirtualHand.Tests.HandJointLabTests" runstate="Runnable" seed="136203570" result="Passed" start-time="2026-12-02 09:53:55Z" end-time="2026-12-02 09:53:55Z" duration="0.006621" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1997" name="TwentyControlSurface_PreservesIndependentFlexionAndSpread" fullname="Neuralife.VirtualHand.Tests.HandJointLabTests.TwentyControlSurface_PreservesIndependentFlexionAndSpread" methodname="TwentyControlSurface_PreservesIndependentFlexionAndSpread" classname="Neuralife.VirtualHand.Tests.HandJointLabTests" runstate="Runnable" seed="1849714208" result="Passed" start-time="2026-12-02 09:53:55Z" end-time="2026-12-02 09:53:55Z" duration="0.008040" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="2001" name="UnboundLab_SideWithoutDriver_FailsWithTypedError" fullname="Neuralife.VirtualHand.Tests.HandJointLabTests.UnboundLab_SideWithoutDriver_FailsWithTypedError" methodname="UnboundLab_SideWithoutDriver_FailsWithTypedError" classname="Neuralife.VirtualHand.Tests.HandJointLabTests" runstate="Runnable" seed="1958380815" result="Passed" start-time="2026-12-02 09:53:55Z" end-time="2026-12-02 09:53:55Z" duration="0.007607" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1999" name="ValidateBindings_SwappedBinding_TripsTheCheck" fullname="Neuralife.VirtualHand.Tests.HandJointLabTests.ValidateBindings_SwappedBinding_TripsTheCheck" methodname="ValidateBindings_SwappedBinding_TripsTheCheck" classname="Neuralife.VirtualHand.Tests.HandJointLabTests" runstate="Runnable" seed="232007013" result="Passed" start-time="2026-12-02 09:53:55Z" end-time="2026-12-02 09:53:55Z" duration="0.007093" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
