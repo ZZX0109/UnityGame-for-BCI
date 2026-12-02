@@ -1,0 +1,2294 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using Neuralife.VirtualHand.Experiments.ContactGrasp;
+using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Interaction.Geometry;
+using Neuralife.VirtualHand.Interaction.Grasp;
+using Neuralife.VirtualHand.Interaction.Grasp.Physics;
+using Neuralife.VirtualHand.Interaction.Grasp.Preview;
+using Neuralife.VirtualHand.Interaction.Manipulation;
+using UnityEngine;
+
+namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+{
+    public enum InHandManipulationScenario
+    {
+        SphereTranslation = 0,
+        CylinderTranslation = 1,
+        CylinderRotationX = 2,
+        CylinderRotationY = 3,
+        FingerTransferRegrasp = 4,
+        TrackingLossRecovery = 5,
+        WristDrivenNegativeControl = 6,
+        SphereTranslationOutward = 7,
+        SphereRotation = 8,
+        BoxRotation = 9,
+        FingerGaiting = 10,
+        SlipDropRecovery = 11,
+        PresetTrajectoryNegativeControl = 12,
+        GraspModeSwitch = 13,
+    }
+
+    /// <summary>
+    /// Stage 2 orchestration over the accepted R19 chain. It drives replay
+    /// joints through the existing provider/router/rig, derives a bounded
+    /// palm-local target from actual Elena skin points, and asks the sole R19
+    /// executor to move its existing soft constraint. It owns no contact,
+    /// ownership, source-authority or physical-constraint state.
+    /// </summary>
+    [DefaultExecutionOrder(30)]
+    [DisallowMultipleComponent]
+    public sealed class InHandManipulationLabDriver : MonoBehaviour
+    {
+        public const string SchemaVersion = "neuralife.r19-inhand/1.2.0";
+        public const string SourceType = "REPLAY";
+        public const string PhysicsSource = "UNITY_SIMULATION";
+        const float AcquisitionCorrectionGain = 0.25f;
+        const float MaxAcquisitionCorrectionM = 0.02f;
+        const float AcquisitionClearanceM = 0.18f;
+        const float AcquisitionClearanceFraction = 0.50f;
+        const float DesiredAcquisitionSignedDistanceM = -0.0055f;
+        const float AcquisitionEnterDistanceM = -0.0051f;
+        const int AcquisitionReadyFrames = 2;
+        const float MaxAcquisitionRotationDeg = 3f;
+
+        [Header("Reused R19 chain")]
+        public PhysicalGraspLabDriver physicalLab;
+        public ContactGraspLabDriver contactDriver;
+        public PhysicalGraspExecutor executor;
+        public PalmAcceptedObservationRecorder palmRecorder;
+
+        [Header("Stage 2 free-space physics isolation")]
+        public bool gravityCompensatedFreeSpace = true;
+        public Collider supportSurfaceCollider;
+
+        [Header("Stage 2 replay")]
+        public InHandManipulationScenario initialScenario;
+        public bool autoRun = true;
+        [Min(0.02f)] public float autoStepIntervalS = 0.08f;
+        [Min(0.001f)] public float replaySourceStepS = 1f / 60f;
+        [Min(0.0001f)] public float wristPositionBoundM = 0.001f;
+        [Range(0.01f, 10f)] public float wristRotationBoundDeg = 1f;
+        [Min(0f)] public float contactDistanceLimitM = 0.006f;
+        [Min(0f)] public float maxContactPenetrationM = 0.008f;
+        [Min(0.001f)] public float colliderProbeDistanceM = 0.03f;
+        [Min(0f)] public float colliderSurfaceToleranceM = 0.003f;
+        [Min(0.00000001f)] public float injectedSlipLimitM = 0.0000001f;
+        [Min(0.001f)] public float slipImpulseVelocityMps = 0.10f;
+        public string exportRelativePath =
+            "Assets/VirtualHand/Experiments/InHandManipulation/InHandManipulationTrace.ndjson";
+
+        [Header("Presentation")]
+        public TextMesh statusText;
+
+        [Serializable]
+        public sealed class TraceRecord
+        {
+            public string schema_version;
+            public string scenario_id;
+            public string trajectory_id;
+            public string phase;
+            public int stage_index;
+            public int stage_repeat;
+            public int fixed_step_index;
+            public string sample_id;
+            public string source_type;
+            public string physics_source;
+            public bool gravity_compensated;
+            public bool support_collision_ignored;
+            public string coordinate_frame;
+            public string length_unit;
+            public string angle_unit;
+            public string time_unit;
+            public double source_timestamp_s;
+            public float fixed_time_s;
+            public string hand;
+            public int object_id;
+            public string target_id;
+            public string object_shape;
+            public long source_epoch;
+            public long source_revision;
+            public ulong command_sequence;
+            public ulong transition_sequence;
+            public float[] finger_controls_20;
+            public float finger_control_delta_l2;
+            public int requested_finger_mask;
+            public int contact_eligibility_mask;
+            public int active_finger_mask;
+            public int acquisition_surface_ready_frames;
+            public float[] acquisition_surface_signed_distances_m;
+            public float[] acquisition_collider_signed_distances_m;
+            public string acquisition_gate_reason;
+            public Vector3[] active_tip_palm_local_positions_m;
+            public Vector3[] active_tip_bone_palm_local_positions_m;
+            public Vector3[] active_hand_surface_world_positions_m;
+            public Vector3[] active_analytic_surface_world_positions_m;
+            public Vector3[] active_surface_normals_world;
+            public Vector3[] active_collider_surface_world_positions_m;
+            public float[] active_surface_signed_distances_m;
+            public float[] active_collider_signed_distances_m;
+            public float[] active_analytic_collider_surface_errors_m;
+            public Vector3 palm_world_position_m;
+            public Quaternion palm_world_rotation_xyzw;
+            public float wrist_translation_from_reference_m;
+            public float wrist_rotation_from_reference_rad;
+            public bool wrist_within_bound;
+            public Vector3 object_world_position_m;
+            public Quaternion object_world_rotation_xyzw;
+            public Vector3 actual_palm_relative_position_m;
+            public Quaternion actual_palm_relative_rotation_xyzw;
+            public Vector3 initial_palm_relative_position_m;
+            public Quaternion initial_palm_relative_rotation_xyzw;
+            public Vector3 relative_displacement_m;
+            public float relative_displacement_norm_m;
+            public float relative_rotation_rad;
+            public Vector3 requested_palm_relative_position_m;
+            public Quaternion requested_palm_relative_rotation_xyzw;
+            public bool rotation_axis_constraint_enabled;
+            public Vector3 rotation_axis_constraint_palm_local;
+            public Vector3 desired_palm_relative_position_m;
+            public Quaternion desired_palm_relative_rotation_xyzw;
+            public bool target_request_accepted;
+            public bool target_request_preview_clamped;
+            public bool target_update_accepted;
+            public int target_commit_count;
+            public ulong target_commit_host_physics_step;
+            public bool target_clamped;
+            public string target_refusal;
+            public bool has_owner;
+            public string owner_hand;
+            public string grasp_mode;
+            public bool constraint_active;
+            public int active_binding_count;
+            public int binding_joint_instance_id;
+            public ulong binding_generation;
+            public float slip_m;
+            public float max_slip_m;
+            public float slip_limit_m;
+            public string fault_injection;
+            public float impulse_velocity_delta_mps;
+            public float pre_drop_position_error_m;
+            public float injected_slip_limit_m;
+            public string pose_source;
+            public string base_geometry_orientation_observability;
+            public string orientation_observability;
+            public string orientation_unobservable_reason;
+            public string symmetry_axis;
+            public Vector3 symmetry_axis_object_local;
+            public bool axial_spin_observable;
+            public bool marker_enabled;
+            public bool has_marker_pose;
+            public Vector3 marker_world_position_m;
+            public Quaternion marker_world_rotation_xyzw;
+            public Vector3 marker_object_local_position_m;
+            public Quaternion marker_object_local_rotation_xyzw;
+            public string terminal;
+            public string actuation_kind;
+            public bool manipulation_counted;
+            public string exclusion_reason;
+            public bool direct_object_transform_write;
+            public string validity_scope;
+            public bool pose_validity;
+            public bool geometry_evaluated;
+            public bool geometry_validity;
+            public bool collider_validation_evaluated;
+            public bool collider_validation_validity;
+            public string collider_validation_reason;
+            public bool authorization_evaluated;
+            public bool authorization_validity;
+            public bool validity;
+            public string invalid_reason;
+        }
+
+        enum StageAction
+        {
+            Acquire,
+            Reference,
+            ManipulateTranslation,
+            ManipulateRotation,
+            ContactSetRebase,
+            ZeroMotionNegativeControl,
+            PresetTrajectoryNegativeControl,
+            SlipThresholdFailure,
+            TrackingLost,
+            RecoverySeparation,
+            WristNegativeControl,
+            Release,
+            Settle,
+        }
+
+        struct ExecutorStepOutcome
+        {
+            public string Terminal;
+            public int CommitCount;
+            public bool CommitAccepted;
+            public bool CommitClamped;
+            public string CommitRefusal;
+            public ulong CommitHostPhysicsStep;
+        }
+
+        sealed class Stage
+        {
+            public string Phase;
+            public GraspGeometryTarget.SurfaceShape Shape;
+            public StageAction Action;
+            public int Repeats;
+            public int FingerMask;
+            public float[] StartCurls;
+            public float[] EndCurls;
+            public long Epoch = 1;
+            public bool Running = true;
+            public Vector3 WristDeltaM;
+            public Vector3 PresetDeltaPalmM;
+            public bool RequireRotationBasis;
+        }
+
+        readonly List<TraceRecord> _records = new List<TraceRecord>();
+        readonly Pose[] _trackedWrist = { Pose.identity, Pose.identity };
+        readonly Pose[] _awayTrackedWrist = { Pose.identity, Pose.identity };
+
+        Stage[] _stages = Array.Empty<Stage>();
+        int _stageIndex;
+        int _stageRepeat;
+        int _sampleSequence;
+        int _fixedStepIndex;
+        ulong _executorHostStepSequence;
+        int _executorRecordCursor;
+        double _sourceTimestampS;
+        float _nextAutoStep;
+        bool _initialized;
+        bool _autoComplete;
+        bool _locked;
+        bool _manualStepRequested;
+        Pose _lockedTrackedWrist;
+        Pose _lockedPalm;
+        bool _referenceValid;
+        InHandConstellation _referenceConstellation;
+        Pose _referenceObjectPalm;
+        Pose _initialObjectPalm;
+        bool _initialObjectPalmValid;
+        float[] _referenceControls = new float[20];
+        Pose _lastRequestedTarget = Pose.identity;
+        bool _lastTargetAccepted;
+        bool _lastTargetClamped;
+        string _lastTargetRefusal = string.Empty;
+        int _lastActiveMask;
+        Vector3[] _lastActiveTipPalm = Array.Empty<Vector3>();
+        Vector3[] _lastActiveTipBonePalm = Array.Empty<Vector3>();
+        Vector3[] _lastActiveHandWorld = Array.Empty<Vector3>();
+        Vector3[] _lastActiveAnalyticSurfaceWorld = Array.Empty<Vector3>();
+        Vector3[] _lastActiveSurfaceNormalsWorld = Array.Empty<Vector3>();
+        Vector3[] _lastActiveColliderSurfaceWorld = Array.Empty<Vector3>();
+        float[] _lastActiveSignedDistances = Array.Empty<float>();
+        float[] _lastActiveColliderSignedDistances = Array.Empty<float>();
+        float[] _lastActiveColliderSurfaceErrors = Array.Empty<float>();
+        bool _lastColliderValidationEvaluated;
+        bool _lastColliderValidationValid;
+        string _lastColliderValidationReason = string.Empty;
+        PhysicalGraspBody _slipOverrideBody;
+        float _savedSlipLimitM;
+        bool _slipLimitOverridden;
+        float _faultPreDropErrorM;
+        float _faultInjectedSlipLimitM;
+        float _faultImpulseVelocityMps;
+        bool _faultImpulseApplied;
+        int _acquisitionSurfaceReadyFrames;
+        int _contactSetReadyFrames;
+        float[] _acquisitionSignedDistances = Array.Empty<float>();
+        float[] _acquisitionColliderSignedDistances = Array.Empty<float>();
+        string _acquisitionGateReason = string.Empty;
+        int _lastContactEligibilityMask;
+
+        public IReadOnlyList<TraceRecord> Records => _records;
+        public InHandManipulationScenario SelectedScenario { get; private set; }
+        public bool AutoComplete => _autoComplete;
+
+        void Start()
+        {
+            Initialize();
+            SelectScenario((int)initialScenario);
+            if (autoRun)
+                StartAutoDemo();
+        }
+
+        void FixedUpdate()
+        {
+            if (!_initialized)
+                Initialize();
+            if (_manualStepRequested)
+            {
+                _manualStepRequested = false;
+                ExecuteNextStage();
+                return;
+            }
+            if (!autoRun || _autoComplete || Time.fixedTime < _nextAutoStep)
+                return;
+            _nextAutoStep = Time.fixedTime + Mathf.Max(0.02f, autoStepIntervalS);
+            ExecuteNextStage();
+        }
+
+        void OnDisable()
+        {
+            autoRun = false;
+            RestoreSlipLimit();
+            RestoreStage2Environment();
+            if (_initialized && executor != null)
+                executor.ReleaseAll();
+        }
+
+        public void Initialize()
+        {
+            if (_initialized)
+                return;
+            if (physicalLab == null)
+                physicalLab = GetComponentInParent<PhysicalGraspLabDriver>(true) ??
+                              FindObjectOfType<PhysicalGraspLabDriver>(true);
+            if (physicalLab == null)
+                throw new InvalidOperationException("stage2_physical_lab_missing");
+            physicalLab.externalExperimentControl = true;
+            physicalLab.autoRun = false;
+            physicalLab.Initialize();
+            contactDriver = contactDriver != null ? contactDriver : physicalLab.contactDriver;
+            executor = executor != null ? executor : physicalLab.executor;
+            palmRecorder = palmRecorder != null ? palmRecorder : contactDriver.palmRuntimeRecorder;
+            if (contactDriver == null || executor == null || palmRecorder == null)
+                throw new InvalidOperationException("stage2_reused_chain_incomplete");
+            if (contactDriver.handSamplers == null || contactDriver.handSamplers.Length != 2 ||
+                contactDriver.handSamplers.Any(value => value == null ||
+                    !value.TryResolve(out _)))
+                throw new InvalidOperationException("stage2_elena_samplers_required");
+            if (physicalLab.physicalBodies == null || physicalLab.physicalBodies.Length < 3 ||
+                physicalLab.targets == null || physicalLab.targets.Length < 3)
+                throw new InvalidOperationException("stage2_r19_bodies_required");
+            _initialized = true;
+        }
+
+        public void SelectScenario(int scenarioIndex)
+        {
+            Initialize();
+            int count = Enum.GetValues(typeof(InHandManipulationScenario)).Length;
+            int wrapped = scenarioIndex % count;
+            if (wrapped < 0) wrapped += count;
+            SelectedScenario = (InHandManipulationScenario)wrapped;
+            _stages = BuildStages(SelectedScenario);
+            ResetLab();
+        }
+
+        public void StartAutoDemo()
+        {
+            Initialize();
+            ResetLab();
+            autoRun = true;
+            _nextAutoStep = Time.fixedTime;
+        }
+
+        public void StopAutoDemo() => autoRun = false;
+
+        public void StepDemo()
+        {
+            Initialize();
+            autoRun = false;
+            _manualStepRequested = true;
+        }
+
+        public void ResetLab()
+        {
+            Initialize();
+            RestoreSlipLimit();
+            physicalLab.ResetLab();
+            ApplyStage2Environment();
+            palmRecorder.ClearAcceptedRuntimeObservations();
+            _records.Clear();
+            _stageIndex = _stageRepeat = _sampleSequence = _fixedStepIndex = 0;
+            _executorHostStepSequence = 0;
+            _manualStepRequested = false;
+            _executorRecordCursor = executor.Records.Count;
+            _autoComplete = false;
+            _locked = false;
+            _referenceValid = false;
+            _initialObjectPalmValid = false;
+            _lastRequestedTarget = Pose.identity;
+            _lastTargetAccepted = _lastTargetClamped = false;
+            _lastTargetRefusal = string.Empty;
+            _lastActiveMask = 0;
+            _lastContactEligibilityMask = 0;
+            _contactSetReadyFrames = 0;
+            ClearActiveGeometry();
+            _faultPreDropErrorM = 0f;
+            _faultInjectedSlipLimitM = 0f;
+            _faultImpulseVelocityMps = 0f;
+            _faultImpulseApplied = false;
+            ReadTrackedWrist(FingerContactHand.Left, out _trackedWrist[0]);
+            ReadTrackedWrist(FingerContactHand.Right, out _trackedWrist[1]);
+            _awayTrackedWrist[0] = _trackedWrist[0];
+            _awayTrackedWrist[1] = _trackedWrist[1];
+            _sourceTimestampS = Math.Max(
+                contactDriver.trackedProvider.GetFrame(SeatedHandSide.Left).timestamp,
+                contactDriver.trackedProvider.GetFrame(SeatedHandSide.Right).timestamp);
+            if (!PalmRelativePoseSample.IsFinite(_sourceTimestampS) || _sourceTimestampS < 0d)
+                _sourceTimestampS = 0d;
+            UpdateStatus("reset");
+        }
+
+        void ExecuteNextStage()
+        {
+            if (_stageIndex >= _stages.Length)
+            {
+                CompleteScenario();
+                return;
+            }
+
+            Stage stage = _stages[_stageIndex];
+            if (_stageRepeat == 0)
+                PrepareStage(stage);
+            float u = stage.Repeats <= 1 ? 1f :
+                _stageRepeat / (float)(stage.Repeats - 1);
+            ApplyFingerCurls(FingerContactHand.Left, stage.StartCurls,
+                stage.EndCurls, u);
+            ApplyFingerCurls(FingerContactHand.Right, OpenCurls, OpenCurls, 1f);
+            ApplyWrist(stage, u);
+
+            GraspGeometryTarget target = Target(stage.Shape);
+            int contactEligibility = ContactEligibilityMask(stage);
+            if (stage.Action == StageAction.Acquire &&
+                _acquisitionSurfaceReadyFrames < AcquisitionReadyFrames)
+                contactEligibility = 0;
+            _lastContactEligibilityMask = contactEligibility;
+            contactDriver.SetReplayContactEligibilityMask(
+                FingerContactHand.Left, contactEligibility);
+            contactDriver.SetReplayContactEligibilityMask(
+                FingerContactHand.Right, 0);
+            contactDriver.SetReplayContactTargetObjectId(
+                FingerContactHand.Left, target.objectId);
+            contactDriver.SetReplayContactTargetObjectId(
+                FingerContactHand.Right, 0);
+
+            contactDriver.SetReplayHandPose(FingerContactHand.Left, _trackedWrist[0]);
+            contactDriver.SetReplayHandPose(FingerContactHand.Right, _trackedWrist[1]);
+            _sourceTimestampS += Mathf.Max(0.001f, replaySourceStepS);
+            contactDriver.StepReplay(SelectedScenario.ToString(), stage.Phase,
+                ContactGraspReplayLayout.Separated, _sourceTimestampS,
+                stage.Epoch, stage.Epoch, stage.Running);
+
+            bool hasObservation = contactDriver.TryGetLatestAuthorizedPalm(
+                FingerContactHand.Left, out GraspObservationIdentity identity,
+                out Pose palmPose, out double timestampS);
+            string anchorRefusal = string.Empty;
+            if (hasObservation && !executor.UpdateAuthorizedAnchor(identity, palmPose,
+                    timestampS, out PhysicalGraspRefusal anchorFailure))
+                anchorRefusal = anchorFailure.ToString();
+            else if (!hasObservation)
+                anchorRefusal = "missing_authorized_palm";
+
+            PhysicalGraspBody body = Body(target.objectId);
+            bool hasBinding = executor.TryGetBinding(target.objectId,
+                out PhysicalGraspBindingSnapshot beforeTarget);
+            bool contactSetStable = true;
+            if (stage.Action == StageAction.ContactSetRebase)
+            {
+                _lastActiveMask = ActiveMaskFor(target.objectId);
+                _contactSetReadyFrames = _lastActiveMask == stage.FingerMask
+                    ? Mathf.Min(2, _contactSetReadyFrames + 1)
+                    : 0;
+                contactSetStable = _contactSetReadyFrames >= 2;
+            }
+            if (hasObservation && hasBinding &&
+                (stage.Action == StageAction.Reference ||
+                 stage.Action == StageAction.ContactSetRebase ||
+                 stage.Action == StageAction.ManipulateTranslation ||
+                 stage.Action == StageAction.ManipulateRotation) &&
+                contactSetStable)
+                ProcessFingerTarget(stage, target, body, identity, palmPose,
+                    timestampS, beforeTarget);
+            else if (hasObservation && hasBinding &&
+                     stage.Action == StageAction.ContactSetRebase &&
+                     !contactSetStable)
+            {
+                _lastTargetAccepted = _lastTargetClamped = false;
+                _lastTargetRefusal = "contact_set_mismatch";
+                ClearActiveGeometry();
+            }
+            else if (hasObservation && hasBinding &&
+                     stage.Action == StageAction.PresetTrajectoryNegativeControl)
+            {
+                Pose baseline = _referenceValid
+                    ? _referenceObjectPalm : ObjectInPalm(palmPose, body.body);
+                _lastRequestedTarget = new Pose(
+                    baseline.position + stage.PresetDeltaPalmM * u,
+                    baseline.rotation);
+                _lastTargetAccepted =
+                    executor.TryUpdateAuthorizedPalmRelativeTarget(
+                        target.objectId, identity, palmPose, _lastRequestedTarget,
+                        timestampS, out PhysicalGraspRefusal presetRefusal,
+                        out _lastTargetClamped);
+                _lastTargetRefusal = _lastTargetAccepted
+                    ? "preset_object_trajectory_excluded_from_active_evidence"
+                    : presetRefusal.ToString();
+                _lastActiveMask = ActiveMaskFor(target.objectId);
+                ClearActiveGeometry();
+            }
+            else
+            {
+                _lastTargetAccepted = _lastTargetClamped = false;
+                _lastTargetRefusal = hasObservation ?
+                    (hasBinding ? string.Empty : "missing_binding") :
+                    "missing_authorized_palm:" +
+                    contactDriver.LastReplayDiagnostic;
+                _lastActiveMask = ActiveMaskFor(target.objectId);
+                ClearActiveGeometry();
+            }
+
+            if (stage.Action == StageAction.SlipThresholdFailure &&
+                hasObservation && hasBinding)
+                ApplySlipFailure(body, beforeTarget, palmPose);
+
+            bool targetRequestAccepted = _lastTargetAccepted;
+            bool targetRequestPreviewClamped = _lastTargetClamped;
+            ulong targetBindingGeneration = executor.TryGetBinding(
+                    target.objectId, out PhysicalGraspBindingSnapshot stepBinding)
+                ? stepBinding.BindingGeneration
+                : 0;
+            executor.PhysicsStep(++_executorHostStepSequence,
+                Time.fixedDeltaTime);
+            ExecutorStepOutcome executorOutcome = ConsumeExecutorStep(
+                target.objectId, hasObservation ? identity : default,
+                targetBindingGeneration);
+            if (targetRequestAccepted)
+            {
+                _lastTargetAccepted = executorOutcome.CommitCount == 1 &&
+                    executorOutcome.CommitAccepted;
+                _lastTargetClamped = _lastTargetAccepted &&
+                    executorOutcome.CommitClamped;
+                if (!_lastTargetAccepted)
+                    _lastTargetRefusal =
+                        !string.IsNullOrEmpty(executorOutcome.CommitRefusal)
+                            ? "commit:" + executorOutcome.CommitRefusal
+                            : "missing_or_duplicate_relative_target_commit";
+            }
+            Record(stage, target, body, hasObservation, identity, palmPose,
+                timestampS, anchorRefusal, executorOutcome,
+                targetRequestAccepted, targetRequestPreviewClamped);
+
+            if (stage.Action == StageAction.Acquire &&
+                executor.TryGetBinding(target.objectId, out _))
+                _stageRepeat = stage.Repeats - 1;
+
+            _stageRepeat++;
+            if (_stageRepeat >= Mathf.Max(1, stage.Repeats))
+            {
+                _stageRepeat = 0;
+                _stageIndex++;
+                if (_stageIndex >= _stages.Length)
+                    CompleteScenario();
+            }
+            UpdateStatus(stage.Phase);
+        }
+
+        void PrepareStage(Stage stage)
+        {
+            if (stage.Action != StageAction.SlipThresholdFailure)
+                RestoreSlipLimit();
+            if (stage.Action == StageAction.Reference ||
+                stage.Action == StageAction.ContactSetRebase)
+            {
+                _referenceValid = false;
+                _contactSetReadyFrames = 0;
+                _locked = true;
+                _lockedTrackedWrist = _trackedWrist[(int)FingerContactHand.Left];
+                Transform palm = contactDriver.handSamplers[0].PalmReference;
+                _lockedPalm = new Pose(palm.position, palm.rotation);
+            }
+            if (stage.Action == StageAction.Acquire)
+            {
+                _acquisitionSurfaceReadyFrames = 0;
+                _acquisitionSignedDistances = Array.Empty<float>();
+                _acquisitionColliderSignedDistances = Array.Empty<float>();
+                _acquisitionGateReason = "not_evaluated";
+            }
+            if (stage.Action == StageAction.RecoverySeparation ||
+                stage.Action == StageAction.TrackingLost)
+            {
+                _referenceValid = false;
+                _locked = false;
+            }
+            if (stage.Action == StageAction.SlipThresholdFailure)
+            {
+                GraspGeometryTarget target = Target(stage.Shape);
+                _slipOverrideBody = Body(target.objectId);
+                _savedSlipLimitM = _slipOverrideBody.maxSlipM;
+                _faultPreDropErrorM = 0f;
+                _faultInjectedSlipLimitM = 0f;
+                _faultImpulseVelocityMps = 0f;
+                _faultImpulseApplied = false;
+            }
+        }
+
+        void ApplySlipFailure(PhysicalGraspBody profile,
+            PhysicalGraspBindingSnapshot binding, Pose palmPose)
+        {
+            if (profile == null || profile.body == null || !binding.Valid)
+                return;
+
+            if (!_faultImpulseApplied)
+            {
+                float impulse = Mathf.Max(0.001f, slipImpulseVelocityMps);
+                profile.body.AddForce(palmPose.rotation * Vector3.right * impulse,
+                    ForceMode.VelocityChange);
+                _faultImpulseVelocityMps = impulse;
+                _faultImpulseApplied = true;
+                return;
+            }
+
+            float error = Vector3.Distance(profile.body.position,
+                binding.DesiredWorldPositionM);
+            if (!_slipLimitOverridden && error > 0.000001f)
+            {
+                _faultPreDropErrorM = error;
+                _faultInjectedSlipLimitM = Mathf.Max(
+                    Mathf.Max(0.00000001f, injectedSlipLimitM), error * 0.5f);
+                profile.maxSlipM = Mathf.Min(_savedSlipLimitM,
+                    _faultInjectedSlipLimitM);
+                _slipLimitOverridden = true;
+                return;
+            }
+
+            if (!_slipLimitOverridden)
+            {
+                float impulse = Mathf.Max(0.001f, slipImpulseVelocityMps);
+                profile.body.AddForce(palmPose.rotation * Vector3.right * impulse,
+                    ForceMode.VelocityChange);
+                _faultImpulseVelocityMps += impulse;
+            }
+        }
+
+        void RestoreSlipLimit()
+        {
+            if (_slipLimitOverridden && _slipOverrideBody != null)
+                _slipOverrideBody.maxSlipM = _savedSlipLimitM;
+            _slipOverrideBody = null;
+            _savedSlipLimitM = 0f;
+            _slipLimitOverridden = false;
+        }
+
+        void ApplyStage2Environment()
+        {
+            foreach (PhysicalGraspBody profile in physicalLab.physicalBodies)
+            {
+                if (profile == null || profile.body == null)
+                    continue;
+                profile.body.useGravity = !gravityCompensatedFreeSpace;
+                if (supportSurfaceCollider == null || profile.colliders == null)
+                    continue;
+                foreach (Collider bodyCollider in profile.colliders)
+                    if (bodyCollider != null)
+                        Physics.IgnoreCollision(bodyCollider,
+                            supportSurfaceCollider, true);
+            }
+        }
+
+        void RestoreStage2Environment()
+        {
+            if (!_initialized || physicalLab == null)
+                return;
+            foreach (PhysicalGraspBody profile in physicalLab.physicalBodies ??
+                     Array.Empty<PhysicalGraspBody>())
+            {
+                if (profile == null || profile.body == null)
+                    continue;
+                profile.body.useGravity = true;
+                if (supportSurfaceCollider == null || profile.colliders == null)
+                    continue;
+                foreach (Collider bodyCollider in profile.colliders)
+                    if (bodyCollider != null)
+                        Physics.IgnoreCollision(bodyCollider,
+                            supportSurfaceCollider, false);
+            }
+        }
+
+        void ClearActiveGeometry()
+        {
+            _lastActiveTipPalm = Array.Empty<Vector3>();
+            _lastActiveTipBonePalm = Array.Empty<Vector3>();
+            _lastActiveHandWorld = Array.Empty<Vector3>();
+            _lastActiveAnalyticSurfaceWorld = Array.Empty<Vector3>();
+            _lastActiveSurfaceNormalsWorld = Array.Empty<Vector3>();
+            _lastActiveColliderSurfaceWorld = Array.Empty<Vector3>();
+            _lastActiveSignedDistances = Array.Empty<float>();
+            _lastActiveColliderSignedDistances = Array.Empty<float>();
+            _lastActiveColliderSurfaceErrors = Array.Empty<float>();
+            _lastColliderValidationEvaluated = false;
+            _lastColliderValidationValid = false;
+            _lastColliderValidationReason = string.Empty;
+        }
+
+        void ApplyWrist(Stage stage, float u)
+        {
+            switch (stage.Action)
+            {
+                case StageAction.Acquire:
+                    int alignmentMask = stage.FingerMask;
+                    float desiredAcquisitionDepthM =
+                        stage.Phase == "fresh_epoch_reacquire"
+                            ? -0.007f
+                            : SelectedScenario ==
+                                  InHandManipulationScenario.GraspModeSwitch ||
+                              SelectedScenario ==
+                                  InHandManipulationScenario.FingerTransferRegrasp ||
+                              SelectedScenario ==
+                                  InHandManipulationScenario.FingerGaiting
+                                ? -0.0065f
+                            : DesiredAcquisitionSignedDistanceM;
+                    if (SelectedScenario ==
+                            InHandManipulationScenario.FingerTransferRegrasp &&
+                        stage.Phase == "power_acquire")
+                        alignmentMask = Mask(0, 1, 2, 3, 4);
+                    else if (SelectedScenario ==
+                             InHandManipulationScenario.FingerGaiting)
+                        alignmentMask = Mask(0, 1, 2, 3, 4);
+                    else if (SelectedScenario ==
+                             InHandManipulationScenario.GraspModeSwitch)
+                        alignmentMask = Mask(0, 1, 2, 3);
+                    AlignWristToTarget(stage.Shape, stage.FingerMask,
+                        alignmentMask, desiredAcquisitionDepthM, u);
+                    break;
+                case StageAction.Release:
+                case StageAction.RecoverySeparation:
+                    _trackedWrist[0] = _awayTrackedWrist[0];
+                    break;
+                case StageAction.WristNegativeControl:
+                    _trackedWrist[0] = new Pose(
+                        _lockedTrackedWrist.position + stage.WristDeltaM * u,
+                        _lockedTrackedWrist.rotation);
+                    break;
+                case StageAction.TrackingLost:
+                    if (_locked)
+                        _trackedWrist[0] = _lockedTrackedWrist;
+                    break;
+                default:
+                    if (_locked)
+                        _trackedWrist[0] = _lockedTrackedWrist;
+                    break;
+            }
+            _trackedWrist[1] = _awayTrackedWrist[1];
+        }
+
+        void AlignWristToTarget(GraspGeometryTarget.SurfaceShape shape,
+            int contactMask, int alignmentMask, float desiredSignedDistanceM,
+            float stageProgress)
+        {
+            GraspGeometryTarget target = Target(shape);
+            ElenaSkinContactSampler sampler = contactDriver.handSamplers[0];
+            bool hasSkin = sampler.TrySampleAllSurfacesNearSignedDistance(target,
+                desiredSignedDistanceM,
+                out ElenaSkinContactSampler.SkinSample[] samples);
+            Vector3 centroid = Vector3.zero;
+            int count = 0;
+            for (int finger = 0; finger < 5; finger++)
+            {
+                if ((alignmentMask & (1 << finger)) == 0)
+                    continue;
+                if (hasSkin && samples[finger].Valid)
+                    centroid += samples[finger].HandSurfaceWorldM;
+                else if (sampler.TryGetTipTransform((FingerContactFinger)finger,
+                             out Transform tip, out _))
+                    centroid += tip.position;
+                else
+                    continue;
+                count++;
+            }
+            if (count == 0)
+                return;
+            centroid /= count;
+            UpdateAcquisitionSurfaceReadiness(target, samples, hasSkin,
+                contactMask);
+            // Router/rig output trails replay input by at least one fixed step.
+            // Applying the complete observed error again before that response
+            // arrives winds the source pose up and makes acquisition diverge.
+            // A damped, metre-bounded feedback step converges without bypassing
+            // the provider/router/rig path or moving the target.
+            // Translate laterally above the target first. The final approach
+            // averages actual Elena skin-to-surface corrections instead of
+            // driving the hand to the object centre (which is penetration, not
+            // admissible contact evidence).
+            Vector3 error;
+            if (stageProgress < AcquisitionClearanceFraction)
+            {
+                float extent = Mathf.Max(0.01f, target.DimensionsM.magnitude);
+                Vector3 probe = target.transform.position +
+                                Vector3.up * (extent + AcquisitionClearanceM);
+                if (!target.TryProject(probe, out var top))
+                    return;
+                Vector3 desiredCentroid = top.SurfaceWorldM +
+                    top.SurfaceNormalWorld * AcquisitionClearanceM;
+                error = desiredCentroid - centroid;
+            }
+            else
+            {
+                if (!hasSkin)
+                    return;
+                if (!TrySolveAcquisitionTwist(samples, alignmentMask,
+                        desiredSignedDistanceM,
+                        sampler.PalmReference.position,
+                        out Vector3 translationM, out Vector3 rotationRad))
+                    return;
+                error = translationM;
+                Vector3 dampedRotation = rotationRad *
+                    AcquisitionCorrectionGain;
+                float rotationDeg = Mathf.Min(MaxAcquisitionRotationDeg,
+                    dampedRotation.magnitude * Mathf.Rad2Deg);
+                if (rotationDeg > 0.0001f)
+                {
+                    Quaternion delta = Quaternion.AngleAxis(rotationDeg,
+                        dampedRotation.normalized);
+                    _trackedWrist[0].rotation =
+                        PalmRelativePoseSample.Canonicalize(
+                            delta * _trackedWrist[0].rotation);
+                }
+            }
+            // A released dynamic body can retain valid residual velocity. Pure
+            // proportional wrist pursuit then settles shallow by roughly
+            // velocity * replay-step / gain and never crosses the frozen FSM
+            // enter depth. Feed the observed Rigidbody velocity forward through
+            // the same routed wrist command; never write the object pose/velocity.
+            Rigidbody targetBody = target.GetComponent<Rigidbody>();
+            Vector3 velocityFeedForward = targetBody != null &&
+                                          Finite(targetBody.velocity)
+                ? targetBody.velocity * Mathf.Max(Time.fixedDeltaTime,
+                    autoStepIntervalS)
+                : Vector3.zero;
+            Vector3 correction = Vector3.ClampMagnitude(
+                error * AcquisitionCorrectionGain + velocityFeedForward,
+                MaxAcquisitionCorrectionM);
+            _trackedWrist[0].position += correction;
+        }
+
+        void UpdateAcquisitionSurfaceReadiness(GraspGeometryTarget target,
+            ElenaSkinContactSampler.SkinSample[] samples, bool hasSkin,
+            int fingerMask)
+        {
+            if (!hasSkin)
+            {
+                _acquisitionSurfaceReadyFrames = 0;
+                _acquisitionSignedDistances = Array.Empty<float>();
+                _acquisitionColliderSignedDistances = Array.Empty<float>();
+                _acquisitionGateReason = "skin_snapshot_unavailable";
+                return;
+            }
+            var analytic = new List<float>();
+            var colliderDistances = new List<float>();
+            int count = 0;
+            for (int finger = 0; finger < 5; finger++)
+            {
+                if ((fingerMask & (1 << finger)) == 0)
+                    continue;
+                count++;
+                ElenaSkinContactSampler.SkinSample sample = samples[finger];
+                analytic.Add(sample.Surface.SignedDistanceM);
+                if (!sample.Valid || !sample.Surface.GeometryValid ||
+                    sample.Surface.SignedDistanceM > AcquisitionEnterDistanceM ||
+                    sample.Surface.SignedDistanceM < -maxContactPenetrationM)
+                {
+                    _acquisitionSurfaceReadyFrames = 0;
+                    _acquisitionSignedDistances = analytic.ToArray();
+                    _acquisitionColliderSignedDistances =
+                        colliderDistances.ToArray();
+                    _acquisitionGateReason = "analytic_enter_band";
+                    return;
+                }
+                if (!TryMeasureColliderSurface(target, sample, out _,
+                        out float colliderSigned, out _, out string colliderReason))
+                {
+                    colliderDistances.Add(colliderSigned);
+                    _acquisitionSurfaceReadyFrames = 0;
+                    _acquisitionSignedDistances = analytic.ToArray();
+                    _acquisitionColliderSignedDistances =
+                        colliderDistances.ToArray();
+                    _acquisitionGateReason = colliderReason;
+                    return;
+                }
+                colliderDistances.Add(colliderSigned);
+                if (
+                    colliderSigned > contactDistanceLimitM ||
+                    colliderSigned < -maxContactPenetrationM)
+                {
+                    _acquisitionSurfaceReadyFrames = 0;
+                    _acquisitionSignedDistances = analytic.ToArray();
+                    _acquisitionColliderSignedDistances =
+                        colliderDistances.ToArray();
+                    _acquisitionGateReason = "collider_enter_band";
+                    return;
+                }
+            }
+            _acquisitionSignedDistances = analytic.ToArray();
+            _acquisitionColliderSignedDistances = colliderDistances.ToArray();
+            _acquisitionSurfaceReadyFrames = count > 0
+                ? Mathf.Min(AcquisitionReadyFrames,
+                    _acquisitionSurfaceReadyFrames + 1)
+                : 0;
+            _acquisitionGateReason = count > 0 ? string.Empty : "empty_mask";
+        }
+
+        static bool TrySolveAcquisitionTwist(
+            ElenaSkinContactSampler.SkinSample[] samples, int fingerMask,
+            float desiredSignedDistanceM,
+            Vector3 pivotWorld, out Vector3 translationM,
+            out Vector3 rotationRad)
+        {
+            translationM = Vector3.zero;
+            rotationRad = Vector3.zero;
+            var normal = new double[6, 6];
+            var rhs = new double[6];
+            int count = 0;
+            for (int finger = 0; finger < 5; finger++)
+            {
+                if ((fingerMask & (1 << finger)) == 0 ||
+                    !samples[finger].Valid ||
+                    !samples[finger].Surface.GeometryValid)
+                    continue;
+                Vector3 n = samples[finger].Surface.SurfaceNormalWorld.normalized;
+                Vector3 lever = samples[finger].HandSurfaceWorldM - pivotWorld;
+                Vector3 rotationJacobian = Vector3.Cross(lever, n);
+                double[] row =
+                {
+                    n.x, n.y, n.z,
+                    rotationJacobian.x, rotationJacobian.y,
+                    rotationJacobian.z,
+                };
+                double residual = desiredSignedDistanceM -
+                                  samples[finger].Surface.SignedDistanceM;
+                for (int i = 0; i < 6; i++)
+                {
+                    rhs[i] += row[i] * residual;
+                    for (int j = 0; j < 6; j++)
+                        normal[i, j] += row[i] * row[j];
+                }
+                count++;
+            }
+            if (count == 0)
+                return false;
+
+            // Translation and wrist rotation have different units. Damping the
+            // rotational block more strongly keeps the solution conservative,
+            // while still allowing the Box four-finger plane to fit within the
+            // 8 mm surface band when translation alone is underdetermined.
+            for (int i = 0; i < 3; i++) normal[i, i] += 1e-5;
+            for (int i = 3; i < 6; i++) normal[i, i] += 5e-4;
+            if (!TrySolveLinear6(normal, rhs, out double[] solution))
+                return false;
+            translationM = new Vector3((float)solution[0], (float)solution[1],
+                (float)solution[2]);
+            rotationRad = new Vector3((float)solution[3], (float)solution[4],
+                (float)solution[5]);
+            return Finite(translationM) && Finite(rotationRad);
+        }
+
+        static bool TrySolveLinear6(double[,] matrix, double[] rhs,
+            out double[] solution)
+        {
+            const int size = 6;
+            solution = new double[size];
+            var augmented = new double[size, size + 1];
+            for (int row = 0; row < size; row++)
+            {
+                for (int column = 0; column < size; column++)
+                    augmented[row, column] = matrix[row, column];
+                augmented[row, size] = rhs[row];
+            }
+            for (int pivot = 0; pivot < size; pivot++)
+            {
+                int best = pivot;
+                for (int row = pivot + 1; row < size; row++)
+                    if (Math.Abs(augmented[row, pivot]) >
+                        Math.Abs(augmented[best, pivot]))
+                        best = row;
+                if (Math.Abs(augmented[best, pivot]) < 1e-12)
+                    return false;
+                if (best != pivot)
+                    for (int column = pivot; column <= size; column++)
+                    {
+                        double swap = augmented[pivot, column];
+                        augmented[pivot, column] = augmented[best, column];
+                        augmented[best, column] = swap;
+                    }
+                double divisor = augmented[pivot, pivot];
+                for (int column = pivot; column <= size; column++)
+                    augmented[pivot, column] /= divisor;
+                for (int row = 0; row < size; row++)
+                {
+                    if (row == pivot) continue;
+                    double factor = augmented[row, pivot];
+                    for (int column = pivot; column <= size; column++)
+                        augmented[row, column] -=
+                            factor * augmented[pivot, column];
+                }
+            }
+            for (int i = 0; i < size; i++)
+                solution[i] = augmented[i, size];
+            return solution.All(value => !double.IsNaN(value) &&
+                                         !double.IsInfinity(value));
+        }
+
+        void ProcessFingerTarget(Stage stage, GraspGeometryTarget target,
+            PhysicalGraspBody body, GraspObservationIdentity identity,
+            Pose palmPose, double timestampS, PhysicalGraspBindingSnapshot binding)
+        {
+            if (!TryBuildCurrentConstellation(stage, target, identity, palmPose,
+                    out InHandConstellation current, out Vector3[] palmPoints,
+                    out string reason))
+            {
+                _lastTargetAccepted = _lastTargetClamped = false;
+                _lastTargetRefusal = reason;
+                _lastActiveTipPalm = palmPoints ?? Array.Empty<Vector3>();
+                return;
+            }
+
+            _lastActiveTipPalm = palmPoints;
+            _lastActiveMask = (int)current.FingerMask;
+            Pose actualObjectPalm = ObjectInPalm(palmPose, body.body);
+            if (!_referenceValid)
+            {
+                if (!executor.TryRebaseAuthorizedPalmRelativeTarget(
+                        target.objectId, identity, palmPose, timestampS,
+                        out PhysicalGraspRefusal rebaseRefusal))
+                {
+                    _lastTargetAccepted = _lastTargetClamped = false;
+                    _lastTargetRefusal = "reference_rebase:" + rebaseRefusal;
+                    return;
+                }
+                _referenceConstellation = current;
+                _referenceObjectPalm = actualObjectPalm;
+                _referenceValid = true;
+                Array.Copy(contactDriver.handSamplers[0].handDriver.LastControls,
+                    _referenceControls, 20);
+                if (!_initialObjectPalmValid)
+                {
+                    _initialObjectPalm = actualObjectPalm;
+                    _initialObjectPalmValid = true;
+                }
+                _lastRequestedTarget = actualObjectPalm;
+                _lastTargetAccepted = false;
+                _lastTargetClamped = false;
+                _lastTargetRefusal = "reference_captured";
+                return;
+            }
+
+            // Reference and contact-set rebase both capture one immutable
+            // baseline. Re-submitting later samples as manipulation moves the
+            // object while a finger is entering/leaving and can itself break
+            // the contact set being measured. Actual translation/rotation has
+            // dedicated manipulation stages below.
+            if (stage.Action == StageAction.Reference ||
+                stage.Action == StageAction.ContactSetRebase)
+            {
+                _lastTargetAccepted = false;
+                _lastTargetClamped = false;
+                _lastTargetRefusal = stage.Action == StageAction.Reference
+                    ? "reference_held"
+                    : "contact_set_rebase_held";
+                return;
+            }
+
+            // Do not move the physical target with a sub-threshold rotation
+            // sample that the evidence contract will reject on the same frame.
+            // Keeping the existing 0.05 routed-control threshold on both sides
+            // prevents excluded warm-up motion from breaking the contact set.
+            if (stage.Action == StageAction.ManipulateRotation &&
+                ControlDelta(contactDriver.handSamplers[0].handDriver.LastControls,
+                    _referenceControls) < 0.05f)
+            {
+                _lastTargetAccepted = false;
+                _lastTargetClamped = false;
+                _lastTargetRefusal = "insufficient_finger_actuation";
+                return;
+            }
+
+            bool includeRotation = stage.Action == StageAction.ManipulateRotation;
+            if (!InHandManipulationMath.TrySolvePalmRelativeTarget(
+                    _referenceConstellation, current, _referenceObjectPalm,
+                    includeRotation, out Pose requested, out reason))
+            {
+                _lastTargetAccepted = _lastTargetClamped = false;
+                _lastTargetRefusal = reason;
+                return;
+            }
+
+            if (includeRotation && TryGetPalmRotationAxisConstraint(
+                    SelectedScenario, out Vector3 constrainedAxis))
+            {
+                Quaternion fingerDelta = PalmRelativePoseSample.Canonicalize(
+                    current.RotationPalm *
+                    Quaternion.Inverse(_referenceConstellation.RotationPalm));
+                float angleDeg = Quaternion.Angle(Quaternion.identity,
+                    fingerDelta);
+                // The Elena X-tripod constellation is substantially more
+                // sensitive than the Y trajectory. Apply a fixed solver gain
+                // before the existing axis constraint so one accepted sample
+                // cannot rotate the soft joint far enough to shed the tripod.
+                if (SelectedScenario == InHandManipulationScenario.CylinderRotationX)
+                    angleDeg *= 0.15f;
+                float sign = Mathf.Sign(Vector3.Dot(
+                    new Vector3(fingerDelta.x, fingerDelta.y, fingerDelta.z),
+                    constrainedAxis));
+                if (Mathf.Approximately(sign, 0f))
+                    sign = 1f;
+                requested.rotation = PalmRelativePoseSample.Canonicalize(
+                    Quaternion.AngleAxis(sign * angleDeg, constrainedAxis) *
+                    _referenceObjectPalm.rotation);
+            }
+
+            _lastRequestedTarget = requested;
+            _lastTargetAccepted = executor.TryUpdateAuthorizedPalmRelativeTarget(
+                target.objectId, identity, palmPose, requested, timestampS,
+                out PhysicalGraspRefusal refusal, out _lastTargetClamped);
+            _lastTargetRefusal = _lastTargetAccepted ? string.Empty : refusal.ToString();
+        }
+
+        bool TryBuildCurrentConstellation(Stage stage, GraspGeometryTarget target,
+            GraspObservationIdentity identity, Pose palmPose,
+            out InHandConstellation constellation, out Vector3[] palmPoints,
+            out string reason)
+        {
+            constellation = default;
+            palmPoints = Array.Empty<Vector3>();
+            reason = string.Empty;
+            ClearActiveGeometry();
+            _lastActiveMask = ActiveMaskFor(target.objectId);
+            if (_lastActiveMask != stage.FingerMask)
+            {
+                reason = "contact_set_mismatch";
+                return false;
+            }
+
+            ElenaSkinContactSampler sampler = contactDriver.handSamplers[0];
+            var tipBoneLocals = new List<Vector3>();
+            for (int finger = 0; finger < 5; finger++)
+            {
+                if ((stage.FingerMask & (1 << finger)) == 0)
+                    continue;
+                if (!sampler.TryGetTipTransform((FingerContactFinger)finger,
+                        out Transform tipBone, out _))
+                {
+                    reason = "missing_elena_tip_bone:" +
+                             ((FingerContactFinger)finger);
+                    return false;
+                }
+                if (!InHandManipulationMath.TryWorldToPalmPoint(palmPose,
+                        tipBone.position, out Vector3 tipBoneLocal, out reason))
+                    return false;
+                tipBoneLocals.Add(tipBoneLocal);
+            }
+            _lastActiveTipBonePalm = tipBoneLocals.ToArray();
+            if (!sampler.TrySampleAllSurfacesNearSignedDistance(target,
+                    identity.Epoch, identity.Revision,
+                    DesiredAcquisitionSignedDistanceM,
+                    out ElenaSkinContactSampler.SkinSample[] samples))
+            {
+                reason = "elena_skin_snapshot_unavailable";
+                return false;
+            }
+
+            var points = new List<InHandFingerPoint>();
+            var locals = new List<Vector3>();
+            var handWorld = new List<Vector3>();
+            var analyticWorld = new List<Vector3>();
+            var surfaceNormals = new List<Vector3>();
+            var colliderWorld = new List<Vector3>();
+            var signedDistances = new List<float>();
+            var colliderSignedDistances = new List<float>();
+            var colliderSurfaceErrors = new List<float>();
+            for (int finger = 0; finger < 5; finger++)
+            {
+                if ((stage.FingerMask & (1 << finger)) == 0)
+                    continue;
+                ElenaSkinContactSampler.SkinSample sample = samples[finger];
+                signedDistances.Add(sample.Surface.SignedDistanceM);
+                if (!sample.Valid || !sample.Surface.GeometryValid ||
+                    !Finite(sample.Surface.SignedDistanceM) ||
+                    sample.Surface.SignedDistanceM > contactDistanceLimitM ||
+                    sample.Surface.SignedDistanceM < -maxContactPenetrationM)
+                {
+                    StoreActiveGeometry(locals, handWorld, analyticWorld,
+                        surfaceNormals, colliderWorld, signedDistances,
+                        colliderSignedDistances, colliderSurfaceErrors, false,
+                        false, "analytic_surface_gate_failed");
+                    palmPoints = locals.ToArray();
+                    reason = "finger_surface_gate_failed:" +
+                             ((FingerContactFinger)finger);
+                    return false;
+                }
+                handWorld.Add(sample.HandSurfaceWorldM);
+                analyticWorld.Add(sample.Surface.SurfaceWorldM);
+                surfaceNormals.Add(sample.Surface.SurfaceNormalWorld);
+                if (!TryMeasureColliderSurface(target, sample,
+                        out Vector3 colliderSurface,
+                        out float colliderSignedDistance,
+                        out float colliderSurfaceError,
+                        out string colliderReason))
+                {
+                    colliderWorld.Add(colliderSurface);
+                    colliderSignedDistances.Add(colliderSignedDistance);
+                    colliderSurfaceErrors.Add(colliderSurfaceError);
+                    StoreActiveGeometry(locals, handWorld, analyticWorld,
+                        surfaceNormals, colliderWorld, signedDistances,
+                        colliderSignedDistances, colliderSurfaceErrors, true,
+                        false, colliderReason);
+                    palmPoints = locals.ToArray();
+                    reason = "finger_collider_gate_failed:" +
+                             ((FingerContactFinger)finger) + ":" +
+                             colliderReason;
+                    return false;
+                }
+                colliderWorld.Add(colliderSurface);
+                colliderSignedDistances.Add(colliderSignedDistance);
+                colliderSurfaceErrors.Add(colliderSurfaceError);
+                points.Add(new InHandFingerPoint((FingerContactFinger)finger,
+                    sample.HandSurfaceWorldM));
+                if (!InHandManipulationMath.TryWorldToPalmPoint(palmPose,
+                        sample.HandSurfaceWorldM, out Vector3 local, out reason))
+                {
+                    StoreActiveGeometry(locals, handWorld, analyticWorld,
+                        surfaceNormals, colliderWorld, signedDistances,
+                        colliderSignedDistances, colliderSurfaceErrors, true,
+                        false, reason);
+                    palmPoints = locals.ToArray();
+                    return false;
+                }
+                locals.Add(local);
+            }
+            StoreActiveGeometry(locals, handWorld, analyticWorld,
+                surfaceNormals, colliderWorld, signedDistances,
+                colliderSignedDistances, colliderSurfaceErrors, true, true,
+                string.Empty);
+            palmPoints = locals.ToArray();
+            bool requireRotation = stage.Action == StageAction.ManipulateRotation ||
+                                   stage.RequireRotationBasis;
+            return InHandManipulationMath.TryBuildConstellation(palmPose, points,
+                requireRotation, out constellation, out reason);
+        }
+
+        void StoreActiveGeometry(List<Vector3> locals, List<Vector3> handWorld,
+            List<Vector3> analyticWorld, List<Vector3> surfaceNormals,
+            List<Vector3> colliderWorld, List<float> signedDistances,
+            List<float> colliderSignedDistances, List<float> colliderSurfaceErrors,
+            bool colliderEvaluated, bool colliderValid, string colliderReason)
+        {
+            _lastActiveTipPalm = locals.ToArray();
+            _lastActiveHandWorld = handWorld.ToArray();
+            _lastActiveAnalyticSurfaceWorld = analyticWorld.ToArray();
+            _lastActiveSurfaceNormalsWorld = surfaceNormals.ToArray();
+            _lastActiveColliderSurfaceWorld = colliderWorld.ToArray();
+            _lastActiveSignedDistances = signedDistances.ToArray();
+            _lastActiveColliderSignedDistances = colliderSignedDistances.ToArray();
+            _lastActiveColliderSurfaceErrors = colliderSurfaceErrors.ToArray();
+            _lastColliderValidationEvaluated = colliderEvaluated;
+            _lastColliderValidationValid = colliderValid;
+            _lastColliderValidationReason = colliderReason ?? string.Empty;
+        }
+
+        bool TryMeasureColliderSurface(GraspGeometryTarget target,
+            ElenaSkinContactSampler.SkinSample sample,
+            out Vector3 colliderSurfaceWorld, out float colliderSignedDistanceM,
+            out float analyticColliderSurfaceErrorM, out string reason)
+        {
+            colliderSurfaceWorld = Vector3.zero;
+            colliderSignedDistanceM = float.NaN;
+            analyticColliderSurfaceErrorM = float.NaN;
+            reason = string.Empty;
+            Collider collider = target != null ? target.sceneCollider : null;
+            if (collider == null || !collider.enabled ||
+                !collider.gameObject.activeInHierarchy)
+            {
+                reason = "missing_active_scene_collider";
+                return false;
+            }
+
+            Vector3 normal = sample.Surface.SurfaceNormalWorld.normalized;
+            float probeDistance = Mathf.Max(colliderProbeDistanceM,
+                collider.bounds.extents.magnitude + 0.02f);
+            Vector3 probe = sample.Surface.SurfaceWorldM +
+                            normal * probeDistance;
+            colliderSurfaceWorld = collider.ClosestPoint(probe);
+            if (!Finite(colliderSurfaceWorld) ||
+                Vector3.Distance(colliderSurfaceWorld, probe) <= 0.000001f)
+            {
+                reason = "collider_closest_point_unavailable";
+                return false;
+            }
+
+            analyticColliderSurfaceErrorM = Vector3.Distance(
+                sample.Surface.SurfaceWorldM, colliderSurfaceWorld);
+            colliderSignedDistanceM = Vector3.Dot(
+                sample.HandSurfaceWorldM - colliderSurfaceWorld, normal);
+            if (!Finite(analyticColliderSurfaceErrorM) ||
+                !Finite(colliderSignedDistanceM))
+            {
+                reason = "non_finite_collider_measurement";
+                return false;
+            }
+            if (analyticColliderSurfaceErrorM > colliderSurfaceToleranceM)
+            {
+                reason = "analytic_collider_surface_mismatch";
+                return false;
+            }
+            if (Mathf.Abs(colliderSignedDistanceM -
+                    sample.Surface.SignedDistanceM) > colliderSurfaceToleranceM)
+            {
+                reason = "analytic_collider_distance_mismatch";
+                return false;
+            }
+            if (colliderSignedDistanceM > contactDistanceLimitM ||
+                colliderSignedDistanceM < -maxContactPenetrationM)
+            {
+                reason = "collider_surface_gate_failed";
+                return false;
+            }
+            return true;
+        }
+
+        int ActiveMaskFor(int objectId)
+        {
+            int mask = 0;
+            foreach (FingerContactEvent value in contactDriver.LastContactEvents)
+            {
+                if (value.Hand != FingerContactHand.Left || value.ObjectId != objectId)
+                    continue;
+                if (value.Type == FingerContactEventType.Down ||
+                    value.Type == FingerContactEventType.Held ||
+                    value.Type == FingerContactEventType.Contact)
+                    mask |= 1 << (int)value.Finger;
+            }
+            return mask;
+        }
+
+        void Record(Stage stage, GraspGeometryTarget target, PhysicalGraspBody profile,
+            bool hasObservation, GraspObservationIdentity identity, Pose palmPose,
+            double timestampS, string anchorRefusal,
+            ExecutorStepOutcome executorOutcome, bool targetRequestAccepted,
+            bool targetRequestPreviewClamped)
+        {
+            bool hasBinding = executor.TryGetBinding(target.objectId,
+                out PhysicalGraspBindingSnapshot binding);
+            bool hasOwner = contactDriver.host.TryGetGraspOwner(target.objectId,
+                out FingerContactHand owner);
+            Pose actualPalm = hasObservation
+                ? ObjectInPalm(palmPose, profile.body) : Pose.identity;
+            float[] controls = (float[])contactDriver.handSamplers[0]
+                .handDriver.LastControls.Clone();
+            float controlDelta = ControlDelta(controls, _referenceControls);
+            float wristTranslation = _locked && hasObservation
+                ? Vector3.Distance(_lockedPalm.position, palmPose.position) : 0f;
+            float wristRotationDeg = _locked && hasObservation
+                ? Quaternion.Angle(_lockedPalm.rotation, palmPose.rotation) : 0f;
+            bool wristWithin = hasObservation && (!_locked ||
+                wristTranslation <= wristPositionBoundM &&
+                wristRotationDeg <= wristRotationBoundDeg);
+            bool geometryEvaluated = _lastActiveSignedDistances.Length > 0;
+            bool geometryValid = geometryEvaluated &&
+                _lastActiveMask == stage.FingerMask &&
+                _lastColliderValidationEvaluated &&
+                _lastColliderValidationValid &&
+                _lastActiveSignedDistances.Length ==
+                    _lastActiveColliderSignedDistances.Length &&
+                _lastActiveSignedDistances.Length ==
+                    _lastActiveColliderSurfaceErrors.Length &&
+                _lastActiveSignedDistances.All(value => Finite(value) &&
+                    value <= contactDistanceLimitM &&
+                    value >= -maxContactPenetrationM) &&
+                _lastActiveColliderSignedDistances.All(value => Finite(value) &&
+                    value <= contactDistanceLimitM &&
+                    value >= -maxContactPenetrationM) &&
+                _lastActiveColliderSurfaceErrors.All(value => Finite(value) &&
+                    value <= colliderSurfaceToleranceM);
+            bool countableAction = stage.Action == StageAction.ManipulateTranslation ||
+                                   stage.Action == StageAction.ManipulateRotation;
+            bool counted = countableAction && _lastTargetAccepted && hasBinding &&
+                hasOwner && owner == FingerContactHand.Left && wristWithin &&
+                controlDelta >= 0.05f && geometryValid;
+            string exclusion = counted ? string.Empty : ExclusionReason(stage,
+                hasObservation, hasBinding, hasOwner, owner, wristWithin,
+                controlDelta, anchorRefusal);
+            Pose desired = hasBinding
+                ? new Pose(binding.PalmRelativePositionM,
+                    binding.PalmRelativeRotationXyzw) : Pose.identity;
+            Transform orientationMarker =
+                target.transform.Find("OrientationMarker");
+            bool hasMarker = orientationMarker != null;
+            Pose initial = _initialObjectPalmValid ? _initialObjectPalm : actualPalm;
+            bool sampleValid = hasObservation && Finite(palmPose.position) &&
+                Finite(palmPose.rotation) && Finite(profile.body.position) &&
+                Finite(profile.body.rotation);
+            bool authorizationEvaluated = hasObservation;
+            bool authorizationValid = hasObservation &&
+                string.IsNullOrEmpty(anchorRefusal);
+            bool axisConstraintEnabled = TryGetPalmRotationAxisConstraint(
+                SelectedScenario, out Vector3 axisConstraint);
+
+            var row = new TraceRecord
+            {
+                schema_version = SchemaVersion,
+                scenario_id = SelectedScenario.ToString(),
+                trajectory_id = SelectedScenario.ToString(),
+                phase = stage.Phase,
+                stage_index = _stageIndex,
+                stage_repeat = _stageRepeat,
+                fixed_step_index = ++_fixedStepIndex,
+                sample_id = "IH-" + (++_sampleSequence).ToString("D6",
+                    CultureInfo.InvariantCulture),
+                source_type = SourceType,
+                physics_source = PhysicsSource,
+                gravity_compensated = gravityCompensatedFreeSpace,
+                support_collision_ignored = supportSurfaceCollider != null,
+                coordinate_frame = "WORLD_AND_RIGID_PALM_LOCAL",
+                length_unit = "m",
+                angle_unit = "rad",
+                time_unit = "s",
+                source_timestamp_s = hasObservation ? timestampS : _sourceTimestampS,
+                fixed_time_s = Time.fixedTime,
+                hand = "left",
+                object_id = target.objectId,
+                target_id = target.targetId,
+                object_shape = target.shape.ToString().ToLowerInvariant(),
+                source_epoch = hasObservation ? identity.Epoch : 0,
+                source_revision = hasObservation ? identity.Revision : 0,
+                command_sequence = hasBinding ? binding.LastCommandSequence : 0,
+                transition_sequence = hasBinding ? binding.LastTransitionSequence : 0,
+                finger_controls_20 = controls,
+                finger_control_delta_l2 = controlDelta,
+                requested_finger_mask = stage.FingerMask,
+                contact_eligibility_mask = _lastContactEligibilityMask,
+                active_finger_mask = _lastActiveMask,
+                acquisition_surface_ready_frames =
+                    _acquisitionSurfaceReadyFrames,
+                acquisition_surface_signed_distances_m =
+                    _acquisitionSignedDistances,
+                acquisition_collider_signed_distances_m =
+                    _acquisitionColliderSignedDistances,
+                acquisition_gate_reason = _acquisitionGateReason,
+                active_tip_palm_local_positions_m = _lastActiveTipPalm,
+                active_tip_bone_palm_local_positions_m =
+                    _lastActiveTipBonePalm,
+                active_hand_surface_world_positions_m = _lastActiveHandWorld,
+                active_analytic_surface_world_positions_m =
+                    _lastActiveAnalyticSurfaceWorld,
+                active_surface_normals_world = _lastActiveSurfaceNormalsWorld,
+                active_collider_surface_world_positions_m =
+                    _lastActiveColliderSurfaceWorld,
+                active_surface_signed_distances_m = _lastActiveSignedDistances,
+                active_collider_signed_distances_m =
+                    _lastActiveColliderSignedDistances,
+                active_analytic_collider_surface_errors_m =
+                    _lastActiveColliderSurfaceErrors,
+                palm_world_position_m = hasObservation ? palmPose.position : Vector3.zero,
+                palm_world_rotation_xyzw = hasObservation ? palmPose.rotation : Quaternion.identity,
+                wrist_translation_from_reference_m = wristTranslation,
+                wrist_rotation_from_reference_rad = wristRotationDeg * Mathf.Deg2Rad,
+                wrist_within_bound = wristWithin,
+                object_world_position_m = profile.body.position,
+                object_world_rotation_xyzw = profile.body.rotation,
+                actual_palm_relative_position_m = actualPalm.position,
+                actual_palm_relative_rotation_xyzw = actualPalm.rotation,
+                initial_palm_relative_position_m = initial.position,
+                initial_palm_relative_rotation_xyzw = initial.rotation,
+                relative_displacement_m = actualPalm.position - initial.position,
+                relative_displacement_norm_m = Vector3.Distance(actualPalm.position,
+                    initial.position),
+                relative_rotation_rad = InHandManipulationMath.QuaternionAngleRad(
+                    initial.rotation, actualPalm.rotation),
+                requested_palm_relative_position_m = _lastRequestedTarget.position,
+                requested_palm_relative_rotation_xyzw = _lastRequestedTarget.rotation,
+                rotation_axis_constraint_enabled = axisConstraintEnabled,
+                rotation_axis_constraint_palm_local = axisConstraintEnabled
+                    ? axisConstraint : Vector3.zero,
+                desired_palm_relative_position_m = desired.position,
+                desired_palm_relative_rotation_xyzw = desired.rotation,
+                target_request_accepted = targetRequestAccepted,
+                target_request_preview_clamped =
+                    targetRequestPreviewClamped,
+                target_update_accepted = _lastTargetAccepted,
+                target_commit_count = executorOutcome.CommitCount,
+                target_commit_host_physics_step =
+                    executorOutcome.CommitHostPhysicsStep,
+                target_clamped = _lastTargetClamped,
+                target_refusal = _lastTargetRefusal,
+                has_owner = hasOwner,
+                owner_hand = hasOwner ? owner.ToString().ToLowerInvariant() : string.Empty,
+                grasp_mode = hasBinding ? binding.Mode.ToString() :
+                    GraspMode.None.ToString(),
+                constraint_active = hasBinding,
+                active_binding_count = executor.ActiveBindingCount,
+                binding_joint_instance_id = hasBinding && binding.Joint != null
+                    ? binding.Joint.GetInstanceID() : 0,
+                binding_generation = hasBinding
+                    ? binding.BindingGeneration : 0,
+                slip_m = hasBinding ? binding.SlipM : 0f,
+                max_slip_m = hasBinding ? binding.MaxObservedSlipM : 0f,
+                slip_limit_m = profile.maxSlipM,
+                fault_injection = stage.Action == StageAction.SlipThresholdFailure
+                    ? "RIGIDBODY_VELOCITY_CHANGE_AND_TEMP_SLIP_LIMIT"
+                    : string.Empty,
+                impulse_velocity_delta_mps = _faultImpulseVelocityMps,
+                pre_drop_position_error_m = _faultPreDropErrorM,
+                injected_slip_limit_m = _faultInjectedSlipLimitM,
+                pose_source = "UNITY_RIGIDBODY_TRANSFORM",
+                base_geometry_orientation_observability =
+                    BaseGeometryObservability(target),
+                orientation_observability = OrientationObservability(target),
+                orientation_unobservable_reason =
+                    OrientationUnobservableReason(target),
+                symmetry_axis = SymmetryAxisName(target),
+                symmetry_axis_object_local = SymmetryAxis(target),
+                axial_spin_observable = AxialSpinObservable(target),
+                marker_enabled = hasMarker,
+                has_marker_pose = hasMarker,
+                marker_world_position_m = hasMarker
+                    ? orientationMarker.position : Vector3.zero,
+                marker_world_rotation_xyzw = hasMarker
+                    ? PalmRelativePoseSample.Canonicalize(
+                        orientationMarker.rotation) : Quaternion.identity,
+                marker_object_local_position_m = hasMarker
+                    ? orientationMarker.localPosition : Vector3.zero,
+                marker_object_local_rotation_xyzw = hasMarker
+                    ? PalmRelativePoseSample.Canonicalize(
+                        orientationMarker.localRotation) : Quaternion.identity,
+                terminal = executorOutcome.Terminal,
+                actuation_kind = ActuationKind(stage.Action),
+                manipulation_counted = counted,
+                exclusion_reason = exclusion,
+                direct_object_transform_write = false,
+                validity_scope = "POSE_RECORD_ONLY",
+                pose_validity = sampleValid,
+                geometry_evaluated = geometryEvaluated,
+                geometry_validity = geometryValid,
+                collider_validation_evaluated =
+                    _lastColliderValidationEvaluated,
+                collider_validation_validity = _lastColliderValidationValid,
+                collider_validation_reason = _lastColliderValidationReason,
+                authorization_evaluated = authorizationEvaluated,
+                authorization_validity = authorizationValid,
+                validity = sampleValid,
+                invalid_reason = sampleValid ? string.Empty :
+                    (!hasObservation ? "missing_authorized_palm" :
+                        "non_finite_palm_or_rigidbody_pose"),
+            };
+            _records.Add(row);
+        }
+
+        ExecutorStepOutcome ConsumeExecutorStep(int objectId,
+            GraspObservationIdentity identity, ulong bindingGeneration)
+        {
+            var outcome = new ExecutorStepOutcome
+            {
+                Terminal = string.Empty,
+                CommitRefusal = string.Empty,
+            };
+            IReadOnlyList<PhysicalGraspRecord> records = executor.Records;
+            int start = Mathf.Clamp(_executorRecordCursor, 0, records.Count);
+            for (int i = start; i < records.Count; i++)
+            {
+                PhysicalGraspRecord value = records[i];
+                if (value.object_id != objectId)
+                    continue;
+                if (!string.IsNullOrEmpty(value.terminal) &&
+                    !string.Equals(value.terminal,
+                        PhysicalGraspTerminal.None.ToString(),
+                        StringComparison.Ordinal))
+                    outcome.Terminal = value.terminal;
+                bool sameIdentity = identity.IsValid &&
+                    value.source_epoch == identity.Epoch &&
+                    value.source_revision == identity.Revision;
+                bool sameBinding = bindingGeneration > 0 &&
+                    value.binding_generation == bindingGeneration;
+                if (sameIdentity && sameBinding &&
+                    value.host_physics_step == _executorHostStepSequence &&
+                    string.Equals(value.event_type, "relative_target_commit",
+                        StringComparison.Ordinal))
+                {
+                    outcome.CommitCount++;
+                    outcome.CommitAccepted |= value.accepted;
+                    outcome.CommitClamped |= value.relative_target_clamped;
+                    outcome.CommitHostPhysicsStep = value.host_physics_step;
+                }
+                else if (sameIdentity && sameBinding &&
+                    value.host_physics_step == _executorHostStepSequence &&
+                    string.Equals(value.event_type,
+                        "relative_target_commit_refused",
+                        StringComparison.Ordinal))
+                {
+                    outcome.CommitRefusal = value.refusal;
+                    outcome.CommitHostPhysicsStep = value.host_physics_step;
+                }
+            }
+            _executorRecordCursor = records.Count;
+            return outcome;
+        }
+
+        static string ExclusionReason(Stage stage, bool hasObservation,
+            bool hasBinding, bool hasOwner, FingerContactHand owner,
+            bool wristWithin, float controlDelta, string anchorRefusal)
+        {
+            if (stage.Action == StageAction.WristNegativeControl)
+                return "wrist_driven_negative_control";
+            if (stage.Action == StageAction.ZeroMotionNegativeControl)
+                return "zero_finger_motion_negative_control";
+            if (stage.Action == StageAction.PresetTrajectoryNegativeControl)
+                return "preset_object_trajectory_negative_control";
+            if (stage.Action == StageAction.SlipThresholdFailure)
+                return "physics_fault_injection";
+            if (stage.Action != StageAction.ManipulateTranslation &&
+                stage.Action != StageAction.ManipulateRotation)
+                return "non_manipulation_phase";
+            if (!hasObservation) return "missing_authorized_palm";
+            if (!string.IsNullOrEmpty(anchorRefusal)) return "anchor:" + anchorRefusal;
+            if (!hasBinding) return "missing_binding";
+            if (!hasOwner || owner != FingerContactHand.Left) return "owner_mismatch";
+            if (!wristWithin) return "wrist_bound_exceeded";
+            if (controlDelta < 0.05f) return "insufficient_finger_actuation";
+            return "target_update_refused";
+        }
+
+        void CompleteScenario()
+        {
+            if (_autoComplete)
+                return;
+            _autoComplete = true;
+            autoRun = false;
+            ExportConfiguredPath();
+            UpdateStatus("complete");
+        }
+
+        public string BuildNdjson()
+        {
+            var builder = new StringBuilder(_records.Count * 1024);
+            foreach (TraceRecord record in _records)
+                builder.Append(JsonUtility.ToJson(record)).Append('\n');
+            return builder.ToString();
+        }
+
+        public string Export(string absolutePath)
+        {
+            if (string.IsNullOrWhiteSpace(absolutePath))
+                throw new ArgumentException("export path is required", nameof(absolutePath));
+            string directory = Path.GetDirectoryName(absolutePath);
+            if (!string.IsNullOrEmpty(directory))
+                Directory.CreateDirectory(directory);
+            File.WriteAllText(absolutePath, BuildNdjson(), new UTF8Encoding(false));
+            File.WriteAllText(PhysicalGraspLabDriver.ContactTracePathFor(absolutePath),
+                contactDriver.BuildNdjson(), new UTF8Encoding(false));
+            File.WriteAllText(PhysicalGraspLabDriver.ExecutorTracePathFor(absolutePath),
+                executor.BuildNdjson(), new UTF8Encoding(false));
+            File.WriteAllText(PalmTracePathFor(absolutePath), palmRecorder.BuildNdjson(),
+                new UTF8Encoding(false));
+            return absolutePath;
+        }
+
+        public static string PalmTracePathFor(string tracePath)
+        {
+            string directory = Path.GetDirectoryName(tracePath) ?? string.Empty;
+            string stem = Path.GetFileNameWithoutExtension(tracePath);
+            return Path.Combine(directory, stem + ".palm.ndjson");
+        }
+
+        [ContextMenu("Export Stage 2 In-Hand NDJSON")]
+        public void ExportConfiguredPath()
+        {
+            string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            Export(Path.GetFullPath(Path.Combine(root, exportRelativePath)));
+        }
+
+        void ApplyFingerCurls(FingerContactHand hand, float[] start,
+            float[] end, float u)
+        {
+            for (int finger = 0; finger < 5; finger++)
+            {
+                float from = start != null && start.Length > finger ? start[finger] : 0f;
+                float to = end != null && end.Length > finger ? end[finger] : from;
+                contactDriver.SetReplayFingerCurl(hand, (FingerContactFinger)finger,
+                    Mathf.Lerp(from, to, u));
+            }
+        }
+
+        bool ReadTrackedWrist(FingerContactHand hand, out Pose pose)
+        {
+            SeatedHandSide side = hand == FingerContactHand.Left
+                ? SeatedHandSide.Left : SeatedHandSide.Right;
+            var frame = contactDriver.trackedProvider.GetFrame(side);
+            if (!frame.wristPositionValid || !frame.wristRotationValid)
+            {
+                pose = Pose.identity;
+                return false;
+            }
+            pose = new Pose(frame.wristPosition, frame.wristRotation);
+            return true;
+        }
+
+        GraspGeometryTarget Target(GraspGeometryTarget.SurfaceShape shape) =>
+            physicalLab.targets.Single(value => value != null && value.shape == shape);
+
+        PhysicalGraspBody Body(int objectId) =>
+            physicalLab.physicalBodies.Single(value => value != null &&
+                value.objectId == objectId);
+
+        static Pose ObjectInPalm(Pose palm, Rigidbody body)
+        {
+            Quaternion palmRotation = PalmRelativePoseSample.Canonicalize(palm.rotation);
+            return new Pose(
+                Quaternion.Inverse(palmRotation) * (body.position - palm.position),
+                PalmRelativePoseSample.Canonicalize(
+                    Quaternion.Inverse(palmRotation) * body.rotation));
+        }
+
+        static float ControlDelta(float[] current, float[] reference)
+        {
+            if (current == null || reference == null || current.Length != 20 ||
+                reference.Length != 20)
+                return 0f;
+            float sum = 0f;
+            for (int i = 0; i < 20; i++)
+            {
+                float delta = current[i] - reference[i];
+                sum += delta * delta;
+            }
+            return Mathf.Sqrt(sum);
+        }
+
+        void UpdateStatus(string phase)
+        {
+            if (statusText == null)
+                return;
+            statusText.text = "R19 Stage 2 / " + SelectedScenario + "\n" +
+                phase + "\nrecords: " + _records.Count +
+                "  binding: " + executor.ActiveBindingCount;
+        }
+
+        static int ContactEligibilityMask(Stage stage)
+        {
+            switch (stage.Action)
+            {
+                case StageAction.Release:
+                case StageAction.RecoverySeparation:
+                case StageAction.TrackingLost:
+                    return 0;
+                default:
+                    return stage.FingerMask;
+            }
+        }
+
+        static bool TryGetPalmRotationAxisConstraint(
+            InHandManipulationScenario scenario, out Vector3 axis)
+        {
+            switch (scenario)
+            {
+                case InHandManipulationScenario.CylinderRotationX:
+                    axis = Vector3.right;
+                    return true;
+                case InHandManipulationScenario.CylinderRotationY:
+                    axis = Vector3.up;
+                    return true;
+                default:
+                    axis = Vector3.zero;
+                    return false;
+            }
+        }
+
+        static string ActuationKind(StageAction action)
+        {
+            if (action == StageAction.ManipulateTranslation ||
+                action == StageAction.ManipulateRotation ||
+                action == StageAction.ContactSetRebase)
+                return "FINGER_REPLAY";
+            if (action == StageAction.WristNegativeControl)
+                return "WRIST_REPLAY_NEGATIVE_CONTROL";
+            if (action == StageAction.ZeroMotionNegativeControl)
+                return "FIXED_WRIST_ZERO_FINGER_NEGATIVE_CONTROL";
+            if (action == StageAction.PresetTrajectoryNegativeControl)
+                return "PRESET_OBJECT_TRAJECTORY_NEGATIVE_CONTROL";
+            if (action == StageAction.SlipThresholdFailure)
+                return "PHYSICS_FAULT_INJECTION";
+            return "LIFECYCLE_REPLAY";
+        }
+
+        static Stage[] BuildStages(InHandManipulationScenario scenario)
+        {
+            switch (scenario)
+            {
+                case InHandManipulationScenario.SphereTranslation:
+                    return PositiveStages(GraspGeometryTarget.SurfaceShape.Sphere,
+                        "sphere", false,
+                        C(0.38f, 0.38f, 0.10f, 0.08f, 0.08f),
+                        C(0.68f, 0.68f, 0.10f, 0.08f, 0.08f), Mask(0, 1));
+                case InHandManipulationScenario.CylinderTranslation:
+                    return PositiveStages(GraspGeometryTarget.SurfaceShape.Cylinder,
+                        "cylinder", false,
+                        C(0.34f, 0.34f, 0.34f, 0.08f, 0.08f),
+                        C(0.62f, 0.62f, 0.34f, 0.08f, 0.08f), Mask(0, 1, 2));
+                case InHandManipulationScenario.CylinderRotationX:
+                    return PositiveStages(GraspGeometryTarget.SurfaceShape.Cylinder,
+                        "cylinder-x", true,
+                        // Near-uniform flexion of the maximum-area tripod frame
+                        // produces a palm-X-relative rotation in the routed
+                        // 20-channel Elena pose (validated from actual tips).
+                        C(0.10f, 0.175f, 0.10f, 0.08f, 0.08f),
+                        C(0.30f, 0.25f, 0.175f, 0.08f, 0.08f),
+                        Mask(0, 1, 2));
+                case InHandManipulationScenario.CylinderRotationY:
+                    return PositiveStages(GraspGeometryTarget.SurfaceShape.Cylinder,
+                        "cylinder-y", true,
+                        // Differential thumb/index/middle flexion tilts the
+                        // tripod basis around palm Y without moving the wrist.
+                        C(0.40f, 0.10f, 0.70f, 0.08f, 0.08f),
+                        C(0.43f, 0.22f, 0.58f, 0.08f, 0.08f),
+                        Mask(0, 1, 2));
+                case InHandManipulationScenario.FingerTransferRegrasp:
+                    return TransferStages();
+                case InHandManipulationScenario.TrackingLossRecovery:
+                    return RecoveryStages();
+                case InHandManipulationScenario.WristDrivenNegativeControl:
+                    return NegativeControlStages();
+                case InHandManipulationScenario.SphereTranslationOutward:
+                    return PositiveStages(GraspGeometryTarget.SurfaceShape.Sphere,
+                        "sphere-outward", false,
+                        C(0.68f, 0.68f, 0.10f, 0.08f, 0.08f),
+                        C(0.38f, 0.38f, 0.10f, 0.08f, 0.08f), Mask(0, 1));
+                case InHandManipulationScenario.SphereRotation:
+                    return PositiveStages(GraspGeometryTarget.SurfaceShape.Sphere,
+                        "sphere-rotation", true,
+                        C(0.30f, 0.25f, 0.62f, 0.08f, 0.08f),
+                        C(0.305f, 0.3675f, 0.52f, 0.08f, 0.08f), Mask(0, 1, 2));
+                case InHandManipulationScenario.BoxRotation:
+                    return PositiveStages(GraspGeometryTarget.SurfaceShape.Box,
+                        "box-rotation", true,
+                        C(0.30f, 0.26f, 0.62f, 0.42f, 0.08f),
+                        C(0.31f, 0.49f, 0.42f, 0.42f, 0.08f), Mask(0, 1, 2, 3));
+                case InHandManipulationScenario.FingerGaiting:
+                    return FingerGaitingStages();
+                case InHandManipulationScenario.SlipDropRecovery:
+                    return SlipDropRecoveryStages();
+                case InHandManipulationScenario.PresetTrajectoryNegativeControl:
+                    return PresetNegativeStages();
+                case InHandManipulationScenario.GraspModeSwitch:
+                    return GraspModeSwitchStages();
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(scenario));
+            }
+        }
+
+        static Stage[] PositiveStages(GraspGeometryTarget.SurfaceShape shape,
+            string prefix, bool rotation, float[] start, float[] end, int mask) =>
+            new[]
+            {
+                S(prefix + "_acquire", shape, StageAction.Acquire,
+                    AcquireRepeats(shape), mask,
+                    start, start),
+                S(prefix + "_reference", shape, StageAction.Reference,
+                    rotation ? 12 : 3, mask,
+                    start, start, requireRotationBasis: rotation),
+                S(prefix + "_zero_finger_motion", shape,
+                    StageAction.ZeroMotionNegativeControl, 5, mask, start, start),
+                S(prefix + (rotation ? "_finger_rotation" : "_finger_translation"),
+                    shape, rotation ? StageAction.ManipulateRotation :
+                        StageAction.ManipulateTranslation, rotation ? 60 : 20,
+                    mask, start, end),
+                S(prefix + "_settle", shape, StageAction.Settle,
+                    60, mask,
+                    end, end),
+                S(prefix + "_release", shape, StageAction.Release, 6, mask,
+                    end, OpenCurls),
+            };
+
+        static Stage[] TransferStages()
+        {
+            int power = Mask(0, 1, 2, 3);
+            int substituted = Mask(0, 1, 2, 4);
+            int all = Mask(0, 1, 2, 3, 4);
+            int otherFingersOnly = Mask(1, 2, 3, 4);
+            int thumbIndex = Mask(0, 1);
+            float[] baseCurls = C(0.45f, 0.45f, 0.45f, 0.45f, 0.10f);
+            // Acquisition fits all five actual Elena tips to the surface while
+            // only the power mask is contact-eligible. Keep the overlap curl in
+            // the strict surface band; driving the short little finger to 1.0
+            // buried its entire distal mesh about 50 mm inside the box and was
+            // not admissible contact evidence.
+            float[] allCurls = C(0.45f, 0.45f, 0.45f, 0.45f, 0.18f);
+            float[] substitutedCurls = C(0.45f, 0.45f, 0.45f, 0.02f, 0.18f);
+            float[] otherFingersCurls = C(0.02f, 0.45f, 0.45f, 0.45f, 0.18f);
+            // Four 0.03 control deltas keep the routed L2 magnitude above the
+            // same 0.05 evidence/actuation gate without pushing any fingertip
+            // outside the strict analytic/PhysX surface band.
+            float[] otherFingersDriveCurls = C(0.02f, 0.48f, 0.48f, 0.48f, 0.21f);
+            float[] pinchCurls = C(0.45f, 0.45f, 0.08f, 0.08f, 0.08f);
+            return new[]
+            {
+                S("power_acquire", GraspGeometryTarget.SurfaceShape.Box,
+                    StageAction.Acquire,
+                    AcquireRepeats(GraspGeometryTarget.SurfaceShape.Box), power,
+                    baseCurls, baseCurls),
+                S("power_reference", GraspGeometryTarget.SurfaceShape.Box,
+                    StageAction.Reference, 3, power, baseCurls, baseCurls),
+                S("little_overlap", GraspGeometryTarget.SurfaceShape.Box,
+                    StageAction.ContactSetRebase, 8, all, baseCurls, allCurls),
+                S("ring_to_little_transfer", GraspGeometryTarget.SurfaceShape.Box,
+                    StageAction.ContactSetRebase, 8, substituted, allCurls,
+                    substitutedCurls),
+                S("ring_regrasp", GraspGeometryTarget.SurfaceShape.Box,
+                    StageAction.ContactSetRebase, 8, all, substitutedCurls, allCurls),
+                // Establish the coordinator's explicit four-finger cage before
+                // releasing Thumb.  This keeps the same owner, Joint and
+                // binding while the object is physically supported by the
+                // other fingers instead of turning the transfer into a drop.
+                S("thumb_release_to_other_fingers",
+                    GraspGeometryTarget.SurfaceShape.Box,
+                    StageAction.ContactSetRebase, 8, otherFingersOnly,
+                    allCurls, otherFingersCurls),
+                S("other_fingers_active_translation",
+                    GraspGeometryTarget.SurfaceShape.Box,
+                    StageAction.ManipulateTranslation, 16, otherFingersOnly,
+                    otherFingersCurls, otherFingersDriveCurls),
+                S("thumb_return_overlap",
+                    GraspGeometryTarget.SurfaceShape.Box,
+                    StageAction.ContactSetRebase, 8, all,
+                    otherFingersDriveCurls, allCurls),
+                S("other_fingers_release_to_thumb",
+                    GraspGeometryTarget.SurfaceShape.Box,
+                    StageAction.ContactSetRebase, 8, thumbIndex,
+                    allCurls, pinchCurls),
+                // After proving a continuous round-trip transfer on the same
+                // binding, separate on a fresh epoch and reacquire through the
+                // same authorized chain to retain the explicit regrasp case.
+                S("thumb_transfer_fresh_epoch_separation",
+                    GraspGeometryTarget.SurfaceShape.Box,
+                    StageAction.RecoverySeparation, 5, thumbIndex,
+                    OpenCurls, OpenCurls, 2),
+                S("fresh_epoch_thumb_reacquire",
+                    GraspGeometryTarget.SurfaceShape.Box,
+                    StageAction.Acquire,
+                    AcquireRepeats(GraspGeometryTarget.SurfaceShape.Box),
+                    thumbIndex, pinchCurls, pinchCurls, 2),
+                S("fresh_epoch_thumb_reference",
+                    GraspGeometryTarget.SurfaceShape.Box,
+                    StageAction.Reference, 3, thumbIndex,
+                    pinchCurls, pinchCurls, 2),
+                S("transfer_release", GraspGeometryTarget.SurfaceShape.Box,
+                    StageAction.Release, 6, thumbIndex,
+                    pinchCurls, OpenCurls, 2),
+            };
+        }
+
+        static Stage[] RecoveryStages()
+        {
+            int mask = Mask(0, 1);
+            float[] start = C(0.38f, 0.38f, 0.08f, 0.08f, 0.08f);
+            float[] end = C(0.62f, 0.62f, 0.08f, 0.08f, 0.08f);
+            return new[]
+            {
+                S("initial_acquire", GraspGeometryTarget.SurfaceShape.Sphere,
+                    StageAction.Acquire,
+                    AcquireRepeats(GraspGeometryTarget.SurfaceShape.Sphere),
+                    mask, start, start),
+                S("initial_reference", GraspGeometryTarget.SurfaceShape.Sphere,
+                    StageAction.Reference, 3, mask, start, start),
+                S("tracking_loss", GraspGeometryTarget.SurfaceShape.Sphere,
+                    StageAction.TrackingLost, 3, mask, start, start, 1, false),
+                S("fresh_epoch_separation", GraspGeometryTarget.SurfaceShape.Sphere,
+                    StageAction.RecoverySeparation, 5, mask, OpenCurls, OpenCurls, 2),
+                S("fresh_epoch_reacquire", GraspGeometryTarget.SurfaceShape.Sphere,
+                    StageAction.Acquire,
+                    AcquireRepeats(GraspGeometryTarget.SurfaceShape.Sphere),
+                    mask, start, start, 2),
+                S("recovered_reference", GraspGeometryTarget.SurfaceShape.Sphere,
+                    StageAction.Reference, 3, mask, start, start, 2),
+                S("recovered_finger_translation", GraspGeometryTarget.SurfaceShape.Sphere,
+                    StageAction.ManipulateTranslation, 14, mask, start, end, 2),
+                S("recovered_release", GraspGeometryTarget.SurfaceShape.Sphere,
+                    StageAction.Release, 6, mask, end, OpenCurls, 2),
+            };
+        }
+
+        static Stage[] NegativeControlStages()
+        {
+            int mask = Mask(0, 1);
+            float[] curls = C(0.40f, 0.40f, 0.08f, 0.08f, 0.08f);
+            Stage negative = S("wrist_motion_only",
+                GraspGeometryTarget.SurfaceShape.Sphere,
+                StageAction.WristNegativeControl, 14, mask, curls, curls);
+            negative.WristDeltaM = new Vector3(0.02f, 0f, 0f);
+            return new[]
+            {
+                S("negative_acquire", GraspGeometryTarget.SurfaceShape.Sphere,
+                    StageAction.Acquire,
+                    AcquireRepeats(GraspGeometryTarget.SurfaceShape.Sphere),
+                    mask, curls, curls),
+                S("negative_reference", GraspGeometryTarget.SurfaceShape.Sphere,
+                    StageAction.Reference, 3, mask, curls, curls),
+                negative,
+                S("negative_release", GraspGeometryTarget.SurfaceShape.Sphere,
+                    StageAction.Release, 6, mask, curls, OpenCurls),
+            };
+        }
+
+        static Stage[] FingerGaitingStages()
+        {
+            int baseMask = Mask(0, 1, 2, 3);
+            int all = Mask(0, 1, 2, 3, 4);
+            int littleSupport = Mask(0, 1, 2, 4);
+            float[] baseCurls = C(0.45f, 0.45f, 0.45f, 0.45f, 0.05f);
+            float[] allCurls = C(0.45f, 0.45f, 0.45f, 0.45f, 0.13f);
+            float[] littleCurls = C(0.45f, 0.45f, 0.45f, 0.02f, 0.13f);
+            return new[]
+            {
+                S("gait_acquire", GraspGeometryTarget.SurfaceShape.Box,
+                    StageAction.Acquire,
+                    AcquireRepeats(GraspGeometryTarget.SurfaceShape.Box), baseMask,
+                    baseCurls, baseCurls),
+                S("gait_reference", GraspGeometryTarget.SurfaceShape.Box,
+                    StageAction.Reference, 3, baseMask, baseCurls, baseCurls),
+                S("gait_cycle1_overlap_little", GraspGeometryTarget.SurfaceShape.Box,
+                    StageAction.ContactSetRebase, 8, all, baseCurls, allCurls),
+                S("gait_cycle1_release_ring", GraspGeometryTarget.SurfaceShape.Box,
+                    StageAction.ContactSetRebase, 8, littleSupport, allCurls,
+                    littleCurls),
+                S("gait_cycle1_recontact_ring", GraspGeometryTarget.SurfaceShape.Box,
+                    StageAction.ContactSetRebase, 8, all, littleCurls, allCurls),
+                S("gait_cycle1_release_little", GraspGeometryTarget.SurfaceShape.Box,
+                    StageAction.ContactSetRebase, 8, baseMask, allCurls, baseCurls),
+                S("gait_cycle2_overlap_little", GraspGeometryTarget.SurfaceShape.Box,
+                    StageAction.ContactSetRebase, 8, all, baseCurls, allCurls),
+                S("gait_cycle2_release_ring", GraspGeometryTarget.SurfaceShape.Box,
+                    StageAction.ContactSetRebase, 8, littleSupport, allCurls,
+                    littleCurls),
+                S("gait_cycle2_recontact_ring", GraspGeometryTarget.SurfaceShape.Box,
+                    StageAction.ContactSetRebase, 8, all, littleCurls, allCurls),
+                S("gait_final_regrasp", GraspGeometryTarget.SurfaceShape.Box,
+                    StageAction.ContactSetRebase, 8, all, allCurls, allCurls),
+                S("gait_release", GraspGeometryTarget.SurfaceShape.Box,
+                    StageAction.Release, 6, all, allCurls, OpenCurls),
+            };
+        }
+
+        static Stage[] SlipDropRecoveryStages()
+        {
+            int mask = Mask(0, 1);
+            float[] start = C(0.38f, 0.38f, 0.08f, 0.08f, 0.08f);
+            float[] end = C(0.64f, 0.64f, 0.08f, 0.08f, 0.08f);
+            return new[]
+            {
+                S("slip_acquire", GraspGeometryTarget.SurfaceShape.Sphere,
+                    StageAction.Acquire,
+                    AcquireRepeats(GraspGeometryTarget.SurfaceShape.Sphere),
+                    mask, start, start),
+                S("slip_reference", GraspGeometryTarget.SurfaceShape.Sphere,
+                    StageAction.Reference, 3, mask, start, start),
+                S("slip_limit_failure", GraspGeometryTarget.SurfaceShape.Sphere,
+                    StageAction.SlipThresholdFailure, 5, mask, start, start),
+                S("slip_recovery_separation",
+                    GraspGeometryTarget.SurfaceShape.Sphere,
+                    StageAction.RecoverySeparation, 6, mask, OpenCurls, OpenCurls, 2),
+                S("slip_fresh_epoch_reacquire",
+                    GraspGeometryTarget.SurfaceShape.Sphere,
+                    StageAction.Acquire,
+                    AcquireRepeats(GraspGeometryTarget.SurfaceShape.Sphere),
+                    mask, start, start, 2),
+                S("slip_recovered_reference",
+                    GraspGeometryTarget.SurfaceShape.Sphere,
+                    StageAction.Reference, 3, mask, start, start, 2),
+                S("slip_recovered_translation",
+                    GraspGeometryTarget.SurfaceShape.Sphere,
+                    StageAction.ManipulateTranslation, 14, mask, start, end, 2),
+                S("slip_recovered_release",
+                    GraspGeometryTarget.SurfaceShape.Sphere,
+                    StageAction.Release, 6, mask, end, OpenCurls, 2),
+            };
+        }
+
+        static Stage[] PresetNegativeStages()
+        {
+            int mask = Mask(0, 1);
+            float[] curls = C(0.40f, 0.40f, 0.08f, 0.08f, 0.08f);
+            return new[]
+            {
+                S("preset_acquire", GraspGeometryTarget.SurfaceShape.Sphere,
+                    StageAction.Acquire,
+                    AcquireRepeats(GraspGeometryTarget.SurfaceShape.Sphere),
+                    mask, curls, curls),
+                S("preset_reference", GraspGeometryTarget.SurfaceShape.Sphere,
+                    StageAction.Reference, 3, mask, curls, curls),
+                P("preset_trajectory_not_executed",
+                    GraspGeometryTarget.SurfaceShape.Sphere, 12, mask, curls,
+                    new Vector3(0.025f, 0.01f, 0f)),
+                S("preset_release", GraspGeometryTarget.SurfaceShape.Sphere,
+                    StageAction.Release, 6, mask, curls, OpenCurls),
+            };
+        }
+
+        static Stage[] GraspModeSwitchStages()
+        {
+            int pinch = Mask(0, 1);
+            int tripod = Mask(0, 1, 2);
+            int power = Mask(0, 1, 2, 3);
+            float[] pinchCurls = C(0.50f, 0.42f, 0.05f, 0.05f, 0.05f);
+            float[] tripodCurls = C(0.50f, 0.42f, 0.12f, 0.05f, 0.05f);
+            float[] powerCurls = C(0.50f, 0.42f, 0.12f, 0.12f, 0.05f);
+            return new[]
+            {
+                S("mode_switch_acquire", GraspGeometryTarget.SurfaceShape.Sphere,
+                    StageAction.Acquire,
+                    AcquireRepeats(GraspGeometryTarget.SurfaceShape.Sphere),
+                    pinch, pinchCurls, pinchCurls),
+                S("mode_power_reference", GraspGeometryTarget.SurfaceShape.Sphere,
+                    StageAction.Reference, 8, power, powerCurls, powerCurls),
+                S("mode_partial_release_tripod_contacts",
+                    GraspGeometryTarget.SurfaceShape.Sphere,
+                    StageAction.ContactSetRebase, 8, tripod, powerCurls,
+                    tripodCurls),
+                S("mode_partial_release_pinch_contacts",
+                    GraspGeometryTarget.SurfaceShape.Sphere,
+                    StageAction.ContactSetRebase, 8, pinch, tripodCurls,
+                    pinchCurls),
+                S("mode_regrasp_power_contacts",
+                    GraspGeometryTarget.SurfaceShape.Sphere,
+                    StageAction.ContactSetRebase, 8, power, pinchCurls,
+                    powerCurls),
+                S("mode_release", GraspGeometryTarget.SurfaceShape.Sphere,
+                    StageAction.Release, 6, power, powerCurls, OpenCurls),
+            };
+        }
+
+        static Stage P(string phase, GraspGeometryTarget.SurfaceShape shape,
+            int repeats, int mask, float[] curls, Vector3 deltaPalmM)
+        {
+            Stage value = S(phase, shape,
+                StageAction.PresetTrajectoryNegativeControl, repeats, mask,
+                curls, curls);
+            value.PresetDeltaPalmM = deltaPalmM;
+            return value;
+        }
+
+        static Stage S(string phase, GraspGeometryTarget.SurfaceShape shape,
+            StageAction action, int repeats, int mask, float[] start, float[] end,
+            long epoch = 1, bool running = true,
+            bool requireRotationBasis = false) => new Stage
+        {
+            Phase = phase,
+            Shape = shape,
+            Action = action,
+            Repeats = repeats,
+            FingerMask = mask,
+            StartCurls = start,
+            EndCurls = end,
+            Epoch = epoch,
+            Running = running,
+            RequireRotationBasis = requireRotationBasis,
+        };
+
+        static int AcquireRepeats(GraspGeometryTarget.SurfaceShape shape)
+        {
+            switch (shape)
+            {
+                case GraspGeometryTarget.SurfaceShape.Cylinder: return 120;
+                case GraspGeometryTarget.SurfaceShape.Box: return 120;
+                default: return 140;
+            }
+        }
+
+        static int Mask(params int[] fingers)
+        {
+            int value = 0;
+            for (int i = 0; i < fingers.Length; i++)
+                value |= 1 << fingers[i];
+            return value;
+        }
+
+        static bool MarkerEnabled(GraspGeometryTarget target) =>
+            target != null && target.transform.Find("OrientationMarker") != null;
+
+        static string OrientationObservability(GraspGeometryTarget target)
+        {
+            if (target == null)
+                return "INVALID_TARGET";
+            switch (target.shape)
+            {
+                case GraspGeometryTarget.SurfaceShape.Sphere:
+                    return MarkerEnabled(target)
+                        ? "FULL_TRANSFORM_VIA_ASYMMETRIC_MARKER"
+                        : "UNOBSERVABLE_FROM_IDEAL_SPHERE_GEOMETRY";
+                case GraspGeometryTarget.SurfaceShape.Cylinder:
+                    return MarkerEnabled(target)
+                        ? "AXIS_AND_AXIAL_SPIN_VIA_MARKER"
+                        : "AXIS_ONLY_AXIAL_SPIN_UNOBSERVABLE";
+                case GraspGeometryTarget.SurfaceShape.Box:
+                    return "FULL_ORIENTATION_FROM_ASYMMETRIC_GEOMETRY";
+                default:
+                    return "SURFACE_NORMAL_ONLY";
+            }
+        }
+
+        static string BaseGeometryObservability(GraspGeometryTarget target)
+        {
+            if (target == null)
+                return "INVALID_TARGET";
+            switch (target.shape)
+            {
+                case GraspGeometryTarget.SurfaceShape.Sphere:
+                    return "UNOBSERVABLE_SPHERICAL_SYMMETRY";
+                case GraspGeometryTarget.SurfaceShape.Cylinder:
+                    return "AXIS_DIRECTION_ONLY_AXIAL_SPIN_UNOBSERVABLE";
+                case GraspGeometryTarget.SurfaceShape.Box:
+                    return "FULL_SHAPE_ORIENTATION";
+                default:
+                    return "SURFACE_NORMAL_ONLY";
+            }
+        }
+
+        static string OrientationUnobservableReason(GraspGeometryTarget target)
+        {
+            if (target == null)
+                return "invalid_target";
+            switch (target.shape)
+            {
+                case GraspGeometryTarget.SurfaceShape.Sphere:
+                    return "ideal_sphere_surface_has_no_orientation";
+                case GraspGeometryTarget.SurfaceShape.Cylinder:
+                    return "symmetric_cylinder_surface_has_no_axial_spin_cue";
+                default:
+                    return string.Empty;
+            }
+        }
+
+        static string SymmetryAxisName(GraspGeometryTarget target)
+        {
+            if (target == null)
+                return "invalid";
+            if (target.shape == GraspGeometryTarget.SurfaceShape.Sphere)
+                return "all_axes";
+            if (target.shape == GraspGeometryTarget.SurfaceShape.Cylinder)
+                return "object_local_y";
+            return "none";
+        }
+
+        static Vector3 SymmetryAxis(GraspGeometryTarget target) =>
+            target != null &&
+            target.shape == GraspGeometryTarget.SurfaceShape.Cylinder
+                ? Vector3.up : Vector3.zero;
+
+        static bool AxialSpinObservable(GraspGeometryTarget target) =>
+            target != null &&
+            target.shape == GraspGeometryTarget.SurfaceShape.Cylinder &&
+            MarkerEnabled(target);
+
+        static float[] C(float thumb, float index, float middle,
+            float ring, float little) =>
+            new[] { thumb, index, middle, ring, little };
+
+        static readonly float[] OpenCurls = C(0f, 0f, 0f, 0f, 0f);
+
+        static bool Finite(Vector3 value) =>
+            PalmRelativePoseSample.IsFinite(value);
+        static bool Finite(Quaternion value) =>
+            PalmRelativePoseSample.IsUsableRotation(value);
+        static bool Finite(float value) =>
+            !float.IsNaN(value) && !float.IsInfinity(value);
+    }
+}

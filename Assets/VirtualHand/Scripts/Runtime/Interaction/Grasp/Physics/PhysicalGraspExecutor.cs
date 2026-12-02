@@ -34,6 +34,8 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
         PhysicsStateInvalid = 21,
         JointCreationFailed = 22,
         SlipExceeded = 23,
+        /// <summary>The same observation identity was reused with a different target payload.</summary>
+        ConflictingObservation = 24,
     }
 
     /// <summary>Terminal physical outcome. This is telemetry, not a coordinator transition.</summary>
@@ -98,6 +100,7 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
         public GraspMode Mode;
         public ulong LastCommandSequence;
         public ulong LastTransitionSequence;
+        public ulong BindingGeneration;
         public long SourceEpoch;
         public long SourceRevision;
         public double AnchorTimestampS;
@@ -113,6 +116,9 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
         public float MaxObservedSlipM;
         public float AppliedForceLimitN;
         public float AppliedTorqueLimitNm;
+        public bool HasPendingRelativeTarget;
+        public ulong LastRelativeTargetCommitStep;
+        public ulong RelativeTargetCommitCount;
         [NonSerialized] public ConfigurableJoint Joint;
         [NonSerialized] public Rigidbody AnchorBody;
     }
@@ -163,6 +169,12 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
         public float angular_damper_nm_s_per_rad;
         public int solver_iterations;
         public int solver_velocity_iterations;
+        public ulong binding_generation;
+        public ulong host_physics_step;
+        public float physics_step_dt_s;
+        public bool relative_target_pending;
+        public ulong relative_target_commit_count;
+        public bool relative_target_clamped;
         public string note;
     }
 
@@ -174,7 +186,10 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
     [DisallowMultipleComponent]
     public sealed class PhysicalGraspExecutor : MonoBehaviour, IGraspPreviewCommandSink
     {
-        const string SchemaVersion = "neuralife.physical_grasp.v1";
+        // v1.1 separates request queue/replacement from the one Host-step
+        // physical commit. Consumers of v1 must not treat queued requests as
+        // applied target motion.
+        const string SchemaVersion = "neuralife.physical_grasp.v1.1.0";
         const string SimulationSource = "UNITY_SIMULATION";
         const string ConstraintApproximation = "SOFT_CONFIGURABLE_JOINT_APPROXIMATION";
 
@@ -190,6 +205,12 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
         [Header("Telemetry")]
         [Min(1)] public int maxRecordCount = 8192;
 
+        [Header("Authorized in-hand target safety")]
+        [Min(0.0001f)] public float maxRelativeTargetStepM = 0.003f;
+        [Min(0.0001f)] public float maxRelativeTargetStepDeg = 3f;
+        [Min(0.0001f)] public float maxRelativeTargetEnvelopeM = 0.03f;
+        [Min(0.0001f)] public float maxRelativeTargetEnvelopeDeg = 45f;
+
         sealed class Binding
         {
             public PhysicalGraspBody Profile;
@@ -201,10 +222,29 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
             public ulong LastCommandSequence;
             public ulong LastTransitionSequence;
             public GraspObservationIdentity LastObservation;
+            public ulong Generation;
+            public bool HasRelativeTargetCursor;
+            public GraspObservationIdentity LastRelativeTargetObservation;
+            public double LastRelativeTargetTimestampS;
+            public bool HasPendingRelativeTarget;
+            public ulong PendingGeneration;
+            public GraspObservationIdentity PendingObservation;
+            public double PendingTimestampS;
+            public Pose PendingPalmPose;
+            public Pose PendingRequestedRelativePose;
+            public bool PendingPreviewClamped;
+            public bool HasLastCommittedPayload;
+            public Pose LastCommittedPalmPose;
+            public Pose LastCommittedRequestedRelativePose;
+            public bool LastCommittedWasClamped;
+            public ulong LastRelativeTargetCommitStep;
+            public ulong RelativeTargetCommitCount;
             public Pose PalmPose;
             public double AnchorTimestampS;
             public Vector3 RelativePosition;
             public Quaternion RelativeRotation;
+            public Vector3 ReferenceRelativePosition;
+            public Quaternion ReferenceRelativeRotation;
             public Pose DesiredPose;
             public float PositionErrorM;
             public float AngularErrorDeg;
@@ -233,6 +273,11 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
         bool _releasing;
         ulong _lastAcceptedCommandSequence;
         ulong _recordSequence;
+        ulong _nextBindingGeneration;
+        ulong _implicitPhysicsStepSequence;
+        ulong _lastPhysicsStepSequence;
+        ulong _activePhysicsStepSequence;
+        float _activePhysicsStepDtS;
         double _simulationTimestampS;
         Binding _pendingReleaseEvidence;
 
@@ -288,6 +333,11 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
             _lastTransitionByObject.Clear();
             Array.Clear(_observationCursors, 0, _observationCursors.Length);
             _lastAcceptedCommandSequence = 0;
+            _nextBindingGeneration = 0;
+            _implicitPhysicsStepSequence = 0;
+            _lastPhysicsStepSequence = 0;
+            _activePhysicsStepSequence = 0;
+            _activePhysicsStepDtS = 0f;
             _simulationTimestampS = 0d;
             _initialized = true;
 
@@ -410,6 +460,7 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
                 return false;
             }
 
+            Pose normalizedPalm = NormalizePose(palmPose);
             bool found = false;
             foreach (Binding binding in _bindings.Values)
             {
@@ -433,6 +484,9 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
                     refusal = PhysicalGraspRefusal.SlipExceeded;
                     return false;
                 }
+                if (!ValidatePendingAnchorOrder(binding, identity,
+                        normalizedPalm, timestampS, out refusal))
+                    return false;
             }
 
             if (!found)
@@ -445,9 +499,17 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
             {
                 if (binding.OwnerHand != identity.Hand)
                     continue;
-                binding.PalmPose = NormalizePose(palmPose);
+                bool expiredPending = binding.HasPendingRelativeTarget &&
+                    Compare(identity, binding.PendingObservation) > 0;
+                if (expiredPending)
+                    ClearPendingRelativeTarget(binding);
+                binding.PalmPose = normalizedPalm;
                 binding.AnchorTimestampS = timestampS;
                 binding.LastObservation = identity;
+                if (expiredPending)
+                    AppendBindingRecord(binding, "relative_target_expired",
+                        PhysicalGraspTerminal.None, PhysicalGraspRefusal.None,
+                        "newer authorized palm observation expired an older pending target");
             }
             CommitObservation(identity);
             refusal = PhysicalGraspRefusal.None;
@@ -503,13 +565,481 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
                 refusal = PhysicalGraspRefusal.SlipExceeded;
                 return false;
             }
+            Pose normalizedPalm = NormalizePose(palmPose);
+            if (!ValidatePendingAnchorOrder(binding, identity,
+                    normalizedPalm, timestampS, out refusal))
+                return false;
 
-            binding.PalmPose = NormalizePose(palmPose);
+            bool expiredPending = binding.HasPendingRelativeTarget &&
+                Compare(identity, binding.PendingObservation) > 0;
+            if (expiredPending)
+                ClearPendingRelativeTarget(binding);
+            binding.PalmPose = normalizedPalm;
             binding.AnchorTimestampS = timestampS;
             binding.LastObservation = identity;
+            if (expiredPending)
+                AppendBindingRecord(binding, "relative_target_expired",
+                    PhysicalGraspTerminal.None, PhysicalGraspRefusal.None,
+                    "newer authorized palm observation expired an older pending target");
             CommitObservation(identity);
             refusal = PhysicalGraspRefusal.None;
             return true;
+        }
+
+        /// <summary>
+        /// Re-seeds the in-hand safety envelope from the current Rigidbody pose
+        /// without changing owner, joint or contact state. The target is derived
+        /// internally from the live body; callers cannot inject an arbitrary
+        /// pose. This is used only at an authorized finger-constellation
+        /// reference/rebase boundary after acquisition or finger substitution.
+        /// </summary>
+        public bool TryRebaseAuthorizedPalmRelativeTarget(
+            int objectId, GraspObservationIdentity identity, Pose palmPose,
+            double timestampS, out PhysicalGraspRefusal refusal)
+        {
+            if (!_initialized)
+            {
+                refusal = PhysicalGraspRefusal.NotInitialized;
+                return false;
+            }
+            if (!_bindings.TryGetValue(objectId, out Binding binding))
+            {
+                refusal = PhysicalGraspRefusal.MissingBinding;
+                return false;
+            }
+            if (!identity.IsValid)
+            {
+                refusal = PhysicalGraspRefusal.InvalidObservation;
+                return false;
+            }
+            if (identity.Hand != binding.OwnerHand)
+            {
+                refusal = PhysicalGraspRefusal.OwnerMismatch;
+                return false;
+            }
+            if (!IsFinite(palmPose) || !Finite(timestampS) || timestampS < 0d)
+            {
+                refusal = PhysicalGraspRefusal.InvalidPose;
+                return false;
+            }
+            if (identity.Epoch != binding.LastObservation.Epoch ||
+                IsStale(identity) || Compare(identity, binding.LastObservation) < 0 ||
+                (Finite(binding.AnchorTimestampS) &&
+                 timestampS < binding.AnchorTimestampS))
+            {
+                refusal = PhysicalGraspRefusal.StaleObservation;
+                return false;
+            }
+            if (!ValidateLiveBinding(binding, out refusal))
+                return false;
+
+            if (!ValidateRebaseOrder(binding, identity, timestampS,
+                    out refusal))
+                return false;
+
+            Rigidbody body = binding.Profile.body;
+            if (!IsFinite(body.position) || !IsFinite(body.rotation))
+            {
+                refusal = PhysicalGraspRefusal.PhysicsStateInvalid;
+                return false;
+            }
+            if (!IsFinite(binding.DesiredPose) ||
+                Vector3.Distance(body.position, binding.DesiredPose.position) >
+                    binding.Profile.maxSlipM)
+            {
+                refusal = PhysicalGraspRefusal.SlipExceeded;
+                return false;
+            }
+            Pose normalizedPalm = NormalizePose(palmPose);
+            Quaternion inversePalm = Quaternion.Inverse(normalizedPalm.rotation);
+            Vector3 relativePosition =
+                inversePalm * (body.position - normalizedPalm.position);
+            Quaternion relativeRotation = Normalize(inversePalm * body.rotation);
+            if (!IsFinite(relativePosition) || !IsFinite(relativeRotation))
+            {
+                refusal = PhysicalGraspRefusal.InvalidPose;
+                return false;
+            }
+
+            // A contact-set rebase is a new logical binding generation even
+            // though it deliberately keeps the one physical Joint. Any target
+            // queued against the previous contact constellation must expire.
+            AdvanceBindingGeneration(binding);
+            binding.PalmPose = normalizedPalm;
+            binding.RelativePosition = relativePosition;
+            binding.RelativeRotation = relativeRotation;
+            binding.ReferenceRelativePosition = relativePosition;
+            binding.ReferenceRelativeRotation = relativeRotation;
+            binding.DesiredPose = new Pose(body.position, Normalize(body.rotation));
+            binding.PositionErrorM = 0f;
+            binding.AngularErrorDeg = 0f;
+            binding.SlipM = 0f;
+            binding.LastObservation = identity;
+            binding.AnchorTimestampS = timestampS;
+            CommitRelativeTargetOrder(binding, identity, timestampS);
+            CommitObservation(identity);
+            AppendBindingRecord(binding, "relative_rebase",
+                PhysicalGraspTerminal.None, PhysicalGraspRefusal.None,
+                "authorized target envelope rebased from live Rigidbody pose");
+            refusal = PhysicalGraspRefusal.None;
+            return true;
+        }
+
+        /// <summary>
+        /// Queues one absolute palm-local target for the existing soft
+        /// constraint without creating a second constraint or changing
+        /// contact/ownership state. The target is committed only by the next
+        /// distinct Host physics-step identity.
+        /// The caller must present the live binding owner and the same source
+        /// epoch. A strictly newer identity replaces pending work; an exact
+        /// identity/payload replay is idempotent and a conflicting replay is
+        /// refused. Source timestamp may repeat but may never regress.
+        /// Requested motion is bounded first against the pose captured at
+        /// Attach/Transfer and then once against the previous committed target.
+        /// </summary>
+        public bool TryUpdateAuthorizedPalmRelativeTarget(
+            int objectId, GraspObservationIdentity identity, Pose palmPose,
+            Pose requestedPalmRelativePose, double timestampS,
+            out PhysicalGraspRefusal refusal, out bool targetClamped)
+        {
+            targetClamped = false;
+            if (!_initialized)
+            {
+                refusal = PhysicalGraspRefusal.NotInitialized;
+                return false;
+            }
+            if (!_bindings.TryGetValue(objectId, out Binding binding))
+            {
+                refusal = PhysicalGraspRefusal.MissingBinding;
+                return false;
+            }
+            if (!identity.IsValid)
+            {
+                refusal = PhysicalGraspRefusal.InvalidObservation;
+                return false;
+            }
+            if (identity.Hand != binding.OwnerHand)
+            {
+                refusal = PhysicalGraspRefusal.OwnerMismatch;
+                return false;
+            }
+            if (!IsFinite(palmPose) || !IsFinite(requestedPalmRelativePose) ||
+                !Finite(timestampS) || timestampS < 0d)
+            {
+                refusal = PhysicalGraspRefusal.InvalidPose;
+                return false;
+            }
+            if (!Finite(maxRelativeTargetStepM) || maxRelativeTargetStepM <= 0f ||
+                !Finite(maxRelativeTargetStepDeg) || maxRelativeTargetStepDeg <= 0f ||
+                !Finite(maxRelativeTargetEnvelopeM) || maxRelativeTargetEnvelopeM <= 0f ||
+                !Finite(maxRelativeTargetEnvelopeDeg) || maxRelativeTargetEnvelopeDeg <= 0f)
+            {
+                refusal = PhysicalGraspRefusal.InvalidProfile;
+                return false;
+            }
+            if (identity.Epoch != binding.LastObservation.Epoch ||
+                IsStale(identity) || Compare(identity, binding.LastObservation) < 0 ||
+                (Finite(binding.AnchorTimestampS) && timestampS < binding.AnchorTimestampS))
+            {
+                refusal = PhysicalGraspRefusal.StaleObservation;
+                return false;
+            }
+            if (!ValidateLiveBinding(binding, out refusal))
+                return false;
+
+            Rigidbody body = binding.Profile.body;
+            if (!IsFinite(body.position) || !IsFinite(body.rotation))
+            {
+                refusal = PhysicalGraspRefusal.PhysicsStateInvalid;
+                return false;
+            }
+
+            Pose normalizedPalm = NormalizePose(palmPose);
+            Pose requested = NormalizePose(requestedPalmRelativePose);
+
+            // The pending cursor is object/binding scoped. An exact replay is
+            // idempotent; reusing the same identity for another payload is an
+            // explicit conflict rather than a second physical target update.
+            if (binding.HasPendingRelativeTarget)
+            {
+                int pendingComparison = Compare(identity,
+                    binding.PendingObservation);
+                if (pendingComparison < 0 ||
+                    (Finite(binding.PendingTimestampS) &&
+                     timestampS < binding.PendingTimestampS))
+                {
+                    refusal = PhysicalGraspRefusal.StaleObservation;
+                    return false;
+                }
+                if (pendingComparison == 0)
+                {
+                    if (!SameTargetPayload(binding.PendingPalmPose,
+                            binding.PendingRequestedRelativePose,
+                            binding.PendingTimestampS, normalizedPalm,
+                            requested, timestampS))
+                    {
+                        refusal = PhysicalGraspRefusal.ConflictingObservation;
+                        return false;
+                    }
+
+                    targetClamped = binding.PendingPreviewClamped;
+                    AppendBindingRecord(binding, "relative_target_duplicate",
+                        PhysicalGraspTerminal.None, PhysicalGraspRefusal.None,
+                        "exact pending target replay accepted as an idempotent no-op");
+                    refusal = PhysicalGraspRefusal.None;
+                    return true;
+                }
+            }
+            else if (binding.HasRelativeTargetCursor)
+            {
+                int committedComparison = Compare(identity,
+                    binding.LastRelativeTargetObservation);
+                if (committedComparison < 0 ||
+                    (Finite(binding.LastRelativeTargetTimestampS) &&
+                     timestampS < binding.LastRelativeTargetTimestampS))
+                {
+                    refusal = PhysicalGraspRefusal.StaleObservation;
+                    return false;
+                }
+                if (committedComparison == 0)
+                {
+                    if (!binding.HasLastCommittedPayload ||
+                        !SameTargetPayload(binding.LastCommittedPalmPose,
+                            binding.LastCommittedRequestedRelativePose,
+                            binding.LastRelativeTargetTimestampS,
+                            normalizedPalm, requested, timestampS))
+                    {
+                        refusal = PhysicalGraspRefusal.ConflictingObservation;
+                        return false;
+                    }
+
+                    targetClamped = binding.LastCommittedWasClamped;
+                    AppendBindingRecord(binding, "relative_target_duplicate",
+                        PhysicalGraspTerminal.None, PhysicalGraspRefusal.None,
+                        "exact committed target replay accepted as an idempotent no-op");
+                    refusal = PhysicalGraspRefusal.None;
+                    return true;
+                }
+            }
+
+            ComputeBoundedRelativeTarget(binding, requested,
+                maxRelativeTargetStepM, maxRelativeTargetStepDeg,
+                out Vector3 previewPosition, out Quaternion previewRotation,
+                out targetClamped);
+            Pose desired = Compose(normalizedPalm, previewPosition,
+                previewRotation);
+            if (!IsFinite(desired) ||
+                Vector3.Distance(body.position, desired.position) > binding.Profile.maxSlipM)
+            {
+                targetClamped = false;
+                refusal = PhysicalGraspRefusal.SlipExceeded;
+                return false;
+            }
+
+            bool replaced = binding.HasPendingRelativeTarget;
+            binding.HasPendingRelativeTarget = true;
+            binding.PendingGeneration = binding.Generation;
+            binding.PendingObservation = identity;
+            binding.PendingTimestampS = timestampS;
+            binding.PendingPalmPose = normalizedPalm;
+            binding.PendingRequestedRelativePose = requested;
+            binding.PendingPreviewClamped = targetClamped;
+            binding.LastObservation = identity;
+            binding.AnchorTimestampS = timestampS;
+            CommitObservation(identity);
+            AppendBindingRecord(binding,
+                replaced ? "relative_target_replaced" : "relative_target_queued",
+                PhysicalGraspTerminal.None, PhysicalGraspRefusal.None,
+                replaced
+                    ? "newer absolute target replaced the pending request without applying another clamp"
+                    : "authorized absolute target queued for the next host physics step");
+            refusal = PhysicalGraspRefusal.None;
+            return true;
+        }
+
+        void TryCommitPendingRelativeTarget(Binding binding,
+            ulong hostPhysicsStep, float fixedDeltaTime)
+        {
+            if (binding == null || !binding.HasPendingRelativeTarget)
+                return;
+
+            if (binding.PendingGeneration != binding.Generation ||
+                binding.PendingObservation.Hand != binding.OwnerHand ||
+                Compare(binding.PendingObservation,
+                    binding.LastObservation) != 0 ||
+                !Finite(binding.AnchorTimestampS) ||
+                Math.Abs(binding.PendingTimestampS -
+                    binding.AnchorTimestampS) > 1e-9d)
+            {
+                GraspObservationIdentity refusedIdentity =
+                    binding.PendingObservation;
+                ClearPendingRelativeTarget(binding);
+                AppendBindingRecord(binding, "relative_target_commit_refused",
+                    PhysicalGraspTerminal.None,
+                    PhysicalGraspRefusal.StaleObservation,
+                    "pending target belonged to an expired binding generation",
+                    refusedIdentity);
+                return;
+            }
+
+            float stepScale = fixedDeltaTime / 0.02f;
+            float positionStepM = maxRelativeTargetStepM * stepScale;
+            float rotationStepDeg = maxRelativeTargetStepDeg * stepScale;
+            Pose requested = binding.PendingRequestedRelativePose;
+            ComputeBoundedRelativeTarget(binding, requested,
+                positionStepM, rotationStepDeg,
+                out Vector3 nextPosition, out Quaternion nextRotation,
+                out bool targetClamped);
+            Pose desired = Compose(binding.PendingPalmPose,
+                nextPosition, nextRotation);
+            Rigidbody body = binding.Profile != null ? binding.Profile.body : null;
+            if (body == null || !IsFinite(desired) ||
+                !IsFinite(body.position) || !IsFinite(body.rotation) ||
+                Vector3.Distance(body.position, desired.position) >
+                    binding.Profile.maxSlipM)
+            {
+                GraspObservationIdentity refusedIdentity =
+                    binding.PendingObservation;
+                ClearPendingRelativeTarget(binding);
+                AppendBindingRecord(binding, "relative_target_commit_refused",
+                    PhysicalGraspTerminal.None,
+                    body == null || !IsFinite(desired) ||
+                    !IsFinite(body.position) || !IsFinite(body.rotation)
+                        ? PhysicalGraspRefusal.PhysicsStateInvalid
+                        : PhysicalGraspRefusal.SlipExceeded,
+                    "pending target failed live physics validation at consumption",
+                    refusedIdentity);
+                return;
+            }
+
+            GraspObservationIdentity committedIdentity =
+                binding.PendingObservation;
+            double committedTimestampS = binding.PendingTimestampS;
+            Pose committedPalm = binding.PendingPalmPose;
+            Pose committedRequested = binding.PendingRequestedRelativePose;
+
+            binding.PalmPose = committedPalm;
+            binding.RelativePosition = nextPosition;
+            binding.RelativeRotation = Normalize(nextRotation);
+            binding.DesiredPose = desired;
+            binding.AnchorTimestampS = committedTimestampS;
+            CommitRelativeTargetOrder(binding, committedIdentity,
+                committedTimestampS);
+            binding.HasLastCommittedPayload = true;
+            binding.LastCommittedPalmPose = committedPalm;
+            binding.LastCommittedRequestedRelativePose = committedRequested;
+            binding.LastCommittedWasClamped = targetClamped;
+            binding.LastRelativeTargetCommitStep = hostPhysicsStep;
+            binding.RelativeTargetCommitCount++;
+            ClearPendingRelativeTarget(binding);
+
+            AppendBindingRecord(binding, "relative_target_commit",
+                PhysicalGraspTerminal.None, PhysicalGraspRefusal.None,
+                targetClamped
+                    ? "latest absolute target committed once for this host step with safety clamp"
+                    : "latest absolute target committed once for this host step",
+                committedIdentity, targetClamped);
+        }
+
+        void ComputeBoundedRelativeTarget(Binding binding, Pose requested,
+            float positionStepM, float rotationStepDeg,
+            out Vector3 nextPosition, out Quaternion nextRotation,
+            out bool targetClamped)
+        {
+            Vector3 envelopedPosition = binding.ReferenceRelativePosition +
+                Vector3.ClampMagnitude(
+                    requested.position - binding.ReferenceRelativePosition,
+                    maxRelativeTargetEnvelopeM);
+            Quaternion envelopedRotation = Quaternion.RotateTowards(
+                binding.ReferenceRelativeRotation, requested.rotation,
+                maxRelativeTargetEnvelopeDeg);
+            nextPosition = Vector3.MoveTowards(binding.RelativePosition,
+                envelopedPosition, Mathf.Max(0f, positionStepM));
+            nextRotation = Quaternion.RotateTowards(binding.RelativeRotation,
+                envelopedRotation, Mathf.Max(0f, rotationStepDeg));
+            targetClamped =
+                Vector3.Distance(requested.position, nextPosition) > 1e-7f ||
+                Quaternion.Angle(requested.rotation, nextRotation) > 1e-4f;
+        }
+
+        static bool SameTargetPayload(Pose leftPalm, Pose leftTarget,
+            double leftTimestampS, Pose rightPalm, Pose rightTarget,
+            double rightTimestampS)
+        {
+            return Math.Abs(leftTimestampS - rightTimestampS) <= 1e-9d &&
+                   SamePose(leftPalm, rightPalm) &&
+                   SamePose(leftTarget, rightTarget);
+        }
+
+        static bool ValidatePendingAnchorOrder(Binding binding,
+            GraspObservationIdentity identity, Pose normalizedPalm,
+            double timestampS, out PhysicalGraspRefusal refusal)
+        {
+            if (binding == null || !binding.HasPendingRelativeTarget)
+            {
+                refusal = PhysicalGraspRefusal.None;
+                return true;
+            }
+
+            int comparison = Compare(identity, binding.PendingObservation);
+            if (comparison < 0)
+            {
+                refusal = PhysicalGraspRefusal.StaleObservation;
+                return false;
+            }
+            if (comparison == 0 &&
+                (!SamePose(binding.PendingPalmPose, normalizedPalm) ||
+                 Math.Abs(binding.PendingTimestampS - timestampS) > 1e-9d))
+            {
+                refusal = PhysicalGraspRefusal.ConflictingObservation;
+                return false;
+            }
+
+            refusal = PhysicalGraspRefusal.None;
+            return true;
+        }
+
+        static bool SamePose(Pose left, Pose right)
+        {
+            if (Vector3.SqrMagnitude(left.position - right.position) > 1e-12f)
+                return false;
+            Quaternion a = Normalize(left.rotation);
+            Quaternion b = Normalize(right.rotation);
+            return 1f - Mathf.Abs(Quaternion.Dot(a, b)) <= 1e-6f;
+        }
+
+        static void ClearPendingRelativeTarget(Binding binding)
+        {
+            if (binding == null)
+                return;
+            binding.HasPendingRelativeTarget = false;
+            binding.PendingGeneration = 0;
+            binding.PendingObservation = default;
+            binding.PendingTimestampS = double.NaN;
+            binding.PendingPalmPose = Pose.identity;
+            binding.PendingRequestedRelativePose = Pose.identity;
+            binding.PendingPreviewClamped = false;
+        }
+
+        void AdvanceBindingGeneration(Binding binding)
+        {
+            ClearPendingRelativeTarget(binding);
+            binding.Generation = NextBindingGeneration();
+            binding.HasRelativeTargetCursor = false;
+            binding.LastRelativeTargetObservation = default;
+            binding.LastRelativeTargetTimestampS = double.NaN;
+            binding.HasLastCommittedPayload = false;
+            binding.LastCommittedPalmPose = Pose.identity;
+            binding.LastCommittedRequestedRelativePose = Pose.identity;
+            binding.LastCommittedWasClamped = false;
+        }
+
+        ulong NextBindingGeneration()
+        {
+            _nextBindingGeneration++;
+            if (_nextBindingGeneration == 0)
+                _nextBindingGeneration++;
+            return _nextBindingGeneration;
         }
 
         static bool WouldExceedSlip(Binding binding, Pose candidatePalmPose)
@@ -533,66 +1063,97 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
 
         public void PhysicsStep(float fixedDeltaTime)
         {
-            if (!_initialized || !Finite(fixedDeltaTime) || fixedDeltaTime <= 0f)
-                return;
+            ulong hostStep = ++_implicitPhysicsStepSequence;
+            PhysicsStep(hostStep, fixedDeltaTime);
+        }
 
+        /// <summary>
+        /// Advances the sole physical executor once for a caller-owned Host
+        /// physics-step identity. Replaying the same or an older identity is a
+        /// no-op: time, targets, anchors and evidence do not advance twice.
+        /// </summary>
+        public bool PhysicsStep(ulong hostPhysicsStep, float fixedDeltaTime)
+        {
+            if (!_initialized || hostPhysicsStep == 0 ||
+                !Finite(fixedDeltaTime) || fixedDeltaTime <= 0f ||
+                hostPhysicsStep <= _lastPhysicsStepSequence)
+                return false;
+
+            _lastPhysicsStepSequence = hostPhysicsStep;
+            if (_implicitPhysicsStepSequence < hostPhysicsStep)
+                _implicitPhysicsStepSequence = hostPhysicsStep;
+            _activePhysicsStepSequence = hostPhysicsStep;
+            _activePhysicsStepDtS = fixedDeltaTime;
             _simulationTimestampS += fixedDeltaTime;
             _dropBuffer.Clear();
 
-            foreach (KeyValuePair<int, Binding> pair in _bindings)
+            try
             {
-                Binding binding = pair.Value;
-                Rigidbody body = binding.Profile != null ? binding.Profile.body : null;
-                if (!ValidateLiveBinding(binding, out _) ||
-                    body == null ||
-                    !IsFinite(body.position) || !IsFinite(body.rotation))
+                foreach (KeyValuePair<int, Binding> pair in _bindings)
                 {
-                    _dropBuffer.Add(pair.Key);
-                    continue;
+                    Binding binding = pair.Value;
+                    Rigidbody body = binding.Profile != null ? binding.Profile.body : null;
+                    if (!ValidateLiveBinding(binding, out _) ||
+                        body == null ||
+                        !IsFinite(body.position) || !IsFinite(body.rotation))
+                    {
+                        _dropBuffer.Add(pair.Key);
+                        continue;
+                    }
+
+                    TryCommitPendingRelativeTarget(binding, hostPhysicsStep,
+                        fixedDeltaTime);
+
+                    Pose desired = Compose(binding.PalmPose,
+                        binding.RelativePosition, binding.RelativeRotation);
+                    if (!IsFinite(desired))
+                    {
+                        _dropBuffer.Add(pair.Key);
+                        continue;
+                    }
+
+                    binding.DesiredPose = desired;
+                    binding.AnchorBody.MovePosition(desired.position);
+                    binding.AnchorBody.MoveRotation(desired.rotation);
+                    binding.PositionErrorM = Vector3.Distance(body.position, desired.position);
+                    binding.AngularErrorDeg = Quaternion.Angle(body.rotation, desired.rotation);
+                    binding.SlipM = binding.PositionErrorM;
+                    binding.MaxObservedSlipM = Mathf.Max(binding.MaxObservedSlipM, binding.SlipM);
+
+                    if (!Finite(binding.PositionErrorM) || !Finite(binding.AngularErrorDeg) ||
+                        binding.SlipM > binding.Profile.maxSlipM)
+                    {
+                        _dropBuffer.Add(pair.Key);
+                        continue;
+                    }
+
+                    AppendBindingRecord(binding, "physics_step", PhysicalGraspTerminal.None,
+                        PhysicalGraspRefusal.None, "soft-drive tracking sample");
                 }
 
-                Pose desired = Compose(binding.PalmPose, binding.RelativePosition, binding.RelativeRotation);
-                if (!IsFinite(desired))
+                for (int i = 0; i < _dropBuffer.Count; i++)
                 {
-                    _dropBuffer.Add(pair.Key);
-                    continue;
+                    int objectId = _dropBuffer[i];
+                    if (!_bindings.TryGetValue(objectId, out Binding binding))
+                        continue;
+
+                    bool slipExceeded = binding.Profile != null &&
+                        Finite(binding.SlipM) && binding.SlipM > binding.Profile.maxSlipM;
+                    DropBinding(binding,
+                        slipExceeded ? PhysicalGraspTerminal.SlipDropped : PhysicalGraspTerminal.InvalidPhysicsDropped,
+                        slipExceeded ? PhysicalGraspRefusal.SlipExceeded : PhysicalGraspRefusal.PhysicsStateInvalid,
+                        slipExceeded
+                            ? "max slip exceeded; physical binding dropped without coordinator transition"
+                            : "non-finite/missing physics state; physical binding dropped without coordinator transition");
                 }
-
-                binding.DesiredPose = desired;
-                binding.AnchorBody.MovePosition(desired.position);
-                binding.AnchorBody.MoveRotation(desired.rotation);
-                binding.PositionErrorM = Vector3.Distance(body.position, desired.position);
-                binding.AngularErrorDeg = Quaternion.Angle(body.rotation, desired.rotation);
-                binding.SlipM = binding.PositionErrorM;
-                binding.MaxObservedSlipM = Mathf.Max(binding.MaxObservedSlipM, binding.SlipM);
-
-                if (!Finite(binding.PositionErrorM) || !Finite(binding.AngularErrorDeg) ||
-                    binding.SlipM > binding.Profile.maxSlipM)
-                {
-                    _dropBuffer.Add(pair.Key);
-                    continue;
-                }
-
-                AppendBindingRecord(binding, "physics_step", PhysicalGraspTerminal.None,
-                    PhysicalGraspRefusal.None, "soft-drive tracking sample");
+                _dropBuffer.Clear();
+                return true;
             }
-
-            for (int i = 0; i < _dropBuffer.Count; i++)
+            finally
             {
-                int objectId = _dropBuffer[i];
-                if (!_bindings.TryGetValue(objectId, out Binding binding))
-                    continue;
-
-                bool slipExceeded = binding.Profile != null &&
-                    Finite(binding.SlipM) && binding.SlipM > binding.Profile.maxSlipM;
-                DropBinding(binding,
-                    slipExceeded ? PhysicalGraspTerminal.SlipDropped : PhysicalGraspTerminal.InvalidPhysicsDropped,
-                    slipExceeded ? PhysicalGraspRefusal.SlipExceeded : PhysicalGraspRefusal.PhysicsStateInvalid,
-                    slipExceeded
-                        ? "max slip exceeded; physical binding dropped without coordinator transition"
-                        : "non-finite/missing physics state; physical binding dropped without coordinator transition");
+                _activePhysicsStepSequence = 0;
+                _activePhysicsStepDtS = 0f;
             }
-            _dropBuffer.Clear();
         }
 
         public void ReleaseAll()
@@ -631,6 +1192,7 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
                 Mode = binding.Mode,
                 LastCommandSequence = binding.LastCommandSequence,
                 LastTransitionSequence = binding.LastTransitionSequence,
+                BindingGeneration = binding.Generation,
                 SourceEpoch = binding.LastObservation.Epoch,
                 SourceRevision = binding.LastObservation.Revision,
                 AnchorTimestampS = binding.AnchorTimestampS,
@@ -646,6 +1208,9 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
                 MaxObservedSlipM = binding.MaxObservedSlipM,
                 AppliedForceLimitN = binding.AppliedForceLimitN,
                 AppliedTorqueLimitNm = binding.AppliedTorqueLimitNm,
+                HasPendingRelativeTarget = binding.HasPendingRelativeTarget,
+                LastRelativeTargetCommitStep = binding.LastRelativeTargetCommitStep,
+                RelativeTargetCommitCount = binding.RelativeTargetCommitCount,
                 Joint = binding.Joint,
                 AnchorBody = binding.AnchorBody,
             };
@@ -672,7 +1237,7 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
                 return PhysicalGraspRefusal.InvalidObjectId;
             if ((uint)command.Type > (uint)GraspPreviewCommandType.Release ||
                 (uint)command.OwnerHand > (uint)FingerContactHand.Right ||
-                (uint)command.Mode > (uint)GraspMode.Power)
+                (uint)command.Mode > (uint)GraspMode.FingerCage)
                 return PhysicalGraspRefusal.InvalidCommand;
             if (command.CommandSequence == 0 ||
                 command.CommandSequence <= _lastAcceptedCommandSequence)
@@ -745,11 +1310,14 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
                 binding = new Binding
                 {
                     Profile = profile,
+                    Generation = NextBindingGeneration(),
                     OwnerHand = command.OwnerHand,
                     Mode = command.Mode,
                     LastCommandSequence = command.CommandSequence,
                     LastTransitionSequence = command.TransitionSequence,
                     LastObservation = command.Observation,
+                    HasRelativeTargetCursor = false,
+                    LastRelativeTargetTimestampS = double.NaN,
                     PalmPose = palmPose,
                     AnchorTimestampS = double.NaN,
                     RelativePosition = Quaternion.Inverse(palmPose.rotation) *
@@ -757,6 +1325,8 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
                     RelativeRotation = Normalize(Quaternion.Inverse(palmPose.rotation) * actualPose.rotation),
                     DesiredPose = actualPose,
                 };
+                binding.ReferenceRelativePosition = binding.RelativePosition;
+                binding.ReferenceRelativeRotation = binding.RelativeRotation;
 
                 CreateConstraint(binding, actualPose);
                 ConfigureDrives(binding);
@@ -799,6 +1369,10 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
             }
 
             binding.Mode = command.Mode;
+            // A coordinator composition update invalidates an unconsumed
+            // target from the previous participating-finger set. The Stage 2
+            // caller must explicitly rebase before queuing another target.
+            ClearPendingRelativeTarget(binding);
             binding.LastCommandSequence = command.CommandSequence;
             binding.LastTransitionSequence = command.TransitionSequence;
             binding.LastObservation = command.Observation;
@@ -832,6 +1406,7 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
             Rigidbody body = binding.Profile.body;
             Pose palmPose = NormalizePose(command.AnchorPose);
             Pose actualPose = new Pose(body.position, Normalize(body.rotation));
+            AdvanceBindingGeneration(binding);
             binding.OwnerHand = command.OwnerHand;
             binding.Mode = command.Mode;
             binding.LastCommandSequence = command.CommandSequence;
@@ -843,6 +1418,8 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
                                        (actualPose.position - palmPose.position);
             binding.RelativeRotation = Normalize(
                 Quaternion.Inverse(palmPose.rotation) * actualPose.rotation);
+            binding.ReferenceRelativePosition = binding.RelativePosition;
+            binding.ReferenceRelativeRotation = binding.RelativeRotation;
             binding.DesiredPose = actualPose;
             binding.AnchorBody.position = actualPose.position;
             binding.AnchorBody.rotation = actualPose.rotation;
@@ -870,6 +1447,7 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
             PhysicalGraspTerminal terminal = IsCancelReason(command.Reason)
                 ? PhysicalGraspTerminal.Cancelled
                 : PhysicalGraspTerminal.Released;
+            ClearPendingRelativeTarget(binding);
             // Keep the live Rigidbody snapshot available until the accepted
             // command record is emitted. Release commands intentionally carry
             // no pose, so falling back to command.ObjectPose would fabricate
@@ -974,6 +1552,7 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
         void DropBinding(Binding binding, PhysicalGraspTerminal terminal,
                          PhysicalGraspRefusal refusal, string note)
         {
+            ClearPendingRelativeTarget(binding);
             AppendBindingRecord(binding, "physical_drop", terminal, refusal, note);
             int objectId = binding.Profile != null ? binding.Profile.objectId : 0;
             DisableAndDestroyConstraint(binding);
@@ -1067,7 +1646,9 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
 
         void AppendBindingRecord(Binding binding, string eventType,
                                  PhysicalGraspTerminal terminal,
-                                 PhysicalGraspRefusal refusal, string note)
+                                 PhysicalGraspRefusal refusal, string note,
+                                 GraspObservationIdentity? observationOverride = null,
+                                 bool relativeTargetClamped = false)
         {
             PhysicalGraspRecord record = BaseRecord(
                 eventType, binding.Profile != null ? binding.Profile.objectId : 0);
@@ -1078,8 +1659,11 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
             record.grasp_mode = binding.Mode.ToString();
             record.command_sequence = binding.LastCommandSequence;
             record.transition_sequence = binding.LastTransitionSequence;
-            record.source_epoch = binding.LastObservation.Epoch;
-            record.source_revision = binding.LastObservation.Revision;
+            GraspObservationIdentity observation =
+                observationOverride ?? binding.LastObservation;
+            record.source_epoch = observation.Epoch;
+            record.source_revision = observation.Revision;
+            record.relative_target_clamped = relativeTargetClamped;
             FillBindingRecord(ref record, binding);
             record.note = note;
             AppendRecord(record);
@@ -1095,6 +1679,8 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
                 timestamp_s = _simulationTimestampS,
                 event_type = eventType,
                 object_id = objectId,
+                host_physics_step = _activePhysicsStepSequence,
+                physics_step_dt_s = _activePhysicsStepDtS,
                 refusal = PhysicalGraspRefusal.None.ToString(),
                 terminal = PhysicalGraspTerminal.None.ToString(),
                 hand = string.Empty,
@@ -1123,6 +1709,9 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
             record.max_slip_m = binding.Profile != null ? binding.Profile.maxSlipM : 0f;
             record.applied_force_limit_n = binding.AppliedForceLimitN;
             record.applied_torque_limit_nm = binding.AppliedTorqueLimitNm;
+            record.binding_generation = binding.Generation;
+            record.relative_target_pending = binding.HasPendingRelativeTarget;
+            record.relative_target_commit_count = binding.RelativeTargetCommitCount;
             if (binding.Profile != null)
             {
                 record.mass_kg = binding.Profile.massKg;
@@ -1201,6 +1790,68 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
             return left.Revision < right.Revision ? -1 : 1;
         }
 
+        static bool ValidateRebaseOrder(Binding binding,
+            GraspObservationIdentity identity, double timestampS,
+            out PhysicalGraspRefusal refusal)
+        {
+            if (binding.HasPendingRelativeTarget)
+            {
+                int pendingComparison = Compare(identity,
+                    binding.PendingObservation);
+                if (pendingComparison < 0 ||
+                    (Finite(binding.PendingTimestampS) &&
+                     timestampS < binding.PendingTimestampS))
+                {
+                    refusal = PhysicalGraspRefusal.StaleObservation;
+                    return false;
+                }
+                if (pendingComparison == 0)
+                {
+                    refusal = PhysicalGraspRefusal.DuplicateOrOutOfOrderCommand;
+                    return false;
+                }
+            }
+            return ValidateRelativeTargetOrder(binding, identity,
+                timestampS, out refusal);
+        }
+
+        static bool ValidateRelativeTargetOrder(Binding binding,
+            GraspObservationIdentity identity, double timestampS,
+            out PhysicalGraspRefusal refusal)
+        {
+            if (!binding.HasRelativeTargetCursor)
+            {
+                refusal = PhysicalGraspRefusal.None;
+                return true;
+            }
+
+            int comparison = Compare(identity,
+                binding.LastRelativeTargetObservation);
+            if (comparison < 0 ||
+                (Finite(binding.LastRelativeTargetTimestampS) &&
+                 timestampS < binding.LastRelativeTargetTimestampS))
+            {
+                refusal = PhysicalGraspRefusal.StaleObservation;
+                return false;
+            }
+            if (comparison == 0)
+            {
+                refusal = PhysicalGraspRefusal.DuplicateOrOutOfOrderCommand;
+                return false;
+            }
+
+            refusal = PhysicalGraspRefusal.None;
+            return true;
+        }
+
+        static void CommitRelativeTargetOrder(Binding binding,
+            GraspObservationIdentity identity, double timestampS)
+        {
+            binding.HasRelativeTargetCursor = true;
+            binding.LastRelativeTargetObservation = identity;
+            binding.LastRelativeTargetTimestampS = timestampS;
+        }
+
         static Pose Compose(Pose palmPose, Vector3 relativePosition, Quaternion relativeRotation)
         {
             Quaternion palmRotation = Normalize(palmPose.rotation);
@@ -1243,6 +1894,7 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
                 case GraspMode.Pinch: return 0.55f;
                 case GraspMode.Tripod: return 0.80f;
                 case GraspMode.Power: return 1.00f;
+                case GraspMode.FingerCage: return 0.90f;
                 default: return 0f;
             }
         }

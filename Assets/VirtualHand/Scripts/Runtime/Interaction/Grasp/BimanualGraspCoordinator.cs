@@ -15,6 +15,13 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
         Tripod = 2,
         /// <summary>Thumb + at least three other fingers.</summary>
         Power = 3,
+        /// <summary>
+        /// Index + Middle + Ring + Little, continuation-only. This explicit
+        /// palm/finger cage may maintain an already-owned grasp while Thumb is
+        /// released; it cannot acquire from cold state or become a handover
+        /// receiver.
+        /// </summary>
+        FingerCage = 4,
     }
 
     /// <summary>Structured grasp/handover state change emitted by <see cref="BimanualGraspCoordinator"/>.</summary>
@@ -86,7 +93,8 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
     /// <summary>
     /// Configurable grasp-mode requirement. The coordinator owns a list of
     /// these; satisfaction is evaluated against the confirmed-contact finger
-    /// set of one (hand, objectId). Default set: Pinch, Tripod, Power.
+    /// set of one (hand, objectId). Default set: Pinch, Tripod, Power and the
+    /// explicit continuation-only four-non-thumb FingerCage transfer mode.
     ///
     /// Why this type exists: FingerContactStateMachine deliberately knows
     /// nothing about grasp semantics (it confirms per-finger contact only).
@@ -114,7 +122,8 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
         public GraspModePolicy(GraspMode mode, FingerContactFinger[] requiredFingers,
                                FingerContactFinger[] additionalFingerPool, int minimumAdditionalFingers)
         {
-            if ((uint)mode < (uint)GraspMode.Pinch || (uint)mode > (uint)GraspMode.Power)
+            if ((uint)mode < (uint)GraspMode.Pinch ||
+                (uint)mode > (uint)GraspMode.FingerCage)
                 throw new ArgumentOutOfRangeException(nameof(mode));
             var required = requiredFingers ?? Array.Empty<FingerContactFinger>();
             var pool = additionalFingerPool ?? Array.Empty<FingerContactFinger>();
@@ -141,7 +150,12 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
                 throw new ArgumentException("policy contains an invalid or repeated finger");
         }
 
-        /// <summary>The three baseline modes in priority order (most fingers wins).</summary>
+        /// <summary>
+        /// Baseline modes in priority order. Thumb-backed modes retain their
+        /// historical priority; FingerCage is considered only when those fail
+        /// and an uncontested same-hand grasp already exists, so it cannot
+        /// cold-acquire, receive a handover or silently relabel Power.
+        /// </summary>
         public static GraspModePolicy[] Defaults() => new[]
         {
             new GraspModePolicy(GraspMode.Power,
@@ -153,6 +167,9 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
                 FingerContactFinger.Thumb, FingerContactFinger.Index, FingerContactFinger.Middle),
             new GraspModePolicy(GraspMode.Pinch,
                 FingerContactFinger.Thumb, FingerContactFinger.Index),
+            new GraspModePolicy(GraspMode.FingerCage,
+                FingerContactFinger.Index, FingerContactFinger.Middle,
+                FingerContactFinger.Ring, FingerContactFinger.Little),
         };
 
         /// <summary>True when the confirmed-contact mask satisfies this policy.</summary>
@@ -481,8 +498,19 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
                 }
 
             foreach (var policy in _policies)
+            {
+                // FingerCage is a transition mode, not an acquisition mode.
+                // Requiring the same hand's existing uncontested ownership
+                // prevents cold acquisition and receiver candidacy. A pending
+                // receiver also takes priority, preserving the historical
+                // owner-release handover completion path.
+                if (policy.Mode == GraspMode.FingerCage &&
+                    (state.Grasp?.ObjectId != objectId ||
+                     state.Receiver != null))
+                    continue;
                 if (policy.IsSatisfied(mask))
                     return new ActiveGrasp(objectId, policy.Mode, bits);
+            }
             return null;
         }
 

@@ -207,6 +207,475 @@ namespace Neuralife.VirtualHand.Tests.R19
             Assert.That(body.GetComponents<ConfigurableJoint>(), Has.Length.EqualTo(1));
         }
 
+        [Test]
+        public void TwentyNewerTargetsBeforeOnePhysicsStep_CommitOnceAndClampOnce()
+        {
+            var body = CreateBody(207, Vector3.zero);
+            RegisterOrFail(body);
+            AssertAccepted(Execute(Command(GraspPreviewCommandType.Attach, 207,
+                FingerContactHand.Left, null, PoseOf(body.transform), Pose.identity,
+                1, 1, 1)));
+            var originalJoint = ReadMember<ConfigurableJoint>(
+                BindingOrFail(207), "Joint", "joint");
+
+            Pose request = new Pose(Vector3.right * 0.03f,
+                Quaternion.AngleAxis(45f, Vector3.up));
+            Pose latestRequest = new Pose(Vector3.left * 0.03f,
+                Quaternion.AngleAxis(-45f, Vector3.up));
+            for (int i = 0; i < 20; i++)
+            {
+                Pose absolute = i == 0 ? request : latestRequest;
+                object[] queued = UpdateRelativeTarget(207,
+                    new GraspObservationIdentity(FingerContactHand.Left, 1, 2 + i),
+                    Pose.identity, absolute, 0.02d + i * 0.01d);
+                AssertAccepted(new[] { queued[0], queued[1] });
+            }
+
+            object snapshot = BindingOrFail(207);
+            Assert.That(ReadMember<Vector3>(snapshot,
+                    "PalmRelativePositionM", "palmRelativePositionM"),
+                Is.EqualTo(Vector3.zero),
+                "queued revisions must not mutate the committed target before a real physics step");
+            Assert.That(ReadMember<bool>(snapshot,
+                "HasPendingRelativeTarget", "hasPendingRelativeTarget"), Is.True);
+            Assert.That(ReadMember<ulong>(snapshot,
+                "RelativeTargetCommitCount", "relativeTargetCommitCount"), Is.Zero);
+
+            var latestIdentity = new GraspObservationIdentity(
+                FingerContactHand.Left, 1, 21);
+            Quaternion q = latestRequest.rotation;
+            Pose equivalentRequest = new Pose(latestRequest.position,
+                new Quaternion(-q.x, -q.y, -q.z, -q.w));
+            object[] duplicate = UpdateRelativeTarget(207, latestIdentity,
+                Pose.identity, equivalentRequest, 0.21d);
+            AssertAccepted(new[] { duplicate[0], duplicate[1] });
+            AssertRelativeTargetRefused(UpdateRelativeTarget(207, latestIdentity,
+                Pose.identity, new Pose(Vector3.left, Quaternion.identity), 0.21d),
+                "ConflictingObservation");
+
+            Assert.That(StepPhysics(1, 0.02f), Is.True);
+            snapshot = BindingOrFail(207);
+            Assert.That(ReadMember<Vector3>(snapshot,
+                    "PalmRelativePositionM", "palmRelativePositionM").x,
+                Is.EqualTo(-0.003f).Within(1e-6f),
+                "newer absolute requests replace pending work instead of ratcheting A+B");
+            Assert.That(Quaternion.Angle(Quaternion.identity,
+                    ReadMember<Quaternion>(snapshot,
+                        "PalmRelativeRotationXyzw", "palmRelativeRotationXyzw")),
+                Is.EqualTo(3f).Within(0.02f));
+            Assert.That(ReadMember<ulong>(snapshot,
+                "RelativeTargetCommitCount", "relativeTargetCommitCount"), Is.EqualTo(1));
+            Assert.That(ReadMember<ulong>(snapshot,
+                "LastRelativeTargetCommitStep", "lastRelativeTargetCommitStep"), Is.EqualTo(1));
+            Assert.That(ReadMember<bool>(snapshot,
+                "HasPendingRelativeTarget", "hasPendingRelativeTarget"), Is.False);
+
+            int recordsAfterFirstStep = NdjsonLineCount();
+            Assert.That(StepPhysics(1, 0.02f), Is.False,
+                "duplicate Host step identity must be an exact no-op");
+            Assert.That(NdjsonLineCount(), Is.EqualTo(recordsAfterFirstStep));
+            object[] committedReplay = UpdateRelativeTarget(207, latestIdentity,
+                Pose.identity, equivalentRequest, 0.21d);
+            AssertAccepted(new[] { committedReplay[0], committedReplay[1] });
+            Assert.That(StepPhysics(2, 0.02f), Is.True);
+            Assert.That(CountNdjsonEvent("relative_target_commit"), Is.EqualTo(1),
+                "replaying an already committed identity must not queue a second commit");
+            Assert.That(ReadMember<ConfigurableJoint>(snapshot, "Joint", "joint"),
+                Is.SameAs(originalJoint));
+            Assert.That(body.GetComponents<ConfigurableJoint>(), Has.Length.EqualTo(1));
+        }
+
+        [Test]
+        public void PalmRelativeTarget_RejectsWrongOwnerStaleTimeAndNonFinitePose()
+        {
+            var body = CreateBody(208, Vector3.zero);
+            RegisterOrFail(body);
+            AssertAccepted(Execute(Command(GraspPreviewCommandType.Attach, 208,
+                FingerContactHand.Left, null, PoseOf(body.transform), Pose.identity,
+                1, 5, 10)));
+
+            AssertRelativeTargetRefused(UpdateRelativeTarget(208,
+                new GraspObservationIdentity(FingerContactHand.Right, 5, 11),
+                Pose.identity, Pose.identity, 0.01d), "OwnerMismatch");
+            AssertRelativeTargetRefused(UpdateRelativeTarget(208,
+                new GraspObservationIdentity(FingerContactHand.Left, 6, 11),
+                Pose.identity, Pose.identity, 0.01d), "StaleObservation");
+            AssertRelativeTargetRefused(UpdateRelativeTarget(208,
+                new GraspObservationIdentity(FingerContactHand.Left, 5, 11),
+                Pose.identity,
+                new Pose(new Vector3(float.NaN, 0f, 0f), Quaternion.identity),
+                0.01d), "InvalidPose");
+
+            object[] accepted = UpdateRelativeTarget(208,
+                new GraspObservationIdentity(FingerContactHand.Left, 5, 11),
+                Pose.identity, new Pose(Vector3.right * 0.001f, Quaternion.identity),
+                0.02d);
+            AssertAccepted(new[] { accepted[0], accepted[1] });
+            Vector3 beforeRegression = ReadMember<Vector3>(BindingOrFail(208),
+                "PalmRelativePositionM", "palmRelativePositionM");
+
+            AssertRelativeTargetRefused(UpdateRelativeTarget(208,
+                new GraspObservationIdentity(FingerContactHand.Left, 5, 12),
+                Pose.identity, new Pose(Vector3.right * 0.002f, Quaternion.identity),
+                0.01d), "StaleObservation");
+            Assert.That(ReadMember<Vector3>(BindingOrFail(208),
+                    "PalmRelativePositionM", "palmRelativePositionM"),
+                Is.EqualTo(beforeRegression),
+                "a refused target update must not mutate the live binding");
+            Assert.That(body.GetComponents<ConfigurableJoint>(), Has.Length.EqualTo(1));
+        }
+
+        [Test]
+        public void ActualPhysicsStepDt_ScalesTheSingleCommitClamp()
+        {
+            var body = CreateBody(220, Vector3.zero);
+            RegisterOrFail(body);
+            AssertAccepted(Execute(Command(GraspPreviewCommandType.Attach, 220,
+                FingerContactHand.Left, null, PoseOf(body.transform), Pose.identity,
+                1, 1, 1)));
+            AssertAccepted(UpdateRelativeTarget(220,
+                new GraspObservationIdentity(FingerContactHand.Left, 1, 2),
+                Pose.identity, new Pose(Vector3.right * 0.02f,
+                    Quaternion.AngleAxis(20f, Vector3.up)), 0.02d));
+
+            Assert.That(StepPhysics(1, 0.01f), Is.True);
+            object snapshot = BindingOrFail(220);
+            Assert.That(ReadMember<Vector3>(snapshot,
+                    "PalmRelativePositionM", "palmRelativePositionM").x,
+                Is.EqualTo(0.0015f).Within(1e-6f));
+            Assert.That(Quaternion.Angle(Quaternion.identity,
+                    ReadMember<Quaternion>(snapshot,
+                        "PalmRelativeRotationXyzw",
+                        "palmRelativeRotationXyzw")),
+                Is.EqualTo(1.5f).Within(0.02f));
+            string ndjson = (string)Invoke(_executor, "BuildNdjson");
+            Assert.That(ndjson,
+                Does.Contain("\"physics_step_dt_s\":0.01"));
+            Assert.That(ndjson,
+                Does.Contain("\"relative_target_clamped\":true"));
+        }
+
+        [Test]
+        public void TwoObjects_CommitIndependentlyInOneHostPhysicsStep()
+        {
+            var leftBody = CreateBody(211, Vector3.zero);
+            var rightBody = CreateBody(212, Vector3.forward * 0.1f);
+            RegisterOrFail(leftBody);
+            RegisterOrFail(rightBody);
+            AssertAccepted(Execute(Command(GraspPreviewCommandType.Attach, 211,
+                FingerContactHand.Left, null, PoseOf(leftBody.transform), Pose.identity,
+                1, 1, 1)));
+            AssertAccepted(Execute(Command(GraspPreviewCommandType.Attach, 212,
+                FingerContactHand.Right, null, PoseOf(rightBody.transform), Pose.identity,
+                2, 1, 1)));
+
+            AssertAccepted(UpdateRelativeTarget(211,
+                new GraspObservationIdentity(FingerContactHand.Left, 1, 2),
+                Pose.identity, new Pose(Vector3.right * 0.02f,
+                    Quaternion.identity), 0.02d));
+            AssertAccepted(UpdateRelativeTarget(212,
+                new GraspObservationIdentity(FingerContactHand.Right, 1, 2),
+                Pose.identity, new Pose(Vector3.forward * 0.12f,
+                    Quaternion.identity), 0.02d));
+
+            Assert.That(StepPhysics(1, 0.02f), Is.True);
+            Assert.That(ReadMember<ulong>(BindingOrFail(211),
+                "RelativeTargetCommitCount", "relativeTargetCommitCount"), Is.EqualTo(1));
+            Assert.That(ReadMember<ulong>(BindingOrFail(212),
+                "RelativeTargetCommitCount", "relativeTargetCommitCount"), Is.EqualTo(1));
+            Assert.That(CountNdjsonEvent("relative_target_commit"), Is.EqualTo(2));
+        }
+
+        [Test]
+        public void ReleaseBeforePhysicsStep_ExpiresPendingWithoutCommit()
+        {
+            var body = CreateBody(213, Vector3.zero);
+            RegisterOrFail(body);
+            AssertAccepted(Execute(Command(GraspPreviewCommandType.Attach, 213,
+                FingerContactHand.Left, null, PoseOf(body.transform), Pose.identity,
+                1, 1, 1)));
+            AssertAccepted(UpdateRelativeTarget(213,
+                new GraspObservationIdentity(FingerContactHand.Left, 1, 2),
+                Pose.identity, new Pose(Vector3.right * 0.02f,
+                    Quaternion.identity), 0.02d));
+            AssertAccepted(Execute(Command(GraspPreviewCommandType.Release, 213,
+                FingerContactHand.Left, null, Pose.identity, Pose.identity,
+                2, 1, 3, hasPoses: false,
+                reason: GraspTransitionReason.OwnerReleased)));
+
+            Assert.That(StepPhysics(1, 0.02f), Is.True);
+            Assert.That(TryGetBinding(213, out _), Is.False);
+            Assert.That(CountNdjsonEvent("relative_target_commit"), Is.Zero);
+            Assert.That((string)Invoke(_executor, "BuildNdjson"),
+                Does.Contain("\"terminal\":\"Released\""));
+        }
+
+        [Test]
+        public void ReleaseAfterPhysicsStep_HasOneCommitAndOneTerminal()
+        {
+            var body = CreateBody(214, Vector3.zero);
+            RegisterOrFail(body);
+            AssertAccepted(Execute(Command(GraspPreviewCommandType.Attach, 214,
+                FingerContactHand.Left, null, PoseOf(body.transform), Pose.identity,
+                1, 1, 1)));
+            AssertAccepted(UpdateRelativeTarget(214,
+                new GraspObservationIdentity(FingerContactHand.Left, 1, 2),
+                Pose.identity, new Pose(Vector3.right * 0.02f,
+                    Quaternion.identity), 0.02d));
+            Assert.That(StepPhysics(1, 0.02f), Is.True);
+            AssertAccepted(Execute(Command(GraspPreviewCommandType.Release, 214,
+                FingerContactHand.Left, null, Pose.identity, Pose.identity,
+                2, 1, 3, hasPoses: false,
+                reason: GraspTransitionReason.OwnerReleased)));
+
+            Assert.That(CountNdjsonEvent("relative_target_commit"), Is.EqualTo(1));
+            Assert.That(CountNdjsonValue("\"terminal\":\"Released\""), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void CompositionUpdateBeforePhysicsStep_ExpiresPendingWithoutCommit()
+        {
+            var body = CreateBody(217, Vector3.zero);
+            RegisterOrFail(body);
+            AssertAccepted(Execute(Command(GraspPreviewCommandType.Attach, 217,
+                FingerContactHand.Left, null, PoseOf(body.transform), Pose.identity,
+                1, 1, 1)));
+            AssertAccepted(UpdateRelativeTarget(217,
+                new GraspObservationIdentity(FingerContactHand.Left, 1, 2),
+                Pose.identity, new Pose(Vector3.right * 0.02f,
+                    Quaternion.identity), 0.02d));
+
+            AssertAccepted(Execute(Command(GraspPreviewCommandType.Update, 217,
+                FingerContactHand.Left, null, PoseOf(body.transform), Pose.identity,
+                2, 1, 3, reason: GraspTransitionReason.GraspCompositionChanged)));
+            Assert.That(ReadMember<bool>(BindingOrFail(217),
+                "HasPendingRelativeTarget", "hasPendingRelativeTarget"), Is.False,
+                "a contact-composition update must expire the old pending target");
+
+            Assert.That(StepPhysics(1, 0.02f), Is.True);
+            Assert.That(CountNdjsonEvent("relative_target_commit"), Is.Zero);
+            Assert.That(body.GetComponents<ConfigurableJoint>(), Has.Length.EqualTo(1));
+        }
+
+        [Test]
+        public void NewerAnchorBeforePhysicsStep_ExpiresPendingWithoutRollback()
+        {
+            var body = CreateBody(218, Vector3.zero);
+            RegisterOrFail(body);
+            AssertAccepted(Execute(Command(GraspPreviewCommandType.Attach, 218,
+                FingerContactHand.Left, null, PoseOf(body.transform), Pose.identity,
+                1, 1, 1)));
+            AssertAccepted(UpdateRelativeTarget(218,
+                new GraspObservationIdentity(FingerContactHand.Left, 1, 2),
+                new Pose(Vector3.right * 0.1f, Quaternion.identity),
+                new Pose(Vector3.right * 0.02f, Quaternion.identity), 0.02d));
+
+            AssertAccepted(UpdateAnchor(
+                new GraspObservationIdentity(FingerContactHand.Left, 1, 3),
+                new Pose(Vector3.right * 0.2f, Quaternion.identity), 0.03d));
+            Assert.That(ReadMember<bool>(BindingOrFail(218),
+                "HasPendingRelativeTarget", "hasPendingRelativeTarget"), Is.False);
+            Assert.That(StepPhysics(1, 0.02f), Is.True);
+
+            object snapshot = BindingOrFail(218);
+            Assert.That(ReadMember<long>(snapshot,
+                "SourceRevision", "sourceRevision"), Is.EqualTo(3));
+            Assert.That(ReadMember<Vector3>(snapshot,
+                    "DesiredWorldPositionM", "desiredWorldPositionM").x,
+                Is.EqualTo(0.2f).Within(1e-6f),
+                "an older pending target must not roll back a newer palm anchor");
+            Assert.That(CountNdjsonEvent("relative_target_commit"), Is.Zero);
+            Assert.That(CountNdjsonEvent("relative_target_expired"), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ConflictingEqualIdentityAnchor_DoesNotReplacePendingPayload()
+        {
+            var body = CreateBody(219, Vector3.zero);
+            RegisterOrFail(body);
+            AssertAccepted(Execute(Command(GraspPreviewCommandType.Attach, 219,
+                FingerContactHand.Left, null, PoseOf(body.transform), Pose.identity,
+                1, 1, 1)));
+            var identity = new GraspObservationIdentity(
+                FingerContactHand.Left, 1, 2);
+            AssertAccepted(UpdateRelativeTarget(219, identity,
+                new Pose(Vector3.right * 0.1f, Quaternion.identity),
+                new Pose(Vector3.right * 0.02f, Quaternion.identity), 0.02d));
+            AssertRefused(UpdateAnchor(identity,
+                new Pose(Vector3.right * 0.2f, Quaternion.identity), 0.02d),
+                "ConflictingObservation");
+
+            Assert.That(StepPhysics(1, 0.02f), Is.True);
+            object snapshot = BindingOrFail(219);
+            Assert.That(ReadMember<Vector3>(snapshot,
+                    "DesiredWorldPositionM", "desiredWorldPositionM").x,
+                Is.EqualTo(0.103f).Within(1e-6f));
+            Assert.That(CountNdjsonEvent("relative_target_commit"), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void TransferAndRebase_ExpireOldGenerationAndKeepOneJoint()
+        {
+            var body = CreateBody(215, Vector3.zero);
+            RegisterOrFail(body);
+            AssertAccepted(Execute(Command(GraspPreviewCommandType.Attach, 215,
+                FingerContactHand.Left, null, PoseOf(body.transform), Pose.identity,
+                1, 1, 1)));
+            object initial = BindingOrFail(215);
+            ulong initialGeneration = ReadMember<ulong>(initial,
+                "BindingGeneration", "bindingGeneration");
+            ConfigurableJoint originalJoint = ReadMember<ConfigurableJoint>(
+                initial, "Joint", "joint");
+
+            AssertAccepted(UpdateRelativeTarget(215,
+                new GraspObservationIdentity(FingerContactHand.Left, 1, 2),
+                Pose.identity, new Pose(Vector3.right * 0.02f,
+                    Quaternion.identity), 0.02d));
+            AssertAccepted(RebaseRelativeTarget(215,
+                new GraspObservationIdentity(FingerContactHand.Left, 1, 3),
+                Pose.identity, 0.03d));
+            Assert.That(StepPhysics(1, 0.02f), Is.True);
+            Assert.That(CountNdjsonEvent("relative_target_commit"), Is.Zero);
+
+            AssertAccepted(UpdateRelativeTarget(215,
+                new GraspObservationIdentity(FingerContactHand.Left, 1, 4),
+                Pose.identity, new Pose(Vector3.right * 0.02f,
+                    Quaternion.identity), 0.04d));
+            AssertAccepted(Execute(Command(GraspPreviewCommandType.Transfer, 215,
+                FingerContactHand.Right, FingerContactHand.Left,
+                PoseOf(body.transform), Pose.identity, 2, 1, 1)));
+            object afterTransfer = BindingOrFail(215);
+            Assert.That(ReadMember<ulong>(afterTransfer,
+                "BindingGeneration", "bindingGeneration"), Is.GreaterThan(initialGeneration));
+            Assert.That(ReadMember<ConfigurableJoint>(afterTransfer, "Joint", "joint"),
+                Is.SameAs(originalJoint));
+            Assert.That(ReadMember<bool>(afterTransfer,
+                "HasPendingRelativeTarget", "hasPendingRelativeTarget"), Is.False);
+            Assert.That(CountNdjsonEvent("relative_target_commit"), Is.Zero);
+
+            AssertAccepted(UpdateRelativeTarget(215,
+                new GraspObservationIdentity(FingerContactHand.Right, 1, 2),
+                Pose.identity, new Pose(Vector3.forward * 0.02f,
+                    Quaternion.identity), 0.05d));
+            Assert.That(CountNdjsonEvent("relative_target_commit"), Is.Zero,
+                "the new owner must also wait for a fresh Host physics step");
+            Assert.That(StepPhysics(2, 0.02f), Is.True);
+
+            object transferred = BindingOrFail(215);
+            Assert.That(ReadMember<ulong>(transferred,
+                "BindingGeneration", "bindingGeneration"),
+                Is.EqualTo(ReadMember<ulong>(afterTransfer,
+                    "BindingGeneration", "bindingGeneration")));
+            Assert.That(ReadMember<ConfigurableJoint>(transferred, "Joint", "joint"),
+                Is.SameAs(originalJoint));
+            Assert.That(ReadMember<bool>(transferred,
+                "HasPendingRelativeTarget", "hasPendingRelativeTarget"), Is.False);
+            Assert.That(ReadMember<ulong>(transferred,
+                "LastRelativeTargetCommitStep", "lastRelativeTargetCommitStep"),
+                Is.EqualTo(2));
+            Assert.That(CountNdjsonEvent("relative_target_commit"), Is.EqualTo(1));
+            Assert.That(body.GetComponents<ConfigurableJoint>(), Has.Length.EqualTo(1));
+        }
+
+        [Test]
+        public void SlipAtConsumption_RefusesPendingWithoutApplyingIt()
+        {
+            var body = CreateBody(216, Vector3.zero);
+            RegisterOrFail(body);
+            AssertAccepted(Execute(Command(GraspPreviewCommandType.Attach, 216,
+                FingerContactHand.Left, null, PoseOf(body.transform), Pose.identity,
+                1, 1, 1)));
+            AssertAccepted(UpdateRelativeTarget(216,
+                new GraspObservationIdentity(FingerContactHand.Left, 1, 2),
+                Pose.identity, new Pose(Vector3.right * 0.02f,
+                    Quaternion.identity), 0.02d));
+            body.GetComponent<Rigidbody>().position = Vector3.right * 2f;
+
+            Assert.That(StepPhysics(1, 0.02f), Is.True);
+            Assert.That(CountNdjsonEvent("relative_target_commit"), Is.Zero);
+            Assert.That(CountNdjsonEvent("relative_target_commit_refused"), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void PalmRelativeRebase_DerivesLiveBodyPoseAndKeepsOriginalJoint()
+        {
+            var body = CreateBody(209, Vector3.zero);
+            RegisterOrFail(body);
+            AssertAccepted(Execute(Command(GraspPreviewCommandType.Attach, 209,
+                FingerContactHand.Left, null, PoseOf(body.transform), Pose.identity,
+                1, 3, 1)));
+            ConfigurableJoint original = ReadMember<ConfigurableJoint>(
+                BindingOrFail(209), "Joint", "joint");
+
+            Rigidbody rigidbody = body.GetComponent<Rigidbody>();
+            rigidbody.position = new Vector3(0.08f, 0.02f, -0.01f);
+            rigidbody.rotation = Quaternion.Euler(0f, 25f, 0f);
+            AssertAccepted(RebaseRelativeTarget(209,
+                new GraspObservationIdentity(FingerContactHand.Left, 3, 2),
+                Pose.identity, 0.02d));
+
+            object snapshot = BindingOrFail(209);
+            Assert.That(ReadMember<Vector3>(snapshot,
+                    "PalmRelativePositionM", "palmRelativePositionM"),
+                Is.EqualTo(rigidbody.position));
+            Assert.That(Quaternion.Angle(ReadMember<Quaternion>(snapshot,
+                        "PalmRelativeRotationXyzw", "palmRelativeRotationXyzw"),
+                    rigidbody.rotation), Is.LessThan(0.001f));
+            Assert.That(ReadMember<ConfigurableJoint>(snapshot, "Joint", "joint"),
+                Is.SameAs(original));
+            Assert.That(body.GetComponents<ConfigurableJoint>(), Has.Length.EqualTo(1));
+
+            Vector3 rebasedPosition = ReadMember<Vector3>(snapshot,
+                "PalmRelativePositionM", "palmRelativePositionM");
+            AssertRefused(RebaseRelativeTarget(209,
+                new GraspObservationIdentity(FingerContactHand.Left, 3, 2),
+                Pose.identity, 0.02d), "DuplicateOrOutOfOrderCommand");
+            Assert.That(ReadMember<Vector3>(BindingOrFail(209),
+                    "PalmRelativePositionM", "palmRelativePositionM"),
+                Is.EqualTo(rebasedPosition),
+                "replaying one observation must not rebase a second time");
+
+            AssertRefused(RebaseRelativeTarget(209,
+                new GraspObservationIdentity(FingerContactHand.Right, 3, 3),
+                Pose.identity, 0.03d), "OwnerMismatch");
+            AssertRefused(RebaseRelativeTarget(209,
+                new GraspObservationIdentity(FingerContactHand.Left, 3, 3),
+                Pose.identity, 0.01d), "StaleObservation");
+            AssertRefused(RebaseRelativeTarget(209,
+                new GraspObservationIdentity(FingerContactHand.Left, 3, 3),
+                new Pose(new Vector3(float.NaN, 0f, 0f), Quaternion.identity),
+                0.03d), "InvalidPose");
+            rigidbody.position = Vector3.right * 2f;
+            AssertRefused(RebaseRelativeTarget(209,
+                new GraspObservationIdentity(FingerContactHand.Left, 3, 3),
+                Pose.identity, 0.03d), "SlipExceeded");
+            Assert.That(ReadMember<Vector3>(BindingOrFail(209),
+                    "PalmRelativePositionM", "palmRelativePositionM"),
+                Is.EqualTo(new Vector3(0.08f, 0.02f, -0.01f)),
+                "an excessive-slip rebase must not hide or mutate the binding");
+            Assert.That((string)Invoke(_executor, "BuildNdjson"),
+                Does.Contain("\"event_type\":\"relative_rebase\""));
+        }
+
+        [Test]
+        public void PalmRelativeSeams_RejectInvalidLivePhysicsImmediately()
+        {
+            var body = CreateBody(210, Vector3.zero);
+            RegisterOrFail(body);
+            AssertAccepted(Execute(Command(GraspPreviewCommandType.Attach, 210,
+                FingerContactHand.Left, null, PoseOf(body.transform), Pose.identity,
+                1, 4, 1)));
+
+            UnityEngine.Object.DestroyImmediate(ReadMember<ConfigurableJoint>(
+                BindingOrFail(210), "Joint", "joint"));
+            var identity = new GraspObservationIdentity(
+                FingerContactHand.Left, 4, 2);
+            AssertRelativeTargetRefused(UpdateRelativeTarget(210, identity,
+                Pose.identity, Pose.identity, 0.02d), "PhysicsStateInvalid");
+            AssertRefused(RebaseRelativeTarget(210, identity,
+                Pose.identity, 0.02d), "PhysicsStateInvalid");
+        }
+
         [TestCase(GraspTransitionReason.OwnerReleased)]
         [TestCase(GraspTransitionReason.OwnerCancelled)]
         [TestCase(GraspTransitionReason.HandReset)]
@@ -291,6 +760,90 @@ namespace Neuralife.VirtualHand.Tests.R19
             };
             object accepted = method.Invoke(_executor, arguments);
             return new[] { accepted, arguments[3] };
+        }
+
+        object[] UpdateRelativeTarget(int objectId,
+            GraspObservationIdentity identity, Pose palmPose,
+            Pose requestedPalmRelativePose, double timestampS)
+        {
+            MethodInfo method = _executorType.GetMethod(
+                "TryUpdateAuthorizedPalmRelativeTarget",
+                BindingFlags.Instance | BindingFlags.Public);
+            Assert.That(method, Is.Not.Null,
+                "Stage 2 requires the existing executor's authorized relative-target seam");
+            ParameterInfo[] parameters = method.GetParameters();
+            Assert.That(parameters, Has.Length.EqualTo(7));
+            var arguments = new object[]
+            {
+                objectId, identity, palmPose, requestedPalmRelativePose, timestampS,
+                Activator.CreateInstance(parameters[5].ParameterType.GetElementType()),
+                false,
+            };
+            object accepted = method.Invoke(_executor, arguments);
+            return new[] { accepted, arguments[5], arguments[6] };
+        }
+
+        bool StepPhysics(ulong hostPhysicsStep, float fixedDeltaTime)
+        {
+            MethodInfo method = _executorType.GetMethod("PhysicsStep",
+                BindingFlags.Instance | BindingFlags.Public, null,
+                new[] { typeof(ulong), typeof(float) }, null);
+            Assert.That(method, Is.Not.Null,
+                "R19 Stage 2 v4 requires an explicit Host physics-step identity");
+            return (bool)method.Invoke(_executor,
+                new object[] { hostPhysicsStep, fixedDeltaTime });
+        }
+
+        int NdjsonLineCount()
+        {
+            string value = (string)Invoke(_executor, "BuildNdjson");
+            return string.IsNullOrEmpty(value) ? 0 : value.Split('\n').Length;
+        }
+
+        int CountNdjsonEvent(string eventType)
+        {
+            return CountNdjsonValue("\"event_type\":\"" + eventType + "\"");
+        }
+
+        int CountNdjsonValue(string needle)
+        {
+            string value = (string)Invoke(_executor, "BuildNdjson");
+            int count = 0;
+            int index = 0;
+            while (!string.IsNullOrEmpty(value) &&
+                   (index = value.IndexOf(needle, index,
+                       StringComparison.Ordinal)) >= 0)
+            {
+                count++;
+                index += needle.Length;
+            }
+            return count;
+        }
+
+        object[] RebaseRelativeTarget(int objectId,
+            GraspObservationIdentity identity, Pose palmPose, double timestampS)
+        {
+            MethodInfo method = _executorType.GetMethod(
+                "TryRebaseAuthorizedPalmRelativeTarget",
+                BindingFlags.Instance | BindingFlags.Public);
+            Assert.That(method, Is.Not.Null,
+                "Stage 2 requires an authorized live-Rigidbody rebase seam");
+            ParameterInfo[] parameters = method.GetParameters();
+            Assert.That(parameters, Has.Length.EqualTo(5));
+            var arguments = new object[]
+            {
+                objectId, identity, palmPose, timestampS,
+                Activator.CreateInstance(parameters[4].ParameterType.GetElementType()),
+            };
+            object accepted = method.Invoke(_executor, arguments);
+            return new[] { accepted, arguments[4] };
+        }
+
+        static void AssertRelativeTargetRefused(object[] invocation, string expected)
+        {
+            Assert.That((bool)invocation[0], Is.False);
+            Assert.That(invocation[1].ToString(), Is.EqualTo(expected));
+            Assert.That((bool)invocation[2], Is.False);
         }
 
         bool TryGetBinding(int objectId, out object binding)

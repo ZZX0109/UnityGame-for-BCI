@@ -73,6 +73,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         [Header("Deterministic replay")]
         public bool autoRun = true;
+        [Tooltip("When enabled, a task-specific experiment owns replay and physics stepping " +
+                 "through this driver's initialized production chain. The R19 scenario loop " +
+                 "stays idle; contact, ownership and the physical executor remain unchanged.")]
+        public bool externalExperimentControl;
         [Min(0.02f)] public float autoStepIntervalS = 0.12f;
         [Min(0.001f)] public float replaySourceStepS = 1f / 60f;
         [Min(0f)] public float resetSettleDelayS = 0.05f;
@@ -228,10 +232,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         int _stageRepeat;
         int _sampleSequence;
         int _scenarioFixedStep;
+        ulong _executorHostStepSequence;
         double _sourceTimestampS;
         float _nextAutoStepTime;
         bool _initialized;
         bool _autoComplete;
+        bool _manualStepRequested;
         string _lastStatus = "not initialized";
 
         public IReadOnlyList<PhysicalTraceRecord> Records => _records;
@@ -255,6 +261,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if (!_initialized)
                 Initialize();
 
+            if (externalExperimentControl)
+                return;
+
+            if (_manualStepRequested)
+            {
+                _manualStepRequested = false;
+                ExecuteNextStage(useManualSelections: true);
+                return;
+            }
+
             if (autoRun && !_autoComplete && Time.fixedTime >= _nextAutoStepTime)
             {
                 _nextAutoStepTime = Time.fixedTime + Mathf.Max(0.02f, autoStepIntervalS);
@@ -264,7 +280,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
             // The lab disables the executor's own FixedUpdate so exactly one
             // explicit physics update follows the latest accepted palm sample.
-            executor.PhysicsStep(Time.fixedDeltaTime);
+            executor.PhysicsStep(++_executorHostStepSequence,
+                Time.fixedDeltaTime);
         }
 
         void OnDisable()
@@ -321,12 +338,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             UpdateStatus();
         }
 
-        /// <summary>Runs one stage tick using the selected object/pattern override.</summary>
+        /// <summary>
+        /// Queues one selected stage tick for the next real Unity FixedUpdate.
+        /// Multiple UI calls before that step coalesce, so they cannot mint
+        /// multiple executor identities inside one Host physics step.
+        /// </summary>
         public void StepDemo()
         {
             Initialize();
             autoRun = false;
-            ExecuteNextStage(useManualSelections: true);
+            _manualStepRequested = true;
         }
 
         public void ResetLab()
@@ -342,6 +363,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _records.Clear();
             _sampleSequence = 0;
             _scenarioFixedStep = 0;
+            _executorHostStepSequence = 0;
+            _manualStepRequested = false;
             _stageIndex = 0;
             _stageRepeat = 0;
             _autoComplete = false;
@@ -496,7 +519,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 ContactGraspReplayLayout.Separated, _sourceTimestampS,
                 stage.LeftEpoch, stage.RightEpoch, stage.Running);
             RefreshAuthorizedAnchors();
-            executor.PhysicsStep(Time.fixedDeltaTime);
+            executor.PhysicsStep(++_executorHostStepSequence,
+                Time.fixedDeltaTime);
             RecordBodies(stage);
 
             _stageRepeat++;
@@ -1418,7 +1442,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             DemoStage low = S(PhysicalGraspScenario.MassFrictionComparison,
                 "low_mass_low_friction_acquire", GraspGeometryTarget.SurfaceShape.Box,
                 PhysicalGraspPattern.PowerWrap, HandDirective.Contact,
-                HandDirective.Away, 7);
+                // Keep the acquisition inside this phase even when analytic
+                // nearest-surface selection reaches the cube one frame later
+                // at a floating-point boundary. Nine samples leave one full
+                // debounce sample of margin without changing grasp policy.
+                HandDirective.Away, 9);
             low.ResetPhysics = true;
             low.MassKg = 0.10f;
             low.StaticFriction = 0.25f;
@@ -1436,7 +1464,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             DemoStage high = S(PhysicalGraspScenario.MassFrictionComparison,
                 "high_mass_high_friction_acquire", GraspGeometryTarget.SurfaceShape.Box,
                 PhysicalGraspPattern.PowerWrap, HandDirective.Contact,
-                HandDirective.Away, 7);
+                HandDirective.Away, 9);
             high.ResetPhysics = true;
             high.MassKg = 0.80f;
             high.StaticFriction = 0.90f;
