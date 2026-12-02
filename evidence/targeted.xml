@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="21" result="Passed" total="21" passed="21" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-02 13:28:14Z" end-time="2026-12-02 13:28:16Z" duration="2.3992004">
+  <test-suite type="TestSuite" id="1281" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="236" result="Passed" start-time="2026-12-02 13:28:14Z" end-time="2026-12-02 13:28:16Z" duration="2.399200" total="21" passed="21" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1549" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h12-101/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="211" result="Passed" start-time="2026-12-02 13:28:14Z" end-time="2026-12-02 13:28:16Z" duration="2.388052" total="21" passed="21" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="56892" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1550" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="209" result="Passed" start-time="2026-12-02 13:28:14Z" end-time="2026-12-02 13:28:16Z" duration="2.386783" total="21" passed="21" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1551" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="209" result="Passed" start-time="2026-12-02 13:28:14Z" end-time="2026-12-02 13:28:16Z" duration="2.382775" total="21" passed="21" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1553" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="184" result="Passed" start-time="2026-12-02 13:28:14Z" end-time="2026-12-02 13:28:16Z" duration="2.374705" total="21" passed="21" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1369" name="KeyboardLabSceneWiringTests" fullname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests" classname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests" runstate="Runnable" testcasecount="21" result="Passed" start-time="2026-12-02 13:28:14Z" end-time="2026-12-02 13:28:16Z" duration="2.369789" total="21" passed="21" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1379" name="R10_AuthorityLink_DrivesGrantRevokeByTrackingLifecycle" fullname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R10_AuthorityLink_DrivesGrantRevokeByTrackingLifecycle" methodname="R10_AuthorityLink_DrivesGrantRevokeByTrackingLifecycle" classname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests" runstate="Runnable" seed="1241935478" result="Passed" start-time="2026-12-02 13:28:14Z" end-time="2026-12-02 13:28:14Z" duration="0.174594" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1380" name="R10_LinkBindsSourceAndBridge_NoFileIdZero" fullname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R10_LinkBindsSourceAndBridge_NoFileIdZero" methodname="R10_LinkBindsSourceAndBridge_NoFileIdZero" classname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests" runstate="Runnable" seed="1272551244" result="Passed" start-time="2026-12-02 13:28:14Z" end-time="2026-12-02 13:28:14Z" duration="0.154490" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1381" name="R10_LinkEpochLifecycle_GrantRevokeRegrant" fullname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R10_LinkEpochLifecycle_GrantRevokeRegrant" methodname="R10_LinkEpochLifecycle_GrantRevokeRegrant" classname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests" runstate="Runnable" seed="306901459" result="Passed" start-time="2026-12-02 13:28:14Z" end-time="2026-12-02 13:28:15Z" duration="0.165384" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1382" name="R10_LinkSamplesSourceOnce_FrameSequenceBound" fullname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R10_LinkSamplesSourceOnce_FrameSequenceBound" methodname="R10_LinkSamplesSourceOnce_FrameSequenceBound" classname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests" runstate="Runnable" seed="169739910" result="Passed" start-time="2026-12-02 13:28:15Z" end-time="2026-12-02 13:28:15Z" duration="0.157921" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1378" name="R10_RevokeTerminatesOpenEpisodes_ThroughRealIngress" fullname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R10_RevokeTerminatesOpenEpisodes_ThroughRealIngress" methodname="R10_RevokeTerminatesOpenEpisodes_ThroughRealIngress" classname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests" runstate="Runnable" seed="941683860" result="Passed" start-time="2026-12-02 13:28:15Z" end-time="2026-12-02 13:28:15Z" duration="0.157553" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1377" name="R10_StaleEpoch_CannotRevokeOrRegrant" fullname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R10_StaleEpoch_CannotRevokeOrRegrant" methodname="R10_StaleEpoch_CannotRevokeOrRegrant" classname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests" runstate="Runnable" seed="1610523942" result="Passed" start-time="2026-12-02 13:28:15Z" end-time="2026-12-02 13:28:15Z" duration="0.162077" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1384" name="R12_HostTicket_GrantedExactlyOnce_PerFramePerSide" fullname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R12_HostTicket_GrantedExactlyOnce_PerFramePerSide" methodname="R12_HostTicket_GrantedExactlyOnce_PerFramePerSide" classname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests" runstate="Runnable" seed="1509733493" result="Passed" start-time="2026-12-02 13:28:15Z" end-time="2026-12-02 13:28:15Z" duration="0.000788" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1385" name="R12_Link_JoinsHostTicket_TrackedFrameAloneCannotGrant" fullname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R12_Link_JoinsHostTicket_TrackedFrameAloneCannotGrant" methodname="R12_Link_JoinsHostTicket_TrackedFrameAloneCannotGrant" classname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests" runstate="Runnable" seed="750135776" result="Passed" start-time="2026-12-02 13:28:15Z" end-time="2026-12-02 13:28:15Z" duration="0.154634" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1383" name="R12_Source_TimestampAdvances_SideHonesty_StopClears" fullname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R12_Source_TimestampAdvances_SideHonesty_StopClears" methodname="R12_Source_TimestampAdvances_SideHonesty_StopClears" classname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests" runstate="Runnable" seed="1237091728" result="Passed" start-time="2026-12-02 13:28:15Z" end-time="2026-12-02 13:28:15Z" duration="0.002047" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1387" name="R13_SourceSessionEpoch_IncrementsAcrossStops" fullname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R13_SourceSessionEpoch_IncrementsAcrossStops" methodname="R13_SourceSessionEpoch_IncrementsAcrossStops" classname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests" runstate="Runnable" seed="823710275" result="Passed" start-time="2026-12-02 13:28:15Z" end-time="2026-12-02 13:28:15Z" duration="0.000300" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1386" name="R13_TicketLedgerIsBounded_FifoEviction" fullname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R13_TicketLedgerIsBounded_FifoEviction" methodname="R13_TicketLedgerIsBounded_FifoEviction" classname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests" runstate="Runnable" seed="1902760759" result="Passed" start-time="2026-12-02 13:28:15Z" end-time="2026-12-02 13:28:15Z" duration="0.000684" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1389" name="R14_EvictedTicket_MayReQualify_WhileLiveOnesStayConsumed" fullname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R14_EvictedTicket_MayReQualify_WhileLiveOnesStayConsumed" methodname="R14_EvictedTicket_MayReQualify_WhileLiveOnesStayConsumed" classname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests" runstate="Runnable" seed="243576596" result="Passed" start-time="2026-12-02 13:28:15Z" end-time="2026-12-02 13:28:15Z" duration="0.002540" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1390" name="R14_ProductionDrill_TypesThroughSubmitAndAuthorityRoute" fullname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R14_ProductionDrill_TypesThroughSubmitAndAuthorityRoute" methodname="R14_ProductionDrill_TypesThroughSubmitAndAuthorityRoute" classname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests" runstate="Runnable" seed="1284640587" result="Passed" start-time="2026-12-02 13:28:15Z" end-time="2026-12-02 13:28:15Z" duration="0.151271" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1388" name="R14_TicketIdentityIsLossless_DistinctProducersDoNotCollide" fullname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R14_TicketIdentityIsLossless_DistinctProducersDoNotCollide" methodname="R14_TicketIdentityIsLossless_DistinctProducersDoNotCollide" classname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests" runstate="Runnable" seed="444829968" result="Passed" start-time="2026-12-02 13:28:15Z" end-time="2026-12-02 13:28:15Z" duration="0.000300" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1374" name="R7_BoardHasRenderedKeyGeometry" fullname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R7_BoardHasRenderedKeyGeometry" methodname="R7_BoardHasRenderedKeyGeometry" classname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests" runstate="Runnable" seed="1646901993" result="Passed" start-time="2026-12-02 13:28:15Z" end-time="2026-12-02 13:28:16Z" duration="0.146858" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1370" name="R7_Scene_ReferencesIngressBridgeMesh_NoOrphanGuids" fullname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R7_Scene_ReferencesIngressBridgeMesh_NoOrphanGuids" methodname="R7_Scene_ReferencesIngressBridgeMesh_NoOrphanGuids" classname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests" runstate="Runnable" seed="1426743077" result="Passed" start-time="2026-12-02 13:28:16Z" end-time="2026-12-02 13:28:16Z" duration="0.158035" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1371" name="R8_Bridge_ConsumesPerJointFramesDeterministically" fullname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R8_Bridge_ConsumesPerJointFramesDeterministically" methodname="R8_Bridge_ConsumesPerJointFramesDeterministically" classname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests" runstate="Runnable" seed="946901164" result="Passed" start-time="2026-12-02 13:28:16Z" end-time="2026-12-02 13:28:16Z" duration="0.155577" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1372" name="R8_Bridge_MapsEveryIntendedFingertipToItsOwnKey" fullname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R8_Bridge_MapsEveryIntendedFingertipToItsOwnKey" methodname="R8_Bridge_MapsEveryIntendedFingertipToItsOwnKey" classname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests" runstate="Runnable" seed="253416535" result="Passed" start-time="2026-12-02 13:28:16Z" end-time="2026-12-02 13:28:16Z" duration="0.153366" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1373" name="R8_Bridge_RefusesEverythingWhileHostUnauthorized" fullname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R8_Bridge_RefusesEverythingWhileHostUnauthorized" methodname="R8_Bridge_RefusesEverythingWhileHostUnauthorized" classname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests" runstate="Runnable" seed="1077552209" result="Passed" start-time="2026-12-02 13:28:16Z" end-time="2026-12-02 13:28:16Z" duration="0.150185" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1375" name="R9_RevokedAuthority_TerminatesActiveEpisodes" fullname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R9_RevokedAuthority_TerminatesActiveEpisodes" methodname="R9_RevokedAuthority_TerminatesActiveEpisodes" classname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests" runstate="Runnable" seed="1402717637" result="Passed" start-time="2026-12-02 13:28:16Z" end-time="2026-12-02 13:28:16Z" duration="0.145008" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1376" name="R9_SidedFingerMapping_LeftAndRightNeverMix" fullname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests.R9_SidedFingerMapping_LeftAndRightNeverMix" methodname="R9_SidedFingerMapping_LeftAndRightNeverMix" classname="Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests" runstate="Runnable" seed="1795989238" result="Passed" start-time="2026-12-02 13:28:16Z" end-time="2026-12-02 13:28:16Z" duration="0.163164" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

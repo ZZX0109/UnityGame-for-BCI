@@ -77,11 +77,17 @@ namespace Neuralife.VirtualHand
         // granted EXACTLY ONCE, so a stale or replayed frame can never
         // re-arm authority. This is the real Host gate — components
         // cannot self-authorize by setting a bool.
-        readonly HashSet<long> _grantedFrames = new HashSet<long>();
+        // r14 (hb-20261202-2020): LOSSLESS once-consumed identity — the
+        // exact (side, timestamp-bits, epoch, sequence) tuple is the
+        // ticket key. The r13 layout compressed epoch/seq to 16 bits and
+        // XOR-mixed them into the timestamp, so two distinct producers
+        // could collide into one slot; a tuple cannot.
+        readonly HashSet<(SeatedHandSide side, long tsBits, long epoch, ulong seq)> _grantedFrames
+            = new HashSet<(SeatedHandSide, long, long, ulong)>();
 
         /// <summary>r13: bounded ticket ledger (FIFO eviction).</summary>
         public const int MaxTickets = 4096;
-        private readonly Queue<long> _ticketOrder = new Queue<long>();
+        private readonly Queue<(SeatedHandSide, long, long, ulong)> _ticketOrder = new Queue<(SeatedHandSide, long, long, ulong)>();
 
         /// <summary>
         /// r13 (hb-20261202-1914): grants one-frame authority for the given
@@ -99,19 +105,13 @@ namespace Neuralife.VirtualHand
             if (producerEpoch <= 0) return false;   // an unnamed producer epoch grants nothing
             if (frameSequence == 0) return false;   // unstamped frames grant nothing
 
-            long sideBits = side == SeatedHandSide.Left ? 0L : 1L;
             long tsBits = System.BitConverter.DoubleToInt64Bits(frameTimestamp);
-            long epochBits = producerEpoch & 0xFFFF;    // 16-bit epoch field
-            long seqBits = (long)(frameSequence & 0xFFFF); // 16-bit sequence field
-            long key = (sideBits << 63)
-                       | ((tsBits >> 12) & 0x0000FFFFFFFFFFFFL) // mid 48 bits of the timestamp
-                       ^ (epochBits << 20)
-                       ^ seqBits;
+            var identity = (side, tsBits, producerEpoch, frameSequence);
 
-            bool added = _grantedFrames.Add(key);
+            bool added = _grantedFrames.Add(identity);
             if (added)
             {
-                _ticketOrder.Enqueue(key);
+                _ticketOrder.Enqueue(identity);
                 while (_ticketOrder.Count > MaxTickets)
                     _grantedFrames.Remove(_ticketOrder.Dequeue()); // FIFO eviction: bounded
             }

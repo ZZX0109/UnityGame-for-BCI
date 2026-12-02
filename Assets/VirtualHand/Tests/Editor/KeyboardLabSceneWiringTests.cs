@@ -587,5 +587,136 @@ namespace Neuralife.VirtualHand.Tests
             UnityEngine.Object.DestroyImmediate(go);
         }
 
+        // ---- r14 (hb-20261202-2020): lossless ticket identity,
+        // eviction re-qualification, production Submit route ----
+
+        [Test]
+        public void R14_TicketIdentityIsLossless_DistinctProducersDoNotCollide()
+        {
+            var hostGo = new GameObject("hostLossless");
+            var host = hostGo.AddComponent<VirtualHandHost>();
+            host.IsEnabled = true;
+
+            // The r13 layout compressed epoch/seq into 16 bits and XOR-mixed
+            // them into the timestamp bits — distinct identities could fold
+            // onto one key. The tuple key must distinguish ALL of these:
+            // same timestamp, epoch/seq pairs that agreed modulo 2^16.
+            double t = 42.0;
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, t, 1, 1),
+                "first producer frame is admitted");
+            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, t, 1, 1),
+                "the SAME identity is once-consumed");
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, t, 1, 65537),
+                "seq 65537 (low 16 bits = 1) is a DISTINCT ticket, not a replay");
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, t, 65537, 1),
+                "epoch 65537 (low 16 bits = 1) is a DISTINCT ticket");
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Right, t, 1, 1),
+                "the other side is a DISTINCT ticket at the same stamp");
+
+            UnityEngine.Object.DestroyImmediate(hostGo);
+        }
+
+        [Test]
+        public void R14_EvictedTicket_MayReQualify_WhileLiveOnesStayConsumed()
+        {
+            var hostGo = new GameObject("hostEvict");
+            var host = hostGo.AddComponent<VirtualHandHost>();
+            host.IsEnabled = true;
+
+            // Ticket 1 is admitted, then pushed out of the FIFO window by
+            // MaxTickets NEWER tickets — its identity is FORGOTTEN, so the
+            // same tuple may be admitted again (documented bound).
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 7.0, 1, 1),
+                "ticket 1 admitted");
+            for (int i = 2; i <= VirtualHandHost.MaxTickets + 1; i++)
+            {
+                Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 7.0 + i, 1, (ulong)i),
+                    "fresh ticket " + i + " admitted");
+            }
+
+            // Ticket 1 was evicted: re-presenting it qualifies again.
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 7.0, 1, 1),
+                "the evicted oldest ticket re-qualifies (bounded FIFO)");
+
+            // A ticket still INSIDE the window stays once-consumed.
+            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, 7.0 + VirtualHandHost.MaxTickets + 1, 1, (ulong)(VirtualHandHost.MaxTickets + 1)),
+                "a live (non-evicted) ticket cannot be consumed twice");
+
+            UnityEngine.Object.DestroyImmediate(hostGo);
+        }
+
+        [Test]
+        public void R14_ProductionDrill_TypesThroughSubmitAndAuthorityRoute()
+        {
+            // The REAL production chain: KeyboardLabSceneDriver auto-drill
+            // -> TrackedJointFrameSource.Submit -> KeyboardHostAuthorityLink
+            // grant -> KeyboardContactBridge.ConsumeJointFrame -> ingress.
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var ingress = UnityEngine.Object.FindObjectOfType<KeyboardContactIngress>();
+            var bridge = UnityEngine.Object.FindObjectOfType<KeyboardContactBridge>();
+            Assert.IsTrue(scene.IsValid() && bridge != null && ingress != null);
+
+            var source = UnityEngine.Object.FindObjectOfType<TrackedJointFrameSource>()
+                ?? new GameObject("prodSource").AddComponent<TrackedJointFrameSource>();
+            var driverGo = new GameObject("prodDriver");
+            var driver = driverGo.AddComponent<KeyboardLabSceneDriver>();
+            var linkGo = new GameObject("prodLink");
+            var link = linkGo.AddComponent<KeyboardHostAuthorityLink>();
+            var hostGo = new GameObject("prodHost");
+            var host = hostGo.AddComponent<VirtualHandHost>();
+            host.IsEnabled = true;
+
+            // Production wiring (EditMode runs no Awake): the link owns the
+            // bridge's trust gate AND the Host ticket gate — grant requires
+            // a fresh once-consumed Host ticket for the submitted frame.
+            link.bridge = bridge;
+            link.ingress = ingress;
+            link.host = host;
+            link.BindSource(source, SeatedHandSide.Left);
+            driver.jointFrameSource = source;
+            driver.autoDrill = true;
+
+            // An explicit LEFT-HAND plan (F=Index, D=Middle, S=Ring, A=Pinky):
+            // every declared finger maps to a real tip slot on the submitted side.
+            driver.plan = new[]
+            {
+                new KeyboardLabSceneDriver.ProbeStep { Key = 'F', Finger = KeyboardLab.Finger.LeftIndex },
+                new KeyboardLabSceneDriver.ProbeStep { Key = 'D', Finger = KeyboardLab.Finger.LeftMiddle },
+                new KeyboardLabSceneDriver.ProbeStep { Key = 'S', Finger = KeyboardLab.Finger.LeftRing },
+                new KeyboardLabSceneDriver.ProbeStep { Key = 'A', Finger = KeyboardLab.Finger.LeftPinky },
+            };
+
+            ingress.ResetSession();
+
+            // Two drill frames per letter (press, lift); four letters prove
+            // the loop, typed keys come from the canonical seam.
+            var expected = new[] { 'F', 'D', 'S', 'A' };
+            var typed = new List<char>();
+            for (int frame = 0; frame < expected.Length * 2; frame++)
+            {
+                Assert.IsTrue(driver.DrillTick(), "drill frame " + frame + " submitted");
+                // The link is the SINGLE sampling point: it grants (or not)
+                // from the source's REAL submitted frame. DriveForTest is a
+                // pure state-machine seam — the production Update's consume
+                // step is explicit here.
+                link.DriveForTest(true);
+                if (bridge.IsHostAuthorized) bridge.ConsumeJointFrame();
+                ingress.Counters(out var confirmed, out var dup, out var missed, out var cancelled, out var staleUp);
+                typed.Clear();
+                typed.AddRange(ingress.Text);
+            }
+
+            Assert.IsTrue(bridge.IsHostAuthorized,
+                "the authority granted from the production Submit frames");
+            Assert.AreEqual(new string(expected), ingress.Text,
+                "each press/lift frame PAIR typed its declared key through the authority route");
+
+            UnityEngine.Object.DestroyImmediate(driverGo);
+            UnityEngine.Object.DestroyImmediate(linkGo);
+            UnityEngine.Object.DestroyImmediate(hostGo);
+            if (source.gameObject.name == "prodSource")
+                UnityEngine.Object.DestroyImmediate(source.gameObject);
+        }
+
     }
 }
