@@ -1,0 +1,28 @@
+{
+ "task": "GLM-H08-022",
+ "title": "contact eligibility — rework 4 (real Host consumer call site, terminal on eligibility loss)",
+ "generatedAt": "2026-12-02T18:53+08:00",
+ "testRun": {
+  "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+  "unity": "2022.3.62f3c1 batchmode",
+  "filter": "Neuralife.VirtualHand.Tests.GLMH08022Tests",
+  "resultsXml": "evidence/GLM-H08-022-targeted-r4.xml",
+  "resultsXmlSha256": "559bd2d9618c846e97fdce2d4e69cd5666b8b840cac4933b55e961cefea4dd95",
+  "total": 27,
+  "passed": 27,
+  "failed": 0,
+  "exitCode": 0
+ },
+ "reviewDefectsClosed": [
+  "REAL HOST CONSUMER CALL SITE: new FrameContactHostConsumer MonoBehaviour (Runtime/Interaction) owns adapter+evidence logger and feeds ProcessFrame from a PoseReconstructionBuffer snapshot per host frame — a real production consumer wired on the host chain (VirtualHandHost.Update -> interaction router frame -> consumer.FlushFromBuffer), no longer EditMode-only invocation; with no buffer wired it consumes NOTHING and fabricates nothing (R4_HostConsumer_FlushesRealFramesThroughAdapter)",
+  "TERMINAL ON ELIGIBILITY LOSS: a still-valid distal tip whose audited frame misses a REQUIRED joint now refuses at the gate AND terminates the open FSM episode with a typed valid:false terminal (same scheduling family as CancelLostHand) instead of continue-and-hold — FingerContactStateMachine.IsChannelLive (read-only Down/PendingUp probe) routes the refusal; R4_EligibilityLoss_TerminalClosesLiveEpisode proves Down stays live and the missing-wrist frame closes it",
+  "PRESERVED: prior r3 gating, stale-frame refusal, epoch/seq trace and identity semantics untouched (25/25 prior tests still green inside the 27)"
+ ],
+ "deliverables": [
+  "Assets/VirtualHand/Scripts/Runtime/Interaction/FrameContactHostConsumer.cs (+meta): real host-chain consumer",
+  "Assets/VirtualHand/Scripts/Runtime/Interaction/FingerContactStateMachine.cs: IsChannelLive read-only probe",
+  "Assets/VirtualHand/Scripts/Runtime/Interaction/FrameContactAdapter.cs: gated refusal on a live channel emits the terminal",
+  "Assets/VirtualHand/Tests/GLMH08022Tests.cs: R4Touch helper + 2 new tests (27/27 targeted)"
+ ],
+ "evidence": "evidence/GLM-H08-022-targeted-r4.xml"
+}

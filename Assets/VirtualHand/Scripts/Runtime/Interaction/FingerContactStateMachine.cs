@@ -78,6 +78,21 @@ namespace Neuralife.VirtualHand.Interaction
         /// </summary>
         public IReadOnlyList<FingerContactEvent> Events => _events;
 
+        /// <summary>
+        /// r4 (GLM-H08-022): read-only open-episode probe. A channel is
+        /// LIVE when its state machine holds a contact episode (confirmed
+        /// Down, or PendingUp while the debounce counts toward the Up).
+        /// The frame adapter uses this to route an eligibility refusal to
+        /// a TERMINAL instead of silently continuing the episode.
+        /// </summary>
+        public bool IsChannelLive(FingerContactHand hand, FingerContactFinger finger)
+        {
+            if (!_states.TryGetValue(hand, out var perFinger) ||
+                !perFinger.TryGetValue(finger, out var st))
+                return false;
+            return st.Phase == Phase.Down || st.Phase == Phase.PendingUp;
+        }
+
         /// <summary>Return accumulated events and clear the buffer.</summary>
         public FingerContactEvent[] DrainEvents()
         {

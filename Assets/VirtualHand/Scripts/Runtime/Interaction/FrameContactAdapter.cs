@@ -232,6 +232,17 @@ namespace Neuralife.VirtualHand.Interaction
                     if (_evidence.EvaluateEligibility(in probe) != ContactEligibilityReason.Eligible)
                     {
                         EvidenceGatedSamples++;  // typed refusal, no machine mutation
+                        // r4 (hb-20261202-1814): a refusal on a LIVE channel
+                        // is a TERMINAL, not a hold — an open episode whose
+                        // latest frame misses required joints must end now
+                        // (the valid:false step emits the Cancel/Up and the
+                        // evidence logger records it). A refusal on a dead
+                        // channel stays a pure gate: nothing to terminate.
+                        if (_machines[sideIdx].IsChannelLive(hand, finger))
+                        {
+                            Step(hand, finger, valid: false, objectId: 0,
+                                1f, Vector3.zero, Vector3.up, timestamp);
+                        }
                         continue;
                     }
                 }

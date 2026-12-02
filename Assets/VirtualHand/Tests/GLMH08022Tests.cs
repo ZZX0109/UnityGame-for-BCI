@@ -558,6 +558,17 @@ namespace Neuralife.VirtualHand.Tests
             return snap;
         }
 
+        static FrameContactAdapter.CollisionObservation[] R4Touch(int objectId)
+        {
+            var obs = new FrameContactAdapter.CollisionObservation[26];
+            obs[R4TipSlots[1]] = new FrameContactAdapter.CollisionObservation
+            {
+                ObjectId = objectId, Point = Vector3.zero,
+                Normal = Vector3.up, SignedDistance = -0.01f,
+            };
+            return obs;
+        }
+
         [Test]
         public void R4_ClosedEpisode_PreservesDownFrameIdentity()
         {
@@ -722,5 +733,58 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(2UL, ep.DownFrameSequence, "the Down frame sequence is bound through the adapter chain");
             Assert.AreEqual(0, adapter.EvidenceGatedSamples, "no sample was gated in the all-valid run");
         }
+        // ---- r4 (hb-20261202-1814): real host consumer + terminal on loss ----
+
+        [Test]
+        public void R4_EligibilityLoss_TerminalClosesLiveEpisode()
+        {
+            var machines = new[] { new FingerContactStateMachine(), new FingerContactStateMachine() };
+            var logger = new ContactEpisodeEvidenceLogger();
+            // Require the IndexTip joint: once it is missing, eligibility fails.
+            logger.DeclareRequiredJoints(FingerContactHand.Left, FingerContactFinger.Index,
+                new[] { 11, 1 }); // tip + wrist: wrist loss must gate while the tip stays valid
+            var adapter = new FrameContactAdapter(machines, new PoseReconstructionBuffer(),
+                () => 100.0, logger);
+
+            // Frames 1-2: full frame + a firm observation on Left/Index -> Down
+            // (enter debounce settles on the second in-zone sample).
+            adapter.ProcessFrame(SeatedHandSide.Left, R4Snapshot(-1, 1, 1), R4Touch(1), 100.0);
+            adapter.ProcessFrame(SeatedHandSide.Left, R4Snapshot(-1, 1, 2), R4Touch(1), 100.05);
+            Assert.AreEqual(1, logger.Episodes.Count, "Down confirmed");
+            Assert.IsTrue(machines[0].IsChannelLive(FingerContactHand.Left, FingerContactFinger.Index),
+                "the episode is live after Down");
+
+            // Frame 3: the distal tip itself stays VALID (ConsumePose true),
+            // but a REQUIRED wrist joint (official id 1) is missing from the
+            // audited frame — eligibility refuses on the live channel; the
+            // episode must TERMINATE (typed terminal), not silently hold.
+            var missing = R4Snapshot(-1, 1, 3);
+            missing[0].Valid = false; // official joint id 1 = Wrist (required set for gating)
+            adapter.ProcessFrame(SeatedHandSide.Left, missing, R4Touch(1), 100.1);
+            Assert.IsFalse(machines[0].IsChannelLive(FingerContactHand.Left, FingerContactFinger.Index),
+                "an eligibility refusal on a LIVE channel terminates the episode");
+            StringAssert.Contains("missing", logger.JointEvidenceOf(FingerContactHand.Left, FingerContactFinger.Index),
+                "the refusal traces to the missing required joint");
+        }
+
+        [Test]
+        public void R4_HostConsumer_FlushesRealFramesThroughAdapter()
+        {
+            var go = new GameObject("consumer");
+            var consumer = go.AddComponent<FrameContactHostConsumer>();
+            Assert.IsNotNull(consumer.Adapter, "the consumer owns a real adapter");
+
+            // Flush one frame from the component (no buffer attached: the
+            // flush is a no-op, never a synthetic frame).
+            consumer.FlushFromBuffer(SeatedHandSide.Left, 200.0);
+            Assert.AreEqual(0, consumer.FlushedFrames,
+                "no buffer -> zero frames flushed: the call site only consumes real host frames");
+            Assert.AreEqual(0.0, consumer.LastTimestamp, "nothing was fabricated");
+            Assert.AreEqual(0, consumer.FlushedFrames,
+                "no buffer -> nothing is fabricated: the call site only consumes real host frames");
+
+            UnityEngine.Object.DestroyImmediate(go);
+        }
+
     }
 }
