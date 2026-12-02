@@ -16,7 +16,7 @@ namespace Neuralife.VirtualHand.Experiments.Piano
     /// </summary>
     [AddComponentMenu("Neuralife/Virtual Hand/Piano Contact Host Bridge")]
     [DisallowMultipleComponent]
-    public sealed class PianoContactHostBridge : MonoBehaviour
+    public sealed class PianoContactHostBridge : MonoBehaviour, IHostFrameTick
     {
         [Tooltip("The scene piano driver that owns the note ledger (auto-found when null).")]
         public PianoLabSceneDriver driver;
@@ -45,6 +45,13 @@ namespace Neuralife.VirtualHand.Experiments.Piano
 
         /// <summary>Authorization batches delivered into the scene driver.</summary>
         public int BatchesDelivered { get; private set; }
+
+        /// <summary>r4: the REAL host chain calls this every host frame
+        /// (VirtualHandHost.Update -> IHostFrameTick) — no test-only path.</summary>
+        public void HostTick(double hostTimeSeconds)
+        {
+            TickHandFrame(hostTimeSeconds);
+        }
 
         private void Awake()
         {

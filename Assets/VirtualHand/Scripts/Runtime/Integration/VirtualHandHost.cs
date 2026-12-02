@@ -107,6 +107,7 @@ namespace Neuralife.VirtualHand
 
         void Awake()
         {
+            _frameTicks = GetComponents<IHostFrameTick>();
             if (!inputRouter)
                 inputRouter = GetComponent<HandInputRouter>();
             if (!appearance)
@@ -199,7 +200,17 @@ namespace Neuralife.VirtualHand
             {
                 adapter.OnHandUpdate(_leftFrame, _rightFrame, _leftGesture, _rightGesture);
             }
+
+            // r4 (GLM-H12-105): lab consumers implementing IHostFrameTick are
+            // part of the REAL production chain — ticked here with the host
+            // clock, not by tests.
+            for (int i = 0; i < _frameTicks.Length; i++)
+            {
+                _frameTicks[i].HostTick(Time.time);
+            }
         }
+
+        private IHostFrameTick[] _frameTicks = System.Array.Empty<IHostFrameTick>();
 
         void ApplyEnabled()
         {

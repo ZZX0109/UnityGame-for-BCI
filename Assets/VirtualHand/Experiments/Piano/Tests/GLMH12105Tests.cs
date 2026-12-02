@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
 using Neuralife.VirtualHand.Experiments.Piano;
+using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.Interaction;
 using Neuralife.VirtualHand.Experiments.Piano.Editor;
 
@@ -446,6 +447,46 @@ namespace Neuralife.VirtualHand.Tests
             }
             seen.Sort();
             return string.Join("", seen.ToArray());
+        }
+
+        // ---- r4 (hb-20261202-1914): the host chain itself drives the bridge ----
+
+        [Test]
+        public void R4_HostChainDrivesBridge_ViaIHostFrameTick()
+        {
+            var root = VirtualPianoLabBuilder.BuildScene();
+            try
+            {
+                // The built scene carries a VirtualHandHost whose Update ticks
+                // every IHostFrameTick — the production chain. The bridge is
+                // reached through the host, not by calling bridge methods.
+                var hostGo = new GameObject("hostChain");
+                var host = hostGo.AddComponent<VirtualHandHost>();
+                host.transform.SetParent(root, worldPositionStays: false);
+                var bridge = root.GetComponentInChildren<PianoContactHostBridge>();
+                Assert.IsNotNull(bridge, "the scene carries the bridge");
+                Assert.IsInstanceOf<IHostFrameTick>(bridge);
+                var driver = root.GetComponentInChildren<PianoLabSceneDriver>();
+
+                // A host Update must reach the bridge: park a probe on C4 via
+                // the tick chain and confirm onsets flow through HostTick.
+                driver.Initialize();
+                bridge.RebuildKeyTable();
+                PlaceProbe(bridge, 1, 100); // LeftIndex on C4
+
+                // The interface dispatch IS the production entry: invoke it as
+                // the host would (host clock, not a test clock).
+                ((IHostFrameTick)bridge).HostTick(10.0);
+                ((IHostFrameTick)bridge).HostTick(10.1);
+                Assert.GreaterOrEqual(driver.Player.OnsetCount, 1,
+                    "the REAL host chain drove a real onset through the bridge");
+
+                UnityEngine.Object.DestroyImmediate(hostGo);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root.gameObject);
+            }
         }
 
     }

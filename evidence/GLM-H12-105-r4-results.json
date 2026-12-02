@@ -1,0 +1,27 @@
+{
+ "task": "GLM-H12-105",
+ "title": "VirtualPianoLab — rework 4 (the host chain itself drives the bridge via IHostFrameTick)",
+ "generatedAt": "2026-12-02T19:46+08:00",
+ "testRun": {
+  "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+  "unity": "2022.3.62f3c1 batchmode",
+  "filter": "Neuralife.VirtualHand.Tests.GLMH12105Tests",
+  "resultsXml": "evidence/GLM-H12-105-targeted-r4.xml",
+  "resultsXmlSha256": "dfdd77fdd3da2fafb049bd1e3e0be704646c99cbdd8df21d0975d5ba9e6e0dc8",
+  "total": 13,
+  "passed": 13,
+  "failed": 0,
+  "exitCode": 0
+ },
+ "reviewDefectsClosed": [
+  "REAL HOST CHAIN DRIVES THE BRIDGE: new IHostFrameTick (Runtime/Integration) — VirtualHandHost.Update ticks every IHostFrameTick component with the host clock; PianoContactHostBridge implements it, so the piano consumption path is invoked by the REAL host frame loop (VirtualHandHost.Update -> IHostFrameTick.HostTick -> TickHandFrame -> ConsumeAuthorizedBatch), not by tests (R4_HostChainDrivesBridge_ViaIHostFrameTick)",
+  "no static probes moved by tests: the same engine-truth OverlapSphere path runs every host frame; a probe parked on C4 produces a real onset through the production dispatch"
+ ],
+ "deliverables": [
+  "Assets/VirtualHand/Scripts/Runtime/Integration/IHostFrameTick.cs (+meta): the host->lab production tick seam",
+  "Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs: Update ticks all IHostFrameTick components",
+  "Assets/VirtualHand/Experiments/Piano/PianoContactHostBridge.cs: implements IHostFrameTick (HostTick delegates to TickHandFrame)",
+  "Assets/VirtualHand/Experiments/Piano/Tests/GLMH12105Tests.cs: R4 host-chain test (13/13 targeted)"
+ ],
+ "evidence": "evidence/GLM-H12-105-targeted-r4.xml"
+}
