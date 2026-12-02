@@ -24,6 +24,9 @@ namespace Neuralife.VirtualHand.Control
     /// </summary>
     public static class JointCommandProvenance
     {
+        public const string Manual = "manual";
+        public const string Replay = "replay";
+        public const string Device = "device";
         public const string Measurement = "measurement";
         public const string Prediction = "prediction";
         public const string Inference = "inference";
@@ -31,7 +34,8 @@ namespace Neuralife.VirtualHand.Control
 
         public static bool IsKnown(string value)
         {
-            return value == Measurement || value == Prediction ||
+            return value == Manual || value == Replay || value == Device ||
+                   value == Measurement || value == Prediction ||
                    value == Inference || value == Assistance;
         }
     }
@@ -239,6 +243,31 @@ namespace Neuralife.VirtualHand.Control
             for (int i = 0; i < ChannelCount; i++)
             {
                 _position[i] = Clamp(_limits.RomMin[i], _limits.RomMin[i], _limits.RomMax[i]);
+                _velocity[i] = 0f;
+                _winner[i] = null;
+                _heldTarget[i] = _position[i];
+            }
+        }
+
+        /// <summary>
+        /// Starts a new source epoch from the pose already displayed by the
+        /// production writer. This clears velocity/winner history without
+        /// snapping the composer back to ROM minimum before the next command.
+        /// </summary>
+        public void Reset(float[] currentControls)
+        {
+            if (currentControls == null || currentControls.Length != ChannelCount)
+                throw new ArgumentException(
+                    $"currentControls must hold {ChannelCount} channels",
+                    nameof(currentControls));
+            for (int i = 0; i < ChannelCount; i++)
+            {
+                float value = currentControls[i];
+                if (float.IsNaN(value) || float.IsInfinity(value))
+                    throw new ArgumentException(
+                        $"currentControls[{i}] must be finite",
+                        nameof(currentControls));
+                _position[i] = Clamp(value, _limits.RomMin[i], _limits.RomMax[i]);
                 _velocity[i] = 0f;
                 _winner[i] = null;
                 _heldTarget[i] = _position[i];

@@ -129,6 +129,7 @@ namespace Neuralife.VirtualHand
         void OnDisable()
         {
             ClearIntent();
+            inputRouter?.RevokeAllAuthorizedInput();
             RevokeContacts();
         }
 
@@ -139,6 +140,7 @@ namespace Neuralife.VirtualHand
         {
             if (!inputRouter)
                 throw new InvalidOperationException("The host has no hand input router.");
+            ClearIntent();
             inputRouter.IntentSource = frozenBasis == null ? null :
                 new HandSynergyInputProvider(HandSynergyBasis.Load(frozenBasis));
         }
@@ -153,12 +155,84 @@ namespace Neuralife.VirtualHand
                 inputRouter.IntentSource.TrySubmit(side, sequence, user, assistance, authority, out result);
         }
 
-        public void ClearIntent(SeatedHandSide side) => inputRouter?.IntentSource?.Clear(side);
+        public void ClearIntent(SeatedHandSide side)
+        {
+            inputRouter?.IntentSource?.Clear(side);
+            inputRouter?.ClearIntentLanes(side);
+        }
 
         void ClearIntent()
         {
             ClearIntent(SeatedHandSide.Left);
             ClearIntent(SeatedHandSide.Right);
+        }
+
+        /// <summary>
+        /// Issues an unforgeable capability for one stable MANUAL or REPLAY
+        /// producer. DEVICE remains exclusive to SetTrackedSource with trusted
+        /// device attestation; INFERENCE and ASSISTANCE remain on the intent
+        /// path and are deliberately refused here.
+        /// </summary>
+        public bool TryAuthorizeSoftwareInput(
+            AuthorizedHandInputSource source, string sourceId,
+            out AuthorizedHandInputGrant grant,
+            out AuthorizedHandInputDecision decision)
+        {
+            grant = null;
+            if (!_enabled || !isActiveAndEnabled || !inputRouter ||
+                !inputRouter.isActiveAndEnabled)
+            {
+                decision = new AuthorizedHandInputDecision(false,
+                    AuthorizedHandInputRefusal.HostDisabled,
+                    "The VirtualHandHost and production router must both be enabled.");
+                return false;
+            }
+            return inputRouter.TryAuthorizeSoftwareInput(
+                source, sourceId, out grant, out decision);
+        }
+
+        /// <summary>
+        /// Admits a software frame for the next production router tick. This
+        /// method never writes a rig or wrist transform directly.
+        /// </summary>
+        public bool TrySubmitAuthorizedInput(
+            AuthorizedHandInputGrant grant, in AuthorizedHandInputFrame frame,
+            out AuthorizedHandInputDecision decision)
+        {
+            if (!_enabled || !isActiveAndEnabled || !inputRouter ||
+                !inputRouter.isActiveAndEnabled)
+            {
+                decision = new AuthorizedHandInputDecision(false,
+                    AuthorizedHandInputRefusal.HostDisabled,
+                    "The VirtualHandHost and production router must both be enabled.");
+                return false;
+            }
+            return inputRouter.TrySubmitAuthorizedInput(grant, frame, out decision);
+        }
+
+        /// <summary>
+        /// Ends one side without revoking the producer capability. Recovery
+        /// requires a strictly newer epoch for that hand.
+        /// </summary>
+        public bool EndAuthorizedInput(AuthorizedHandInputGrant grant,
+                                       SeatedHandSide side)
+        {
+            return _enabled && isActiveAndEnabled && inputRouter &&
+                   inputRouter.EndAuthorizedInput(grant, side);
+        }
+
+        /// <summary>Revokes a producer and clears both hand lanes it owns.</summary>
+        public bool RevokeAuthorizedInput(AuthorizedHandInputGrant grant)
+        {
+            return inputRouter && inputRouter.RevokeAuthorizedInput(grant);
+        }
+
+        public bool TryGetAuthorizedInputSnapshot(
+            SeatedHandSide side, out AuthorizedHandInputSnapshot snapshot)
+        {
+            snapshot = default;
+            return inputRouter &&
+                   inputRouter.TryGetAuthorizedInputSnapshot(side, out snapshot);
         }
 
         /// <summary>
