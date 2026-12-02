@@ -49,6 +49,23 @@ namespace Neuralife.VirtualHand.Tracking
         /// side are refused as replays; regressing ones likewise.
         /// </summary>
         public double ObservationTimeSeconds;
+        /// <summary>
+        /// r4 (hb-20261203 review): WHO asserted this observation's identity.
+        /// ServiceObserved = the classifier output itself; SyntheticEcho =
+        /// an adapter/compat path constructed it from the request. The two
+        /// are typed apart so a synthetic identity can never silently pass
+        /// as a service observation.
+        /// </summary>
+        public string IdentityProvenance;
+    }
+
+    /// <summary>r4: the typed class of an observation's identity assertion.</summary>
+    public static class MediaPipeIdentityProvenance
+    {
+        /// <summary>The service's own classifier produced the identity.</summary>
+        public const string ServiceObserved = "SERVICE_OBSERVED";
+        /// <summary>An adapter path synthesized the identity (compat echo).</summary>
+        public const string SyntheticEcho = "SYNTHETIC_ECHO";
     }
 
     /// <summary>
@@ -123,8 +140,16 @@ namespace Neuralife.VirtualHand.Tracking
             _scale = scale > 0f && scale.IsFinite() ? scale
                 : throw new ArgumentException("scale must be finite and positive", nameof(scale));
             _clock = clock ?? throw new ArgumentNullException(nameof(clock));
-            _originId = trackingOriginId ?? throw new ArgumentNullException(nameof(trackingOriginId));
-            _inputSource = inputSource ?? throw new ArgumentNullException(nameof(inputSource));
+            // r4 (hb-20261203 review): an unlabeled source can never be
+            // audited - empty/whitespace identities are refused.
+            if (string.IsNullOrWhiteSpace(trackingOriginId))
+                throw new ArgumentException(
+                    "trackingOriginId must be a non-empty identity string", nameof(trackingOriginId));
+            if (string.IsNullOrWhiteSpace(inputSource))
+                throw new ArgumentException(
+                    "inputSource must be a non-empty identity string", nameof(inputSource));
+            _originId = trackingOriginId;
+            _inputSource = inputSource;
             _running = true;
         }
 
@@ -144,8 +169,10 @@ namespace Neuralife.VirtualHand.Tracking
                         Confidence = 1f,
                         // r3: the compatibility path synthesizes the observed
                         // handedness from the REQUESTED side (identity echo) —
-                        // honest only because no classifier output exists here.
+                        // r4: TYPED as SyntheticEcho so it can never silently
+                        // pass as a service observation.
                         ObservedHandedness = side,
+                        IdentityProvenance = MediaPipeIdentityProvenance.SyntheticEcho,
                         ObservationId = "compat-" + side + "-" + _compatSeq,
                         // r3: a strictly increasing synthetic stamp (one tick
                         // per observation) keeps the compatibility path on the
@@ -260,6 +287,13 @@ namespace Neuralife.VirtualHand.Tracking
             {
                 int jointId = LandmarkToJointId[i];
                 Vector3 world = cameraToTracking.MultiplyPoint3x4(landmarks[i] * scale);
+                // r4 (hb-20261203 review): finite input x finite matrix can
+                // still OVERFLOW to Infinity - the TRANSFORMED output must
+                // be finite or the landmark is refused outright.
+                if (!IsFiniteVector(world))
+                    throw new ArgumentException(
+                        $"landmark {i} overflows the declared transform (non-finite output)",
+                        nameof(landmarks));
                 outSamples[jointId - 1] = new TrackedJointSample
                 {
                     JointId = jointId,
@@ -297,6 +331,10 @@ namespace Neuralife.VirtualHand.Tracking
                 Confidence = confidence,
             };
         }
+
+        /// <summary>r4: true when every component of the vector is finite.</summary>
+        static bool IsFiniteVector(Vector3 v) =>
+            v.x.IsFinite() && v.y.IsFinite() && v.z.IsFinite();
 
         /// <summary>True when every component of the matrix is finite.</summary>
         static bool MatrixIsFinite(Matrix4x4 m)
@@ -429,6 +467,14 @@ namespace Neuralife.VirtualHand.Tracking
             LastHandedness = mapped.Handedness;
             LastConfidence = mapped.Confidence;
             _lastObservationTimeBySide[side] = observation.ObservationTimeSeconds;
+            // r4 (hb-20261203 review): bilateral reads share ONE public
+            // Timestamp - a consumer clock that regresses between the left
+            // and right read must not publish a backward-stamped frame.
+            if (_timestamp != 0 && now < _timestamp)
+            {
+                _lastObservationTimeBySide.Remove(side);
+                return false;
+            }
             _timestamp = now;
             return true;
         }

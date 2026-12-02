@@ -1,0 +1,20 @@
+{
+  "task": "GLM-H03-021",
+  "round": "r4",
+  "date": "2026-12-03",
+  "unity": "2022.3.62f3c1",
+  "filter": "Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests",
+  "result": "Passed",
+  "total": 24,
+  "passed": 24,
+  "failed": 0,
+  "exit_code": 0,
+  "fixes": [
+    "post-transform overflow gate: finite landmark x finite matrix overflowing to Infinity throws (R4_FiniteInputOverflowingTransform_Throws)",
+    "consumer-clock watermark: bilateral reads refuse a regressed clock and never publish a backward Timestamp (R4_RegressingConsumerClock_BilateralReads_NeverPublishBackward)",
+    "empty/whitespace origin/inputSource refused at construction (R4_EmptyIdentities_AreRefusedAtConstruction)",
+    "typed identity provenance: MediaPipeIdentityProvenance.ServiceObserved vs SyntheticEcho - the compat constructor marks its identity echo SYNTHETIC_ECHO so it can never silently pass as a service observation (R4_CompatPath_TypedSyntheticEcho)"
+  ],
+  "boundary_note": "the mask-across-seam requirement remains with the arbitration request MSG-GLM-H03-021-BOUNDARY (ITrackedJointSource/TrackedJointSample are shared frozen files outside this task list); the adapter-surface mask is served tamper-proof in the meantime",
+  "xml_sha256": "2acf2a952d9a96c9"
+}

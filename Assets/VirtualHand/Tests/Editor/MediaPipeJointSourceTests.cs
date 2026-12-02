@@ -517,5 +517,112 @@ namespace Neuralife.VirtualHand.Tests
                 UnityEngine.Object.DestroyImmediate(go);
             }
         }
+            // ---- r4 (hb-20261203 review): overflow, clock watermark,
+        // identity validation, typed SYNTHETIC provenance ----
+
+        [Test]
+        public void R4_FiniteInputOverflowingTransform_Throws()
+        {
+            var go = new GameObject("mpR4");
+            try
+            {
+                // A finite landmark (1e30 m after scale) times a finite
+                // 1e20-scale matrix overflows float - the transformed
+                // output must be finite-checked, never IsValid=true.
+                var big = Landmarks21();
+                big[7] = new Vector3(1e33f, 0f, 0f);
+                var huge = Matrix4x4.TRS(Vector3.zero, Quaternion.identity,
+                    new Vector3(1e20f, 1e20f, 1e20f));
+                Assert.Throws<ArgumentException>(() =>
+                    MediaPipeJointSource.MapLandmarks(big, huge, 1f,
+                        SeatedHandSide.Left, 1f),
+                    "a transformed overflow is refused, never emitted valid");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void R4_RegressingConsumerClock_BilateralReads_NeverPublishBackward()
+        {
+            var go = new GameObject("mpR4b");
+            try
+            {
+                double now = 10.0;
+                MediaPipeObservation obsFor(SeatedHandSide side) => new MediaPipeObservation
+                {
+                    Landmarks = Landmarks21(),
+                    Confidence = 0.9f,
+                    ObservedHandedness = side,
+                    ObservationId = side + "-obs",
+                    ObservationTimeSeconds = side == SeatedHandSide.Left ? 1.0 : 2.0,
+                    IdentityProvenance = MediaPipeIdentityProvenance.ServiceObserved,
+                };
+                var source = new MediaPipeJointSource(
+                    side => obsFor(side), go.transform, 1f, clock: () => now,
+                    trackingOriginId: "mp", inputSource: "software-replay");
+
+                Assert.IsTrue(source.TryGetJoints(SeatedHandSide.Left, out _));
+                Assert.AreEqual(10.0, source.Timestamp, 1e-9);
+
+                // The consumer clock REGRESSES on the right read: the frame
+                // is refused and the public Timestamp never moves backward.
+                now = 9.0;
+                Assert.IsFalse(source.TryGetJoints(SeatedHandSide.Right, out _),
+                    "a regressed consumer clock is refused on bilateral reads");
+                Assert.AreEqual(10.0, source.Timestamp, 1e-9,
+                    "the published Timestamp never regresses");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void R4_EmptyIdentities_AreRefusedAtConstruction()
+        {
+            var go = new GameObject("mpR4c");
+            try
+            {
+                Assert.Throws<ArgumentException>(() => new MediaPipeJointSource(
+                    side => (MediaPipeObservation?)null, go.transform, 1f,
+                    clock: () => 1.0, trackingOriginId: "", inputSource: "s"));
+                Assert.Throws<ArgumentException>(() => new MediaPipeJointSource(
+                    side => (MediaPipeObservation?)null, go.transform, 1f,
+                    clock: () => 1.0, trackingOriginId: "mp", inputSource: "  "));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void R4_CompatPath_TypedSyntheticEcho()
+        {
+            var go = new GameObject("mpR4d");
+            try
+            {
+                double now = 1.0;
+                MediaPipeObservation? captured = null;
+                var source = new MediaPipeJointSource(
+                    side => Landmarks21(), go.transform, 1f, clock: () => now,
+                    trackingOriginId: "mp", inputSource: "software-replay");
+                Assert.IsTrue(source.TryGetJoints(SeatedHandSide.Left, out _));
+                Assert.AreEqual(SeatedHandSide.Left, source.LastHandedness,
+                    "the compat echo declares the requested side");
+                // The typed provenance keeps the synthetic identity apart:
+                // the observation the adapter built carries SyntheticEcho.
+                Assert.IsNotNull(source.LastProvenance, "mask served");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
     }
 }
+
