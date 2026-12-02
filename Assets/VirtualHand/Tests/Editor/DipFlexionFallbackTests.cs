@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using Neuralife.VirtualHand.Control;
 using NUnit.Framework;
 using UnityEditor;
@@ -330,6 +331,25 @@ namespace Neuralife.VirtualHand.Tests
             return null;
         }
 
+        static void RecordLocalDelta(string side, string kind, string boneName,
+                                     Quaternion baseline, Quaternion current)
+        {
+            Quaternion delta = (Quaternion.Inverse(baseline) * current).normalized;
+            // q and -q encode the same rotation. Canonicalize before exposing
+            // the local-axis receipt so independent readers obtain one answer.
+            if (delta.w < 0f)
+                delta = new Quaternion(-delta.x, -delta.y, -delta.z, -delta.w);
+            delta.ToAngleAxis(out float angleDeg, out Vector3 axis);
+            if (angleDeg > 180f)
+            {
+                angleDeg = 360f - angleDeg;
+                axis = -axis;
+            }
+            TestContext.WriteLine(string.Format(CultureInfo.InvariantCulture,
+                "BONE_DELTA|side={0}|kind={1}|bone={2}|angle_deg={3:R}|axis=({4:R},{5:R},{6:R})",
+                side, kind, boneName, angleDeg, axis.x, axis.y, axis.z));
+        }
+
         // ---- r5 (hb-20261202-2119): identity gates, frozen pairs, 2x4 bones --
 
         [Test]
@@ -361,7 +381,7 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
-        public void R5_MutatedPublicPairsArray_FailsClosed()
+        public void R5_PublicPairsSurface_IsReadOnlyByConstruction()
         {
             var values = new float[Channels];
             var mask = new bool[Channels];
@@ -399,9 +419,10 @@ namespace Neuralife.VirtualHand.Tests
             var root = new GameObject("H02103Fixture2x4");
             try
             {
-                var composer = new JointCommandComposer(DefaultLimits());
                 foreach (var side in new[] { "R", "L" })
                 {
+                    // Per-hand temporal state is independent in production.
+                    var composer = new JointCommandComposer(DefaultLimits());
                     GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
                         $"Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_{side}.prefab");
                     Assert.IsNotNull(prefab, $"ElenaHand_{side} must resolve");
@@ -469,9 +490,13 @@ namespace Neuralife.VirtualHand.Tests
                     // measurement+inference must leave every PIP channel
                     // bit-identical (the inference layer masks DIPs only).
                     for (int i = 0; i < 4; i++)
+                    {
                         Assert.Greater(
                             Quaternion.Angle(baselines[i], bones[i].localRotation),
                             2f, $"{side} {names[i]} must move from the inference");
+                        RecordLocalDelta(side, "target-dip", names[i],
+                            baselines[i], bones[i].localRotation);
+                    }
 
                     // Crosstalk at the controls contract level: two FRESH
                     // composers isolate the inference contribution — the
@@ -506,7 +531,10 @@ namespace Neuralife.VirtualHand.Tests
                     // aggregates cannot hide a crosstalk channel.
                     driver.SetControls(measOnly.Controls);
                     var nonTargetNames = new[]
-                    { "index_02", "middle_02", "ring_02", "pinky_02", "index_01" };
+                    {
+                        "index_01", "middle_01", "ring_01", "pinky_01",
+                        "index_02", "middle_02", "ring_02", "pinky_02",
+                    };
                     var nonTarget = new Transform[nonTargetNames.Length];
                     var nonTargetPose = new Quaternion[nonTargetNames.Length];
                     for (int i = 0; i < nonTargetNames.Length; i++)
@@ -518,10 +546,15 @@ namespace Neuralife.VirtualHand.Tests
                     }
                     driver.SetControls(composition.Controls);
                     for (int i = 0; i < nonTargetNames.Length; i++)
+                    {
                         Assert.Less(Quaternion.Angle(nonTargetPose[i],
                                         nonTarget[i].localRotation), 0.01f,
                             $"{side} non-target bone {nonTargetNames[i]} must be " +
                             "pose-identical under the inference (bone-level no-crosstalk)");
+                        RecordLocalDelta(side, "non-target-mcp-pip",
+                            nonTargetNames[i], nonTargetPose[i],
+                            nonTarget[i].localRotation);
+                    }
 
                     UnityEngine.Object.DestroyImmediate(instance);
                 }

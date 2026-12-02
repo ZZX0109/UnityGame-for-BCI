@@ -92,11 +92,15 @@ Unity 2022.3.62f3c1 batchmode EditMode
    面不是 `int[]`、修改分离副本不影响适配器、冻结表内容恒为
    5/6, 9/10, 13/14, 17/18。
 2. **骨级无串扰证明**（替代仅控制槽对照）：先
-   `SetControls(measOnly.Controls)` 快照**全部非目标骨**
-   （index/middle/ring/pinky _02 + index_01）的 localRotation，再
+   `SetControls(measOnly.Controls)` 快照两手各 8 根非目标 MCP/PIP 骨
+   （index/middle/ring/pinky 的 `_01` 与 `_02`）的 localRotation，再
    `SetControls(完整组合)`，逐骨断言角度差 <0.01° —— 直接比较实际
-   Elena 刚体输出，驱动器自身聚合无法隐藏串扰通道。
+   Elena 刚体输出，驱动器自身聚合无法隐藏串扰通道。每只手 4 根目标
+   DIP 的实测角度为 40.8384°、34.9256°、33.4718°、19.7049°；16 根
+   非目标骨的最大变化为 0°。XML 内保存 24 条 q/-q 统一后的局部旋转轴
+   与角度回执，分母为目标 8 根、非目标 16 根。
    `R5_BothHands_2x4_RealElenaBones_NoCrosstalk` 名称与实证一致。
 
-**运行**：14/14 passed / 0 failed，exit 0（XML SHA 重新生成于
-unity-results.xml；净化后入库）。
+**Codex 独立复跑**：2026-12-03 01:44:02 +08:00，14/14 passed / 0 failed，
+exit 0。净化后的 `unity-results.xml` SHA-256：
+`46147760bd2e1327cdba373edf974a2a1987c4f2a2200a3d004f2ec2ab57c1f6`。

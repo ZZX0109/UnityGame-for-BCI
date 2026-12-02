@@ -2,7 +2,7 @@
   "task": "GLM-H02-103",
   "title": "Configurable DIP flexion inference fallback over the frozen 20-control contract",
   "spec_version": 2,
-  "round": "r2 (hb-20261202-2119 review)",
+  "round": "r3 (hb-20261203 review)",
   "testRun": {
     "framework": "Unity 2022.3.62f3c1 batchmode EditMode",
     "filter": "Neuralife.VirtualHand.Tests.GLMH02103Tests",
@@ -10,7 +10,7 @@
     "passed": 14,
     "failed": 0,
     "exitCode": 0,
-    "xmlSha256": "0e9d32d5fa7e54e66afac61dacac6d6aeffda52a947ec5cf1300ab3e603547af"
+    "xmlSha256": "46147760bd2e1327cdba373edf974a2a1987c4f2a2200a3d004f2ec2ab57c1f6"
   },
   "changes_r2": [
     "identity gates: unknown/null side label and epoch<=0 now produce typed InvalidInput with NO layer (previously epoch=0/unknown side still produced a masked DIP layer)",
@@ -19,17 +19,27 @@
     "crosstalk proof at the controls contract: measurement-only compose vs measurement+inference compose differ ONLY on the four DIP channels (sub-1e-3 wiggle = projector one-step temporal rounding, not adapter crosstalk); a bone-level PIP check is intentionally not used because the driver's own palm-closure aggregate (-3 weight) mixes curl controls by design",
     "fixture dt=1 so the temporal projector lands on target within one step (DIP asserted within 0.01 of 0.5)"
   ],
+  "changes_r3": [
+    "the public pair table is now an IReadOnlyList view over a private array, so callers cannot mutate the canonical PIP/DIP mapping",
+    "the bimanual Elena fixture now snapshots real non-target bone local rotations under measurement-only controls and verifies they remain within 0.01 degrees after DIP fallback composition",
+    "the public-pair test name and assertions now describe the read-only construction rather than the retired mutation-detection behavior"
+  ],
   "pairs": "5/6, 9/10, 13/14, 17/18 (frozen HandJointLab labels)",
   "metrics": {
     "four_dip_pairs_per_side": true,
     "zero_other_written_channel_bits": "asserted measOnly-vs-full per-channel equality off-DIP",
     "zero_measured_dips_overwritten": "MeasuredDip_IsRespected_NeverOverridden green",
-    "normalized_fallback_exact_at_adapter": "adapter-level values exact; composed controls within 1e-2 of nominal due to documented projector step rounding"
+    "normalized_fallback_exact_at_adapter": "adapter-level values exact; composed controls within 1e-2 of nominal due to documented projector step rounding",
+    "bone_delta_denominators": "8 target DIP bones (4 per hand) and 16 non-target MCP/PIP bones (8 per hand)",
+    "target_angle_degrees_per_hand": [40.8384171, 34.9256325, 33.4718246, 19.7049446],
+    "non_target_max_angle_degrees": 0,
+    "local_axis_receipts": "24 canonical q/-q-safe BONE_DELTA records embedded in unity-results.xml"
   },
   "provenance": "input measurement and Inference output strictly separated; no authority promotion; software-only fixture",
   "integration": "existing JointCommandComposer.Compose + existing Elena HandRigDriver.SetControls drive the real DIP bones (>2 deg) in an isolated bimanual fixture",
   "notes": [
-    "unity-run.log and unity-results.xml sanitized (username token replaced by <user>; residual Ait: 0)",
+    "Codex independently reran the focused suite on 2026-12-03 01:44:02 +08:00 after the r3 test-name/evidence correction; 14/14 passed with exit code 0",
+    "unity-run.log and unity-results.xml sanitized (username token replaced by neutral markers; residual username token: 0)",
     "scope unchanged: only DipFlexionFallback.cs + DipFlexionFallbackTests.cs touched; production paths untouched",
     "evidence kept in the task-owned directory; Unity logs contain no personal data"
   ]
