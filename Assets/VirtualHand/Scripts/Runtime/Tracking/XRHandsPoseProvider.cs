@@ -369,11 +369,20 @@ namespace Neuralife.VirtualHand
             }
 
             bool updated = false;
+            // r11 (hb-20261203 review): a source IDENTITY change inside the
+            // same provider (segment restart) is relayed to the host feeds
+            // via the frame's declared sourceSwitchReason — the host's
+            // production feed path re-arms its side anchor on it.
+            bool sourceIdentitySwitched = _lastSourceForSwitch != null
+                && !ReferenceEquals(_lastSourceForSwitch, _source);
+            _lastSourceForSwitch = _source;
             if (_source.TryGetJoints(SeatedHandSide.Left, out var left))
             {
                 _lastLeftFrame = Tracking.TrackedJointSourceSeam.BuildFrame(
                     SeatedHandSide.Left, left, _source.Timestamp,
                     _source.TrackingOriginId, _source.InputSource);
+                if (sourceIdentitySwitched)
+                    _lastLeftFrame.sourceSwitchReason = "source-identity-switch";
                 _leftFreshThisPoll = true;
                 updated = true;
             }
@@ -386,6 +395,8 @@ namespace Neuralife.VirtualHand
                 _lastRightFrame = Tracking.TrackedJointSourceSeam.BuildFrame(
                     SeatedHandSide.Right, right, _source.Timestamp,
                     _source.TrackingOriginId, _source.InputSource);
+                if (sourceIdentitySwitched)
+                    _lastRightFrame.sourceSwitchReason = "source-identity-switch";
                 _rightFreshThisPoll = true;
                 updated = true;
             }
@@ -401,6 +412,7 @@ namespace Neuralife.VirtualHand
         // frame without this flag is a stale snapshot, never recycled.
         private bool _leftFreshThisPoll, _rightFreshThisPoll;
 
+        private Tracking.ITrackedJointSource _lastSourceForSwitch;
         private HandTrackingFrame _lastLeftFrame;
         private HandTrackingFrame _lastRightFrame;
 

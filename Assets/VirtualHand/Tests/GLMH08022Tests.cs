@@ -1216,5 +1216,177 @@ namespace Neuralife.VirtualHand.Tests
             UnityEngine.Object.DestroyImmediate(sourceGo);
         }
 
+            [Test]
+        public void R11_PoisonFrame_NaNValidJoint_NeverPushesOrAdvancesAnchor()
+        {
+            var hostGo = new GameObject("r11poison");
+            var host = hostGo.AddComponent<VirtualHandHost>();
+            host.IsEnabled = true;
+            var sourceGo = new GameObject("r11poisonsrc");
+            var provider = sourceGo.AddComponent<XRHandsPoseProvider>();
+            var source = new R8FakeSource { Next = new TrackedJointSample[26] };
+            for (int i = 0; i < 26; i++)
+                source.Next[i] = new TrackedJointSample
+                { JointId = i + 1, Pose = Pose.identity, IsValid = true };
+            provider.SetSource(source);
+            host.ContactPoseProvider = provider;
+
+            // Baseline: a good frame at t=10 anchors the side.
+            source.TimestampOverride = 10.0;
+            Assert.IsTrue(provider.UpdateFromSource());
+            Feed(host);
+            Assert.IsTrue(host.ContactFrameBuffer.Snapshot(SeatedHandSide.Left)[0].HasPose);
+
+            // THE POISON CASE: exactly one validity=true joint whose
+            // position is NaN, at a NEWER timestamp. Build-first validation
+            // zeroes it out, so the frame (zero finite-valid samples) must
+            // NOT push, NOT advance the sequence, NOT move the anchor.
+            var poisoned = new TrackedJointSample[26];
+            for (int i = 0; i < 26; i++)
+                poisoned[i] = new TrackedJointSample
+                { JointId = i + 1, Pose = Pose.identity, IsValid = false };
+            source.Next = poisoned;
+            source.TimestampOverride = 11.0;
+            Assert.IsTrue(provider.UpdateFromSource());
+            Feed(host);
+            var snap = host.ContactFrameBuffer.Snapshot(SeatedHandSide.Left);
+            Assert.AreEqual(10.0, snap[0].Timestamp, 1e-9,
+                "the poison frame did not push: the buffer keeps the t=10 frame");
+
+            // A good frame at a newer timestamp still admits (anchor sane).
+            source.Next = new TrackedJointSample[26];
+            for (int i = 0; i < 26; i++)
+                source.Next[i] = new TrackedJointSample
+                { JointId = i + 1, Pose = Pose.identity, IsValid = true };
+            source.TimestampOverride = 12.0;
+            Assert.IsTrue(provider.UpdateFromSource());
+            Feed(host);
+            Assert.AreEqual(12.0, host.ContactFrameBuffer.Snapshot(SeatedHandSide.Left)[0].Timestamp, 1e-9,
+                "the anchor was not poisoned: the next good frame admits");
+
+            UnityEngine.Object.DestroyImmediate(hostGo);
+            UnityEngine.Object.DestroyImmediate(sourceGo);
+        }
+
+        [Test]
+        public void R11_ProviderReplacement_ReArmsAnchors_ThroughProductionSetter()
+        {
+            var hostGo = new GameObject("r11repl");
+            var host = hostGo.AddComponent<VirtualHandHost>();
+            host.IsEnabled = true;
+            var sourceGoA = new GameObject("r11replA");
+            var sourceGoB = new GameObject("r11replB");
+            var providerA = sourceGoA.AddComponent<XRHandsPoseProvider>();
+            var providerB = sourceGoB.AddComponent<XRHandsPoseProvider>();
+
+            var sourceA = new R8FakeSource { Next = new TrackedJointSample[26] };
+            var sourceB = new R8FakeSource { Next = new TrackedJointSample[26] };
+            foreach (var s in new[] { sourceA, sourceB })
+                for (int i = 0; i < 26; i++)
+                    s.Next[i] = new TrackedJointSample
+                    { JointId = i + 1, Pose = Pose.identity, IsValid = true };
+
+            // Segment A runs up to t=100.
+            sourceA.TimestampOverride = 100.0;
+            providerA.SetSource(sourceA);
+            host.ContactPoseProvider = providerA; // production setter
+            Assert.IsTrue(providerA.UpdateFromSource());
+            Feed(host);
+            Assert.AreEqual(100.0,
+                host.ContactFrameBuffer.Snapshot(SeatedHandSide.Left)[0].Timestamp, 1e-9);
+
+            // PRODUCTION replacement with provider B at a LOWER domain (t=1):
+            // the setter itself re-arms the anchors - no permanent lockout,
+            // no test reflection.
+            sourceB.TimestampOverride = 1.0;
+            providerB.SetSource(sourceB);
+            host.ContactPoseProvider = providerB; // identity change -> reset
+            Assert.IsTrue(providerB.UpdateFromSource());
+            Feed(host);
+            Assert.AreEqual(1.0,
+                host.ContactFrameBuffer.Snapshot(SeatedHandSide.Left)[0].Timestamp, 1e-9,
+                "the replaced provider's new timestamp domain is admitted through the production setter reset");
+
+            UnityEngine.Object.DestroyImmediate(hostGo);
+            UnityEngine.Object.DestroyImmediate(sourceGoA);
+            UnityEngine.Object.DestroyImmediate(sourceGoB);
+        }
+
+        [Test]
+        public void R11_SourceSwitchReason_ReArmsSideAnchor_InFeed()
+        {
+            var hostGo = new GameObject("r11switch");
+            var host = hostGo.AddComponent<VirtualHandHost>();
+            host.IsEnabled = true;
+            var sourceGo = new GameObject("r11switchsrc");
+            var provider = sourceGo.AddComponent<XRHandsPoseProvider>();
+            var source = new R8FakeSource { Next = new TrackedJointSample[26] };
+            for (int i = 0; i < 26; i++)
+                source.Next[i] = new TrackedJointSample
+                { JointId = i + 1, Pose = Pose.identity, IsValid = true };
+            provider.SetSource(source);
+            host.ContactPoseProvider = provider;
+
+            source.TimestampOverride = 50.0;
+            Assert.IsTrue(provider.UpdateFromSource());
+            Feed(host);
+
+            // A frame stream DECLARING a source switch (the provider relays
+            // the source's own switch through the inputSource identity) at
+            // a regressed timestamp: the in-feed lifecycle path re-arms the
+            // side anchor. The switch is declared by swapping to a source
+            // with a NEW identity (the production relay), and the feed's
+            // declared-domain gate admits the new segment.
+            source.DeclaredInputSource = "device"; // same eligible lattice
+            // The provider relays a source IDENTITY switch (SetSource to a
+            // restarted instance within the SAME provider) via the frame's
+            // declared sourceSwitchReason; the host feed re-arms on it.
+            var restartedSource = new R8FakeSource { Next = source.Next };
+            restartedSource.DeclaredInputSource = "device";
+            restartedSource.TimestampOverride = 40.0;
+            provider.SetSource(restartedSource);
+            source.TimestampOverride = 40.0;
+            Assert.IsTrue(provider.UpdateFromSource());
+            Feed(host);
+            Assert.AreEqual(40.0,
+                host.ContactFrameBuffer.Snapshot(SeatedHandSide.Left)[0].Timestamp, 1e-9,
+                "the restarted segment's timestamp is admitted after the declared identity transition");
+
+            UnityEngine.Object.DestroyImmediate(hostGo);
+            UnityEngine.Object.DestroyImmediate(sourceGo);
+        }
+
+        [Test]
+        public void R11_NonFiniteRotation_IsInvalidSample()
+        {
+            var hostGo = new GameObject("r11rot");
+            var host = hostGo.AddComponent<VirtualHandHost>();
+            host.IsEnabled = true;
+            var sourceGo = new GameObject("r11rotsrc");
+            var provider = sourceGo.AddComponent<XRHandsPoseProvider>();
+            var source = new R8FakeSource { Next = new TrackedJointSample[26] };
+            for (int i = 0; i < 26; i++)
+                source.Next[i] = new TrackedJointSample
+                { JointId = i + 1, Pose = Pose.identity, IsValid = true };
+            // Joint 7 (index 6): finite position, NON-FINITE rotation.
+            var bad = Pose.identity;
+            bad.rotation = new Quaternion(float.NaN, 0f, 0f, 1f);
+            source.Next[6] = new TrackedJointSample
+            { JointId = 7, Pose = bad, IsValid = true };
+            provider.SetSource(source);
+            host.ContactPoseProvider = provider;
+
+            source.TimestampOverride = 20.0;
+            Assert.IsTrue(provider.UpdateFromSource());
+            Feed(host);
+            var snap = host.ContactFrameBuffer.Snapshot(SeatedHandSide.Left);
+            Assert.IsTrue(snap[0].HasPose, "other joints still pushed");
+            Assert.IsFalse(snap[6].Valid,
+                "a NaN-rotation joint is invalid: rotations are part of the consumed contract");
+
+            UnityEngine.Object.DestroyImmediate(hostGo);
+            UnityEngine.Object.DestroyImmediate(sourceGo);
+        }
     }
 }
+

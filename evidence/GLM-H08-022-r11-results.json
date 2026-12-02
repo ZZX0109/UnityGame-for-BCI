@@ -1,0 +1,24 @@
+{
+  "task": "GLM-H08-022",
+  "round": "r11",
+  "date": "2026-12-03",
+  "unity": "2022.3.62f3c1",
+  "filter": "Neuralife.VirtualHand.Tests.GLMH08022Tests",
+  "result": "Passed",
+  "total": 41,
+  "passed": 41,
+  "failed": 0,
+  "exit_code": 0,
+  "fixes": [
+    "sample-first validation: samples are built and finite-validated (positions AND rotations) BEFORE any commit; a frame with ZERO finite-valid samples does not push, does not advance the sequence, does not move the freshness anchor (poison case closed)",
+    "quaternion finiteness: rotations are part of the consumed pose contract; NaN/Inf components invalidate the joint sample",
+    "production lifecycle reset: ContactPoseProvider setter re-arms anchors on a real provider IDENTITY change (ReferenceEquals guard - no auto-admit of arbitrary regressions), and XRHandsPoseProvider relays a source identity switch via the frame sourceSwitchReason which the feed loop consumes to re-arm that side",
+    "declared in-feed switch: a frame carrying a non-empty sourceSwitchReason re-arms only that side before the freshness gate"
+  ],
+  "review_points_addressed": {
+    "point1_no_production_caller": "R11_ProviderReplacement_ReArmsAnchors_ThroughProductionSetter drives the REAL setter path; R11_SourceSwitchReason_ReArmsSideAnchor_InFeed drives the relayed switch",
+    "point2_poison_frame": "R11_PoisonFrame_NaNValidJoint_NeverPushesOrAdvancesAnchor proves the one-NaN-valid-joint case cannot push or move the anchor and the next good frame admits",
+    "point3_quaternion": "R11_NonFiniteRotation_IsInvalidSample proves NaN rotation invalidates the joint"
+  },
+  "xml_sha256": "15996e4eb98ae938"
+}

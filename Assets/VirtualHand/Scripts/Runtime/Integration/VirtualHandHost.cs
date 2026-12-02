@@ -185,7 +185,19 @@ namespace Neuralife.VirtualHand
         public Neuralife.VirtualHand.XRHandsPoseProvider ContactPoseProvider
         {
             get => contactPoseProvider;
-            set => contactPoseProvider = value;
+            set
+            {
+                // r11 (hb-20261203 review): a REAL provider replacement is a
+                // production lifecycle transition — the new provider's
+                // timestamp domain is unknown, so the freshness anchors
+                // re-arm here (not auto-admitting arbitrary regressions:
+                // only an actual identity change resets).
+                if (!ReferenceEquals(contactPoseProvider, value))
+                {
+                    contactPoseProvider = value;
+                    ResetContactFeedsForSegment();
+                }
+            }
         }
 
         ulong _contactFrameSequence;
@@ -216,13 +228,12 @@ namespace Neuralife.VirtualHand
         /// into the shared buffer so the contact consumers' TickFromHost
         /// consumes REAL host-fed frames. Integrity gates, in order: the
         /// frame must be a MEASURED DEVICE frame (declared inputSource,
-        /// not mirrored, not inferred/replayed), carry a finite timestamp,
-        /// and actually hold valid joint data — then the per-side
-        /// freshness gate admits it (a side is pushed only on NEWER data).
-        /// Segment resets are handled by the provider switching its
-        /// timestamp domain: a REGRESSED (not merely non-advancing)
-        /// timestamp re-arms that side's anchor instead of a permanent
-        /// lockout.
+        /// not mirrored), carry a finite timestamp, then samples are BUILT
+        /// AND VALIDATED FIRST (r11: positions AND rotations finite; at
+        /// least one finite VALID sample required) and only then do the
+        /// per-side freshness gate, sequence counter and anchors commit.
+        /// A poison frame (one valid=true joint with a NaN position) can
+        /// no longer push as measured or advance the anchor.
         /// </summary>
         internal void UpdateContactFrameFeeds()
         {
@@ -247,14 +258,55 @@ namespace Neuralife.VirtualHand
                 if (!string.Equals(frame.inputSource, ContactProvenance,
                         System.StringComparison.Ordinal))
                     continue;
-                // r10: an all-invalid frame carries no measured data.
-                if (!frame.AnyJointValid)
-                    continue;
 
                 // r10: a non-finite timestamp defeats every monotonic
                 // comparison — refused before it can poison the anchor.
                 if (double.IsNaN(frame.timestamp) || double.IsInfinity(frame.timestamp))
                     continue;
+
+                // r11 (hb-20261203 review): BUILD AND VALIDATE FIRST —
+                // validity flags, positions AND rotations are all finite-
+                // checked here; only a sample with a fully finite pose can
+                // stay valid. The commit gate below runs AFTER this pass.
+                var samples =
+                    new Neuralife.VirtualHand.Tracking.TrackedJointSample[
+                        Neuralife.VirtualHand.Tracking.TrackedJointSourceSeam.JointCount];
+                int finiteValid = 0;
+                int n = System.Math.Min(samples.Length, frame.jointPoses.Length);
+                for (int j = 0; j < n; j++)
+                {
+                    bool valid = frame.jointValidity[j];
+                    if (valid)
+                    {
+                        var pose = frame.jointPoses[j];
+                        if (!IsFinite(pose.position) || !IsFinite(pose.rotation))
+                            valid = false; // a non-finite pose is NEVER a valid sample
+                    }
+                    if (valid) finiteValid++;
+                    samples[j] = new Neuralife.VirtualHand.Tracking.TrackedJointSample
+                    {
+                        JointId = j + 1, // official ids are 1..26, array is 0..25
+                        Pose = frame.jointPoses[j],
+                        IsValid = valid,
+                    };
+                }
+
+                // r11: the commit gate — a frame with ZERO finite valid
+                // samples (e.g. the one-NaN-valid-joint poison case) does
+                // NOT push, does NOT advance the sequence, and does NOT
+                // move the freshness anchor.
+                if (finiteValid == 0)
+                    continue;
+
+                // r11: an EXPLICIT source/segment switch declared by the
+                // provider re-arms this side's anchor — the new segment's
+                // timestamp domain starts over (production lifecycle path,
+                // not auto-admitting arbitrary regressions).
+                if (!string.IsNullOrEmpty(frame.sourceSwitchReason))
+                {
+                    _lastPushedFrameTime[sideIdx] = null;
+                    _lastPushedSequence[sideIdx] = 0;
+                }
 
                 // Freshness: a side is pushed only on NEWER data. Cached
                 // frames never re-enter the buffer with a new sequence —
@@ -267,38 +319,22 @@ namespace Neuralife.VirtualHand
                 _lastPushedSequence[sideIdx] = _contactFrameSequence;
                 _lastPushedFrameTime[sideIdx] = frame.timestamp;
 
-                var samples =
-                    new Neuralife.VirtualHand.Tracking.TrackedJointSample[
-                        Neuralife.VirtualHand.Tracking.TrackedJointSourceSeam.JointCount];
-                int n = System.Math.Min(samples.Length, frame.jointPoses.Length);
-                for (int j = 0; j < n; j++)
-                {
-                    // r10: non-finite joint poses are refused per joint —
-                    // an untrusted position can never become a valid sample.
-                    var p = frame.jointPoses[j].position;
-                    if (float.IsNaN(p.x) || float.IsNaN(p.y) || float.IsNaN(p.z)
-                        || float.IsInfinity(p.x) || float.IsInfinity(p.y) || float.IsInfinity(p.z))
-                    {
-                        samples[j] = new Neuralife.VirtualHand.Tracking.TrackedJointSample
-                        {
-                            JointId = j + 1,
-                            IsValid = false,
-                        };
-                        continue;
-                    }
-                    samples[j] = new Neuralife.VirtualHand.Tracking.TrackedJointSample
-                    {
-                        JointId = j + 1, // official ids are 1..26, array is 0..25
-                        Pose = frame.jointPoses[j],
-                        IsValid = frame.jointValidity != null
-                            && j < frame.jointValidity.Length
-                            && frame.jointValidity[j],
-                    };
-                }
                 buffer.Push(side, samples, frame.timestamp, ContactProvenance,
                     _contactFrameSequence, measured: true);
             }
         }
+
+        /// <summary>r11: finite check for a Vector3.</summary>
+        static bool IsFinite(Vector3 v) =>
+            !float.IsNaN(v.x) && !float.IsNaN(v.y) && !float.IsNaN(v.z)
+            && !float.IsInfinity(v.x) && !float.IsInfinity(v.y) && !float.IsInfinity(v.z);
+
+        /// <summary>r11: finite check for a Quaternion (rotation is part of
+        /// the consumed pose contract, so its components are validated too).</summary>
+        static bool IsFinite(Quaternion q) =>
+            !float.IsNaN(q.x) && !float.IsNaN(q.y) && !float.IsNaN(q.z) && !float.IsNaN(q.w)
+            && !float.IsInfinity(q.x) && !float.IsInfinity(q.y)
+            && !float.IsInfinity(q.z) && !float.IsInfinity(q.w);
 
         /// <summary>
         /// r10 (hb-20261203 review): a source/segment RESET (provider restart,
