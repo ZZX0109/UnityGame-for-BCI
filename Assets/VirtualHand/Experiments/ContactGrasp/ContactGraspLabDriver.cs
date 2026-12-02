@@ -69,6 +69,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             public FingerContactHand Hand;
             public FingerContactFinger Finger;
             public bool HasFinger;
+            public bool HasSourceObservation;
             public int ObjectId;
             public string TargetId;
             public long SourceEpoch;
@@ -95,6 +96,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             public string PreviewCommand;
             public bool MapperAccepted;
             public string MapperRefusal;
+            public bool HasMapperObservation;
             public FingerContactHand MapperObservationHand;
             public long MapperObservationEpoch;
             public long MapperObservationRevision;
@@ -264,6 +266,35 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                 host.AuthorizeDeterministicReplayContacts(false);
         }
 
+        void OnDisable()
+        {
+            if (!_initialized)
+                return;
+
+            // Replay capability belongs to this enabled experiment instance.
+            // Detaching also resets provider epochs; a later enable therefore
+            // runs Initialize and explicitly opts in from a clean route.
+            if (host != null)
+            {
+                host.AuthorizeDeterministicReplayContacts(false);
+                host.SetTrackedSource(null, trustedDevice: false);
+            }
+            foreach (ElenaSkinContactSampler sampler in handSamplers ??
+                     Array.Empty<ElenaSkinContactSampler>())
+                sampler?.InvalidateAcceptedSnapshot();
+            palmRuntimeRecorder?.ClearAcceptedRuntimeObservations();
+            _records.Clear();
+            _source = null;
+            _sink = null;
+            _mapper = null;
+            _orderedTargets = null;
+            _autoStages = null;
+            _autoStageIndex = _autoRepeatIndex = _sampleSequence = 0;
+            _sourceTimestamp = 0d;
+            _autoComplete = false;
+            _initialized = false;
+        }
+
         void Update()
         {
             if (!autoRun || _autoComplete || Time.time < _nextAutoStep)
@@ -325,6 +356,8 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             Initialize();
             if (!Finite(sourceTimestamp) || sourceTimestamp < 0d)
                 throw new ArgumentOutOfRangeException(nameof(sourceTimestamp));
+            for (int i = 0; i < _observations.Length; i++)
+                _observations[i].Valid = false;
             ConfigureReplayHandPlacement(layout);
             _source.Publish(sourceTimestamp, leftEpoch, rightEpoch, running);
             trackedProvider.PollFromSource();
@@ -460,6 +493,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                     row = BaseRow("geometry", scenario, phase, hand);
                     row.HasFinger = true;
                     row.Finger = (FingerContactFinger)finger;
+                    row.HasSourceObservation = true;
                     row.SourceEpoch = epoch;
                     row.Revision = revision;
                     row.SourceTimestamp = frame.timestamp;
@@ -498,12 +532,20 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             FingerContactEvent[] events = host.DrainFingerContactEvents();
             foreach (FingerContactEvent contact in events)
             {
+                ObservationContext context = _observations[(int)contact.Hand];
                 int stateIndex = (int)contact.Hand * 5 + (int)contact.Finger;
                 _contactStates[stateIndex] = contact.Type.ToString();
                 var row = BaseRow("contact_event", scenario, phase, contact.Hand);
                 row.HasFinger = true;
                 row.Finger = contact.Finger;
                 row.ObjectId = contact.ObjectId;
+                row.HasSourceObservation = context.Valid;
+                if (context.Valid)
+                {
+                    row.SourceEpoch = context.Epoch;
+                    row.Revision = context.Revision;
+                    row.SourceTimestamp = context.SourceTimestamp;
+                }
                 row.DecisionTime = contact.Time;
                 row.EventSequence = contact.Sequence;
                 row.ContactTruthSource = contact.TruthSource;
@@ -534,6 +576,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                     transition.OwnerHand);
                 row.ObjectId = transition.ObjectId;
                 row.TargetId = target != null ? target.targetId : string.Empty;
+                row.HasSourceObservation = context.Valid;
                 row.SourceEpoch = context.Epoch;
                 row.Revision = context.Revision;
                 row.SourceTimestamp = context.SourceTimestamp;
@@ -547,6 +590,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                 row.ReceiverHand = transition.ReceiverHand?.ToString() ?? string.Empty;
                 row.MapperAccepted = result.Accepted;
                 row.MapperRefusal = result.Refusal.ToString();
+                row.HasMapperObservation = context.Valid;
                 row.MapperObservationHand = observation.Identity.Hand;
                 row.MapperObservationEpoch = observation.Identity.Epoch;
                 row.MapperObservationRevision = observation.Identity.Revision;
@@ -571,6 +615,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             row.Finger = candidate.Sample.Finger;
             row.ObjectId = candidate.Target.objectId;
             row.TargetId = candidate.Target.targetId;
+            row.HasSourceObservation = true;
             row.SourceEpoch = epoch;
             row.Revision = revision;
             row.SourceTimestamp = sourceTimestamp;
@@ -769,7 +814,10 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             new AutoStage("A_LEFT_PINCH", "release_101_left", ContactGraspReplayLayout.Separated, 2),
             new AutoStage("B_HANDOVER", "attach_101_left", ContactGraspReplayLayout.LeftSphere, 2),
             new AutoStage("B_HANDOVER", "receiver_right_grasp", ContactGraspReplayLayout.BothSphere, 2),
-            new AutoStage("B_HANDOVER", "transfer_left_to_right", ContactGraspReplayLayout.RightSphere, 2),
+            // The first sample reflects the routed-pose pipeline delay; the
+            // following two satisfy exit debounce while the object remains at
+            // the receiver. Transfer cannot observe the later release layout.
+            new AutoStage("B_HANDOVER", "transfer_left_to_right", ContactGraspReplayLayout.RightSphere, 3),
             new AutoStage("B_HANDOVER", "release_101_right", ContactGraspReplayLayout.Separated, 2),
             new AutoStage("C_LOST_SWITCH", "attach_101_left", ContactGraspReplayLayout.LeftSphere, 2),
             new AutoStage("C_LOST_SWITCH", "tracking_lost", ContactGraspReplayLayout.LeftSphere, 1,
@@ -803,9 +851,13 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                 ? value.Finger.ToString().ToLowerInvariant() : null).Append(',');
             Number(b, "object_id", value.ObjectId).Append(',');
             Field(b, "target_id", value.TargetId).Append(',');
-            Number(b, "source_epoch", value.SourceEpoch).Append(',');
-            Number(b, "revision", value.Revision).Append(',');
-            Double(b, "source_timestamp", value.SourceTimestamp).Append(',');
+            Bool(b, "has_source_observation", value.HasSourceObservation).Append(',');
+            NullableNumber(b, "source_epoch", value.HasSourceObservation,
+                value.SourceEpoch).Append(',');
+            NullableNumber(b, "revision", value.HasSourceObservation,
+                value.Revision).Append(',');
+            NullableDouble(b, "source_timestamp", value.HasSourceObservation,
+                value.SourceTimestamp).Append(',');
             Double(b, "decision_time", value.DecisionTime).Append(',');
             Number(b, "event_sequence", value.EventSequence).Append(',');
             Number(b, "transition_sequence", value.TransitionSequence).Append(',');
@@ -827,10 +879,13 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             Field(b, "preview_command", value.PreviewCommand).Append(',');
             Bool(b, "mapper_accepted", value.MapperAccepted).Append(',');
             Field(b, "mapper_refusal", value.MapperRefusal).Append(',');
-            Field(b, "mapper_observation_hand",
-                value.MapperObservationHand.ToString().ToLowerInvariant()).Append(',');
-            Number(b, "mapper_observation_epoch", value.MapperObservationEpoch).Append(',');
-            Number(b, "mapper_observation_revision", value.MapperObservationRevision).Append(',');
+            Bool(b, "has_mapper_observation", value.HasMapperObservation).Append(',');
+            NullableField(b, "mapper_observation_hand", value.HasMapperObservation
+                ? value.MapperObservationHand.ToString().ToLowerInvariant() : null).Append(',');
+            NullableNumber(b, "mapper_observation_epoch", value.HasMapperObservation,
+                value.MapperObservationEpoch).Append(',');
+            NullableNumber(b, "mapper_observation_revision", value.HasMapperObservation,
+                value.MapperObservationRevision).Append(',');
             Bool(b, "validity", value.Validity).Append(',');
             Field(b, "invalid_reason", value.InvalidReason);
             return b.Append('}').ToString();
@@ -845,12 +900,20 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
         static StringBuilder Number(StringBuilder b, string name, long value) =>
             b.Append('"').Append(name).Append("\":")
              .Append(value.ToString(CultureInfo.InvariantCulture));
+        static StringBuilder NullableNumber(StringBuilder b, string name, bool hasValue,
+                                            long value) =>
+            hasValue ? Number(b, name, value) :
+                b.Append('"').Append(name).Append("\":null");
         static StringBuilder Number(StringBuilder b, string name, ulong value) =>
             b.Append('"').Append(name).Append("\":")
              .Append(value.ToString(CultureInfo.InvariantCulture));
         static StringBuilder Double(StringBuilder b, string name, double value) =>
             b.Append('"').Append(name).Append("\":")
              .Append(Finite(value) ? value.ToString("R", CultureInfo.InvariantCulture) : "null");
+        static StringBuilder NullableDouble(StringBuilder b, string name, bool hasValue,
+                                            double value) =>
+            hasValue ? Double(b, name, value) :
+                b.Append('"').Append(name).Append("\":null");
         static StringBuilder Float(StringBuilder b, string name, float value) =>
             b.Append('"').Append(name).Append("\":")
              .Append(Finite(value) ? value.ToString("R", CultureInfo.InvariantCulture) : "null");
