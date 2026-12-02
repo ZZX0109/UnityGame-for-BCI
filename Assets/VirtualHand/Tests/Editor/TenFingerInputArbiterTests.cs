@@ -236,27 +236,29 @@ namespace Neuralife.VirtualHand.Tests
         {
             var ingress = new GameObject("IngressRetry").AddComponent<KeyboardContactIngress>();
 
-            // Stale history typed in one batch: episode 1 released BEFORE
-            // binding, so its Up was never forwarded — the ingress finger
-            // stays busy through the first batch.
+            // r10 semantics: an arbiter-CLOSED episode replays atomically
+            // (Down→Up paired), so a busy-finger refusal at the ingress can
+            // only be produced by a LIVE hold. Inject one directly at the
+            // ingress (scene-side live contact, independent episode id).
+            Assert.IsTrue(ingress.HandleContactDown(900, KeyboardLab.Finger.LeftIndex, 'F', Probe('F')),
+                "the scene-side live contact occupies LeftIndex");
+
             var first = arbiter.Press(KeyboardLab.Finger.LeftIndex, 'F', Probe('F'), 0.1);
-            char k;
-            var refusal = TenFingerInputArbiter.RefusalReason.None;
-            arbiter.Release(KeyboardLab.Finger.LeftIndex, first.EpisodeId, 0.2, out k, out refusal);
-            var third = arbiter.Press(KeyboardLab.Finger.LeftIndex, 'F', Probe('F'), 0.3);
-            Assert.IsTrue(third.Granted);
+            Assert.IsTrue(first.Granted);
 
-            // Batch: ep1 Down admitted (typed); ep3 Down refused (busy) —
-            // and crucially NOT marked typed.
-            Assert.AreEqual(1, arbiter.TypeGrantedPresses(new List<long> { first.EpisodeId, third.EpisodeId }, ingress));
-            Assert.AreEqual("F", ingress.Text);
+            // Drain: ep1 Down refused (LeftIndex busy at the ingress) — and
+            // crucially NOT marked typed.
+            Assert.AreEqual(0, arbiter.TypeGrantedPresses(new List<long> { first.EpisodeId }, ingress));
+            Assert.AreEqual("F", ingress.Text,
+                "only the injected scene contact has typed; ep1 contributed nothing");
 
-            // Recovery: the scene ends episode 1's live contact.
-            Assert.IsTrue(ingress.HandleContactUp(first.EpisodeId, KeyboardLab.Finger.LeftIndex));
+            // Recovery: the scene ends the live contact; the finger frees.
+            Assert.IsTrue(ingress.HandleContactUp(900, KeyboardLab.Finger.LeftIndex));
 
-            // The retry SUCCEEDS — proof episode 3 was never committed
-            // before acceptance (v19 skipped it as replayed forever).
-            Assert.AreEqual(1, arbiter.TypeGrantedPresses(new List<long> { third.EpisodeId }, ingress));
+            // The retry SUCCEEDS — proof episode 1 was never committed
+            // before acceptance (v19 skipped it as replayed forever). Text
+            // gains its F on top of the injected contact's F.
+            Assert.AreEqual(1, arbiter.TypeGrantedPresses(new List<long> { first.EpisodeId }, ingress));
             Assert.AreEqual("FF", ingress.Text);
         }
 
@@ -486,6 +488,116 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(1, arb.TypeGrantedPresses(new[] { index.EpisodeId }, ingress));
             Assert.IsFalse(ingress.HandleThumbDown(index.EpisodeId, (int)HandDigit.LeftIndex, ' ', Vector3.zero),
                 "a letter episode may not re-enter via the thumb channel");
+        }
+
+        // ---- r10 (hb-20261202-1517): short-press and same-batch replay ----
+
+        [Test]
+        public void R10_ThumbShortPress_BeforeFirstDrain_StillTypesSpace()
+        {
+            var arb = new TenFingerInputArbiter();
+            var ingress = new GameObject("ingress3").AddComponent<KeyboardContactIngress>();
+            arb.BindIngress(ingress);
+
+            // Down then Up BOTH happen before the caller ever drains the
+            // granted episode: a thumb short press.
+            var press = arb.PressDigit(HandDigit.LeftThumb, Vector3.zero, 1.0);
+            Assert.IsTrue(press.Granted);
+            char key;
+            TenFingerInputArbiter.RefusalReason refusal;
+            Assert.IsTrue(arb.ReleaseDigit(HandDigit.LeftThumb, press.EpisodeId, 1.1,
+                out key, out refusal));
+            Assert.AreEqual(' ', key);
+
+            // The drain happens last: the released thumb episode must still
+            // resolve its KEY (the r10 releasedEpisodeKeys fix) and type an
+            // atomic Down→Up pair, leaving no stuck live space.
+            Assert.AreEqual(1, arb.TypeGrantedPresses(new[] { press.EpisodeId }, ingress),
+                "the short-pressed thumb must type exactly once at drain");
+            Assert.AreEqual(1, ingress.ConfirmedCount);
+            Assert.IsFalse(ingress.IsThumbHeld((int)HandDigit.LeftThumb),
+                "atomic terminal replay must not leave a live space");
+        }
+
+        [Test]
+        public void R10_LetterShortPress_BeforeFirstDrain_TypesCompletePair()
+        {
+            var arb = new TenFingerInputArbiter();
+            var ingress = new GameObject("ingress4").AddComponent<KeyboardContactIngress>();
+            arb.BindIngress(ingress);
+
+            var press = arb.Press(KeyboardLab.Finger.RightIndex, 'J', Probe('J'), 1.0);
+            Assert.IsTrue(press.Granted);
+            char key;
+            TenFingerInputArbiter.RefusalReason refusal;
+            Assert.IsTrue(arb.Release(KeyboardLab.Finger.RightIndex, press.EpisodeId, 1.2,
+                out key, out refusal));
+            Assert.AreEqual('J', key);
+
+            // Drain after release: the letter path also pairs Down→Up
+            // atomically (no terminal-less live 'J' at the ingress).
+            Assert.AreEqual(1, arb.TypeGrantedPresses(new[] { press.EpisodeId }, ingress),
+                "the short-pressed letter must type exactly once at drain");
+            Assert.AreEqual(1, ingress.ConfirmedCount);
+            Assert.IsFalse(ingress.IsHeld(KeyboardLab.Finger.RightIndex),
+                "the letter channel must end released after atomic replay");
+            Assert.AreEqual("J", ingress.Text,
+                "the short press lands exactly one J once its pair replays");
+        }
+
+        [Test]
+        public void R10_SameBatchDownThenUp_BothPathsTenDigits()
+        {
+            var arb = new TenFingerInputArbiter();
+            var ingress = new GameObject("ingress5").AddComponent<KeyboardContactIngress>();
+            arb.BindIngress(ingress);
+
+            // All ten digits: press and release inside one batch, then a
+            // single drain — the positive-case cross-check the review asks
+            // for, exercising BOTH the thumb and letter code paths.
+            var thumbL = arb.PressDigit(HandDigit.LeftThumb, Vector3.zero, 1.0);
+            var thumbR = arb.PressDigit(HandDigit.RightThumb, Vector3.zero, 1.0);
+            Assert.IsTrue(thumbL.Granted && thumbR.Granted);
+
+            var letterDigits = new[]
+            {
+                HandDigit.LeftIndex, HandDigit.LeftMiddle, HandDigit.LeftRing, HandDigit.LeftPinky,
+                HandDigit.RightIndex, HandDigit.RightMiddle, HandDigit.RightRing, HandDigit.RightPinky,
+            };
+            char[] homeKeys = { 'F', 'D', 'S', 'A', 'J', 'K', 'L', 'P' };
+            var letterIds = new List<long>();
+            for (int i = 0; i < letterDigits.Length; i++)
+            {
+                var g = arb.PressDigit(letterDigits[i], Probe(homeKeys[i]), 1.0);
+                Assert.IsTrue(g.Granted, letterDigits[i] + " must grant");
+                letterIds.Add(g.EpisodeId);
+            }
+            Assert.AreEqual(10, arb.ActiveHoldCount, "all ten digits hold simultaneously");
+
+            char k;
+            TenFingerInputArbiter.RefusalReason r;
+            Assert.IsTrue(arb.ReleaseDigit(HandDigit.LeftThumb, thumbL.EpisodeId, 1.4, out k, out r));
+            Assert.IsTrue(arb.ReleaseDigit(HandDigit.RightThumb, thumbR.EpisodeId, 1.4, out k, out r));
+            for (int i = 0; i < letterDigits.Length; i++)
+            {
+                Assert.IsTrue(arb.ReleaseDigit(letterDigits[i], letterIds[i], 1.6, out k, out r),
+                    letterDigits[i] + " must release by identity");
+            }
+            Assert.AreEqual(0, arb.ActiveHoldCount);
+
+            // ONE drain of everything: each of the 10 episodes types an
+            // atomic Down→Up pair; no live key and no stuck space remains.
+            var ids = new List<long>(letterIds) { thumbL.EpisodeId, thumbR.EpisodeId };
+            Assert.AreEqual(10, arb.TypeGrantedPresses(ids, ingress),
+                "all ten short presses must type at the single drain");
+            Assert.AreEqual(10, ingress.ConfirmedCount, "ten Downs confirmed");
+            foreach (KeyboardLab.Finger f in System.Enum.GetValues(typeof(KeyboardLab.Finger)))
+            {
+                Assert.IsFalse(ingress.IsHeld(f),
+                    f + " must not be stuck held after atomic replay");
+            }
+            Assert.IsFalse(ingress.IsThumbHeld((int)HandDigit.LeftThumb));
+            Assert.IsFalse(ingress.IsThumbHeld((int)HandDigit.RightThumb));
         }
     }
 }

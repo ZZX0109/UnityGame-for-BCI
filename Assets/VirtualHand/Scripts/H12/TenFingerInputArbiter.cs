@@ -279,6 +279,11 @@ namespace Neuralife.VirtualHand
                 releasedCount++;
                 releasedThumbProbes[episodeId] = ep.ProbePositionMeters;
                 releasedThumbChannels[episodeId] = (int)digit;
+                // r10: the released thumb keeps its KEY identity so a short
+                // press (Down then Up both before the batch drain) still
+                // resolves through TryGetEpisodeKey when the grant is finally
+                // consumed — without this, the space press is silently lost.
+                releasedEpisodeKeys[episodeId] = ep.Key;
                 // r9: THUMB release forwards the Up through the dedicated
                 // thumb channel (independent ids end to end — no Index
                 // aliasing), mirroring arbiter truth at the ingress.
@@ -503,12 +508,28 @@ namespace Neuralife.VirtualHand
                     if (ingress.HandleThumbDown(episodeId, channel, key, probePosition))
                     {
                         typedEpisodes.Add(episodeId);
+                        // r10: atomic ordered Down/terminal replay — an
+                        // episode the arbiter already closed (short press:
+                        // Up consumed before this drain) must not leave a
+                        // terminal-less live key at the ingress. The Up is
+                        // delivered immediately after its accepted Down.
+                        if (!EpisodeIsLive(episodeId))
+                        {
+                            ingress.HandleThumbUp(episodeId, channel);
+                        }
                     }
                     continue;
                 }
                 if (ingress.HandleContactDown(episodeId, fingerOfEpisode(episodeId), key, probePosition))
                 {
                     typedEpisodes.Add(episodeId);
+                    // r10: same atomic Down/terminal pairing for the letter
+                    // path — replaying a released letter episode yields a
+                    // complete Down→Up pair, never a stuck live key.
+                    if (!EpisodeIsLive(episodeId))
+                    {
+                        ingress.HandleContactUp(episodeId, fingerOfEpisode(episodeId));
+                    }
                 }
             }
             return ingress.ConfirmedCount - typedBefore;
@@ -526,6 +547,20 @@ namespace Neuralife.VirtualHand
                 }
             }
             return releasedThumbChannels.TryGetValue(episodeId, out channel);
+        }
+
+        /// <summary>
+        /// r10: is the episode still open at the arbiter (a hold whose id
+        /// matches)? Closed episodes replayed through TypeGrantedPresses get
+        /// their terminal forwarded atomically after the Down.
+        /// </summary>
+        private bool EpisodeIsLive(long episodeId)
+        {
+            foreach (var kv in thumbHolds)
+                if (kv.Value.Id == episodeId) return true;
+            foreach (var kv in holds)
+                if (kv.Value.Id == episodeId) return true;
+            return false;
         }
 
         private readonly Dictionary<long, int> releasedThumbChannels =
