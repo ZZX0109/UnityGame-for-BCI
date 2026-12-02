@@ -493,6 +493,75 @@ namespace Neuralife.VirtualHand.Tests
         // ---- r10 (hb-20261202-1517): short-press and same-batch replay ----
 
         [Test]
+        public void R11_CausallyImpossibleThumbTerminal_Refused()
+        {
+            var arb = new TenFingerInputArbiter();
+            var ingress = new GameObject("ingress6").AddComponent<KeyboardContactIngress>();
+            arb.BindIngress(ingress);
+
+            var press = arb.PressDigit(HandDigit.LeftThumb, Vector3.zero, 1.0);
+            Assert.IsTrue(press.Granted);
+            char key;
+            TenFingerInputArbiter.RefusalReason refusal;
+            // Up at 0.9 predates the Down at 1.0: causally impossible.
+            Assert.IsFalse(arb.ReleaseDigit(HandDigit.LeftThumb, press.EpisodeId, 0.9,
+                out key, out refusal),
+                "a terminal older than its acquisition must be refused");
+            Assert.AreEqual(TenFingerInputArbiter.RefusalReason.InvalidTerminalTime,
+                refusal);
+            Assert.IsTrue(arb.IsThumbHeld(HandDigit.LeftThumb),
+                "the hold survives an impossible terminal");
+            // A proper terminal still works afterwards.
+            Assert.IsTrue(arb.ReleaseDigit(HandDigit.LeftThumb, press.EpisodeId, 1.2,
+                out key, out refusal));
+        }
+
+        [Test]
+        public void R11_AbortAll_And_ReleaseAll_CloseTypedThumbChannel()
+        {
+            var arb = new TenFingerInputArbiter();
+            var ingress = new GameObject("ingress7").AddComponent<KeyboardContactIngress>();
+            arb.BindIngress(ingress);
+
+            var press = arb.PressDigit(HandDigit.RightThumb, Vector3.zero, 1.0);
+            Assert.IsTrue(press.Granted);
+            arb.TypeGrantedPresses(new[] { press.EpisodeId }, ingress);
+            Assert.IsTrue(ingress.IsThumbHeld((int)HandDigit.RightThumb));
+
+            // AbortAll: the typed thumb must NOT survive as a live channel.
+            arb.AbortAll();
+            Assert.IsFalse(ingress.IsThumbHeld((int)HandDigit.RightThumb),
+                "AbortAll must close a typed thumb's live ingress state");
+            Assert.AreEqual(0, arb.ActiveHoldCount);
+
+            // ReleaseAll on a fresh typed thumb closes it too.
+            var press2 = arb.PressDigit(HandDigit.RightThumb, Vector3.zero, 2.0);
+            Assert.IsTrue(press2.Granted);
+            arb.TypeGrantedPresses(new[] { press2.EpisodeId }, ingress);
+            Assert.IsTrue(ingress.IsThumbHeld((int)HandDigit.RightThumb));
+            arb.ReleaseAll(2.5);
+            Assert.IsFalse(ingress.IsThumbHeld((int)HandDigit.RightThumb),
+                "ReleaseAll must close a typed thumb's live ingress state");
+        }
+
+        [Test]
+        public void R11_ResetSession_ClearsThumbLiveState()
+        {
+            var arb = new TenFingerInputArbiter();
+            var ingress = new GameObject("ingress8").AddComponent<KeyboardContactIngress>();
+            arb.BindIngress(ingress);
+
+            var press = arb.PressDigit(HandDigit.LeftThumb, Vector3.zero, 1.0);
+            arb.TypeGrantedPresses(new[] { press.EpisodeId }, ingress);
+            Assert.IsTrue(ingress.IsThumbHeld((int)HandDigit.LeftThumb));
+
+            ingress.ResetSession();
+            Assert.IsFalse(ingress.IsThumbHeld((int)HandDigit.LeftThumb),
+                "ResetSession must clear the thumb live-state");
+            Assert.AreEqual(string.Empty, ingress.Text);
+        }
+
+        [Test]
         public void R10_ThumbShortPress_BeforeFirstDrain_StillTypesSpace()
         {
             var arb = new TenFingerInputArbiter();

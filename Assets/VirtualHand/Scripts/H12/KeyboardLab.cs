@@ -344,6 +344,9 @@ namespace Neuralife.VirtualHand
             heldByFinger.Clear();
             fingerLiveEpisode.Clear();
             confirmedEpisodes.Clear();
+            // r11: thumb channels are buffer state too — a reset must not
+            // leave a stuck live space channel behind.
+            thumbLive.Clear();
         }
     }
 }

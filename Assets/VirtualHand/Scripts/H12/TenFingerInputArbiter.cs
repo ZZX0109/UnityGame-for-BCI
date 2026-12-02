@@ -274,6 +274,15 @@ namespace Neuralife.VirtualHand
                     refusal = RefusalReason.InvalidTerminalTime;
                     return false;
                 }
+                // r11 (hb-20261202-1613): a terminal that PRE-DATES its
+                // acquisition is causally impossible — it must not consume
+                // the hold, same rule the letter path enforces. The review's
+                // probe (Down at 1.0, Up at 0.9) found this missing.
+                if (timeSeconds < ep.AcquiredTimeSeconds)
+                {
+                    refusal = RefusalReason.InvalidTerminalTime;
+                    return false;
+                }
                 thumbHolds.Remove(digit);
                 releasedKey = ep.Key;
                 releasedCount++;
@@ -430,7 +439,7 @@ namespace Neuralife.VirtualHand
             {
                 return null;
             }
-            var terminals = new List<TerminalEvent>(holds.Count);
+            var terminals = new List<TerminalEvent>(holds.Count + thumbHolds.Count);
             foreach (var kv in holds)
             {
                 terminals.Add(new TerminalEvent
@@ -448,6 +457,20 @@ namespace Neuralife.VirtualHand
                 }
             }
             holds.Clear();
+            // r11 (hb-20261202-1613): a typed thumb must not survive a
+            // ReleaseAll either — terminate every thumb hold with its
+            // forwarded Up so no live space stays at the ingress.
+            foreach (var kv in thumbHolds)
+            {
+                if (_bridgeIngress != null && typedEpisodes.Contains(kv.Value.Id))
+                {
+                    _bridgeIngress.HandleThumbUp(kv.Value.Id, (int)kv.Key);
+                }
+                releasedThumbProbes[kv.Value.Id] = kv.Value.ProbePositionMeters;
+                releasedThumbChannels[kv.Value.Id] = (int)kv.Key;
+                releasedEpisodeKeys[kv.Value.Id] = kv.Value.Key;
+            }
+            thumbHolds.Clear();
             return terminals;
         }
 
@@ -459,7 +482,18 @@ namespace Neuralife.VirtualHand
         /// </summary>
         public int AbortAll()
         {
-            int count = holds.Count;
+            int count = holds.Count + thumbHolds.Count;
+            // r11: a TYPED thumb episode is live at the ingress — aborting
+            // it must close that live state or the space stays held forever
+            // (the review's C# probe found exactly this leak).
+            foreach (var kv in thumbHolds)
+            {
+                if (_bridgeIngress != null && typedEpisodes.Contains(kv.Value.Id))
+                {
+                    _bridgeIngress.HandleThumbUp(kv.Value.Id, (int)kv.Key);
+                }
+            }
+            thumbHolds.Clear();
             holds.Clear();
             return count;
         }

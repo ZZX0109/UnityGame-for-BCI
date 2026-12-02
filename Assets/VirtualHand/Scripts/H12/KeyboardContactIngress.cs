@@ -216,6 +216,10 @@ namespace Neuralife.VirtualHand
             buffer.Reset();
             liveEpisodes.Clear();
             consumedEpisodes.Clear();
+            // r11 (hb-20261202-1613): the thumb live-state must reset with
+            // everything else, or a thumb held before the reset survives
+            // as a stuck space channel.
+            thumbLive.Clear();
             confirmedCount = 0;
             duplicateCount = 0;
             missedCount = 0;
