@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="9" result="Passed" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-02 09:47:58Z" end-time="2026-12-02 09:47:58Z" duration="0.059568">
+  <test-suite type="TestSuite" id="1763" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="669" result="Passed" start-time="2026-12-02 09:47:58Z" end-time="2026-12-02 09:47:58Z" duration="0.059568" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1829" name="Neuralife.VirtualHand.Editor.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h01-102/Library/ScriptAssemblies/Neuralife.VirtualHand.Editor.Tests.dll" runstate="Runnable" testcasecount="58" result="Passed" start-time="2026-12-02 09:47:58Z" end-time="2026-12-02 09:47:58Z" duration="0.046555" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="36100" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1830" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="58" result="Passed" start-time="2026-12-02 09:47:58Z" end-time="2026-12-02 09:47:58Z" duration="0.046302" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1831" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="58" result="Passed" start-time="2026-12-02 09:47:58Z" end-time="2026-12-02 09:47:58Z" duration="0.043365" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1832" name="Editor" fullname="Neuralife.VirtualHand.Editor" runstate="Runnable" testcasecount="47" result="Passed" start-time="2026-12-02 09:47:58Z" end-time="2026-12-02 09:47:58Z" duration="0.040333" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1833" name="Tests" fullname="Neuralife.VirtualHand.Editor.Tests" runstate="Runnable" testcasecount="47" result="Passed" start-time="2026-12-02 09:47:58Z" end-time="2026-12-02 09:47:58Z" duration="0.037249" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1764" name="ElenaRigProfileValidatorTests" fullname="Neuralife.VirtualHand.Editor.Tests.ElenaRigProfileValidatorTests" classname="Neuralife.VirtualHand.Editor.Tests.ElenaRigProfileValidatorTests" runstate="Runnable" testcasecount="9" result="Passed" start-time="2026-12-02 09:47:58Z" end-time="2026-12-02 09:47:58Z" duration="0.033418" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1768" name="DuplicateBinding_IsFail" fullname="Neuralife.VirtualHand.Editor.Tests.ElenaRigProfileValidatorTests.DuplicateBinding_IsFail" methodname="DuplicateBinding_IsFail" classname="Neuralife.VirtualHand.Editor.Tests.ElenaRigProfileValidatorTests" runstate="Runnable" seed="410214975" result="Passed" start-time="2026-12-02 09:47:58Z" end-time="2026-12-02 09:47:58Z" duration="0.009605" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1772" name="EmptyBindings_AreUnobservable_NotFail" fullname="Neuralife.VirtualHand.Editor.Tests.ElenaRigProfileValidatorTests.EmptyBindings_AreUnobservable_NotFail" methodname="EmptyBindings_AreUnobservable_NotFail" classname="Neuralife.VirtualHand.Editor.Tests.ElenaRigProfileValidatorTests" runstate="Runnable" seed="175154281" result="Passed" start-time="2026-12-02 09:47:58Z" end-time="2026-12-02 09:47:58Z" duration="0.000501" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1767" name="MissingPath_IsFail" fullname="Neuralife.VirtualHand.Editor.Tests.ElenaRigProfileValidatorTests.MissingPath_IsFail" methodname="MissingPath_IsFail" classname="Neuralife.VirtualHand.Editor.Tests.ElenaRigProfileValidatorTests" runstate="Runnable" seed="399368305" result="Passed" start-time="2026-12-02 09:47:58Z" end-time="2026-12-02 09:47:58Z" duration="0.001164" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1769" name="MultiBoneChannel_IsNotADuplicate" fullname="Neuralife.VirtualHand.Editor.Tests.ElenaRigProfileValidatorTests.MultiBoneChannel_IsNotADuplicate" methodname="MultiBoneChannel_IsNotADuplicate" classname="Neuralife.VirtualHand.Editor.Tests.ElenaRigProfileValidatorTests" runstate="Runnable" seed="489221633" result="Passed" start-time="2026-12-02 09:47:58Z" end-time="2026-12-02 09:47:58Z" duration="0.000329" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1773" name="OpenCloseDelta_ProducesAxisAndAngle" fullname="Neuralife.VirtualHand.Editor.Tests.ElenaRigProfileValidatorTests.OpenCloseDelta_ProducesAxisAndAngle" methodname="OpenCloseDelta_ProducesAxisAndAngle" classname="Neuralife.VirtualHand.Editor.Tests.ElenaRigProfileValidatorTests" runstate="Runnable" seed="412762837" result="Passed" start-time="2026-12-02 09:47:58Z" end-time="2026-12-02 09:47:58Z" duration="0.001824" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1771" name="OppositeQuaternions_AreTheSameRotation_Unobservable" fullname="Neuralife.VirtualHand.Editor.Tests.ElenaRigProfileValidatorTests.OppositeQuaternions_AreTheSameRotation_Unobservable" methodname="OppositeQuaternions_AreTheSameRotation_Unobservable" classname="Neuralife.VirtualHand.Editor.Tests.ElenaRigProfileValidatorTests" runstate="Runnable" seed="1913071288" result="Passed" start-time="2026-12-02 09:47:58Z" end-time="2026-12-02 09:47:58Z" duration="0.000167" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1766" name="RealAssets_BilateralDifferenceIsReported" fullname="Neuralife.VirtualHand.Editor.Tests.ElenaRigProfileValidatorTests.RealAssets_BilateralDifferenceIsReported" methodname="RealAssets_BilateralDifferenceIsReported" classname="Neuralife.VirtualHand.Editor.Tests.ElenaRigProfileValidatorTests" runstate="Runnable" seed="1573732172" result="Passed" start-time="2026-12-02 09:47:58Z" end-time="2026-12-02 09:47:58Z" duration="0.006559" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1765" name="RealAssets_BothSidesProduceOrderedEvidence" fullname="Neuralife.VirtualHand.Editor.Tests.ElenaRigProfileValidatorTests.RealAssets_BothSidesProduceOrderedEvidence" methodname="RealAssets_BothSidesProduceOrderedEvidence" classname="Neuralife.VirtualHand.Editor.Tests.ElenaRigProfileValidatorTests" runstate="Runnable" seed="1334570102" result="Passed" start-time="2026-12-02 09:47:58Z" end-time="2026-12-02 09:47:58Z" duration="0.003316" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1770" name="ZeroAngle_IsUnobservable" fullname="Neuralife.VirtualHand.Editor.Tests.ElenaRigProfileValidatorTests.ZeroAngle_IsUnobservable" methodname="ZeroAngle_IsUnobservable" classname="Neuralife.VirtualHand.Editor.Tests.ElenaRigProfileValidatorTests" runstate="Runnable" seed="1682213590" result="Passed" start-time="2026-12-02 09:47:58Z" end-time="2026-12-02 09:47:58Z" duration="0.000519" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
