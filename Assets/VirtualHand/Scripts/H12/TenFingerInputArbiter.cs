@@ -23,7 +23,21 @@ namespace Neuralife.VirtualHand
     /// from the accepted H12-101 shared types; extending it to ten would
     /// ripple through accepted H12-101 code and the frozen keyboard
     /// geometry. The arbiter is layout-generic over the enum's range.
+    ///
+    /// Rework r7 (kimi-k3 review): TEN-DIGIT coverage is now explicit.
+    /// A <see cref="HandDigit"/> axis (all 10 digits incl. both thumbs)
+    /// maps onto the arbiter: letter digits keep their KeyboardLab.Finger
+    /// channels; each thumb gets its own INDEPENDENT channel holding the
+    /// SPACE key (' '), so all ten digits can hold simultaneously.
+    /// Conflict and episode semantics are identical on both channels.
     /// </summary>
+    /// <summary>All ten digits of both hands (rework r7).</summary>
+    public enum HandDigit
+    {
+        LeftThumb = 0, LeftIndex = 1, LeftMiddle = 2, LeftRing = 3, LeftPinky = 4,
+        RightThumb = 5, RightIndex = 6, RightMiddle = 7, RightRing = 8, RightPinky = 9,
+    }
+
     public sealed class TenFingerInputArbiter
     {
         /// <summary>Why a press/release request was refused. Typed, never a string.</summary>
@@ -83,6 +97,12 @@ namespace Neuralife.VirtualHand
 
         private long nextEpisodeId;
         private int grantedCount;
+        // Rework r7: independent per-thumb channels (space key). Keyed by
+        // HandDigit so LeftThumb and RightThumb hold simultaneously.
+        private readonly Dictionary<HandDigit, Episode> thumbHolds =
+            new Dictionary<HandDigit, Episode>();
+        /// <summary>The key the thumb channels hold (independent of A-Z).</summary>
+        public const char ThumbKey = ' ';
         private int refusedCount;
         private int staleReleaseCount;
         private int releasedCount;
@@ -95,7 +115,7 @@ namespace Neuralife.VirtualHand
 
         public int ReleasedCount { get { return releasedCount; } }
 
-        public int ActiveHoldCount { get { return holds.Count; } }
+        public int ActiveHoldCount { get { return holds.Count + thumbHolds.Count; } }
 
         /// <summary>Snapshot of the current holds with full episode identity.</summary>
         public Hold[] HoldSnapshot()
@@ -181,6 +201,133 @@ namespace Neuralife.VirtualHand
             result.EpisodeId = nextEpisodeId;
             result.TimeSeconds = timeSeconds;
             return result;
+        }
+
+        /// <summary>
+        /// Rework r7: presses with a DIGIT (all ten). Letter digits route to
+        /// the inherited 8-finger letter channels; a thumb digit opens an
+        /// INDEPENDENT thumb channel holding the SPACE key. Episode,
+        /// conflict and time semantics are identical on both channels.
+        /// </summary>
+        public PressResult PressDigit(HandDigit digit, Vector3 probePositionMeters, double timeSeconds)
+        {
+            var result = new PressResult
+            {
+                Finger = KeyboardLab.Finger.LeftPinky, // placeholder; thumbs hold no letter
+                Key = ThumbKey,
+                TimeSeconds = timeSeconds,
+            };
+
+            if (digit == HandDigit.LeftThumb || digit == HandDigit.RightThumb)
+            {
+                if (double.IsNaN(timeSeconds) || double.IsInfinity(timeSeconds))
+                {
+                    result.Refusal = RefusalReason.InvalidTerminalTime;
+                    refusedCount++;
+                    return result;
+                }
+                if (thumbHolds.ContainsKey(digit))
+                {
+                    result.Refusal = RefusalReason.FingerAlreadyHolding;
+                    refusedCount++;
+                    return result;
+                }
+                nextEpisodeId++;
+                thumbHolds[digit] = new Episode
+                {
+                    Id = nextEpisodeId,
+                    Key = ThumbKey,
+                    AcquiredTimeSeconds = timeSeconds,
+                    ProbePositionMeters = probePositionMeters,
+                };
+                grantedCount++;
+                result.Granted = true;
+                result.EpisodeId = nextEpisodeId;
+                return result;
+            }
+
+            KeyboardLab.Finger letterFinger = DigitToLetterFinger(digit);
+            return Press(letterFinger, DigitToDeclaredKey(digit), probePositionMeters, timeSeconds);
+        }
+
+        /// <summary>
+        /// Rework r7: releases a digit's hold by episode identity. Thumb
+        /// channels release from the thumb map; letter digits fall through
+        /// to the episode-identified letter release.
+        /// </summary>
+        public bool ReleaseDigit(HandDigit digit, long episodeId, double timeSeconds,
+            out char releasedKey, out RefusalReason refusal)
+        {
+            releasedKey = default;
+            refusal = RefusalReason.None;
+            if (digit == HandDigit.LeftThumb || digit == HandDigit.RightThumb)
+            {
+                Episode ep;
+                if (!thumbHolds.TryGetValue(digit, out ep) || ep.Id != episodeId)
+                {
+                    staleReleaseCount++;
+                    refusal = RefusalReason.StaleEpisode;
+                    return false;
+                }
+                if (double.IsNaN(timeSeconds) || double.IsInfinity(timeSeconds))
+                {
+                    refusal = RefusalReason.InvalidTerminalTime;
+                    return false;
+                }
+                thumbHolds.Remove(digit);
+                releasedKey = ep.Key;
+                releasedCount++;
+                return true;
+            }
+            return Release(DigitToLetterFinger(digit), episodeId, timeSeconds,
+                out releasedKey, out refusal);
+        }
+
+        /// <summary>Rework r7: is the given thumb channel currently holding?</summary>
+        public bool IsThumbHeld(HandDigit digit)
+        {
+            return thumbHolds.ContainsKey(digit);
+        }
+
+        /// <summary>Rework r7: the live thumb episode id, or 0 when idle.</summary>
+        public long ThumbEpisode(HandDigit digit)
+        {
+            Episode ep;
+            return thumbHolds.TryGetValue(digit, out ep) ? ep.Id : 0;
+        }
+
+        /// <summary>Maps a non-thumb digit to its letter-channel finger.</summary>
+        private static KeyboardLab.Finger DigitToLetterFinger(HandDigit digit)
+        {
+            switch (digit)
+            {
+                case HandDigit.LeftIndex: return KeyboardLab.Finger.LeftIndex;
+                case HandDigit.LeftMiddle: return KeyboardLab.Finger.LeftMiddle;
+                case HandDigit.LeftRing: return KeyboardLab.Finger.LeftRing;
+                case HandDigit.LeftPinky: return KeyboardLab.Finger.LeftPinky;
+                case HandDigit.RightIndex: return KeyboardLab.Finger.RightIndex;
+                case HandDigit.RightMiddle: return KeyboardLab.Finger.RightMiddle;
+                case HandDigit.RightRing: return KeyboardLab.Finger.RightRing;
+                case HandDigit.RightPinky: return KeyboardLab.Finger.RightPinky;
+                default: return KeyboardLab.Finger.LeftPinky;
+            }
+        }
+
+        /// <summary>The letter a non-thumb digit declares (its home-key anchor).</summary>
+        private static char DigitToDeclaredKey(HandDigit digit)
+        {
+            switch (digit)
+            {
+                case HandDigit.LeftIndex: return 'F';
+                case HandDigit.LeftMiddle: return 'D';
+                case HandDigit.LeftRing: return 'S';
+                case HandDigit.LeftPinky: return 'A';
+                case HandDigit.RightIndex: return 'J';
+                case HandDigit.RightMiddle: return 'K';
+                case HandDigit.RightRing: return 'L';
+                case HandDigit.RightPinky: return 'P'; // the only right-pinky letter in the A-Z layout
+                default: return 'A';
+            }
         }
 
         /// <summary>

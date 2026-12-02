@@ -294,5 +294,76 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(ra.EpisodeId, rb.EpisodeId);
             Assert.AreEqual(a.ActiveHoldCount, b.ActiveHoldCount);
         }
+
+        [Test]
+        public void R7_AllTenDigits_HoldSimultaneously()
+        {
+            var arb = new TenFingerInputArbiter();
+            var probe = Vector3.zero;
+
+            // Both thumbs hold SPACE on their own independent channels.
+            Assert.IsTrue(arb.PressDigit(HandDigit.LeftThumb, probe, 1.0).Granted);
+            Assert.IsTrue(arb.PressDigit(HandDigit.RightThumb, probe, 1.1).Granted);
+            Assert.IsTrue(arb.IsThumbHeld(HandDigit.LeftThumb));
+            Assert.IsTrue(arb.IsThumbHeld(HandDigit.RightThumb));
+
+            // The eight letter digits hold their home keys at the same time.
+            Assert.IsTrue(arb.PressDigit(HandDigit.LeftPinky, probe, 1.2).Granted);
+            Assert.IsTrue(arb.PressDigit(HandDigit.LeftRing, probe, 1.3).Granted);
+            Assert.IsTrue(arb.PressDigit(HandDigit.LeftMiddle, probe, 1.4).Granted);
+            Assert.IsTrue(arb.PressDigit(HandDigit.LeftIndex, probe, 1.5).Granted);
+            Assert.IsTrue(arb.PressDigit(HandDigit.RightIndex, probe, 1.6).Granted);
+            Assert.IsTrue(arb.PressDigit(HandDigit.RightMiddle, probe, 1.7).Granted);
+            Assert.IsTrue(arb.PressDigit(HandDigit.RightRing, probe, 1.8).Granted);
+            Assert.IsTrue(arb.PressDigit(HandDigit.RightPinky, probe, 1.9).Granted);
+
+            Assert.AreEqual(10, arb.ActiveHoldCount, "all ten digits hold at once");
+        }
+
+        [Test]
+        public void R7_ThumbChannelsHoldSpace_IndependentOfLetters()
+        {
+            var arb = new TenFingerInputArbiter();
+            var probe = Vector3.zero;
+
+            var left = arb.PressDigit(HandDigit.LeftThumb, probe, 1.0);
+            var right = arb.PressDigit(HandDigit.RightThumb, probe, 1.1);
+            Assert.IsTrue(left.Granted && right.Granted);
+            Assert.AreNotEqual(left.EpisodeId, right.EpisodeId, "the two thumbs have distinct episodes");
+
+            char key;
+            TenFingerInputArbiter.RefusalReason refusal;
+            Assert.IsTrue(arb.ReleaseDigit(HandDigit.LeftThumb, left.EpisodeId, 1.5, out key, out refusal));
+            Assert.AreEqual(' ', key, "the thumb channel holds the SPACE key");
+            Assert.IsFalse(arb.IsThumbHeld(HandDigit.LeftThumb));
+            Assert.IsTrue(arb.IsThumbHeld(HandDigit.RightThumb), "the right thumb is untouched");
+
+            // Stale identity: releasing the LEFT thumb with the consumed
+            // episode id again is a typed stale refusal.
+            Assert.IsFalse(arb.ReleaseDigit(HandDigit.LeftThumb, left.EpisodeId, 1.6, out key, out refusal));
+            Assert.AreEqual(TenFingerInputArbiter.RefusalReason.StaleEpisode, refusal);
+        }
+
+        [Test]
+        public void R7_DigitConflictSemantics_MatchLetterChannels()
+        {
+            var arb = new TenFingerInputArbiter();
+            var probe = Vector3.zero;
+
+            // A letter digit routes to its letter channel: double-press is
+            // FingerAlreadyHolding, same as the 8-finger contract.
+            Assert.IsTrue(arb.PressDigit(HandDigit.LeftIndex, probe, 1.0).Granted);
+            Assert.IsFalse(arb.PressDigit(HandDigit.LeftIndex, probe, 1.1).Granted);
+            Assert.AreEqual(TenFingerInputArbiter.RefusalReason.FingerAlreadyHolding,
+                arb.PressDigit(HandDigit.LeftIndex, probe, 1.2).Refusal);
+
+            // Thumb double-press is likewise refused.
+            Assert.IsTrue(arb.PressDigit(HandDigit.RightThumb, probe, 1.3).Granted);
+            Assert.AreEqual(TenFingerInputArbiter.RefusalReason.FingerAlreadyHolding,
+                arb.PressDigit(HandDigit.RightThumb, probe, 1.4).Refusal);
+
+            // Thumbs never conflict with letter channels (independent maps).
+            Assert.AreEqual(2, arb.ActiveHoldCount);
+        }
     }
 }

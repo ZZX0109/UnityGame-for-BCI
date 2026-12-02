@@ -1,0 +1,25 @@
+{
+  "task": "GLM-H12-102",
+  "title": "ten-finger arbitration — rework 7 (explicit ten-digit coverage with independent thumb channels)",
+  "generatedAt": "2026-12-02T12:35+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.TenFingerInputArbiterTests",
+    "resultsXml": "Logs/glm-h12-102-r7-results.xml",
+    "resultsXmlSha256": "7ad0fd5c106ece4e6a21a538bbbe794275a3d2ba635c065f5bf3a63942b35556",
+    "total": 16, "passed": 16, "failed": 0, "exitCode": 0
+  },
+  "reviewDefectClosed": "TEN-DIGIT COVERAGE (kimi-k3): the arbiter now exposes a HandDigit axis covering ALL TEN digits incl. both thumbs. Letter digits (8) route to the existing KeyboardLab.Finger channels with unchanged A-Z assignment; each thumb digit gets its own INDEPENDENT channel holding the SPACE key (' '), so all ten digits hold simultaneously (R7_AllTenDigits_HoldSimultaneously: ActiveHoldCount==10). Thumb episodes carry full identity (distinct EpisodeIds, episode-identified ReleaseDigit with typed StaleEpisode refusals, R7_ThumbChannelsHoldSpace_IndependentOfLetters). Conflict semantics identical across channels: digit double-press -> FingerAlreadyHolding, thumbs never conflict with letter maps (R7_DigitConflictSemantics_MatchLetterChannels). No scoped-contract revision needed; the A-Z mapping is preserved verbatim.",
+  "implementationNotes": [
+    "HandDigit enum (10 members) at namespace level",
+    "PressDigit/ReleaseDigit/IsThumbHeld/ThumbEpisode on TenFingerInputArbiter",
+    "ActiveHoldCount now = letter holds + thumb holds",
+    "RightPinky digit declares P (the only right-pinky letter in the frozen A-Z layout)"
+  ],
+  "newCases": [
+    { "name": "R7_AllTenDigits_HoldSimultaneously", "result": "Passed" },
+    { "name": "R7_ThumbChannelsHoldSpace_IndependentOfLetters", "result": "Passed" },
+    { "name": "R7_DigitConflictSemantics_MatchLetterChannels", "result": "Passed" }
+  ]
+}
