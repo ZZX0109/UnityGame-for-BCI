@@ -1,0 +1,303 @@
+{
+ "oracle": "DS-H08-001 ContactOracle (frozen)",
+ "config": {
+  "down_distance_m": 0.005,
+  "up_distance_m": 0.015,
+  "down_debounce_frames": 2,
+  "up_debounce_frames": 2,
+  "loss_cancel_frames": 1,
+  "emit_contact": false
+ },
+ "channel": "left/Thumb",
+ "object_id": "cube-1",
+ "scenarios": {
+  "press_hold_release": {
+   "inputs": [
+    [
+     1.0,
+     -0.01
+    ],
+    [
+     1.1,
+     -0.01
+    ],
+    [
+     1.2,
+     -0.01
+    ],
+    [
+     1.3,
+     -0.01
+    ],
+    [
+     1.4,
+     0.05
+    ],
+    [
+     1.5,
+     0.05
+    ]
+   ],
+   "events": [
+    {
+     "kind": "Down",
+     "hand": "left",
+     "finger": "Thumb",
+     "object_id": "cube-1",
+     "t": 1.1,
+     "seq": 1,
+     "distance": 0.0
+    },
+    {
+     "kind": "Held",
+     "hand": "left",
+     "finger": "Thumb",
+     "object_id": "cube-1",
+     "t": 1.2,
+     "seq": 2,
+     "distance": 0.0
+    },
+    {
+     "kind": "Held",
+     "hand": "left",
+     "finger": "Thumb",
+     "object_id": "cube-1",
+     "t": 1.3,
+     "seq": 3,
+     "distance": 0.0
+    },
+    {
+     "kind": "Held",
+     "hand": "left",
+     "finger": "Thumb",
+     "object_id": "cube-1",
+     "t": 1.4,
+     "seq": 4,
+     "distance": 0.060000000000000005
+    },
+    {
+     "kind": "Up",
+     "hand": "left",
+     "finger": "Thumb",
+     "object_id": "cube-1",
+     "t": 1.5,
+     "seq": 5,
+     "distance": 0.060000000000000005
+    }
+   ]
+  },
+  "two_debounce_release": {
+   "inputs": [
+    [
+     2.0,
+     -0.01
+    ],
+    [
+     2.1,
+     -0.01
+    ],
+    [
+     2.2,
+     0.05
+    ],
+    [
+     2.3,
+     0.05
+    ]
+   ],
+   "events": [
+    {
+     "kind": "Down",
+     "hand": "left",
+     "finger": "Thumb",
+     "object_id": "cube-1",
+     "t": 2.1,
+     "seq": 1,
+     "distance": 0.0
+    },
+    {
+     "kind": "Held",
+     "hand": "left",
+     "finger": "Thumb",
+     "object_id": "cube-1",
+     "t": 2.2,
+     "seq": 2,
+     "distance": 0.060000000000000005
+    },
+    {
+     "kind": "Up",
+     "hand": "left",
+     "finger": "Thumb",
+     "object_id": "cube-1",
+     "t": 2.3,
+     "seq": 3,
+     "distance": 0.060000000000000005
+    }
+   ]
+  },
+  "hysteresis_band_hold": {
+   "inputs": [
+    [
+     3.0,
+     -0.01
+    ],
+    [
+     3.1,
+     -0.01
+    ],
+    [
+     3.2,
+     0.003
+    ],
+    [
+     3.3,
+     0.003
+    ],
+    [
+     3.4,
+     0.05
+    ],
+    [
+     3.5,
+     0.05
+    ]
+   ],
+   "events": [
+    {
+     "kind": "Down",
+     "hand": "left",
+     "finger": "Thumb",
+     "object_id": "cube-1",
+     "t": 3.1,
+     "seq": 1,
+     "distance": 0.0
+    },
+    {
+     "kind": "Held",
+     "hand": "left",
+     "finger": "Thumb",
+     "object_id": "cube-1",
+     "t": 3.2,
+     "seq": 2,
+     "distance": 0.013000000000000001
+    },
+    {
+     "kind": "Held",
+     "hand": "left",
+     "finger": "Thumb",
+     "object_id": "cube-1",
+     "t": 3.3,
+     "seq": 3,
+     "distance": 0.013000000000000001
+    },
+    {
+     "kind": "Held",
+     "hand": "left",
+     "finger": "Thumb",
+     "object_id": "cube-1",
+     "t": 3.4,
+     "seq": 4,
+     "distance": 0.060000000000000005
+    },
+    {
+     "kind": "Up",
+     "hand": "left",
+     "finger": "Thumb",
+     "object_id": "cube-1",
+     "t": 3.5,
+     "seq": 5,
+     "distance": 0.060000000000000005
+    }
+   ]
+  },
+  "loss_cancel": {
+   "inputs": [
+    [
+     4.0,
+     -0.01
+    ],
+    [
+     4.1,
+     -0.01
+    ],
+    [
+     4.2,
+     null
+    ],
+    [
+     4.3,
+     null
+    ]
+   ],
+   "events": [
+    {
+     "kind": "Down",
+     "hand": "left",
+     "finger": "Thumb",
+     "object_id": "cube-1",
+     "t": 4.1,
+     "seq": 1,
+     "distance": 0.0
+    },
+    {
+     "kind": "Cancel",
+     "hand": "left",
+     "finger": "Thumb",
+     "object_id": "cube-1",
+     "t": 4.2,
+     "seq": 2,
+     "distance": null
+    }
+   ]
+  },
+  "single_scenario_channel": {
+   "inputs": [
+    [
+     5.0,
+     -0.01
+    ],
+    [
+     5.1,
+     -0.01
+    ],
+    [
+     5.2,
+     -0.01
+    ],
+    [
+     5.3,
+     -0.01
+    ]
+   ],
+   "events": [
+    {
+     "kind": "Down",
+     "hand": "left",
+     "finger": "Thumb",
+     "object_id": "cube-1",
+     "t": 5.1,
+     "seq": 1,
+     "distance": 0.0
+    },
+    {
+     "kind": "Held",
+     "hand": "left",
+     "finger": "Thumb",
+     "object_id": "cube-1",
+     "t": 5.2,
+     "seq": 2,
+     "distance": 0.0
+    },
+    {
+     "kind": "Held",
+     "hand": "left",
+     "finger": "Thumb",
+     "object_id": "cube-1",
+     "t": 5.3,
+     "seq": 3,
+     "distance": 0.0
+    }
+   ]
+  }
+ }
+}

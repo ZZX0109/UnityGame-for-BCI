@@ -36,5 +36,19 @@
     "Adapter only: the contact state machine is consumed through its public Step()/DrainEvents() API, never modified.",
     "DS-oracle differential and generic-object PlayMode evidence belong to the next integration node per spec steps.",
     "No full regression this round (single-task round; <3 compatible tasks since last wide run)."
-  ]
+  ],
+  "rework_r2": {
+    "fixes": [
+      "DS-H08-001 oracle differential: tools/export_oracle_trace.py drives the frozen ContactOracle over the same deterministic scenario matrix (press-hold-release, two-debounce-release, hysteresis-band-hold, loss-cancel, single-channel) and the reference kind streams are vendored as a frozen TSV fixture",
+      "FrameContactDifferentialTraceTests replays the identical C#-domain inputs through FrameContactAdapter and compares the EDGE event stream (Down/Up/Cancel, in order) against the frozen oracle reference; Contact/Held mirrors are excluded as an H08-023-contract implementation detail the oracle (emit_contact=False) does not produce",
+      "oracle-domain mapping documented: C# signed-distance frame maps onto the oracle distance domain with a declared +0.010 m offset (down=5mm, up=15mm)",
+      "non-keyboard PlayMode evidence: GenericContactFixturePlayModeTests drives plain cube and button fixtures (no keyboard geometry anywhere) through the real state machine — full Down/Held/Up episode on the cube and button-to-cube object switch ending in Cancel"
+    ],
+    "tests": {
+      "adapter_regression": "22/22 EditMode (zero regressions)",
+      "oracle_differential": "2/2 EditMode",
+      "playmode_nonkeyboard": "2/2 PlayMode"
+    },
+    "commits": "0ed1236 (r4 by parallel session) + this evidence commit"
+  }
 }
