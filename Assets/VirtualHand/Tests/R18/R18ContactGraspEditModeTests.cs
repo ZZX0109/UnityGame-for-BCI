@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Linq;
 using Neuralife.VirtualHand.Interaction.Geometry;
 using NUnit.Framework;
@@ -57,6 +58,29 @@ namespace Neuralife.VirtualHand.Tests.R18
                 Assert.IsTrue(sampler.TrySampleAllClosestSurfaces(targets[0], 8, 12,
                     out _));
                 Assert.AreEqual(start + 4, sampler.BakedSnapshotCount);
+
+                FieldInfo fingerMap = typeof(ElenaSkinContactSampler).GetField(
+                    "_fingerByVertex", BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.IsNotNull(fingerMap);
+                int[] originalMap = (int[])fingerMap.GetValue(sampler);
+                int beforeFailure = sampler.BakedSnapshotCount;
+                try
+                {
+                    fingerMap.SetValue(sampler, new int[originalMap.Length + 1]);
+                    Assert.IsFalse(sampler.TrySampleAllClosestSurfaces(targets[0], 9, 13,
+                        out var failed));
+                    Assert.IsTrue(failed.All(value => !value.Valid &&
+                        value.InvalidReason == "baked_vertex_count_mismatch"));
+                }
+                finally
+                {
+                    fingerMap.SetValue(sampler, originalMap);
+                }
+                Assert.AreEqual(beforeFailure + 1, sampler.BakedSnapshotCount);
+                Assert.IsTrue(sampler.TrySampleAllClosestSurfaces(targets[0], 8, 12,
+                    out _));
+                Assert.AreEqual(beforeFailure + 2, sampler.BakedSnapshotCount,
+                    "a failed newer Bake must invalidate the older keyed snapshot");
             }
         }
 
