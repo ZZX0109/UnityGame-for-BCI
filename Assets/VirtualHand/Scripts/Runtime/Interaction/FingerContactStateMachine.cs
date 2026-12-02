@@ -305,6 +305,7 @@ namespace Neuralife.VirtualHand.Interaction
                         st.Phase = Phase.Down;
                         st.DebounceCount = 0;
                         Emit(st, FingerContactEventType.Held, s.Hand, s.Finger, s.ObjectId, s.Time);
+                        Emit(st, FingerContactEventType.Contact, s.Hand, s.Finger, s.ObjectId, s.Time);
                     }
                     break;
             }

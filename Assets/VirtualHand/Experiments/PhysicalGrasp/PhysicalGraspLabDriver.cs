@@ -1,0 +1,1536 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using Neuralife.VirtualHand.Experiments.ContactGrasp;
+using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Interaction.Geometry;
+using Neuralife.VirtualHand.Interaction.Grasp;
+using Neuralife.VirtualHand.Interaction.Grasp.Physics;
+using Neuralife.VirtualHand.Interaction.Grasp.Preview;
+using UnityEngine;
+
+namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+{
+    public enum PhysicalGraspScenario
+    {
+        LeftCubePlacement = 0,
+        RightSphereRotation = 1,
+        CylinderTransport = 2,
+        FinePinch = 3,
+        LeftToRightHandover = 4,
+        RightToLeftHandover = 5,
+        IndependentObjects = 6,
+        TrackingLossRecovery = 7,
+        StaleDuplicateProtection = 8,
+        ReleasedObjectIndependence = 9,
+        InsufficientContactRefusal = 10,
+        MassFrictionComparison = 11,
+    }
+
+    /// <summary>
+    /// Experiment vocabulary only. Every value maps to one of the coordinator's
+    /// existing Pinch/Tripod/Power policies; it never creates a second grasp policy.
+    /// </summary>
+    public enum PhysicalGraspPattern
+    {
+        PrecisionPinch = 0,
+        Tripod = 1,
+        PowerWrap = 2,
+        Cylindrical = 3,
+        Spherical = 4,
+        LateralPinch = 5,
+    }
+
+    [Serializable]
+    public sealed class PhysicalGraspGoalBinding
+    {
+        [Min(1)] public int objectId;
+        public Collider goalZone;
+    }
+
+    /// <summary>
+    /// R19 experiment orchestration only. Contact truth, ownership and command
+    /// authorization remain in the reused Host/Coordinator/Mapper chain. This
+    /// component never parents or writes a grasped object's Transform.
+    /// </summary>
+    [DefaultExecutionOrder(10)]
+    [DisallowMultipleComponent]
+    public sealed class PhysicalGraspLabDriver : MonoBehaviour
+    {
+        public const string SchemaVersion = "neuralife.physical-grasp-lab/1.0.0";
+        public const string SourceType = "REPLAY";
+        public const string PhysicsSource = "UNITY_SIMULATION";
+
+        [Header("Reused production chain")]
+        public ContactGraspLabDriver contactDriver;
+        public PhysicalGraspExecutor executor;
+        public PhysicalGraspBody[] physicalBodies = Array.Empty<PhysicalGraspBody>();
+        public GraspGeometryTarget[] targets = Array.Empty<GraspGeometryTarget>();
+        public PhysicalGraspGoalBinding[] goalZones = Array.Empty<PhysicalGraspGoalBinding>();
+
+        [Header("Deterministic replay")]
+        public bool autoRun = true;
+        [Min(0.02f)] public float autoStepIntervalS = 0.12f;
+        [Min(0.001f)] public float replaySourceStepS = 1f / 60f;
+        [Min(0f)] public float resetSettleDelayS = 0.05f;
+        public string exportRelativePath =
+            "Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspTrace.ndjson";
+
+        [Header("Presentation")]
+        public TextMesh statusText;
+        public bool showOnGui = true;
+
+        [Serializable]
+        public sealed class PhysicalTraceRecord
+        {
+            public string schema_version;
+            public string record_kind;
+            public string scenario_id;
+            public string phase;
+            public int stage_index;
+            public int stage_repeat;
+            public string sample_id;
+            public string source_type;
+            public string physics_source;
+            public double timestamp_s;
+            public float fixed_time_s;
+            public int fixed_step_index;
+            public bool tracking_running;
+            public int object_id;
+            public string target_id;
+            public string object_shape;
+            public string selected_pattern;
+            public string grasp_mode;
+            public bool has_owner;
+            public string owner_hand;
+            public long source_epoch;
+            public long source_revision;
+            public string anchor_update_refusal;
+            public Vector3 body_position_world_m;
+            public Quaternion body_rotation_world_xyzw;
+            public Vector3 linear_velocity_world_mps;
+            public Vector3 angular_velocity_world_radps;
+            public float mass_kg;
+            public float static_friction;
+            public float dynamic_friction;
+            public bool constraint_active;
+            public bool has_binding_snapshot;
+            public ulong command_sequence;
+            public ulong transition_sequence;
+            public Vector3 desired_position_world_m;
+            public Quaternion desired_rotation_world_xyzw;
+            public Vector3 palm_relative_position_m;
+            public Quaternion palm_relative_rotation_xyzw;
+            public float position_error_m;
+            public float angular_error_deg;
+            public float slip_m;
+            public float max_observed_slip_m;
+            public float applied_force_limit_n;
+            public float applied_torque_limit_nm;
+            public string goal_zone;
+            public bool goal_overlap;
+            public bool goal_center_contained;
+            public bool expectation_applicable;
+            public string expected_constraint_state;
+            public bool expected_goal_overlap;
+            public bool expectation_met;
+            public bool validity;
+            public string invalid_reason;
+        }
+
+        enum HandDirective
+        {
+            Away,
+            Hold,
+            Contact,
+            Move,
+            Rotate,
+            SeekGoal,
+            SingleTip,
+        }
+
+        enum ConstraintExpectation
+        {
+            None,
+            Bound,
+            Unbound,
+        }
+
+        sealed class DemoStage
+        {
+            public PhysicalGraspScenario Scenario;
+            public string Phase;
+            public GraspGeometryTarget.SurfaceShape PrimaryShape;
+            public PhysicalGraspPattern Pattern;
+            public HandDirective LeftDirective;
+            public HandDirective RightDirective;
+            public GraspGeometryTarget.SurfaceShape LeftShape;
+            public GraspGeometryTarget.SurfaceShape RightShape;
+            public Vector3 LeftMotion;
+            public Vector3 RightMotion;
+            public Vector3 LeftRotationEuler;
+            public Vector3 RightRotationEuler;
+            public int Repeats;
+            public bool Running = true;
+            public long LeftEpoch = 1;
+            public long RightEpoch = 1;
+            public bool ResetPhysics;
+            public float MassKg = float.NaN;
+            public float StaticFriction = float.NaN;
+            public float DynamicFriction = float.NaN;
+            public ConstraintExpectation ExpectConstraint;
+            public bool ExpectGoal;
+        }
+
+        struct ResetState
+        {
+            public Vector3 Position;
+            public Quaternion Rotation;
+            public float MassKg;
+            public float StaticFriction;
+            public float DynamicFriction;
+        }
+
+        struct AnchorState
+        {
+            public bool HasObservation;
+            public GraspObservationIdentity Identity;
+            public Pose Pose;
+            public double TimestampS;
+            public string Refusal;
+        }
+
+        readonly List<PhysicalTraceRecord> _records = new List<PhysicalTraceRecord>();
+        readonly List<string> _archivedContactSessions = new List<string>();
+        readonly List<string> _archivedExecutorSessions = new List<string>();
+        readonly Dictionary<int, PhysicalGraspBody> _bodyById =
+            new Dictionary<int, PhysicalGraspBody>();
+        readonly Dictionary<int, GraspGeometryTarget> _targetById =
+            new Dictionary<int, GraspGeometryTarget>();
+        readonly Dictionary<GraspGeometryTarget.SurfaceShape, GraspGeometryTarget> _targetByShape =
+            new Dictionary<GraspGeometryTarget.SurfaceShape, GraspGeometryTarget>();
+        readonly Dictionary<int, PhysicalGraspGoalBinding> _goalById =
+            new Dictionary<int, PhysicalGraspGoalBinding>();
+        readonly Dictionary<int, ResetState> _resetById =
+            new Dictionary<int, ResetState>();
+        readonly Pose[] _replayWristPoses = { Pose.identity, Pose.identity };
+        readonly AnchorState[] _anchors = { new AnchorState(), new AnchorState() };
+
+        DemoStage[] _requiredStages;
+        DemoStage[] _scenarioStages;
+        int _selectedScenarioIndex;
+        int _selectedBodyIndex;
+        int _selectedPatternIndex;
+        int _stageIndex;
+        int _stageRepeat;
+        int _sampleSequence;
+        int _scenarioFixedStep;
+        double _sourceTimestampS;
+        float _nextAutoStepTime;
+        bool _initialized;
+        bool _autoComplete;
+        string _lastStatus = "not initialized";
+
+        public IReadOnlyList<PhysicalTraceRecord> Records => _records;
+        public PhysicalGraspScenario SelectedScenario =>
+            (PhysicalGraspScenario)_selectedScenarioIndex;
+        public int SelectedObjectId => physicalBodies.Length == 0
+            ? 0 : physicalBodies[_selectedBodyIndex].objectId;
+        public PhysicalGraspPattern SelectedPattern =>
+            (PhysicalGraspPattern)_selectedPatternIndex;
+        public bool AutoComplete => _autoComplete;
+
+        void Start()
+        {
+            Initialize();
+            _nextAutoStepTime = Time.fixedTime;
+            UpdateStatus();
+        }
+
+        void FixedUpdate()
+        {
+            if (!_initialized)
+                Initialize();
+
+            if (autoRun && !_autoComplete && Time.fixedTime >= _nextAutoStepTime)
+            {
+                _nextAutoStepTime = Time.fixedTime + Mathf.Max(0.02f, autoStepIntervalS);
+                ExecuteNextStage(useManualSelections: false);
+                return;
+            }
+
+            // The lab disables the executor's own FixedUpdate so exactly one
+            // explicit physics update follows the latest accepted palm sample.
+            executor.PhysicsStep(Time.fixedDeltaTime);
+        }
+
+        void OnDisable()
+        {
+            autoRun = false;
+            if (_initialized && executor != null)
+                executor.ReleaseAll();
+        }
+
+        public void Initialize()
+        {
+            if (_initialized)
+                return;
+            if (contactDriver == null)
+                contactDriver = GetComponentInChildren<ContactGraspLabDriver>(true);
+            if (executor == null)
+                executor = GetComponentInChildren<PhysicalGraspExecutor>(true);
+            if (contactDriver == null)
+                throw new InvalidOperationException("physical_grasp_contact_driver_missing");
+            if (executor == null)
+                throw new InvalidOperationException("physical_grasp_executor_missing");
+
+            NormalizeAndValidateSceneBindings();
+            ConfigureContactChain();
+
+            executor.initializeOnAwake = false;
+            executor.physicsStepInFixedUpdate = false;
+            executor.throwOnSubmitRefusal = false;
+            executor.Initialize(physicalBodies);
+            contactDriver.Initialize();
+
+            CaptureResetStates();
+            _requiredStages = BuildRequiredStages();
+            RebuildScenarioStages();
+            ResetReplayWristPoses();
+            _initialized = true;
+            PrimeSeparatedReplay();
+        }
+
+        public void StartAutoDemo()
+        {
+            Initialize();
+            ResetLab();
+            autoRun = true;
+            _nextAutoStepTime = Time.fixedTime + Mathf.Max(0f, resetSettleDelayS);
+            _lastStatus = "automatic deterministic replay started";
+            UpdateStatus();
+        }
+
+        public void StopAutoDemo()
+        {
+            autoRun = false;
+            _lastStatus = "automatic replay paused";
+            UpdateStatus();
+        }
+
+        /// <summary>Runs one stage tick using the selected object/pattern override.</summary>
+        public void StepDemo()
+        {
+            Initialize();
+            autoRun = false;
+            ExecuteNextStage(useManualSelections: true);
+        }
+
+        public void ResetLab()
+        {
+            Initialize();
+            autoRun = false;
+            // A newly attached replay source must start from a monotonic clock.
+            // Reset before priming the Host's anti-stale separation gate.
+            _sourceTimestampS = 0d;
+            _archivedContactSessions.Clear();
+            _archivedExecutorSessions.Clear();
+            ResetPipelineAndBodies();
+            _records.Clear();
+            _sampleSequence = 0;
+            _scenarioFixedStep = 0;
+            _stageIndex = 0;
+            _stageRepeat = 0;
+            _autoComplete = false;
+            _lastStatus = "reset: Rigidbody poses restored; bindings released";
+            UpdateStatus();
+        }
+
+        public void SelectScenario(int scenarioIndex)
+        {
+            int count = Enum.GetValues(typeof(PhysicalGraspScenario)).Length;
+            _selectedScenarioIndex = Wrap(scenarioIndex, count);
+            RebuildScenarioStages();
+            _stageIndex = _stageRepeat = 0;
+            _autoComplete = false;
+            _lastStatus = "scenario selected";
+            UpdateStatus();
+        }
+
+        /// <summary>Selects by stable ObjectId, never by array identity.</summary>
+        public void SelectObject(int objectId)
+        {
+            Initialize();
+            int index = Array.FindIndex(physicalBodies, value =>
+                value != null && value.objectId == objectId);
+            if (index < 0)
+                throw new ArgumentOutOfRangeException(nameof(objectId),
+                    "objectId is not registered in this lab");
+            _selectedBodyIndex = index;
+            _lastStatus = "object selected: " + objectId;
+            UpdateStatus();
+        }
+
+        public void SelectGraspMode(int patternIndex)
+        {
+            int count = Enum.GetValues(typeof(PhysicalGraspPattern)).Length;
+            _selectedPatternIndex = Wrap(patternIndex, count);
+            _lastStatus = "manual pattern selected: " + SelectedPattern;
+            UpdateStatus();
+        }
+
+        public void SetMass(float massKg)
+        {
+            Initialize();
+            if (!Finite(massKg) || massKg <= 0f)
+                throw new ArgumentOutOfRangeException(nameof(massKg));
+            ApplyProfile(physicalBodies[_selectedBodyIndex], massKg,
+                physicalBodies[_selectedBodyIndex].staticFriction,
+                physicalBodies[_selectedBodyIndex].dynamicFriction);
+            _lastStatus = "mass applied to object " + SelectedObjectId;
+            UpdateStatus();
+        }
+
+        public void SetFriction(float staticFriction, float dynamicFriction)
+        {
+            Initialize();
+            if (!Finite(staticFriction) || !Finite(dynamicFriction) ||
+                staticFriction < 0f || staticFriction > 1f ||
+                dynamicFriction < 0f || dynamicFriction > staticFriction)
+                throw new ArgumentOutOfRangeException(nameof(dynamicFriction),
+                    "friction must satisfy 0 <= dynamic <= static <= 1");
+            PhysicalGraspBody body = physicalBodies[_selectedBodyIndex];
+            ApplyProfile(body, body.massKg, staticFriction, dynamicFriction);
+            _lastStatus = "friction applied to object " + SelectedObjectId;
+            UpdateStatus();
+        }
+
+        public string BuildNdjson()
+        {
+            var builder = new StringBuilder(_records.Count * 640);
+            for (int i = 0; i < _records.Count; i++)
+                builder.Append(JsonUtility.ToJson(_records[i])).Append('\n');
+            return builder.ToString();
+        }
+
+        public string Export(string absolutePath)
+        {
+            if (string.IsNullOrWhiteSpace(absolutePath))
+                throw new ArgumentException("export path is required", nameof(absolutePath));
+            string directory = Path.GetDirectoryName(absolutePath);
+            if (!string.IsNullOrEmpty(directory))
+                Directory.CreateDirectory(directory);
+            File.WriteAllText(absolutePath, BuildNdjson(), new UTF8Encoding(false));
+            File.WriteAllText(ExecutorTracePathFor(absolutePath),
+                BuildExecutorNdjson(),
+                new UTF8Encoding(false));
+            File.WriteAllText(ContactTracePathFor(absolutePath),
+                BuildContactNdjson(),
+                new UTF8Encoding(false));
+            _lastStatus = "exported " + _records.Count + " records";
+            UpdateStatus();
+            return absolutePath;
+        }
+
+        public static string ExecutorTracePathFor(string physicalTracePath)
+        {
+            string directory = Path.GetDirectoryName(physicalTracePath) ?? string.Empty;
+            string stem = Path.GetFileNameWithoutExtension(physicalTracePath);
+            return Path.Combine(directory, stem + ".executor.ndjson");
+        }
+
+        public static string ContactTracePathFor(string physicalTracePath)
+        {
+            string directory = Path.GetDirectoryName(physicalTracePath) ?? string.Empty;
+            string stem = Path.GetFileNameWithoutExtension(physicalTracePath);
+            return Path.Combine(directory, stem + ".contacts.ndjson");
+        }
+
+        public string BuildContactNdjson() => CombineEvidenceSessions(
+            _archivedContactSessions,
+            contactDriver != null ? contactDriver.BuildNdjson() : string.Empty);
+
+        public string BuildExecutorNdjson() => CombineEvidenceSessions(
+            _archivedExecutorSessions,
+            executor != null ? executor.BuildNdjson() : string.Empty);
+
+        [ContextMenu("Export Physical Grasp Trace")]
+        public void ExportConfiguredPath()
+        {
+            string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            Export(Path.GetFullPath(Path.Combine(root, exportRelativePath)));
+        }
+
+        void ExecuteNextStage(bool useManualSelections)
+        {
+            if (_scenarioStages == null || _scenarioStages.Length == 0)
+                throw new InvalidOperationException("physical_grasp_scenario_has_no_stages");
+            if (_stageIndex >= _scenarioStages.Length)
+            {
+                CompleteScenario();
+                return;
+            }
+
+            DemoStage source = _scenarioStages[_stageIndex];
+            DemoStage stage = ResolveStage(source, useManualSelections);
+            if (_stageRepeat == 0)
+                PrepareStage(stage);
+
+            ApplyHandDirective(FingerContactHand.Left, stage.LeftDirective,
+                TryTarget(stage.LeftShape), stage.Pattern, stage.LeftMotion,
+                stage.LeftRotationEuler);
+            ApplyHandDirective(FingerContactHand.Right, stage.RightDirective,
+                TryTarget(stage.RightShape), stage.Pattern, stage.RightMotion,
+                stage.RightRotationEuler);
+
+            contactDriver.SetReplayHandPose(FingerContactHand.Left,
+                _replayWristPoses[(int)FingerContactHand.Left]);
+            contactDriver.SetReplayHandPose(FingerContactHand.Right,
+                _replayWristPoses[(int)FingerContactHand.Right]);
+
+            _sourceTimestampS += Mathf.Max(0.001f, replaySourceStepS);
+            contactDriver.StepReplay(stage.Scenario.ToString(), stage.Phase,
+                ContactGraspReplayLayout.Separated, _sourceTimestampS,
+                stage.LeftEpoch, stage.RightEpoch, stage.Running);
+            RefreshAuthorizedAnchors();
+            executor.PhysicsStep(Time.fixedDeltaTime);
+            RecordBodies(stage);
+
+            _stageRepeat++;
+            if (_stageRepeat >= Mathf.Max(1, stage.Repeats))
+            {
+                _stageRepeat = 0;
+                _stageIndex++;
+                if (_stageIndex >= _scenarioStages.Length)
+                    CompleteScenario();
+            }
+            UpdateStatus();
+        }
+
+        void CompleteScenario()
+        {
+            _autoComplete = true;
+            autoRun = false;
+            _lastStatus = "scenario sequence complete (actual outcomes exported)";
+            ExportConfiguredPath();
+            UpdateStatus();
+        }
+
+        DemoStage ResolveStage(DemoStage source, bool manual)
+        {
+            if (!manual)
+            {
+                _selectedPatternIndex = (int)source.Pattern;
+                PhysicalGraspBody canonical = BodyForShape(source.PrimaryShape);
+                _selectedBodyIndex = Array.IndexOf(physicalBodies, canonical);
+                return source;
+            }
+
+            var value = CloneStage(source);
+            value.Pattern = SelectedPattern;
+            GraspGeometryTarget selectedTarget = _targetById[SelectedObjectId];
+            GraspGeometryTarget.SurfaceShape previous = value.PrimaryShape;
+            value.PrimaryShape = selectedTarget.shape;
+            if (value.LeftShape == previous)
+                value.LeftShape = selectedTarget.shape;
+            if (value.RightShape == previous)
+                value.RightShape = selectedTarget.shape;
+            return value;
+        }
+
+        void PrepareStage(DemoStage stage)
+        {
+            if (stage.ResetPhysics)
+                ResetPipelineAndBodies(preserveEvidence: _records.Count > 0);
+
+            if (Finite(stage.MassKg) || Finite(stage.StaticFriction) ||
+                Finite(stage.DynamicFriction))
+            {
+                PhysicalGraspBody body = BodyForShape(stage.PrimaryShape);
+                ApplyProfile(body,
+                    Finite(stage.MassKg) ? stage.MassKg : body.massKg,
+                    Finite(stage.StaticFriction) ? stage.StaticFriction : body.staticFriction,
+                    Finite(stage.DynamicFriction) ? stage.DynamicFriction : body.dynamicFriction);
+            }
+        }
+
+        void RefreshAuthorizedAnchors()
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                FingerContactHand hand = (FingerContactHand)i;
+                AnchorState state = _anchors[i];
+                if (!contactDriver.TryGetLatestAuthorizedPalm(hand,
+                        out GraspObservationIdentity identity, out Pose pose,
+                        out double timestampS))
+                {
+                    state.HasObservation = false;
+                    state.Refusal = "missing_authorized_palm";
+                    _anchors[i] = state;
+                    continue;
+                }
+
+                state.HasObservation = true;
+                state.Identity = identity;
+                state.Pose = pose;
+                state.TimestampS = timestampS;
+                if (executor.UpdateAuthorizedAnchor(identity, pose, timestampS,
+                        out PhysicalGraspRefusal refusal))
+                    state.Refusal = string.Empty;
+                else
+                    state.Refusal = refusal.ToString();
+                _anchors[i] = state;
+            }
+        }
+
+        void ApplyHandDirective(FingerContactHand hand, HandDirective directive,
+                                GraspGeometryTarget target,
+                                PhysicalGraspPattern pattern, Vector3 motion,
+                                Vector3 rotationEuler)
+        {
+            int index = (int)hand;
+            Pose wrist = _replayWristPoses[index];
+            switch (directive)
+            {
+                case HandDirective.Away:
+                    wrist = AwayPose(hand);
+                    break;
+                case HandDirective.Hold:
+                    wrist.position += motion;
+                    break;
+                case HandDirective.SingleTip:
+                    if (target != null && TryFingerPoint(hand,
+                            FingerContactFinger.Index, out Vector3 singleTip))
+                    {
+                        Vector3 outward = hand == FingerContactHand.Left
+                            ? Vector3.left : Vector3.right;
+                        float radius = Mathf.Max(0.005f, target.DimensionsM.x * 0.5f);
+                        Vector3 desired = target.transform.position + outward * radius;
+                        wrist.position += desired - singleTip;
+                    }
+                    break;
+                case HandDirective.Contact:
+                case HandDirective.Move:
+                case HandDirective.Rotate:
+                case HandDirective.SeekGoal:
+                    if (target != null && TryContactCentroid(hand, pattern,
+                            out Vector3 centroid))
+                    {
+                        wrist.position += target.transform.position - centroid;
+                        if (directive == HandDirective.Move)
+                            wrist.position += motion;
+                        else if (directive == HandDirective.SeekGoal)
+                            wrist.position += GoalStep(target.objectId, target.transform.position);
+                    }
+                    if (directive == HandDirective.Rotate)
+                        wrist.rotation = Quaternion.Euler(rotationEuler) * wrist.rotation;
+                    break;
+            }
+            _replayWristPoses[index] = wrist;
+        }
+
+        bool TryContactCentroid(FingerContactHand hand, PhysicalGraspPattern pattern,
+                                out Vector3 centroid)
+        {
+            FingerContactFinger[] fingers = FingersFor(pattern);
+            centroid = Vector3.zero;
+            Bounds bounds = default;
+            for (int i = 0; i < fingers.Length; i++)
+            {
+                if (!TryFingerPoint(hand, fingers[i], out Vector3 point))
+                    return false;
+                if (i == 0)
+                    bounds = new Bounds(point, Vector3.zero);
+                else
+                    bounds.Encapsulate(point);
+            }
+            // Bounds center gives the minimax rigid translation for the full
+            // selected finger set. An arithmetic mean is biased toward the
+            // four clustered fingers and can leave the abducted Elena thumb
+            // outside an otherwise correctly sized surface.
+            centroid = bounds.center;
+            return true;
+        }
+
+        bool TryFingerPoint(FingerContactHand hand, FingerContactFinger finger,
+                            out Vector3 point)
+        {
+            point = default;
+            if (contactDriver.handSamplers == null ||
+                contactDriver.handSamplers.Length <= (int)hand ||
+                contactDriver.handSamplers[(int)hand] == null ||
+                !contactDriver.handSamplers[(int)hand].TryGetTipTransform(
+                    finger, out Transform tip, out _))
+                return false;
+            point = tip.position;
+            return Finite(point);
+        }
+
+        Vector3 GoalStep(int objectId, Vector3 current)
+        {
+            if (!_goalById.TryGetValue(objectId, out PhysicalGraspGoalBinding binding) ||
+                binding.goalZone == null)
+                return Vector3.zero;
+            Vector3 delta = binding.goalZone.bounds.center - current;
+            return Vector3.ClampMagnitude(delta, 0.018f);
+        }
+
+        void RecordBodies(DemoStage stage)
+        {
+            int fixedStepIndex = ++_scenarioFixedStep;
+            float scenarioFixedTimeS = fixedStepIndex * Time.fixedDeltaTime;
+            for (int i = 0; i < physicalBodies.Length; i++)
+            {
+                PhysicalGraspBody profile = physicalBodies[i];
+                Rigidbody body = profile.body;
+                GraspGeometryTarget target = _targetById[profile.objectId];
+                bool hasBinding = executor.TryGetBinding(profile.objectId,
+                    out PhysicalGraspBindingSnapshot binding);
+                bool constraintActive = hasBinding && binding.Valid && binding.Joint != null;
+                FingerContactHand owner = default;
+                bool hasOwner = contactDriver.host != null &&
+                    contactDriver.host.TryGetGraspOwner(profile.objectId, out owner);
+                PhysicalGraspGoalBinding goal = _goalById.TryGetValue(profile.objectId,
+                    out PhysicalGraspGoalBinding configuredGoal) ? configuredGoal : null;
+                Collider goalCollider = goal != null ? goal.goalZone : null;
+                bool goalOverlap = HasGoalOverlap(profile, goalCollider);
+                bool goalCenterContained = IsBodyCenterInsideGoal(body, goalCollider);
+                bool isPrimary = target.shape == stage.PrimaryShape;
+                // Stage expectations are terminal observations, not claims
+                // about the debounce/drive settling samples that precede the
+                // final repeat. Every intermediate Rigidbody row remains in
+                // the trace, but only the deterministic evaluation point is
+                // labelled pass/fail.
+                bool evaluationPoint = _stageRepeat == Mathf.Max(1, stage.Repeats) - 1;
+                bool expectationApplicable = isPrimary && evaluationPoint &&
+                    (stage.ExpectConstraint != ConstraintExpectation.None || stage.ExpectGoal);
+                bool bindingExpectationMet = stage.ExpectConstraint == ConstraintExpectation.None ||
+                    (stage.ExpectConstraint == ConstraintExpectation.Bound && constraintActive) ||
+                    (stage.ExpectConstraint == ConstraintExpectation.Unbound && !constraintActive);
+                bool expectationMet = bindingExpectationMet &&
+                    (!stage.ExpectGoal || (goalOverlap && goalCenterContained));
+
+                AnchorState anchor = hasOwner ? _anchors[(int)owner] : default;
+                string invalidReason = ValidateObservation(profile, target, out bool valid);
+                _records.Add(new PhysicalTraceRecord
+                {
+                    schema_version = SchemaVersion,
+                    record_kind = "rigidbody_sample",
+                    scenario_id = stage.Scenario.ToString(),
+                    phase = stage.Phase,
+                    stage_index = _stageIndex,
+                    stage_repeat = _stageRepeat,
+                    sample_id = "PG-" + (++_sampleSequence).ToString("D7",
+                        CultureInfo.InvariantCulture),
+                    source_type = SourceType,
+                    physics_source = PhysicsSource,
+                    timestamp_s = _sourceTimestampS,
+                    fixed_time_s = scenarioFixedTimeS,
+                    fixed_step_index = fixedStepIndex,
+                    tracking_running = stage.Running,
+                    object_id = profile.objectId,
+                    target_id = target.targetId,
+                    object_shape = target.shape.ToString(),
+                    selected_pattern = stage.Pattern.ToString(),
+                    grasp_mode = CanonicalMode(stage.Pattern).ToString(),
+                    has_owner = hasOwner,
+                    owner_hand = hasOwner ? owner.ToString() : string.Empty,
+                    source_epoch = hasOwner && anchor.HasObservation
+                        ? anchor.Identity.Epoch : 0,
+                    source_revision = hasOwner && anchor.HasObservation
+                        ? anchor.Identity.Revision : 0,
+                    anchor_update_refusal = hasOwner ? anchor.Refusal : string.Empty,
+                    body_position_world_m = body != null ? body.position : default,
+                    body_rotation_world_xyzw = body != null
+                        ? body.rotation : Quaternion.identity,
+                    linear_velocity_world_mps = body != null ? body.velocity : default,
+                    angular_velocity_world_radps = body != null
+                        ? body.angularVelocity : default,
+                    mass_kg = profile.massKg,
+                    static_friction = profile.staticFriction,
+                    dynamic_friction = profile.dynamicFriction,
+                    constraint_active = constraintActive,
+                    has_binding_snapshot = hasBinding,
+                    command_sequence = hasBinding ? binding.LastCommandSequence : 0,
+                    transition_sequence = hasBinding ? binding.LastTransitionSequence : 0,
+                    desired_position_world_m = hasBinding
+                        ? binding.DesiredWorldPositionM : default,
+                    desired_rotation_world_xyzw = hasBinding
+                        ? binding.DesiredWorldRotationXyzw : Quaternion.identity,
+                    palm_relative_position_m = hasBinding
+                        ? binding.PalmRelativePositionM : default,
+                    palm_relative_rotation_xyzw = hasBinding
+                        ? binding.PalmRelativeRotationXyzw : Quaternion.identity,
+                    position_error_m = hasBinding ? binding.PositionErrorM : 0f,
+                    angular_error_deg = hasBinding ? binding.AngularErrorDeg : 0f,
+                    slip_m = hasBinding ? binding.SlipM : 0f,
+                    max_observed_slip_m = hasBinding ? binding.MaxObservedSlipM : 0f,
+                    applied_force_limit_n = hasBinding ? binding.AppliedForceLimitN : 0f,
+                    applied_torque_limit_nm = hasBinding ? binding.AppliedTorqueLimitNm : 0f,
+                    goal_zone = goal != null && goal.goalZone != null
+                        ? goal.goalZone.name : string.Empty,
+                    goal_overlap = goalOverlap,
+                    goal_center_contained = goalCenterContained,
+                    expectation_applicable = expectationApplicable,
+                    expected_constraint_state = stage.ExpectConstraint.ToString(),
+                    expected_goal_overlap = stage.ExpectGoal,
+                    expectation_met = !expectationApplicable || expectationMet,
+                    validity = valid,
+                    invalid_reason = invalidReason,
+                });
+            }
+        }
+
+        string ValidateObservation(PhysicalGraspBody profile,
+                                   GraspGeometryTarget target, out bool valid)
+        {
+            if (profile == null || profile.body == null)
+            {
+                valid = false;
+                return "missing_rigidbody";
+            }
+            string geometryReason = target == null ? "missing_target" : string.Empty;
+            if (target == null || !target.TryValidate(out geometryReason))
+            {
+                valid = false;
+                return "invalid_geometry:" + geometryReason;
+            }
+            if (!Finite(profile.body.position) || !Finite(profile.body.rotation) ||
+                !Finite(profile.body.velocity) || !Finite(profile.body.angularVelocity))
+            {
+                valid = false;
+                return "non_finite_rigidbody_state";
+            }
+            valid = true;
+            return string.Empty;
+        }
+
+        void ResetPipelineAndBodies(bool preserveEvidence = false)
+        {
+            if (preserveEvidence)
+            {
+                if (executor.ActiveBindingCount != 0)
+                    throw new InvalidOperationException(
+                        "profile_reset_requires_authorized_release");
+                ArchiveCurrentEvidenceSession();
+            }
+            executor.ReleaseAll();
+            RestoreBodies();
+
+            bool wasEnabled = contactDriver.enabled;
+            if (wasEnabled)
+                contactDriver.enabled = false;
+            ConfigureContactChain();
+            contactDriver.enabled = true;
+            contactDriver.Initialize();
+            contactDriver.enabled = wasEnabled;
+
+            executor.Initialize(physicalBodies);
+            Array.Clear(_anchors, 0, _anchors.Length);
+            ResetReplayWristPoses();
+            PrimeSeparatedReplay();
+        }
+
+        void ArchiveCurrentEvidenceSession()
+        {
+            string contacts = contactDriver != null
+                ? contactDriver.BuildNdjson() : string.Empty;
+            string executorRows = executor != null
+                ? executor.BuildNdjson() : string.Empty;
+            if (!string.IsNullOrWhiteSpace(contacts))
+                _archivedContactSessions.Add(contacts);
+            if (!string.IsNullOrWhiteSpace(executorRows))
+                _archivedExecutorSessions.Add(executorRows);
+        }
+
+        /// <summary>
+        /// Feeds explicit, accepted away samples through the same provider and
+        /// Host path after a replay-source reset. This clears the Host's frozen
+        /// NeedsSeparation gate; it does not synthesize contacts or ownership.
+        /// Four samples match the existing R18 recovery settling budget.
+        /// </summary>
+        void PrimeSeparatedReplay()
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                contactDriver.SetReplayHandPose(FingerContactHand.Left,
+                    _replayWristPoses[(int)FingerContactHand.Left]);
+                contactDriver.SetReplayHandPose(FingerContactHand.Right,
+                    _replayWristPoses[(int)FingerContactHand.Right]);
+                _sourceTimestampS += Mathf.Max(0.001f, replaySourceStepS);
+                contactDriver.StepReplay("R19_RESET", "accepted_separation",
+                    ContactGraspReplayLayout.Separated, _sourceTimestampS,
+                    leftEpoch: 1, rightEpoch: 1, running: true);
+            }
+        }
+
+        static string CombineEvidenceSessions(IReadOnlyList<string> archived,
+                                              string current)
+        {
+            var builder = new StringBuilder();
+            for (int i = 0; i < archived.Count; i++)
+                AppendNdjson(builder, archived[i]);
+            AppendNdjson(builder, current);
+            return builder.ToString();
+        }
+
+        static void AppendNdjson(StringBuilder builder, string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return;
+            string trimmed = value.TrimEnd('\r', '\n');
+            if (builder.Length > 0 && builder[builder.Length - 1] != '\n')
+                builder.Append('\n');
+            builder.Append(trimmed).Append('\n');
+        }
+
+        void ConfigureContactChain()
+        {
+            if (contactDriver.additionalPreviewCommandSink != null &&
+                contactDriver.additionalPreviewCommandSink != executor)
+                throw new InvalidOperationException(
+                    "physical_grasp_additional_sink_conflict");
+            contactDriver.additionalPreviewCommandSink = executor;
+            contactDriver.autoRun = false;
+            contactDriver.repositionTargetsForReplay = false;
+            contactDriver.configureReplayHandPlacement = false;
+        }
+
+        void NormalizeAndValidateSceneBindings()
+        {
+            physicalBodies = (physicalBodies ?? Array.Empty<PhysicalGraspBody>())
+                .Where(value => value != null).OrderBy(value => value.objectId).ToArray();
+            targets = (targets ?? Array.Empty<GraspGeometryTarget>())
+                .Where(value => value != null).OrderBy(value => value.objectId).ToArray();
+            if (physicalBodies.Length < 3)
+                throw new InvalidOperationException("sphere_cube_cylinder_bodies_required");
+            if (physicalBodies.Select(value => value.objectId).Distinct().Count() !=
+                physicalBodies.Length)
+                throw new InvalidOperationException("physical_body_object_ids_must_be_unique");
+            if (targets.Select(value => value.objectId).Distinct().Count() != targets.Length)
+                throw new InvalidOperationException("geometry_target_object_ids_must_be_unique");
+
+            _bodyById.Clear();
+            _targetById.Clear();
+            _targetByShape.Clear();
+            for (int i = 0; i < physicalBodies.Length; i++)
+            {
+                PhysicalGraspBody profile = physicalBodies[i];
+                if (!profile.TryValidate(out PhysicalGraspRefusal refusal,
+                        out string reason))
+                    throw new InvalidOperationException("physical body " +
+                        profile.objectId + ": " + refusal + ":" + reason);
+                _bodyById.Add(profile.objectId, profile);
+            }
+            for (int i = 0; i < targets.Length; i++)
+            {
+                GraspGeometryTarget target = targets[i];
+                if (!target.TryValidate(out string reason))
+                    throw new InvalidOperationException("geometry target " +
+                        target.objectId + ":" + reason);
+                if (!_bodyById.ContainsKey(target.objectId))
+                    throw new InvalidOperationException("geometry_without_physical_body:" +
+                        target.objectId);
+                _targetById.Add(target.objectId, target);
+                if (!_targetByShape.ContainsKey(target.shape))
+                    _targetByShape.Add(target.shape, target);
+            }
+            foreach (GraspGeometryTarget.SurfaceShape required in new[]
+            {
+                GraspGeometryTarget.SurfaceShape.Sphere,
+                GraspGeometryTarget.SurfaceShape.Box,
+                GraspGeometryTarget.SurfaceShape.Cylinder,
+            })
+                if (!_targetByShape.ContainsKey(required))
+                    throw new InvalidOperationException("missing_physical_shape:" + required);
+
+            _goalById.Clear();
+            foreach (PhysicalGraspGoalBinding goal in goalZones ??
+                     Array.Empty<PhysicalGraspGoalBinding>())
+            {
+                if (goal == null || goal.objectId <= 0 || goal.goalZone == null)
+                    throw new InvalidOperationException("invalid_goal_binding");
+                if (!_bodyById.ContainsKey(goal.objectId) || _goalById.ContainsKey(goal.objectId))
+                    throw new InvalidOperationException("unknown_or_duplicate_goal_object:" +
+                        goal.objectId);
+                _goalById.Add(goal.objectId, goal);
+            }
+            _selectedBodyIndex = Mathf.Clamp(_selectedBodyIndex, 0,
+                physicalBodies.Length - 1);
+        }
+
+        void CaptureResetStates()
+        {
+            _resetById.Clear();
+            foreach (PhysicalGraspBody profile in physicalBodies)
+            {
+                _resetById.Add(profile.objectId, new ResetState
+                {
+                    Position = profile.body.position,
+                    Rotation = profile.body.rotation,
+                    MassKg = profile.massKg,
+                    StaticFriction = profile.staticFriction,
+                    DynamicFriction = profile.dynamicFriction,
+                });
+            }
+        }
+
+        void RestoreBodies()
+        {
+            foreach (PhysicalGraspBody profile in physicalBodies)
+            {
+                ResetState state = _resetById[profile.objectId];
+                profile.body.velocity = Vector3.zero;
+                profile.body.angularVelocity = Vector3.zero;
+                profile.body.position = state.Position;
+                profile.body.rotation = state.Rotation;
+                ApplyProfile(profile, state.MassKg, state.StaticFriction,
+                    state.DynamicFriction);
+                profile.body.WakeUp();
+            }
+            Physics.SyncTransforms();
+        }
+
+        void ResetReplayWristPoses()
+        {
+            _replayWristPoses[(int)FingerContactHand.Left] =
+                AwayPose(FingerContactHand.Left);
+            _replayWristPoses[(int)FingerContactHand.Right] =
+                AwayPose(FingerContactHand.Right);
+        }
+
+        Pose AwayPose(FingerContactHand hand)
+        {
+            Vector3 center = Vector3.zero;
+            for (int i = 0; i < physicalBodies.Length; i++)
+                center += physicalBodies[i].body.position;
+            center /= Mathf.Max(1, physicalBodies.Length);
+            center += new Vector3(hand == FingerContactHand.Left ? -0.75f : 0.75f,
+                0.40f, -0.30f);
+            Quaternion rotation = Quaternion.identity;
+            if (contactDriver.handSamplers != null &&
+                contactDriver.handSamplers.Length > (int)hand &&
+                contactDriver.handSamplers[(int)hand] != null &&
+                contactDriver.handSamplers[(int)hand].PalmReference != null)
+                rotation = contactDriver.handSamplers[(int)hand].PalmReference.rotation;
+            return new Pose(center, rotation);
+        }
+
+        void ApplyProfile(PhysicalGraspBody profile, float massKg,
+                          float staticFriction, float dynamicFriction)
+        {
+            profile.massKg = massKg;
+            profile.staticFriction = staticFriction;
+            profile.dynamicFriction = dynamicFriction;
+            profile.ApplyProfile();
+        }
+
+        void RebuildScenarioStages()
+        {
+            if (_requiredStages == null)
+                return;
+            PhysicalGraspScenario selected = SelectedScenario;
+            _scenarioStages = _requiredStages.Where(value =>
+                value.Scenario == selected).ToArray();
+        }
+
+        GraspGeometryTarget TryTarget(GraspGeometryTarget.SurfaceShape shape)
+        {
+            _targetByShape.TryGetValue(shape, out GraspGeometryTarget target);
+            return target;
+        }
+
+        PhysicalGraspBody BodyForShape(GraspGeometryTarget.SurfaceShape shape)
+        {
+            GraspGeometryTarget target = TryTarget(shape);
+            if (target == null || !_bodyById.TryGetValue(target.objectId,
+                    out PhysicalGraspBody profile))
+                throw new InvalidOperationException("missing_physical_shape:" + shape);
+            return profile;
+        }
+
+        static bool HasGoalOverlap(PhysicalGraspBody profile, Collider goal)
+        {
+            if (profile == null || profile.colliders == null || goal == null ||
+                !goal.enabled || !goal.gameObject.activeInHierarchy)
+                return false;
+
+            for (int i = 0; i < profile.colliders.Length; i++)
+            {
+                Collider bodyCollider = profile.colliders[i];
+                if (bodyCollider == null || !bodyCollider.enabled ||
+                    !bodyCollider.gameObject.activeInHierarchy ||
+                    !bodyCollider.bounds.Intersects(goal.bounds))
+                    continue;
+                if (Physics.ComputePenetration(
+                        bodyCollider, bodyCollider.transform.position,
+                        bodyCollider.transform.rotation,
+                        goal, goal.transform.position, goal.transform.rotation,
+                        out _, out _))
+                    return true;
+            }
+            return false;
+        }
+
+        static bool IsBodyCenterInsideGoal(Rigidbody body, Collider goal)
+        {
+            if (body == null || goal == null || !goal.enabled || !goal.gameObject.activeInHierarchy)
+                return false;
+            Vector3 center = body.worldCenterOfMass;
+            Vector3 closest = goal.ClosestPoint(center);
+            return (closest - center).sqrMagnitude <= 1e-6f;
+        }
+
+        void UpdateStatus()
+        {
+            string stage = _scenarioStages != null && _stageIndex < _scenarioStages.Length
+                ? _scenarioStages[_stageIndex].Phase : "complete";
+            string text = "R19 PhysicalGrasp / " + SelectedScenario + "\n" +
+                "stage " + (_stageIndex + 1) + "/" +
+                (_scenarioStages != null ? _scenarioStages.Length : 0) + ": " + stage + "\n" +
+                "object=" + SelectedObjectId + " pattern=" + SelectedPattern + "\n" +
+                "bindings=" + (executor != null ? executor.ActiveBindingCount : 0) +
+                " records=" + _records.Count + "\n" + _lastStatus;
+            if (statusText != null)
+                statusText.text = text;
+        }
+
+        void OnGUI()
+        {
+            if (!showOnGui || !_initialized)
+                return;
+            GUILayout.BeginArea(new Rect(12f, 12f, 360f, 310f), GUI.skin.box);
+            GUILayout.Label("R19 Physical Grasp Lab — REPLAY / Unity simulation");
+            GUILayout.Label(SelectedScenario + " | " + _lastStatus);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("< Scenario"))
+                SelectScenario(_selectedScenarioIndex - 1);
+            if (GUILayout.Button("Scenario >"))
+                SelectScenario(_selectedScenarioIndex + 1);
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("< Object"))
+                SelectObject(physicalBodies[Wrap(_selectedBodyIndex - 1,
+                    physicalBodies.Length)].objectId);
+            GUILayout.Label(SelectedObjectId.ToString(CultureInfo.InvariantCulture),
+                GUILayout.Width(70f));
+            if (GUILayout.Button("Object >"))
+                SelectObject(physicalBodies[Wrap(_selectedBodyIndex + 1,
+                    physicalBodies.Length)].objectId);
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("< Pattern"))
+                SelectGraspMode(_selectedPatternIndex - 1);
+            GUILayout.Label(SelectedPattern.ToString(), GUILayout.Width(130f));
+            if (GUILayout.Button("Pattern >"))
+                SelectGraspMode(_selectedPatternIndex + 1);
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Step")) StepDemo();
+            if (GUILayout.Button(autoRun ? "Pause" : "Auto"))
+            {
+                if (autoRun) StopAutoDemo(); else StartAutoDemo();
+            }
+            if (GUILayout.Button("Reset")) ResetLab();
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Mass -"))
+                SetMass(Mathf.Max(0.02f,
+                    physicalBodies[_selectedBodyIndex].massKg - 0.05f));
+            if (GUILayout.Button("Mass +"))
+                SetMass(physicalBodies[_selectedBodyIndex].massKg + 0.05f);
+            if (GUILayout.Button("Friction -"))
+            {
+                PhysicalGraspBody body = physicalBodies[_selectedBodyIndex];
+                float value = Mathf.Max(0f, body.staticFriction - 0.10f);
+                SetFriction(value, Mathf.Min(value, body.dynamicFriction));
+            }
+            if (GUILayout.Button("Friction +"))
+            {
+                PhysicalGraspBody body = physicalBodies[_selectedBodyIndex];
+                float value = Mathf.Min(1f, body.staticFriction + 0.10f);
+                SetFriction(value, Mathf.Min(value, body.dynamicFriction + 0.10f));
+            }
+            GUILayout.EndHorizontal();
+            if (GUILayout.Button("Export physical trace")) ExportConfiguredPath();
+            GUILayout.Label("No device/force/clinical claim. Outcome is measured, never fabricated.");
+            GUILayout.EndArea();
+        }
+
+        static FingerContactFinger[] FingersFor(PhysicalGraspPattern pattern)
+        {
+            switch (pattern)
+            {
+                case PhysicalGraspPattern.PrecisionPinch:
+                case PhysicalGraspPattern.LateralPinch:
+                    return new[] { FingerContactFinger.Thumb, FingerContactFinger.Index };
+                case PhysicalGraspPattern.Tripod:
+                    return new[] { FingerContactFinger.Thumb, FingerContactFinger.Index,
+                        FingerContactFinger.Middle };
+                default:
+                    return new[] { FingerContactFinger.Thumb, FingerContactFinger.Index,
+                        FingerContactFinger.Middle, FingerContactFinger.Ring };
+            }
+        }
+
+        static GraspMode CanonicalMode(PhysicalGraspPattern pattern)
+        {
+            switch (pattern)
+            {
+                case PhysicalGraspPattern.PrecisionPinch:
+                case PhysicalGraspPattern.LateralPinch:
+                    return GraspMode.Pinch;
+                case PhysicalGraspPattern.Tripod:
+                    return GraspMode.Tripod;
+                default:
+                    return GraspMode.Power;
+            }
+        }
+
+        static DemoStage[] BuildRequiredStages()
+        {
+            var stages = new List<DemoStage>();
+
+            stages.Add(S(PhysicalGraspScenario.LeftCubePlacement, "acquire_cube",
+                GraspGeometryTarget.SurfaceShape.Box, PhysicalGraspPattern.PowerWrap,
+                HandDirective.Contact, HandDirective.Away, 6));
+            stages.Add(S(PhysicalGraspScenario.LeftCubePlacement, "carry_to_goal",
+                GraspGeometryTarget.SurfaceShape.Box, PhysicalGraspPattern.PowerWrap,
+                HandDirective.SeekGoal, HandDirective.Away, 17,
+                ConstraintExpectation.Bound));
+            stages.Add(S(PhysicalGraspScenario.LeftCubePlacement, "release_in_goal",
+                GraspGeometryTarget.SurfaceShape.Box, PhysicalGraspPattern.PowerWrap,
+                HandDirective.Away, HandDirective.Away, 5,
+                ConstraintExpectation.Unbound, expectGoal: true));
+
+            stages.Add(S(PhysicalGraspScenario.RightSphereRotation, "acquire_sphere",
+                GraspGeometryTarget.SurfaceShape.Sphere, PhysicalGraspPattern.Spherical,
+                HandDirective.Away, HandDirective.Contact, 6));
+            stages.Add(S(PhysicalGraspScenario.RightSphereRotation, "rotate_about_y",
+                GraspGeometryTarget.SurfaceShape.Sphere, PhysicalGraspPattern.Spherical,
+                HandDirective.Away, HandDirective.Rotate, 12,
+                ConstraintExpectation.Bound,
+                rightRotation: new Vector3(0f, 8f, 0f)));
+            stages.Add(S(PhysicalGraspScenario.RightSphereRotation, "release_sphere",
+                GraspGeometryTarget.SurfaceShape.Sphere, PhysicalGraspPattern.Spherical,
+                HandDirective.Away, HandDirective.Away, 5,
+                ConstraintExpectation.Unbound));
+
+            stages.Add(S(PhysicalGraspScenario.CylinderTransport, "acquire_cylinder",
+                GraspGeometryTarget.SurfaceShape.Cylinder, PhysicalGraspPattern.Cylindrical,
+                HandDirective.Contact, HandDirective.Away, 6));
+            stages.Add(S(PhysicalGraspScenario.CylinderTransport, "transport_z",
+                GraspGeometryTarget.SurfaceShape.Cylinder, PhysicalGraspPattern.Cylindrical,
+                HandDirective.Move, HandDirective.Away, 12,
+                ConstraintExpectation.Bound, leftMotion: new Vector3(0f, 0f, 0.008f)));
+            stages.Add(S(PhysicalGraspScenario.CylinderTransport, "release_cylinder",
+                GraspGeometryTarget.SurfaceShape.Cylinder, PhysicalGraspPattern.Cylindrical,
+                HandDirective.Away, HandDirective.Away, 5,
+                ConstraintExpectation.Unbound));
+
+            stages.Add(S(PhysicalGraspScenario.FinePinch, "precision_acquire",
+                GraspGeometryTarget.SurfaceShape.Sphere, PhysicalGraspPattern.PrecisionPinch,
+                HandDirective.Contact, HandDirective.Away, 6));
+            stages.Add(S(PhysicalGraspScenario.FinePinch, "fine_translation",
+                GraspGeometryTarget.SurfaceShape.Sphere, PhysicalGraspPattern.PrecisionPinch,
+                HandDirective.Move, HandDirective.Away, 10,
+                ConstraintExpectation.Bound, leftMotion: new Vector3(0.003f, 0f, 0f)));
+            stages.Add(S(PhysicalGraspScenario.FinePinch, "precision_release",
+                GraspGeometryTarget.SurfaceShape.Sphere, PhysicalGraspPattern.PrecisionPinch,
+                HandDirective.Away, HandDirective.Away, 5,
+                ConstraintExpectation.Unbound));
+
+            stages.Add(S(PhysicalGraspScenario.LeftToRightHandover, "left_acquire",
+                GraspGeometryTarget.SurfaceShape.Sphere, PhysicalGraspPattern.Tripod,
+                HandDirective.Contact, HandDirective.Away, 6));
+            stages.Add(S(PhysicalGraspScenario.LeftToRightHandover,
+                "receiver_failure_single_tip",
+                GraspGeometryTarget.SurfaceShape.Sphere, PhysicalGraspPattern.Tripod,
+                HandDirective.Contact, HandDirective.SingleTip, 3,
+                ConstraintExpectation.Bound));
+            stages.Add(S(PhysicalGraspScenario.LeftToRightHandover, "receiver_contact",
+                GraspGeometryTarget.SurfaceShape.Sphere, PhysicalGraspPattern.Tripod,
+                HandDirective.Contact, HandDirective.Contact, 6,
+                ConstraintExpectation.Bound));
+            stages.Add(S(PhysicalGraspScenario.LeftToRightHandover, "left_releases",
+                GraspGeometryTarget.SurfaceShape.Sphere, PhysicalGraspPattern.Tripod,
+                HandDirective.Away, HandDirective.Contact, 6,
+                ConstraintExpectation.Bound));
+            stages.Add(S(PhysicalGraspScenario.LeftToRightHandover, "right_transports",
+                GraspGeometryTarget.SurfaceShape.Sphere, PhysicalGraspPattern.Tripod,
+                HandDirective.Away, HandDirective.Move, 2,
+                ConstraintExpectation.Bound,
+                rightMotion: new Vector3(0.002f, 0f, 0f)));
+            stages.Add(S(PhysicalGraspScenario.LeftToRightHandover, "right_releases",
+                GraspGeometryTarget.SurfaceShape.Sphere, PhysicalGraspPattern.Tripod,
+                HandDirective.Away, HandDirective.Away, 5,
+                ConstraintExpectation.Unbound));
+
+            stages.Add(S(PhysicalGraspScenario.RightToLeftHandover, "right_acquire",
+                GraspGeometryTarget.SurfaceShape.Cylinder, PhysicalGraspPattern.Cylindrical,
+                HandDirective.Away, HandDirective.Contact, 6));
+            stages.Add(S(PhysicalGraspScenario.RightToLeftHandover, "receiver_contact",
+                GraspGeometryTarget.SurfaceShape.Cylinder, PhysicalGraspPattern.Cylindrical,
+                HandDirective.Contact, HandDirective.Contact, 6,
+                ConstraintExpectation.Bound));
+            stages.Add(S(PhysicalGraspScenario.RightToLeftHandover, "right_releases",
+                GraspGeometryTarget.SurfaceShape.Cylinder, PhysicalGraspPattern.Cylindrical,
+                HandDirective.Contact, HandDirective.Away, 6,
+                ConstraintExpectation.Bound));
+            stages.Add(S(PhysicalGraspScenario.RightToLeftHandover, "left_transports",
+                GraspGeometryTarget.SurfaceShape.Cylinder, PhysicalGraspPattern.Cylindrical,
+                HandDirective.Move, HandDirective.Away, 5,
+                ConstraintExpectation.Bound,
+                leftMotion: new Vector3(-0.006f, 0f, 0f)));
+            stages.Add(S(PhysicalGraspScenario.RightToLeftHandover, "left_releases",
+                GraspGeometryTarget.SurfaceShape.Cylinder, PhysicalGraspPattern.Cylindrical,
+                HandDirective.Away, HandDirective.Away, 5,
+                ConstraintExpectation.Unbound));
+
+            DemoStage independentAcquire = S(PhysicalGraspScenario.IndependentObjects,
+                "two_objects_acquire", GraspGeometryTarget.SurfaceShape.Box,
+                PhysicalGraspPattern.PowerWrap, HandDirective.Contact,
+                HandDirective.Contact, 7);
+            independentAcquire.RightShape = GraspGeometryTarget.SurfaceShape.Sphere;
+            stages.Add(independentAcquire);
+            DemoStage independentMove = S(PhysicalGraspScenario.IndependentObjects,
+                "independent_motion", GraspGeometryTarget.SurfaceShape.Box,
+                PhysicalGraspPattern.PowerWrap, HandDirective.Move, HandDirective.Move, 10,
+                ConstraintExpectation.Bound, leftMotion: new Vector3(-0.005f, 0f, 0f),
+                rightMotion: new Vector3(0.005f, 0f, 0f));
+            independentMove.RightShape = GraspGeometryTarget.SurfaceShape.Sphere;
+            stages.Add(independentMove);
+            stages.Add(S(PhysicalGraspScenario.IndependentObjects, "release_both",
+                GraspGeometryTarget.SurfaceShape.Box, PhysicalGraspPattern.PowerWrap,
+                HandDirective.Away, HandDirective.Away, 5,
+                ConstraintExpectation.Unbound));
+
+            DemoStage trackedAcquire = S(PhysicalGraspScenario.TrackingLossRecovery,
+                "tracked_acquire", GraspGeometryTarget.SurfaceShape.Box,
+                PhysicalGraspPattern.PowerWrap, HandDirective.Contact,
+                HandDirective.Away, 6);
+            trackedAcquire.LeftEpoch = 11;
+            trackedAcquire.RightEpoch = 11;
+            stages.Add(trackedAcquire);
+            DemoStage loss = S(PhysicalGraspScenario.TrackingLossRecovery,
+                "tracking_loss", GraspGeometryTarget.SurfaceShape.Box,
+                PhysicalGraspPattern.PowerWrap, HandDirective.Hold,
+                HandDirective.Away, 4, ConstraintExpectation.Unbound);
+            loss.Running = false;
+            loss.LeftEpoch = loss.RightEpoch = 11;
+            stages.Add(loss);
+            DemoStage recoverySeparation = S(PhysicalGraspScenario.TrackingLossRecovery,
+                "new_epoch_separation", GraspGeometryTarget.SurfaceShape.Box,
+                PhysicalGraspPattern.PowerWrap, HandDirective.Away,
+                HandDirective.Away, 4, ConstraintExpectation.Unbound);
+            recoverySeparation.LeftEpoch = recoverySeparation.RightEpoch = 12;
+            stages.Add(recoverySeparation);
+            DemoStage recover = S(PhysicalGraspScenario.TrackingLossRecovery,
+                "recovered_acquire", GraspGeometryTarget.SurfaceShape.Box,
+                PhysicalGraspPattern.PowerWrap, HandDirective.Contact,
+                HandDirective.Away, 7);
+            recover.LeftEpoch = recover.RightEpoch = 12;
+            stages.Add(recover);
+            DemoStage recoveredMove = S(PhysicalGraspScenario.TrackingLossRecovery,
+                "recovered_transport", GraspGeometryTarget.SurfaceShape.Box,
+                PhysicalGraspPattern.PowerWrap, HandDirective.Move,
+                HandDirective.Away, 2, ConstraintExpectation.Bound,
+                leftMotion: new Vector3(0f, 0.005f, 0f));
+            recoveredMove.LeftEpoch = recoveredMove.RightEpoch = 12;
+            stages.Add(recoveredMove);
+            DemoStage recoveredRelease = S(PhysicalGraspScenario.TrackingLossRecovery,
+                "recovered_release",
+                GraspGeometryTarget.SurfaceShape.Box, PhysicalGraspPattern.PowerWrap,
+                HandDirective.Away, HandDirective.Away, 5,
+                ConstraintExpectation.Unbound);
+            recoveredRelease.LeftEpoch = recoveredRelease.RightEpoch = 12;
+            stages.Add(recoveredRelease);
+
+            DemoStage ordered = S(PhysicalGraspScenario.StaleDuplicateProtection,
+                "ordered_epoch_20", GraspGeometryTarget.SurfaceShape.Sphere,
+                PhysicalGraspPattern.PrecisionPinch, HandDirective.Contact,
+                HandDirective.Away, 6);
+            ordered.LeftEpoch = ordered.RightEpoch = 20;
+            stages.Add(ordered);
+            DemoStage stale = S(PhysicalGraspScenario.StaleDuplicateProtection,
+                "epoch_regression_attempt", GraspGeometryTarget.SurfaceShape.Sphere,
+                PhysicalGraspPattern.PrecisionPinch, HandDirective.Contact,
+                HandDirective.Away, 3);
+            stale.LeftEpoch = stale.RightEpoch = 19;
+            stages.Add(stale);
+            DemoStage staleRecoverySeparation = S(
+                PhysicalGraspScenario.StaleDuplicateProtection,
+                "fresh_epoch_separation", GraspGeometryTarget.SurfaceShape.Sphere,
+                PhysicalGraspPattern.PrecisionPinch, HandDirective.Away,
+                HandDirective.Away, 4, ConstraintExpectation.Unbound);
+            staleRecoverySeparation.LeftEpoch = staleRecoverySeparation.RightEpoch = 21;
+            stages.Add(staleRecoverySeparation);
+            DemoStage resume = S(PhysicalGraspScenario.StaleDuplicateProtection,
+                "fresh_epoch_reacquire", GraspGeometryTarget.SurfaceShape.Sphere,
+                PhysicalGraspPattern.PrecisionPinch, HandDirective.Contact,
+                HandDirective.Away, 6);
+            resume.LeftEpoch = resume.RightEpoch = 21;
+            stages.Add(resume);
+            DemoStage freshHold = S(PhysicalGraspScenario.StaleDuplicateProtection,
+                "fresh_epoch_hold", GraspGeometryTarget.SurfaceShape.Sphere,
+                PhysicalGraspPattern.PrecisionPinch, HandDirective.Hold,
+                HandDirective.Away, 4, ConstraintExpectation.Bound);
+            freshHold.LeftEpoch = freshHold.RightEpoch = 21;
+            stages.Add(freshHold);
+            DemoStage orderedRelease = S(PhysicalGraspScenario.StaleDuplicateProtection,
+                "release_after_ordering_check", GraspGeometryTarget.SurfaceShape.Sphere,
+                PhysicalGraspPattern.PrecisionPinch, HandDirective.Away,
+                HandDirective.Away, 5, ConstraintExpectation.Unbound);
+            orderedRelease.LeftEpoch = orderedRelease.RightEpoch = 21;
+            stages.Add(orderedRelease);
+
+            stages.Add(S(PhysicalGraspScenario.ReleasedObjectIndependence,
+                "acquire_for_release", GraspGeometryTarget.SurfaceShape.Cylinder,
+                PhysicalGraspPattern.Cylindrical, HandDirective.Contact,
+                HandDirective.Away, 6));
+            stages.Add(S(PhysicalGraspScenario.ReleasedObjectIndependence,
+                "move_before_release", GraspGeometryTarget.SurfaceShape.Cylinder,
+                PhysicalGraspPattern.Cylindrical, HandDirective.Move,
+                HandDirective.Away, 7, ConstraintExpectation.Bound,
+                leftMotion: new Vector3(0f, 0.006f, 0f)));
+            stages.Add(S(PhysicalGraspScenario.ReleasedObjectIndependence,
+                "authorized_release", GraspGeometryTarget.SurfaceShape.Cylinder,
+                PhysicalGraspPattern.Cylindrical, HandDirective.Away,
+                HandDirective.Away, 5, ConstraintExpectation.Unbound));
+            stages.Add(S(PhysicalGraspScenario.ReleasedObjectIndependence,
+                "post_release_hand_motion", GraspGeometryTarget.SurfaceShape.Cylinder,
+                PhysicalGraspPattern.Cylindrical, HandDirective.Hold,
+                HandDirective.Away, 8, ConstraintExpectation.Unbound,
+                leftMotion: new Vector3(0.012f, 0f, 0f)));
+
+            stages.Add(S(PhysicalGraspScenario.InsufficientContactRefusal,
+                "single_index_attempts_power", GraspGeometryTarget.SurfaceShape.Sphere,
+                PhysicalGraspPattern.PowerWrap, HandDirective.SingleTip,
+                HandDirective.Away, 7, ConstraintExpectation.Unbound));
+            stages.Add(S(PhysicalGraspScenario.InsufficientContactRefusal,
+                "withdraw_single_contact", GraspGeometryTarget.SurfaceShape.Sphere,
+                PhysicalGraspPattern.PowerWrap, HandDirective.Away,
+                HandDirective.Away, 4, ConstraintExpectation.Unbound));
+
+            DemoStage low = S(PhysicalGraspScenario.MassFrictionComparison,
+                "low_mass_low_friction_acquire", GraspGeometryTarget.SurfaceShape.Box,
+                PhysicalGraspPattern.PowerWrap, HandDirective.Contact,
+                HandDirective.Away, 7);
+            low.ResetPhysics = true;
+            low.MassKg = 0.10f;
+            low.StaticFriction = 0.25f;
+            low.DynamicFriction = 0.15f;
+            stages.Add(low);
+            stages.Add(S(PhysicalGraspScenario.MassFrictionComparison,
+                "low_profile_motion", GraspGeometryTarget.SurfaceShape.Box,
+                PhysicalGraspPattern.PowerWrap, HandDirective.Move,
+                HandDirective.Away, 9, ConstraintExpectation.Bound,
+                leftMotion: new Vector3(0f, 0.008f, 0f)));
+            stages.Add(S(PhysicalGraspScenario.MassFrictionComparison,
+                "low_profile_release", GraspGeometryTarget.SurfaceShape.Box,
+                PhysicalGraspPattern.PowerWrap, HandDirective.Away,
+                HandDirective.Away, 5, ConstraintExpectation.Unbound));
+            DemoStage high = S(PhysicalGraspScenario.MassFrictionComparison,
+                "high_mass_high_friction_acquire", GraspGeometryTarget.SurfaceShape.Box,
+                PhysicalGraspPattern.PowerWrap, HandDirective.Contact,
+                HandDirective.Away, 7);
+            high.ResetPhysics = true;
+            high.MassKg = 0.80f;
+            high.StaticFriction = 0.90f;
+            high.DynamicFriction = 0.75f;
+            stages.Add(high);
+            stages.Add(S(PhysicalGraspScenario.MassFrictionComparison,
+                "high_profile_motion", GraspGeometryTarget.SurfaceShape.Box,
+                PhysicalGraspPattern.PowerWrap, HandDirective.Move,
+                HandDirective.Away, 9, ConstraintExpectation.Bound,
+                leftMotion: new Vector3(0f, 0.008f, 0f)));
+            stages.Add(S(PhysicalGraspScenario.MassFrictionComparison,
+                "high_profile_release", GraspGeometryTarget.SurfaceShape.Box,
+                PhysicalGraspPattern.PowerWrap, HandDirective.Away,
+                HandDirective.Away, 5, ConstraintExpectation.Unbound));
+
+            return stages.ToArray();
+        }
+
+        static DemoStage S(PhysicalGraspScenario scenario, string phase,
+                           GraspGeometryTarget.SurfaceShape shape,
+                           PhysicalGraspPattern pattern,
+                           HandDirective left, HandDirective right, int repeats,
+                           ConstraintExpectation expectation = ConstraintExpectation.None,
+                           bool expectGoal = false,
+                           Vector3 leftMotion = default,
+                           Vector3 rightMotion = default,
+                           Vector3 leftRotation = default,
+                           Vector3 rightRotation = default)
+        {
+            return new DemoStage
+            {
+                Scenario = scenario,
+                Phase = phase,
+                PrimaryShape = shape,
+                Pattern = pattern,
+                LeftDirective = left,
+                RightDirective = right,
+                LeftShape = shape,
+                RightShape = shape,
+                LeftMotion = leftMotion,
+                RightMotion = rightMotion,
+                LeftRotationEuler = leftRotation,
+                RightRotationEuler = rightRotation,
+                Repeats = repeats,
+                ExpectConstraint = expectation,
+                ExpectGoal = expectGoal,
+            };
+        }
+
+        static DemoStage CloneStage(DemoStage value)
+        {
+            return new DemoStage
+            {
+                Scenario = value.Scenario,
+                Phase = value.Phase,
+                PrimaryShape = value.PrimaryShape,
+                Pattern = value.Pattern,
+                LeftDirective = value.LeftDirective,
+                RightDirective = value.RightDirective,
+                LeftShape = value.LeftShape,
+                RightShape = value.RightShape,
+                LeftMotion = value.LeftMotion,
+                RightMotion = value.RightMotion,
+                LeftRotationEuler = value.LeftRotationEuler,
+                RightRotationEuler = value.RightRotationEuler,
+                Repeats = value.Repeats,
+                Running = value.Running,
+                LeftEpoch = value.LeftEpoch,
+                RightEpoch = value.RightEpoch,
+                ResetPhysics = value.ResetPhysics,
+                MassKg = value.MassKg,
+                StaticFriction = value.StaticFriction,
+                DynamicFriction = value.DynamicFriction,
+                ExpectConstraint = value.ExpectConstraint,
+                ExpectGoal = value.ExpectGoal,
+            };
+        }
+
+        static int Wrap(int value, int count)
+        {
+            if (count <= 0) return 0;
+            int result = value % count;
+            return result < 0 ? result + count : result;
+        }
+
+        static bool Finite(float value) =>
+            !float.IsNaN(value) && !float.IsInfinity(value);
+        static bool Finite(Vector3 value) =>
+            Finite(value.x) && Finite(value.y) && Finite(value.z);
+        static bool Finite(Quaternion value)
+        {
+            float norm = Quaternion.Dot(value, value);
+            return Finite(value.x) && Finite(value.y) && Finite(value.z) &&
+                   Finite(value.w) && Finite(norm) && norm > 1e-10f;
+        }
+    }
+}

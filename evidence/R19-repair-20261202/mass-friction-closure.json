@@ -1,0 +1,39 @@
+{
+  "schema_version": "neuralife.r19-evidence-repair/1.0.0",
+  "source_type": "REPLAY",
+  "physics_source": "UNITY_SIMULATION",
+  "scenario_id": "MassFrictionComparison",
+  "object_id": 202,
+  "passed": true,
+  "profiles": [
+    {
+      "profile": "low_mass_low_friction",
+      "source_epoch": 18,
+      "attach_command_sequence": 1,
+      "attach_transition_sequence": 70,
+      "terminal_command_sequence": 5,
+      "terminal_transition_sequence": 74,
+      "terminal": "Cancelled",
+      "main_active_rows": 11,
+      "contact_transition_rows": 5,
+      "executor_command_rows": 5
+    },
+    {
+      "profile": "high_mass_high_friction",
+      "source_epoch": 19,
+      "attach_command_sequence": 1,
+      "attach_transition_sequence": 75,
+      "terminal_command_sequence": 2,
+      "terminal_transition_sequence": 76,
+      "terminal": "Cancelled",
+      "main_active_rows": 12,
+      "contact_transition_rows": 2,
+      "executor_command_rows": 2
+    }
+  ],
+  "stream_sha256": {
+    "main": "697af78defabdc83afb053407846dbbeec9bfed8cbd7450a407bc5028b78056a",
+    "contact": "c2ab517a4ce5af38dbd6252570dbb11c805e7e553a6ba598fd5642df03ae799f",
+    "executor": "9ea70e50caf26ce2183eea0c4670a683910c0cf3ac5428282cb456861b70016e"
+  }
+}

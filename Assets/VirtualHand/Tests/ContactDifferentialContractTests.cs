@@ -201,7 +201,9 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(FingerContactEventType.Contact, _m.Events[1].Type,
                 "DS canonical: the latch frame carries its Contact mirror");
             Assert.AreEqual(FingerContactEventType.Held, _m.Events[2].Type,
-                "the rebound frame re-enters as confirmed Down emitting Held (no duplicate mirror on re-entry)");
+                "the rebound frame re-enters as confirmed Down emitting Held");
+            Assert.AreEqual(FingerContactEventType.Contact, _m.Events[3].Type,
+                "every Held frame carries the frozen Contact state mirror");
         }
 
         [Test]

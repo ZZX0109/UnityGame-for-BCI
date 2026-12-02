@@ -1,0 +1,22 @@
+{
+  "name": "Neuralife.VirtualHand.PhysicalGrasp.Editor",
+  "rootNamespace": "Neuralife.VirtualHand.Editor",
+  "references": [
+    "Neuralife.VirtualHand.Runtime",
+    "Neuralife.VirtualHand.ContactGrasp",
+    "Neuralife.VirtualHand.ContactGrasp.Editor",
+    "Neuralife.VirtualHand.PhysicalGrasp",
+    "Neuralife.VirtualHand.Editor"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

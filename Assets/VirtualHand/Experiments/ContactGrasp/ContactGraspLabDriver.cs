@@ -47,6 +47,16 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
         public GraspGeometryTarget[] targets = Array.Empty<GraspGeometryTarget>();
         public PalmAcceptedObservationRecorder palmRuntimeRecorder;
 
+        [Header("Optional authorized command consumer")]
+        [Tooltip("Optional component implementing IGraspPreviewCommandSink. Commands are fanned out after the existing mapper validates them; this component receives no raw contacts or ownership authority.")]
+        public MonoBehaviour additionalPreviewCommandSink;
+
+        [Header("Replay placement policy")]
+        [Tooltip("R18 keeps this enabled. Physical labs disable it so Rigidbody targets are never teleported to fingertips during runtime.")]
+        public bool repositionTargetsForReplay = true;
+        [Tooltip("R18 keeps this enabled. External deterministic labs disable it and set replay wrist poses explicitly.")]
+        public bool configureReplayHandPlacement = true;
+
         [Header("Deterministic experiment")]
         public bool autoRun = true;
         [Min(0.02f)] public float autoStepIntervalS = 0.12f;
@@ -183,6 +193,11 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                 TranslateX(_right, rightX - _right[0].Pose.position.x);
             }
 
+            public void SetWristPose(FingerContactHand hand, Pose target)
+            {
+                TransformJoints(hand == FingerContactHand.Left ? _left : _right, target);
+            }
+
             public bool TryGetJoints(SeatedHandSide side, out TrackedJointSample[] samples)
             {
                 if (side == SeatedHandSide.Left)
@@ -212,6 +227,20 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                 }
             }
 
+            static void TransformJoints(TrackedJointSample[] joints, Pose target)
+            {
+                Pose current = joints[0].Pose;
+                Quaternion deltaRotation = target.rotation * Quaternion.Inverse(current.rotation);
+                for (int i = 0; i < joints.Length; i++)
+                {
+                    Pose pose = joints[i].Pose;
+                    pose.position = target.position + deltaRotation *
+                        (pose.position - current.position);
+                    pose.rotation = deltaRotation * pose.rotation;
+                    joints[i].Pose = pose;
+                }
+            }
+
             static TrackedJointSample[] MakeJoints(float wristX)
             {
                 var joints = new TrackedJointSample[26];
@@ -237,11 +266,14 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
         readonly List<TraceRecord> _records = new List<TraceRecord>();
         readonly ObservationContext[] _observations =
             { new ObservationContext(), new ObservationContext() };
+        readonly ObservationContext[] _lastAcceptedObservations =
+            { new ObservationContext(), new ObservationContext() };
         readonly List<AcceptedRuntimeObservation> _acceptedPalmThisStep =
             new List<AcceptedRuntimeObservation>();
         readonly string[] _contactStates = new string[10];
         DeterministicReplaySource _source;
         RecordingGraspPreviewCommandSink _sink;
+        IGraspPreviewCommandSink _commandSink;
         GraspConstraintCommandMapper _mapper;
         ContactGraspAcceptedDiagnostics _acceptedDiagnostics;
         GraspGeometryTarget[] _orderedTargets;
@@ -293,6 +325,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             _records.Clear();
             _source = null;
             _sink = null;
+            _commandSink = null;
             _mapper = null;
             _acceptedDiagnostics = null;
             _acceptedPalmThisStep.Clear();
@@ -300,6 +333,8 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             _autoStages = null;
             _autoStageIndex = _autoRepeatIndex = _sampleSequence = 0;
             _sourceTimestamp = 0d;
+            for (int i = 0; i < _lastAcceptedObservations.Length; i++)
+                _lastAcceptedObservations[i].Valid = false;
             _autoComplete = false;
             _initialized = false;
         }
@@ -350,13 +385,54 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             host.SetTrackedSource(_source, trustedDevice: false);
             host.AuthorizeDeterministicReplayContacts(true);
             _sink = new RecordingGraspPreviewCommandSink();
-            _mapper = new GraspConstraintCommandMapper(_sink);
+            if (additionalPreviewCommandSink != null &&
+                !(additionalPreviewCommandSink is IGraspPreviewCommandSink))
+                throw new InvalidOperationException(
+                    "additional_preview_sink_must_implement_IGraspPreviewCommandSink");
+            _commandSink = additionalPreviewCommandSink is IGraspPreviewCommandSink extra
+                ? new CompositeGraspPreviewCommandSink(_sink, extra)
+                : (IGraspPreviewCommandSink)_sink;
+            _mapper = new GraspConstraintCommandMapper(_commandSink);
             _acceptedDiagnostics = new ContactGraspAcceptedDiagnostics(
                 _orderedTargets);
             _autoStages = RequiredStages();
             for (int i = 0; i < _contactStates.Length; i++)
                 _contactStates[i] = "Free";
             _initialized = true;
+        }
+
+        /// <summary>
+        /// Sets one deterministic replay wrist pose without bypassing the
+        /// provider/router path. Physical experiments use this only when
+        /// <see cref="configureReplayHandPlacement"/> is disabled.
+        /// </summary>
+        public void SetReplayHandPose(FingerContactHand hand, Pose pose)
+        {
+            Initialize();
+            if (!Finite(pose))
+                throw new ArgumentException("replay wrist pose must be finite", nameof(pose));
+            _source.SetWristPose(hand, pose);
+        }
+
+        /// <summary>
+        /// Returns the current routed palm observation accepted during the
+        /// latest replay step. A previous-epoch or pre-loss pose is never
+        /// returned as a live anchor update.
+        /// </summary>
+        public bool TryGetLatestAuthorizedPalm(FingerContactHand hand,
+                                                out GraspObservationIdentity identity,
+                                                out Pose palmPose,
+                                                out double sourceTimestamp)
+        {
+            if ((uint)hand > (uint)FingerContactHand.Right)
+                throw new ArgumentOutOfRangeException(nameof(hand));
+            ObservationContext context = _observations[(int)hand];
+            identity = context.Valid
+                ? new GraspObservationIdentity(hand, context.Epoch, context.Revision)
+                : default;
+            palmPose = context.PalmPose;
+            sourceTimestamp = context.SourceTimestamp;
+            return context.Valid;
         }
 
         public bool StepReplay(string scenarioId, string phase,
@@ -370,11 +446,12 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             for (int i = 0; i < _observations.Length; i++)
                 _observations[i].Valid = false;
             _acceptedPalmThisStep.Clear();
-            ConfigureReplayHandPlacement(layout);
+            if (configureReplayHandPlacement)
+                ConfigureReplayHandPlacement(layout);
             _source.Publish(sourceTimestamp, leftEpoch, rightEpoch, running);
             trackedProvider.PollFromSource();
             inputRouter.RouteInput(1f / 60f);
-            if (running)
+            if (running && repositionTargetsForReplay)
                 ApplyLayout(layout);
 
             bool captured = false;
@@ -458,6 +535,12 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             _observations[(int)hand].SourceTimestamp = frame.timestamp;
             Transform palm = sampler.PalmReference;
             _observations[(int)hand].PalmPose = new Pose(palm.position, palm.rotation);
+            ObservationContext latest = _lastAcceptedObservations[(int)hand];
+            latest.Valid = true;
+            latest.Epoch = epoch;
+            latest.Revision = revision;
+            latest.SourceTimestamp = frame.timestamp;
+            latest.PalmPose = _observations[(int)hand].PalmPose;
 
             for (int finger = 0; finger < 5; finger++)
             {
@@ -578,6 +661,10 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             foreach (GraspTransition transition in transitions)
             {
                 ObservationContext context = _observations[(int)transition.OwnerHand];
+                if (!context.Valid &&
+                    (transition.Type == GraspTransitionType.GraspReleased ||
+                     transition.Type == GraspTransitionType.GraspCancelled))
+                    context = _lastAcceptedObservations[(int)transition.OwnerHand];
                 GraspGeometryTarget target = _orderedTargets.FirstOrDefault(value =>
                     value.objectId == transition.ObjectId);
                 Pose objectPose = target != null
@@ -981,5 +1068,9 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
         static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
         static bool Finite(Vector3 value) =>
             Finite(value.x) && Finite(value.y) && Finite(value.z);
+        static bool Finite(Pose value) => Finite(value.position) &&
+            Finite(value.rotation.x) && Finite(value.rotation.y) &&
+            Finite(value.rotation.z) && Finite(value.rotation.w) &&
+            Quaternion.Dot(value.rotation, value.rotation) > 1e-10f;
     }
 }

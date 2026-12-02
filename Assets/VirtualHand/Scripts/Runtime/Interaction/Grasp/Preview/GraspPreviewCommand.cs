@@ -178,6 +178,33 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Preview
     }
 
     /// <summary>
+    /// Sends one already-validated command to a fixed set of non-authoritative
+    /// consumers. The mapper still owns command ordering and validation. This
+    /// fan-out exists so an experiment can retain its immutable trace while a
+    /// physical executor consumes the exact same command, without draining or
+    /// re-deriving the coordinator stream a second time.
+    /// </summary>
+    public sealed class CompositeGraspPreviewCommandSink : IGraspPreviewCommandSink
+    {
+        readonly IGraspPreviewCommandSink[] _sinks;
+
+        public CompositeGraspPreviewCommandSink(params IGraspPreviewCommandSink[] sinks)
+        {
+            if (sinks == null || sinks.Length == 0)
+                throw new ArgumentException("at least one command sink is required", nameof(sinks));
+            _sinks = (IGraspPreviewCommandSink[])sinks.Clone();
+            if (Array.Exists(_sinks, value => value == null))
+                throw new ArgumentException("command sinks cannot contain null", nameof(sinks));
+        }
+
+        public void Submit(GraspPreviewCommand command)
+        {
+            for (int i = 0; i < _sinks.Length; i++)
+                _sinks[i].Submit(command);
+        }
+    }
+
+    /// <summary>
     /// In-memory sink for deterministic previews and tests. It records only
     /// commands that the mapper accepted; refusals never reach this list.
     /// </summary>
