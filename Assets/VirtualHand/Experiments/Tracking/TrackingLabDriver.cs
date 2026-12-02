@@ -30,6 +30,7 @@ namespace Neuralife.VirtualHand.Experiments.Tracking
             public double TimeSeconds;
             public bool Measured;          // upstream measured-tracking flag
             public Vector3 TruthPosition;  // ground truth (for error recomputation)
+            public Vector3 RawInput;       // r6: the ACTUAL filter feed (post cross-fault)
             public Vector3 InputPosition;  // raw input into the filter
             public Quaternion InputRotation;
             public bool Valid;             // per-frame validity
@@ -71,6 +72,7 @@ namespace Neuralife.VirtualHand.Experiments.Tracking
             public bool Supervised;          // supervisor admitted (Ok)
             public string SupervisionCode;   // supervisor reason code
             public Vector3 TruthPosition;
+            public Vector3 RawInput;       // r6: the ACTUAL filter feed (post cross-fault)
             public Vector3 FilteredPosition;
             public float PositionErrorMeters; // |filtered - truth|
             public string SourceCode;
@@ -217,6 +219,7 @@ namespace Neuralife.VirtualHand.Experiments.Tracking
                     Supervised = supervisedOk && frame.Measured,
                     SupervisionCode = report.Code,
                     TruthPosition = frame.TruthPosition,
+                    RawInput = feedPos,
                     FilteredPosition = filter.FilteredPosition(0),
                     PositionErrorMeters =
                         Vector3.Distance(filter.FilteredPosition(0), frame.TruthPosition),
@@ -344,6 +347,10 @@ namespace Neuralife.VirtualHand.Experiments.Tracking
                 sb.Append(o.TruthPosition.x.ToString("R", inv)); sb.Append(',');
                 sb.Append(o.TruthPosition.y.ToString("R", inv)); sb.Append(',');
                 sb.Append(o.TruthPosition.z.ToString("R", inv)); sb.Append(']');
+                sb.Append(", \"raw\": [");
+                sb.Append(o.RawInput.x.ToString("R", inv)); sb.Append(',');
+                sb.Append(o.RawInput.y.ToString("R", inv)); sb.Append(',');
+                sb.Append(o.RawInput.z.ToString("R", inv)); sb.Append(']');
                 sb.Append(", \"filtered\": [");
                 sb.Append(o.FilteredPosition.x.ToString("R", inv)); sb.Append(',');
                 sb.Append(o.FilteredPosition.y.ToString("R", inv)); sb.Append(',');
@@ -464,6 +471,38 @@ namespace Neuralife.VirtualHand.Experiments.Tracking
                 InputPosition = new Vector3(-0.3f, 1.0f, 0.4f), InputRotation = Quaternion.identity,
                 Valid = true, SourceCode = "m",
             });
+
+            // r6 (hb-20261202-2219): the SAME replayable path now also
+            // carries the LONG coverage roster — a 3000-frame measured
+            //名单, a CROSS-SIDE (side-swap fault) burst and a HIGH-SPEED
+            // REVERSAL sequence — all deterministic, all exported.
+            const int longRosterFrames = 3000;
+            float phase = 0f;
+            for (int i = 0; i < longRosterFrames; i++)
+            {
+                bool crossBurst = i >= 100 && i < 112;      // 12-frame cross burst
+                bool reversal = i >= 200 && i < 204;        // high-speed reversal
+                float x = 0.1f + 0.002f * ((i % 50) - 25);  // slow sweep
+                if (reversal)
+                    x = (i % 2 == 0) ? 0.5f : -0.5f;        // fast alternation
+                var pos = new Vector3(x, 1.0f, 0.2f);
+                left.Frames.Add(new ReplayFrame
+                {
+                    TimeSeconds = t, Measured = true, TruthPosition = pos,
+                    InputPosition = crossBurst ? new Vector3(-x, 1.0f, 0.2f) : pos,
+                    InputRotation = Quaternion.identity,
+                    Valid = true,
+                    SourceCode = crossBurst ? "x" : (reversal ? "v" : "m"),
+                });
+                right.Frames.Add(new ReplayFrame
+                {
+                    TimeSeconds = t, Measured = true, TruthPosition = new Vector3(-0.3f, 1.0f, 0.4f),
+                    InputPosition = new Vector3(-0.3f, 1.0f, 0.4f), InputRotation = Quaternion.identity,
+                    Valid = true, SourceCode = "m",
+                });
+                t += dt;
+                phase += (float)dt;
+            }
         }
 
         /// <summary>

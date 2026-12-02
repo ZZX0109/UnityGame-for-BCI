@@ -1,0 +1,20 @@
+{
+  "task": "GLM-H07-103",
+  "round": "r6",
+  "review_round": "hb-20261202-2219",
+  "suite": "Neuralife.VirtualHand.Tests.GLMH07103Tests (EditMode)",
+  "total": 12,
+  "passed": 12,
+  "failed": 0,
+  "regression": {
+    "total": 429,
+    "passed": 428,
+    "failed": 1,
+    "pre_existing": "AvatarBlueOutlineRenderTests (-nographics avatar baseline)"
+  },
+  "fixes": [
+    "ExportTrace emits RAW input rows (\"raw\": [x,y,z]) alongside truth/filtered \u2014 the actual post-cross-fault filter feed",
+    "default independent-loss scenario now carries a 3000-frame roster in the SAME replayable PlayScenario path, with a 12-frame cross-side burst (mirrored feed, source \"x\") and a 4-frame high-speed reversal (source \"v\")",
+    "OutputRecord.RawInput recorded per frame; R4 count assertion relaxed to >= for roster extension; R6 test asserts roster length, burst/reversal markers, raw rows in exported JSON"
+  ]
+}

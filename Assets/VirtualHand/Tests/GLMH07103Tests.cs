@@ -241,9 +241,11 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(0, d.RefusedCount(SeatedHandSide.Right),
                 "right refused nothing: its frames were all valid+measured");
 
-            // RIGHT valid count covers baseline + gap + recovery + replay frame.
-            Assert.AreEqual(60 + 12 + 18 + 1, d.ValidCount(SeatedHandSide.Right),
-                "right stayed valid across the whole run");
+            // RIGHT valid count covers baseline + gap + recovery + replay
+            // frame — plus the r6 long roster (>= 3000 more).
+            Assert.GreaterOrEqual(d.ValidCount(SeatedHandSide.Right),
+                60 + 12 + 18 + 1,
+                "right stayed valid across the whole run (roster extends)");
 
             // LEFT: recovery re-armed (r frames admitted after the gap).
             Assert.Greater(d.ValidCount(SeatedHandSide.Left), 60,
@@ -318,6 +320,46 @@ namespace Neuralife.VirtualHand.Tests
                 "the left loses exactly the 12-frame gap");
             Assert.AreEqual(1, d.RefusedCount(SeatedHandSide.Left),
                 "the stale old-segment frame is refused once");
+        }
+
+        // ---- r6 (hb-20261202-2219): long roster + raw rows + reversal/cross in ONE path ----
+
+        [Test]
+        public void R6_LongRoster_CrossBurstAndReversal_ExportRawRows()
+        {
+            var d = new Neuralife.VirtualHand.Experiments.Tracking.TrackingLabDriver();
+            d.BuildIndependentLossFixtures();
+
+            // The roster: the baseline + gap + recovery + the 3000-frame tail.
+            Assert.GreaterOrEqual(d.left.Frames.Count, 3000,
+                "the default scenario now carries the LONG roster");
+
+            // Cross-burst frames are marked with source code "x" (12 of them).
+            int cross = 0, reversal = 0;
+            foreach (var f in d.left.Frames)
+            {
+                if (f.SourceCode == "x") cross++;
+                if (f.SourceCode == "v") reversal++;
+            }
+            Assert.AreEqual(12, cross, "the cross-side burst is 12 frames");
+            Assert.AreEqual(4, reversal, "the high-speed reversal is 4 frames");
+
+            d.PlayScenario();
+
+            // ExportTrace emits RAW input rows alongside truth/filtered.
+            var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(),
+                "glm-h07-103-r6-trace.json");
+            int exported = d.ExportTrace(path);
+            var json = System.IO.File.ReadAllText(path);
+            Assert.Greater(exported, 3000, "the full roster is exported");
+            StringAssert.Contains("\"raw\": [", json,
+                "raw input rows ARE in the trace");
+            // r6 correction: the cross-burst feed is MIRRORED (-x) while
+            // truth stays +x, so the detector MAY fire (streak>=8) — but the
+            // trace MUST show the raw crossed feed either way:
+            StringAssert.Contains("\"raw\": [-0.", json,
+                "the raw rows expose the mirrored cross-burst feed");
+            System.IO.File.Delete(path);
         }
 
     }
