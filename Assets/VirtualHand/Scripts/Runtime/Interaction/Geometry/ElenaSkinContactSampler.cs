@@ -188,7 +188,23 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             InvalidateAcceptedSnapshot();
             if (!BakeWorldSnapshot(out reason))
                 return InvalidateAll(reason, samples);
-            return ProjectSnapshot(target, samples);
+            return ProjectSnapshot(target, samples, 0f);
+        }
+
+        /// <summary>One-off, non-keyed form of preferred-depth sampling.</summary>
+        public bool TrySampleAllSurfacesNearSignedDistance(
+            GraspGeometryTarget target, float preferredSignedDistanceM,
+            out SkinSample[] samples)
+        {
+            samples = NewSamples();
+            if (!IsFinite(preferredSignedDistanceM))
+                return InvalidateAll("non_finite_preferred_signed_distance", samples);
+            if (!ValidateTargetAndRig(target, out string reason))
+                return InvalidateAll(reason, samples);
+            InvalidateAcceptedSnapshot();
+            if (!BakeWorldSnapshot(out reason))
+                return InvalidateAll(reason, samples);
+            return ProjectSnapshot(target, samples, preferredSignedDistanceM);
         }
 
         /// <summary>
@@ -221,7 +237,40 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 _snapshotRevision = revision;
                 _hasAcceptedSnapshot = true;
             }
-            return ProjectSnapshot(target, samples);
+            return ProjectSnapshot(target, samples, 0f);
+        }
+
+        /// <summary>
+        /// Selects one real Elena distal-skin vertex per finger whose analytic
+        /// signed distance is closest to a requested contact depth. This reuses
+        /// the same immutable accepted BakeMesh snapshot as closest-surface
+        /// sampling. It exists for consumers whose frozen contact FSM requires
+        /// a non-zero enter depth; it does not synthesize or offset geometry.
+        /// </summary>
+        public bool TrySampleAllSurfacesNearSignedDistance(
+            GraspGeometryTarget target, long epoch, long revision,
+            float preferredSignedDistanceM, out SkinSample[] samples)
+        {
+            samples = NewSamples();
+            if (!IsFinite(preferredSignedDistanceM))
+                return InvalidateAll("non_finite_preferred_signed_distance", samples);
+            if (epoch <= 0)
+                return InvalidateAll("invalid_source_epoch", samples);
+            if (revision <= 0)
+                return InvalidateAll("invalid_source_revision", samples);
+            if (!ValidateTargetAndRig(target, out string reason))
+                return InvalidateAll(reason, samples);
+            if (!_hasAcceptedSnapshot || _snapshotEpoch != epoch ||
+                _snapshotRevision != revision)
+            {
+                InvalidateAcceptedSnapshot();
+                if (!BakeWorldSnapshot(out reason))
+                    return InvalidateAll(reason, samples);
+                _snapshotEpoch = epoch;
+                _snapshotRevision = revision;
+                _hasAcceptedSnapshot = true;
+            }
+            return ProjectSnapshot(target, samples, preferredSignedDistanceM);
         }
 
         /// <summary>Discard the keyed mesh snapshot after a source revocation or reset.</summary>
@@ -284,7 +333,8 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             return true;
         }
 
-        bool ProjectSnapshot(GraspGeometryTarget target, SkinSample[] samples)
+        bool ProjectSnapshot(GraspGeometryTarget target, SkinSample[] samples,
+            float preferredSignedDistanceM)
         {
             var bestAbsoluteDistance = new float[5];
             var bestProjection = new GraspGeometryTarget.Projection[5];
@@ -307,7 +357,8 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                         samples[sampleIndex].Surface = projection;
                     return InvalidateAll(projection.InvalidReason, samples);
                 }
-                float distance = Mathf.Abs(projection.SignedDistanceM);
+                float distance = Mathf.Abs(projection.SignedDistanceM -
+                                           preferredSignedDistanceM);
                 if (distance > bestAbsoluteDistance[finger] ||
                     Mathf.Approximately(distance, bestAbsoluteDistance[finger]) &&
                     i > bestIndex[finger])
@@ -426,6 +477,9 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             if (weight.weight3 > best) { index = weight.boneIndex3; }
             return index;
         }
+
+        static bool IsFinite(float value) =>
+            !float.IsNaN(value) && !float.IsInfinity(value);
 
         static Transform FindBone(Transform root, string semanticName)
         {

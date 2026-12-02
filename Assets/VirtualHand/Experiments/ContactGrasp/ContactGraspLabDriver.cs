@@ -58,6 +58,9 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
         public bool repositionTargetsForReplay = true;
         [Tooltip("R18 keeps this enabled. External deterministic labs disable it and set replay wrist poses explicitly.")]
         public bool configureReplayHandPlacement = true;
+        [Tooltip("Optional replay-only policy: select an actual Elena skin vertex near the frozen FSM enter depth instead of the absolute closest vertex. Disabled by default so R18/H09 behavior is unchanged.")]
+        public bool usePreferredReplayContactDepth;
+        [Range(-0.02f, 0f)] public float preferredReplayContactDepthM = -0.0055f;
 
         [Header("Deterministic experiment")]
         public bool autoRun = true;
@@ -361,6 +364,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
         readonly ObservationContext[] _lastAcceptedObservations =
             { new ObservationContext(), new ObservationContext() };
         readonly int[] _replayContactEligibilityMasks = { 0x1f, 0x1f };
+        readonly int[] _replayContactTargetObjectIds = { 0, 0 };
         readonly List<AcceptedRuntimeObservation> _acceptedPalmThisStep =
             new List<AcceptedRuntimeObservation>();
         readonly string[] _contactStates = new string[10];
@@ -439,6 +443,8 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                 _lastAcceptedObservations[i].Valid = false;
             _replayContactEligibilityMasks[0] = 0x1f;
             _replayContactEligibilityMasks[1] = 0x1f;
+            _replayContactTargetObjectIds[0] = 0;
+            _replayContactTargetObjectIds[1] = 0;
             _autoComplete = false;
             _initialized = false;
         }
@@ -512,6 +518,8 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                 _contactStates[i] = "Free";
             _replayContactEligibilityMasks[0] = 0x1f;
             _replayContactEligibilityMasks[1] = 0x1f;
+            _replayContactTargetObjectIds[0] = 0;
+            _replayContactTargetObjectIds[1] = 0;
             _initialized = true;
         }
 
@@ -566,6 +574,24 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             if ((fingerMask & ~0x1f) != 0)
                 throw new ArgumentOutOfRangeException(nameof(fingerMask));
             _replayContactEligibilityMasks[(int)hand] = fingerMask;
+        }
+
+        /// <summary>
+        /// Restricts deterministic replay contact candidates to one stable
+        /// object identity. Zero restores the normal all-target competition.
+        /// This does not create contacts or ownership; the selected real Elena
+        /// sample still passes through the sole Host/FSM/coordinator chain.
+        /// </summary>
+        public void SetReplayContactTargetObjectId(FingerContactHand hand,
+                                                    int objectId)
+        {
+            Initialize();
+            if ((uint)hand > (uint)FingerContactHand.Right)
+                throw new ArgumentOutOfRangeException(nameof(hand));
+            if (objectId < 0 || objectId > 0 &&
+                !_orderedTargets.Any(value => value.objectId == objectId))
+                throw new ArgumentOutOfRangeException(nameof(objectId));
+            _replayContactTargetObjectIds[(int)hand] = objectId;
         }
 
         /// <summary>
@@ -703,7 +729,13 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                 ElenaSkinContactSampler.SkinSample[]>();
             foreach (GraspGeometryTarget target in _orderedTargets)
             {
-                sampler.TrySampleAllClosestSurfaces(target, epoch, revision, out var batch);
+                ElenaSkinContactSampler.SkinSample[] batch;
+                if (usePreferredReplayContactDepth)
+                    sampler.TrySampleAllSurfacesNearSignedDistance(target, epoch,
+                        revision, preferredReplayContactDepthM, out batch);
+                else
+                    sampler.TrySampleAllClosestSurfaces(target, epoch, revision,
+                        out batch);
                 batches.Add(target, batch);
             }
 
@@ -723,8 +755,13 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             for (int finger = 0; finger < 5; finger++)
             {
                 Candidate? best = null;
+                int restrictedObjectId =
+                    _replayContactTargetObjectIds[(int)hand];
                 foreach (GraspGeometryTarget target in _orderedTargets)
                 {
+                    if (restrictedObjectId > 0 &&
+                        target.objectId != restrictedObjectId)
+                        continue;
                     ElenaSkinContactSampler.SkinSample sample = batches[target][finger];
                     if (!sample.Valid || !sample.Surface.GeometryValid)
                         continue;

@@ -52,7 +52,7 @@ joined main row as `active_surface_signed_distances_m`, alongside
 `contact_eligibility_mask`; consumers must not reinterpret a separation sample
 as measured surface geometry.
 
-The main schema is `neuralife.r19-inhand/1.1.0`. Every row declares
+The main schema is `neuralife.r19-inhand/1.2.0`. Every row declares
 `source_type=REPLAY`, `physics_source=UNITY_SIMULATION`, the mixed world/rigid
 palm-local coordinate contract, and metres/radians/seconds explicitly. These
 files are not device, human, force-sensor, anatomical or clinical measurements.
@@ -88,20 +88,52 @@ with a rigid palm `Pose`, deliberately excluding FBX hierarchy scale. Two
 points define translation by their centroid shift. Rotation uses the
 deterministically selected maximum-area, non-collinear three-finger basis.
 
+Stage 2 enables the sampler's preferred-depth selection only for its
+deterministic replay acquisition. The selected point is still an actual Elena
+skinned-mesh vertex; the preference chooses the finite vertex nearest the
+configured `-5.5 mm` contact depth instead of inventing an offset point. The
+sampler's pre-existing closest-surface behavior remains the default for every
+other consumer.
+
+Acquisition fits the routed wrist from actual Elena surface samples. The
+initial transfer `power_acquire`, gait `gait_acquire` and mode-switch
+`mode_switch_acquire` phases use a larger finger superset only to make that
+rigid wrist fit observable: all five fingers for transfer/gaiting and Thumb
+through Ring for mode switching. The canonical
+contact-eligibility mask remains the stage's original requested mask, so the
+extra fit samples cannot create contacts, ownership or evidence. These three
+families target `-6.5 mm`; the tracking-loss fresh-epoch recovery targets
+`-7 mm`; ordinary acquisition retains `-5.5 mm`. Every target remains inside
+the same final `[-8 mm, +6 mm]` acceptance band.
+
+When a released target retains finite Rigidbody velocity, fresh reacquisition
+adds the observed one-step body displacement as feed-forward to the damped
+wrist correction. That correction still travels through replay provider,
+router and rig. The lab never assigns the target Transform or Rigidbody
+velocity, so this is pursuit of a dynamic object rather than object motion
+injection.
+
 The deterministic lab also declares a per-step contact-eligibility mask. A
 disabled replay finger submits an explicit finite +20 mm separation sample
 through the same Host/FSM; it does not edit FSM or ownership state. The requested,
 eligibility and observed active masks must match exactly before a constellation
 can be captured or applied.
 
-R19 deliberately enlarges analytic contact volumes so the frozen `-5 mm`
-inferred-contact threshold remains reachable across Elena's authored spread.
-Stage 2 therefore applies two explicit bounds instead of treating every
-negative signed distance as valid: outside gap is at most
-`contactDistanceLimitM` (6 mm by default), and penetration is at most
-`maxContactPenetrationM` (160 mm by default). Each selected finger's actual
-signed distance is exported. This is a documented software-lab approximation,
-not a claim of anatomically plausible interpenetration.
+Stage 2 does not accept deep penetration as contact evidence. A counted finger
+must be inside the hard-coded review band `[-8 mm, +6 mm]` in both the existing
+analytic target calculation and an independent Unity Collider calculation.
+The analytic surface point and Collider closest point must agree within 3 mm.
+Every row exports the hand surface points, analytic and Collider surface
+points, both signed-distance arrays and their surface-error array. Missing,
+non-finite or disagreeing geometry is explicitly invalid and cannot make a row
+count. The frozen FSM still receives its canonical signed distance and retains
+its unchanged `-5 mm` inferred-contact threshold.
+
+The authored cylinder now uses a deterministic 120-segment convex
+`MeshCollider` (`Stage2CylinderCollider.asset`) rather than the capsule
+approximation created by `GameObject.CreatePrimitive`. Sphere and box retain
+their native colliders. This gives the independent gate a collider surface
+that represents the visible cylinder rather than rounded capsule caps.
 
 The requested palm-relative pose is submitted to
 `PhysicalGraspExecutor.TryUpdateAuthorizedPalmRelativeTarget`. That method
@@ -124,10 +156,10 @@ prevents the active-finger target from being dominated by acquisition latency.
 | Scenario | Intent |
 | --- | --- |
 | `SphereTranslation` | Two-finger centroid translation while the palm is locked |
-| `CylinderTranslation` | Three-finger centroid translation while the palm is locked |
+| `CylinderTranslation` | Thumb+Index translate while Middle remains at curl `0.34` as a stable third support, with the palm locked |
 | `CylinderRotationX` | Measured three-finger rotation magnitude/sign constrained to palm-local X |
 | `CylinderRotationY` | Measured three-finger rotation magnitude/sign constrained to palm-local Y |
-| `FingerTransferRegrasp` | Overlap, finger substitution and regrasp with explicit contact-set rebasing |
+| `FingerTransferRegrasp` | Continuous Ring/Little substitution, then explicit Thumb-to-other-fingers controlled release and fresh-epoch Thumb reacquisition |
 | `TrackingLossRecovery` | Loss terminal, separation, fresh source epoch, reacquisition and resumed finger motion |
 | `WristDrivenNegativeControl` | Wrist-only object motion that must not be counted as in-hand manipulation |
 | `SphereTranslationOutward` | Reverse palm-to-fingertip translation with radial direction checks |
@@ -142,6 +174,19 @@ Contact-set changes are never solved by matching array indices. A transfer
 boundary invalidates the previous constellation and rebases once, after the new
 required mask is confirmed, against the actual Rigidbody pose. Subsequent
 samples retain that reference instead of erasing within-stage continuity.
+`ContactSetRebase` requires the exact new mask for two consecutive frames. The
+first stable frame captures/rebases the immutable reference; later frames only
+hold it. It never keeps submitting a changing manipulation target while a
+finger is entering or leaving. Translation and rotation occur only in the
+dedicated manipulation stages that follow.
+
+All default coordinator modes require Thumb. Consequently the explicit
+Thumb-to-other-fingers transfer does not claim that Index+Middle+Ring retain
+physical ownership. It keeps those real contacts observable, records the one
+canonical `GraspReleased`/`Released` terminal when Thumb leaves, separates on a
+fresh source epoch, and reacquires through Thumb+Index with a new physical
+binding. This preserves the frozen ownership policy while distinguishing the
+required Thumb transfer from the separate Ring/Little substitution.
 
 Each positive translation/rotation scenario also contains an explicit
 `*_zero_finger_motion` phase. The wrist stays locked, routed finger controls do
@@ -161,8 +206,10 @@ Actual Elena skin points produce the current tripod-frame rotation magnitude
 and sign; the policy constrains that measured command to the declared
 palm-local axis before submitting it through the same authorized executor. The
 trace exports `rotation_axis_constraint_enabled` and
-`rotation_axis_constraint_palm_local`, and tests recompute the realized
-Rigidbody axis from manipulation-stage endpoints.
+`rotation_axis_constraint_palm_local`. Tests require the requested solver delta
+to align with the declared axis and independently require non-trivial realized
+Rigidbody rotation. They do not claim that intermittent contact and PhysX make
+the realized endpoint axis exactly equal to the requested axis.
 
 ## Orientation observability
 
@@ -204,14 +251,22 @@ row is counted only when all of the following are observed in that same step:
 - routed 20-channel finger controls differ from the reference by at least 0.05
   in L2 norm.
 - requested, replay-eligible and observed active finger masks agree exactly,
-  and selected signed surface distances pass both explicit bounds.
+  selected analytic and Collider signed distances both lie in
+  `[-8 mm, +6 mm]`, and their surface points agree within 3 mm.
 
 The trace retains the requested and active finger masks, actual Elena
 palm-local skin points, routed controls, wrist drift, source epoch/revision,
 requested/desired/actual object pose, target clamp/refusal, constraint state and
-terminal reason. A test must additionally assert a non-trivial observed
+terminal reason. It also records whether gravity compensation and support-table
+collision isolation are active. The Stage 2 scene uses that free-space
+configuration so table friction cannot masquerade as, or suppress, active
+finger-driven motion; it still moves the same Rigidbody only through the same
+authorized soft joint. A test must additionally assert a non-trivial observed
 palm-relative displacement or rotation; `manipulation_counted` alone is not a
-physics-success substitute. Both the fixed-wrist/zero-finger phase and the
+physics-success substitute. Because the constraint response is asynchronous,
+contact validity and accepted command are checked on the counted command rows,
+while the realized Rigidbody result is measured from the later settle row in
+the same stage/binding. Both the fixed-wrist/zero-finger phase and the
 wrist-only negative control must remain uncounted.
 
 ## Scope and limitations
@@ -224,9 +279,11 @@ wrist-only negative control must remain uncounted.
   policy, source authority, object-parenting path or Rigidbody-joint manager.
 - It does not estimate grasp force, biological intent or clinical performance.
 - Cylinder rotation magnitude/sign is driven from the tracked Elena finger
-  constellation and constrained to the declared palm axis; the realized pose
-  is the Unity Rigidbody pose. It is not a claim that axial spin of a perfectly
-  symmetric cylinder can be recovered from geometry alone.
+  constellation and its requested solver delta is constrained to the declared
+  palm axis; the realized pose is independently read from the Unity Rigidbody
+  and is not asserted to have an exact endpoint axis. It is not a claim that
+  axial spin of a perfectly symmetric cylinder can be recovered from geometry
+  alone.
 - The lab is an evidence and integration harness. Production manipulation
   policy remains outside this scene driver.
 
@@ -242,6 +299,10 @@ are in `evidence/R19-stage2/Results.md`.
 `evidence/R19-stage2/verify_stage2_traces.ps1` independently recomputes
 non-trivial translation/rotation from actual palm-relative poses, enforces the
 1 mm / 1 degree wrist limits, the 0.05 routed-finger delta, one live non-zero
-binding owned by the expected hand, the four-stream joins above, and the
-negative-control/drop contracts. It does not accept the self-reported
+binding owned by the expected hand, the hard-coded `[-8 mm, +6 mm]` analytic
+and Collider bands, the 3 mm surface agreement, the four-stream joins above,
+and the negative-control/drop contracts. It reconstructs each selected hand
+point from the recorded rigid palm pose plus palm-local point and checks the
+exported Collider relation. It does not read the scene's configured gate as
+its acceptance threshold and does not accept the self-reported
 `manipulation_counted` flag as sufficient evidence by itself.

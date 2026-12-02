@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using Neuralife.VirtualHand.Experiments.ContactGrasp;
 using Neuralife.VirtualHand.Experiments.PhysicalGrasp;
@@ -138,6 +139,8 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                               driver.wristRotationBoundDeg * Mathf.Deg2Rad + 1e-6f &&
                               value.finger_control_delta_l2 >= 0.05f &&
                               value.has_owner && value.constraint_active), Is.True);
+            AssertIndependentColliderContact(driver, manipulation.Where(value =>
+                value.manipulation_counted).ToArray());
             Assert.That(manipulation.Max(value => value.relative_displacement_norm_m),
                 Is.GreaterThan(0.0005f),
                 "The Rigidbody never moved relative to the locked palm.");
@@ -189,6 +192,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                         ? Vector3.right : Vector3.up;
                 InHandManipulationLabDriver.TraceRecord[] countedRotation =
                     rotation.Where(value => value.manipulation_counted).ToArray();
+                AssertIndependentColliderContact(driver, countedRotation);
                 Assert.That(countedRotation.Length, Is.GreaterThan(2));
                 Quaternion actualDelta = countedRotation[countedRotation.Length - 1]
                     .actual_palm_relative_rotation_xyzw * Quaternion.Inverse(
@@ -201,6 +205,24 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 Assert.That(Mathf.Abs(Vector3.Dot(actualAxis, expectedAxis)),
                     Is.GreaterThan(0.85f),
                     scenario + " did not produce the declared palm-local axis.");
+                InHandManipulationLabDriver.TraceRecord commanded =
+                    countedRotation.OrderByDescending(value =>
+                        Quaternion.Angle(value.initial_palm_relative_rotation_xyzw,
+                            value.requested_palm_relative_rotation_xyzw)).First();
+                Quaternion requestedDelta =
+                    commanded.requested_palm_relative_rotation_xyzw *
+                    Quaternion.Inverse(
+                        commanded.initial_palm_relative_rotation_xyzw);
+                if (requestedDelta.w < 0f)
+                    requestedDelta = new Quaternion(-requestedDelta.x,
+                        -requestedDelta.y, -requestedDelta.z, -requestedDelta.w);
+                Vector3 requestedAxis = new Vector3(requestedDelta.x,
+                    requestedDelta.y, requestedDelta.z).normalized;
+                Assert.That(Quaternion.Angle(Quaternion.identity,
+                    requestedDelta), Is.GreaterThan(0.25f));
+                Assert.That(Mathf.Abs(Vector3.Dot(requestedAxis, expectedAxis)),
+                    Is.GreaterThan(0.99f),
+                    scenario + " solver target lost its declared palm-local axis.");
                 Assert.That(rotation.All(value =>
                     value.rotation_axis_constraint_enabled &&
                     Vector3.Distance(value.rotation_axis_constraint_palm_local,
@@ -254,6 +276,67 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             AssertMask(transfer, "little_overlap", 31);
             AssertMask(transfer, "ring_to_little_transfer", 23);
             AssertMask(transfer, "ring_regrasp", 31);
+
+            int originalJoint = transfer.Where(value =>
+                    value.binding_joint_instance_id != 0)
+                .Select(value => value.binding_joint_instance_id).Distinct().Single();
+            InHandManipulationLabDriver.TraceRecord[] thumbRelease = driver.Records
+                .Where(value => value.phase ==
+                    "thumb_release_to_other_fingers").ToArray();
+            Assert.That(thumbRelease, Is.Not.Empty);
+            Assert.That(thumbRelease.All(value =>
+                    value.requested_finger_mask == 14 &&
+                    value.contact_eligibility_mask == 14), Is.True,
+                "Thumb release must leave Index+Middle+Ring eligible, not relabel " +
+                "the preceding Ring/Little substitution.");
+            Assert.That(thumbRelease.Any(value =>
+                    value.active_finger_mask == 14), Is.True,
+                "The no-thumb contact set never became observable.");
+            InHandManipulationLabDriver.TraceRecord[] thumbTerminals = thumbRelease
+                .Where(value => !string.IsNullOrEmpty(value.terminal)).ToArray();
+            Assert.That(thumbTerminals, Has.Length.EqualTo(1),
+                "Removing the required Thumb must terminate exactly one binding.");
+            Assert.That(thumbTerminals[0].terminal,
+                Is.EqualTo(PhysicalGraspTerminal.Released.ToString()));
+            int terminalIndex = Array.IndexOf(thumbRelease, thumbTerminals[0]);
+            Assert.That(thumbRelease.Skip(terminalIndex).All(value =>
+                    !value.has_owner && !value.constraint_active &&
+                    value.active_binding_count == 0), Is.True,
+                "Other-finger support must not be reported as a canonical owned " +
+                "grasp after Thumb release.");
+
+            ContactGraspLabDriver.TraceRecord[] thumbTransitions =
+                driver.contactDriver.Records.Where(value =>
+                    value.Phase == "thumb_release_to_other_fingers" &&
+                    value.GraspTransition ==
+                        GraspTransitionType.GraspReleased.ToString()).ToArray();
+            Assert.That(thumbTransitions, Has.Length.EqualTo(1),
+                "The frozen coordinator must provide the release evidence.");
+
+            long initialEpoch = transfer.Max(value => value.source_epoch);
+            InHandManipulationLabDriver.TraceRecord[] separation = driver.Records
+                .Where(value => value.phase ==
+                    "thumb_transfer_fresh_epoch_separation").ToArray();
+            Assert.That(separation, Is.Not.Empty);
+            Assert.That(separation.All(value =>
+                    value.source_epoch > initialEpoch &&
+                    !value.has_owner && !value.constraint_active &&
+                    value.active_binding_count == 0), Is.True,
+                "A fresh epoch and full separation are required before reacquire.");
+
+            InHandManipulationLabDriver.TraceRecord[] reacquired = driver.Records
+                .Where(value => value.phase == "fresh_epoch_thumb_reference" &&
+                                value.constraint_active).ToArray();
+            Assert.That(reacquired, Is.Not.Empty,
+                "Thumb+Index failed to reacquire after the controlled transfer.");
+            Assert.That(reacquired.All(value =>
+                    value.source_epoch > initialEpoch &&
+                    value.has_owner && value.active_binding_count == 1 &&
+                    value.active_finger_mask == 3 &&
+                    value.binding_joint_instance_id != 0), Is.True);
+            Assert.That(reacquired.Select(value => value.binding_joint_instance_id)
+                .Distinct().Single(), Is.Not.EqualTo(originalJoint),
+                "Fresh-epoch reacquisition must create a new physical binding.");
         }
 
         [UnityTest]
@@ -336,26 +419,39 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                                     value.target_update_accepted)
                     .ToArray();
                 Assert.That(rows.Length, Is.GreaterThan(2), scenario.ToString());
+                AssertIndependentColliderContact(driver, rows.Where(value =>
+                    value.manipulation_counted).ToArray());
                 Vector3 firstTipCentroid = Centroid(
-                    rows[0].active_tip_palm_local_positions_m);
+                    rows[0].active_tip_bone_palm_local_positions_m);
                 Vector3 lastTipCentroid = Centroid(rows[rows.Length - 1]
-                    .active_tip_palm_local_positions_m);
+                    .active_tip_bone_palm_local_positions_m);
                 Vector3 tipTravel = lastTipCentroid - firstTipCentroid;
-                Vector3 objectTravel =
-                    rows[rows.Length - 1].actual_palm_relative_position_m -
-                    rows[0].actual_palm_relative_position_m;
+                InHandManipulationLabDriver.TraceRecord[] settleRows =
+                    driver.Records.Where(value =>
+                        value.phase.Contains("_settle")).ToArray();
+                Assert.That(settleRows, Is.Not.Empty, scenario.ToString());
+                Vector3 initialObject = rows[0].initial_palm_relative_position_m;
+                Vector3 settledObject = settleRows[settleRows.Length - 1]
+                    .actual_palm_relative_position_m;
+                Vector3 objectTravel = settledObject - initialObject;
+                Vector3 requestedTravel = rows[rows.Length - 1]
+                    .requested_palm_relative_position_m - initialObject;
                 Assert.That(tipTravel.magnitude, Is.GreaterThan(0.0005f));
+                Assert.That(requestedTravel.magnitude, Is.GreaterThan(0.0005f));
                 Assert.That(objectTravel.magnitude, Is.GreaterThan(0.0005f));
-                Assert.That(Vector3.Dot(tipTravel, objectTravel), Is.GreaterThan(0f),
-                    scenario + " object motion opposed the active Elena tips.");
+                // The compliant joint may add non-collinear transient motion. Compare
+                // its settled result with the accepted target synthesized from the
+                // Elena contact constellation, not with an arbitrary active-frame
+                // Rigidbody snapshot.
+                Assert.That(Vector3.Dot(requestedTravel, objectTravel),
+                    Is.GreaterThan(0f),
+                    scenario + " Rigidbody opposed its accepted finger target.");
                 if (scenario == InHandManipulationScenario.SphereTranslation)
                 {
                     Assert.That(lastTipCentroid.magnitude,
                         Is.LessThan(firstTipCentroid.magnitude - 0.001f));
-                    Assert.That(rows[rows.Length - 1]
-                            .actual_palm_relative_position_m.magnitude,
-                        Is.LessThan(rows[0].actual_palm_relative_position_m.magnitude -
-                                    0.0005f),
+                    Assert.That(settledObject.magnitude,
+                        Is.LessThan(initialObject.magnitude - 0.0005f),
                         "Fingertip-to-palm control must move the Rigidbody inward.");
                 }
                 else if (scenario ==
@@ -363,10 +459,8 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 {
                     Assert.That(lastTipCentroid.magnitude,
                         Is.GreaterThan(firstTipCentroid.magnitude + 0.001f));
-                    Assert.That(rows[rows.Length - 1]
-                            .actual_palm_relative_position_m.magnitude,
-                        Is.GreaterThan(rows[0].actual_palm_relative_position_m.magnitude +
-                                       0.0005f),
+                    Assert.That(settledObject.magnitude,
+                        Is.GreaterThan(initialObject.magnitude + 0.0005f),
                         "Palm-to-fingertip control must move the Rigidbody outward.");
                 }
             }
@@ -392,6 +486,8 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     scenario.ToString());
                 Assert.That(rows.Max(value => value.relative_rotation_rad),
                     Is.GreaterThan(0.01f), scenario.ToString());
+                AssertIndependentColliderContact(driver, rows.Where(value =>
+                    value.manipulation_counted).ToArray());
                 if (scenario == InHandManipulationScenario.SphereRotation)
                 {
                     Assert.That(rows.All(value =>
@@ -604,6 +700,137 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             return sum / values.Length;
         }
 
+        static void AssertIndependentColliderContact(
+            InHandManipulationLabDriver driver,
+            InHandManipulationLabDriver.TraceRecord[] rows)
+        {
+            Assert.That(rows, Is.Not.Null.And.Not.Empty,
+                "No counted rows were available for independent contact validation.");
+            const float reviewMaxPenetrationM = 0.008f;
+            const float reviewMaxOutsideM = 0.006f;
+            const float reviewSurfaceAgreementM = 0.003f;
+            var validationColliders = new Dictionary<int, Collider>();
+            try
+            {
+                foreach (InHandManipulationLabDriver.TraceRecord row in rows)
+                {
+                    GraspGeometryTarget target = driver.physicalLab.targets
+                        .Single(value => value.objectId == row.object_id);
+                    Collider bodyCollider = target.sceneCollider;
+                    Assert.That(bodyCollider, Is.Not.Null, row.sample_id);
+                    Assert.That(bodyCollider is CapsuleCollider, Is.False,
+                        "A capsule cannot independently validate analytic cylinder caps.");
+                    Assert.That(row.collider_validation_evaluated, Is.True,
+                        row.sample_id);
+                    Assert.That(row.collider_validation_validity, Is.True,
+                        row.sample_id + ":" + row.collider_validation_reason);
+                    Assert.That(row.active_hand_surface_world_positions_m.Length,
+                        Is.EqualTo(row.active_tip_palm_local_positions_m.Length));
+                    Assert.That(row.active_collider_signed_distances_m.Length,
+                        Is.EqualTo(row.active_hand_surface_world_positions_m.Length));
+                    Assert.That(row.active_surface_signed_distances_m.All(value =>
+                            value >= -reviewMaxPenetrationM &&
+                            value <= reviewMaxOutsideM), Is.True,
+                        row.sample_id + " analytic review band");
+                    Assert.That(row.active_collider_signed_distances_m.All(value =>
+                            value >= -reviewMaxPenetrationM &&
+                            value <= reviewMaxOutsideM), Is.True,
+                        row.sample_id + " collider review band");
+                    Assert.That(row.active_analytic_collider_surface_errors_m
+                            .All(value => value <= reviewSurfaceAgreementM), Is.True,
+                        row.sample_id + " analytic/collider surface agreement");
+
+                    if (!validationColliders.TryGetValue(row.object_id,
+                            out Collider validationCollider))
+                    {
+                        validationCollider = CreateValidationCollider(bodyCollider);
+                        validationColliders.Add(row.object_id, validationCollider);
+                    }
+
+                    Vector3 colliderPosition = row.object_world_position_m +
+                        row.object_world_rotation_xyzw *
+                        bodyCollider.transform.localPosition;
+                    Quaternion colliderRotation = row.object_world_rotation_xyzw *
+                        bodyCollider.transform.localRotation;
+                    validationCollider.transform.SetPositionAndRotation(
+                        colliderPosition, colliderRotation);
+                    Physics.SyncTransforms();
+                    for (int i = 0;
+                         i < row.active_hand_surface_world_positions_m.Length; i++)
+                    {
+                        Vector3 reconstructed = row.palm_world_position_m +
+                            row.palm_world_rotation_xyzw *
+                            row.active_tip_palm_local_positions_m[i];
+                        Vector3 handWorld =
+                            row.active_hand_surface_world_positions_m[i];
+                        Assert.That(Vector3.Distance(reconstructed, handWorld),
+                            Is.LessThan(0.00001f),
+                            row.sample_id + " palm/world reconstruction");
+
+                        Vector3 normal =
+                            row.active_surface_normals_world[i].normalized;
+                        Vector3 outsideProbe =
+                            row.active_analytic_surface_world_positions_m[i] +
+                            normal *
+                            (validationCollider.bounds.extents.magnitude + 0.05f);
+                        Vector3 colliderSurface =
+                            validationCollider.ClosestPoint(outsideProbe);
+                        Assert.That(Vector3.Distance(colliderSurface, outsideProbe),
+                            Is.GreaterThan(0.001f),
+                            row.sample_id + " collider closest-point unavailable");
+                        float signedDistanceM = Vector3.Dot(
+                            handWorld - colliderSurface, normal);
+                        Assert.That(signedDistanceM,
+                            Is.InRange(-reviewMaxPenetrationM - 0.0002f,
+                                reviewMaxOutsideM + 0.0002f),
+                            row.sample_id + " PhysX penetration/outside distance");
+                        Assert.That(Mathf.Abs(signedDistanceM -
+                                row.active_collider_signed_distances_m[i]),
+                            Is.LessThanOrEqualTo(
+                                reviewSurfaceAgreementM + 0.0002f),
+                            row.sample_id + " closest-point/penetration disagreement");
+                    }
+                }
+            }
+            finally
+            {
+                foreach (Collider value in validationColliders.Values)
+                    if (value != null)
+                        UnityEngine.Object.DestroyImmediate(value.gameObject);
+            }
+        }
+
+        static Collider CreateValidationCollider(Collider source)
+        {
+            var value = new GameObject("IndependentCollider_" + source.name);
+            value.transform.localScale = source.transform.lossyScale;
+            if (source is SphereCollider sphere)
+            {
+                SphereCollider clone = value.AddComponent<SphereCollider>();
+                clone.center = sphere.center;
+                clone.radius = sphere.radius;
+                return clone;
+            }
+            if (source is BoxCollider box)
+            {
+                BoxCollider clone = value.AddComponent<BoxCollider>();
+                clone.center = box.center;
+                clone.size = box.size;
+                return clone;
+            }
+            if (source is MeshCollider mesh)
+            {
+                MeshCollider clone = value.AddComponent<MeshCollider>();
+                clone.sharedMesh = mesh.sharedMesh;
+                clone.convex = true;
+                return clone;
+            }
+            UnityEngine.Object.DestroyImmediate(value);
+            Assert.Fail("Unsupported independent collider type: " +
+                        source.GetType().Name);
+            return null;
+        }
+
         static void AssertMask(
             InHandManipulationLabDriver.TraceRecord[] records,
             string phase, int expected)
@@ -643,7 +870,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             driver.SelectScenario((int)scenario);
             driver.StartAutoDemo();
             int fixedSteps = 0;
-            while (!driver.AutoComplete && fixedSteps++ < 800)
+            while (!driver.AutoComplete && fixedSteps++ < 2400)
                 yield return new WaitForFixedUpdate();
             Assert.That(driver.AutoComplete, Is.True,
                 scenario + " did not terminate within the deterministic step budget.");
