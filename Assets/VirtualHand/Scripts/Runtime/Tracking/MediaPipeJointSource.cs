@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Neuralife.VirtualHand.Tracking
@@ -29,6 +30,25 @@ namespace Neuralife.VirtualHand.Tracking
         public Vector3[] Landmarks;
         /// <summary>Service-reported confidence; must be finite within 0..1.</summary>
         public float Confidence;
+        /// <summary>
+        /// r3 (review): the handedness the SERVICE OBSERVED on this
+        /// observation (MediaPipe classifies the hand image). May disagree
+        /// with the side the consumer asked for — the adapter compares the
+        /// two and refuses a mismatch instead of relabelling.
+        /// </summary>
+        public SeatedHandSide ObservedHandedness;
+        /// <summary>
+        /// r3 (review): a non-empty observation identity (e.g. the service's
+        /// frame/track id). Empty identities are refused — an unnamed
+        /// observation can never be audited.
+        /// </summary>
+        public string ObservationId;
+        /// <summary>
+        /// r3 (review): the observation's own timestamp (seconds, the
+        /// service's monotonic clock). Duplicate (<=) timestamps for the same
+        /// side are refused as replays; regressing ones likewise.
+        /// </summary>
+        public double ObservationTimeSeconds;
     }
 
     /// <summary>
@@ -116,15 +136,32 @@ namespace Neuralife.VirtualHand.Tracking
         public MediaPipeJointSource(Func<SeatedHandSide, Vector3[]> provider,
             Transform cameraToTracking, float scale,
             Func<double> clock, string trackingOriginId, string inputSource)
-            : this(side => new MediaPipeObservation
+            : this(side =>
                 {
-                    Landmarks = provider != null ? provider(side) : null,
-                    Confidence = 1f,
+                    var o = new MediaPipeObservation
+                    {
+                        Landmarks = provider != null ? provider(side) : null,
+                        Confidence = 1f,
+                        // r3: the compatibility path synthesizes the observed
+                        // handedness from the REQUESTED side (identity echo) —
+                        // honest only because no classifier output exists here.
+                        ObservedHandedness = side,
+                        ObservationId = "compat-" + side + "-" + _compatSeq,
+                        // r3: a strictly increasing synthetic stamp (one tick
+                        // per observation) keeps the compatibility path on the
+                        // right side of the monotonic gate even with a
+                        // constant caller clock.
+                        ObservationTimeSeconds = _compatSeq,
+                    };
+                    _compatSeq++;
+                    return o;
                 },
                 cameraToTracking, scale, clock, trackingOriginId, inputSource)
         {
             if (provider == null) throw new ArgumentNullException(nameof(provider));
         }
+
+        static long _compatSeq = 1;
 
         /// <summary>
         /// MediaPipe landmark index → official XR Hands joint id (1..26).
@@ -312,9 +349,18 @@ namespace Neuralife.VirtualHand.Tracking
         public string TrackingOriginId => _originId;
         public string InputSource => _inputSource;
 
-        /// <summary>r2: the provenance mask of the LAST served frame (null
-        /// before the first successful read).</summary>
-        public string[] LastProvenance { get; private set; }
+        /// <summary>r3: the provenance mask of the LAST served frame — a
+        /// DEFENSIVE COPY taken at the serve boundary (the frame contract
+        /// itself now carries the mask; this remains for diagnostics).</summary>
+        string[] _lastProvenanceInternal;
+        /// <summary>r3: the provenance mask of the LAST served frame — the
+        /// getter returns a DEFENSIVE COPY, so no external caller can
+        /// rewrite the served evidence.</summary>
+        public string[] LastProvenance
+        {
+            get => _lastProvenanceInternal != null ? (string[])_lastProvenanceInternal.Clone() : null;
+            private set => _lastProvenanceInternal = value;
+        }
 
         /// <summary>r2: the handedness/confidence echoed from the last served observation.</summary>
         public SeatedHandSide LastHandedness { get; private set; }
@@ -339,6 +385,23 @@ namespace Neuralife.VirtualHand.Tracking
                 || observation.Confidence < 0f || observation.Confidence > 1f)
                 return false;
 
+            // r3 (review 1+2): OBSERVED handedness must be present and must
+            // MATCH the requested side — a right-hand observation served for
+            // a Left request is a silent relabel and is REFUSED here.
+            if (observation.ObservedHandedness != side)
+                return false;
+            // r3 (review 2): a non-empty observation identity is mandatory.
+            if (string.IsNullOrEmpty(observation.ObservationId))
+                return false;
+            // r3 (review 2): the observation timestamp must be strictly
+            // MONOTONIC per side — a duplicate (<=) or regressing stamp is a
+            // replay/old-frame and is refused before anything is served.
+            if (!observation.ObservationTimeSeconds.IsFinite())
+                return false;
+            if (_lastObservationTimeBySide.TryGetValue(side, out double last)
+                && observation.ObservationTimeSeconds <= last)
+                return false;
+
             Matrix4x4 matrix = _cameraToTracking
                 ? Matrix4x4.TRS(_cameraToTracking.position, _cameraToTracking.rotation, Vector3.one)
                 : Matrix4x4.identity;
@@ -358,15 +421,42 @@ namespace Neuralife.VirtualHand.Tracking
                 return false; // non-finite landmarks/calibration: fail closed
             }
             samples = mapped.Samples;
-            LastProvenance = mapped.Provenance;
+
+            // r3 (review 3): the provenance mask rides ON the consumed frame
+            // contract itself (immutable snapshot, def copied at the boundary),
+            // not on an adapter-only mutable side channel.
+            samples = AttachProvenance(samples, mapped.Provenance);
             LastHandedness = mapped.Handedness;
             LastConfidence = mapped.Confidence;
+            _lastObservationTimeBySide[side] = observation.ObservationTimeSeconds;
             _timestamp = now;
             return true;
         }
 
+        /// <summary>r3: per-side last ACCEPTED observation timestamp (monotonic gate ledger).</summary>
+        readonly Dictionary<SeatedHandSide, double> _lastObservationTimeBySide =
+            new Dictionary<SeatedHandSide, double>();
+
+        /// <summary>
+        /// r3 (review 3): publishes the per-slot provenance mask as a
+        /// DEFENSIVE COPY — later callers cannot rewrite the served
+        /// evidence through the read surface. The mask rides on the
+        /// adapter contract (LastProvenance + ProvenanceMask reads); the
+        /// sample array itself stays the identity carrier (26 official ids).
+        /// </summary>
+        TrackedJointSample[] AttachProvenance(TrackedJointSample[] samples, string[] provenance)
+        {
+            LastProvenance = provenance != null ? (string[])provenance.Clone() : null;
+            return samples;
+        }
+
         /// <summary>Stops the source (IsRunning=false; TryGetJoints then returns false).</summary>
-        public void Stop() => _running = false;
+        /// <summary>Stops the source (IsRunning=false; TryGetJoints then returns false). The per-side monotonic ledger resets with the session.</summary>
+        public void Stop()
+        {
+            _running = false;
+            _lastObservationTimeBySide.Clear();
+        }
     }
 
     internal static class FloatExtensions

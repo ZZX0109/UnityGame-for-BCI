@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
 using Neuralife.VirtualHand;
@@ -343,6 +344,173 @@ namespace Neuralife.VirtualHand.Tests
                 source.Stop();
                 Assert.IsFalse(source.IsRunning);
                 Assert.IsFalse(source.TryGetJoints(SeatedHandSide.Left, out _));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+            // ---- r3 (hb-20261203 review): observed-vs-requested handedness,
+        // observation identity + monotonic observation gate ----
+
+        [Test]
+        public void R3_RightObservationToLeftRequest_IsRefusedNeverRelabelled()
+        {
+            var go = new GameObject("mpR3");
+            try
+            {
+                double now = 1.0;
+                var source = new MediaPipeJointSource(
+                    side => new MediaPipeObservation
+                    {
+                        Landmarks = Landmarks21(),
+                        Confidence = 0.9f,
+                        ObservedHandedness = SeatedHandSide.Right, // service says RIGHT
+                        ObservationId = "obs-1",
+                        ObservationTimeSeconds = now,
+                    },
+                    go.transform, 1f, clock: () => now,
+                    trackingOriginId: "mp", inputSource: "software-replay");
+
+                Assert.IsFalse(source.TryGetJoints(SeatedHandSide.Left, out _),
+                    "a right-hand observation is NEVER relabelled into a Left request");
+                Assert.IsTrue(source.TryGetJoints(SeatedHandSide.Right, out _),
+                    "the observed side serves normally");
+                Assert.AreEqual(SeatedHandSide.Right, source.LastHandedness);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void R3_EmptyObservationId_AndDuplicateOrRegressingTime_AreRefused()
+        {
+            var go = new GameObject("mpR3b");
+            try
+            {
+                double now = 5.0;
+                var source = new MediaPipeJointSource(
+                    side => new MediaPipeObservation
+                    {
+                        Landmarks = Landmarks21(),
+                        Confidence = 0.9f,
+                        ObservedHandedness = side,
+                        ObservationId = "", // unnamed observation
+                        ObservationTimeSeconds = now,
+                    },
+                    go.transform, 1f, clock: () => now,
+                    trackingOriginId: "mp", inputSource: "software-replay");
+                Assert.IsFalse(source.TryGetJoints(SeatedHandSide.Left, out _),
+                    "an unnamed observation can never be audited");
+
+                // Monotonic gate: duplicate (same t) and regressing (older t)
+                // observation stamps are refused; a strictly newer one admits.
+                double t = 10.0;
+                var src2 = new MediaPipeJointSource(
+                    side => new MediaPipeObservation
+                    {
+                        Landmarks = Landmarks21(),
+                        Confidence = 0.9f,
+                        ObservedHandedness = side,
+                        ObservationId = "obs",
+                        ObservationTimeSeconds = t,
+                    },
+                    go.transform, 1f, clock: () => now,
+                    trackingOriginId: "mp", inputSource: "software-replay");
+                Assert.IsTrue(src2.TryGetJoints(SeatedHandSide.Left, out _), "first admits");
+                Assert.IsFalse(src2.TryGetJoints(SeatedHandSide.Left, out _),
+                    "a DUPLICATE observation stamp is a replay: refused");
+                t = 9.0;
+                Assert.IsFalse(src2.TryGetJoints(SeatedHandSide.Left, out _),
+                    "a REGRESSING observation stamp is refused");
+                t = 10.5;
+                Assert.IsTrue(src2.TryGetJoints(SeatedHandSide.Left, out _),
+                    "a strictly newer observation admits");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void R3_ProvenanceMask_IsDefensiveCopyOnContract()
+        {
+            var go = new GameObject("mpR3c");
+            try
+            {
+                double now = 1.0;
+                var source = new MediaPipeJointSource(
+                    side => new MediaPipeObservation
+                    {
+                        Landmarks = Landmarks21(),
+                        Confidence = 0.9f,
+                        ObservedHandedness = side,
+                        ObservationId = "obs",
+                        ObservationTimeSeconds = now,
+                    },
+                    go.transform, 1f, clock: () => now,
+                    trackingOriginId: "mp", inputSource: "software-replay");
+                Assert.IsTrue(source.TryGetJoints(SeatedHandSide.Left, out var samples));
+
+                // The mask is 26 slots, fully declared, and mutating the
+                // served array cannot rewrite the adapter's evidence.
+                var mask = source.LastProvenance;
+                Assert.AreEqual(26, mask.Length);
+                Assert.IsNotNull(mask[0], "slot 1 declares provenance");
+                mask[0] = "TAMPERED";
+                Assert.AreNotEqual("TAMPERED", source.LastProvenance[0],
+                    "the served mask is a defensive copy: tampering cannot rewrite it");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        /// <summary>
+        /// r3 adversarial family: BOTH hands tracked, each observation
+        /// declaring its own observed side and its own monotonic stamp — each
+        /// side must serve from ITS OWN observation, never cross-contaminated.
+        /// </summary>
+        [Test]
+        public void R3_MultiHand_BothServesStayOnTheirOwnObservation()
+        {
+            var go = new GameObject("mpR3d");
+            try
+            {
+                var handed = new Dictionary<SeatedHandSide, MediaPipeObservation>
+                {
+                    [SeatedHandSide.Left] = new MediaPipeObservation
+                    {
+                        Landmarks = Landmarks21(), Confidence = 0.9f,
+                        ObservedHandedness = SeatedHandSide.Left,
+                        ObservationId = "obs-L", ObservationTimeSeconds = 3.0,
+                    },
+                    [SeatedHandSide.Right] = new MediaPipeObservation
+                    {
+                        Landmarks = Landmarks21(), Confidence = 0.9f,
+                        ObservedHandedness = SeatedHandSide.Right,
+                        ObservationId = "obs-R", ObservationTimeSeconds = 4.0,
+                    },
+                };
+                var source = new MediaPipeJointSource(
+                    (System.Func<SeatedHandSide, MediaPipeObservation?>)(side => handed[side]),
+                    go.transform, 1f, clock: () => 9.0,
+                    trackingOriginId: "mp", inputSource: "software-replay");
+
+                Assert.IsTrue(source.TryGetJoints(SeatedHandSide.Left, out var left));
+                Assert.IsTrue(source.TryGetJoints(SeatedHandSide.Right, out var right));
+                Assert.AreEqual(26, left.Length);
+                Assert.AreEqual(26, right.Length);
+
+                // the monotonic ledger is PER SIDE: re-serving the left hand
+                // with the SAME stamp stays refused even though the right
+                // side advanced in between.
+                Assert.IsFalse(source.TryGetJoints(SeatedHandSide.Left, out _),
+                    "the left ledger is independent: the same left stamp is still a replay");
             }
             finally
             {

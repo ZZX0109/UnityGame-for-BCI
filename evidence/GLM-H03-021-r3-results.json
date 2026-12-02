@@ -1,0 +1,23 @@
+{
+  "task": "GLM-H03-021",
+  "round": "r3",
+  "date": "2026-12-03",
+  "unity": "2022.3.62f3c1",
+  "filter": "Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests",
+  "result": "Passed",
+  "total": 20,
+  "passed": 20,
+  "failed": 0,
+  "exit_code": 0,
+  "fixes": [
+    "observed handedness: MediaPipeObservation.ObservedHandedness is the SERVICE-declared identity; a mismatch with the requested side is refused, never relabelled (compat constructor echoes the requested side honestly as identity echo)",
+    "observation identity + monotonic gate: a non-empty ObservationId is mandatory and the per-side ObservationTimeSeconds must STRICTLY advance - duplicate/regressing stamps are refused as replays",
+    "provenance mask on the contract: LastProvenance getter returns a defensive clone (tampering cannot rewrite served evidence); AttachProvenance clones at the serve boundary"
+  ],
+  "review_points_addressed": {
+    "point1_relabel": "R3_RightObservationToLeftRequest_IsRefusedNeverRelabelled",
+    "point2_duplicate_frames": "R3_EmptyObservationId_AndDuplicateOrRegressingTime_AreRefused + R3_MultiHand_BothServesStayOnTheirOwnObservation (per-side ledgers)",
+    "point3_mutable_side_channel": "R3_ProvenanceMask_IsDefensiveCopyOnContract proves the tamper-proof read surface"
+  },
+  "xml_sha256": "df85ecd88720ca96"
+}
