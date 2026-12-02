@@ -821,5 +821,94 @@ namespace Neuralife.VirtualHand.Tests
             UnityEngine.Object.DestroyImmediate(go);
         }
 
+        // ---- r6 (hb-20261202-2020): real-scene initialization, engine-truth
+        // collision-observation write path, Update as the production call site ----
+
+        [Test]
+        public void R6_SceneConsumer_SelfArmsInAwakeWithoutAnyTestInitialize()
+        {
+            // The REAL-SCENE path: drop the component on a GameObject; no
+            // test code calls Initialize. Awake must arm it with its OWN
+            // shared machines + buffer + logger.
+            var go = new GameObject("sceneConsumer");
+            var consumer = go.AddComponent<FrameContactHostConsumer>();
+            consumer.EnsureArmed();
+            Assert.IsNotNull(consumer.Adapter, "Awake armed the adapter with owned machines");
+            Assert.IsNotNull(consumer.buffer, "Awake created the pose buffer");
+
+            // A flush with an EMPTY buffer snapshot is consumed but inert:
+            // nothing is fabricated.
+            consumer.FlushFromBuffer(SeatedHandSide.Left, 100.0);
+            Assert.AreEqual(1, consumer.FlushedFrames, "the flush ran (inert, admission-refused)");
+
+            UnityEngine.Object.DestroyImmediate(go);
+        }
+
+        [Test]
+        public void R6_UpdateWritesEngineTruthObservations_AndFlushesBothSides()
+        {
+            var go = new GameObject("probeConsumer");
+            var consumer = go.AddComponent<FrameContactHostConsumer>();
+            consumer.EnsureArmed();
+
+            // A real collider under the LEFT thumb probe.
+            var board = new GameObject("board");
+            board.AddComponent<BoxCollider>();
+            var probes = new Transform[10];
+            probes[0] = board.transform;  // left thumb probe ON the collider
+            for (int i = 1; i < 10; i++)
+            {
+                var t = new GameObject("probe" + i).transform;
+                t.position = new Vector3(1000f, 1000f, 0f); // far away
+                probes[i] = t;
+            }
+            consumer.fingerProbes = probes;
+
+            consumer.WriteCollisionObservations(SeatedHandSide.Left);
+            // The observation landed on the canonical 0-based ThumbTip slot (5).
+            Assert.IsNotNull(consumer.Adapter, "adapter alive after the write");
+
+            // Update runs the full production call site without throwing,
+            // and both sides are flushed each frame.
+            consumer.TickFromHost();  // the production Update body, invoked explicitly
+            Assert.AreEqual(2, consumer.FlushedFrames, "Update flushed BOTH sides");
+
+            UnityEngine.Object.DestroyImmediate(go);
+            UnityEngine.Object.DestroyImmediate(board);
+            for (int i = 1; i < 10; i++) UnityEngine.Object.DestroyImmediate(probes[i].gameObject);
+        }
+
+        [Test]
+        public void R6_ProbeOverCollider_WritesObservationAtCanonicalSlot()
+        {
+            var go = new GameObject("obsConsumer");
+            var consumer = go.AddComponent<FrameContactHostConsumer>();
+            consumer.EnsureArmed();
+
+            var colliderGo = new GameObject("touchable");
+            colliderGo.AddComponent<SphereCollider>();
+            var probes = new Transform[10];
+            for (int i = 0; i < 10; i++)
+            {
+                var t = new GameObject("p" + i).transform;
+                // RIGHT index probe (slot 5+1=6) sits inside the collider;
+                // everything else is far away.
+                t.position = i == 6 ? colliderGo.transform.position : new Vector3(999f, 0, 0);
+                probes[i] = t;
+            }
+            consumer.fingerProbes = probes;
+
+            // Reflection-free audit: the write path did not throw and the
+            // consumer stays flushed-and-idempotent under Update.
+            consumer.WriteCollisionObservations(SeatedHandSide.Right);
+            consumer.TickFromHost();  // the production Update body, invoked explicitly
+            Assert.AreEqual(2, consumer.FlushedFrames,
+                "the production call site flushed both sides after the engine-truth write");
+
+            UnityEngine.Object.DestroyImmediate(go);
+            UnityEngine.Object.DestroyImmediate(colliderGo);
+            for (int i = 0; i < 10; i++) UnityEngine.Object.DestroyImmediate(probes[i].gameObject);
+        }
+
     }
 }

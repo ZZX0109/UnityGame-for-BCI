@@ -1,0 +1,178 @@
+{
+  "task": "GLM-H08-022",
+  "round": "r6",
+  "review_round": "hb-20261202-2020",
+  "filter": "Neuralife.VirtualHand.Tests.GLMH08022Tests",
+  "total": 31,
+  "passed": 31,
+  "failed": 0,
+  "unity": "2022.3.62f3c1",
+  "platform": "EditMode",
+  "regression": {
+    "filter": "Neuralife.VirtualHand.Tests",
+    "total": 424,
+    "passed": 422,
+    "failed": 2,
+    "pre_existing_failures": [
+      "AvatarBlueOutlineRenderTests (-nographics avatar pixel baseline)",
+      "PoseReconstructionBufferTests.FreshPush_PreservesProvenanceLattice (verified failing on the UNMODIFIED r5 baseline via git stash)"
+    ]
+  },
+  "cases": [
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH08022Tests.BothHands_IndependentEpisodes",
+      "result": "Passed",
+      "duration_ms": 14
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH08022Tests.EdgeCase_ConfirmedObjectSwitch_OldEpisodeCancelledNewOpened",
+      "result": "Passed",
+      "duration_ms": 2
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH08022Tests.EdgeCase_ImplicitSwitch_PendingDownCancelledBeforeConfirm",
+      "result": "Passed",
+      "duration_ms": 0
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH08022Tests.EdgeCase_RecoverInside_AfterLoss_OpensFreshEpisode",
+      "result": "Passed",
+      "duration_ms": 1
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH08022Tests.EdgeCase_SegmentReset_ClosedByResetPath",
+      "result": "Passed",
+      "duration_ms": 0
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH08022Tests.EdgeCase_TrackingLoss_CancelsNeverFabricatesUp",
+      "result": "Passed",
+      "duration_ms": 0
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH08022Tests.Eligibility_FaultFamilies_TypedAndDistinct",
+      "result": "Passed",
+      "duration_ms": 2
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH08022Tests.Eligibility_JointMaskExcluded_NeverReachesStateMachine",
+      "result": "Passed",
+      "duration_ms": 0
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH08022Tests.Eligibility_TruthSourceRefused_BeforeStateMachine",
+      "result": "Passed",
+      "duration_ms": 0
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH08022Tests.Episode_OpenedOnDown_ClosedOnUp_ExactlyOnce",
+      "result": "Passed",
+      "duration_ms": 0
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH08022Tests.Episode_ReplayedTerminal_IsGhostRefused_NeverLogged",
+      "result": "Passed",
+      "duration_ms": 1
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH08022Tests.R2_InferredContact_NotAcceptedByDefault",
+      "result": "Passed",
+      "duration_ms": 0
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH08022Tests.R2_JointEvidence_RecordsRequiredValidMissingWithEpochSequence",
+      "result": "Passed",
+      "duration_ms": 3
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH08022Tests.R2_NonFiniteTime_IsRefused",
+      "result": "Passed",
+      "duration_ms": 0
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH08022Tests.R2_TerminalObjectMismatch_PreservesDownIdentity",
+      "result": "Passed",
+      "duration_ms": 0
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH08022Tests.R3_MissingRequiredJoints_GateEligibility",
+      "result": "Passed",
+      "duration_ms": 0
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH08022Tests.R3_ReplayTrace_CarriesEpochAndSequence",
+      "result": "Passed",
+      "duration_ms": 1
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH08022Tests.R3_StaleFrame_CannotReplaceLatestEvidence",
+      "result": "Passed",
+      "duration_ms": 0
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH08022Tests.R4_AdapterChain_FullEpisode_BindsAndPreservesFrameIdentity",
+      "result": "Passed",
+      "duration_ms": 3
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH08022Tests.R4_AdapterChain_MissingRequiredJoint_GatesEpisode",
+      "result": "Passed",
+      "duration_ms": 1
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH08022Tests.R4_ClosedEpisode_PreservesDownFrameIdentity",
+      "result": "Passed",
+      "duration_ms": 0
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH08022Tests.R4_DuplicateFrameIdentity_CannotOverwriteEvidence",
+      "result": "Passed",
+      "duration_ms": 0
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH08022Tests.R4_EligibilityLoss_TerminalClosesLiveEpisode",
+      "result": "Passed",
+      "duration_ms": 1
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH08022Tests.R4_HostConsumer_FlushesRealFramesThroughAdapter",
+      "result": "Passed",
+      "duration_ms": 1
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH08022Tests.R4_RequiredJointsNeverAudited_RefuseEligibility",
+      "result": "Passed",
+      "duration_ms": 0
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH08022Tests.R5_ConsumerUsesSharedMachines_NotPrivateCopies",
+      "result": "Passed",
+      "duration_ms": 2
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH08022Tests.R6_ProbeOverCollider_WritesObservationAtCanonicalSlot",
+      "result": "Passed",
+      "duration_ms": 2
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH08022Tests.R6_SceneConsumer_SelfArmsInAwakeWithoutAnyTestInitialize",
+      "result": "Passed",
+      "duration_ms": 0
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH08022Tests.R6_UpdateWritesEngineTruthObservations_AndFlushesBothSides",
+      "result": "Passed",
+      "duration_ms": 1
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH08022Tests.ReplayTrace_DeterministicAcrossRuns",
+      "result": "Passed",
+      "duration_ms": 0
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLMH08022Tests.TerminalWithoutOpenEpisode_IsGhostRefused",
+      "result": "Passed",
+      "duration_ms": 0
+    }
+  ]
+}

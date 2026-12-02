@@ -20,6 +20,22 @@ namespace Neuralife.VirtualHand.Interaction
         [Tooltip("The pose buffer whose snapshots drive the contact machines (auto-found when null).")]
         public PoseReconstructionBuffer buffer;
 
+        [Tooltip("r6: fingertip probes (left slots 0-4, right slots 5-9, thumb..little). A probe overlapping a collider writes the engine-truth CollisionObservation for its (hand, finger).")]
+
+        public Transform[] fingerProbes = new Transform[10];
+
+
+
+        [Tooltip("r6: probe query radius (metres) around each fingertip.")]
+
+        public float probeRadius = 0.006f;
+
+
+
+        [Tooltip("r6: layers the contact probe queries.")]
+
+        public LayerMask probeLayers = ~0;
+
         FrameContactAdapter _adapter;
         readonly FrameContactAdapter.CollisionObservation[] _observations =
             new FrameContactAdapter.CollisionObservation[26];
@@ -27,6 +43,95 @@ namespace Neuralife.VirtualHand.Interaction
         public FrameContactAdapter Adapter => _adapter;
         public int FlushedFrames { get; private set; }
         public double LastTimestamp { get; private set; }
+
+        /// <summary>r6: the machines this component owns when nothing was injected (real-scene default).</summary>
+        FingerContactStateMachine[] _ownedMachines;
+        ContactEpisodeEvidenceLogger _ownedLogger;
+
+        /// <summary>
+        /// r6 (hb-20261202-2020): REAL-SCENE INITIALIZATION. A consumer
+        /// dropped on the host rig (FirstPersonHands) must WORK without any
+        /// test calling Initialize: it creates its own two per-hand FSMs,
+        /// its own pose buffer (when none is wired) and its own evidence
+        /// logger. Injected shared instances (tests, or a host that owns
+        /// them) still take precedence.
+        /// </summary>
+        private void Awake()
+        {
+            EnsureArmed();
+        }
+
+        /// <summary>
+        /// r6: the arming body, PUBLIC so a real-scene component (and any
+        /// EditMode test without lifecycle playback) can arm it explicitly.
+        /// Idempotent: an injected/initialized adapter is kept.
+        /// </summary>
+        public void EnsureArmed()
+        {
+            if (_adapter != null) return; // Initialize() already armed us
+            _ownedMachines = new[] { new FingerContactStateMachine(), new FingerContactStateMachine() };
+            _ownedLogger = new ContactEpisodeEvidenceLogger();
+            if (buffer == null) buffer = new PoseReconstructionBuffer();
+            Initialize(_ownedMachines, buffer, _ownedLogger);
+        }
+
+        /// <summary>
+        /// r6: THE PRODUCTION CALL SITE. Every frame: write the engine-truth
+        /// collision observations for the five fingertips per side, then
+        /// flush both sides from the pose buffer. The adapter admission
+        /// gate makes redundant flushes idempotent.
+        /// </summary>
+        private void Update()
+        {
+            TickFromHost();
+        }
+
+        /// <summary>r6: the production frame body, PUBLIC — the host chain
+        /// (and EditMode tests without lifecycle playback) invokes it
+        /// explicitly. Update only forwards here.</summary>
+        public void TickFromHost()
+        {
+            if (_adapter == null) return; // never armed: fabricate nothing
+            WriteCollisionObservations(SeatedHandSide.Left);
+            WriteCollisionObservations(SeatedHandSide.Right);
+            FlushFromBuffer(SeatedHandSide.Left, UnityEngine.Time.time);
+            FlushFromBuffer(SeatedHandSide.Right, UnityEngine.Time.time);
+        }
+
+        /// <summary>
+        /// r6: COLLISION-OBSERVATION WRITE PATH (the accepted H12-105
+        /// engine-truth pattern). For every existing probe of the side,
+        /// Physics.SyncTransforms + OverlapSphere give the CURRENT collider
+        /// truth - the observation array the adapter consumes is filled
+        /// from the ENGINE, never from test scaffolding. The adapter reads
+        /// the per-side fingertip slots from the array the flush passes;
+        /// the write slot = hand*5 + finger mirrors the probe layout.
+        /// </summary>
+        public void WriteCollisionObservations(SeatedHandSide side)
+        {
+            // The adapter reads observations at the CANONICAL 0-based
+            // distal slots 5/10/15/20/25 (thumb..little) for the side being
+            // flushed; probes are laid out hand*5 + finger.
+            int hand0 = side == SeatedHandSide.Left ? 0 : 5;
+            int[] distal = { 5, 10, 15, 20, 25 };
+            for (int i = 0; i < 5; i++)
+            {
+                var probe = (hand0 + i) < fingerProbes.Length ? fingerProbes[hand0 + i] : null;
+                if (probe == null) continue;
+                Physics.SyncTransforms();
+                var hits = Physics.OverlapSphere(probe.position, probeRadius, probeLayers);
+                if (hits == null || hits.Length == 0) continue;
+                var hit = hits[0];
+                Vector3 closest = hit.ClosestPoint(probe.position);
+                _observations[distal[i]] = new FrameContactAdapter.CollisionObservation
+                {
+                    ObjectId = hit.gameObject.GetInstanceID(),
+                    Point = closest,
+                    Normal = (probe.position - closest).normalized,
+                    SignedDistance = -(probeRadius - Vector3.Distance(closest, probe.position)),
+                };
+            }
+        }
 
         /// <summary>
         /// r5 (hb-20261202-1914): the machines come from the CALLER — the
