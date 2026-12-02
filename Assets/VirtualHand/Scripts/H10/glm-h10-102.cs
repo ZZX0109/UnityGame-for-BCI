@@ -92,6 +92,9 @@ namespace Neuralife.VirtualHand.Interaction
             public bool HasLastSample;
             public double LastSampleTime;
             public string LastSampleSource;
+            // r6: monotone |delta| accumulation — the traveled arc story
+            // (the signed CumulativeRotation can cancel on back-twist).
+            public float TraveledArc;
             // True once at least one absolute sample has been processed —
             // after that the caller-supplied scalar path is refused (the
             // object's rotation story comes from samples only).
@@ -264,19 +267,28 @@ namespace Neuralife.VirtualHand.Interaction
                 throw new ArgumentException("palm-relative rotation must be finite");
             if (double.IsNaN(time) || double.IsInfinity(time))
                 throw new ArgumentException("sample time must be finite");
+            // r6 (hb-20261202-1517): a zero-norm quaternion is not a rotation
+            // — Quaternion.Inverse of it is undefined and it would poison the
+            // delta ledger exactly like the r5 identity-seed bug. Non-empty
+            // lineage is mandatory from the first sample: the BEGIN seed
+            // (empty source) only arms the gate, it does not bypass it.
+            if (palmRelativeRotation.x * palmRelativeRotation.x + palmRelativeRotation.y * palmRelativeRotation.y + palmRelativeRotation.z * palmRelativeRotation.z + palmRelativeRotation.w * palmRelativeRotation.w < 1e-10f)
+                throw new ArgumentException(
+                    "palm-relative rotation must be a non-zero quaternion");
+            if (string.IsNullOrEmpty(sourceEpoch))
+                throw new ArgumentException("source epoch is mandatory and non-empty");
             if (!_held.TryGetValue(objectId, out var s)) return false;
 
             if (s.HasLastSample)
             {
-                // Lineage gate: strictly newer time on the same source epoch.
-                // The BEGIN-ROTATE seed (empty source) accepts any epoch —
-                // the first real sample establishes the source lineage.
-                if (!string.IsNullOrEmpty(s.LastSampleSource))
-                {
-                    if (time <= s.LastSampleTime) return false;
-                    if (!string.Equals(s.LastSampleSource, sourceEpoch, StringComparison.Ordinal))
-                        return false;
-                }
+                // r6 lineage gate: applies from the FIRST sample (the seed's
+                // empty epoch arms it, not bypasses it). The first sample
+                // must still be strictly newer than the acquire time; every
+                // later sample must be strictly newer and same-epoch.
+                if (time <= s.LastSampleTime) return false;
+                if (!string.IsNullOrEmpty(s.LastSampleSource) &&
+                    !string.Equals(s.LastSampleSource, sourceEpoch, StringComparison.Ordinal))
+                    return false;
 
                 // Signed twist delta between consecutive ABSOLUTE samples:
                 // delta = q_cur * inverse(q_prev), shortest signed angle on
@@ -285,10 +297,25 @@ namespace Neuralife.VirtualHand.Interaction
                 Quaternion prev = Canonicalize(s.LastPalmRelativeRotation);
                 Quaternion cur = Canonicalize(palmRelativeRotation);
                 Quaternion delta = Canonicalize(cur * Quaternion.Inverse(prev));
-                float angle = 2f * Mathf.Acos(Mathf.Clamp(
+                float magnitude = 2f * Mathf.Acos(Mathf.Clamp(
                     Mathf.Abs(delta.w), -1f, 1f));
 
+                // r6: the SIGNED net angle needs a direction. For the
+                // cylinder model the twist axis is the palm-relative long
+                // axis (Y): a delta rotating the opposite way is negative.
+                // The sphere is axis-free — every displacement is positive.
+                float angle = magnitude;
+                if (!s.IsSphere)
+                {
+                    float alongTwist = delta.y; // delta axis · palm Y axis
+                    if (alongTwist < 0f) angle = -magnitude;
+                }
+
+                // r6: the ledger keeps BOTH stories — the signed net angle
+                // (twist displacement, can cancel) and the traveled arc
+                // (monotone |delta| accumulation, can only grow).
                 s.CumulativeRotation += angle;
+                s.TraveledArc += magnitude;
                 s.CumulativeRotationQuaternion = delta * s.CumulativeRotationQuaternion;
             }
 
@@ -321,6 +348,17 @@ namespace Neuralife.VirtualHand.Interaction
             return _held.TryGetValue(objectId, out s)
                 ? s.CumulativeRotationQuaternion
                 : Quaternion.identity;
+        }
+
+        /// <summary>
+        /// r6: the TRAVELED ARC — the monotone accumulation of |delta| over
+        /// every accepted sample. Back-twisting cancels the signed net
+        /// CumulativeRotation but never this; distinguish the two stories.
+        /// </summary>
+        public float TraveledArcOf(int objectId)
+        {
+            State s;
+            return _held.TryGetValue(objectId, out s) ? s.TraveledArc : 0f;
         }
 
         /// <summary>Rework r4: the ACTUAL contact phases recorded for the object.</summary>

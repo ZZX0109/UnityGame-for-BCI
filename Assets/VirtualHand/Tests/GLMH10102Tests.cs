@@ -1,5 +1,6 @@
 using Neuralife.VirtualHand.Interaction;
 using Neuralife.VirtualHand.Interaction.Grasp;
+using System;
 using NUnit.Framework;
 using System.Collections.Generic;
 using UnityEngine;
@@ -349,6 +350,88 @@ namespace Neuralife.VirtualHand.Tests
 
             Assert.AreEqual(Mathf.PI / 2f, rt.CumulativeRotation(1), 1e-4f,
                 "refused samples never touched the cumulative ledger");
+        }
+
+        [Test]
+        public void R6_FirstSampleOlderThanAcquire_IsRefused()
+        {
+            var rt = new GLMH10102Runtime();
+            rt.BeginRotate(1, isSphere: false, 1.0, Acquired(1));
+
+            // r6: the empty-epoch seed ARMS the gate, it does not bypass it —
+            // the first sample must still be strictly newer than the acquire.
+            var q = Quaternion.Euler(0f, 90f, 0f);
+            Assert.IsFalse(rt.RotateFromSample(1, q, 0.9, "device-1"),
+                "a sample older than the acquire is causally impossible");
+            Assert.IsFalse(rt.RotateFromSample(1, q, 1.0, "device-1"),
+                "a sample at the acquire time is a duplicate, not new");
+            Assert.AreEqual(0f, rt.TraveledArcOf(1), 1e-6f,
+                "refused samples never touch the ledger");
+            Assert.IsTrue(rt.RotateFromSample(1, q, 1.05, "device-1"),
+                "the first strictly-newer sample is admitted");
+        }
+
+        [Test]
+        public void R6_ZeroNormQuaternion_AndEmptyEpoch_AreRefused()
+        {
+            var rt = new GLMH10102Runtime();
+            rt.BeginRotate(1, isSphere: false, 1.0, Acquired(1));
+
+            var zero = new Quaternion(0f, 0f, 0f, 0f);
+            Assert.Throws<ArgumentException>(() =>
+                rt.RotateFromSample(1, zero, 1.1, "device-1"),
+                "a zero-norm quaternion is not a rotation");
+            Assert.Throws<ArgumentException>(() =>
+                rt.RotateFromSample(1, Quaternion.identity, 1.1, ""),
+                "an empty source epoch has no lineage");
+            Assert.Throws<ArgumentException>(() =>
+                rt.RotateFromSample(1, Quaternion.identity, 1.1, null),
+                "a null source epoch has no lineage");
+            Assert.AreEqual(0f, rt.TraveledArcOf(1), 1e-6f,
+                "thrown samples never touch the ledger");
+        }
+
+        [Test]
+        public void R6_BackTwist_NetCancels_TraveledArcDoesNot()
+        {
+            var rt = new GLMH10102Runtime();
+            rt.BeginRotate(1, isSphere: false, 1.0, Acquired(1));
+
+            // Forward 90°, then back to identity, then forward again: the
+            // signed net angle returns near its value while the traveled arc
+            // keeps growing — the two stories are distinct.
+            var q1 = Quaternion.Euler(0f, 90f, 0f);
+            var qBack = Quaternion.identity;
+            Assert.IsTrue(rt.RotateFromSample(1, q1, 1.1, "device-1"));
+            Assert.IsTrue(rt.RotateFromSample(1, qBack, 1.2, "device-1"));
+            Assert.IsTrue(rt.RotateFromSample(1, q1, 1.3, "device-1"));
+
+            // Absolute samples take the SHORTEST path: +90, then back to
+            // identity is a -90 delta, then +90 again. Signed net: +90-90+90.
+            Assert.AreEqual(Mathf.PI / 2f, rt.CumulativeRotation(1), 1e-3f,
+                "signed net: +90 -90 +90 (shortest-path deltas)");
+            Assert.AreEqual(3f * Mathf.PI / 2f, rt.TraveledArcOf(1), 1e-3f,
+                "traveled arc: |+90| + |-90| + |+90| = 270 — the arc never cancels");
+        }
+
+        [Test]
+        public void R6_TraveledArc_MonotoneUnderCancellation()
+        {
+            var rt = new GLMH10102Runtime();
+            rt.BeginRotate(1, isSphere: false, 1.0, Acquired(1));
+
+            // Absolute samples: yaw 270 IS yaw -90 (shortest path, q/-q
+            // canonical); then 180 is another -90 delta. Signed net = -180,
+            // traveled arc = 90+90 = 180 — the arc never cancels.
+            var q270 = Quaternion.Euler(0f, 270f, 0f);
+            var qBack180 = Quaternion.Euler(0f, 180f, 0f);
+            Assert.IsTrue(rt.RotateFromSample(1, q270, 1.1, "device-1"));
+            Assert.IsTrue(rt.RotateFromSample(1, qBack180, 1.2, "device-1"));
+
+            Assert.AreEqual(-Mathf.PI, rt.CumulativeRotation(1), 1e-3f,
+                "signed net angle: -90 -90 = -180 (deltas carry direction)");
+            Assert.AreEqual(2f * Mathf.PI - Mathf.PI, rt.TraveledArcOf(1), 1e-3f,
+                "traveled arc: |-90| + |-90| = 180");
         }
 
         [Test]
