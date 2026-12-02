@@ -48,11 +48,19 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(SeatedHandSide.Left, record.Handedness);
             Assert.AreEqual(42.0, record.CapturedAtSeconds, 1e-9);
 
-            // Every chain segment is exactly Seg.
-            Assert.AreEqual(4 * Seg, record.FingerLengthsMeters[1], 1e-5,
-                "index chain = 4 segments of 40 mm");
+            // Frozen 14-segment contract: thumb 2 phalangeal segments, each
+            // other digit 3 (the metacarpal hop is a palm measurement).
+            Assert.AreEqual(14, record.SegmentLengthsMeters.Count,
+                "the frozen contract is exactly 14 segment lengths");
+            // Index chain = 3 phalangeal segments of Seg each.
+            Assert.AreEqual(3 * Seg, record.FingerLengthsMeters[1], 1e-5,
+                "index chain = 3 phalangeal segments of 40 mm");
+            Assert.AreEqual(2 * Seg, record.FingerLengthsMeters[0], 1e-5,
+                "thumb chain = 2 phalangeal segments of 40 mm");
             Assert.AreEqual(Seg, record.SegmentLengthsMeters["left:index01"], 1e-6);
-            Assert.AreEqual(Seg, record.SegmentLengthsMeters["left:little04"], 1e-6);
+            Assert.AreEqual(Seg, record.SegmentLengthsMeters["left:index03"], 1e-6);
+            Assert.AreEqual(Seg, record.SegmentLengthsMeters["left:little03"], 1e-6);
+            Assert.AreEqual(Seg, record.SegmentLengthsMeters["left:thumb02"], 1e-6);
 
             // Palm width: the little MC sits +0.11 in X and +0.01 in Y off
             // the index MC — the measured span is the 3D distance.
@@ -153,8 +161,8 @@ namespace Neuralife.VirtualHand.Tests
             var again = rt.Calibrate(frame, SeatedHandSide.Left, 2.0);
             Assert.AreEqual(record.FingerLengthsMeters[1], again.FingerLengthsMeters[1], 1e-6,
                 "same frame calibrates to identical bone lengths (no scale drift)");
-            Assert.Greater(record.FingerLengthsMeters[1], 4 * Seg,
-                "the stretched chain measures longer than the canonical 4x40mm");
+            Assert.Greater(record.FingerLengthsMeters[1], 3 * Seg,
+                "the stretched chain measures longer than the canonical 3x40mm");
         }
 
         [Test]

@@ -192,14 +192,17 @@ namespace Neuralife.VirtualHand.Tracking
             Vector3 littleMc = poses[(int)TrackedJoint.LittleMetacarpal].position;
             record.PalmWidthMeters = CheckedLength(indexMc, littleMc);
 
-            // Per-finger total lengths over each finger's joint chain.
-            // Legacy 1-based TrackedJoint ids, 0-based array: slot = id-1.
-            // Thumb: 2..6, Index: 7..11, Middle: 12..16, Ring: 17..21,
-            // Little: 22..26 (each range is 5 joints = 4 segments).
+            // Per-finger PHALANGEAL segment lengths — the frozen 14-segment
+            // contract (review 2026-12-02): thumb 2 segments, each other
+            // digit 3. The metacarpal→proximal hop is a palm measurement,
+            // not a finger bone, so the chains start at the proximal joint.
+            // Legacy 1-based TrackedJoint ids (id == slot):
+            // Thumb Proximal..Tip 4..6, Index 8..11, Middle 13..16,
+            // Ring 18..21, Little 23..26.
             int[][] chains =
             {
-                new[] { 1, 5 }, new[] { 6, 10 }, new[] { 11, 15 },
-                new[] { 16, 20 }, new[] { 21, 25 },
+                new[] { 4, 6 }, new[] { 8, 11 }, new[] { 13, 16 },
+                new[] { 18, 21 }, new[] { 23, 26 },
             };
             string hand = handedness == SeatedHandSide.Left ? "left" : "right";
             for (int f = 0; f < chains.Length; f++)
