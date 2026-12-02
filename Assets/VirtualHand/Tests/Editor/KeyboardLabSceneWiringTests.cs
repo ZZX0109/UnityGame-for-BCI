@@ -142,7 +142,10 @@ namespace Neuralife.VirtualHand.Tests
             private readonly Dictionary<int, bool> _valid = new Dictionary<int, bool>();
             private double _ts = 1.0;
             public double Timestamp => _ts;
-            public void AdvanceTimestamp() => _ts += 1.0;
+            public long ProducerEpoch => 1;
+            private ulong _pseq = 1;
+            public ulong ProducerSequence => _pseq; // advances ONLY with the clock
+            public void AdvanceTimestamp() { _ts += 1.0; _pseq++; }
             public bool IsRunning => true;
             public string TrackingOriginId => "test-origin";
             public string InputSource => "synthetic-fake"; // never a device label
@@ -479,18 +482,23 @@ namespace Neuralife.VirtualHand.Tests
             var host = hostGo.AddComponent<VirtualHandHost>();
             host.IsEnabled = true;
 
-            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 10.0),
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 10.0, 1, 1),
                 "the first presentation of a frame is granted");
-            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, 10.0),
-                "the SAME frame timestamp is once-consumed — a replay cannot re-arm");
-            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Right, 10.0),
+            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, 10.0, 1, 1),
+                "the SAME frame identity is once-consumed — a replay cannot re-arm");
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Right, 10.0, 1, 1),
                 "the other side is an independent identity");
-            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Right, 10.0));
-            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 11.0),
+            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Right, 10.0, 1, 1));
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 11.0, 1, 2),
                 "a NEWER frame is a fresh ticket");
+            // r13: an unnamed producer epoch or unstamped sequence grants nothing.
+            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, 12.0, 0, 3),
+                "epoch 0 grants nothing");
+            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, 12.0, 1, 0),
+                "sequence 0 grants nothing");
 
             host.IsEnabled = false; // disabled host grants nothing
-            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, 12.0),
+            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, 12.0, 1, 4),
                 "a disabled host grants no authority");
 
             UnityEngine.Object.DestroyImmediate(hostGo);
@@ -536,6 +544,47 @@ namespace Neuralife.VirtualHand.Tests
             Assert.Greater(link.CurrentEpoch, 0);
 
             UnityEngine.Object.DestroyImmediate(hostGo);
+        }
+
+        [Test]
+        public void R13_TicketLedgerIsBounded_FifoEviction()
+        {
+            var hostGo = new GameObject("hostBounded");
+            var host = hostGo.AddComponent<VirtualHandHost>();
+            host.IsEnabled = true;
+
+            // Fill beyond the ledger bound with UNIQUE identities.
+            for (int i = 1; i <= VirtualHandHost.MaxTickets + 100; i++)
+            {
+                host.TakeFrameAuthority(SeatedHandSide.Left, 1000.0 + i, 1, (ulong)i);
+            }
+
+            // The OLDEST tickets have been evicted FIFO: replaying one of
+            // them now SUCCEEDS again (its identity was forgotten) — that is
+            // the documented bound. Unbounded growth is impossible.
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 1001.0, 1, 1),
+                "the oldest ticket was evicted: the ledger is bounded");
+
+            UnityEngine.Object.DestroyImmediate(hostGo);
+        }
+
+        [Test]
+        public void R13_SourceSessionEpoch_IncrementsAcrossStops()
+        {
+            var go = new GameObject("srcEpoch");
+            var source = go.AddComponent<TrackedJointFrameSource>();
+            var samples = new TrackedJointSample[TrackedJointSourceSeam.JointCount];
+            for (int id = 1; id <= 26; id++)
+                samples[id - 1] = new TrackedJointSample { JointId = id, Pose = Pose.identity, IsValid = true };
+
+            source.Submit(samples, 1.0, SeatedHandSide.Left);
+            Assert.AreEqual(1, source.SessionEpoch, "first open = epoch 1");
+            source.Stop();
+            source.Submit(samples, 2.0, SeatedHandSide.Left);
+            Assert.AreEqual(2, source.SessionEpoch,
+                "a new session after a stop is a NEW producer identity");
+
+            UnityEngine.Object.DestroyImmediate(go);
         }
 
     }

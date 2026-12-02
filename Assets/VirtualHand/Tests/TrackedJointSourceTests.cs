@@ -31,6 +31,8 @@ namespace Neuralife.VirtualHand.Tests
         private sealed class FakeFullSource : ITrackedJointSource
         {
             public double Timestamp { get; set; } = 10.0;
+            public long ProducerEpoch { get; set; } = 1;
+            public ulong ProducerSequence { get; set; } = 1;
             public bool IsRunning { get; set; } = true;
             public string TrackingOriginId => "fake-origin";
             public string InputSource => "synthetic-fake";
@@ -58,6 +60,8 @@ namespace Neuralife.VirtualHand.Tests
         private sealed class StoppedSource : ITrackedJointSource
         {
             public double Timestamp => 5.0;
+            public long ProducerEpoch => 1;
+            public ulong ProducerSequence => 1;
             public bool IsRunning => false;
             public string TrackingOriginId => "stopped-origin";
             public string InputSource => "synthetic-stopped";
@@ -294,6 +298,8 @@ namespace Neuralife.VirtualHand.Tests
         private sealed class StaleRightOnFalseSource : ITrackedJointSource
         {
             public double Timestamp => 20.0;
+            public long ProducerEpoch => 1;
+            public ulong ProducerSequence => 1;
             public bool IsRunning => true;
             public string TrackingOriginId => "fake-origin";
             public string InputSource => "synthetic-fake";

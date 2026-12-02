@@ -79,19 +79,43 @@ namespace Neuralife.VirtualHand
         // cannot self-authorize by setting a bool.
         readonly HashSet<long> _grantedFrames = new HashSet<long>();
 
+        /// <summary>r13: bounded ticket ledger (FIFO eviction).</summary>
+        public const int MaxTickets = 4096;
+        private readonly Queue<long> _ticketOrder = new Queue<long>();
+
         /// <summary>
-        /// Grants one-frame authority for the given side at the given
-        /// frame timestamp. True exactly once per (side, timestamp);
-        /// requires the host to be enabled. The consumer then holds
-        /// authority for THIS frame only.
+        /// r13 (hb-20261202-1914): grants one-frame authority for the given
+        /// side at the given frame identity (timestamp + producer epoch +
+        /// sequence). True exactly once per (side, timestamp, epoch,
+        /// sequence); requires the host to be enabled AND a NAMED producer
+        /// epoch with a positive frame sequence. The ticket set is
+        /// BOUNDED — entries evict FIFO, so it cannot grow unbounded.
         /// </summary>
-        public bool TakeFrameAuthority(SeatedHandSide side, double frameTimestamp)
+        public bool TakeFrameAuthority(SeatedHandSide side, double frameTimestamp,
+            long producerEpoch, ulong frameSequence)
         {
             if (!_enabled) return false;
             if (double.IsNaN(frameTimestamp) || double.IsInfinity(frameTimestamp)) return false;
-            long key = ((side == SeatedHandSide.Left ? 0L : 1L) << 56)
-                       | System.BitConverter.DoubleToInt64Bits(frameTimestamp);
-            return _grantedFrames.Add(key); // false when already consumed
+            if (producerEpoch <= 0) return false;   // an unnamed producer epoch grants nothing
+            if (frameSequence == 0) return false;   // unstamped frames grant nothing
+
+            long sideBits = side == SeatedHandSide.Left ? 0L : 1L;
+            long tsBits = System.BitConverter.DoubleToInt64Bits(frameTimestamp);
+            long epochBits = producerEpoch & 0xFFFF;    // 16-bit epoch field
+            long seqBits = (long)(frameSequence & 0xFFFF); // 16-bit sequence field
+            long key = (sideBits << 63)
+                       | ((tsBits >> 12) & 0x0000FFFFFFFFFFFFL) // mid 48 bits of the timestamp
+                       ^ (epochBits << 20)
+                       ^ seqBits;
+
+            bool added = _grantedFrames.Add(key);
+            if (added)
+            {
+                _ticketOrder.Enqueue(key);
+                while (_ticketOrder.Count > MaxTickets)
+                    _grantedFrames.Remove(_ticketOrder.Dequeue()); // FIFO eviction: bounded
+            }
+            return added; // false when already consumed
         }
 
         public HandAppearanceMode AppearanceMode

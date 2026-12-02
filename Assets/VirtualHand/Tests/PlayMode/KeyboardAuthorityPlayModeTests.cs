@@ -96,6 +96,9 @@ namespace Neuralife.VirtualHand.PlayTests
                 new TrackedJointSample[TrackedJointSourceSeam.JointCount];
 
             public double Timestamp => 1.0;
+            public long ProducerEpoch => 1;
+            private ulong _pseq;
+            public ulong ProducerSequence => ++_pseq;
             public bool IsRunning => true;
             public string TrackingOriginId => "playtest-origin";
             public string InputSource => "synthetic-playtest";

@@ -84,6 +84,8 @@ namespace Neuralife.VirtualHand
         /// the source separately.
         /// </summary>
         private double _sourceTimestamp; // r12: the sampled frame's clock
+        private long _sourceEpoch;       // r13: producer session identity
+        private ulong _sourceSequence;   // r13: per-producer frame sequence
 
         private void Update()
         {
@@ -103,7 +105,8 @@ namespace Neuralife.VirtualHand
                         break;
                     }
                 }
-                _sourceTimestamp = _source.Timestamp; // freshness binds to the sampled frame
+                // identity refreshed inside Drive()
+
             }
             Drive(tracked);
 
@@ -133,9 +136,14 @@ namespace Neuralife.VirtualHand
         {
             if (bridge == null) return;
 
-            // r12: freshness binds to the sampled frame's clock — the
-            // ticket is presented per frame, keyed by its timestamp.
-            if (_source != null) _sourceTimestamp = _source.Timestamp;
+            // r12/r13: freshness binds to the sampled frame — clock AND
+            // producer identity, refreshed per Drive from the source.
+            if (_source != null)
+            {
+                _sourceTimestamp = _source.Timestamp;
+                _sourceEpoch = _source.ProducerEpoch;
+                _sourceSequence = _source.ProducerSequence;
+            }
 
             // r12: the REAL Host authority — a grant requires the host's
             // own gate AND a fresh ONCE-CONSUMED ticket for THIS frame
@@ -144,7 +152,8 @@ namespace Neuralife.VirtualHand
             // session id. A stale epoch can neither re-grant past the
             // bridge watermark nor revoke a later session.
             bool ticket = tracked && host != null && host.IsEnabled &&
-                host.TakeFrameAuthority(_side, _sourceTimestamp);
+                host.TakeFrameAuthority(_side, _sourceTimestamp,
+                    _sourceEpoch, _sourceSequence);
             bool canAuthorize = tracked && (host == null || ticket);
             if (canAuthorize && !_authorizedLastDrive)
             {

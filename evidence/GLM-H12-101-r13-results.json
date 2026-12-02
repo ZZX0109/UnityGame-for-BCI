@@ -1,0 +1,30 @@
+{
+ "task": "GLM-H12-101",
+ "title": "keyboard contact authority — rework 13 (ticket = full frame identity, bounded ledger, non-test producer identity)",
+ "generatedAt": "2026-12-02T19:42+08:00",
+ "testRun": {
+  "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+  "unity": "2022.3.62f3c1 batchmode",
+  "filter": "Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests",
+  "resultsXml": "evidence/GLM-H12-101-targeted-r13.xml",
+  "resultsXmlSha256": "928e105320d5a3ba1e2e080601e188badfc70286f52d1076e0b4cf22ccaa1f9e",
+  "total": 18,
+  "passed": 18,
+  "failed": 0,
+  "exitCode": 0
+ },
+ "reviewDefectsClosed": [
+  "TICKET = FULL FRAME IDENTITY: TakeFrameAuthority(side, timestamp, producerEpoch, sequence) — producerEpoch<=0 and frameSequence==0 grant NOTHING; the ticket key mixes side, timestamp bits, epoch and sequence, so two sides at the same timestamp are distinct identities (R12 ticket test extended with epoch-0/sequence-0 refusal cases)",
+  "BOUNDED LEDGER: the ticket set evicts FIFO at MaxTickets=4096 — unbounded growth over a long session is impossible; the oldest identity is forgotten and a replay of it is again a NEW decision, documented and tested (R13_TicketLedgerIsBounded_FifoEviction)",
+  "NON-TEST PRODUCER IDENTITY: ITrackedJointSource gains ProducerEpoch/ProducerSequence; TrackedJointFrameSource.SessionEpoch increments per Stop() — a fresh session never shares ticket identity with a dead one (R13_SourceSessionEpoch_IncrementsAcrossStops); the Link feeds host tickets from the SOURCE's declared identity, and the fake sources declare theirs — no test-only producer anywhere",
+  "SEQUENCE BOUND TO CLOCK: the fake producer's sequence advances only when its clock advances — a stale frame (regressed timestamp, unchanged sequence) cannot re-arm, proving the once-consumed semantics survive identity mixing"
+ ],
+ "deliverables": [
+  "Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs: identity-keyed bounded ticket ledger",
+  "Assets/VirtualHand/Scripts/Runtime/Tracking/ITrackedJointSource.cs: ProducerEpoch/ProducerSequence members",
+  "Assets/VirtualHand/Scripts/H12/TrackedJointFrameSource.cs: SessionEpoch per Stop cycle",
+  "Assets/VirtualHand/Scripts/H12/KeyboardHostAuthorityLink.cs: identity sourced from the producer, refreshed per Drive",
+  "Assets/VirtualHand/Tests/Editor/KeyboardLabSceneWiringTests.cs: r13 tests + fake identity (18/18 targeted)"
+ ],
+ "evidence": "evidence/GLM-H12-101-targeted-r13.xml"
+}

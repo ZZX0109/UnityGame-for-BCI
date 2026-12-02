@@ -32,6 +32,13 @@ namespace Neuralife.VirtualHand.Tracking
         /// <summary>Monotonic seconds timestamp of the latest available data.</summary>
         double Timestamp { get; }
 
+        /// <summary>r13: producer session identity (positive; a session
+        /// after a stop is a NEW identity). Zero = no open session.</summary>
+        long ProducerEpoch { get; }
+
+        /// <summary>r13: monotonic per-producer frame sequence (1-based).</summary>
+        ulong ProducerSequence { get; }
+
         /// <summary>True while the source keeps producing frames (e.g. subsystem running).</summary>
         bool IsRunning { get; }
 

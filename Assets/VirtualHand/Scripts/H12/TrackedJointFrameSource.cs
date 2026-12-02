@@ -26,6 +26,13 @@ namespace Neuralife.VirtualHand
         private double _lastTimestamp = double.NegativeInfinity;
 
         public double Timestamp { get; private set; }
+
+        /// <summary>r13: producer session identity — increments on every
+        /// Stop(); a fresh session never shares ticket identity with a
+        /// dead one. Zero while no session is open.</summary>
+        public long SessionEpoch { get; private set; }
+        public long ProducerEpoch => SessionEpoch;
+        public ulong ProducerSequence => Sequence;
         public bool IsRunning { get; private set; }
         public string TrackingOriginId => "keyboard-lab";
 
@@ -66,6 +73,8 @@ namespace Neuralife.VirtualHand
                 target[i] = samples[i];
             }
             _sideHasFrame[side == SeatedHandSide.Left ? 0 : 1] = true;
+            if (SessionEpoch == 0) SessionEpoch = 1; // first open
+
             _lastTimestamp = timestamp;
             Timestamp = timestamp;
             _hasFrame = true;
@@ -77,9 +86,10 @@ namespace Neuralife.VirtualHand
         /// until the next Submit re-opens it.</summary>
         public void Stop()
         {
-            IsRunning = false;
+            SessionEpoch++; // a new session after a stop is a NEW producer identity
             _sideHasFrame[0] = false;
             _sideHasFrame[1] = false;
+            IsRunning = false;
         }
 
         public bool TryGetJoints(SeatedHandSide side, out TrackedJointSample[] samples)
