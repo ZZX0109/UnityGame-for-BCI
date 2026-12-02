@@ -1,5 +1,26 @@
 # R18 Verification Summary
 
+## Consolidated branch tests
+
+Unity 2022.3.62f3c1 on Windows in batch mode tested the integrated scene,
+accepted recorder split, shared target authoring and merged GLM observers.
+
+| Run | Result |
+| --- | --- |
+| Focused EditMode | 82/82 passed |
+| Full PlayMode | 86/86 passed |
+| EditMode excluding `AvatarBlueOutlineRenderTests` | Test XML recorded 659/659 passed. The batch editor was stopped after it stalled during shutdown. |
+| Unfiltered EditMode | Unity exited during a native rendering assertion in `AvatarBlueOutlineRenderTestHelper.Capture`. No XML result was produced. |
+| Scene builder smoke check | All three builder commands exited with code 0. The four scenes preserved target IDs, one linked collider per target and the rotation lab's orientation marker. |
+
+The PlayMode scene test exercises the original three traces, classification
+fan-out, handover role accounting, accepted-pose reuse, and rejection of a
+duplicate while the accepted frame is still fresh. The original Astra
+receipts and committed NDJSON below describe the source release. A new trace
+run can differ in the Host decision clock values.
+
+## Original Astra R18 receipts
+
 Unity: 2022.3.62f3c1, Windows batch mode, `-nographics`.
 
 | Gate | Result | Evidence SHA-256 |
