@@ -1,0 +1,23 @@
+{
+  "task": "GLM-H08-022",
+  "round": "r7",
+  "review_round": "hb-20261202-2219",
+  "suite": "Neuralife.VirtualHand.Tests.GLMH08022Tests (EditMode)",
+  "total": 32,
+  "passed": 32,
+  "failed": 0,
+  "regression": {
+    "total": 425,
+    "passed": 423,
+    "failed": 2,
+    "pre_existing": [
+      "AvatarBlueOutlineRenderTests (-nographics avatar baseline)",
+      "PoseReconstructionBufferTests.FreshPush_PreservesProvenanceLattice (verified pre-existing on r6 baseline)"
+    ]
+  },
+  "fixes": [
+    "VirtualHandHost.Update dispatches TickFromHost on every FrameContactHostConsumer (GetComponentsInChildren, re-cached OnEnable) \u2014 the HOST is the production entry on authorized frames; consumer self-tick Update REMOVED",
+    "ExecuteUpdateTickForContact seam lets EditMode tests drive the same host chain without lifecycle playback",
+    "R7_VirtualHandHostTicksTheConsumer_OnAuthorizedFrames asserts one host frame flushes both sides through the child-consumer chain"
+  ]
+}

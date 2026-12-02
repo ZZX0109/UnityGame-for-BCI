@@ -76,15 +76,11 @@ namespace Neuralife.VirtualHand.Interaction
         }
 
         /// <summary>
-        /// r6: THE PRODUCTION CALL SITE. Every frame: write the engine-truth
-        /// collision observations for the five fingertips per side, then
-        /// flush both sides from the pose buffer. The adapter admission
-        /// gate makes redundant flushes idempotent.
+        /// r7 (hb-20261202-2219): NO self-tick. The PRODUCTION entry is the
+        /// host chain: VirtualHandHost.Update calls TickFromHost() on this
+        /// component (found via GetComponentsInChildren) for every
+        /// authorized frame. Nothing here ticks itself any more.
         /// </summary>
-        private void Update()
-        {
-            TickFromHost();
-        }
 
         /// <summary>r6: the production frame body, PUBLIC — the host chain
         /// (and EditMode tests without lifecycle playback) invokes it

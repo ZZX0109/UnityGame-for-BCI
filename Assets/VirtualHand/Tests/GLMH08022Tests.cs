@@ -910,5 +910,37 @@ namespace Neuralife.VirtualHand.Tests
             for (int i = 0; i < 10; i++) UnityEngine.Object.DestroyImmediate(probes[i].gameObject);
         }
 
+        // ---- r7 (hb-20261202-2219): the HOST is the production entry ----
+
+        [Test]
+        public void R7_VirtualHandHostTicksTheConsumer_OnAuthorizedFrames()
+        {
+            // The consumer lives on a CHILD of the host (serialized scene
+            // layout); the host Update dispatches TickFromHost via
+            // GetComponentsInChildren — no self-tick anywhere.
+            var hostGo = new GameObject("r7host");
+            var host = hostGo.AddComponent<VirtualHandHost>();
+            host.IsEnabled = true;
+            var child = new GameObject("r7consumer");
+            child.transform.SetParent(hostGo.transform, false);
+            var consumer = child.AddComponent<FrameContactHostConsumer>();
+            consumer.EnsureArmed();
+
+            // Re-enable to re-run OnEnable caching (EditMode has no lifecycle).
+            // Re-cache via reflection (EditMode has no lifecycle playback;
+            // SendMessage on lifecycle messages asserts).
+            typeof(VirtualHandHost).GetMethod("OnEnable",
+                System.Reflection.BindingFlags.NonPublic |
+                System.Reflection.BindingFlags.Instance)
+                ?.Invoke(host, null);
+
+            // One host frame -> the consumer ticked ONCE through the chain.
+            host.ExecuteUpdateTickForContact();
+            Assert.AreEqual(2, consumer.FlushedFrames,
+                "one authorized host frame flushes BOTH sides");
+
+            UnityEngine.Object.DestroyImmediate(hostGo);
+        }
+
     }
 }

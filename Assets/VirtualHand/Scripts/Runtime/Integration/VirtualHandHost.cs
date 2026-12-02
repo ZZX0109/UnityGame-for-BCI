@@ -123,7 +123,33 @@ namespace Neuralife.VirtualHand
             }
         }
 
-        void ApplyEnabled()
+        
+        // r7: contact consumers on the host chain (authorized-frame ticks).
+        private Neuralife.VirtualHand.Interaction.FrameContactHostConsumer[]
+            _contactConsumer =
+                new Neuralife.VirtualHand.Interaction.FrameContactHostConsumer[0];
+
+        private void OnEnable()
+        {
+            _contactConsumer = GetComponentsInChildren<Neuralife.VirtualHand.Interaction.FrameContactHostConsumer>(true);
+        }
+
+        /// <summary>
+        /// r7: EditMode-invokable host frame — the SAME contact dispatch
+        /// Update runs, so tests exercise the host-as-production-entry
+        /// chain without lifecycle playback. Update stays the only
+        /// runtime caller.
+        /// </summary>
+        public void ExecuteUpdateTickForContact()
+        {
+            if (!_enabled) return;
+            for (int i = 0; i < _contactConsumer.Length; i++)
+            {
+                if (_contactConsumer[i] != null)
+                    _contactConsumer[i].TickFromHost();
+            }
+        }
+void ApplyEnabled()
         {
             if (inputRouter)
                 inputRouter.enabled = _enabled;
