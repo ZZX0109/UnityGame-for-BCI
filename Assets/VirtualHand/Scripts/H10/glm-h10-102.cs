@@ -92,6 +92,9 @@ namespace Neuralife.VirtualHand.Interaction
             public bool HasLastSample;
             public double LastSampleTime;
             public string LastSampleSource;
+            // r8 review (v3 spec): false until a legal first sample (or an
+            // explicit BeginRotate seed) establishes the baseline rotation.
+            public bool HasBaseline;
             // r6: monotone |delta| accumulation — the traveled arc story
             // (the signed CumulativeRotation can cancel on back-twist).
             public float TraveledArc;
@@ -180,19 +183,19 @@ namespace Neuralife.VirtualHand.Interaction
             var state = new State
             {
                 IsSphere = isSphere,
-                // Rework r5: the acquire itself is the INITIAL absolute
-                // sample (identity palm-relative rotation at grasp time) —
-                // the first RotateFromSample derives its delta from here,
-                // so the sample-derived ledger covers the FULL twist.
-                HasLastSample = true,
+                // r8 review (v3 spec): with an EXPLICIT seed the acquire is
+                // the initial absolute sample (the caller's actual pose) —
+                // the first RotateFromSample derives its delta from it.
+                // WITHOUT a seed the baseline is UNSET: the first LEGAL
+                // sample becomes the baseline (net and arc stay 0 for that
+                // frame), and an invalid first sample refuses without
+                // poisoning anything. The old implicit identity seed made
+                // a non-neutral held object accrue phantom first-sample
+                // travel from its own initial pose.
+                HasBaseline = initialPalmRelativeRotation.HasValue,
+                HasLastSample = initialPalmRelativeRotation.HasValue,
                 LastSampleTime = time,
                 LastSampleSource = string.Empty,
-                // identity, NOT default(Quaternion) (0,0,0,0) — a zero quat
-                // would poison the first derived delta with a 180° artifact.
-                // r7 review: when the caller supplies the object's ACTUAL
-                // initial palm-relative pose, that pose is the seed instead
-                // of identity — a non-neutral held object must not accrue
-                // false first-segment travel from its own initial pose.
                 LastPalmRelativeRotation = Canonicalize(
                     initialPalmRelativeRotation ?? Quaternion.identity),
             };
@@ -292,6 +295,27 @@ namespace Neuralife.VirtualHand.Interaction
                 throw new ArgumentException("source epoch is mandatory and non-empty");
             if (!_held.TryGetValue(objectId, out var s)) return false;
 
+            // r8 review (v3 spec): a default-seeded object has NO baseline
+            // yet. The first LEGAL sample becomes the baseline with net and
+            // arc 0 for that frame; it never produces travel. The causal
+            // gate still applies (r6): the baseline must be strictly newer
+            // than the acquire. If this frame is INVALID (thrown above) or
+            // causally impossible, the baseline stays unset — nothing is
+            // poisoned.
+            if (!s.HasBaseline)
+            {
+                if (time <= s.LastSampleTime) return false;
+                s.HasBaseline = true;
+                s.HasLastSample = true;
+                s.SampleDriven = true;
+                s.LastSampleTime = time;
+                s.LastSampleSource = sourceEpoch;
+                s.LastPalmRelativeRotation = Canonicalize(palmRelativeRotation);
+                EnsurePhase(s, "twisting", time);
+                _log.Add(Entry(objectId, 0f, s.FlipAngle, s.Orientation, "rotate_baseline", time));
+                return true;
+            }
+
             if (s.HasLastSample)
             {
                 // r6 lineage gate: applies from the FIRST sample (the seed's
@@ -312,7 +336,14 @@ namespace Neuralife.VirtualHand.Interaction
                 // quaternion signs are canonicalized).
                 Quaternion prev = Canonicalize(s.LastPalmRelativeRotation);
                 Quaternion cur = Canonicalize(palmRelativeRotation);
-                Quaternion delta = Canonicalize(cur * Quaternion.Inverse(prev));
+                // r8: q * inverse(q) is identity only up to float rounding;
+                // coincident samples must book EXACTLY zero travel, so the
+                // delta is identity when the canonical quats are collinear.
+                float collinear = prev.x * cur.x + prev.y * cur.y +
+                    prev.z * cur.z + prev.w * cur.w;
+                Quaternion delta = Mathf.Abs(collinear) >= 1f - 1e-6f
+                    ? Quaternion.identity
+                    : Canonicalize(cur * Quaternion.Inverse(prev));
                 float magnitude = 2f * Mathf.Acos(Mathf.Clamp(
                     Mathf.Abs(delta.w), -1f, 1f));
 

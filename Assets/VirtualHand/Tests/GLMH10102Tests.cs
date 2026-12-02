@@ -291,6 +291,9 @@ namespace Neuralife.VirtualHand.Tests
             // the sample values as if they were increments (270°).
             var q1 = Quaternion.Euler(0f, 90f, 0f);
             var q2 = Quaternion.Euler(0f, 180f, 0f);
+            // r8: the default entry has no baseline — the identity witness
+            // frame establishes it (0 travel), then the deltas measure.
+            Assert.IsTrue(rt.RotateFromSample(1, Quaternion.identity, 1.05, "device-1"));
             Assert.IsTrue(rt.RotateFromSample(1, q1, 1.1, "device-1"));
             Assert.IsTrue(rt.RotateFromSample(1, q2, 1.2, "device-1"));
 
@@ -337,6 +340,8 @@ namespace Neuralife.VirtualHand.Tests
 
             var q1 = Quaternion.Euler(0f, 90f, 0f);
             var q2 = Quaternion.Euler(0f, 180f, 0f);
+            // r8: identity witness baseline first (0 travel).
+            Assert.IsTrue(rt.RotateFromSample(1, Quaternion.identity, 1.05, "device-1"));
             Assert.IsTrue(rt.RotateFromSample(1, q1, 1.1, "device-1"));
             // Duplicate time: refused.
             Assert.IsFalse(rt.RotateFromSample(1, q2, 1.1, "device-1"),
@@ -368,7 +373,7 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(0f, rt.TraveledArcOf(1), 1e-6f,
                 "refused samples never touch the ledger");
             Assert.IsTrue(rt.RotateFromSample(1, q, 1.05, "device-1"),
-                "the first strictly-newer sample is admitted");
+                "the first strictly-newer sample is admitted (it becomes the baseline)");
         }
 
         [Test]
@@ -402,6 +407,8 @@ namespace Neuralife.VirtualHand.Tests
             // keeps growing — the two stories are distinct.
             var q1 = Quaternion.Euler(0f, 90f, 0f);
             var qBack = Quaternion.identity;
+            // r8: identity witness baseline first (0 travel).
+            Assert.IsTrue(rt.RotateFromSample(1, Quaternion.identity, 1.05, "device-1"));
             Assert.IsTrue(rt.RotateFromSample(1, q1, 1.1, "device-1"));
             Assert.IsTrue(rt.RotateFromSample(1, qBack, 1.2, "device-1"));
             Assert.IsTrue(rt.RotateFromSample(1, q1, 1.3, "device-1"));
@@ -425,6 +432,8 @@ namespace Neuralife.VirtualHand.Tests
             // traveled arc = 90+90 = 180 — the arc never cancels.
             var q270 = Quaternion.Euler(0f, 270f, 0f);
             var qBack180 = Quaternion.Euler(0f, 180f, 0f);
+            // r8: identity witness baseline first (0 travel).
+            Assert.IsTrue(rt.RotateFromSample(1, Quaternion.identity, 1.05, "device-1"));
             Assert.IsTrue(rt.RotateFromSample(1, q270, 1.1, "device-1"));
             Assert.IsTrue(rt.RotateFromSample(1, qBack180, 1.2, "device-1"));
 
@@ -478,8 +487,9 @@ namespace Neuralife.VirtualHand.Tests
             rt.BeginRotate(1, isSphere: false, 1.0, Acquired(1));
 
             // Pure 90 deg rotation about the palm X axis (⊥ twist axis Y):
-            // the old code booked its full magnitude as twist (sign from
-            // delta.y); the decomposition must route ALL of it to swing.
+            // the decomposition routes ALL of it to swing.
+            // r8: identity witness baseline first (0 travel).
+            Assert.IsTrue(rt.RotateFromSample(1, Quaternion.identity, 1.05, "d"));
             Assert.IsTrue(rt.RotateFromSample(
                 1, Quaternion.Euler(90f, 0f, 0f), 1.1, "d"));
             Assert.AreEqual(0f, rt.CumulativeRotation(1), 1e-4f,
@@ -495,6 +505,8 @@ namespace Neuralife.VirtualHand.Tests
         {
             var rt = new GLMH10102Runtime();
             rt.BeginRotate(1, isSphere: false, 1.0, Acquired(1));
+            // r8: identity witness baseline first (0 travel).
+            rt.RotateFromSample(1, Quaternion.identity, 1.05, "d");
             rt.RotateFromSample(1, Quaternion.Euler(0f, 90f, 0f), 1.1, "d");
             rt.RotateFromSample(1, Quaternion.Euler(0f, 30f, 0f), 1.2, "d");
             // +90 then back -60 = +30 deg net, arc 150 deg.
@@ -512,9 +524,65 @@ namespace Neuralife.VirtualHand.Tests
         {
             var rt = new GLMH10102Runtime();
             rt.BeginRotate(2, isSphere: true, 1.0, Acquired(2));
+            // r8: identity witness baseline first (0 travel).
+            rt.RotateFromSample(2, Quaternion.identity, 1.05, "d");
             rt.RotateFromSample(2, Quaternion.Euler(90f, 0f, 0f), 1.1, "d");
             Assert.AreEqual(Mathf.PI / 2f, rt.CumulativeRotation(2), 1e-4f,
                 "a sphere is axis-free: every displacement is twist");
+        }
+
+        // ---- r8 (v3 spec): default-entry baseline behavior ----------------
+
+        [Test]
+        public void R8_DefaultEntry_Static45Cylinder_TwoFrames_NoTravel()
+        {
+            var rt = new GLMH10102Runtime();
+            // DEFAULT entry: no seed. The held cylinder sits at a non-neutral
+            // 45 deg pose and does not move between its two samples.
+            rt.BeginRotate(1, isSphere: false, 1.0, Acquired(1));
+            var pose = Quaternion.Euler(0f, 45f, 0f);
+            Assert.IsTrue(rt.RotateFromSample(1, pose, 1.1, "d"),
+                "the first legal sample establishes the baseline");
+            Assert.IsTrue(rt.RotateFromSample(1, pose, 1.2, "d"));
+            Assert.AreEqual(0f, rt.CumulativeRotation(1), 1e-5f,
+                "a static non-neutral object accrues zero net twist under the default entry");
+            Assert.AreEqual(0f, rt.TraveledArcOf(1), 1e-5f,
+                "and zero traveled arc: the baseline frame contributes 0 by construction");
+        }
+
+        [Test]
+        public void R8_InvalidFirstSample_Refuses_BaselineUntouched()
+        {
+            var rt = new GLMH10102Runtime();
+            rt.BeginRotate(1, isSphere: false, 1.0, Acquired(1));
+            // An invalid FIRST sample (zero quaternion) throws and must NOT
+            // establish the baseline; a later legal sample still measures
+            // correctly from itself.
+            Assert.Throws<ArgumentException>(() => rt.RotateFromSample(
+                1, default(Quaternion), 1.1, "d"));
+            var pose = Quaternion.Euler(0f, 45f, 0f);
+            Assert.IsTrue(rt.RotateFromSample(1, pose, 1.2, "d"),
+                "a legal sample after the invalid one becomes the baseline");
+            Assert.IsTrue(rt.RotateFromSample(1, pose, 1.3, "d"));
+            Assert.AreEqual(0f, rt.CumulativeRotation(1), 1e-5f,
+                "the refused sample did not poison the baseline");
+        }
+
+        [Test]
+        public void R8_SeededEntry_Real90Delta_StillMeasured()
+        {
+            var rt = new GLMH10102Runtime();
+            // SEEDED entry keeps the r7 contract: the seed IS the baseline,
+            // so a real 90 deg relative rotation measures exactly 90 deg.
+            var seed = Quaternion.Euler(0f, 45f, 0f);
+            rt.BeginRotate(1, isSphere: false, 1.0, Acquired(1), seed);
+            Assert.IsTrue(rt.RotateFromSample(1, seed, 1.1, "d"));
+            Assert.AreEqual(0f, rt.CumulativeRotation(1), 1e-4f,
+                "a sample equal to the seed moves nothing");
+            Assert.IsTrue(rt.RotateFromSample(
+                1, Quaternion.Euler(0f, 135f, 0f), 1.2, "d"));
+            Assert.AreEqual(Mathf.PI / 2f, rt.CumulativeRotation(1), 1e-4f,
+                "the seeded path still measures the true 90 deg relative rotation");
         }
     }
 }
