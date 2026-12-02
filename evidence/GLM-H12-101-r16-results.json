@@ -1,0 +1,16 @@
+{
+  "task": "GLM-H12-101",
+  "round": "r16",
+  "review_round": "hb-20261202-2219 (codex counterexample)",
+  "suite": "Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests (EditMode)",
+  "total": 23,
+  "passed": 23,
+  "failed": 0,
+  "exitCode": 0,
+  "design_change": "FIFO ticket ledger RETIRED; replaced by a per-side monotonic (epoch, sequence) watermark - one (epoch,seq) pair per side, bounded memory with NO eviction window; a granted or regressed tuple is refused FOREVER within its epoch; a genuinely newer producer epoch re-arms; older epochs stay retired",
+  "tests_replaced": [
+    "R13_TicketLedgerIsBounded_FifoEviction -> R16_WatermarkIsBounded_NoLedgerGrowth (old-tuple replay now REFUSED past the former eviction bound)",
+    "R14_EvictedTicket_MayReQualify_WhileLiveOnesStayConsumed -> R16_EvictedOrReplayedTickets_NeverReQualify_MonotonicWatermark (replay safety is no longer bounded-window-only)"
+  ],
+  "sanitization": "evidence logs carry no username (residual 0)"
+}

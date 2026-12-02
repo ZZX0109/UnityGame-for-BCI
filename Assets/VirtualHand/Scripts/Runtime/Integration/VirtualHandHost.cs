@@ -83,8 +83,10 @@ namespace Neuralife.VirtualHand
         // ticket key. The r13 layout compressed epoch/seq to 16 bits and
         // XOR-mixed them into the timestamp, so two distinct producers
         // could collide into one slot; a tuple cannot.
-        readonly HashSet<(SeatedHandSide side, long tsBits, long epoch, ulong seq)> _grantedFrames
-            = new HashSet<(SeatedHandSide, long, long, ulong)>();
+        // r16 (hb-20261202-2219): the FIFO ticket ledger is RETIRED — the
+        // per-side monotonic (epoch, sequence) watermark below provides
+        // the same bounded-memory replay safety WITHOUT an eviction
+        // window: an old tuple can never re-qualify.
 
         // r15 (hb-20261202-2219): the CURRENT authorized source per hand.
         // A ticket is only valid when it was presented by the source now
@@ -111,17 +113,31 @@ namespace Neuralife.VirtualHand
             return _authorizedSources[side == SeatedHandSide.Left ? 0 : 1];
         }
 
-        /// <summary>r13: bounded ticket ledger (FIFO eviction).</summary>
+        /// <summary>r13: bounded ticket ledger (r16: monotonic watermarks).</summary>
         public const int MaxTickets = 4096;
-        private readonly Queue<(SeatedHandSide, long, long, ulong)> _ticketOrder = new Queue<(SeatedHandSide, long, long, ulong)>();
+
+        /// <summary>
+        /// r16 (hb-20261202-2219): per-side MONOTONIC (epoch, sequence)
+        /// watermark. A ticket grants only when it advances the watermark;
+        /// ANY re-presented or older tuple is refused forever — evicted or
+        /// not, replaying an old frame can never re-qualify. The watermark
+        /// is reset (disarmed) when a NEW epoch appears, so a producer
+        /// restart re-arms from 1 legitimately while same-epoch replays
+        /// stay refused. Memory stays bounded: one (epoch, seq) pair per
+        /// side, no per-ticket storage at all.
+        /// </summary>
+        private readonly (long epoch, ulong seq)[] _watermark =
+            new (long, ulong)[2]; // index 0=left, 1=right; epoch 0 = disarmed
 
         /// <summary>
         /// r13 (hb-20261202-1914): grants one-frame authority for the given
         /// side at the given frame identity (timestamp + producer epoch +
-        /// sequence). True exactly once per (side, timestamp, epoch,
-        /// sequence); requires the host to be enabled AND a NAMED producer
-        /// epoch with a positive frame sequence. The ticket set is
-        /// BOUNDED — entries evict FIFO, so it cannot grow unbounded.
+        /// sequence). True exactly once per identity for the lifetime of
+        /// the epoch: r16 replaces the r13 bounded-FIFO ticket ledger with
+        /// a bounded monotonic per-side (epoch, sequence) watermark — an
+        /// evicted/replayed old tuple NEVER re-qualifies. Requires the
+        /// host to be enabled AND a NAMED producer epoch with a positive
+        /// frame sequence.
         /// </summary>
         public bool TakeFrameAuthority(SeatedHandSide side, double frameTimestamp,
             long producerEpoch, ulong frameSequence,
@@ -139,17 +155,27 @@ namespace Neuralife.VirtualHand
             if (producerEpoch <= 0) return false;   // an unnamed producer epoch grants nothing
             if (frameSequence == 0) return false;   // unstamped frames grant nothing
 
-            long tsBits = System.BitConverter.DoubleToInt64Bits(frameTimestamp);
-            var identity = (side, tsBits, producerEpoch, frameSequence);
+            int idx = side == SeatedHandSide.Left ? 0 : 1;
+            var (wmEpoch, wmSeq) = _watermark[idx];
 
-            bool added = _grantedFrames.Add(identity);
-            if (added)
+            if (producerEpoch > wmEpoch)
             {
-                _ticketOrder.Enqueue(identity);
-                while (_ticketOrder.Count > MaxTickets)
-                    _grantedFrames.Remove(_ticketOrder.Dequeue()); // FIFO eviction: bounded
+                // A genuinely NEW producer epoch re-arms the watermark
+                // (segment restart), but sequence 1 must still be the
+                // entry point — a new epoch starting at an arbitrary high
+                // sequence is accepted as-is (the epoch anchor moved).
+                _watermark[idx] = (producerEpoch, frameSequence);
+                return true;
             }
-            return added; // false when already consumed
+            if (producerEpoch < wmEpoch)
+                return false; // an older epoch is a replay of retired producer state
+
+            // Same epoch: strictly monotonic sequence — replay or regression
+            // (including ANY previously granted ticket) is refused forever.
+            if (frameSequence <= wmSeq)
+                return false;
+            _watermark[idx] = (wmEpoch, frameSequence);
+            return true;
         }
 
         public HandAppearanceMode AppearanceMode

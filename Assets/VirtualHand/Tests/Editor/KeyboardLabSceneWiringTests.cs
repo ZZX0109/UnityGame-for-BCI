@@ -553,7 +553,7 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
-        public void R13_TicketLedgerIsBounded_FifoEviction()
+        public void R16_WatermarkIsBounded_NoLedgerGrowth()
         {
             var hostGo = new GameObject("hostBounded");
             var host = hostGo.AddComponent<VirtualHandHost>();
@@ -562,17 +562,19 @@ namespace Neuralife.VirtualHand.Tests
             host.RegisterAuthoritySource(SeatedHandSide.Left, src);
             host.RegisterAuthoritySource(SeatedHandSide.Right, src);
 
-            // Fill beyond the ledger bound with UNIQUE identities.
+            // Push far past the r13 FIFO bound with UNIQUE identities: the
+            // r16 watermark holds just ONE (epoch, sequence) pair per side,
+            // so memory stays bounded trivially.
             for (int i = 1; i <= VirtualHandHost.MaxTickets + 100; i++)
             {
-                host.TakeFrameAuthority(SeatedHandSide.Left, 1000.0 + i, 1, (ulong)i, src);
+                Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 1000.0 + i, 1, (ulong)i, src),
+                    "fresh sequence " + i + " advances the watermark");
             }
 
-            // The OLDEST tickets have been evicted FIFO: replaying one of
-            // them now SUCCEEDS again (its identity was forgotten) — that is
-            // the documented bound. Unbounded growth is impossible.
-            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 1001.0, 1, 1, src),
-                "the oldest ticket was evicted: the ledger is bounded");
+            // The r13 eviction-forgets-identity replay is CLOSED: the old
+            // tuple stays refused no matter how far the stream advanced.
+            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, 1001.0, 1, 1, src),
+                "the oldest ticket NEVER re-qualifies: the watermark is monotonic");
 
             UnityEngine.Object.DestroyImmediate(hostGo);
         }
@@ -629,7 +631,7 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
-        public void R14_EvictedTicket_MayReQualify_WhileLiveOnesStayConsumed()
+        public void R16_EvictedOrReplayedTickets_NeverReQualify_MonotonicWatermark()
         {
             var hostGo = new GameObject("hostEvict");
             var host = hostGo.AddComponent<VirtualHandHost>();
@@ -638,24 +640,38 @@ namespace Neuralife.VirtualHand.Tests
             host.RegisterAuthoritySource(SeatedHandSide.Left, src);
             host.RegisterAuthoritySource(SeatedHandSide.Right, src);
 
-            // Ticket 1 is admitted, then pushed out of the FIFO window by
-            // MaxTickets NEWER tickets — its identity is FORGOTTEN, so the
-            // same tuple may be admitted again (documented bound).
+            // The per-side watermark is strictly monotonic within an epoch.
             Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 7.0, 1, 1, src),
                 "ticket 1 admitted");
-            for (int i = 2; i <= VirtualHandHost.MaxTickets + 1; i++)
-            {
-                Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 7.0 + i, 1, (ulong)i, src),
-                    "fresh ticket " + i + " admitted");
-            }
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 7.1, 1, 2, src),
+                "ticket 2 admitted");
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 7.2, 1, 3, src),
+                "ticket 3 admitted");
 
-            // Ticket 1 was evicted: re-presenting it qualifies again.
-            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 7.0, 1, 1, src),
-                "the evicted oldest ticket re-qualifies (bounded FIFO)");
+            // ANY replay — recent or old — is refused FOREVER within the
+            // epoch; there is no eviction window that forgets identity.
+            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, 7.2, 1, 3, src),
+                "the just-granted ticket cannot be consumed twice");
+            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, 7.0, 1, 1, src),
+                "an old granted ticket NEVER re-qualifies (no FIFO re-arm)");
+            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, 7.05, 1, 2, src),
+                "a sequence regression is refused");
 
-            // A ticket still INSIDE the window stays once-consumed.
-            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, 7.0 + VirtualHandHost.MaxTickets + 1, 1, (ulong)(VirtualHandHost.MaxTickets + 1), src),
-                "a live (non-evicted) ticket cannot be consumed twice");
+            // The other side is an INDEPENDENT watermark.
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Right, 7.0, 1, 1, src),
+                "the right-hand watermark is independent");
+            // A left replay still refused after right-hand traffic.
+            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, 7.0, 1, 1, src),
+                "left replays stay refused regardless of right-hand progress");
+
+            // A genuinely NEW producer epoch legitimately re-arms.
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 9.0, 2, 1, src),
+                "a new epoch re-arms the watermark from sequence 1");
+            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, 9.0, 2, 1, src),
+                "and the new epoch is itself once-consumed");
+            // The OLD epoch is retired: its tickets can never come back.
+            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, 7.0, 1, 1, src),
+                "the retired epoch is below the watermark");
 
             UnityEngine.Object.DestroyImmediate(hostGo);
         }
