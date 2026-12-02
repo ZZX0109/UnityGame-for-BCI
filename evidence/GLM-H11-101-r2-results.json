@@ -1,0 +1,22 @@
+{
+  "task": "GLM-H11-101",
+  "title": "bimanual accounting — rework 2 (per-hand credit, exact-object terminal clearing)",
+  "generatedAt": "2026-12-02T03:00+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.GLMH11101Tests",
+    "resultsXml": "Logs/glm-h11-101-r2-results.xml",
+    "resultsXmlSha256": "df8f396a89554633078931af640735c65fd5d667fc141e6494589fb9843bed67",
+    "total": 8, "passed": 8, "failed": 0, "exitCode": 0
+  },
+  "newCases": [
+    { "name": "R2_StableHold_CreditedFromItsOwnContacts", "result": "Passed" },
+    { "name": "R2_TerminalClearsExactObject_PastOwnerRolesDoNotSurvive", "result": "Passed" }
+  ],
+  "fixes": [
+    "HandoverPending tracks the receiver's contribution on the receiver slot; the previous owner's remembered contact count is no longer overwritten",
+    "HandoverCompleted credits the previous owner's Stable hold from its own remembered contribution",
+    "OnReleased invalidates every hand whose accounting still references the transition's exact object id (roles -> Idle, object -> -1, one released line per hand)"
+  ]
+}

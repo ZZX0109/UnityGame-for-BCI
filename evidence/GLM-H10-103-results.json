@@ -1,0 +1,26 @@
+{
+  "task": "GLM-H10-103",
+  "title": "换指、finger gaiting、重抓和失败恢复",
+  "generatedAt": "2026-12-01T22:20+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.GLMH10103Tests",
+    "resultsXml": "Logs/glm-h10-103-editmode-results.xml",
+    "resultsXmlSha256": "5629afa54623f88c34ca0cb99dcc2827722e32160836da6dd83b42c992305745",
+    "total": 6, "passed": 6, "failed": 0, "exitCode": 0
+  },
+  "cases": [
+    { "name": "FreshCarry_ThenFingerGait", "result": "Passed" },
+    { "name": "CancelThenRegrasp_SameFinger_InsideWindow", "result": "Passed" },
+    { "name": "CancelThenOtherFinger_RecoveredGait", "result": "Passed" },
+    { "name": "RecoveryWindowExpiry_DropsTheObject", "result": "Passed" },
+    { "name": "CancelOfNonCarrier_IsIgnored", "result": "Passed" },
+    { "name": "BothHands_Independent", "result": "Passed" }
+  ],
+  "deliverables": [
+    "Assets/VirtualHand/Scripts/H10/glm-h10-103.cs",
+    "Assets/VirtualHand/Tests/GLMH10103Tests.cs"
+  ],
+  "provenance": "scenario layer over accepted H08 events; emits gait/regrasp/recovery logs only, never contact events; shared contact/grasp owners untouched"
+}

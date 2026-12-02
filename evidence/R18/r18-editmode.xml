@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Passed" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-02 03:38:43Z" end-time="2026-12-02 03:38:44Z" duration="0.5311582">
+  <test-suite type="TestSuite" id="1590" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="510" result="Passed" start-time="2026-12-02 03:38:43Z" end-time="2026-12-02 03:38:44Z" duration="0.531158" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2164" name="Neuralife.VirtualHand.Tests.dll" fullname="WORKTREE/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="473" result="Passed" start-time="2026-12-02 03:38:43Z" end-time="2026-12-02 03:38:44Z" duration="0.519938" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="24076" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2165" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="471" result="Passed" start-time="2026-12-02 03:38:43Z" end-time="2026-12-02 03:38:44Z" duration="0.517165" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2166" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="471" result="Passed" start-time="2026-12-02 03:38:43Z" end-time="2026-12-02 03:38:44Z" duration="0.513478" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2168" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="446" result="Passed" start-time="2026-12-02 03:38:43Z" end-time="2026-12-02 03:38:44Z" duration="0.509424" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="2169" name="R18" fullname="Neuralife.VirtualHand.Tests.R18" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-02 03:38:43Z" end-time="2026-12-02 03:38:44Z" duration="0.505613" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="2134" name="R18ContactGraspEditModeTests" fullname="Neuralife.VirtualHand.Tests.R18.R18ContactGraspEditModeTests" classname="Neuralife.VirtualHand.Tests.R18.R18ContactGraspEditModeTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-02 03:38:43Z" end-time="2026-12-02 03:38:44Z" duration="0.500908" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2136" name="GeometryExporterUsesOneBatchPerTargetAndHand" fullname="Neuralife.VirtualHand.Tests.R18.R18ContactGraspEditModeTests.GeometryExporterUsesOneBatchPerTargetAndHand" methodname="GeometryExporterUsesOneBatchPerTargetAndHand" classname="Neuralife.VirtualHand.Tests.R18.R18ContactGraspEditModeTests" runstate="Runnable" seed="649443547" result="Passed" start-time="2026-12-02 03:38:43Z" end-time="2026-12-02 03:38:43Z" duration="0.245887" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2135" name="KeyedBatchBakesOncePerHandEpochRevisionAcrossTargets" fullname="Neuralife.VirtualHand.Tests.R18.R18ContactGraspEditModeTests.KeyedBatchBakesOncePerHandEpochRevisionAcrossTargets" methodname="KeyedBatchBakesOncePerHandEpochRevisionAcrossTargets" classname="Neuralife.VirtualHand.Tests.R18.R18ContactGraspEditModeTests" runstate="Runnable" seed="1423072330" result="Passed" start-time="2026-12-02 03:38:43Z" end-time="2026-12-02 03:38:44Z" duration="0.246494" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

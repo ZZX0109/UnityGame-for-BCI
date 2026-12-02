@@ -94,10 +94,12 @@ namespace Neuralife.VirtualHand
         readonly FingerContactStateMachine _contacts = new FingerContactStateMachine();
         readonly ContactSide _leftContact = new ContactSide(), _rightContact = new ContactSide();
         double _contactTime;
+        bool _deterministicReplayContactsAuthorized;
 
         sealed class ContactSide
         {
             public long Epoch;
+            public readonly long[] LastEpoch = new long[5];
             public readonly long[] LastSample = new long[5];
             public readonly bool[] NeedsSeparation = new bool[5];
             public readonly bool[] Eligible = new bool[5];
@@ -224,18 +226,34 @@ namespace Neuralife.VirtualHand
                 _rightHand.gameObject.SetActive(_enabled);
         }
 
-        /// <summary>Get a freshly routed, explicitly trusted device frame for a contact query.</summary>
+        /// <summary>Get a freshly routed, Host-authorized frame for a contact query.</summary>
         public bool TryGetContactFrame(SeatedHandSide side, out HandTrackingFrame frame,
                                        out long epoch, out long revision)
         {
             if (_enabled && isActiveAndEnabled && inputRouter &&
                 inputRouter.TryGetRoutedFrame(side, out frame, out epoch, out revision, out bool measured) &&
-                measured && inputRouter.IsFreshRoutedSample(side))
+                IsContactAuthorized(frame, measured) && inputRouter.IsFreshRoutedSample(side))
                 return true;
 
             frame = default;
             epoch = revision = 0;
             return false;
+        }
+
+        /// <summary>
+        /// Internal experiment seam for deterministic offline replay. The Host
+        /// remains the authority gate: only a routed, non-mirrored source that
+        /// declares the exact "replay" provenance can pass, and replay can
+        /// never be submitted as ExternalTruth. Production integrations cannot
+        /// access this internal opt-in and still require SetTrackedSource(...,
+        /// trustedDevice: true) plus a source-declared device frame.
+        /// </summary>
+        internal void AuthorizeDeterministicReplayContacts(bool authorized)
+        {
+            if (_deterministicReplayContactsAuthorized == authorized)
+                return;
+            _deterministicReplayContactsAuthorized = authorized;
+            SynchronizeContacts();
         }
 
         /// <summary>
@@ -253,23 +271,34 @@ namespace Neuralife.VirtualHand
             SynchronizeContacts();
             if (_graspResetMask != 0)
                 FlushGraspFrame();
-            if (!TryGetContactFrame(side, out _, out long activeEpoch, out long activeRevision) ||
+            if (!TryGetContactFrame(side, out HandTrackingFrame activeFrame,
+                                    out long activeEpoch, out long activeRevision) ||
                 epoch != activeEpoch || revision != activeRevision)
+                return false;
+            if (string.Equals(activeFrame.inputSource, "replay", StringComparison.Ordinal) &&
+                sample.TruthSource == FingerContactTruthSource.ExternalTruth)
                 return false;
 
             int finger = (int)sample.Finger;
-            if (!contact.Eligible[finger] || contact.LastSample[finger] == revision)
+            if (!contact.Eligible[finger] ||
+                contact.LastEpoch[finger] == epoch && contact.LastSample[finger] == revision)
                 return false;
+            // Epoch and revision jointly identify the accepted observation.
+            // Consuming malformed geometry as well as valid geometry prevents
+            // repeated decisions for one observation and avoids a restarted
+            // source being rejected merely because its revision counter reset.
+            contact.LastEpoch[finger] = epoch;
+            contact.LastSample[finger] = revision;
             if (!sample.Valid)
             {
-                contact.LastSample[finger] = revision;
                 CancelFinger(sample.Hand, sample.Finger, contact);
                 return false;
             }
             if (!Finite(sample.SignedDistance) || !Finite(sample.Point) || !Finite(sample.Normal))
+            {
+                CancelFinger(sample.Hand, sample.Finger, contact);
                 return false;
-
-            contact.LastSample[finger] = revision;
+            }
             if (contact.NeedsSeparation[finger])
             {
                 if (sample.SignedDistance >= _contacts.ExitThreshold)
@@ -290,12 +319,17 @@ namespace Neuralife.VirtualHand
         /// <summary>Read ownership after submitting the current observation's contact samples.</summary>
         public bool TryGetGraspOwner(int objectId, out FingerContactHand hand)
         {
+            SynchronizeContacts();
             FlushGraspFrame();
             return _grasps.TryGetOwner(objectId, out hand);
         }
 
         public GraspTransition[] DrainGraspTransitions()
         {
+            // A source can disappear without another geometry sample. Refresh
+            // contact authorization here so a consumer draining transitions
+            // observes the resulting Cancel/Release in the same call.
+            SynchronizeContacts();
             FlushGraspFrame();
             var result = _graspTransitions.ToArray();
             _graspTransitions.Clear();
@@ -338,7 +372,7 @@ namespace Neuralife.VirtualHand
                 inputRouter.TryGetRoutedFrame(side, out var accepted, out long routedEpoch, out _, out bool measured))
             {
                 frame = accepted;
-                if (measured)
+                if (IsContactAuthorized(accepted, measured))
                     epoch = routedEpoch;
             }
 
@@ -403,6 +437,10 @@ namespace Neuralife.VirtualHand
                 frame.jointValidity.Length >= tip &&
                 frame.jointValidity[tip - 2] && frame.jointValidity[tip - 1];
         }
+
+        bool IsContactAuthorized(in HandTrackingFrame frame, bool measured) =>
+            measured || _deterministicReplayContactsAuthorized && !frame.isMirrored &&
+            string.Equals(frame.inputSource, "replay", StringComparison.Ordinal);
 
         static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
         static bool Finite(Vector3 value) => Finite(value.x) && Finite(value.y) && Finite(value.z);

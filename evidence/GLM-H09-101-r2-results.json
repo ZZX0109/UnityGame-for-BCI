@@ -1,0 +1,22 @@
+{
+  "task": "GLM-H09-101",
+  "title": "grip/hook classifier — rework 2 (R17 alignment, non-owning delta)",
+  "generatedAt": "2026-12-02T02:40+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.GLMH09101R17Tests",
+    "resultsXml": "Logs/glm-h09-101-r2-results.xml",
+    "resultsXmlSha256": "f586c32316c3d6cf367ea47e50799d10fbc76fa55b20ffb1c58fcbcc5c213e1c",
+    "total": 5, "passed": 5, "failed": 0, "exitCode": 0
+  },
+  "baseline": "R17 published integration 259ea61 (per rework instruction)",
+  "cases": [
+    { "name": "ThumblelessFingerSet_ClassifiesAsHook", "result": "Passed" },
+    { "name": "ThumbPlusIndex_ClassifiesAsPadPinch", "result": "Passed" },
+    { "name": "ThumbIndexMiddle_ClassifiesAsTripod", "result": "Passed" },
+    { "name": "WholeHand_ClassifiesAsPowerWrap", "result": "Passed" },
+    { "name": "PlayableCase_HookCarriesBar_ThenPadPinchTakesSphere", "result": "Passed" }
+  ],
+  "delta": "GLMH09101GripClassifier consumes Host-owned BimanualGraspCoordinator transitions read-only; no second fixture catalog, no owning coordinator; hook expressed as an all-four-fingers GraspModePolicy"
+}

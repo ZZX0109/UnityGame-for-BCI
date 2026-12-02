@@ -1,0 +1,985 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Interaction.Geometry;
+using Neuralife.VirtualHand.Interaction.Grasp;
+using Neuralife.VirtualHand.Interaction.Grasp.Preview;
+using Neuralife.VirtualHand.Interaction.Manipulation;
+using Neuralife.VirtualHand.Tracking;
+using UnityEngine;
+
+namespace Neuralife.VirtualHand.Experiments.ContactGrasp
+{
+    public enum ContactGraspReplayLayout
+    {
+        Separated = 0,
+        LeftSphere = 1,
+        BothSphere = 2,
+        RightSphere = 3,
+        LeftCube = 4,
+        SeparatedCube = 5,
+        LeftTripodSphere = 6,
+        LeftPowerSphere = 7,
+    }
+
+    /// <summary>
+    /// Non-owning R18 experiment adapter. It selects one deterministic geometry
+    /// candidate per finger, submits it through VirtualHandHost, and maps only
+    /// coordinator-authorized transitions through the existing preview mapper.
+    /// It creates no contact state, grasp state, object ownership or physics.
+    /// </summary>
+    [DefaultExecutionOrder(20)]
+    [DisallowMultipleComponent]
+    public sealed class ContactGraspLabDriver : MonoBehaviour
+    {
+        public const string SchemaVersion = "neuralife.contact-grasp-trace/1.0.0";
+        public const string SourceType = "REPLAY";
+
+        [Header("Production components")]
+        public VirtualHandHost host;
+        public HandInputRouter inputRouter;
+        public XRHandsPoseProvider trackedProvider;
+        public ElenaSkinContactSampler[] handSamplers = Array.Empty<ElenaSkinContactSampler>();
+        public GraspGeometryTarget[] targets = Array.Empty<GraspGeometryTarget>();
+        public PalmAcceptedObservationRecorder palmRuntimeRecorder;
+
+        [Header("Deterministic experiment")]
+        public bool autoRun = true;
+        [Min(0.02f)] public float autoStepIntervalS = 0.12f;
+        public string exportRelativePath =
+            "Assets/VirtualHand/Experiments/ContactGrasp/ContactGraspTrace.ndjson";
+
+        [Header("Visualization")]
+        public Transform[] contactPointMarkers = Array.Empty<Transform>();
+        public LineRenderer[] contactNormalLines = Array.Empty<LineRenderer>();
+        public TextMesh statusText;
+
+        [Serializable]
+        public sealed class TraceRecord
+        {
+            public string RecordKind;
+            public string ScenarioId;
+            public string Phase;
+            public string SampleId;
+            public string SourceType;
+            public string CoordinateFrame;
+            public string Unit;
+            public FingerContactHand Hand;
+            public FingerContactFinger Finger;
+            public bool HasFinger;
+            public bool HasSourceObservation;
+            public int ObjectId;
+            public string TargetId;
+            public long SourceEpoch;
+            public long Revision;
+            public double SourceTimestamp;
+            public double DecisionTime;
+            public ulong EventSequence;
+            public ulong TransitionSequence;
+            public ulong TriggeringEventSequence;
+            public ulong CommandSequence;
+            public bool GeometryValidity;
+            public bool SubmissionAccepted;
+            public FingerContactTruthSource ContactTruthSource;
+            public Vector3 ContactPosition;
+            public Vector3 ContactNormal;
+            public float SignedDistanceM;
+            public string ContactEvent;
+            public string CancelReason;
+            public string GraspTransition;
+            public string GraspMode;
+            public bool HasOwner;
+            public string OwnerHand;
+            public string ReceiverHand;
+            public string PreviewCommand;
+            public bool MapperAccepted;
+            public string MapperRefusal;
+            public bool HasMapperObservation;
+            public FingerContactHand MapperObservationHand;
+            public long MapperObservationEpoch;
+            public long MapperObservationRevision;
+            public bool Validity;
+            public string InvalidReason;
+        }
+
+        sealed class ObservationContext
+        {
+            public bool Valid;
+            public long Epoch;
+            public long Revision;
+            public double SourceTimestamp;
+            public Pose PalmPose;
+        }
+
+        readonly struct Candidate
+        {
+            public readonly GraspGeometryTarget Target;
+            public readonly ElenaSkinContactSampler.SkinSample Sample;
+
+            public Candidate(GraspGeometryTarget target,
+                             ElenaSkinContactSampler.SkinSample sample)
+            {
+                Target = target;
+                Sample = sample;
+            }
+        }
+
+        readonly struct AutoStage
+        {
+            public readonly string Scenario;
+            public readonly string Phase;
+            public readonly ContactGraspReplayLayout Layout;
+            public readonly int Repeats;
+            public readonly long LeftEpoch;
+            public readonly long RightEpoch;
+            public readonly bool Running;
+
+            public AutoStage(string scenario, string phase,
+                             ContactGraspReplayLayout layout, int repeats,
+                             long leftEpoch = 1, long rightEpoch = 1,
+                             bool running = true)
+            {
+                Scenario = scenario;
+                Phase = phase;
+                Layout = layout;
+                Repeats = repeats;
+                LeftEpoch = leftEpoch;
+                RightEpoch = rightEpoch;
+                Running = running;
+            }
+        }
+
+        sealed class DeterministicReplaySource : ITrackedJointEpochSource
+        {
+            readonly TrackedJointSample[] _left = MakeJoints(-0.08f);
+            readonly TrackedJointSample[] _right = MakeJoints(0.08f);
+            bool _leftFresh;
+            bool _rightFresh;
+
+            public double Timestamp { get; private set; }
+            public bool IsRunning { get; private set; }
+            public string TrackingOriginId => "contact-grasp-lab-origin";
+            public string InputSource => "replay";
+            public long LeftEpoch { get; private set; } = 1;
+            public long RightEpoch { get; private set; } = 1;
+
+            public void Publish(double timestamp, long leftEpoch, long rightEpoch,
+                                bool running)
+            {
+                Timestamp = timestamp;
+                LeftEpoch = leftEpoch;
+                RightEpoch = rightEpoch;
+                IsRunning = running;
+                _leftFresh = _rightFresh = running;
+            }
+
+            public void SetWristX(float leftX, float rightX)
+            {
+                TranslateX(_left, leftX - _left[0].Pose.position.x);
+                TranslateX(_right, rightX - _right[0].Pose.position.x);
+            }
+
+            public bool TryGetJoints(SeatedHandSide side, out TrackedJointSample[] samples)
+            {
+                if (side == SeatedHandSide.Left)
+                {
+                    samples = _left;
+                    bool fresh = IsRunning && _leftFresh;
+                    _leftFresh = false;
+                    return fresh;
+                }
+                samples = _right;
+                bool rightFresh = IsRunning && _rightFresh;
+                _rightFresh = false;
+                return rightFresh;
+            }
+
+            public long GetSourceEpoch(SeatedHandSide side) =>
+                side == SeatedHandSide.Left ? LeftEpoch : RightEpoch;
+
+            static void TranslateX(TrackedJointSample[] joints, float delta)
+            {
+                if (Mathf.Abs(delta) < 1e-8f) return;
+                for (int i = 0; i < joints.Length; i++)
+                {
+                    Pose pose = joints[i].Pose;
+                    pose.position.x += delta;
+                    joints[i].Pose = pose;
+                }
+            }
+
+            static TrackedJointSample[] MakeJoints(float wristX)
+            {
+                var joints = new TrackedJointSample[26];
+                for (int i = 0; i < joints.Length; i++)
+                {
+                    int id = i + 1;
+                    int finger = Mathf.Max(0, (id - 3) / 5);
+                    int segment = Mathf.Max(0, (id - 3) % 5);
+                    joints[i] = new TrackedJointSample
+                    {
+                        JointId = id,
+                        Pose = new Pose(
+                            new Vector3(wristX + (finger - 2) * 0.012f,
+                                        0.03f + segment * 0.018f, 0f),
+                            Quaternion.identity),
+                        IsValid = true,
+                    };
+                }
+                return joints;
+            }
+        }
+
+        readonly List<TraceRecord> _records = new List<TraceRecord>();
+        readonly ObservationContext[] _observations =
+            { new ObservationContext(), new ObservationContext() };
+        readonly List<AcceptedRuntimeObservation> _acceptedPalmThisStep =
+            new List<AcceptedRuntimeObservation>();
+        readonly string[] _contactStates = new string[10];
+        DeterministicReplaySource _source;
+        RecordingGraspPreviewCommandSink _sink;
+        GraspConstraintCommandMapper _mapper;
+        ContactGraspAcceptedDiagnostics _acceptedDiagnostics;
+        GraspGeometryTarget[] _orderedTargets;
+        AutoStage[] _autoStages;
+        int _autoStageIndex;
+        int _autoRepeatIndex;
+        int _sampleSequence;
+        double _sourceTimestamp;
+        float _nextAutoStep;
+        bool _initialized;
+        bool _autoComplete;
+
+        public IReadOnlyList<TraceRecord> Records => _records;
+        public IReadOnlyList<GraspPreviewCommand> PreviewCommands =>
+            _sink?.Commands ?? Array.Empty<GraspPreviewCommand>();
+        public ContactGraspAcceptedDiagnostics AcceptedDiagnostics =>
+            _acceptedDiagnostics;
+        public bool AutoComplete => _autoComplete;
+
+        void Start()
+        {
+            Initialize();
+            _nextAutoStep = Time.time;
+        }
+
+        void OnDestroy()
+        {
+            if (host != null)
+                host.AuthorizeDeterministicReplayContacts(false);
+        }
+
+        void OnDisable()
+        {
+            if (!_initialized)
+                return;
+
+            // Replay capability belongs to this enabled experiment instance.
+            // Detaching also resets provider epochs; a later enable therefore
+            // runs Initialize and explicitly opts in from a clean route.
+            if (host != null)
+            {
+                host.AuthorizeDeterministicReplayContacts(false);
+                host.SetTrackedSource(null, trustedDevice: false);
+            }
+            foreach (ElenaSkinContactSampler sampler in handSamplers ??
+                     Array.Empty<ElenaSkinContactSampler>())
+                sampler?.InvalidateAcceptedSnapshot();
+            palmRuntimeRecorder?.ClearAcceptedRuntimeObservations();
+            _records.Clear();
+            _source = null;
+            _sink = null;
+            _mapper = null;
+            _acceptedDiagnostics = null;
+            _acceptedPalmThisStep.Clear();
+            _orderedTargets = null;
+            _autoStages = null;
+            _autoStageIndex = _autoRepeatIndex = _sampleSequence = 0;
+            _sourceTimestamp = 0d;
+            _autoComplete = false;
+            _initialized = false;
+        }
+
+        void Update()
+        {
+            if (!autoRun || _autoComplete || Time.time < _nextAutoStep)
+                return;
+            _nextAutoStep = Time.time + Mathf.Max(0.02f, autoStepIntervalS);
+            RunNextAutoStep();
+        }
+
+        public void Initialize()
+        {
+            if (_initialized)
+                return;
+            if (host == null)
+                host = GetComponentInChildren<VirtualHandHost>(true);
+            if (host == null)
+                throw new InvalidOperationException("contact_grasp_host_missing");
+            if (inputRouter == null)
+                inputRouter = host.inputRouter != null ? host.inputRouter :
+                    host.GetComponent<HandInputRouter>();
+            if (trackedProvider == null && inputRouter != null)
+                trackedProvider = inputRouter.TrackedSource;
+            if (inputRouter == null || trackedProvider == null)
+                throw new InvalidOperationException("contact_grasp_routing_missing");
+
+            handSamplers = (handSamplers ?? Array.Empty<ElenaSkinContactSampler>())
+                .Where(value => value != null).OrderBy(value => (int)value.hand).ToArray();
+            if (handSamplers.Length != 2 || handSamplers[0].hand != FingerContactHand.Left ||
+                handSamplers[1].hand != FingerContactHand.Right)
+                throw new InvalidOperationException("exactly_one_sampler_per_hand_required");
+            foreach (ElenaSkinContactSampler sampler in handSamplers)
+                if (!sampler.TryResolve(out string reason))
+                    throw new InvalidOperationException(sampler.hand + "_sampler:" + reason);
+
+            _orderedTargets = (targets ?? Array.Empty<GraspGeometryTarget>())
+                .Where(value => value != null)
+                .OrderBy(value => value.objectId)
+                .ThenBy(value => value.targetId, StringComparer.Ordinal).ToArray();
+            if (_orderedTargets.Length < 3 ||
+                _orderedTargets.Select(value => value.objectId).Distinct().Count() !=
+                _orderedTargets.Length)
+                throw new InvalidOperationException("sphere_cube_cylinder_targets_required");
+
+            _source = new DeterministicReplaySource();
+            host.SetTrackedSource(_source, trustedDevice: false);
+            host.AuthorizeDeterministicReplayContacts(true);
+            _sink = new RecordingGraspPreviewCommandSink();
+            _mapper = new GraspConstraintCommandMapper(_sink);
+            _acceptedDiagnostics = new ContactGraspAcceptedDiagnostics(
+                _orderedTargets);
+            _autoStages = RequiredStages();
+            for (int i = 0; i < _contactStates.Length; i++)
+                _contactStates[i] = "Free";
+            _initialized = true;
+        }
+
+        public bool StepReplay(string scenarioId, string phase,
+                               ContactGraspReplayLayout layout,
+                               double sourceTimestamp, long leftEpoch = 1,
+                               long rightEpoch = 1, bool running = true)
+        {
+            Initialize();
+            if (!Finite(sourceTimestamp) || sourceTimestamp < 0d)
+                throw new ArgumentOutOfRangeException(nameof(sourceTimestamp));
+            for (int i = 0; i < _observations.Length; i++)
+                _observations[i].Valid = false;
+            _acceptedPalmThisStep.Clear();
+            ConfigureReplayHandPlacement(layout);
+            _source.Publish(sourceTimestamp, leftEpoch, rightEpoch, running);
+            trackedProvider.PollFromSource();
+            inputRouter.RouteInput(1f / 60f);
+            if (running)
+                ApplyLayout(layout);
+
+            bool captured = false;
+            if (running)
+            {
+                captured |= CaptureHand(FingerContactHand.Left, scenarioId, phase);
+                captured |= CaptureHand(FingerContactHand.Right, scenarioId, phase);
+            }
+            ProcessHostOutputs(scenarioId, phase);
+            UpdateStatus(scenarioId, phase);
+            return captured;
+        }
+
+        public string BuildNdjson()
+        {
+            var builder = new StringBuilder(_records.Count * 512);
+            foreach (TraceRecord record in _records)
+                builder.Append(Serialize(record)).Append('\n');
+            return builder.ToString();
+        }
+
+        public string Export(string absolutePath)
+        {
+            if (string.IsNullOrWhiteSpace(absolutePath))
+                throw new ArgumentException("export path is required", nameof(absolutePath));
+            string directory = Path.GetDirectoryName(absolutePath);
+            if (!string.IsNullOrEmpty(directory))
+                Directory.CreateDirectory(directory);
+            File.WriteAllText(absolutePath, BuildNdjson(), new UTF8Encoding(false));
+            return absolutePath;
+        }
+
+        [ContextMenu("Export Contact Grasp Trace")]
+        public void ExportConfiguredPath()
+        {
+            string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            Export(Path.GetFullPath(Path.Combine(root, exportRelativePath)));
+        }
+
+        void RunNextAutoStep()
+        {
+            if (_autoStageIndex >= _autoStages.Length)
+            {
+                _autoComplete = true;
+                ExportConfiguredPath();
+                palmRuntimeRecorder?.ExportConfiguredPath();
+                return;
+            }
+            AutoStage stage = _autoStages[_autoStageIndex];
+            _sourceTimestamp += 1d / 60d;
+            StepReplay(stage.Scenario, stage.Phase, stage.Layout, _sourceTimestamp,
+                stage.LeftEpoch, stage.RightEpoch, stage.Running);
+            _autoRepeatIndex++;
+            if (_autoRepeatIndex >= stage.Repeats)
+            {
+                _autoRepeatIndex = 0;
+                _autoStageIndex++;
+            }
+        }
+
+        bool CaptureHand(FingerContactHand hand, string scenario, string phase)
+        {
+            SeatedHandSide side = hand == FingerContactHand.Left
+                ? SeatedHandSide.Left : SeatedHandSide.Right;
+            if (!host.TryGetContactFrame(side, out HandTrackingFrame frame,
+                                         out long epoch, out long revision))
+                return false;
+
+            ElenaSkinContactSampler sampler = handSamplers[(int)hand];
+            var batches = new Dictionary<GraspGeometryTarget,
+                ElenaSkinContactSampler.SkinSample[]>();
+            foreach (GraspGeometryTarget target in _orderedTargets)
+            {
+                sampler.TrySampleAllClosestSurfaces(target, epoch, revision, out var batch);
+                batches.Add(target, batch);
+            }
+
+            _observations[(int)hand].Valid = true;
+            _observations[(int)hand].Epoch = epoch;
+            _observations[(int)hand].Revision = revision;
+            _observations[(int)hand].SourceTimestamp = frame.timestamp;
+            Transform palm = sampler.PalmReference;
+            _observations[(int)hand].PalmPose = new Pose(palm.position, palm.rotation);
+
+            for (int finger = 0; finger < 5; finger++)
+            {
+                Candidate? best = null;
+                foreach (GraspGeometryTarget target in _orderedTargets)
+                {
+                    ElenaSkinContactSampler.SkinSample sample = batches[target][finger];
+                    if (!sample.Valid || !sample.Surface.GeometryValid)
+                        continue;
+                    var candidate = new Candidate(target, sample);
+                    if (!best.HasValue || IsBetter(candidate, best.Value))
+                        best = candidate;
+                }
+
+                bool accepted;
+                TraceRecord row;
+                if (best.HasValue)
+                {
+                    Candidate candidate = best.Value;
+                    var input = new FingerContactSample
+                    {
+                        Hand = hand,
+                        Finger = (FingerContactFinger)finger,
+                        ObjectId = candidate.Target.objectId,
+                        SignedDistance = candidate.Sample.Surface.SignedDistanceM,
+                        Point = candidate.Sample.Surface.SurfaceWorldM,
+                        Normal = candidate.Sample.Surface.SurfaceNormalWorld,
+                        Valid = true,
+                        TruthSource = FingerContactTruthSource.InferredContact,
+                    };
+                    accepted = host.SubmitFingerContact(input, epoch, revision);
+                    row = GeometryRow(scenario, phase, frame.timestamp, epoch, revision,
+                        candidate, accepted);
+                }
+                else
+                {
+                    var input = new FingerContactSample
+                    {
+                        Hand = hand,
+                        Finger = (FingerContactFinger)finger,
+                        Valid = false,
+                        TruthSource = FingerContactTruthSource.InferredContact,
+                    };
+                    accepted = host.SubmitFingerContact(input, epoch, revision);
+                    row = BaseRow("geometry", scenario, phase, hand);
+                    row.HasFinger = true;
+                    row.Finger = (FingerContactFinger)finger;
+                    row.HasSourceObservation = true;
+                    row.SourceEpoch = epoch;
+                    row.Revision = revision;
+                    row.SourceTimestamp = frame.timestamp;
+                    row.ContactTruthSource = input.TruthSource;
+                    row.SubmissionAccepted = accepted;
+                    row.Validity = false;
+                    row.InvalidReason = "no_valid_surface_candidate";
+                }
+                _records.Add(row);
+                UpdateContactVisual(hand, finger, best);
+            }
+
+            if (palmRuntimeRecorder != null)
+            {
+                GraspGeometryTarget relativeTarget = _orderedTargets
+                    .OrderBy(value => Vector3.Distance(value.transform.position,
+                        sampler.PalmReference.position)).First();
+                var handKey = new RoutedHandObservationKey(hand, epoch, revision,
+                    frame.timestamp);
+                var objectObservation = new TimedObjectPoseObservation(
+                    relativeTarget.objectId, relativeTarget.targetId,
+                    ShapeOf(relativeTarget),
+                    new TimedRigidPose(frame.timestamp, relativeTarget.transform.position,
+                        relativeTarget.transform.rotation));
+                if (palmRuntimeRecorder.TryRecordAcceptedRuntimeObservation(host, handKey,
+                    relativeTarget, objectObservation, scenario,
+                    scenario + "-" + hand.ToString().ToLowerInvariant() + "-" + revision,
+                    out AcceptedRuntimeObservation accepted, out _))
+                    _acceptedPalmThisStep.Add(accepted);
+            }
+            return true;
+        }
+
+        void ProcessHostOutputs(string scenario, string phase)
+        {
+            GraspTransition[] transitions = host.DrainGraspTransitions();
+            FingerContactEvent[] events = host.DrainFingerContactEvents();
+            _acceptedDiagnostics.ObserveContacts(events);
+            foreach (FingerContactEvent contact in events)
+            {
+                ObservationContext context = _observations[(int)contact.Hand];
+                int stateIndex = (int)contact.Hand * 5 + (int)contact.Finger;
+                _contactStates[stateIndex] = contact.Type.ToString();
+                var row = BaseRow("contact_event", scenario, phase, contact.Hand);
+                row.HasFinger = true;
+                row.Finger = contact.Finger;
+                row.ObjectId = contact.ObjectId;
+                row.HasSourceObservation = context.Valid;
+                if (context.Valid)
+                {
+                    row.SourceEpoch = context.Epoch;
+                    row.Revision = context.Revision;
+                    row.SourceTimestamp = context.SourceTimestamp;
+                }
+                row.DecisionTime = contact.Time;
+                row.EventSequence = contact.Sequence;
+                row.ContactTruthSource = contact.TruthSource;
+                row.ContactPosition = contact.Point;
+                row.ContactNormal = contact.Normal;
+                row.ContactEvent = contact.Type.ToString();
+                row.CancelReason = contact.CancelReason.ToString();
+                row.Validity = true;
+                _records.Add(row);
+            }
+
+            foreach (AcceptedRuntimeObservation observation in _acceptedPalmThisStep)
+                _acceptedDiagnostics.ObserveAcceptedPalm(observation);
+            _acceptedDiagnostics.ObserveTransitions(transitions);
+
+            foreach (GraspTransition transition in transitions)
+            {
+                ObservationContext context = _observations[(int)transition.OwnerHand];
+                GraspGeometryTarget target = _orderedTargets.FirstOrDefault(value =>
+                    value.objectId == transition.ObjectId);
+                Pose objectPose = target != null
+                    ? new Pose(target.transform.position, target.transform.rotation) : default;
+                var observation = new GraspConstraintObservation(
+                    context.Valid
+                        ? new GraspObservationIdentity(transition.OwnerHand,
+                            context.Epoch, context.Revision)
+                        : default,
+                    objectPose, context.PalmPose);
+                GraspConstraintCommandResult result = _mapper.Submit(transition, observation);
+
+                var row = BaseRow("grasp_transition", scenario, phase,
+                    transition.OwnerHand);
+                row.ObjectId = transition.ObjectId;
+                row.TargetId = target != null ? target.targetId : string.Empty;
+                row.HasSourceObservation = context.Valid;
+                row.SourceEpoch = context.Epoch;
+                row.Revision = context.Revision;
+                row.SourceTimestamp = context.SourceTimestamp;
+                row.DecisionTime = transition.Time;
+                row.TransitionSequence = transition.TransitionSequence;
+                row.TriggeringEventSequence = transition.TriggeringEventSequence;
+                row.GraspTransition = transition.Type.ToString();
+                row.GraspMode = transition.Mode.ToString();
+                row.HasOwner = transition.HasOwner;
+                row.OwnerHand = transition.OwnerHand.ToString();
+                row.ReceiverHand = transition.ReceiverHand?.ToString() ?? string.Empty;
+                row.MapperAccepted = result.Accepted;
+                row.MapperRefusal = result.Refusal.ToString();
+                row.HasMapperObservation = context.Valid;
+                row.MapperObservationHand = observation.Identity.Hand;
+                row.MapperObservationEpoch = observation.Identity.Epoch;
+                row.MapperObservationRevision = observation.Identity.Revision;
+                row.Validity = context.Valid;
+                row.InvalidReason = context.Valid ? string.Empty : "missing_authorized_observation";
+                if (result.HasCommand)
+                {
+                    row.PreviewCommand = result.Command.Type.ToString();
+                    row.CommandSequence = result.Command.CommandSequence;
+                }
+                _records.Add(row);
+            }
+        }
+
+        TraceRecord GeometryRow(string scenario, string phase, double sourceTimestamp,
+                                long epoch, long revision, Candidate candidate,
+                                bool accepted)
+        {
+            var row = BaseRow("geometry", scenario, phase,
+                candidate.Sample.Hand);
+            row.HasFinger = true;
+            row.Finger = candidate.Sample.Finger;
+            row.ObjectId = candidate.Target.objectId;
+            row.TargetId = candidate.Target.targetId;
+            row.HasSourceObservation = true;
+            row.SourceEpoch = epoch;
+            row.Revision = revision;
+            row.SourceTimestamp = sourceTimestamp;
+            row.GeometryValidity = candidate.Sample.Valid &&
+                                   candidate.Sample.Surface.GeometryValid;
+            row.SubmissionAccepted = accepted;
+            row.ContactTruthSource = FingerContactTruthSource.InferredContact;
+            row.ContactPosition = candidate.Sample.Surface.SurfaceWorldM;
+            row.ContactNormal = candidate.Sample.Surface.SurfaceNormalWorld;
+            row.SignedDistanceM = candidate.Sample.Surface.SignedDistanceM;
+            row.Validity = row.GeometryValidity;
+            row.InvalidReason = row.Validity ? string.Empty : candidate.Sample.InvalidReason;
+            return row;
+        }
+
+        TraceRecord BaseRow(string kind, string scenario, string phase,
+                            FingerContactHand hand) => new TraceRecord
+        {
+            RecordKind = kind,
+            ScenarioId = scenario,
+            Phase = phase,
+            SampleId = "CG-" + (++_sampleSequence).ToString("D6",
+                CultureInfo.InvariantCulture),
+            SourceType = SourceType,
+            CoordinateFrame = "unity_world_m; normal=unity_world_unit",
+            Unit = "m",
+            Hand = hand,
+            ContactTruthSource = FingerContactTruthSource.InferredContact,
+            TargetId = string.Empty,
+            ContactEvent = string.Empty,
+            CancelReason = string.Empty,
+            GraspTransition = string.Empty,
+            GraspMode = string.Empty,
+            OwnerHand = string.Empty,
+            ReceiverHand = string.Empty,
+            PreviewCommand = string.Empty,
+            MapperRefusal = string.Empty,
+            InvalidReason = string.Empty,
+        };
+
+        static bool IsBetter(Candidate candidate, Candidate current)
+        {
+            float candidateDistance = Mathf.Abs(candidate.Sample.Surface.SignedDistanceM);
+            float currentDistance = Mathf.Abs(current.Sample.Surface.SignedDistanceM);
+            if (candidateDistance < currentDistance - 1e-7f) return true;
+            if (candidateDistance > currentDistance + 1e-7f) return false;
+            int objectOrder = candidate.Target.objectId.CompareTo(current.Target.objectId);
+            if (objectOrder != 0) return objectOrder < 0;
+            int targetOrder = string.Compare(candidate.Target.targetId,
+                current.Target.targetId, StringComparison.Ordinal);
+            if (targetOrder != 0) return targetOrder < 0;
+            return candidate.Sample.SourceVertexIndex < current.Sample.SourceVertexIndex;
+        }
+
+        void ApplyLayout(ContactGraspReplayLayout layout)
+        {
+            foreach (GraspGeometryTarget target in _orderedTargets)
+                target.transform.position = new Vector3(0f, -3f - target.objectId * 0.001f, 0f);
+
+            switch (layout)
+            {
+                case ContactGraspReplayLayout.LeftSphere:
+                    FitSphere(Target(GraspGeometryTarget.SurfaceShape.Sphere),
+                        FingerContactHand.Left);
+                    break;
+                case ContactGraspReplayLayout.LeftTripodSphere:
+                    FitSphereForFingers(Target(GraspGeometryTarget.SurfaceShape.Sphere),
+                        new[] { FingerContactFinger.Thumb, FingerContactFinger.Index,
+                                FingerContactFinger.Middle },
+                        FingerContactHand.Left);
+                    break;
+                case ContactGraspReplayLayout.LeftPowerSphere:
+                    FitSphereForFingers(Target(GraspGeometryTarget.SurfaceShape.Sphere),
+                        new[] { FingerContactFinger.Thumb, FingerContactFinger.Index,
+                                FingerContactFinger.Middle, FingerContactFinger.Ring },
+                        FingerContactHand.Left);
+                    break;
+                case ContactGraspReplayLayout.BothSphere:
+                    FitSphere(Target(GraspGeometryTarget.SurfaceShape.Sphere),
+                        FingerContactHand.Left, FingerContactHand.Right);
+                    break;
+                case ContactGraspReplayLayout.RightSphere:
+                    FitSphere(Target(GraspGeometryTarget.SurfaceShape.Sphere),
+                        FingerContactHand.Right);
+                    break;
+                case ContactGraspReplayLayout.LeftCube:
+                    FitBox(Target(GraspGeometryTarget.SurfaceShape.Box),
+                        FingerContactHand.Left);
+                    break;
+                case ContactGraspReplayLayout.SeparatedCube:
+                    // Keep the released object's identity closest while every
+                    // surface is well outside the exit band. This produces a
+                    // real Up instead of fabricating a second ObjectSwitch.
+                    Target(GraspGeometryTarget.SurfaceShape.Box).transform.position =
+                        new Vector3(0f, -2.5f, 0f);
+                    break;
+            }
+        }
+
+        void ConfigureReplayHandPlacement(ContactGraspReplayLayout layout)
+        {
+            switch (layout)
+            {
+                case ContactGraspReplayLayout.LeftSphere:
+                case ContactGraspReplayLayout.LeftCube:
+                case ContactGraspReplayLayout.LeftTripodSphere:
+                case ContactGraspReplayLayout.LeftPowerSphere:
+                    _source.SetWristX(-0.08f, 0.45f);
+                    break;
+                case ContactGraspReplayLayout.RightSphere:
+                    _source.SetWristX(-0.45f, 0.08f);
+                    break;
+                default:
+                    _source.SetWristX(-0.08f, 0.08f);
+                    break;
+            }
+        }
+
+        GraspGeometryTarget Target(GraspGeometryTarget.SurfaceShape shape) =>
+            _orderedTargets.First(value => value.shape == shape);
+
+        static PalmObjectShape ShapeOf(GraspGeometryTarget target)
+        {
+            switch (target.shape)
+            {
+                case GraspGeometryTarget.SurfaceShape.Sphere: return PalmObjectShape.Sphere;
+                case GraspGeometryTarget.SurfaceShape.Box: return PalmObjectShape.Cube;
+                case GraspGeometryTarget.SurfaceShape.Cylinder: return PalmObjectShape.Cylinder;
+                default: throw new InvalidOperationException("plane_not_supported_for_palm_runtime");
+            }
+        }
+
+        void FitSphere(GraspGeometryTarget target, params FingerContactHand[] hands)
+        {
+            FitSphereForFingers(target,
+                new[] { FingerContactFinger.Thumb, FingerContactFinger.Index }, hands);
+        }
+
+        void FitSphereForFingers(GraspGeometryTarget target,
+                                 FingerContactFinger[] includedFingers,
+                                 params FingerContactHand[] hands)
+        {
+            var pinchFingers = new[]
+                { FingerContactFinger.Thumb, FingerContactFinger.Index };
+            List<Vector3> centerTips = GatherGraspTips(hands, pinchFingers);
+            Vector3 center = centerTips.Aggregate(Vector3.zero,
+                (sum, value) => sum + value) / centerTips.Count;
+            List<Vector3> includedTips = GatherGraspTips(hands, includedFingers);
+            float radius = includedTips.Max(value => Vector3.Distance(value, center)) + 0.012f;
+            target.transform.SetPositionAndRotation(center, Quaternion.identity);
+            target.sphereRadiusM = Mathf.Clamp(radius, 0.018f, 0.25f);
+        }
+
+        void FitBox(GraspGeometryTarget target, params FingerContactHand[] hands)
+        {
+            List<Vector3> tips = GatherGraspTips(hands,
+                new[] { FingerContactFinger.Thumb, FingerContactFinger.Index });
+            Bounds bounds = new Bounds(tips[0], Vector3.zero);
+            for (int i = 1; i < tips.Count; i++) bounds.Encapsulate(tips[i]);
+            target.transform.SetPositionAndRotation(bounds.center, Quaternion.identity);
+            target.boxSizeM = new Vector3(
+                Mathf.Max(0.025f, bounds.size.x + 0.052f),
+                Mathf.Max(0.025f, bounds.size.y + 0.052f),
+                Mathf.Max(0.025f, bounds.size.z + 0.052f));
+        }
+
+        List<Vector3> GatherGraspTips(IEnumerable<FingerContactHand> hands,
+                                      IEnumerable<FingerContactFinger> fingers)
+        {
+            var tips = new List<Vector3>();
+            foreach (FingerContactHand hand in hands)
+            foreach (FingerContactFinger finger in fingers)
+            {
+                if (!handSamplers[(int)hand].TryGetTipTransform(finger,
+                                                               out Transform tip, out _))
+                    throw new InvalidOperationException("missing_elena_tip:" + hand + "/" + finger);
+                tips.Add(tip.position);
+            }
+            return tips;
+        }
+
+        void UpdateContactVisual(FingerContactHand hand, int finger, Candidate? candidate)
+        {
+            int index = (int)hand * 5 + finger;
+            if (index < contactPointMarkers.Length && contactPointMarkers[index] != null)
+            {
+                contactPointMarkers[index].gameObject.SetActive(candidate.HasValue);
+                if (candidate.HasValue)
+                    contactPointMarkers[index].position =
+                        candidate.Value.Sample.Surface.SurfaceWorldM;
+            }
+            if (index < contactNormalLines.Length && contactNormalLines[index] != null)
+            {
+                contactNormalLines[index].gameObject.SetActive(candidate.HasValue);
+                if (candidate.HasValue)
+                {
+                    Vector3 point = candidate.Value.Sample.Surface.SurfaceWorldM;
+                    contactNormalLines[index].positionCount = 2;
+                    contactNormalLines[index].SetPosition(0, point);
+                    contactNormalLines[index].SetPosition(1, point +
+                        candidate.Value.Sample.Surface.SurfaceNormalWorld * 0.025f);
+                }
+            }
+        }
+
+        void UpdateStatus(string scenario, string phase)
+        {
+            if (statusText == null) return;
+            string owners = string.Join(", ", _orderedTargets.Select(target =>
+                host.TryGetGraspOwner(target.objectId, out FingerContactHand owner)
+                    ? target.objectId + "=" + owner : target.objectId + "=none"));
+            statusText.text = scenario + " / " + phase + "\n" +
+                "contacts: " + string.Join(" ", _contactStates) + "\n" +
+                "owner: " + owners + "\n" +
+                "last classified grip: " + (_acceptedDiagnostics?.LatestGripShape.ToString() ??
+                    GripShape.None.ToString()) + "\n" +
+                "fake commands: " + (_sink?.Count ?? 0);
+        }
+
+        static AutoStage[] RequiredStages() => new[]
+        {
+            new AutoStage("A_LEFT_PINCH", "separated", ContactGraspReplayLayout.Separated, 1),
+            new AutoStage("A_LEFT_PINCH", "attach_101_left", ContactGraspReplayLayout.LeftSphere, 2),
+            new AutoStage("A_LEFT_PINCH", "upgrade_101_tripod", ContactGraspReplayLayout.LeftTripodSphere, 2),
+            new AutoStage("A_LEFT_PINCH", "upgrade_101_power", ContactGraspReplayLayout.LeftPowerSphere, 2),
+            new AutoStage("A_LEFT_PINCH", "release_101_left", ContactGraspReplayLayout.Separated, 2),
+            new AutoStage("B_HANDOVER", "attach_101_left", ContactGraspReplayLayout.LeftSphere, 2),
+            new AutoStage("B_HANDOVER", "receiver_right_grasp", ContactGraspReplayLayout.BothSphere, 2),
+            // The first sample reflects the routed-pose pipeline delay; the
+            // following two satisfy exit debounce while the object remains at
+            // the receiver. Transfer cannot observe the later release layout.
+            new AutoStage("B_HANDOVER", "transfer_left_to_right", ContactGraspReplayLayout.RightSphere, 3),
+            new AutoStage("B_HANDOVER", "release_101_right", ContactGraspReplayLayout.Separated, 2),
+            new AutoStage("C_LOST_SWITCH", "attach_101_left", ContactGraspReplayLayout.LeftSphere, 2),
+            new AutoStage("C_LOST_SWITCH", "tracking_lost", ContactGraspReplayLayout.LeftSphere, 1,
+                running: false),
+            // Provider epoch acceptance and router re-authorization settle
+            // before the final cycle submits explicit separated geometry.
+            // That accepted separation clears Host anti-stale re-entry.
+            new AutoStage("C_LOST_SWITCH", "epoch_2_separation", ContactGraspReplayLayout.Separated, 4,
+                leftEpoch: 2, rightEpoch: 2),
+            new AutoStage("C_LOST_SWITCH", "recover_101_left", ContactGraspReplayLayout.LeftSphere, 2,
+                leftEpoch: 2, rightEpoch: 2),
+            new AutoStage("C_LOST_SWITCH", "object_switch_101_to_202", ContactGraspReplayLayout.LeftCube, 2,
+                leftEpoch: 2, rightEpoch: 2),
+            new AutoStage("C_LOST_SWITCH", "release_202_left", ContactGraspReplayLayout.SeparatedCube, 2,
+                leftEpoch: 2, rightEpoch: 2),
+        };
+
+        static string Serialize(TraceRecord value)
+        {
+            var b = new StringBuilder(768).Append('{');
+            Field(b, "schema_version", SchemaVersion).Append(',');
+            Field(b, "record_kind", value.RecordKind).Append(',');
+            Field(b, "scenario_id", value.ScenarioId).Append(',');
+            Field(b, "phase", value.Phase).Append(',');
+            Field(b, "sample_id", value.SampleId).Append(',');
+            Field(b, "source_type", value.SourceType).Append(',');
+            Field(b, "coordinate_frame", value.CoordinateFrame).Append(',');
+            Field(b, "unit", value.Unit).Append(',');
+            Field(b, "hand", value.Hand.ToString().ToLowerInvariant()).Append(',');
+            NullableField(b, "finger", value.HasFinger
+                ? value.Finger.ToString().ToLowerInvariant() : null).Append(',');
+            Number(b, "object_id", value.ObjectId).Append(',');
+            Field(b, "target_id", value.TargetId).Append(',');
+            Bool(b, "has_source_observation", value.HasSourceObservation).Append(',');
+            NullableNumber(b, "source_epoch", value.HasSourceObservation,
+                value.SourceEpoch).Append(',');
+            NullableNumber(b, "revision", value.HasSourceObservation,
+                value.Revision).Append(',');
+            NullableDouble(b, "source_timestamp", value.HasSourceObservation,
+                value.SourceTimestamp).Append(',');
+            Double(b, "decision_time", value.DecisionTime).Append(',');
+            Number(b, "event_sequence", value.EventSequence).Append(',');
+            Number(b, "transition_sequence", value.TransitionSequence).Append(',');
+            Number(b, "triggering_event_sequence", value.TriggeringEventSequence).Append(',');
+            Number(b, "command_sequence", value.CommandSequence).Append(',');
+            Bool(b, "geometry_validity", value.GeometryValidity).Append(',');
+            Bool(b, "submission_accepted", value.SubmissionAccepted).Append(',');
+            Field(b, "contact_truth_source", value.ContactTruthSource.ToString()).Append(',');
+            Vector(b, "contact_position", value.ContactPosition).Append(',');
+            Vector(b, "contact_normal", value.ContactNormal).Append(',');
+            Float(b, "signed_distance_m", value.SignedDistanceM).Append(',');
+            Field(b, "contact_event", value.ContactEvent).Append(',');
+            Field(b, "cancel_reason", value.CancelReason).Append(',');
+            Field(b, "grasp_transition", value.GraspTransition).Append(',');
+            Field(b, "grasp_mode", value.GraspMode).Append(',');
+            Bool(b, "has_owner", value.HasOwner).Append(',');
+            Field(b, "owner_hand", value.OwnerHand).Append(',');
+            Field(b, "receiver_hand", value.ReceiverHand).Append(',');
+            Field(b, "preview_command", value.PreviewCommand).Append(',');
+            Bool(b, "mapper_accepted", value.MapperAccepted).Append(',');
+            Field(b, "mapper_refusal", value.MapperRefusal).Append(',');
+            Bool(b, "has_mapper_observation", value.HasMapperObservation).Append(',');
+            NullableField(b, "mapper_observation_hand", value.HasMapperObservation
+                ? value.MapperObservationHand.ToString().ToLowerInvariant() : null).Append(',');
+            NullableNumber(b, "mapper_observation_epoch", value.HasMapperObservation,
+                value.MapperObservationEpoch).Append(',');
+            NullableNumber(b, "mapper_observation_revision", value.HasMapperObservation,
+                value.MapperObservationRevision).Append(',');
+            Bool(b, "validity", value.Validity).Append(',');
+            Field(b, "invalid_reason", value.InvalidReason);
+            return b.Append('}').ToString();
+        }
+
+        static StringBuilder Field(StringBuilder b, string name, string value) =>
+            b.Append('"').Append(name).Append("\":\"").Append(Escape(value ?? string.Empty))
+             .Append('"');
+        static StringBuilder NullableField(StringBuilder b, string name, string value) =>
+            b.Append('"').Append(name).Append("\":")
+             .Append(value == null ? "null" : "\"" + Escape(value) + "\"");
+        static StringBuilder Number(StringBuilder b, string name, long value) =>
+            b.Append('"').Append(name).Append("\":")
+             .Append(value.ToString(CultureInfo.InvariantCulture));
+        static StringBuilder NullableNumber(StringBuilder b, string name, bool hasValue,
+                                            long value) =>
+            hasValue ? Number(b, name, value) :
+                b.Append('"').Append(name).Append("\":null");
+        static StringBuilder Number(StringBuilder b, string name, ulong value) =>
+            b.Append('"').Append(name).Append("\":")
+             .Append(value.ToString(CultureInfo.InvariantCulture));
+        static StringBuilder Double(StringBuilder b, string name, double value) =>
+            b.Append('"').Append(name).Append("\":")
+             .Append(Finite(value) ? value.ToString("R", CultureInfo.InvariantCulture) : "null");
+        static StringBuilder NullableDouble(StringBuilder b, string name, bool hasValue,
+                                            double value) =>
+            hasValue ? Double(b, name, value) :
+                b.Append('"').Append(name).Append("\":null");
+        static StringBuilder Float(StringBuilder b, string name, float value) =>
+            b.Append('"').Append(name).Append("\":")
+             .Append(Finite(value) ? value.ToString("R", CultureInfo.InvariantCulture) : "null");
+        static StringBuilder Bool(StringBuilder b, string name, bool value) =>
+            b.Append('"').Append(name).Append("\":").Append(value ? "true" : "false");
+        static StringBuilder Vector(StringBuilder b, string name, Vector3 value)
+        {
+            b.Append('"').Append(name).Append("\":");
+            if (!Finite(value)) return b.Append("null");
+            return b.Append('[').Append(value.x.ToString("R", CultureInfo.InvariantCulture))
+                .Append(',').Append(value.y.ToString("R", CultureInfo.InvariantCulture))
+                .Append(',').Append(value.z.ToString("R", CultureInfo.InvariantCulture)).Append(']');
+        }
+        static string Escape(string value) => value.Replace("\\", "\\\\").Replace("\"", "\\\"")
+            .Replace("\r", "\\r").Replace("\n", "\\n");
+        static bool Finite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
+        static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+        static bool Finite(Vector3 value) =>
+            Finite(value.x) && Finite(value.y) && Finite(value.z);
+    }
+}

@@ -82,6 +82,38 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(palm.TimestampS, sample.TimestampS, 1e-12d);
         }
 
+        [Test]
+        public void AcceptedRecorderSplit_PreservesLegacyModeGateAndDelegatesValidation()
+        {
+            var key = new RoutedHandObservationKey(FingerContactHand.Left, 1, 1, 0d);
+            var objectObservation = new TimedObjectPoseObservation(101, "sphere",
+                PalmObjectShape.Sphere,
+                new TimedRigidPose(0d, Vector3.zero, Quaternion.identity));
+
+            PalmManipulationRecorder legacy =
+                Child("LegacyRecorder").gameObject.AddComponent<PalmManipulationRecorder>();
+            Assert.AreEqual(PalmAcceptedObservationRecorder.SchemaVersion,
+                PalmManipulationRecorder.AcceptedRuntimeSchema);
+            Assert.IsFalse(legacy.TryRecordAcceptedRuntimeObservation(null, key, null,
+                objectObservation, "legacy", "S000", out _, out string modeReason));
+            Assert.AreEqual("accepted_runtime_mode_required", modeReason);
+
+            legacy.captureMode = PalmManipulationCaptureMode.AcceptedRuntimeObservation;
+            Assert.IsFalse(legacy.TryRecordAcceptedRuntimeObservation(null, key, null,
+                objectObservation, "legacy", "S000", out _, out string hostReason));
+            Assert.AreEqual("missing_host", hostReason);
+            Assert.IsEmpty(legacy.AcceptedRuntimeObservations);
+            Assert.AreEqual(string.Empty, legacy.BuildAcceptedRuntimeNdjson());
+
+            PalmAcceptedObservationRecorder dedicated = Child("AcceptedRecorder")
+                .gameObject.AddComponent<PalmAcceptedObservationRecorder>();
+            Assert.IsFalse(dedicated.TryRecordAcceptedRuntimeObservation(null, key, null,
+                objectObservation, "dedicated", "S000", out _,
+                out string dedicatedReason));
+            Assert.AreEqual("missing_host", dedicatedReason);
+            Assert.IsEmpty(dedicated.AcceptedRuntimeObservations);
+        }
+
         [TestCase(0, 17, 101, "invalid_timestamp")]
         [TestCase(1, 0, 101, "invalid_source_epoch")]
         [TestCase(1, 17, 0, "invalid_object_id")]

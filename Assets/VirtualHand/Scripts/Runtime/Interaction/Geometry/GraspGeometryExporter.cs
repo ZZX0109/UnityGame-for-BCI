@@ -85,76 +85,85 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             int sequence = 0;
             foreach (GraspGeometryTarget target in orderedTargets)
             foreach (ElenaSkinContactSampler sampler in orderedHands)
-            for (int fingerIndex = 0; fingerIndex < 5; fingerIndex++)
             {
-                var finger = (FingerContactFinger)fingerIndex;
-                var record = NewRecord(++sequence, target, sampler.hand, finger);
+                ElenaSkinContactSampler.SkinSample[] batch = null;
+                string batchError = string.Empty;
                 if (sourceEpoch <= 0)
+                    batchError = "invalid_source_epoch";
+                else if (!IsFinite(timestampSeconds) || timestampSeconds < 0d)
+                    batchError = "invalid_timestamp";
+                else if (!IsFinite(maximumSurfaceDistanceM) || maximumSurfaceDistanceM <= 0f)
+                    batchError = "invalid_surface_tolerance";
+                else
                 {
-                    Invalidate(record, "invalid_source_epoch");
-                    output.Add(record);
-                    continue;
-                }
-                if (!IsFinite(timestampSeconds) || timestampSeconds < 0d)
-                {
-                    Invalidate(record, "invalid_timestamp");
-                    output.Add(record);
-                    continue;
-                }
-                if (!IsFinite(maximumSurfaceDistanceM) || maximumSurfaceDistanceM <= 0f)
-                {
-                    Invalidate(record, "invalid_surface_tolerance");
-                    output.Add(record);
-                    continue;
-                }
-                if (!sampler.TrySampleClosestSurface(finger, target, out var sample))
-                {
-                    Invalidate(record, sample.InvalidReason);
-                    output.Add(record);
-                    continue;
+                    // A complete five-element batch can be partially invalid:
+                    // preserve each finger's own reason instead of promoting
+                    // Thumb's result to a hand-wide failure.
+                    sampler.TrySampleAllClosestSurfaces(target, out batch);
+                    if (batch == null || batch.Length != 5)
+                        batchError = "skin_batch_failed";
                 }
 
-                record.HasGeometry = true;
-                record.ContactPosition = sample.Surface.SurfaceWorldM;
-                record.ContactNormal = sample.Surface.SurfaceNormalWorld;
-                record.ObjectLocalPosition = sample.Surface.ObjectLocalPositionM;
-                record.ObjectLocalNormal = sample.Surface.ObjectLocalNormal;
-                record.HandSurfacePosition = sample.HandSurfaceWorldM;
-                record.HandSurfaceNormal = sample.HandSurfaceNormalWorld;
-                record.SignedDistance = sample.Surface.SignedDistanceM;
-                record.DistanceToSurface = Mathf.Abs(record.SignedDistance);
-                record.TipBonePath = sample.TipBonePath;
-                record.SourceVertexIndex = sample.SourceVertexIndex;
-
-                Transform palm = sampler.PalmReference;
-                if (palm == null)
+                for (int fingerIndex = 0; fingerIndex < 5; fingerIndex++)
                 {
-                    Invalidate(record, "missing_palm_reference");
-                    output.Add(record);
-                    continue;
-                }
-                // Elena is imported beneath a scaled FBX hierarchy. Unity's
-                // worldToLocalMatrix would therefore express this value in
-                // model units, not metres. Keep the palm origin/orientation
-                // while deliberately excluding hierarchy scale so every
-                // exported position remains in SI metres.
-                record.PalmLocalPosition = PalmRelativePoseSample.WorldToPalmPoint(
-                    new Pose(palm.position, palm.rotation), record.ContactPosition);
-                if (!IsFinite(record.PalmLocalPosition) ||
-                    !IsFinite(record.ContactPosition) || !IsFinite(record.ContactNormal) ||
-                    !IsFinite(record.ObjectLocalPosition) || !IsFinite(record.ObjectLocalNormal) ||
-                    !IsFinite(record.DistanceToSurface) || !IsFinite(record.SignedDistance))
-                {
-                    Invalidate(record, "non_finite_geometry");
-                    output.Add(record);
-                    continue;
-                }
+                    var finger = (FingerContactFinger)fingerIndex;
+                    var record = NewRecord(++sequence, target, sampler.hand, finger);
+                    if (!string.IsNullOrEmpty(batchError))
+                    {
+                        Invalidate(record, batchError);
+                        output.Add(record);
+                        continue;
+                    }
+                    var sample = batch[fingerIndex];
+                    if (!sample.Valid)
+                    {
+                        Invalidate(record, sample.InvalidReason);
+                        output.Add(record);
+                        continue;
+                    }
 
-                record.SurfaceValidity = sample.Surface.GeometryValid;
-                record.Validity = record.SurfaceValidity &&
-                                  record.DistanceToSurface <= maximumSurfaceDistanceM;
-                record.InvalidReason = record.Validity ? string.Empty : "surface_distance_exceeds_tolerance";
-                output.Add(record);
+                    record.HasGeometry = true;
+                    record.ContactPosition = sample.Surface.SurfaceWorldM;
+                    record.ContactNormal = sample.Surface.SurfaceNormalWorld;
+                    record.ObjectLocalPosition = sample.Surface.ObjectLocalPositionM;
+                    record.ObjectLocalNormal = sample.Surface.ObjectLocalNormal;
+                    record.HandSurfacePosition = sample.HandSurfaceWorldM;
+                    record.HandSurfaceNormal = sample.HandSurfaceNormalWorld;
+                    record.SignedDistance = sample.Surface.SignedDistanceM;
+                    record.DistanceToSurface = Mathf.Abs(record.SignedDistance);
+                    record.TipBonePath = sample.TipBonePath;
+                    record.SourceVertexIndex = sample.SourceVertexIndex;
+
+                    Transform palm = sampler.PalmReference;
+                    if (palm == null)
+                    {
+                        Invalidate(record, "missing_palm_reference");
+                        output.Add(record);
+                        continue;
+                    }
+                    // Elena is imported beneath a scaled FBX hierarchy. Unity's
+                    // worldToLocalMatrix would therefore express this value in
+                    // model units, not metres. Keep the palm origin/orientation
+                    // while deliberately excluding hierarchy scale so every
+                    // exported position remains in SI metres.
+                    record.PalmLocalPosition = PalmRelativePoseSample.WorldToPalmPoint(
+                        new Pose(palm.position, palm.rotation), record.ContactPosition);
+                    if (!IsFinite(record.PalmLocalPosition) ||
+                        !IsFinite(record.ContactPosition) || !IsFinite(record.ContactNormal) ||
+                        !IsFinite(record.ObjectLocalPosition) || !IsFinite(record.ObjectLocalNormal) ||
+                        !IsFinite(record.DistanceToSurface) || !IsFinite(record.SignedDistance))
+                    {
+                        Invalidate(record, "non_finite_geometry");
+                        output.Add(record);
+                        continue;
+                    }
+
+                    record.SurfaceValidity = sample.Surface.GeometryValid;
+                    record.Validity = record.SurfaceValidity &&
+                                      record.DistanceToSurface <= maximumSurfaceDistanceM;
+                    record.InvalidReason = record.Validity ? string.Empty : "surface_distance_exceeds_tolerance";
+                    output.Add(record);
+                }
             }
             return output;
         }

@@ -26,14 +26,18 @@ namespace Neuralife.VirtualHand.Editor
             ExperimentDirectory + "/PalmTranslationSamples.ndjson";
         public const string RotationDataPath =
             ExperimentDirectory + "/PalmRotationSamples.ndjson";
+        static readonly GraspGeometryTargetAuthoring.Dimensions TargetDimensions =
+            new GraspGeometryTargetAuthoring.Dimensions(
+                0.025f, new Vector3(0.045f, 0.03f, 0.055f),
+                0.02f, 0.07f, new Vector2(0.10f, 0.10f));
 
         [MenuItem("Neuralife/Virtual Hand/Build R17 Palm Manipulation Labs")]
         public static void BuildLabs()
         {
             EnsureFolders();
             GameObject handsPrefab = LoadRequiredPrefab(GraspGeometryLabBuilder.HandsPrefabPath, "Elena hands");
-            GameObject targetPrefab = LoadRequiredPrefab(GraspGeometryLabBuilder.TargetPrefabPath,
-                "H09 grasp geometry target");
+            GameObject targetPrefab = GraspGeometryTargetAuthoring.LoadRequiredTargetPrefab(
+                GraspGeometryLabBuilder.TargetPrefabPath);
 
             BuildLab(PalmManipulationExperiment.Translation, TranslationScenePath,
                 TranslationDataPath, handsPrefab, targetPrefab);
@@ -62,7 +66,7 @@ namespace Neuralife.VirtualHand.Editor
             ElenaSkinContactSampler[] samplers = GraspGeometryLabBuilder.InstantiateReplayHands(
                 handsPrefab, scene, root.transform);
             GraspGeometryTarget[] targets = InstantiateTargets(experiment,
-                targetPrefab, scene, root.transform, samplers);
+                targetPrefab, root.transform, samplers);
 
             var recorderObject = new GameObject("PalmManipulationRecorder_REPLAY");
             recorderObject.transform.SetParent(root.transform, false);
@@ -94,8 +98,7 @@ namespace Neuralife.VirtualHand.Editor
         }
 
         static GraspGeometryTarget[] InstantiateTargets(PalmManipulationExperiment experiment,
-            GameObject targetPrefab, Scene scene, Transform parent,
-            ElenaSkinContactSampler[] samplers)
+            GameObject targetPrefab, Transform parent, ElenaSkinContactSampler[] samplers)
         {
             var targetsRoot = new GameObject("ReusableH09GeometryTargets");
             targetsRoot.transform.SetParent(parent, false);
@@ -108,13 +111,13 @@ namespace Neuralife.VirtualHand.Editor
             {
                 return new[]
                 {
-                    CreateTarget(targetPrefab, scene, targetsRoot.transform, 201,
+                    CreateTarget(targetPrefab, targetsRoot.transform, 201,
                         "palm-sphere", GraspGeometryTarget.SurfaceShape.Sphere,
                         midpoint + new Vector3(-0.055f, 0.10f, 0.08f), false),
-                    CreateTarget(targetPrefab, scene, targetsRoot.transform, 202,
+                    CreateTarget(targetPrefab, targetsRoot.transform, 202,
                         "palm-cube", GraspGeometryTarget.SurfaceShape.Box,
                         midpoint + new Vector3(0f, 0.10f, 0.08f), false),
-                    CreateTarget(targetPrefab, scene, targetsRoot.transform, 203,
+                    CreateTarget(targetPrefab, targetsRoot.transform, 203,
                         "palm-cylinder", GraspGeometryTarget.SurfaceShape.Cylinder,
                         midpoint + new Vector3(0.055f, 0.10f, 0.08f), false),
                 };
@@ -122,85 +125,31 @@ namespace Neuralife.VirtualHand.Editor
 
             return new[]
             {
-                CreateTarget(targetPrefab, scene, targetsRoot.transform, 201,
+                CreateTarget(targetPrefab, targetsRoot.transform, 201,
                     "palm-sphere", GraspGeometryTarget.SurfaceShape.Sphere,
                     midpoint + new Vector3(-0.035f, 0.10f, 0.08f), false),
-                CreateTarget(targetPrefab, scene, targetsRoot.transform, 203,
+                CreateTarget(targetPrefab, targetsRoot.transform, 203,
                     "palm-cylinder-marked", GraspGeometryTarget.SurfaceShape.Cylinder,
                     midpoint + new Vector3(0.035f, 0.10f, 0.08f), true),
             };
         }
 
-        static GraspGeometryTarget CreateTarget(GameObject prefab, Scene scene,
-            Transform parent, int objectId, string targetId,
+        static GraspGeometryTarget CreateTarget(GameObject prefab, Transform parent,
+            int objectId, string targetId,
             GraspGeometryTarget.SurfaceShape shape, Vector3 worldPosition,
             bool addOrientationMarker)
         {
-            var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
-            if (instance == null)
-                throw new InvalidOperationException(
-                    "Could not instantiate H09 target prefab: " + GraspGeometryLabBuilder.TargetPrefabPath);
-            instance.name = targetId;
-            instance.transform.SetParent(parent, true);
-            instance.transform.SetPositionAndRotation(worldPosition, Quaternion.identity);
-            instance.transform.localScale = Vector3.one;
-
-            GraspGeometryTarget target = instance.GetComponent<GraspGeometryTarget>();
-            if (target == null)
-                throw new InvalidOperationException("H09 target prefab is missing GraspGeometryTarget.");
-            target.objectId = objectId;
-            target.targetId = targetId;
-            target.shape = shape;
-            target.sphereRadiusM = 0.025f;
-            target.boxSizeM = new Vector3(0.045f, 0.03f, 0.055f);
-            target.cylinderRadiusM = 0.02f;
-            target.cylinderHeightM = 0.07f;
-            AddTargetVisual(target, addOrientationMarker);
-
-            if (!target.TryValidate(out string reason))
-                throw new InvalidOperationException(targetId + " invalid: " + reason);
+            GraspGeometryTarget target = GraspGeometryTargetAuthoring.InstantiateTarget(
+                prefab, parent, objectId, targetId, shape, TargetDimensions,
+                BuiltinMaterial());
+            target.transform.SetPositionAndRotation(worldPosition, Quaternion.identity);
+            if (addOrientationMarker)
+                AddOrientationMarker(target);
             return target;
         }
 
-        static void AddTargetVisual(GraspGeometryTarget target, bool addOrientationMarker)
+        static void AddOrientationMarker(GraspGeometryTarget target)
         {
-            PrimitiveType primitive;
-            Vector3 localScale;
-            switch (target.shape)
-            {
-                case GraspGeometryTarget.SurfaceShape.Sphere:
-                    primitive = PrimitiveType.Sphere;
-                    localScale = Vector3.one * (target.sphereRadiusM * 2f);
-                    break;
-                case GraspGeometryTarget.SurfaceShape.Box:
-                    primitive = PrimitiveType.Cube;
-                    localScale = target.boxSizeM;
-                    break;
-                case GraspGeometryTarget.SurfaceShape.Cylinder:
-                    primitive = PrimitiveType.Cylinder;
-                    localScale = new Vector3(target.cylinderRadiusM * 2f,
-                        target.cylinderHeightM * 0.5f, target.cylinderRadiusM * 2f);
-                    break;
-                default:
-                    throw new InvalidOperationException(
-                        "Palm manipulation supports sphere, cube and cylinder only.");
-            }
-
-            GameObject visual = GameObject.CreatePrimitive(primitive);
-            visual.name = "SurfaceVisual_" + target.shape;
-            visual.transform.SetParent(target.transform, false);
-            visual.transform.localPosition = Vector3.zero;
-            visual.transform.localRotation = Quaternion.identity;
-            visual.transform.localScale = localScale;
-            target.sceneCollider = visual.GetComponent<Collider>();
-
-            Renderer renderer = visual.GetComponent<Renderer>();
-            if (renderer != null)
-                renderer.sharedMaterial = BuiltinMaterial();
-
-            if (!addOrientationMarker)
-                return;
-
             GameObject marker = GameObject.CreatePrimitive(PrimitiveType.Cube);
             marker.name = "OrientationMarker";
             marker.transform.SetParent(target.transform, false);

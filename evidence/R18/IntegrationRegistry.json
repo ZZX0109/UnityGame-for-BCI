@@ -1,0 +1,169 @@
+{
+  "schema_version": "neuralife.virtual-hand.integration-registry/1.0.0",
+  "generated_at": "2026-12-02T13:13:44+08:00",
+  "repository": "ZZX0109/UnityGame-for-BCI",
+  "integration": {
+    "branch": "codex/virtual-hand-cycle01-r18-integration",
+    "audited_source_head": "6563fd39a327e8caa61a5911134ad81a7b185de4",
+    "base_branch": "codex/virtual-hand-cycle01-r17-integration",
+    "base": "fc52eedb7186d846e9f7192d455b4a71edac8cac",
+    "pull_request": "https://github.com/ZZX0109/UnityGame-for-BCI/pull/1",
+    "main_unchanged": "a73a3a6"
+  },
+  "required_ancestors": [
+    {
+      "task": "R17 integration baseline",
+      "commit": "fc52eedb7186d846e9f7192d455b4a71edac8cac"
+    },
+    {
+      "task": "R16 published capability tail",
+      "commit": "b7390661ad74648c1418ea87223af7f0422222d4"
+    },
+    {
+      "task": "GLM-H09-101",
+      "commit": "c0192b496fba7afcfaf7d6da2a248af298d97ee3"
+    },
+    {
+      "task": "GLM-H10-101",
+      "commit": "cdab25c4ec4c2b0a03b2b901fee9d2917fce3655"
+    },
+    {
+      "task": "GLM-H10-103",
+      "commit": "98c3bc49ae2881352461670c476b2d6e269b79b2"
+    },
+    {
+      "task": "GLM-H11-101",
+      "commit": "2d48292b9a9cfb062600756ef88a1346b74e3697"
+    }
+  ],
+  "equivalent_patch_sources": [
+    {
+      "task": "Astra R18 contact grasp",
+      "branch": "origin/codex/astra-contact-grasp-r18",
+      "head": "e25cb024af4ad5f12c4e91cd2aa7ba671d83d911",
+      "expected_unique_patch_count": 0
+    },
+    {
+      "task": "Astra R15 grasp geometry",
+      "branch": "origin/codex/astra-grasp-geometry-r15",
+      "head": "b026822b34394cb25fc307a97db025b8ebdc4770",
+      "expected_unique_patch_count": 0
+    }
+  ],
+  "held_sources": [
+    {
+      "task": "GLM-H06-020",
+      "state": "ACCEPTED",
+      "branch": "origin/agent/glm-h06-wrist-arm",
+      "head": "f7330e88968dab595b2b14e97422658f4ab72624",
+      "disposition": "HELD_OVERLAP",
+      "reason": "WristArmContinuity overlaps the published WristArmInvariantHarness and ArmReachGeometry owners and is not wired to the real solver/aligner chain."
+    },
+    {
+      "task": "GLM-H02-106",
+      "state": "ACCEPTED",
+      "branch": "agent/glm-h02-106",
+      "head": "0fe26e7d35ab8648857a622deb491b7227449982",
+      "disposition": "HELD_ISOLATED",
+      "reason": "Task spec forbids push or merge. Production already has JointCommandComposer and the 20-channel route, so admission needs an explicit single-owner integration design."
+    },
+    {
+      "task": "GLM-H07-101",
+      "state": "ACCEPTED",
+      "branch": "agent/glm-h07-101",
+      "head": "f80282473a5a9f027f933a3faf8f95c1fca8f212",
+      "disposition": "HELD_ISOLATED",
+      "reason": "Task spec forbids push or merge and the production tree already owns filtering through TrackingStabilityFilter."
+    },
+    {
+      "task": "GLM-H07-102",
+      "state": "ACCEPTED",
+      "branch": "agent/glm-h07-102",
+      "head": "bc70d488d04fc4f8ce989e0f85c7097ea985db71",
+      "disposition": "HELD_ISOLATED",
+      "reason": "Task spec forbids push or merge. Epoch and recovery ownership must remain in the existing router/Host lifecycle."
+    },
+    {
+      "task": "GLM-H08-021",
+      "state": "ACCEPTED",
+      "branch": "agent/glm-h08-frame-contact",
+      "head": "ef1a49650b0015aa5195d7b55f1d1fcca7ca5087",
+      "disposition": "HELD_ISOLATED",
+      "reason": "Task spec forbids push or merge. The final branch also carries a large differential-evidence history and must be admitted through the canonical Host/FSM owner rather than copied wholesale."
+    },
+    {
+      "task": "GLM-H08-102",
+      "state": "ACCEPTED",
+      "branch": "agent/glm-h08-102",
+      "head": "cec02c9d51e5bbd98ce202c475c7935ca7b79b1e",
+      "disposition": "HELD_ISOLATED",
+      "reason": "Task spec forbids push or merge. The supervisor must not become a second contact-state-machine owner."
+    },
+    {
+      "task": "GLM-H15-101",
+      "state": "ACCEPTED",
+      "branch": "agent/glm-h15-101",
+      "head": "84ff3626d0eb055c2b77213877fd695b3fb3579f",
+      "disposition": "HELD_DEPENDENCY",
+      "reason": "Task spec forbids push or merge and the code depends on GLM-H15-020 SharedControlArbiter, whose own spec explicitly forbids integration."
+    }
+  ],
+  "excluded_sources": [
+    {
+      "task": "GLM-H15-020",
+      "state": "ACCEPTED",
+      "head": "a9c7a0c64fdc24a6b4d30374f1d40346453af1b4",
+      "reason": "Task-specific no-push/no-merge contract."
+    },
+    {
+      "task": "GLM-H01-104",
+      "state": "REWORK",
+      "head": "63d8718affafb4a460290c1401f1c65074d89e50",
+      "reason": "Frozen 14-segment contract is not met."
+    },
+    {
+      "task": "GLM-H10-102",
+      "state": "REWORK",
+      "head": "7f5945b8294c9a7ccca97bf9f64b173139e7d491",
+      "reason": "Absolute palm-relative quaternions are still accumulated as increments."
+    },
+    {
+      "task": "GLM-H12-101",
+      "state": "REWORK",
+      "head": "327fe92f5003da5306728db7865bc01c87e9e633",
+      "reason": "Whole-hand grasp edges still stand in for canonical fingertip contact."
+    },
+    {
+      "task": "GLM-H12-102",
+      "state": "REWORK",
+      "head": "ab484d9e3dab961117e3ab2ada45b76fec979d6b",
+      "reason": "Thumb episodes still bypass the identity-preserving ingress Down/Up path."
+    }
+  ],
+  "ready_not_implemented": [
+    "GLM-H08-022",
+    "GLM-H16-102"
+  ],
+  "duplicate_local_aliases": [
+    [
+      "agent/glm-h15-101",
+      "agent/glm-h16-102"
+    ],
+    [
+      "agent/glm-h08-022",
+      "agent/glm-h08-frame-contact"
+    ],
+    [
+      "agent/codex-h08-unity-trace",
+      "agent/glm-h08-contact-core"
+    ]
+  ],
+  "protected_dirty_worktrees": [
+    "publish-unity-20261201",
+    "publish-unity-verified-20261201",
+    "codex-cycle01-r16-capability",
+    "codex-h08-unity-trace",
+    "codex-cycle01-r15-joint-demo",
+    "kimi-k3-control-audit"
+  ]
+}

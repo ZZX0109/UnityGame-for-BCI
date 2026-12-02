@@ -64,9 +64,11 @@ namespace Neuralife.VirtualHand.Interaction.Manipulation
     }
 
     /// <summary>
-    /// Shared R17 recorder and deterministic replay driver for palm-relative
+    /// R17 diagnostic recorder and deterministic replay driver for palm-relative
     /// translation and rotation. It consumes the H09 Elena palm resolver and
     /// geometry targets; it owns no contact, grasp, physics or hand authority.
+    /// Accepted runtime methods remain only as a compatibility facade over the
+    /// read-only PalmAcceptedObservationPipeline.
     /// </summary>
     [DisallowMultipleComponent]
     [AddComponentMenu("Neuralife/Virtual Hand/Palm Manipulation Recorder")]
@@ -74,8 +76,14 @@ namespace Neuralife.VirtualHand.Interaction.Manipulation
     {
         public const string TranslationSchema = "neuralife.palm-translation/1.0.0";
         public const string RotationSchema = "neuralife.palm-rotation/1.0.0";
+        // Kept as an API-compatible alias. New runtime consumers should use
+        // PalmAcceptedObservationRecorder directly.
+        public const string AcceptedRuntimeSchema =
+            PalmAcceptedObservationRecorder.SchemaVersion;
         public const string PoseSource = "unity_transform_replay";
 
+        public PalmManipulationCaptureMode captureMode =
+            PalmManipulationCaptureMode.DiagnosticReplay;
         public PalmManipulationExperiment experiment;
         public ElenaSkinContactSampler[] handSamplers = Array.Empty<ElenaSkinContactSampler>();
         public GraspGeometryTarget[] objects = Array.Empty<GraspGeometryTarget>();
@@ -162,9 +170,16 @@ namespace Neuralife.VirtualHand.Interaction.Manipulation
         float _playbackStartedAt;
         bool _playbackReady;
         bool _started;
+        readonly PalmAcceptedObservationState _legacyAcceptedState =
+            new PalmAcceptedObservationState();
+
+        public IReadOnlyList<AcceptedRuntimeObservation> AcceptedRuntimeObservations =>
+            _legacyAcceptedState.Observations;
 
         public IReadOnlyList<PalmManipulationRecord> CaptureDeterministicRecords()
         {
+            if (captureMode != PalmManipulationCaptureMode.DiagnosticReplay)
+                throw new InvalidOperationException("diagnostic_replay_mode_required");
             ValidateConfiguration();
             var records = new List<PalmManipulationRecord>();
             TrajectoryDefinition[] definitions = Definitions();
@@ -604,6 +619,38 @@ namespace Neuralife.VirtualHand.Interaction.Manipulation
             return builder.ToString();
         }
 
+        /// <summary>
+        /// Revalidates an exact Host-accepted routed observation and records a
+        /// palm-relative object pose without writing either Transform.
+        /// </summary>
+        public bool TryRecordAcceptedRuntimeObservation(
+            VirtualHandHost host,
+            in RoutedHandObservationKey expectedHand,
+            GraspGeometryTarget configuredTarget,
+            in TimedObjectPoseObservation objectObservation,
+            string trajectoryId,
+            string sampleId,
+            out AcceptedRuntimeObservation accepted,
+            out string invalidReason)
+        {
+            if (captureMode != PalmManipulationCaptureMode.AcceptedRuntimeObservation)
+            {
+                accepted = default;
+                invalidReason = "accepted_runtime_mode_required";
+                return false;
+            }
+            return PalmAcceptedObservationPipeline.TryRecord(_legacyAcceptedState,
+                host, expectedHand, configuredTarget, objectObservation, trajectoryId,
+                sampleId, handSamplers, objects, timestampToleranceS, out accepted,
+                out invalidReason);
+        }
+
+        public void ClearAcceptedRuntimeObservations() =>
+            _legacyAcceptedState.Clear();
+
+        public string BuildAcceptedRuntimeNdjson() =>
+            PalmAcceptedObservationPipeline.BuildNdjson(_legacyAcceptedState);
+
         public string Export(string absolutePath)
         {
             if (string.IsNullOrWhiteSpace(absolutePath))
@@ -611,7 +658,9 @@ namespace Neuralife.VirtualHand.Interaction.Manipulation
             string directory = Path.GetDirectoryName(absolutePath);
             if (!string.IsNullOrEmpty(directory))
                 Directory.CreateDirectory(directory);
-            File.WriteAllText(absolutePath, BuildNdjson(), new UTF8Encoding(false));
+            string ndjson = captureMode == PalmManipulationCaptureMode.AcceptedRuntimeObservation
+                ? BuildAcceptedRuntimeNdjson() : BuildNdjson();
+            File.WriteAllText(absolutePath, ndjson, new UTF8Encoding(false));
             return absolutePath;
         }
 
@@ -625,6 +674,8 @@ namespace Neuralife.VirtualHand.Interaction.Manipulation
         [ContextMenu("Refresh Palm Manipulation Visualization")]
         public void RefreshVisualization()
         {
+            if (captureMode != PalmManipulationCaptureMode.DiagnosticReplay)
+                return;
             IReadOnlyList<PalmManipulationRecord> all = CaptureDeterministicRecords();
             string trajectory = Definitions()[Mathf.Clamp(previewTrajectoryIndex, 0,
                 Definitions().Length - 1)].Id;
@@ -641,18 +692,21 @@ namespace Neuralife.VirtualHand.Interaction.Manipulation
         void Start()
         {
             _started = true;
-            if (playOnStart)
+            if (captureMode == PalmManipulationCaptureMode.DiagnosticReplay && playOnStart)
                 PreparePlayback();
         }
 
         void OnEnable()
         {
-            if (_started && playOnStart)
+            if (_started && captureMode == PalmManipulationCaptureMode.DiagnosticReplay &&
+                playOnStart)
                 PreparePlayback();
         }
 
         void Update()
         {
+            if (captureMode != PalmManipulationCaptureMode.DiagnosticReplay)
+                return;
             if (!_playbackReady || _playbackPlans == null || _playbackPlans.Count == 0)
                 return;
             if (_playbackDriver == null || _playbackPalm == null || _playbackObject == null)
@@ -709,6 +763,8 @@ namespace Neuralife.VirtualHand.Interaction.Manipulation
 
         void PreparePlayback()
         {
+            if (captureMode != PalmManipulationCaptureMode.DiagnosticReplay)
+                throw new InvalidOperationException("diagnostic_replay_mode_required");
             ValidateConfiguration();
             TrajectoryDefinition[] definitions = Definitions();
             _playbackDefinition = definitions[Mathf.Clamp(previewTrajectoryIndex, 0,
