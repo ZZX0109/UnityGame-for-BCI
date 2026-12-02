@@ -942,5 +942,75 @@ namespace Neuralife.VirtualHand.Tests
             UnityEngine.Object.DestroyImmediate(hostGo);
         }
 
+        // ---- r8 (hb-20261202-2219 codex counterexample): the REAL chain ----
+
+        sealed class R8FakeSource : ITrackedJointSource
+        {
+            public double Timestamp => 5.0;
+            public bool IsRunning => true;
+            public string TrackingOriginId => "r8-origin";
+            public string InputSource => "synthetic-fake";
+            public TrackedJointSample[] Next { get; set; }
+            public bool TryGetJoints(SeatedHandSide side, out TrackedJointSample[] samples)
+            {
+                samples = Next;
+                return Next != null;
+            }
+        }
+
+        [Test]
+        public void R8_HostUpdateFeedsSharedBuffer_ConsumersDrainIt()
+        {
+            // End-to-end: source -> provider -> HOST Update (frame feed +
+            // dispatch) -> consumer FSM. No private auto-buffer, no seam
+            // test: the consumer reads the buffer THE HOST feeds.
+            var hostGo = new GameObject("r8host");
+            var host = hostGo.AddComponent<VirtualHandHost>();
+            host.IsEnabled = true;
+            var child = new GameObject("r8consumer");
+            child.transform.SetParent(hostGo.transform, false);
+            var consumer = child.AddComponent<FrameContactHostConsumer>();
+            consumer.EnsureArmed();
+
+            // Re-run OnEnable (EditMode: no lifecycle playback): this must
+            // bind the HOST-shared buffer into the consumer.
+            typeof(VirtualHandHost).GetMethod("OnEnable",
+                System.Reflection.BindingFlags.NonPublic |
+                System.Reflection.BindingFlags.Instance)
+                ?.Invoke(host, null);
+            Assert.IsNotNull(consumer.buffer, "the host binds its shared buffer");
+            Assert.AreSame(host.ContactFrameBuffer, consumer.buffer,
+                "the consumer reads the HOST buffer, not a private one");
+
+            // An authorized frame from a REAL source through a provider.
+            var sourceGo = new GameObject("r8source");
+            var provider = sourceGo.AddComponent<XRHandsPoseProvider>();
+            var source = new R8FakeSource { Next = new TrackedJointSample[26] };
+            for (int i = 0; i < 26; i++)
+                source.Next[i] = new TrackedJointSample
+                {
+                    JointId = i + 1,
+                    Pose = Pose.identity,
+                    IsValid = true,
+                };
+            provider.SetSource(source);
+            Assert.IsTrue(provider.UpdateFromSource(), "the source produced frames");
+            host.ContactPoseProvider = provider;
+
+            // ONE host Update = frame feed + dispatch (production body).
+            typeof(VirtualHandHost).GetMethod("Update",
+                System.Reflection.BindingFlags.NonPublic |
+                System.Reflection.BindingFlags.Instance)
+                ?.Invoke(host, null);
+
+            Assert.AreEqual(2, consumer.FlushedFrames,
+                "the host Update flushed BOTH sides from the shared buffer");
+            Assert.AreEqual(5.0, host.ContactFrameBuffer.Snapshot(SeatedHandSide.Left)[5].Timestamp, 1e-9,
+                "the shared buffer holds the host-pushed source frame (5.0)");
+
+            UnityEngine.Object.DestroyImmediate(hostGo);
+            UnityEngine.Object.DestroyImmediate(sourceGo);
+        }
+
     }
 }

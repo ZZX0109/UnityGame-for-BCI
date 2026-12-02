@@ -1,0 +1,18 @@
+{
+  "task": "GLM-H08-022",
+  "round": "r8",
+  "review_round": "hb-20261202-2219 (codex counterexample)",
+  "suite": "Neuralife.VirtualHand.Tests.GLMH08022Tests (EditMode)",
+  "total": 33,
+  "passed": 33,
+  "failed": 0,
+  "exitCode": 0,
+  "changes": [
+    "VirtualHandHost.Update now REALLY dispatches: UpdateContactFrameFeeds() (source frames -> host-owned shared PoseReconstructionBuffer, monotonic per-push sequence) + ExecuteUpdateTickForContact() (TickFromHost on every consumer) — Update is the production entry, the r7 seam is the same dispatch",
+    "host.OnEnable BINDS the host-owned shared buffer into every consumer on the chain (BindSharedBuffer rebinds + rebuilds the adapter; owned FSMs preserved)",
+    "a STANDALONE consumer still self-arms with its own buffer (r6 scene contract preserved); on a host chain it is re-bound to the buffer the host actually feeds",
+    "no debug logging added; TickFromHost stays inert without a buffer"
+  ],
+  "new_test": "R8_HostUpdateFeedsSharedBuffer_ConsumersDrainIt: real source -> provider -> host Update -> shared buffer -> consumer FSM; asserts host-buffer identity binding, both sides flushed, and the pushed source timestamp (5.0) present in the shared buffer snapshot",
+  "sanitization": "evidence logs carry no username (residual 0)"
+}

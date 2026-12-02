@@ -121,6 +121,14 @@ namespace Neuralife.VirtualHand
             {
                 adapter.OnHandUpdate(_leftFrame, _rightFrame, _leftGesture, _rightGesture);
             }
+
+            // r8 (codex counterexample): authorized-frame delivery is part of
+            // the REAL Update chain — the host pulls the latest source frames
+            // into the SHARED pose buffer the contact consumers read, then
+            // ticks them. ExecuteUpdateTickForContact is the SAME dispatch
+            // Update runs; tests exercise that identical path.
+            UpdateContactFrameFeeds();
+            ExecuteUpdateTickForContact();
         }
 
         
@@ -132,10 +140,18 @@ namespace Neuralife.VirtualHand
         private void OnEnable()
         {
             _contactConsumer = GetComponentsInChildren<Neuralife.VirtualHand.Interaction.FrameContactHostConsumer>(true);
+            // r8: the host OWNS the shared authorized-frame buffer — every
+            // consumer on the chain reads the buffer THIS host feeds, so
+            // none can fall back to a private, never-written buffer.
+            for (int i = 0; i < _contactConsumer.Length; i++)
+            {
+                if (_contactConsumer[i] != null)
+                    _contactConsumer[i].BindSharedBuffer(ContactFrameBuffer);
+            }
         }
 
         /// <summary>
-        /// r7: EditMode-invokable host frame — the SAME contact dispatch
+        /// r8: EditMode-invokable host frame — the SAME contact dispatch
         /// Update runs, so tests exercise the host-as-production-entry
         /// chain without lifecycle playback. Update stays the only
         /// runtime caller.
@@ -147,6 +163,72 @@ namespace Neuralife.VirtualHand
             {
                 if (_contactConsumer[i] != null)
                     _contactConsumer[i].TickFromHost();
+            }
+        }
+
+        /// <summary>
+        /// r8 (codex counterexample): the SHARED authorized-frame buffer the
+        /// host feeds and the contact consumers drain. Never auto-created —
+        /// the host owns it, so a consumer cannot silently read an empty
+        /// private buffer nobody writes.
+        /// </summary>
+        Neuralife.VirtualHand.Tracking.PoseReconstructionBuffer _contactFrameBuffer;
+        public Neuralife.VirtualHand.Tracking.PoseReconstructionBuffer ContactFrameBuffer
+            => _contactFrameBuffer ??= new Neuralife.VirtualHand.Tracking.PoseReconstructionBuffer();
+
+        /// <summary>
+        /// r8: the pose provider whose frames feed the contact chain. In a
+        /// real scene this is the SAME provider the hands read; tests may
+        /// inject a source-backed provider. Null = no authorized frames.
+        /// </summary>
+        [UnityEngine.SerializeField] Neuralife.VirtualHand.XRHandsPoseProvider contactPoseProvider;
+        public Neuralife.VirtualHand.XRHandsPoseProvider ContactPoseProvider
+        {
+            get => contactPoseProvider;
+            set => contactPoseProvider = value;
+        }
+
+        ulong _contactFrameSequence;
+
+        /// <summary>
+        /// r8: pulls the latest authorized frames from the bound provider
+        /// into the shared buffer (monotonic sequence per side), so the
+        /// contact consumers' TickFromHost consumes REAL host-fed frames.
+        /// </summary>
+        internal void UpdateContactFrameFeeds()
+        {
+            if (contactPoseProvider == null) return;
+            var buffer = ContactFrameBuffer;
+            _contactFrameSequence++;
+            for (int sideIdx = 0; sideIdx < 2; sideIdx++)
+            {
+                var side = sideIdx == 0
+                    ? SeatedHandSide.Left
+                    : SeatedHandSide.Right;
+                var frame = contactPoseProvider.GetFrame(side);
+                if (frame.jointPoses == null || frame.jointValidity == null
+                    || frame.jointPoses.Length == 0)
+                    continue; // no authorized frame for this side yet
+
+                var samples =
+                    new Neuralife.VirtualHand.Tracking.TrackedJointSample[
+                        Neuralife.VirtualHand.Tracking.TrackedJointSourceSeam.JointCount];
+                int n = System.Math.Min(samples.Length, frame.jointPoses.Length);
+                for (int j = 0; j < n; j++)
+                {
+                    samples[j] = new Neuralife.VirtualHand.Tracking.TrackedJointSample
+                    {
+                        JointId = j + 1, // official ids are 1..26, array is 0..25
+                        Pose = frame.jointPoses[j],
+                        IsValid = frame.jointValidity != null
+                            && j < frame.jointValidity.Length
+                            && frame.jointValidity[j],
+                    };
+                }
+                buffer.Push(side, samples, frame.timestamp,
+                    string.IsNullOrEmpty(frame.trackingOriginId)
+                        ? "host-frame" : frame.trackingOriginId,
+                    _contactFrameSequence, measured: true);
             }
         }
 void ApplyEnabled()

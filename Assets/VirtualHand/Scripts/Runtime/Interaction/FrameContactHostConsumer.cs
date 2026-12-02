@@ -65,6 +65,12 @@ namespace Neuralife.VirtualHand.Interaction
         /// r6: the arming body, PUBLIC so a real-scene component (and any
         /// EditMode test without lifecycle playback) can arm it explicitly.
         /// Idempotent: an injected/initialized adapter is kept.
+        /// r8 (codex counterexample): a consumer standing ALONE still arms
+        /// with its own buffer (self-standing scene default), but when the
+        /// consumer is on a HOST chain the host's OnEnable re-binds the
+        /// host-owned shared buffer via <see cref="BindSharedBuffer"/> —
+        /// the buffer the host actually feeds. A private buffer can thus
+        /// never silently swallow frames in production.
         /// </summary>
         public void EnsureArmed()
         {
@@ -72,6 +78,20 @@ namespace Neuralife.VirtualHand.Interaction
             _ownedMachines = new[] { new FingerContactStateMachine(), new FingerContactStateMachine() };
             _ownedLogger = new ContactEpisodeEvidenceLogger();
             if (buffer == null) buffer = new PoseReconstructionBuffer();
+            Initialize(_ownedMachines, buffer, _ownedLogger);
+        }
+
+        /// <summary>
+        /// r8: REBINDS the consumer onto the HOST-owned shared buffer and
+        /// rebuilds the adapter around it (the owned FSMs are preserved —
+        /// episode state stays on the machines, not the buffer). Safe to
+        /// call repeatedly; an explicit test Initialize() is kept.
+        /// </summary>
+        public void BindSharedBuffer(PoseReconstructionBuffer sharedBuffer)
+        {
+            if (sharedBuffer == null || _adapter == null) return;
+            if (ReferenceEquals(buffer, sharedBuffer)) return;
+            buffer = sharedBuffer;
             Initialize(_ownedMachines, buffer, _ownedLogger);
         }
 
