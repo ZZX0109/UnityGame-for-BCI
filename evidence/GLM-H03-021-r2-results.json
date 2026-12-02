@@ -1,0 +1,25 @@
+{
+  "task": "GLM-H03-021",
+  "round": "r2",
+  "date": "2026-12-03",
+  "unity": "2022.3.62f3c1",
+  "filter": "Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests",
+  "result": "Passed",
+  "total": 16,
+  "passed": 16,
+  "failed": 0,
+  "exit_code": 0,
+  "fixes": [
+    "per-slot provenance mask: MappedLandmarks.Provenance[26] carries DEVICE_ESTIMATE (21 measured), KINEMATIC_INFERENCE (5 declared), never null for a valid slot; exposed on the source as LastProvenance after each seam read",
+    "corrected official-ID mapping: thumb CMC now maps to ThumbMetacarpal(3) (was dropped as anchor), thumb Tip(6) measured (was void), little 17-20 -> joints 23-26 (was mis-aliased into ring 20-23); all 21 landmarks map 1:1, InferredJointIds = Palm(2) + metacarpals 7/12/17/22 rigidly lerped wrist->own-finger Proximal",
+    "identity/finite gates: handedness must be exactly Left/Right and confidence finite 0..1 (typed inputs, echoed in output); non-finite landmark/calibration/clock refused fail-closed before any sample is served; Unspecified side refused at the seam"
+  ],
+  "review_points_addressed": {
+    "point1_no_per_output_masks": "MappedLandmarks.Provenance + R2_PerSlotProvenance_Measured21_Inferred5_InvalidNull prove all 26 slots are declared",
+    "point2_only_palm_inferred": "5 declared inference joints (2,7,12,17,22); R2_InferredMetacarpals_LerpFromWristToEachFingerProximal proves the rigid completion",
+    "point3_mapping_semantics": "R2_OfficialIdMapping_ThumbTipIs6_LittleTipIs26 spot-checks the corrected table against the official layout",
+    "point4_handedness_confidence_absent": "MediaPipeObservation carries declared confidence; R2_HandednessAndConfidence_AreTypedOutputs_AndGated",
+    "point5_nonfinite_admitted": "R2_NonFiniteLandmarkOrCalibration_IsRefused + R2_SourceGates cover landmark/calibration/clock/side/confidence gates"
+  },
+  "xml_sha256": "d3fe980f56aadd80"
+}

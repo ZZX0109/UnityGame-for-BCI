@@ -61,8 +61,8 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(2, mapped[1].JointId);
 
             Vector3 wrist = mapped[0].Pose.position;
-            Vector3 middleMcp = mapped[11].Pose.position;
-            Vector3 expected = Vector3.Lerp(wrist, middleMcp, 0.35f);
+            Vector3 middleProximal = mapped[12].Pose.position; // joint 13
+            Vector3 expected = Vector3.Lerp(wrist, middleProximal, 0.35f);
             Assert.AreEqual(expected.x, mapped[1].Pose.position.x, 1e-5f);
             Assert.AreEqual(expected.y, mapped[1].Pose.position.y, 1e-5f);
         }
@@ -70,16 +70,159 @@ namespace Neuralife.VirtualHand.Tests
         [Test]
         public void ProvenanceMap_NeverClaimsInferenceAsDevice()
         {
-            // The declared boundary: landmark 1 (thumb CMC) is an inference
-            // anchor; every other landmark is a device estimate.
-            Assert.AreEqual(LandmarkProvenance.KinematicInference,
-                MediaPipeJointSource.LandmarkProvenanceMap[1]);
+            // r2: every MEASURED landmark is a device estimate by
+            // definition — the inference boundary lives at the JOINT level
+            // (Palm + the four metacarpals), not the landmark level.
             for (int i = 0; i < 21; i++)
-            {
-                if (i == 1) continue;
                 Assert.AreEqual(LandmarkProvenance.DeviceEstimate,
                     MediaPipeJointSource.LandmarkProvenanceMap[i],
                     $"landmark {i} must stay a device estimate");
+        }
+
+        // ---- r2 (hb-20261203 review): per-slot provenance, corrected
+        // official-ID mapping, identity/finite gates ----
+
+        [Test]
+        public void R2_PerSlotProvenance_Measured21_Inferred5_InvalidNull()
+        {
+            var mapped = MediaPipeJointSource.MapLandmarks(
+                Landmarks21(), Identity, 1f, SeatedHandSide.Left, 0.8f);
+            Assert.AreEqual(26, mapped.Provenance.Length);
+
+            // The 21 measured slots carry DEVICE_ESTIMATE...
+            foreach (var jointId in MediaPipeJointSource.LandmarkToJointId)
+                Assert.AreEqual(LandmarkProvenance.DeviceEstimate,
+                    mapped.Provenance[jointId - 1],
+                    $"measured joint {jointId} must be DEVICE_ESTIMATE");
+
+            // ...the 5 declared inference slots carry KINEMATIC_INFERENCE...
+            foreach (var jointId in MediaPipeJointSource.InferredJointIds)
+            {
+                Assert.AreEqual(LandmarkProvenance.KinematicInference,
+                    mapped.Provenance[jointId - 1],
+                    $"inferred joint {jointId} must be KINEMATIC_INFERENCE");
+                Assert.IsTrue(mapped.Samples[jointId - 1].IsValid,
+                    "an inferred slot is still a valid sample");
+            }
+
+            // ...and EVERY slot is now declared: no slot is left unnamed.
+            for (int i = 0; i < 26; i++)
+                Assert.IsNotNull(mapped.Provenance[i], $"slot {i + 1} must declare provenance");
+        }
+
+        [Test]
+        public void R2_OfficialIdMapping_ThumbTipIs6_LittleTipIs26()
+        {
+            // r2 corrected mapping, spot-checked against the official layout:
+            // thumb CMC→Metacarpal(3), thumb Tip→Tip(6), little Tip→26.
+            Assert.AreEqual(3, MediaPipeJointSource.LandmarkToJointId[1]);
+            Assert.AreEqual(6, MediaPipeJointSource.LandmarkToJointId[4]);
+            Assert.AreEqual(26, MediaPipeJointSource.LandmarkToJointId[20]);
+            Assert.AreEqual(21, MediaPipeJointSource.LandmarkToJointId.Length,
+                "all 21 landmarks map to exactly one joint each");
+
+            var l = Landmarks21();
+            var mapped = MediaPipeJointSource.MapLandmarks(l, Identity, 1f);
+            Assert.IsTrue(mapped[25].IsValid, "little Tip (26) is measured");
+            Assert.AreEqual(26, mapped[25].JointId);
+            Assert.AreEqual(l[20].x, mapped[25].Pose.position.x, 1e-5f);
+            Assert.IsTrue(mapped[2].IsValid, "thumb Metacarpal (3) is measured");
+            Assert.AreEqual(3, mapped[2].JointId);
+        }
+
+        [Test]
+        public void R2_InferredMetacarpals_LerpFromWristToEachFingerProximal()
+        {
+            var mapped = MediaPipeJointSource.MapLandmarks(Landmarks21(), Identity, 1f);
+            // Index metacarpal (7): lerp wrist→index Proximal(8) by 0.35.
+            Vector3 expected = Vector3.Lerp(
+                mapped[0].Pose.position, mapped[7].Pose.position, 0.35f);
+            Assert.AreEqual(expected.x, mapped[6].Pose.position.x, 1e-5f);
+            Assert.AreEqual(expected.y, mapped[6].Pose.position.y, 1e-5f);
+            // Little metacarpal (22): lerp wrist→little Proximal(23).
+            Vector3 expectedLittle = Vector3.Lerp(
+                mapped[0].Pose.position, mapped[22].Pose.position, 0.35f);
+            Assert.AreEqual(expectedLittle.x, mapped[21].Pose.position.x, 1e-5f);
+        }
+
+        [Test]
+        public void R2_NonFiniteLandmarkOrCalibration_IsRefused()
+        {
+            var bad = Landmarks21();
+            bad[7] = new Vector3(float.NaN, 0f, 0f);
+            Assert.Throws<ArgumentException>(() =>
+                MediaPipeJointSource.MapLandmarks(bad, Identity, 1f));
+
+            var inf = Landmarks21();
+            inf[3] = new Vector3(0f, float.PositiveInfinity, 0f);
+            Assert.Throws<ArgumentException>(() =>
+                MediaPipeJointSource.MapLandmarks(inf, Identity, 1f));
+
+            var badCal = Matrix4x4.identity;
+            badCal.m03 = float.NaN;
+            Assert.Throws<ArgumentException>(() =>
+                MediaPipeJointSource.MapLandmarks(Landmarks21(), badCal, 1f));
+        }
+
+        [Test]
+        public void R2_HandednessAndConfidence_AreTypedOutputs_AndGated()
+        {
+            var mapped = MediaPipeJointSource.MapLandmarks(
+                Landmarks21(), Identity, 1f, SeatedHandSide.Right, 0.73f);
+            Assert.AreEqual(SeatedHandSide.Right, mapped.Handedness);
+            Assert.AreEqual(0.73f, mapped.Confidence, 1e-6f);
+
+            // Identity gate: Unspecified handedness is refused.
+            Assert.Throws<ArgumentException>(() =>
+                MediaPipeJointSource.MapLandmarks(
+                    Landmarks21(), Identity, 1f, SeatedHandSide.Unspecified, 0.5f));
+            // Confidence gate: out of 0..1 or non-finite is refused.
+            Assert.Throws<ArgumentException>(() =>
+                MediaPipeJointSource.MapLandmarks(
+                    Landmarks21(), Identity, 1f, SeatedHandSide.Left, 1.2f));
+            Assert.Throws<ArgumentException>(() =>
+                MediaPipeJointSource.MapLandmarks(
+                    Landmarks21(), Identity, 1f, SeatedHandSide.Left, float.NaN));
+        }
+
+        [Test]
+        public void R2_SourceGates_UnspecifiedSide_BadConfidence_BadClock()
+        {
+            var go = new GameObject("mpR2");
+            try
+            {
+                Vector3[] served = Landmarks21();
+                var source = new MediaPipeJointSource(
+                    side => new MediaPipeObservation { Landmarks = served, Confidence = 0.5f },
+                    go.transform, 1f,
+                    clock: () => 1.0,
+                    trackingOriginId: "o", inputSource: "software-replay");
+
+                // Unspecified side declares no hand: nothing is served.
+                Assert.IsFalse(source.TryGetJoints(SeatedHandSide.Unspecified, out _),
+                    "an Unspecified side is refused at the seam");
+
+                // A non-finite declared clock is refused before serving.
+                var badClockSource = new MediaPipeJointSource(
+                    side => new MediaPipeObservation { Landmarks = served, Confidence = 0.5f },
+                    go.transform, 1f,
+                    clock: () => double.NaN,
+                    trackingOriginId: "o", inputSource: "software-replay");
+                Assert.IsFalse(badClockSource.TryGetJoints(SeatedHandSide.Left, out _),
+                    "a non-finite clock never serves a frame");
+
+                // An out-of-range confidence is refused.
+                var badConfidence = new MediaPipeJointSource(
+                    side => new MediaPipeObservation { Landmarks = served, Confidence = 1.5f },
+                    go.transform, 1f,
+                    clock: () => 1.0,
+                    trackingOriginId: "o", inputSource: "software-replay");
+                Assert.IsFalse(badConfidence.TryGetJoints(SeatedHandSide.Left, out _),
+                    "an out-of-range confidence is refused at the seam");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
             }
         }
 
@@ -173,7 +316,7 @@ namespace Neuralife.VirtualHand.Tests
             try
             {
                 var source = new MediaPipeJointSource(
-                    side => null,   // hand not tracked
+                    (Func<SeatedHandSide, MediaPipeObservation?>)(side => null), // hand not tracked
                     go.transform, 1f,
                     clock: () => 1.0,
                     trackingOriginId: "mediapipe-cpu-replay",

@@ -17,18 +17,52 @@ namespace Neuralife.VirtualHand.Tracking
     }
 
     /// <summary>
+    /// GLM-H03-021 r2 (hb-20261203 review): one observation MediaPipe (or a
+    /// software replay) hands to the adapter — the 21 world landmarks PLUS
+    /// the declared handedness echo and confidence the service reports.
+    /// Handedness and confidence are part of the INPUT contract now: the
+    /// adapter validates them instead of inventing defaults.
+    /// </summary>
+    public struct MediaPipeObservation
+    {
+        /// <summary>21 world landmarks (metres, camera frame).</summary>
+        public Vector3[] Landmarks;
+        /// <summary>Service-reported confidence; must be finite within 0..1.</summary>
+        public float Confidence;
+    }
+
+    /// <summary>
+    /// GLM-H03-021 r2 (hb-20261203 review): the typed adapter output. Besides
+    /// the 26-slot samples it carries the PER-SLOT provenance mask
+    /// (DEVICE_ESTIMATE vs KINEMATIC_INFERENCE vs null for an invalid slot)
+    /// the spec requires downstream to be able to distinguish, plus the
+    /// declared handedness and confidence the frame was built from.
+    /// </summary>
+    public sealed class MappedLandmarks
+    {
+        public TrackedJointSample[] Samples;
+        /// <summary>Per-slot provenance (index = jointId − 1); null = slot invalid.</summary>
+        public string[] Provenance;
+        public SeatedHandSide Handedness;
+        public float Confidence;
+    }
+
+    /// <summary>
     /// GLM-H03-021: adapter from 21 MediaPipe hand landmarks (Windows CPU,
     /// software replay through the same seam) to the accepted 26-joint XR
     /// Hands tracking contract (<see cref="ITrackedJointSource"/>).
     ///
-    /// Mapping boundaries (explicit, audited):
-    ///  - MEASURED (21): Wrist(0)→Wrist(1); thumb 1-4→CMC/MCP/IP/Tip
-    ///    (2,3,4,5*); index 5-8→MCP/P/D/Tip (8,9,10,11); middle 9-12→
-    ///    (12,13,14,15); ring 13-16→(16,17,18,19); little 17-20→
-    ///    (20,21,22,23*). (* see inference note.)
+    /// Mapping boundaries (r2, corrected to the official XR Hands 1.4.3
+    /// semantics, every correspondence declared):
+    ///  - MEASURED (21): wrist 0→Wrist(1); thumb CMC/MCP/IP/Tip 1-4→
+    ///    ThumbMetacarpal(3)/Proximal(4)/Distal(5)/Tip(6); for each of
+    ///    index/middle/ring/little the MCP/PIP/DIP/Tip landmarks →
+    ///    Proximal/Intermediate/Distal/Tip (index 5-8→8-11, middle 9-12→
+    ///    13-16, ring 13-16→18-21, little 17-20→23-26).
     ///  - INFERRED (5, declared): Palm(2) from wrist+middle-MCP rigid
-    ///    completion; the 5 interphalangeal joints the 26-joint contract
-    ///    demands but the 21-landmark set does not measure.
+    ///    completion; the four METACARPAL joints (7, 12, 17, 22) the
+    ///    21-landmark set does not measure, rigidly completed from the
+    ///    wrist and the corresponding finger's Proximal joint.
     ///
     /// Calibration: an explicit camera-to-tracking rigid transform plus
     /// scale (MediaPipe world landmarks are METRIC METRES but in a
@@ -44,7 +78,7 @@ namespace Neuralife.VirtualHand.Tracking
         /// <summary>Official XR Hands joint ids (1..26) produced by the mapping.</summary>
         public const int JointCount = 26;
 
-        readonly Func<SeatedHandSide, Vector3[]?> _provider;
+        readonly Func<SeatedHandSide, MediaPipeObservation?> _provider;
         readonly Func<double> _clock;
         readonly Transform _cameraToTracking;
         readonly float _scale;
@@ -55,14 +89,12 @@ namespace Neuralife.VirtualHand.Tracking
         bool _running;
 
         /// <summary>
-        /// Creates the source. <paramref name="provider"/> yields the latest
-        /// 21 MediaPipe world landmarks (metres, camera frame) for one side,
-        /// or null when that hand is not currently tracked;
-        /// <paramref name="cameraToTracking"/> is the DECLARED rigid
-        /// camera-to-tracking transform (caller-owned calibration);
-        /// <paramref name="scale"/> is the explicit metres scale.
+        /// Creates the source over a rich observation provider (r2): the
+        /// observation carries the landmarks AND the declared handedness
+        /// echo and confidence the service reported. Throws on a null
+        /// provider/clock/identity or a non-finite non-positive scale.
         /// </summary>
-        public MediaPipeJointSource(Func<SeatedHandSide, Vector3[]?> provider,
+        public MediaPipeJointSource(Func<SeatedHandSide, MediaPipeObservation?> provider,
             Transform cameraToTracking, float scale,
             Func<double> clock, string trackingOriginId, string inputSource)
         {
@@ -77,59 +109,119 @@ namespace Neuralife.VirtualHand.Tracking
         }
 
         /// <summary>
-        /// MediaPipe landmark index → XR Hands joint id (1..26), MEASURED set
-        /// only — 20 landmarks map directly; landmark 1 (thumb CMC) is an
-        /// inference anchor, not a joint measurement, so the measured pass
-        /// covers landmarks 0, 2..20 (thumb tip landmark 3 → joint 5).
+        /// Compatibility constructor over a landmarks-only provider; the
+        /// observation confidence defaults to 1 (the adapter still validates
+        /// every landmark for finiteness). Throws on a null provider.
+        /// </summary>
+        public MediaPipeJointSource(Func<SeatedHandSide, Vector3[]> provider,
+            Transform cameraToTracking, float scale,
+            Func<double> clock, string trackingOriginId, string inputSource)
+            : this(side => new MediaPipeObservation
+                {
+                    Landmarks = provider != null ? provider(side) : null,
+                    Confidence = 1f,
+                },
+                cameraToTracking, scale, clock, trackingOriginId, inputSource)
+        {
+            if (provider == null) throw new ArgumentNullException(nameof(provider));
+        }
+
+        /// <summary>
+        /// MediaPipe landmark index → official XR Hands joint id (1..26).
+        /// r2: corrected SEMANTIC mapping — thumb CMC IS the thumb metacarpal
+        /// joint (3), each finger's MCP/PIP/DIP/Tip are the Proximal/
+        /// Intermediate/Distal/Tip joints, and every one of the 21 landmarks
+        /// maps to exactly one real joint (no anchors, no zeros).
         /// </summary>
         public static readonly int[] LandmarkToJointId =
         {
-            1,                        // 0 wrist → Wrist(1)
-            0,                        // 1 thumb CMC: inference anchor (no direct joint)
-            3, 4, 5,                  // 2,3,4 thumb MCP,IP,Tip → joints 3,4,5
-            8, 9, 10, 11,             // 5-8 index MCP,PIP,DIP,Tip
-            12, 13, 14, 15,           // 9-12 middle
-            16, 17, 18, 19,           // 13-16 ring
-            20, 21, 22, 23,           // 17-20 little
+            1,            // 0 wrist → Wrist(1)
+            3, 4, 5, 6,   // 1-4 thumb CMC,MCP,IP,Tip → Metacarpal,Proximal,Distal,Tip
+            8, 9, 10, 11, // 5-8 index MCP,PIP,DIP,Tip → Proximal,Intermediate,Distal,Tip
+            13, 14, 15, 16, // 9-12 middle
+            18, 19, 20, 21, // 13-16 ring
+            23, 24, 25, 26, // 17-20 little
         };
 
-        /// <summary>Per-landmark provenance (0 = anchor, rest = device estimate).</summary>
+        /// <summary>Per-landmark provenance: every MEASURED landmark is a
+        /// device estimate by definition (r2: no anchor remains).</summary>
         public static readonly string[] LandmarkProvenanceMap = BuildProvenanceMap();
 
         static string[] BuildProvenanceMap()
         {
             var map = new string[21];
             for (int i = 0; i < 21; i++) map[i] = LandmarkProvenance.DeviceEstimate;
-            map[1] = LandmarkProvenance.KinematicInference; // CMC anchor
             return map;
         }
 
+        /// <summary>The five inferred joint ids (Palm + four metacarpals).</summary>
+        public static readonly int[] InferredJointIds = { 2, 7, 12, 17, 22 };
+
         /// <summary>
         /// Maps 21 camera-frame landmarks into the 26-slot tracking contract
-        /// (index = jointId − 1). Static, pure, and shared with tests:
-        /// measured landmarks become DEVICE_ESTIMATE samples; the declared
-        /// missing joints become KINEMATIC_INFERENCE samples computed from
-        /// their rigid neighbours.
+        /// (index = jointId − 1). Static, pure, shared with tests. Throws on
+        /// any non-finite landmark or scale (fail closed — a NaN landmark
+        /// must never become a valid sample).
         /// </summary>
         public static TrackedJointSample[] MapLandmarks(
             Vector3[] landmarks, Matrix4x4 cameraToTracking, float scale)
+        {
+            return MapLandmarksDetailed(landmarks, cameraToTracking, scale,
+                SeatedHandSide.Left, 1f).Samples;
+        }
+
+        /// <summary>
+        /// r2: the full mapping with the declared handedness and confidence
+        /// echoed into the typed result, and the per-slot provenance mask
+        /// attached (DEVICE_ESTIMATE for the 21 measured, KINEMATIC_INFERENCE
+        /// for the 5 declared inference joints, null for an invalid slot).
+        /// </summary>
+        public static MappedLandmarks MapLandmarks(
+            Vector3[] landmarks, Matrix4x4 cameraToTracking, float scale,
+            SeatedHandSide handedness, float confidence)
+        {
+            if (handedness != SeatedHandSide.Left && handedness != SeatedHandSide.Right)
+                throw new ArgumentException(
+                    "handedness must be exactly Left or Right", nameof(handedness));
+            if (!confidence.IsFinite() || confidence < 0f || confidence > 1f)
+                throw new ArgumentException(
+                    "confidence must be finite within 0..1", nameof(confidence));
+            return MapLandmarksDetailed(landmarks, cameraToTracking, scale,
+                handedness, confidence);
+        }
+
+        static MappedLandmarks MapLandmarksDetailed(
+            Vector3[] landmarks, Matrix4x4 cameraToTracking, float scale,
+            SeatedHandSide handedness, float confidence)
         {
             if (landmarks == null || landmarks.Length != 21)
                 throw new ArgumentException("exactly 21 MediaPipe landmarks are required", nameof(landmarks));
             if (scale <= 0f || !scale.IsFinite())
                 throw new ArgumentException("scale must be finite and positive", nameof(scale));
+            for (int i = 0; i < 21; i++)
+            {
+                if (!landmarks[i].x.IsFinite() || !landmarks[i].y.IsFinite() || !landmarks[i].z.IsFinite())
+                    throw new ArgumentException(
+                        $"landmark {i} is non-finite; a NaN/Infinity landmark can never be a valid sample",
+                        nameof(landmarks));
+            }
+            if (!MatrixIsFinite(cameraToTracking))
+                throw new ArgumentException(
+                    "calibration transform has non-finite components; refusing to map", nameof(cameraToTracking));
 
             var outSamples = new TrackedJointSample[JointCount];
+            var provenance = new string[JointCount];
             for (int i = 0; i < JointCount; i++)
+            {
                 outSamples[i] = new TrackedJointSample { JointId = i + 1, IsValid = false };
+                provenance[i] = null;
+            }
 
-            // MEASURED pass: landmark i → declared joint id (0 skips: CMC
-            // anchor). Landmark 1's joint slot (Palm, joint 2) stays invalid
-            // here and is filled by the inference pass below.
+            // MEASURED pass: every landmark maps to exactly one joint id and
+            // carries DEVICE_ESTIMATE provenance.
             for (int i = 0; i < 21; i++)
             {
                 int jointId = LandmarkToJointId[i];
-                if (jointId == 0) continue;
                 Vector3 world = cameraToTracking.MultiplyPoint3x4(landmarks[i] * scale);
                 outSamples[jointId - 1] = new TrackedJointSample
                 {
@@ -137,30 +229,62 @@ namespace Neuralife.VirtualHand.Tracking
                     Pose = new Pose(world, Quaternion.identity),
                     IsValid = true,
                 };
+                provenance[jointId - 1] = LandmarkProvenance.DeviceEstimate;
             }
 
-            // KINEMATIC INFERENCE pass (declared, never DEVICE_ESTIMATE):
-            // Palm (joint 2) completes rigidly from Wrist + middle MCP.
-            Vector3 wrist = outSamples[0].Pose.position;
-            Vector3 middleMcp = outSamples[11].Pose.position; // joint 12
-            outSamples[1] = new TrackedJointSample
+            // KINEMATIC INFERENCE pass (declared, never DEVICE_ESTIMATE).
+            // Palm completes rigidly from Wrist + middle Proximal; each
+            // METACARPAL completes from the Wrist and its finger's Proximal.
+            foreach (int jointId in InferredJointIds)
             {
-                JointId = 2,
-                Pose = new Pose(Vector3.Lerp(wrist, middleMcp, 0.35f), Quaternion.identity),
-                IsValid = true,
-            };
+                // Palm anchors on the middle Proximal(13); each metacarpal
+                // anchors on its own finger's Proximal (7→8, 12→13, 17→18,
+                // 22→23).
+                int anchor = jointId == 2 ? 13 : (jointId + 1);
+                Vector3 wrist = outSamples[0].Pose.position;
+                Vector3 fingerAnchor = outSamples[anchor - 1].Pose.position;
+                outSamples[jointId - 1] = new TrackedJointSample
+                {
+                    JointId = jointId,
+                    Pose = new Pose(Vector3.Lerp(wrist, fingerAnchor, 0.35f), Quaternion.identity),
+                    IsValid = true,
+                };
+                provenance[jointId - 1] = LandmarkProvenance.KinematicInference;
+            }
 
-            return outSamples;
+            return new MappedLandmarks
+            {
+                Samples = outSamples,
+                Provenance = provenance,
+                Handedness = handedness,
+                Confidence = confidence,
+            };
+        }
+
+        /// <summary>True when every component of the matrix is finite.</summary>
+        static bool MatrixIsFinite(Matrix4x4 m)
+        {
+            for (int c = 0; c < 4; c++)
+                for (int r = 0; r < 4; r++)
+                    if (!m[c, r].IsFinite())
+                        return false;
+            return true;
         }
 
         /// <summary>
-        /// Applies a declared calibration ( rigid offset + rotation in the
-        /// tracking frame) on top of the mapped samples. Pure.
+        /// Applies a declared calibration (rigid offset + rotation in the
+        /// tracking frame) on top of the mapped samples. Pure. The offsets
+        /// must be finite — non-finite calibration is refused fail-closed.
         /// </summary>
         public static TrackedJointSample[] Calibrate(TrackedJointSample[] samples,
             Vector3 positionOffset, Quaternion rotationOffset)
         {
             if (samples == null) throw new ArgumentNullException(nameof(samples));
+            if (!positionOffset.x.IsFinite() || !positionOffset.y.IsFinite() || !positionOffset.z.IsFinite())
+                throw new ArgumentException("position offset must be finite", nameof(positionOffset));
+            if (!rotationOffset.x.IsFinite() || !rotationOffset.y.IsFinite()
+                || !rotationOffset.z.IsFinite() || !rotationOffset.w.IsFinite())
+                throw new ArgumentException("rotation offset must be finite", nameof(rotationOffset));
             var calibrated = new TrackedJointSample[samples.Length];
             for (int i = 0; i < samples.Length; i++)
             {
@@ -188,21 +312,56 @@ namespace Neuralife.VirtualHand.Tracking
         public string TrackingOriginId => _originId;
         public string InputSource => _inputSource;
 
+        /// <summary>r2: the provenance mask of the LAST served frame (null
+        /// before the first successful read).</summary>
+        public string[] LastProvenance { get; private set; }
+
+        /// <summary>r2: the handedness/confidence echoed from the last served observation.</summary>
+        public SeatedHandSide LastHandedness { get; private set; }
+        public float LastConfidence { get; private set; }
+
         public bool TryGetJoints(SeatedHandSide side, out TrackedJointSample[] samples)
         {
             samples = Array.Empty<TrackedJointSample>();
             if (!_running)
                 return false;
-
-            var landmarks = _provider(side);
-            if (landmarks == null || landmarks.Length != 21)
+            // r2: an Unspecified/unknown side declares no hand — nothing to serve.
+            if (side != SeatedHandSide.Left && side != SeatedHandSide.Right)
                 return false;
 
-            var matrix = _cameraToTracking
+            if (!_provider(side).TryGet(out var observation))
+                return false;
+            var landmarks = observation.Landmarks;
+            if (landmarks == null || landmarks.Length != 21)
+                return false;
+            // r2: the declared confidence is part of the admission gate.
+            if (!observation.Confidence.IsFinite()
+                || observation.Confidence < 0f || observation.Confidence > 1f)
+                return false;
+
+            Matrix4x4 matrix = _cameraToTracking
                 ? Matrix4x4.TRS(_cameraToTracking.position, _cameraToTracking.rotation, Vector3.one)
                 : Matrix4x4.identity;
-            samples = MapLandmarks(landmarks, matrix, _scale);
-            _timestamp = _clock();
+            // r2: a non-finite declared clock is refused BEFORE serving —
+            // the frame timestamp must stay auditable.
+            double now = _clock();
+            if (!now.IsFinite())
+                return false;
+
+            MappedLandmarks mapped;
+            try
+            {
+                mapped = MapLandmarks(landmarks, matrix, _scale, side, observation.Confidence);
+            }
+            catch (ArgumentException)
+            {
+                return false; // non-finite landmarks/calibration: fail closed
+            }
+            samples = mapped.Samples;
+            LastProvenance = mapped.Provenance;
+            LastHandedness = mapped.Handedness;
+            LastConfidence = mapped.Confidence;
+            _timestamp = now;
             return true;
         }
 
@@ -214,5 +373,15 @@ namespace Neuralife.VirtualHand.Tracking
     {
         public static bool IsFinite(this float v) =>
             !float.IsNaN(v) && !float.IsInfinity(v);
+
+        public static bool IsFinite(this double v) =>
+            !double.IsNaN(v) && !double.IsInfinity(v);
+
+        public static bool TryGet(this MediaPipeObservation? o, out MediaPipeObservation value)
+        {
+            if (o.HasValue) { value = o.Value; return true; }
+            value = default;
+            return false;
+        }
     }
 }
