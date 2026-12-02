@@ -198,8 +198,16 @@ namespace Neuralife.VirtualHand.Interaction
             // cannot start or continue an episode. A STALE frame (older
             // epoch or sequence than the latest recorded) also refuses: it
             // must never REPLACE the latest evidence.
-            string key = $"{s.Hand}/{s.Finger}";
-            if (_missingJointsByChannel.TryGetValue(key, out var missingList) &&
+            string channel = $"{s.Hand}/{s.Finger}";
+            // r4 review: required joints DECLARED but never audited is not a
+            // bypass — a channel with no recorded frame evidence yet cannot
+            // open or continue an episode on the strength of missing data.
+            if (_requiredChannels.Contains(channel) &&
+                !_frameEpochByChannel.ContainsKey(channel))
+            {
+                return ContactEligibilityReason.TrackingLost;
+            }
+            if (_missingJointsByChannel.TryGetValue(channel, out var missingList) &&
                 missingList.Count > 0)
             {
                 // r3: the latest audited frame for this finger is missing
@@ -327,7 +335,8 @@ namespace Neuralife.VirtualHand.Interaction
                         return;
                     }
                     _episodes[i] = new ContactEpisodeRecord(id, e.Hand, e.Finger, e.ObjectId,
-                        _episodes[i].DownTimeSeconds, _episodes[i].DownSequence, e.Time, true, e);
+                        _episodes[i].DownTimeSeconds, _episodes[i].DownSequence, e.Time, true, e,
+                        _episodes[i].DownFrameEpoch, _episodes[i].DownFrameSequence);
                     return;
                 }
             }
@@ -372,6 +381,7 @@ namespace Neuralife.VirtualHand.Interaction
         // the evidence can be audited against the joint contract without
         // re-running the frame.
         readonly HashSet<string> _requiredJoints = new HashSet<string>();
+        readonly HashSet<string> _requiredChannels = new HashSet<string>();
         readonly Dictionary<string, string> _jointEvidence = new Dictionary<string, string>();
         readonly Dictionary<string, long> _frameEpochByChannel = new Dictionary<string, long>();
         readonly Dictionary<string, ulong> _frameSeqByChannel = new Dictionary<string, ulong>();
@@ -387,6 +397,7 @@ namespace Neuralife.VirtualHand.Interaction
         public void DeclareRequiredJoints(FingerContactHand hand, FingerContactFinger finger,
             IEnumerable<int> officialJointIds)
         {
+            _requiredChannels.Add($"{hand}/{finger}");
             foreach (var id in officialJointIds)
             {
                 _requiredJoints.Add($"{hand}/{finger}/{id}");
@@ -417,6 +428,17 @@ namespace Neuralife.VirtualHand.Interaction
             if (_frameEpochByChannel.TryGetValue(channel, out var prevEpoch))
             {
                 var prevSeq = _frameSeqByChannel[channel];
+                // r4 review: an IDENTICAL frame identity (epoch + sequence)
+                // must not overwrite the audited evidence either — only a
+                // strictly ADVANCING identity may replace it. Otherwise a
+                // different frame reusing the same stamps silently rewrites
+                // the missing-joint record.
+                if (frameEpoch == prevEpoch && frameSequence == prevSeq)
+                {
+                    _refusals.Add($"DUPLICATE_FRAME {channel} epoch={frameEpoch} seq={frameSequence} — " +
+                        "identical frame identity cannot overwrite the audited evidence");
+                    return;
+                }
                 if (frameEpoch < prevEpoch ||
                     (frameEpoch == prevEpoch && frameSequence < prevSeq))
                 {

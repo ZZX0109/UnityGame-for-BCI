@@ -48,8 +48,18 @@ namespace Neuralife.VirtualHand.Interaction
         readonly Func<double> _clock;
         readonly List<FingerContactEvent> _emitted = new List<FingerContactEvent>();
 
+        /// <summary>r4 review: optional evidence logger wired INTO the host
+        /// call chain (never null = legacy behavior unchanged).</summary>
+        readonly ContactEpisodeEvidenceLogger _evidence;
+
         /// <summary>r4: per-side identity of the last frame actually consumed (epoch+sequence).</summary>
         readonly (int Segment, ulong Sequence)?[] _lastConsumed = new (int, ulong)?[2];
+
+        /// <summary>r4 review: reusable 26-slot buffer for joint-evidence reporting.</summary>
+        readonly TrackedJointSample[] _jointEvidenceBuffer = new TrackedJointSample[26];
+
+        /// <summary>r4 review: valid samples the wired evidence logger refused (audit counter).</summary>
+        public int EvidenceGatedSamples { get; private set; }
 
         /// <summary>Events emitted while processing (H08 grammar, ordered).</summary>
         public IReadOnlyList<FingerContactEvent> Emitted => _emitted;
@@ -66,12 +76,30 @@ namespace Neuralife.VirtualHand.Interaction
         /// </summary>
         public FrameContactAdapter(FingerContactStateMachine[] stateMachines,
             PoseReconstructionBuffer poseSource, Func<double> clock)
+            : this(stateMachines, poseSource, clock, null)
+        {
+        }
+
+        /// <summary>
+        /// r4 review: overload binding an evidence logger INTO the host call
+        /// chain. When <paramref name="evidence"/> is non-null the adapter
+        ///  (1) records the per-finger joint evidence for EVERY frame it
+        /// consumes, BEFORE any sample reaches the state machine, so a
+        /// missing required joint gates eligibility even when the machine
+        /// would still accept the sample; (2) refuses to step samples the
+        /// logger marks ineligible (typed refusal, no machine mutation);
+        /// (3) records every drained event through the logger.
+        /// </summary>
+        public FrameContactAdapter(FingerContactStateMachine[] stateMachines,
+            PoseReconstructionBuffer poseSource, Func<double> clock,
+            ContactEpisodeEvidenceLogger evidence)
         {
             if (stateMachines == null || stateMachines.Length != 2)
                 throw new ArgumentException("exactly two per-hand state machines are required", nameof(stateMachines));
             _machines = stateMachines;
             _poseSource = poseSource ?? throw new ArgumentNullException(nameof(poseSource));
             _clock = clock ?? throw new ArgumentNullException(nameof(clock));
+            _evidence = evidence;
         }
 
         /// <summary>
@@ -145,6 +173,29 @@ namespace Neuralife.VirtualHand.Interaction
                 _lastConsumed[sideIdx] = identity;
             }
 
+            // r4 review: the consumed frame's joint evidence is audited for
+            // EVERY finger channel of this hand BEFORE any sample reaches
+            // the machines — a frame missing required joints can then never
+            // bypass the eligibility gate. Epoch = frame segment, sequence =
+            // frame sequence (the adapter's own identity lattice).
+            if (_evidence != null)
+            {
+                for (int i = 0; i < 26; i++)
+                {
+                    _jointEvidenceBuffer[i] = new TrackedJointSample
+                    {
+                        JointId = i + 1,
+                        IsValid = snapshot[i].HasPose && snapshot[i].Valid,
+                    };
+                }
+                for (int f = 0; f < 5; f++)
+                {
+                    _evidence.RecordJointEvidence(hand, (FingerContactFinger)f,
+                        _jointEvidenceBuffer, snapshot[0].FrameSegment,
+                        snapshot[0].FrameSequence);
+                }
+            }
+
             for (int f = 0; f < 5; f++)
             {
                 int idx = DistalIndices[f];
@@ -159,6 +210,31 @@ namespace Neuralife.VirtualHand.Interaction
 
                 var obs = observations[idx];
                 bool hasObservation = !obs.Equals(default(CollisionObservation));
+
+                // r4 review: a VALID sample must pass the wired evidence
+                // gate before it may start or continue an episode. Invalid
+                // samples (revocations) above are never gated — the Cancel
+                // path must stay alive.
+                if (_evidence != null)
+                {
+                    var probe = new FingerContactSample
+                    {
+                        Hand = hand,
+                        Finger = finger,
+                        ObjectId = hasObservation ? obs.ObjectId : 0,
+                        SignedDistance = hasObservation ? obs.SignedDistance : 1f,
+                        Point = hasObservation ? obs.Point : joint.Pose.position,
+                        Normal = hasObservation ? obs.Normal : Vector3.up,
+                        Time = timestamp,
+                        Valid = true,
+                        TruthSource = FingerContactTruthSource.EngineCollision,
+                    };
+                    if (_evidence.EvaluateEligibility(in probe) != ContactEligibilityReason.Eligible)
+                    {
+                        EvidenceGatedSamples++;  // typed refusal, no machine mutation
+                        continue;
+                    }
+                }
                 if (!hasObservation)
                 {
                     // tracked but not touching anything
@@ -256,7 +332,13 @@ namespace Neuralife.VirtualHand.Interaction
         void Drain()
         {
             foreach (var m in _machines)
-                _emitted.AddRange(m.DrainEvents());
+            {
+                var events = m.DrainEvents();
+                _emitted.AddRange(events);
+                // r4 review: drained events ARE the evidence feed — every
+                // Down/Up/Cancel the machines emit reaches the logger.
+                _evidence?.Record(events);
+            }
         }
     }
 }

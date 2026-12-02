@@ -527,5 +527,200 @@ namespace Neuralife.VirtualHand.Tests
             StringAssert.Contains("epoch=5", trace[0]);
             StringAssert.Contains("fseq=77", trace[0]);
         }
+
+        // ------------------------------------------------------------------
+        // r4 review (hb-20261202-1613): runtime caller chain, missing-frame
+        // gating, duplicate-identity refusal, closed-episode identity
+        // ------------------------------------------------------------------
+
+        static readonly int[] R4TipSlots = { 5, 10, 15, 20, 25 };
+
+        static PoseReconstructionBuffer.ReconstructedJoint[] R4Snapshot(
+            int skipSlot, int segment, ulong sequence)
+        {
+            var snap = new PoseReconstructionBuffer.ReconstructedJoint[26];
+            for (int i = 0; i < 26; i++)
+            {
+                bool valid = i != skipSlot;
+                snap[i] = new PoseReconstructionBuffer.ReconstructedJoint
+                {
+                    HasPose = valid,
+                    Valid = valid,
+                    Measured = true,
+                    Provenance = "device",
+                    Origin = PoseReconstructionBuffer.SampleOrigin.Fresh,
+                    Pose = new Pose(new Vector3(0, 0, 0), Quaternion.identity),
+                    Timestamp = 1.0,
+                    FrameSegment = segment,
+                    FrameSequence = sequence,
+                };
+            }
+            return snap;
+        }
+
+        [Test]
+        public void R4_ClosedEpisode_PreservesDownFrameIdentity()
+        {
+            var logger = new ContactEpisodeEvidenceLogger();
+            var samples = new TrackedJointSample[26];
+            for (int id = 1; id <= 26; id++)
+            {
+                samples[id - 1] = new TrackedJointSample
+                {
+                    JointId = id, Pose = new Pose(Vector3.zero, Quaternion.identity),
+                    IsValid = true,
+                };
+            }
+            logger.RecordJointEvidence(FingerContactHand.Left, FingerContactFinger.Index,
+                samples, frameEpoch: 5, frameSequence: 77);
+            logger.RecordEvent(new FingerContactEvent
+            {
+                Type = FingerContactEventType.Down, Hand = FingerContactHand.Left,
+                Finger = FingerContactFinger.Index, ObjectId = 9, Time = 1.0, Sequence = 10,
+            });
+            logger.RecordEvent(new FingerContactEvent
+            {
+                Type = FingerContactEventType.Up, Hand = FingerContactHand.Left,
+                Finger = FingerContactFinger.Index, ObjectId = 9, Time = 2.0, Sequence = 11,
+            });
+
+            Assert.AreEqual(1, logger.Episodes.Count);
+            var ep = logger.Episodes[0];
+            Assert.IsTrue(ep.TerminalKnown, "the episode closed");
+            Assert.AreEqual(5, ep.DownFrameEpoch,
+                "the CLOSED record must keep the Down frame epoch (no zero-rebuild)");
+            Assert.AreEqual(77UL, ep.DownFrameSequence,
+                "the CLOSED record must keep the Down frame sequence");
+            StringAssert.Contains("epoch=5", logger.ReplayTrace()[0]);
+            StringAssert.Contains("fseq=77", logger.ReplayTrace()[0]);
+        }
+
+        [Test]
+        public void R4_DuplicateFrameIdentity_CannotOverwriteEvidence()
+        {
+            var logger = new ContactEpisodeEvidenceLogger();
+            logger.DeclareRequiredJoints(FingerContactHand.Left, FingerContactFinger.Index,
+                new[] { 7, 11 });
+
+            TrackedJointSample[] Frame(bool tipValid)
+            {
+                var s = new TrackedJointSample[26];
+                for (int id = 1; id <= 26; id++)
+                {
+                    s[id - 1] = new TrackedJointSample
+                    {
+                        JointId = id, Pose = new Pose(Vector3.zero, Quaternion.identity),
+                        IsValid = (id != 11) || tipValid,
+                    };
+                }
+                return s;
+            }
+
+            // Frame (epoch 3, seq 10): tip missing.
+            logger.RecordJointEvidence(FingerContactHand.Left, FingerContactFinger.Index,
+                Frame(tipValid: false), 3, 10);
+            StringAssert.Contains("missing=[11]",
+                logger.JointEvidenceOf(FingerContactHand.Left, FingerContactFinger.Index));
+
+            // A DIFFERENT frame reusing the IDENTICAL (epoch, sequence) —
+            // one that would hide the previously missing joint — must be
+            // refused, never silently rewrite the audit.
+            logger.RecordJointEvidence(FingerContactHand.Left, FingerContactFinger.Index,
+                Frame(tipValid: true), 3, 10);
+            StringAssert.Contains("DUPLICATE_FRAME",
+                logger.Refusals[logger.Refusals.Count - 1]);
+            StringAssert.Contains("missing=[11]",
+                logger.JointEvidenceOf(FingerContactHand.Left, FingerContactFinger.Index),
+                "the identical-stamps frame did not overwrite the audited evidence");
+
+            // And eligibility stays gated by the preserved (missing) evidence.
+            Assert.AreEqual(ContactEligibilityReason.TrackingLost, logger.EvaluateEligibility(Sample(
+                FingerContactHand.Left, FingerContactFinger.Index, 1, Enter, 4.0)));
+        }
+
+        [Test]
+        public void R4_RequiredJointsNeverAudited_RefuseEligibility()
+        {
+            var logger = new ContactEpisodeEvidenceLogger();
+            logger.DeclareRequiredJoints(FingerContactHand.Left, FingerContactFinger.Index,
+                new[] { 7, 11 });
+            Assert.AreEqual(ContactEligibilityReason.TrackingLost, logger.EvaluateEligibility(Sample(
+                FingerContactHand.Left, FingerContactFinger.Index, 42, Enter, 1.0)),
+                "declared required joints with NO audited frame evidence must not bypass the gate");
+        }
+
+        [Test]
+        public void R4_AdapterChain_MissingRequiredJoint_GatesEpisode()
+        {
+            var machines = new[]
+            {
+                new FingerContactStateMachine(Enter, Exit, 2, 2),
+                new FingerContactStateMachine(Enter, Exit, 2, 2),
+            };
+            var logger = new ContactEpisodeEvidenceLogger();
+            logger.DeclareRequiredJoints(FingerContactHand.Left, FingerContactFinger.Index,
+                new[] { 7, 8, 11 }); // IndexMC, IndexProximal, IndexTip
+            var adapter = new FrameContactAdapter(machines, new PoseReconstructionBuffer(),
+                () => 100.0, logger);
+            var obs = new FrameContactAdapter.CollisionObservation[26];
+            obs[R4TipSlots[1]] = new FrameContactAdapter.CollisionObservation
+            {
+                ObjectId = 42, Point = Vector3.zero,
+                Normal = Vector3.up, SignedDistance = -0.01f,
+            };
+
+            // Frame 1: IndexProximal (joint 8 -> slot 7) missing while the
+            // fingertip pose itself is valid and touching.
+            adapter.ProcessFrame(SeatedHandSide.Left, R4Snapshot(7, 1, 1), obs, 100.0);
+            Assert.AreEqual(1, adapter.EvidenceGatedSamples,
+                "the gated sample never reached the machine");
+            Assert.AreEqual(0, adapter.Emitted.Count,
+                "no Down from a frame missing required joints");
+            StringAssert.Contains("missing=[8]",
+                logger.JointEvidenceOf(FingerContactHand.Left, FingerContactFinger.Index));
+
+            // Frames 2+3: full evidence -> the touch path proceeds (debounce 2).
+            adapter.ProcessFrame(SeatedHandSide.Left, R4Snapshot(-1, 1, 2), obs, 100.1);
+            adapter.ProcessFrame(SeatedHandSide.Left, R4Snapshot(-1, 1, 3), obs, 100.2);
+            Assert.AreEqual(1, System.Linq.Enumerable.Count(
+                System.Linq.Enumerable.Where(adapter.Emitted, e => e.Type == FingerContactEventType.Down)),
+                "exactly one Down once the gate passes");
+            Assert.AreEqual(1, logger.Episodes.Count, "the episode reached the evidence log");
+            Assert.AreEqual(42, logger.Episodes[0].ObjectId);
+        }
+
+        [Test]
+        public void R4_AdapterChain_FullEpisode_BindsAndPreservesFrameIdentity()
+        {
+            var machines = new[]
+            {
+                new FingerContactStateMachine(Enter, Exit, 2, 2),
+                new FingerContactStateMachine(Enter, Exit, 2, 2),
+            };
+            var logger = new ContactEpisodeEvidenceLogger();
+            logger.DeclareRequiredJoints(FingerContactHand.Left, FingerContactFinger.Index,
+                new[] { 7, 8, 11 });
+            var adapter = new FrameContactAdapter(machines, new PoseReconstructionBuffer(),
+                () => 100.0, logger);
+            var touch = new FrameContactAdapter.CollisionObservation[26];
+            touch[R4TipSlots[1]] = new FrameContactAdapter.CollisionObservation
+            {
+                ObjectId = 42, Point = Vector3.zero,
+                Normal = Vector3.up, SignedDistance = -0.01f,
+            };
+            var far = new FrameContactAdapter.CollisionObservation[26];
+
+            adapter.ProcessFrame(SeatedHandSide.Left, R4Snapshot(-1, 1, 1), touch, 100.0);
+            adapter.ProcessFrame(SeatedHandSide.Left, R4Snapshot(-1, 1, 2), touch, 100.1); // Down
+            adapter.ProcessFrame(SeatedHandSide.Left, R4Snapshot(-1, 1, 3), far, 100.2);
+            adapter.ProcessFrame(SeatedHandSide.Left, R4Snapshot(-1, 1, 4), far, 100.3); // Up
+
+            Assert.AreEqual(1, logger.Episodes.Count);
+            var ep = logger.Episodes[0];
+            Assert.IsTrue(ep.TerminalKnown, "Up closed the episode end to end");
+            Assert.AreEqual(1, ep.DownFrameEpoch, "the Down frame epoch is bound through the adapter chain");
+            Assert.AreEqual(2UL, ep.DownFrameSequence, "the Down frame sequence is bound through the adapter chain");
+            Assert.AreEqual(0, adapter.EvidenceGatedSamples, "no sample was gated in the all-valid run");
+        }
     }
 }
