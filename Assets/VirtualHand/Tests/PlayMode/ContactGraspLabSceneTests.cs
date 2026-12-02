@@ -55,6 +55,10 @@ namespace Neuralife.VirtualHand.PlayTests
                 Assert.IsTrue(driver.Records.Any(value => value.ScenarioId == "B_HANDOVER" &&
                     value.GraspTransition == "HandoverPending" &&
                     string.IsNullOrEmpty(value.PreviewCommand)));
+                Assert.IsTrue(driver.Records.Any(value => value.ScenarioId == "B_HANDOVER" &&
+                    value.Phase == "transfer_left_to_right" &&
+                    value.GraspTransition == "HandoverCompleted" &&
+                    value.PreviewCommand == "Transfer"));
                 Assert.IsTrue(driver.Records.Any(value => value.ScenarioId == "C_LOST_SWITCH" &&
                     value.ContactEvent == "Cancel"));
                 Assert.IsTrue(driver.Records.Any(value => value.ScenarioId == "C_LOST_SWITCH" &&
@@ -71,6 +75,29 @@ namespace Neuralife.VirtualHand.PlayTests
                     value.PreviousOwnerHand == FingerContactHand.Left &&
                     value.OwnerHand == FingerContactHand.Right));
                 Assert.IsTrue(driver.PreviewCommands.All(value => value.ObjectId > 0));
+                GraspPreviewCommand transfer = driver.PreviewCommands.Single(value =>
+                    value.Type == GraspPreviewCommandType.Transfer);
+                Assert.IsTrue(transfer.HasPoses);
+                Assert.AreEqual(FingerContactHand.Right, transfer.Observation.Hand);
+                Assert.That(Vector3.Distance(transfer.ObjectPose.position,
+                    transfer.AnchorPose.position), Is.LessThan(0.5f),
+                    "transfer must use the receiver-held pose, not the later release pose");
+
+                ContactGraspLabDriver.TraceRecord[] contactRows = driver.Records
+                    .Where(value => value.RecordKind == "contact_event").ToArray();
+                Assert.IsTrue(contactRows.Where(value => value.Phase != "tracking_lost")
+                    .All(value => value.HasSourceObservation && value.SourceEpoch > 0 &&
+                                  value.Revision > 0));
+                Assert.IsTrue(contactRows.Where(value => value.Phase == "tracking_lost")
+                    .All(value => !value.HasSourceObservation));
+                Assert.IsTrue(driver.Records.Where(value =>
+                    value.RecordKind != "grasp_transition").All(value =>
+                        !value.HasMapperObservation));
+                string ndjson = driver.BuildNdjson();
+                Assert.That(ndjson, Does.Contain("\"has_source_observation\":false," +
+                    "\"source_epoch\":null"));
+                Assert.That(ndjson, Does.Contain("\"has_mapper_observation\":false," +
+                    "\"mapper_observation_hand\":null"));
 
                 Assert.IsNotNull(driver.palmRuntimeRecorder);
                 Assert.AreEqual(PalmManipulationCaptureMode.AcceptedRuntimeObservation,
@@ -88,6 +115,11 @@ namespace Neuralife.VirtualHand.PlayTests
                     $"{value.HandKey.Hand}:{value.HandKey.SourceEpoch}:" +
                     $"{value.HandKey.SourceRevision}:{value.Object.ObjectId}").Distinct().Count(),
                     "accepted runtime observations must be keyed, never index-paired");
+
+                driver.enabled = false;
+                Assert.IsFalse(driver.host.TryGetContactFrame(SeatedHandSide.Left,
+                    out _, out _, out _),
+                    "disabling the experiment must revoke replay contact capability");
             }
             finally
             {
