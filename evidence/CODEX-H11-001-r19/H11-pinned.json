@@ -1,0 +1,39 @@
+{
+  "passed": true,
+  "scenarios": {
+    "IndependentObjects": {
+      "issues": [],
+      "reverse_input_equal": true,
+      "transfers": []
+    },
+    "LeftToRightHandover": {
+      "issues": [],
+      "reverse_input_equal": true,
+      "transfers": [
+        [
+          101,
+          "Left",
+          "Right"
+        ]
+      ]
+    },
+    "RightToLeftHandover": {
+      "issues": [],
+      "reverse_input_equal": true,
+      "transfers": [
+        [
+          303,
+          "Right",
+          "Left"
+        ]
+      ]
+    },
+    "TrackingLossRecovery": {
+      "issues": [],
+      "reverse_input_equal": true,
+      "transfers": []
+    }
+  },
+  "schema": "neuralife.codex-h11-001/1",
+  "scope": "SOFTWARE_REPLAY"
+}
