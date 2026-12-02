@@ -85,6 +85,17 @@ namespace Neuralife.VirtualHand.Interaction
             public Quaternion CumulativeRotationQuaternion = Quaternion.identity;
             // Rework r4: the ACTUAL contact phases the object went through.
             public List<ContactPhase> ContactPhases = new List<ContactPhase>();
+            // Rework r5: absolute-sample lineage. RotateFromSample derives
+            // the signed delta from consecutive CANONICAL samples; the
+            // lineage (previous sample time + source epoch) gates admission
+            // so a stale or duplicate sample cannot double-count.
+            public bool HasLastSample;
+            public double LastSampleTime;
+            public string LastSampleSource;
+            // True once at least one absolute sample has been processed —
+            // after that the caller-supplied scalar path is refused (the
+            // object's rotation story comes from samples only).
+            public bool SampleDriven;
         }
 
         /// <summary>Rework r4: one recorded contact phase of the object.</summary>
@@ -155,7 +166,20 @@ namespace Neuralife.VirtualHand.Interaction
                 !_consumedAuthorityIds.Contains(objectId))
                 return false;
 
-            var state = new State { IsSphere = isSphere };
+            var state = new State
+            {
+                IsSphere = isSphere,
+                // Rework r5: the acquire itself is the INITIAL absolute
+                // sample (identity palm-relative rotation at grasp time) —
+                // the first RotateFromSample derives its delta from here,
+                // so the sample-derived ledger covers the FULL twist.
+                HasLastSample = true,
+                LastSampleTime = time,
+                LastSampleSource = string.Empty,
+                // identity, NOT default(Quaternion) (0,0,0,0) — a zero quat
+                // would poison the first derived delta with a 180° artifact.
+                LastPalmRelativeRotation = Quaternion.identity,
+            };
             state.ContactPhases.Add(new ContactPhase { Phase = "on_fingertip", EnteredTimeSeconds = time });
             _held[objectId] = state;
             _consumedAuthorityIds.Remove(objectId); // one-shot: the armed transition is spent
@@ -205,6 +229,11 @@ namespace Neuralife.VirtualHand.Interaction
             if (float.IsNaN(deltaRadians) || float.IsInfinity(deltaRadians))
                 throw new ArgumentException("rotation must be finite");
             if (!_held.TryGetValue(objectId, out var s)) return false;
+            // Rework r5: once absolute samples drive the object's rotation
+            // story, the caller-supplied scalar path is refused — mixing a
+            // synthesized delta with sample-derived deltas would corrupt the
+            // cumulative ledger.
+            if (s.SampleDriven) return false;
 
             s.LastPalmRelativeRotation = palmRelativeRotation;
             s.CumulativeRotation += deltaRadians;
@@ -216,6 +245,69 @@ namespace Neuralife.VirtualHand.Interaction
             EnsurePhase(s, "twisting", time);
             _log.Add(Entry(objectId, s.CumulativeRotation, s.FlipAngle, s.Orientation, "rotate", time));
             return true;
+        }
+
+        /// <summary>
+        /// Rework r5 (the frozen review demand): process one ABSOLUTE
+        /// palm-relative orientation sample. The signed twist delta is
+        /// DERIVED from the previous sample (shortest signed geodesic angle
+        /// on the shared twist axis, q and -q equivalent), never taken from
+        /// the caller. Admission requires strictly newer sample time and an
+        /// unchanged source epoch — a stale, duplicate or cross-source
+        /// sample is refused without touching the cumulative ledger.
+        /// </summary>
+        public bool RotateFromSample(int objectId, Quaternion palmRelativeRotation,
+            double time, string sourceEpoch)
+        {
+            if (!float.IsFinite(palmRelativeRotation.x) || !float.IsFinite(palmRelativeRotation.y) ||
+                !float.IsFinite(palmRelativeRotation.z) || !float.IsFinite(palmRelativeRotation.w))
+                throw new ArgumentException("palm-relative rotation must be finite");
+            if (double.IsNaN(time) || double.IsInfinity(time))
+                throw new ArgumentException("sample time must be finite");
+            if (!_held.TryGetValue(objectId, out var s)) return false;
+
+            if (s.HasLastSample)
+            {
+                // Lineage gate: strictly newer time on the same source epoch.
+                // The BEGIN-ROTATE seed (empty source) accepts any epoch —
+                // the first real sample establishes the source lineage.
+                if (!string.IsNullOrEmpty(s.LastSampleSource))
+                {
+                    if (time <= s.LastSampleTime) return false;
+                    if (!string.Equals(s.LastSampleSource, sourceEpoch, StringComparison.Ordinal))
+                        return false;
+                }
+
+                // Signed twist delta between consecutive ABSOLUTE samples:
+                // delta = q_cur * inverse(q_prev), shortest signed angle on
+                // the twist axis. q and -q of the same rotation yield the
+                // same delta (both quaternion signs are canonicalized).
+                Quaternion prev = Canonicalize(s.LastPalmRelativeRotation);
+                Quaternion cur = Canonicalize(palmRelativeRotation);
+                Quaternion delta = Canonicalize(cur * Quaternion.Inverse(prev));
+                float angle = 2f * Mathf.Acos(Mathf.Clamp(
+                    Mathf.Abs(delta.w), -1f, 1f));
+
+                s.CumulativeRotation += angle;
+                s.CumulativeRotationQuaternion = delta * s.CumulativeRotationQuaternion;
+            }
+
+            s.HasLastSample = true;
+            s.SampleDriven = true;
+            s.LastSampleTime = time;
+            s.LastSampleSource = sourceEpoch;
+            s.LastPalmRelativeRotation = palmRelativeRotation;
+            EnsurePhase(s, "twisting", time);
+            _log.Add(Entry(objectId, s.CumulativeRotation, s.FlipAngle, s.Orientation, "rotate", time));
+            return true;
+        }
+
+        /// <summary>q and -q are the same rotation: fix one sign for delta math.</summary>
+        private static Quaternion Canonicalize(Quaternion q)
+        {
+            return q.w < 0f
+                ? new Quaternion(-q.x, -q.y, -q.z, -q.w)
+                : q;
         }
 
         /// <summary>

@@ -273,5 +273,94 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(1.2, phases[0].ExitedTimeSeconds, 1e-9, "the previous phase closed when the next opened");
             Assert.AreEqual("in_palm", phases[phases.Count - 1].Phase);
         }
+
+        // ------------------------------------------------------------------
+        // Rework r5: absolute-sample rotation semantics
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void R5_AbsoluteSamples_NinetyThen180_Yields180Not270()
+        {
+            var rt = new GLMH10102Runtime();
+            rt.BeginRotate(1, isSphere: false, 1.0, Acquired(1));
+
+            // ABSOLUTE palm-relative samples: the object is observed at 90°
+            // then at 180°. The cumulative twist must be the DERIVED delta
+            // between consecutive samples (90° + 90° = 180°), NOT the sum of
+            // the sample values as if they were increments (270°).
+            var q1 = Quaternion.Euler(0f, 90f, 0f);
+            var q2 = Quaternion.Euler(0f, 180f, 0f);
+            Assert.IsTrue(rt.RotateFromSample(1, q1, 1.1, "device-1"));
+            Assert.IsTrue(rt.RotateFromSample(1, q2, 1.2, "device-1"));
+
+            Assert.AreEqual(Mathf.PI, rt.CumulativeRotation(1), 1e-4f,
+                "90° then 180° absolute samples yield a 180° cumulative twist, not 270°");
+            var cumulative = rt.CumulativeRotationQuaternionOf(1);
+            var rotated = cumulative * Vector3.forward;
+            var expected = Quaternion.Euler(0, 180f, 0) * Vector3.forward;
+            Assert.IsTrue((rotated - expected).magnitude < 1e-4f,
+                "the composed quaternion carries the actual absolute orientation");
+        }
+
+        [Test]
+        public void R5_QAndMinusQ_YieldIdenticalDeltas()
+        {
+            var rtA = new GLMH10102Runtime();
+            var rtB = new GLMH10102Runtime();
+            rtA.BeginRotate(1, isSphere: false, 1.0, Acquired(1));
+            rtB.BeginRotate(1, isSphere: false, 1.0, Acquired(1));
+
+            var q1 = Quaternion.Euler(0f, 90f, 0f);
+            var q2 = Quaternion.Euler(0f, 180f, 0f);
+            // Same physical sample delivered to both runtimes, but the
+            // second runtime receives -q (the same rotation, sign-flipped).
+            Assert.IsTrue(rtA.RotateFromSample(1, q1, 1.1, "d"));
+            Assert.IsTrue(rtA.RotateFromSample(1, q2, 1.2, "d"));
+            Assert.IsTrue(rtB.RotateFromSample(1, new Quaternion(-q1.x, -q1.y, -q1.z, -q1.w), 1.1, "d"));
+            Assert.IsTrue(rtB.RotateFromSample(1, new Quaternion(-q2.x, -q2.y, -q2.z, -q2.w), 1.2, "d"));
+
+            Assert.AreEqual(rtA.CumulativeRotation(1), rtB.CumulativeRotation(1), 1e-4f,
+                "q and -q samples are the same rotation: derived deltas must be identical");
+            var qa = rtA.CumulativeRotationQuaternionOf(1);
+            var qb = rtB.CumulativeRotationQuaternionOf(1);
+            Assert.IsTrue(Mathf.Abs(Quaternion.Dot(qa, qb)) > 1f - 1e-4f,
+                $"the composed quaternions are equal up to global sign; qa={qa} qb={qb} " +
+                $"cumA={rtA.CumulativeRotation(1)} cumB={rtB.CumulativeRotation(1)}");
+        }
+
+        [Test]
+        public void R5_StaleOrDuplicateSample_IsRefusedWithoutDoubleCount()
+        {
+            var rt = new GLMH10102Runtime();
+            rt.BeginRotate(1, isSphere: false, 1.0, Acquired(1));
+
+            var q1 = Quaternion.Euler(0f, 90f, 0f);
+            var q2 = Quaternion.Euler(0f, 180f, 0f);
+            Assert.IsTrue(rt.RotateFromSample(1, q1, 1.1, "device-1"));
+            // Duplicate time: refused.
+            Assert.IsFalse(rt.RotateFromSample(1, q2, 1.1, "device-1"),
+                "a sample with a non-newer time is refused");
+            // Rewound time: refused.
+            Assert.IsFalse(rt.RotateFromSample(1, q2, 1.05, "device-1"),
+                "a rewound sample is refused");
+            // Cross-source epoch: refused (lineage gate).
+            Assert.IsFalse(rt.RotateFromSample(1, q2, 1.3, "device-2"),
+                "a sample from a different source epoch is refused");
+
+            Assert.AreEqual(Mathf.PI / 2f, rt.CumulativeRotation(1), 1e-4f,
+                "refused samples never touched the cumulative ledger");
+        }
+
+        [Test]
+        public void R5_ScalarPathRefusedOnceSamplesDrive()
+        {
+            var rt = new GLMH10102Runtime();
+            rt.BeginRotate(1, isSphere: false, 1.0, Acquired(1));
+            Assert.IsTrue(rt.Rotate(1, 1.5f, Quaternion.identity, 1.05), "the scalar path works while no samples exist");
+            Assert.IsTrue(rt.RotateFromSample(1, Quaternion.Euler(0f, 90f, 0f), 1.1, "d"));
+            // Mixing a synthesized delta into a sample-driven story is refused.
+            Assert.IsFalse(rt.Rotate(1, 1.5f, Quaternion.identity, 1.2),
+                "the scalar path must not corrupt a sample-driven rotation ledger");
+        }
     }
 }
