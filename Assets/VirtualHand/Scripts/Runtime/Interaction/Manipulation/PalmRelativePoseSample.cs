@@ -17,6 +17,12 @@ namespace Neuralife.VirtualHand.Interaction.Manipulation
         Cylinder = 2,
     }
 
+    public enum PalmManipulationCaptureMode
+    {
+        DiagnosticReplay = 0,
+        AcceptedRuntimeObservation = 1,
+    }
+
     /// <summary>A rigid world pose paired with its source timestamp.</summary>
     public readonly struct TimedRigidPose
     {
@@ -29,6 +35,69 @@ namespace Neuralife.VirtualHand.Interaction.Manipulation
             TimestampS = timestampS;
             PositionM = positionM;
             Rotation = rotation;
+        }
+    }
+
+    /// <summary>Exact identity of one Host-accepted routed hand observation.</summary>
+    public readonly struct RoutedHandObservationKey
+    {
+        public readonly FingerContactHand Hand;
+        public readonly long SourceEpoch;
+        public readonly long SourceRevision;
+        public readonly double SourceTimestampS;
+
+        public RoutedHandObservationKey(FingerContactHand hand, long sourceEpoch,
+                                        long sourceRevision, double sourceTimestampS)
+        {
+            Hand = hand;
+            SourceEpoch = sourceEpoch;
+            SourceRevision = sourceRevision;
+            SourceTimestampS = sourceTimestampS;
+        }
+    }
+
+    /// <summary>Immutable caller-owned object pose and stable experiment identity.</summary>
+    public readonly struct TimedObjectPoseObservation
+    {
+        public readonly int ObjectId;
+        public readonly string TargetId;
+        public readonly PalmObjectShape ObjectShape;
+        public readonly TimedRigidPose WorldPose;
+
+        public TimedObjectPoseObservation(int objectId, string targetId,
+                                          PalmObjectShape objectShape,
+                                          TimedRigidPose worldPose)
+        {
+            ObjectId = objectId;
+            TargetId = targetId ?? string.Empty;
+            ObjectShape = objectShape;
+            WorldPose = worldPose;
+        }
+    }
+
+    /// <summary>
+    /// Read-only palm/object observation created only after the recorder has
+    /// revalidated the exact Host frame identity and object timestamp.
+    /// </summary>
+    public readonly struct AcceptedRuntimeObservation
+    {
+        public readonly RoutedHandObservationKey HandKey;
+        public readonly TimedObjectPoseObservation Object;
+        public readonly PalmRelativePoseSample RelativePose;
+        public readonly string InputSource;
+        public readonly string TrackingOriginId;
+
+        internal AcceptedRuntimeObservation(RoutedHandObservationKey handKey,
+                                            TimedObjectPoseObservation objectObservation,
+                                            PalmRelativePoseSample relativePose,
+                                            string inputSource,
+                                            string trackingOriginId)
+        {
+            HandKey = handKey;
+            Object = objectObservation;
+            RelativePose = relativePose;
+            InputSource = inputSource ?? string.Empty;
+            TrackingOriginId = trackingOriginId ?? string.Empty;
         }
     }
 
