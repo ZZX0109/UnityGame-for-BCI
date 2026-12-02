@@ -73,6 +73,13 @@ namespace Neuralife.VirtualHand.Experiments.Piano.Editor
                 }
             }
 
+            // r2: the SCENE-OWNED driver + audio feedback — the piano path
+            // is executable end to end from this scene.
+            var driver = root.gameObject.AddComponent<PianoLabSceneDriver>();
+            var audio = root.gameObject.AddComponent<AudioSource>();
+            audio.playOnAwake = false;
+            driver.audioSource = audio;
+
             var camGo = new GameObject("MainCamera");
             camGo.transform.SetParent(root.transform, worldPositionStays: false);
             camGo.transform.localPosition = new Vector3(RowOffsetX * 0.5f, 0.35f, -0.35f);

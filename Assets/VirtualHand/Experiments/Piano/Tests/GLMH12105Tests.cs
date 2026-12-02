@@ -253,5 +253,103 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(0, p.Refusals.Count, "clean play refuses nothing");
             Assert.AreEqual(0, p.Refusals.Count, "duplicate/late/unauthorized produced 0 fake notes");
         }
+
+        // ---- r2 (hb-20261202-1613): scene-owned executable piano path ----
+
+        private static Transform BuildKeyFixture()
+        {
+            // Minimal key root using the builder's naming convention
+            // Key_<note>_<id> (no Editor assembly dependency), with the
+            // scene-owning driver attached — exactly what the real builder
+            // wires into the saved scene.
+            var go = new GameObject("PianoKeyRoot");
+            go.AddComponent<PianoLabSceneDriver>();
+            var root = go.transform;
+            foreach (var kv in VirtualPianoLabDriver.DefaultKeyMap())
+            {
+                var key = new GameObject($"Key_{kv.Value}_{kv.Key}");
+                key.transform.SetParent(root, false);
+                key.AddComponent<Renderer>();
+            }
+            return root;
+        }
+
+        [Test]
+        public void R2_SceneDriver_ConsumesAuthorizedBatch_AndLightsKeys()
+        {
+            var root = BuildKeyFixture();
+            try
+            {
+                root.GetComponent<PianoLabSceneDriver>().Initialize();
+                var driver = root.GetComponent<PianoLabSceneDriver>();
+                Assert.IsNotNull(driver, "the builder must add the scene driver");
+
+                // Authorized batch: RightThumb picks key id 200 (C5).
+                var events = new System.Collections.Generic.List<Interaction.FingerContactEvent>
+                {
+                    new Interaction.FingerContactEvent
+                    {
+                        Type = Interaction.FingerContactEventType.Down,
+                        Hand = Interaction.FingerContactHand.Right,
+                        Finger = Interaction.FingerContactFinger.Index,
+                        ObjectId = 200, Time = 1.0, Sequence = 1,
+                        TruthSource = Interaction.FingerContactTruthSource.EngineCollision,
+                    },
+                };
+                int onsets = driver.ConsumeAuthorizedBatch(events);
+                Assert.AreEqual(1, onsets, "one authorized Down = one onset");
+                Assert.AreEqual(1, driver.BatchesConsumed);
+
+                // Visual key state follows the ledger: C5 active.
+                Assert.IsTrue(driver.Player.IsNoteActive("C5"));
+                StringAssert.Contains("NoteOn note=C5", driver.Trace[0]);
+
+                // Release ends the note.
+                events.Add(new Interaction.FingerContactEvent
+                {
+                    Type = Interaction.FingerContactEventType.Up,
+                    Hand = Interaction.FingerContactHand.Right,
+                    Finger = Interaction.FingerContactFinger.Index,
+                    ObjectId = 200, Time = 2.0, Sequence = 2,
+                    TruthSource = Interaction.FingerContactTruthSource.EngineCollision,
+                });
+                driver.ConsumeAuthorizedBatch(events);
+                Assert.IsFalse(driver.Player.IsNoteActive("C5"));
+                Assert.AreEqual(2, driver.BatchesConsumed);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root.gameObject);
+            }
+        }
+
+        [Test]
+        public void R2_SceneDriver_UnauthorizedBatch_ProducesNothing()
+        {
+            var root = BuildKeyFixture();
+            try
+            {
+                root.GetComponent<PianoLabSceneDriver>().Initialize();
+                var driver = root.GetComponent<PianoLabSceneDriver>();
+                var events = new System.Collections.Generic.List<Interaction.FingerContactEvent>
+                {
+                    new Interaction.FingerContactEvent
+                    {
+                        Type = Interaction.FingerContactEventType.Down,
+                        Hand = Interaction.FingerContactHand.Right,
+                        Finger = Interaction.FingerContactFinger.Index,
+                        ObjectId = 200, Time = 1.0, Sequence = 1,
+                        TruthSource = Interaction.FingerContactTruthSource.InferredContact,
+                    },
+                };
+                int onsets = driver.ConsumeAuthorizedBatch(events);
+                Assert.AreEqual(0, onsets, "predicted input stays silent");
+                Assert.IsFalse(driver.Player.IsNoteActive("C5"));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root.gameObject);
+            }
+        }
     }
 }
