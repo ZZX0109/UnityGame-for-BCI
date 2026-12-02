@@ -53,14 +53,12 @@ namespace Neuralife.VirtualHand.Tracking
         double _lastEvaluationTime = double.NegativeInfinity; // r3: monotonic consumer clock
 
         public XRHandsJointSource(IReplaySubsystem subsystem, double freshnessWindowSeconds = 0.25)
+            : this(subsystem, freshnessWindowSeconds,
+                // r12: the DEFAULT production consumer clock — Unity's
+                // monotonic since-start seconds. Real elapsed time, never a
+                // synthetic per-call tick.
+                () => UnityEngine.Time.realtimeSinceStartupAsDouble)
         {
-            _subsystem = subsystem ?? throw new ArgumentNullException(nameof(subsystem));
-            // r2 (review): Infinity/NaN would make the staleness comparison
-            // always-false — the gate must be constructed ACTIVELY.
-            if (double.IsNaN(freshnessWindowSeconds) || double.IsInfinity(freshnessWindowSeconds) || freshnessWindowSeconds < 0)
-                throw new ArgumentOutOfRangeException(nameof(freshnessWindowSeconds),
-                    "the freshness window must be finite and non-negative");
-            _freshnessWindowSeconds = freshnessWindowSeconds;
         }
 
         /// <summary>Observation timestamp (subsystem clock) of the newest accepted snapshot.</summary>
@@ -198,27 +196,46 @@ namespace Neuralife.VirtualHand.Tracking
             return true;
         }
 
-        /// <summary>Seam-satisfaction overload: freshness evaluated against a MONOTONIC consumer clock (r3 review — never against _observationTime itself, which would make every sample trivially fresh).</summary>
+        /// <summary>Seam-satisfaction overload: freshness evaluated against a REAL monotonic consumer clock (r12 review — the hard-coded +1/60 synthetic tick is retired). The clock is injected at construction and must be monotonic; the production seam reads it, it never synthesizes time.</summary>
         public bool TryGetJoints(SeatedHandSide side, out TrackedJointSample[] samples)
         {
-            // r3 (review): the production seam overload MUST hold a real
-            // consumer clock that advances per evaluation (each call = one
-            // consumer tick). The observation is fresh only while it is no
-            // older than the freshness window relative to that clock; the
-            // FIRST evaluation after Start is the latch point.
-            double consumerClock = _lastEvaluationTime == double.NegativeInfinity
-                ? _observationTime      // first evaluation: the observation IS current
-                : _lastEvaluationTime + _seamTickSeconds; // every later call is one tick later
-            bool ok = TryGetJoints(side, out samples, consumerClock);
-            if (ok && _observationTime > _lastEvaluationTime)
-                _lastEvaluationTime = _observationTime;
-            return ok;
+            samples = null;
+            // r12 (hb-20261203 review): the production boundary evaluates
+            // against the INJECTED consumer clock — a real monotonic time
+            // source. Elapsed idle time now counts: after an observation
+            // the next evaluation admits only while the observation is
+            // within the window of the ACTUAL current consumer time,
+            // whatever the poll rate.
+            double consumerClock = _consumerClock();
+            if (double.IsNaN(consumerClock) || double.IsInfinity(consumerClock))
+                return false; // a non-finite consumer clock is refused outright
+            return TryGetJoints(side, out samples, consumerClock);
         }
 
-        /// <summary>Consumer tick per parameterless seam evaluation (one nominal frame at 60 Hz).</summary>
-        public const double SeamTickSeconds = 1.0 / 60.0;
+        /// <summary>
+        /// r12 (hb-20261203 review): the injected monotonic consumer clock
+        /// (Func&lt;double&gt; returning seconds in the SAME declared domain
+        /// as the subsystem's observation timestamps). Required for the
+        /// production seam; tests inject a controllable virtual clock.
+        /// </summary>
+        readonly Func<double> _consumerClock;
 
-        double _seamTickSeconds = SeamTickSeconds;
+        /// <summary>
+        /// r12: constructs the source with an explicit consumer clock. The
+        /// clock and the provider timestamps must live in ONE DECLARED
+        /// domain (seconds since the session's chosen epoch); the freshness
+        /// gate is only meaningful inside that domain.
+        /// </summary>
+        public XRHandsJointSource(IReplaySubsystem subsystem,
+            double freshnessWindowSeconds, Func<double> consumerClock)
+        {
+            _subsystem = subsystem ?? throw new ArgumentNullException(nameof(subsystem));
+            if (double.IsNaN(freshnessWindowSeconds) || double.IsInfinity(freshnessWindowSeconds) || freshnessWindowSeconds < 0)
+                throw new ArgumentOutOfRangeException(nameof(freshnessWindowSeconds),
+                    "the freshness window must be finite and non-negative");
+            _freshnessWindowSeconds = freshnessWindowSeconds;
+            _consumerClock = consumerClock ?? throw new ArgumentNullException(nameof(consumerClock));
+        }
 
         /// <summary>
         /// ReadHand per the frozen spec verbs: validates freshness against the

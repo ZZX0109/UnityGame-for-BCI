@@ -1,0 +1,20 @@
+{
+  "task": "GLM-H03-020",
+  "round": "r12",
+  "date": "2026-12-03",
+  "unity": "2022.3.62f3c1",
+  "filter": "Neuralife.VirtualHand.Tests.XRHandsJointSourceTests",
+  "result": "Passed",
+  "total": 18,
+  "passed": 18,
+  "failed": 0,
+  "exit_code": 0,
+  "fix": "the parameterless production seam now reads an INJECTED monotonic consumer clock (default Time.realtimeSinceStartupAsDouble; tests inject a controllable virtual clock) instead of advancing a hard-coded +1/60 synthetic tick per call - real elapsed idle time expires the observation, poll rate no longer distorts the window, and clock/provider timestamps share one declared seconds domain",
+  "review_points_addressed": {
+    "point1_hardcoded_tick": "retired: no per-call synthetic advance; R12_ElapsedIdleTime_ExpiresTheObservation replays the review counterexample (observe t=10, idle 0.9 s, next call REFUSED)",
+    "point2_variable_poll_rates": "R12_VariablePollRates_FollowTheRealClock_NotCallCounts covers 120 Hz (no early expiry), 30 Hz (no late expiry) and a 0.3 s gap (refusal at any rate)",
+    "point3_bilateral_polling": "R12_BilateralPolling_EachSideEvaluatedOnItsOwnMerits proves left/right polls share the real clock without synthetic advance",
+    "point4_declared_domain": "constructor documents that consumer clock and provider observation timestamps live in ONE declared seconds domain; non-finite clock reads refused (R12_NonFiniteConsumerClock_IsRefused)"
+  },
+  "xml_sha256": "f40cfb497c8d8999"
+}

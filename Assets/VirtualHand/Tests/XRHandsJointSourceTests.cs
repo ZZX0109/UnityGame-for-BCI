@@ -239,36 +239,39 @@ namespace Neuralife.VirtualHand.Tests
         [Test]
         public void R3_SeamOverload_StaleObservation_RefusedAtActualSeam()
         {
+            // r12: the seam evaluates against the REAL elapsed consumer
+            // time — a stalled subsystem clock (no new observation) is
+            // refused once actual idle time exceeds the window, whatever
+            // the call count.
+            double now = 10.0;
+            var src = new XRHandsJointSource(_fake, 0.25, consumerClock: () => now);
+            Assert.IsTrue(src.Start("OpenXR_Origin", evaluationTimeSeconds: 10.0));
             TrackedJointSample[] s;
-            // first seam call: observation @10.0 IS the consumer clock, admitted
-            Assert.IsTrue(_source.TryGetJoints(SeatedHandSide.Left, out s));
+            Assert.IsTrue(src.TryGetJoints(SeatedHandSide.Left, out s));
 
-            // the subsystem clock stalls at 10.0 (no new observation). Each
-            // seam call advances the consumer clock by one tick (1/60 s), so
-            // the stale sample is refused after the 0.25 s window expires
-            // (0.25 / (1/60) = 15 ticks) — r2 returned True here forever.
-            for (int i = 0; i < 15; i++)
-            {
-                bool ok = _source.TryGetJoints(SeatedHandSide.Left, out s);
-                if (!ok)
-                {
-                    Assert.GreaterOrEqual(i, 14, "the refusal happens exactly when the window expires");
-                    return;
-                }
-            }
-            Assert.IsFalse(_source.TryGetJoints(SeatedHandSide.Left, out s),
-                "r3: a stalled observation is refused at the ACTUAL seam — the consumer clock ticked past the window");
+            // the subsystem clock stalls at 10.0 (no new observation);
+            // real idle time passes the window: refused.
+            now += 0.3;
+            Assert.IsFalse(src.TryGetJoints(SeatedHandSide.Left, out s),
+                "r3/r12: a stalled observation is refused at the ACTUAL seam once real idle time exceeds the window");
         }
 
         [Test]
         public void R3_SeamOverload_ConsumerClockIsMonotonic()
         {
+            // r12: the parameterless seam reads an INJECTED real clock, so
+            // the monotonicity contract is verified with a controllable
+            // clock: an evaluation-time rewind (a rewound clock value) can
+            // never revive evidence.
+            double now = 10.0;
+            var src = new XRHandsJointSource(_fake, 0.25, consumerClock: () => now);
+            Assert.IsTrue(src.Start("OpenXR_Origin", evaluationTimeSeconds: 10.0));
             TrackedJointSample[] s;
-            Assert.IsTrue(_source.TryGetJoints(SeatedHandSide.Left, out s));
+            Assert.IsTrue(src.TryGetJoints(SeatedHandSide.Left, out s));
 
-            // an evaluation-time rewind through the parameter overload cannot
+            // a rewound evaluation through the parameter overload cannot
             // revive evidence once the consumer clock advanced
-            Assert.IsFalse(_source.TryGetJoints(SeatedHandSide.Left, out s, evaluationTimeSeconds: 9.0),
+            Assert.IsFalse(src.TryGetJoints(SeatedHandSide.Left, out s, evaluationTimeSeconds: 9.0),
                 "a rewound evaluation time is refused (monotonic consumer clock)");
         }
 
@@ -296,6 +299,106 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsEmpty(dormant.InputSource);
             TrackedJointSample[] s;
             Assert.IsFalse(dormant.TryGetJoints(SeatedHandSide.Left, out s, evaluationTimeSeconds: 10.0));
+        }
+
+        // ---- r12 (hb-20261203 review): REAL monotonic consumer clock at
+        // the parameterless production seam — elapsed idle time counts ----
+
+        [Test]
+        public void R12_ElapsedIdleTime_ExpiresTheObservation()
+        {
+            // The review counterexample: an observation at t=10, then NO
+            // polling for a long idle period. The next parameterless call
+            // must evaluate against the REAL consumer time, not a
+            // synthetic +1/60 tick.
+            double now = 10.0;
+            var src = new XRHandsJointSource(_fake, 0.25,
+                consumerClock: () => now);
+            Assert.IsTrue(src.Start("OpenXR_Origin", evaluationTimeSeconds: 10.0));
+
+            // Immediate poll: fresh.
+            Assert.IsTrue(src.TryGetJoints(SeatedHandSide.Left, out _),
+                "an immediate poll admits");
+
+            // Long idle (0.9 s > 0.25 s window) without polling, then poll:
+            // the stale observation must be refused.
+            now += 0.9;
+            _fake.observationTime = 10.0; // no NEW observation arrived
+            Assert.IsFalse(src.TryGetJoints(SeatedHandSide.Left, out _),
+                "after real idle time beyond the window the old observation is refused");
+
+            // A NEW observation within the window of the current clock admits.
+            _fake.observationTime = now;
+            Assert.IsTrue(src.TryGetJoints(SeatedHandSide.Left, out _),
+                "a fresh observation at the current consumer time admits");
+        }
+
+        [Test]
+        public void R12_VariablePollRates_FollowTheRealClock_NotCallCounts()
+        {
+            double now = 10.0;
+            var src = new XRHandsJointSource(_fake, 0.25, consumerClock: () => now);
+            Assert.IsTrue(src.Start("OpenXR_Origin", evaluationTimeSeconds: 10.0));
+
+            // 120 Hz polling (10 calls 5 ms apart): each call evaluates at
+            // the REAL time — no per-call +1/60 synthetic expiry.
+            for (int i = 0; i < 10; i++)
+            {
+                _fake.observationTime = now;
+                Assert.IsTrue(src.TryGetJoints(SeatedHandSide.Left, out _),
+                    $"120 Hz poll {i}: a current observation admits");
+                now += 0.005;
+            }
+
+            // 30 Hz polling: 0.04 s gaps stay within the 0.25 s window.
+            for (int i = 0; i < 3; i++)
+            {
+                _fake.observationTime = now;
+                Assert.IsTrue(src.TryGetJoints(SeatedHandSide.Left, out _),
+                    "30 Hz poll: still within the window");
+                now += 0.04;
+            }
+
+            // A 0.3 s gap exceeds the window: refused, whatever the rate.
+            _fake.observationTime = now;
+            now += 0.3;
+            Assert.IsFalse(src.TryGetJoints(SeatedHandSide.Left, out _),
+                "the REAL elapsed time expires the observation at any poll rate");
+        }
+
+        [Test]
+        public void R12_BilateralPolling_EachSideEvaluatedOnItsOwnMerits()
+        {
+            double now = 10.0;
+            var src = new XRHandsJointSource(_fake, 0.25, consumerClock: () => now);
+            Assert.IsTrue(src.Start("OpenXR_Origin", evaluationTimeSeconds: 10.0));
+            _fake.observationTime = now;
+
+            // Left then right at the SAME clock time: both admit (bilateral
+            // polling does not advance a shared synthetic clock).
+            Assert.IsTrue(src.TryGetJoints(SeatedHandSide.Left, out _));
+            Assert.IsTrue(src.TryGetJoints(SeatedHandSide.Right, out _),
+                "the right-side poll is not expired by the left-side poll");
+
+            // The clock advances a little: both sides still admit.
+            now += 0.1;
+            _fake.observationTime = now;
+            Assert.IsTrue(src.TryGetJoints(SeatedHandSide.Left, out _));
+            Assert.IsTrue(src.TryGetJoints(SeatedHandSide.Right, out _),
+                "bilateral polling at a real 0.1 s pace admits both sides");
+        }
+
+        [Test]
+        public void R12_NonFiniteConsumerClock_IsRefused()
+        {
+            double now = 10.0;
+            var src = new XRHandsJointSource(_fake, 0.25, consumerClock: () => now);
+            Assert.IsTrue(src.Start("OpenXR_Origin", evaluationTimeSeconds: 10.0));
+            _fake.observationTime = now;
+
+            now = double.NaN;
+            Assert.IsFalse(src.TryGetJoints(SeatedHandSide.Left, out _),
+                "a non-finite consumer clock is refused outright");
         }
     }
 }
