@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-02 03:41:29Z" end-time="2026-12-02 03:41:30Z" duration="0.6209623">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="510" result="Failed" site="Child" start-time="2026-12-02 03:41:29Z" end-time="2026-12-02 03:41:30Z" duration="0.620962" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1574" name="Neuralife.VirtualHand.Tests.dll" fullname="WORKTREE/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="473" result="Failed" site="Child" start-time="2026-12-02 03:41:30Z" end-time="2026-12-02 03:41:30Z" duration="0.250109" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="38868" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestFixture" id="1048" name="AvatarBlueOutlineRenderTests" fullname="AvatarBlueOutlineRenderTests" classname="AvatarBlueOutlineRenderTests" runstate="Runnable" testcasecount="1" result="Failed" site="Child" start-time="2026-12-02 03:41:30Z" end-time="2026-12-02 03:41:30Z" duration="0.244874" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-case id="1049" name="BlueStyleRendersSceneOcclusionAndRestoresOriginalMaterial" fullname="AvatarBlueOutlineRenderTests.BlueStyleRendersSceneOcclusionAndRestoresOriginalMaterial" methodname="BlueStyleRendersSceneOcclusionAndRestoresOriginalMaterial" classname="AvatarBlueOutlineRenderTests" runstate="Runnable" seed="1381082789" result="Failed" label="Error" start-time="2026-12-02 03:41:29Z" end-time="2026-12-02 03:41:30Z" duration="1.409335" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+          </properties>
+          <failure>
+            <message><![CDATA[System.InvalidOperationException : Rear object baseline pixel mismatch. Actual=RGBA(0.804, 0.804, 0.804, 0.804), expected=RGBA(1.000, 0.000, 1.000, 1.000)]]></message>
+            <stack-trace><![CDATA[  at AvatarBlueOutlineRenderTests+<BlueStyleRendersSceneOcclusionAndRestoresOriginalMaterial>d__0.MoveNext () [0x0009b] in WORKTREE\Assets\VirtualHand\Tests\Editor\AvatarBlueOutlineRenderTests.cs:27 
+  at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46 ]]></stack-trace>
+          </failure>
+          <output><![CDATA[GfxDevice renderer is null. Unity cannot update the Ambient Probe and Reflection Probes that the SkyManager generates. Run the Editor without the -nographics argument or generate lighting for your scene.
+]]></output>
+        </test-case>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
