@@ -80,6 +80,21 @@ namespace Neuralife.VirtualHand.Experiments.Piano.Editor
             audio.playOnAwake = false;
             driver.audioSource = audio;
 
+            // r3 (hb-20261202-1814): the PRODUCTION caller — a host bridge
+            // whose engine-truth proximity queries step the contact
+            // machines and deliver authorized batches into the driver.
+            var bridge = root.gameObject.AddComponent<PianoContactHostBridge>();
+            bridge.driver = driver;
+            bridge.keysRoot = root.transform;
+            for (int slot = 0; slot < bridge.fingerProbes.Length; slot++)
+            {
+                var probeGo = new GameObject($"FingerProbe_{slot}");
+                probeGo.transform.SetParent(root.transform, worldPositionStays: false);
+                probeGo.transform.localPosition = new Vector3(
+                    -0.2f + 0.04f * slot, 0.05f, -0.05f); // resting, off-key
+                bridge.fingerProbes[slot] = probeGo.transform;
+            }
+
             var camGo = new GameObject("MainCamera");
             camGo.transform.SetParent(root.transform, worldPositionStays: false);
             camGo.transform.localPosition = new Vector3(RowOffsetX * 0.5f, 0.35f, -0.35f);

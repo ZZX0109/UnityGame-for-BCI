@@ -113,7 +113,7 @@ namespace Neuralife.VirtualHand.Experiments.Piano
                 if (r == null) continue;
                 // Material color IS the key state: pressed = bright cyan,
                 // idle = dark gray. Deterministic and screenshot-comparable.
-                r.material.color = active
+                r.sharedMaterial.color = active // EditMode-safe: no material instantiation
                     ? new Color(0.2f, 0.9f, 1f)
                     : new Color(0.15f, 0.15f, 0.17f);
             }

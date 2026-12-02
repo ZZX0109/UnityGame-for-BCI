@@ -1,0 +1,30 @@
+{
+ "task": "GLM-H12-105",
+ "title": "VirtualPianoLab — rework 3 (production caller PianoContactHostBridge, engine-truth batches, blocked false onsets)",
+ "generatedAt": "2026-12-02T19:21+08:00",
+ "testRun": {
+  "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+  "unity": "2022.3.62f3c1 batchmode",
+  "filter": "Neuralife.VirtualHand.Tests.GLMH12105Tests",
+  "resultsXml": "evidence/GLM-H12-105-targeted-r3.xml",
+  "resultsXmlSha256": "1bb31d041ca72549980b259787f34beccb338e1276b4d1714b8bb6338de78e14",
+  "total": 12,
+  "passed": 12,
+  "failed": 0,
+  "exitCode": 0
+ },
+ "reviewDefectsClosed": [
+  "REAL PRODUCTION CALLER: new PianoContactHostBridge MonoBehaviour (Experiments/Piano) is wired by the builder into VirtualPianoLab — it owns the two per-hand FingerContactStateMachines, steps them from ENGINE-TRUTH proximity queries (Physics.OverlapSphere, 6 mm contact shell, Physics.SyncTransforms for EditMode) each host frame, and delivers every drained authorized batch through driver.ConsumeAuthorizedBatch — the ONE explicit entry, no EditMode-only invocation (R3_HostBridge_ProducesRealAuthorizedBatches_ThreeIndependentFingers)",
+  "THREE INDEPENDENT FINGERS: three probes on distinct keys produce exactly three onsets through the real chain (probe->OverlapSphere->FSM Step(EngineCollision)->DrainEvents->ConsumeAuthorizedBatch->ledger); note set pinned {C4,E4,C5}",
+  "BLOCKED FALSE ONSETS: with all probes off-key, five consecutive host frames produce ZERO onsets and zero ledger rows — a key the probes do not report cannot sound, false onsets are structurally impossible (R3_ProbeOffKey_ProducesNoFalseOnset)",
+  "FIXED EN ROUTE: RefreshKeyVisuals now uses sharedMaterial (EditMode material-leak log-failure removed); FSM signed-distance semantics honored (penetration depth negative into the enter zone)"
+ ],
+ "deliverables": [
+  "Assets/VirtualHand/Experiments/Piano/PianoContactHostBridge.cs (+meta): the production caller",
+  "Assets/VirtualHand/Experiments/Piano/Editor/VirtualPianoLabBuilder.cs: bridge + 10 finger probes assembled into the scene",
+  "Assets/VirtualHand/Experiments/Piano/PianoLabSceneDriver.cs: sharedMaterial visual refresh",
+  "Assets/VirtualHand/Experiments/Piano/Tests/GLMH12105Tests.cs: 2 new R3 production-chain tests (12/12 targeted)",
+  "Assets/VirtualHand/Experiments/Piano/Tests/Neuralife.VirtualHand.Piano.Tests.asmdef: +Piano.Editor reference (builder access)"
+ ],
+ "evidence": "evidence/GLM-H12-105-targeted-r3.xml"
+}

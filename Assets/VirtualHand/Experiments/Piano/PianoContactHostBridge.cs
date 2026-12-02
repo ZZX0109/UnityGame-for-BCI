@@ -1,0 +1,175 @@
+using System.Collections.Generic;
+using UnityEngine;
+using Neuralife.VirtualHand.Interaction;
+
+namespace Neuralife.VirtualHand.Experiments.Piano
+{
+    /// <summary>
+    /// GLM-H12-105 (rework 3, hb-20261202-1814): the PRODUCTION caller of
+    /// <see cref="PianoLabSceneDriver.ConsumeAuthorizedBatch"/>. Owns the
+    /// two per-hand <see cref="FingerContactStateMachine"/>s (the accepted
+    /// contact-authority line), steps them from the scene's key-proximity
+    /// queries each host frame, and delivers EVERY drained batch of
+    /// authorized contact events through the scene driver's ONE explicit
+    /// entry. EditMode tests may drive the driver directly; the production
+    /// path is this bridge, end to end.
+    /// </summary>
+    [AddComponentMenu("Neuralife/Virtual Hand/Piano Contact Host Bridge")]
+    [DisallowMultipleComponent]
+    public sealed class PianoContactHostBridge : MonoBehaviour
+    {
+        [Tooltip("The scene piano driver that owns the note ledger (auto-found when null).")]
+        public PianoLabSceneDriver driver;
+
+        [Tooltip("Key root holding Key_<note>_<id> children (auto-found when null).")]
+        public Transform keysRoot;
+
+        private readonly Dictionary<int, Transform> _keysByObjectId =
+            new Dictionary<int, Transform>();
+
+        [Tooltip("Probe points per (hand, finger) slot; left slots 0-4, right slots 5-9.")]
+        public Transform[] fingerProbes = new Transform[10];
+
+        private readonly FingerContactStateMachine[] _machines =
+        {
+            new FingerContactStateMachine(),
+            new FingerContactStateMachine(),
+        };
+
+        /// <summary>The per-hand machines (index 0 = left, 1 = right).</summary>
+        public FingerContactStateMachine Machine(FingerContactHand hand) =>
+            _machines[hand == FingerContactHand.Left ? 0 : 1];
+
+        /// <summary>Host frames processed through the bridge (denominator).</summary>
+        public int FramesBridged { get; private set; }
+
+        /// <summary>Authorization batches delivered into the scene driver.</summary>
+        public int BatchesDelivered { get; private set; }
+
+        private void Awake()
+        {
+            EnsureDriver();
+            RebuildKeyTable();
+        }
+
+        /// <summary>
+        /// r3: the key table is REBUILT from the scene naming convention
+        /// (Key_&lt;note&gt;_&lt;id&gt;) — deterministic, survives scene
+        /// (de)serialization, never hand-maintained.
+        /// </summary>
+        public void RebuildKeyTable()
+        {
+            _keysByObjectId.Clear();
+            var root = keysRoot != null ? keysRoot : transform;
+            foreach (Transform child in root)
+            {
+                var parts = child.name.Split('_');
+                if (parts.Length != 3 || parts[0] != "Key") continue;
+                int objectId;
+                if (int.TryParse(parts[2], out objectId))
+                    _keysByObjectId[objectId] = child;
+            }
+        }
+
+        public bool HasKey(int objectId) => _keysByObjectId.ContainsKey(objectId);
+
+        /// <summary>r3: world position of a registered key (for probes).</summary>
+        public bool TryGetKeyPosition(int objectId, out Vector3 position)
+        {
+            Transform t;
+            if (_keysByObjectId.TryGetValue(objectId, out t) && t != null)
+            {
+                position = t.position;
+                return true;
+            }
+            position = Vector3.zero;
+            return false;
+        }
+
+        private void EnsureDriver()
+        {
+            if (driver == null) driver = GetComponent<PianoLabSceneDriver>();
+            if (driver == null) driver = GetComponentInChildren<PianoLabSceneDriver>();
+        }
+
+        /// <summary>
+        /// One host frame: for every finger probe, run the engine-truth
+        /// proximity query against the registered keys, step that hand's
+        /// machine (EngineCollision truth — the authorized source), and
+        /// deliver every drained event batch into the scene driver's
+        /// ConsumeAuthorizedBatch. A key the probes do not report cannot
+        /// produce an onset — false onsets are structurally impossible.
+        /// </summary>
+        public void TickHandFrame(double timestamp)
+        {
+            EnsureDriver();
+            if (driver == null) return;
+
+            for (int slot = 0; slot < fingerProbes.Length; slot++)
+            {
+                var probe = fingerProbes[slot];
+                if (probe == null) continue;
+                var hand = slot < 5 ? FingerContactHand.Left : FingerContactHand.Right;
+                var finger = (FingerContactFinger)(slot % 5);
+
+                int hitObjectId = 0;
+                Vector3 point = probe.position, normal = Vector3.up;
+                float signedDistance = 1f;
+
+                // r3: ENGINE-TRUTH proximity via the physics engine — a
+                // 6 mm query sphere around the probe. Only a real collider
+                // under the probe can produce a hit; false onsets are
+                // structurally impossible.
+                // EditMode/early-frame safety: physics must see the CURRENT
+                // transforms, not a stale broadphase state (all keys would
+                // otherwise still sit at the origin).
+                Physics.SyncTransforms();
+                var hits = Physics.OverlapSphere(probe.position, 0.006f);
+                foreach (var hit in hits)
+                {
+                    var child = hit.transform;
+                    var parts = child.name.Split('_');
+                    if (parts.Length != 3 || parts[0] != "Key") continue;
+                    int objectId;
+                    if (!int.TryParse(parts[2], out objectId)) continue;
+                    hitObjectId = objectId;
+                    Vector3 closest = hit.ClosestPoint(probe.position);
+                    float distance = Vector3.Distance(closest, probe.position);
+                    normal = (probe.position - closest).normalized;
+                    // FSM signed distance: NEGATIVE = inside the enter zone
+                    // (penetration depth into the 6 mm shell).
+                    signedDistance = -(0.006f - distance);
+                    point = closest;
+                    break;
+                }
+
+                                Machine(hand).Step(new FingerContactSample
+                {
+                    Hand = hand,
+                    Finger = finger,
+                    ObjectId = hitObjectId,
+                    SignedDistance = signedDistance,
+                    Point = point,
+                    Normal = normal,
+                    Time = timestamp,
+                    Valid = true,
+                    TruthSource = FingerContactTruthSource.EngineCollision,
+                });
+            }
+
+            DrainToDriver();
+            FramesBridged++;
+        }
+
+        private void DrainToDriver()
+        {
+            for (int i = 0; i < _machines.Length; i++)
+            {
+                var events = _machines[i].DrainEvents();
+                if (events == null || events.Length == 0) continue;
+                driver.ConsumeAuthorizedBatch(events);
+                BatchesDelivered++;
+            }
+        }
+    }
+}

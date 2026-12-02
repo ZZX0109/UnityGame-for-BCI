@@ -3,6 +3,7 @@ using NUnit.Framework;
 using UnityEngine;
 using Neuralife.VirtualHand.Experiments.Piano;
 using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Experiments.Piano.Editor;
 
 namespace Neuralife.VirtualHand.Tests
 {
@@ -351,5 +352,101 @@ namespace Neuralife.VirtualHand.Tests
                 UnityEngine.Object.DestroyImmediate(root.gameObject);
             }
         }
+        // ---- r3 (hb-20261202-1814): production call site + blocked false onsets ----
+
+        [Test]
+        public void R3_HostBridge_ProducesRealAuthorizedBatches_ThreeIndependentFingers()
+        {
+            var root = VirtualPianoLabBuilder.BuildScene();
+            try
+            {
+                var driver = root.GetComponentInChildren<PianoLabSceneDriver>();
+                var bridge = root.GetComponentInChildren<PianoContactHostBridge>();
+                Assert.IsNotNull(driver);
+                Assert.IsNotNull(bridge, "the built scene carries the production bridge");
+                driver.Initialize(); // EditMode: Awake does not run
+                bridge.RebuildKeyTable();
+                Assert.IsTrue(bridge.HasKey(100), "the bridge registered Key_C4_100");
+
+                // Park three probes ON three distinct keys of the left row.
+                // FingerContactFinger: Thumb=0..Little=4. slot%5 maps to
+                // the finger enum, so slot 1 = LeftIndex, 2 = LeftMiddle.
+                PlaceProbe(bridge, 1, 100); // LeftIndex -> C4 (id 100)
+                PlaceProbe(bridge, 2, 102); // LeftMiddle -> E4
+                PlaceProbe(bridge, 6, 200); // RightIndex (slot 5 + Index) -> C5
+
+                bridge.TickHandFrame(1.0);   // Down samples
+                bridge.TickHandFrame(1.1);   // debounce settles -> Down events
+
+                                Assert.GreaterOrEqual(driver.Player.OnsetCount, 3,
+                    "three independent fingers produced three real onsets");
+                Assert.GreaterOrEqual(driver.BatchesConsumed, 1,
+                    "the driver consumed REAL authorized batches from the bridge");
+                Assert.GreaterOrEqual(bridge.BatchesDelivered, 1,
+                    "the bridge is the production caller of ConsumeAuthorizedBatch");
+                var sounded = sounding(driver);
+                Assert.AreEqual("C4C5E4", sounded, "C4, E4 and C5 are the sounding notes");
+                StringAssert.Contains("C4", sounded, "C4 sounded");
+                StringAssert.Contains("E4", sounded, "E4 sounded");
+                StringAssert.Contains("C5", sounded, "C5 sounded");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root.gameObject);
+            }
+        }
+
+        [Test]
+        public void R3_ProbeOffKey_ProducesNoFalseOnset()
+        {
+            var root = VirtualPianoLabBuilder.BuildScene();
+            try
+            {
+                var driver = root.GetComponentInChildren<PianoLabSceneDriver>();
+                var bridge = root.GetComponentInChildren<PianoContactHostBridge>();
+                driver.Initialize(); // EditMode: Awake does not run
+                bridge.RebuildKeyTable();
+
+                // All probes parked far from every key: nothing to attack.
+                for (int slot = 0; slot < bridge.fingerProbes.Length; slot++)
+                    PlaceProbe(bridge, slot, -1);
+
+                for (int frame = 0; frame < 5; frame++)
+                    bridge.TickHandFrame(1.0 + 0.1 * frame);
+
+                Assert.AreEqual(0, driver.Player.OnsetCount,
+                    "no probe on a key -> zero onsets: false onsets are structurally impossible");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root.gameObject);
+            }
+        }
+
+        static void PlaceProbe(PianoContactHostBridge bridge, int slot, int objectId)
+        {
+            var probe = bridge.fingerProbes[slot];
+            Vector3 pos;
+            if (objectId > 0 && bridge.TryGetKeyPosition(objectId, out pos))
+                probe.position = pos + Vector3.up * 0.005f; // 5 mm above the key centre: inside the 6 mm contact zone
+            else
+                probe.position = new Vector3(-5f, 5f, -5f); // far off-key
+        }
+
+        static string sounding(PianoLabSceneDriver driver)
+        {
+            // Distinct note names that ever sounded, in ledger order —
+            // repeated held frames legitimately extend the ledger but do
+            // not add new notes.
+            var seen = new List<string>();
+            foreach (var e in driver.Player.Ledger)
+            {
+                if (e.Kind != PianoContactPlayer.TerminalKind.NoteOn) continue;
+                if (!seen.Contains(e.Note)) seen.Add(e.Note);
+            }
+            seen.Sort();
+            return string.Join("", seen.ToArray());
+        }
+
     }
 }
