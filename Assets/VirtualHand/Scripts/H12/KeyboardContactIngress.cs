@@ -120,6 +120,11 @@ namespace Neuralife.VirtualHand
         /// <summary>r9: whether the thumb channel currently holds a live episode.</summary>
         public bool IsThumbHeld(int thumbChannel) { return thumbLive.ContainsKey(thumbChannel); }
 
+        /// <summary>r12 (GLM-H12-102): audit mirror — how many thumb
+        /// channels are live (0..2). Bulk teardown proofs use the count,
+        /// not per-channel probes.</summary>
+        public int ThumbLiveCount { get { return thumbLive.Count; } }
+
         public IReadOnlyDictionary<KeyboardLab.Finger, char> HeldByFinger { get { return buffer.HeldByFinger; } }
 
         /// <summary>

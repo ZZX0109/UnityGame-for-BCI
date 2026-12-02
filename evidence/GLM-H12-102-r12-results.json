@@ -1,0 +1,28 @@
+{
+ "task": "GLM-H12-102",
+ "title": "ten-finger arbitration — rework 12 (bulk causality uniform, ten-channel terminal ledger, uniform aborts)",
+ "generatedAt": "2026-12-02T18:56+08:00",
+ "testRun": {
+  "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+  "unity": "2022.3.62f3c1 batchmode",
+  "filter": "Neuralife.VirtualHand.Tests.TenFingerInputArbiterTests",
+  "resultsXml": "evidence/GLM-H12-102-targeted-r12.xml",
+  "resultsXmlSha256": "dde20a6a6f9e96fba6625f366472ae6622f2c1837376029a93bd2a9a7bf3a5df",
+  "total": 30,
+  "passed": 30,
+  "failed": 0,
+  "exitCode": 0
+ },
+ "reviewDefectsClosed": [
+  "BULK CAUSALITY UNIFORM: ReleaseAll now validates every letter AND thumb hold's acquisition time first — a bulk terminal that pre-dates ANY hold is a typed InvalidTerminalTime refusal of the WHOLE call (null ledger, nothing consumed, nothing cleared), matching single-Release semantics (R12_ReleaseAll_PreDatingTime_RefusesWholesale)",
+  "TEN-CHANNEL LEDGER: TerminalEvent gains Digit + IsThumb; ReleaseAll emits thumb terminals into the returned ledger alongside letters, and commits released-episode keys/probes/fingers for letters too (R12_ReleaseAll_LedgerCoversAllTenChannels: 3 terminals, 2 thumbs)",
+  "UNIFORM ABORTS: AbortAll closes typed LETTER ingress channels with HandleContactUp exactly as it already closed thumbs — all ten channels die uniformly, no stale letter key held forever (R12_AbortAll_ClosesTypedLetterChannelsToo; ingress text shows 'F ' with the typed Up, never a fabricated release)",
+  "AUDIT MIRROR: KeyboardContactIngress.ThumbLiveCount (read-only) exposes live-thumb-channel count for bulk teardown proofs"
+ ],
+ "deliverables": [
+  "Assets/VirtualHand/Scripts/H12/TenFingerInputArbiter.cs: causality pre-check, ten-channel ledger, uniform AbortAll, LetterFingerToDigit helper",
+  "Assets/VirtualHand/Scripts/H12/KeyboardContactIngress.cs: ThumbLiveCount audit mirror",
+  "Assets/VirtualHand/Tests/Editor/TenFingerInputArbiterTests.cs: 3 new R12 tests (30/30 targeted)"
+ ],
+ "evidence": "evidence/GLM-H12-102-targeted-r12.xml"
+}

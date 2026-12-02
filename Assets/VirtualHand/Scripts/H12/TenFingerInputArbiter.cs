@@ -82,6 +82,13 @@ namespace Neuralife.VirtualHand
             public char Key;
             public double ReleaseTimeSeconds;
             public bool WasStale;
+            /// <summary>r12: the ten-digit channel that held this episode
+            /// (letters map their digit; thumbs carry their own digit) —
+            /// a bulk-release ledger covers all TEN channels.</summary>
+            public HandDigit Digit;
+            /// <summary>r12: true when the terminal closes a THUMB (space)
+            /// channel — Finger is then meaningless and must not be read.</summary>
+            public bool IsThumb;
         }
 
         private sealed class Episode
@@ -337,6 +344,23 @@ namespace Neuralife.VirtualHand
         }
 
         /// <summary>The letter a non-thumb digit declares (its home-key anchor).</summary>
+        /// <summary>r12: the ten-digit channel of a letter finger.</summary>
+        internal static HandDigit LetterFingerToDigit(KeyboardLab.Finger finger)
+        {
+            switch (finger)
+            {
+                case KeyboardLab.Finger.LeftIndex: return HandDigit.LeftIndex;
+                case KeyboardLab.Finger.LeftMiddle: return HandDigit.LeftMiddle;
+                case KeyboardLab.Finger.LeftRing: return HandDigit.LeftRing;
+                case KeyboardLab.Finger.LeftPinky: return HandDigit.LeftPinky;
+                case KeyboardLab.Finger.RightIndex: return HandDigit.RightIndex;
+                case KeyboardLab.Finger.RightMiddle: return HandDigit.RightMiddle;
+                case KeyboardLab.Finger.RightRing: return HandDigit.RightRing;
+                case KeyboardLab.Finger.RightPinky: return HandDigit.RightPinky;
+                default: return HandDigit.LeftThumb;
+            }
+        }
+
         private static char DigitToDeclaredKey(HandDigit digit)
         {
             switch (digit)
@@ -439,6 +463,28 @@ namespace Neuralife.VirtualHand
             {
                 return null;
             }
+            // r12 (hb-20261202-1814): causality is UNIFORM with the single
+            // Release — a bulk terminal that pre-dates ANY hold's
+            // acquisition is a typed InvalidTerminalTime refusal of the
+            // WHOLE call (nothing consumed, nothing cleared). A bulk
+            // release can never close an episode it precedes.
+            foreach (var kv in holds)
+            {
+                if (timeSeconds < kv.Value.AcquiredTimeSeconds)
+                {
+                    refusedCount++;
+                    return null;
+                }
+            }
+            foreach (var kv in thumbHolds)
+            {
+                if (timeSeconds < kv.Value.AcquiredTimeSeconds)
+                {
+                    refusedCount++;
+                    return null;
+                }
+            }
+
             var terminals = new List<TerminalEvent>(holds.Count + thumbHolds.Count);
             foreach (var kv in holds)
             {
@@ -449,12 +495,17 @@ namespace Neuralife.VirtualHand
                     Key = kv.Value.Key,
                     ReleaseTimeSeconds = timeSeconds,
                     WasStale = false,
+                    Digit = LetterFingerToDigit(kv.Key),
                 });
                 // r6: forward the Up for typed episodes (see BindIngress).
                 if (_bridgeIngress != null && typedEpisodes.Contains(kv.Value.Id))
                 {
                     _bridgeIngress.HandleContactUp(kv.Value.Id, kv.Key);
                 }
+                releasedEpisodeKeys[kv.Value.Id] = kv.Value.Key;
+                releasedEpisodeProbes[kv.Value.Id] = kv.Value.ProbePositionMeters;
+                releasedEpisodeFingers[kv.Value.Id] = kv.Key;
+                releasedCount++;
             }
             holds.Clear();
             // r11 (hb-20261202-1613): a typed thumb must not survive a
@@ -469,6 +520,19 @@ namespace Neuralife.VirtualHand
                 releasedThumbProbes[kv.Value.Id] = kv.Value.ProbePositionMeters;
                 releasedThumbChannels[kv.Value.Id] = (int)kv.Key;
                 releasedEpisodeKeys[kv.Value.Id] = kv.Value.Key;
+                // r12: thumb terminals join the RETURNED ledger — a bulk
+                // release reports all TEN channels, not just the letters.
+                terminals.Add(new TerminalEvent
+                {
+                    EpisodeId = kv.Value.Id,
+                    // thumbs live outside the letter enum: Finger stays default
+                    Key = kv.Value.Key,
+                    ReleaseTimeSeconds = timeSeconds,
+                    WasStale = false,
+                    Digit = kv.Key,
+                    IsThumb = true,
+                });
+                releasedCount++;
             }
             thumbHolds.Clear();
             return terminals;
@@ -491,6 +555,17 @@ namespace Neuralife.VirtualHand
                 if (_bridgeIngress != null && typedEpisodes.Contains(kv.Value.Id))
                 {
                     _bridgeIngress.HandleThumbUp(kv.Value.Id, (int)kv.Key);
+                }
+            }
+            // r12 (hb-20261202-1814): the same leak for LETTERS — a typed
+            // letter hold is live at the ingress too; aborting must close
+            // ALL TEN channels uniformly (thumb + letter), or a stale
+            // letter key stays held at the ingress forever.
+            foreach (var kv in holds)
+            {
+                if (_bridgeIngress != null && typedEpisodes.Contains(kv.Value.Id))
+                {
+                    _bridgeIngress.HandleContactUp(kv.Value.Id, kv.Key);
                 }
             }
             thumbHolds.Clear();

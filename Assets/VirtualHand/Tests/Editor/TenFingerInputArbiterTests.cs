@@ -668,5 +668,82 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsFalse(ingress.IsThumbHeld((int)HandDigit.LeftThumb));
             Assert.IsFalse(ingress.IsThumbHeld((int)HandDigit.RightThumb));
         }
+        // ---- r12 (hb-20261202-1814): bulk causality, ten-channel ledger, uniform aborts ----
+
+        [Test]
+        public void R12_ReleaseAll_PreDatingTime_RefusesWholesale()
+        {
+            var a = arbiter.Press(KeyboardLab.Finger.LeftIndex, 'F', Probe('F'), 10.0);
+            var b = arbiter.Press(KeyboardLab.Finger.RightIndex, 'J', Probe('J'), 12.0);
+            Assert.IsTrue(a.Granted && b.Granted);
+            int grantedBefore = arbiter.GrantedCount;
+            int refusedBefore = arbiter.RefusedCount;
+
+            // A bulk terminal at 11.0 PRE-DATES b's acquisition: the whole
+            // call is refused — nothing consumed, nothing cleared.
+            var terminals = arbiter.ReleaseAll(11.0);
+            Assert.IsNull(terminals, "the wholesale refusal returns no ledger");
+            Assert.AreEqual(2, arbiter.ActiveHoldCount, "both holds survive");
+            Assert.AreEqual(grantedBefore, arbiter.GrantedCount);
+            Assert.AreEqual(refusedBefore + 1, arbiter.RefusedCount,
+                "the wholesale refusal is typed, in the refused denominator");
+
+            // A causal bulk time releases everything.
+            terminals = arbiter.ReleaseAll(13.0);
+            Assert.IsNotNull(terminals);
+            Assert.AreEqual(2, terminals.Count);
+            Assert.AreEqual(0, arbiter.ActiveHoldCount);
+        }
+
+        [Test]
+        public void R12_ReleaseAll_LedgerCoversAllTenChannels()
+        {
+            var ingress = new GameObject("IngressTen").AddComponent<KeyboardContactIngress>();
+            arbiter.BindIngress(ingress);
+
+            var li = arbiter.Press(KeyboardLab.Finger.LeftIndex, 'F', Probe('F'), 1.0);
+            var lt = arbiter.PressDigit(HandDigit.LeftThumb, Probe(' '), 1.1);
+            var rt = arbiter.PressDigit(HandDigit.RightThumb, Probe(' '), 1.2);
+            Assert.IsTrue(li.Granted && lt.Granted && rt.Granted);
+            Assert.AreEqual(3, arbiter.TypeGrantedPresses(
+                new List<long> { li.EpisodeId, lt.EpisodeId, rt.EpisodeId }, ingress),
+                "letter + both thumbs type at the ingress");
+
+            var terminals = arbiter.ReleaseAll(5.0);
+            Assert.IsNotNull(terminals);
+            Assert.AreEqual(3, terminals.Count, "the ledger covers letter + thumb + thumb");
+            int thumbs = 0;
+            foreach (var t in terminals)
+            {
+                if (t.IsThumb) thumbs++;
+            }
+            Assert.AreEqual(2, thumbs, "both thumb terminals are in the ledger");
+            Assert.AreEqual(0, ingress.ThumbLiveCount,
+                "no thumb channel stays live after the bulk release");
+        }
+
+        [Test]
+        public void R12_AbortAll_ClosesTypedLetterChannelsToo()
+        {
+            var ingress = new GameObject("IngressAbort").AddComponent<KeyboardContactIngress>();
+            arbiter.BindIngress(ingress);
+
+            var li = arbiter.Press(KeyboardLab.Finger.LeftIndex, 'F', Probe('F'), 1.0);
+            var lt = arbiter.PressDigit(HandDigit.RightThumb, Probe(' '), 1.1);
+            Assert.AreEqual(2, arbiter.TypeGrantedPresses(
+                new List<long> { li.EpisodeId, lt.EpisodeId }, ingress));
+            Assert.IsTrue(ingress.IsHeld(KeyboardLab.Finger.LeftIndex), "letter live pre-abort");
+            Assert.AreEqual(1, ingress.ThumbLiveCount, "thumb live pre-abort");
+
+            arbiter.AbortAll();
+            Assert.AreEqual(0, arbiter.ActiveHoldCount);
+            Assert.IsFalse(ingress.IsHeld(KeyboardLab.Finger.LeftIndex),
+                "a typed letter hold must NOT stay live after an abort");
+            Assert.AreEqual(0, ingress.ThumbLiveCount,
+                "all ten channels closed uniformly");
+            Assert.AreEqual("F ", ingress.Text,
+                "the abort forwards Up (typed Up), never a fabricated release");
+        }
+
     }
 }
