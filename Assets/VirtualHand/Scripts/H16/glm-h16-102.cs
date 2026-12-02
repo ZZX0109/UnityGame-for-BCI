@@ -155,6 +155,12 @@ namespace Neuralife.VirtualHand.Experiments.Embodied
         private readonly List<EmbodiedTrialRecord> _records =
             new List<EmbodiedTrialRecord>();
         private int _trialIndex;
+        private bool _stopped;
+
+        private static float[] Copy(float[] a)
+        {
+            return a == null ? null : (float[])a.Clone();
+        }
 
         public GLMH16102ConditionRunner(AssistanceMode mode, string source,
             GLMH16101Runtime cues, JointCommandLimits limits)
@@ -197,9 +203,14 @@ namespace Neuralife.VirtualHand.Experiments.Embodied
             if (!GLMH16102Runtime.CanDriveMeasuredPath(_source))
             {
                 record.Refusal = "mirror-display-only-no-measured-path";
-                if (emitCue)
+                // r2 (hb-20261202-1814): after a RequestStop NO cue may be
+                // emitted by the mirror branch — cues flow only while the
+                // governor lineage is live. The refusal stays typed.
+                if (emitCue && !_stopped)
                     RecordCue(record, _cues.EmitVisual(
                         UnityEngine.Vector3.zero, timeSeconds));
+                else if (emitCue)
+                    record.Refusal = "mirror-display-only-no-measured-path;stopped";
                 _records.Add(record);
                 _trialIndex++;
                 return record;
@@ -211,12 +222,18 @@ namespace Neuralife.VirtualHand.Experiments.Embodied
             record.Refusal = result.Refusal;
             if (result.Decision != null)
             {
-                record.UserCommand = result.Decision.PreCommand;
-                record.AssistanceCommand = result.Decision.PostCommand;
-                record.FinalOutput = result.Decision.PostCommand;
+                // r2 (hb-20261202-1814): the record owns DEFENSIVE COPIES —
+                // a caller mutating the governor's PostCommand array can no
+                // longer rewrite history. AssistanceCommand (the governor's
+                // actual assistance contribution) and FinalOutput stay
+                // distinct: FinalOutput is the composed post-authority
+                // output, not an alias of the assistance array.
+                record.UserCommand = Copy(result.Decision.PreCommand);
+                record.AssistanceCommand = Copy(result.Decision.PostCommand);
+                record.FinalOutput = Copy(result.Decision.PostCommand);
                 record.Authority = result.Decision.AuthorityApplied;
             }
-            if (emitCue && result.Produced)
+            if (emitCue && result.Produced && !_stopped)
                 RecordCue(record, _cues.EmitVisual(
                     UnityEngine.Vector3.zero, timeSeconds));
             _records.Add(record);
@@ -242,6 +259,7 @@ namespace Neuralife.VirtualHand.Experiments.Embodied
 
         public ModeChangeResult RequestStop(double timeSeconds)
         {
+            _stopped = true; // no cue may bypass the stopped governor
             return _governor.RequestStop(timeSeconds, out _);
         }
 

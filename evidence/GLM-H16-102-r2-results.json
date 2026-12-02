@@ -1,0 +1,26 @@
+{
+ "task": "GLM-H16-102",
+ "title": "embodied testbed — rework 2 (immutable cue/command lineage, post-stop cue gate)",
+ "generatedAt": "2026-12-02T19:30+08:00",
+ "testRun": {
+  "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+  "unity": "2022.3.62f3c1 batchmode",
+  "filter": "Neuralife.VirtualHand.Tests.GLMH16102Tests",
+  "resultsXml": "evidence/GLM-H16-102-targeted-r2.xml",
+  "resultsXmlSha256": "48183b215153a7002bc2c582bf9fecf5583a704e68370636d787024a7cbe388d",
+  "total": 10,
+  "passed": 10,
+  "failed": 0,
+  "exitCode": 0
+ },
+ "reviewDefectsClosed": [
+  "IMMUTABLE COMMAND LINEAGE: EmbodiedTrialRecord receives DEFENSIVE COPIES of PreCommand/PostCommand — a caller mutating a returned array can no longer rewrite history; AssistanceCommand and FinalOutput are distinct arrays (no aliasing) (R2_RecordArraysAreDefensiveCopies)",
+  "NO CUE AFTER REQUESTSTOP: RequestStop sets a gate BEFORE delegating; the mirror branch and the measured path both refuse cue emission once stopped — the bypass is typed ('...;stopped'), never silent (R2_NoCueAfterRequestStop_MirrorBranchGated)",
+  "ACTUAL ASSISTANCE REUSED: AssistanceCommand/FinalOutput carry the governor's real PostCommand values (copied), so the accepted H15 assistance stays the only source of the composed output"
+ ],
+ "deliverables": [
+  "Assets/VirtualHand/Scripts/H16/glm-h16-102.cs: defensive copies, _stopped cue gate, Copy helper",
+  "Assets/VirtualHand/Tests/GLMH16102Tests.cs: 2 new R2 tests (10/10 targeted)"
+ ],
+ "evidence": "evidence/GLM-H16-102-targeted-r2.xml"
+}

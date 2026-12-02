@@ -1,3 +1,4 @@
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using Neuralife.VirtualHand.Control;
@@ -229,5 +230,56 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreSame(snapshot, runner.Records[2],
                 "existing records are immutable (append-only)");
         }
+        // ---- r2 (hb-20261202-1814): immutable lineage + no post-stop cues ----
+
+        [Test]
+        public void R2_RecordArraysAreDefensiveCopies()
+        {
+            var cues = new GLMH16101Runtime();
+            var runner = new GLMH16102ConditionRunner(
+                AssistanceMode.OnDemandAssistance,
+                GLMH16102Runtime.SourceSyntheticMeasured,
+                cues, Limits());
+            var record = runner.StepTrial(Vec(0.5f), Vec(0.5f), Vec(0.5f),
+                0.5f, 1f, 1.0, emitCue: false);
+
+            // A caller mutating the returned arrays can no longer rewrite
+            // the record: UserCommand/AssistanceCommand/FinalOutput are
+            // private copies. AssistanceCommand and FinalOutput are distinct
+            // arrays (no aliasing) even though they started equal.
+            Assert.AreNotSame(record.AssistanceCommand, record.FinalOutput,
+                "assistance and final output must not alias one array");
+            float final0 = record.FinalOutput[0];
+            record.FinalOutput[0] = 99f;
+            Assert.AreEqual(final0, record.AssistanceCommand[0], 0.0001f,
+                "mutating the FinalOutput copy cannot bleed into AssistanceCommand");
+        }
+
+        [Test]
+        public void R2_NoCueAfterRequestStop_MirrorBranchGated()
+        {
+            var cues = new GLMH16101Runtime();
+            var runner = new GLMH16102ConditionRunner(
+                AssistanceMode.FullAssistance,
+                GLMH16102Runtime.SourceMirroredDisplayOnly, cues, Limits());
+
+            // Pre-stop mirror cue is allowed (display-only).
+            runner.StepTrial(Vec(0.8f), Vec(0.8f), Vec(0.2f),
+                0.5f, 1f, 1.0, emitCue: true);
+            int cuesBefore = runner.Records.Count(
+                r => r.CueChannel != null);
+            Assert.AreEqual(1, cuesBefore, "the pre-stop cue was emitted");
+
+            runner.RequestStop(1.5);
+
+            // Post-stop mirror branch: the cue is GATED (refusal extended).
+            var record = runner.StepTrial(Vec(0.8f), Vec(0.8f), Vec(0.2f),
+                0.5f, 1f, 2.0, emitCue: true);
+            StringAssert.Contains("stopped", record.Refusal,
+                "the post-stop cue bypass is typed, not silent");
+            Assert.IsNull(record.CueChannel,
+                "no cue may bypass a stopped governor");
+        }
+
     }
 }
