@@ -46,6 +46,10 @@ namespace Neuralife.VirtualHand.Interaction
         public double DownTimeSeconds { get; }
         /// <summary>The frame sequence of the Down event (from the accepted state machine).</summary>
         public ulong DownSequence { get; }
+        /// <summary>r3: the frame epoch bound at Down (evidence audit).</summary>
+        public long DownFrameEpoch { get; }
+        /// <summary>r3: the audited frame sequence bound at Down.</summary>
+        public ulong DownFrameSequence { get; }
         /// <summary>Terminal time; only meaningful when <see cref="TerminalKnown"/>.</summary>
         public double TerminalTimeSeconds { get; }
         /// <summary>False = the episode is still open (terminal is an explicit UNKNOWN, never silent).</summary>
@@ -55,7 +59,8 @@ namespace Neuralife.VirtualHand.Interaction
 
         public ContactEpisodeRecord(long episodeId, FingerContactHand hand, FingerContactFinger finger,
             int objectId, double downTimeSeconds, ulong downSequence,
-            double terminalTimeSeconds, bool terminalKnown, FingerContactEvent? terminal)
+            double terminalTimeSeconds, bool terminalKnown, FingerContactEvent? terminal,
+            long downFrameEpoch = 0, ulong downFrameSequence = 0)
         {
             EpisodeId = episodeId;
             Hand = hand;
@@ -63,6 +68,8 @@ namespace Neuralife.VirtualHand.Interaction
             ObjectId = objectId;
             DownTimeSeconds = downTimeSeconds;
             DownSequence = downSequence;
+            DownFrameEpoch = downFrameEpoch;
+            DownFrameSequence = downFrameSequence;
             TerminalTimeSeconds = terminalTimeSeconds;
             TerminalKnown = terminalKnown;
             Terminal = terminal;
@@ -186,6 +193,19 @@ namespace Neuralife.VirtualHand.Interaction
             {
                 return ContactEligibilityReason.StaleTimestamp;
             }
+            // r3 review: the REQUIRED-JOINT evidence GATES eligibility — a
+            // finger whose latest audited frame is missing required joints
+            // cannot start or continue an episode. A STALE frame (older
+            // epoch or sequence than the latest recorded) also refuses: it
+            // must never REPLACE the latest evidence.
+            string key = $"{s.Hand}/{s.Finger}";
+            if (_missingJointsByChannel.TryGetValue(key, out var missingList) &&
+                missingList.Count > 0)
+            {
+                // r3: the latest audited frame for this finger is missing
+                // required joints — eligibility is GATED by the evidence.
+                return ContactEligibilityReason.TrackingLost;
+            }
             SetWatermark(s.Hand, s.Finger, s.Time);
             return ContactEligibilityReason.Eligible;
         }
@@ -252,8 +272,12 @@ namespace Neuralife.VirtualHand.Interaction
             }
             long id = ++_nextEpisodeId;
             perFinger[e.Finger] = id;
+            // r3 review: the episode binds to the EXACT frame (epoch + seq)
+            // audited for this finger at Down time.
+            _frameEpochByChannel.TryGetValue($"{e.Hand}/{e.Finger}", out var downEpoch);
+            _frameSeqByChannel.TryGetValue($"{e.Hand}/{e.Finger}", out var downSeq);
             var record = new ContactEpisodeRecord(id, e.Hand, e.Finger, e.ObjectId, e.Time, e.Sequence,
-                double.NaN, false, null);
+                double.NaN, false, null, downEpoch, downSeq);
             _episodes.Add(record);
             _episodeById[id] = record;
         }
@@ -337,7 +361,8 @@ namespace Neuralife.VirtualHand.Interaction
                     ? $"{ep.Terminal.Value.Type}({ep.Terminal.Value.CancelReason})@{ep.Terminal.Value.Time.ToString("R")}"
                     : "OPEN";
                 trace.Add($"EP {ep.EpisodeId} {ep.Hand}/{ep.Finger} obj={ep.ObjectId} " +
-                          $"DOWN@{ep.DownTimeSeconds.ToString("R")} seq={ep.DownSequence} -> {terminal}");
+                          $"DOWN@{ep.DownTimeSeconds.ToString("R")} seq={ep.DownSequence} " +
+                          $"epoch={ep.DownFrameEpoch} fseq={ep.DownFrameSequence} -> {terminal}");
             }
             return trace;
         }
@@ -348,6 +373,9 @@ namespace Neuralife.VirtualHand.Interaction
         // re-running the frame.
         readonly HashSet<string> _requiredJoints = new HashSet<string>();
         readonly Dictionary<string, string> _jointEvidence = new Dictionary<string, string>();
+        readonly Dictionary<string, long> _frameEpochByChannel = new Dictionary<string, long>();
+        readonly Dictionary<string, ulong> _frameSeqByChannel = new Dictionary<string, ulong>();
+        readonly Dictionary<string, List<int>> _missingJointsByChannel = new Dictionary<string, List<int>>();
         long _lastFrameEpoch;
         ulong _lastFrameSequence;
 
@@ -383,6 +411,23 @@ namespace Neuralife.VirtualHand.Interaction
                 if (idx < samples.Count && samples[idx].IsValid) valid++;
                 else missing.Add(id);
             }
+            // r3 review: a STALE frame (older epoch, or same epoch with an
+            // older sequence) must never REPLACE the latest evidence.
+            string channel = $"{hand}/{finger}";
+            if (_frameEpochByChannel.TryGetValue(channel, out var prevEpoch))
+            {
+                var prevSeq = _frameSeqByChannel[channel];
+                if (frameEpoch < prevEpoch ||
+                    (frameEpoch == prevEpoch && frameSequence < prevSeq))
+                {
+                    _refusals.Add($"STALE_FRAME {channel} epoch={frameEpoch} seq={frameSequence} — " +
+                        "stale frame cannot replace the latest evidence");
+                    return;
+                }
+            }
+            _frameEpochByChannel[channel] = frameEpoch;
+            _frameSeqByChannel[channel] = frameSequence;
+            _missingJointsByChannel[channel] = missing;
             _lastFrameEpoch = frameEpoch;
             _lastFrameSequence = frameSequence;
             _jointEvidence[$"{hand}/{finger}"] =

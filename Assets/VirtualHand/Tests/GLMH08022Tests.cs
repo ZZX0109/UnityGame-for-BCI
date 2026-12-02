@@ -415,5 +415,117 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(7, logger.LastFrameEpoch);
             Assert.AreEqual(42UL, logger.LastFrameSequence);
         }
+
+        [Test]
+        public void R3_MissingRequiredJoints_GateEligibility()
+        {
+            var logger = new ContactEpisodeEvidenceLogger();
+            logger.DeclareRequiredJoints(FingerContactHand.Left, FingerContactFinger.Index,
+                new[] { 7, 8, 11 });
+
+            // Frame with IndexTip (11) missing: audit records it.
+            var samples = new TrackedJointSample[26];
+            for (int id = 1; id <= 26; id++)
+            {
+                samples[id - 1] = new TrackedJointSample
+                {
+                    JointId = id, Pose = new Pose(Vector3.zero, Quaternion.identity),
+                    IsValid = id != 11,
+                };
+            }
+            logger.RecordJointEvidence(FingerContactHand.Left, FingerContactFinger.Index,
+                samples, frameEpoch: 1, frameSequence: 1);
+
+            // The gate: a sample for that finger is refused while the frame
+            // evidence shows missing required joints.
+            var reason = logger.EvaluateEligibility(Sample(
+                FingerContactHand.Left, FingerContactFinger.Index, 1, Enter, 1.0));
+            Assert.AreEqual(ContactEligibilityReason.TrackingLost, reason,
+                "missing required joints GATE eligibility");
+        }
+
+        [Test]
+        public void R3_StaleFrame_CannotReplaceLatestEvidence()
+        {
+            var logger = new ContactEpisodeEvidenceLogger();
+            logger.DeclareRequiredJoints(FingerContactHand.Left, FingerContactFinger.Index,
+                new[] { 7, 8, 11 });
+
+            TrackedJointSample[] FrameWithTipMissing()
+            {
+                var s = new TrackedJointSample[26];
+                for (int id = 1; id <= 26; id++)
+                {
+                    s[id - 1] = new TrackedJointSample
+                    {
+                        JointId = id, Pose = new Pose(Vector3.zero, Quaternion.identity),
+                        IsValid = id != 11,
+                    };
+                }
+                return s;
+            }
+
+            TrackedJointSample[] FrameAllValid()
+            {
+                var s = new TrackedJointSample[26];
+                for (int id = 1; id <= 26; id++)
+                {
+                    s[id - 1] = new TrackedJointSample
+                    {
+                        JointId = id, Pose = new Pose(Vector3.zero, Quaternion.identity),
+                        IsValid = true,
+                    };
+                }
+                return s;
+            }
+
+            // Frame 1 (epoch 1, seq 1): tip missing -> gate refuses.
+            logger.RecordJointEvidence(FingerContactHand.Left, FingerContactFinger.Index,
+                FrameWithTipMissing(), 1, 1);
+            Assert.AreEqual(ContactEligibilityReason.TrackingLost, logger.EvaluateEligibility(Sample(
+                FingerContactHand.Left, FingerContactFinger.Index, 1, Enter, 1.0)));
+
+            // Frame 2 (epoch 1, seq 2): all valid -> gate opens.
+            logger.RecordJointEvidence(FingerContactHand.Left, FingerContactFinger.Index,
+                FrameAllValid(), 1, 2);
+            Assert.AreEqual(ContactEligibilityReason.Eligible, logger.EvaluateEligibility(Sample(
+                FingerContactHand.Left, FingerContactFinger.Index, 1, Enter, 2.0)));
+
+            // STALE frame (epoch 1, seq 1 — older than the audited seq 2):
+            // must be REFUSED and must not replace the latest (valid) evidence.
+            logger.RecordJointEvidence(FingerContactHand.Left, FingerContactFinger.Index,
+                FrameWithTipMissing(), 1, 1);
+            StringAssert.Contains("STALE_FRAME", logger.Refusals[logger.Refusals.Count - 1]);
+            Assert.AreEqual(ContactEligibilityReason.Eligible, logger.EvaluateEligibility(Sample(
+                FingerContactHand.Left, FingerContactFinger.Index, 1, Enter, 3.0)),
+                "the latest valid evidence is preserved; the stale frame did not replace it");
+        }
+
+        [Test]
+        public void R3_ReplayTrace_CarriesEpochAndSequence()
+        {
+            var sm = new FingerContactStateMachine();
+            var logger = new ContactEpisodeEvidenceLogger();
+            logger.DeclareRequiredJoints(FingerContactHand.Left, FingerContactFinger.Index,
+                new[] { 7, 8, 11 });
+
+            var samples = new TrackedJointSample[26];
+            for (int id = 1; id <= 26; id++)
+            {
+                samples[id - 1] = new TrackedJointSample
+                {
+                    JointId = id, Pose = new Pose(Vector3.zero, Quaternion.identity),
+                    IsValid = true,
+                };
+            }
+            logger.RecordJointEvidence(FingerContactHand.Left, FingerContactFinger.Index,
+                samples, frameEpoch: 5, frameSequence: 77);
+            ConfirmDown(sm, FingerContactHand.Left, FingerContactFinger.Index, 1, 1.0);
+            logger.Record(sm.DrainEvents());
+
+            var trace = logger.ReplayTrace();
+            StringAssert.Contains("epoch=5", trace[0]);
+            StringAssert.Contains("fseq=77", trace[0]);
+        }
     }
 }

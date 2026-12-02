@@ -1,0 +1,23 @@
+{
+  "task": "GLM-H08-022",
+  "title": "contact eligibility — rework 3 (joint evidence gates eligibility, stale frames refused, epoch/sequence in trace)",
+  "generatedAt": "2026-12-02T16:30+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.GLMH08022Tests",
+    "resultsXml": "evidence/GLM-H08-022/targeted-r3.xml",
+    "resultsXmlSha256": "62ced3cf99541c76bfbb0251441cc5f9a33f7138987ffa64804b92afc852c5aa",
+    "total": 20, "passed": 20, "failed": 0, "exitCode": 0
+  },
+  "reviewDefectsClosed": [
+    "REQUIRED-JOINT EVIDENCE GATES ELIGIBILITY: EvaluateEligibility refuses (TrackingLost) when the latest audited frame for the finger is missing required joints — evidence no longer sits beside the gate, it IS the gate (R3_MissingRequiredJoints_GateEligibility)",
+    "STALE FRAME CANNOT REPLACE LATEST EVIDENCE: RecordJointEvidence refuses a frame whose epoch is older, or whose sequence is older within the same epoch, as a typed STALE_FRAME refusal; the latest valid evidence is preserved (R3_StaleFrame_CannotReplaceLatestEvidence proves a stale missing-tip frame cannot re-close a gate that a newer valid frame opened)",
+    "REPLAYTRACE CARRIES EPOCH/SEQUENCE: episodes bind the EXACT audited frame (DownFrameEpoch/DownFrameSequence) and ReplayTrace lines include epoch=N fseq=M (R3_ReplayTrace_CarriesEpochAndSequence)"
+  ],
+  "newCases": [
+    { "name": "R3_MissingRequiredJoints_GateEligibility", "result": "Passed" },
+    { "name": "R3_StaleFrame_CannotReplaceLatestEvidence", "result": "Passed" },
+    { "name": "R3_ReplayTrace_CarriesEpochAndSequence", "result": "Passed" }
+  ]
+}
