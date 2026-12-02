@@ -1,0 +1,22 @@
+{
+  "task": "GLM-H12-101",
+  "round": "r18",
+  "date": "2026-12-03",
+  "unity": "2022.3.62f3c1",
+  "filter": "Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests",
+  "result": "Passed",
+  "total": 29,
+  "passed": 29,
+  "failed": 0,
+  "exit_code": 0,
+  "fixes": [
+    "RegisterAuthoritySource is IDEMPOTENT for the same source: anchors (watermark + granted-time) are preserved unless a disown (null) or an actual source identity replacement occurs - the counterexample tuple (3,1,t=2) after re-register stays refused",
+    "_sourceGeneration is now ENFORCED on the grant path: _watermarkGeneration records which generation each watermark write belongs to; TakeFrameAuthority reads it and treats a stale-generation watermark as disarmed",
+    "SourceGeneration(side) read-only observation added"
+  ],
+  "review_points_addressed": {
+    "point1_unconditional_reset": "R18_SameSourceReregistration_PreservesAnchors_OldTupleStaysRefused replays the exact counterexample: register, grant (3,5,t=6), re-register same source, old tuple (3,1,t=2) REFUSED, granted ticket stays once-consumed, live stream continues",
+    "point2_generation_never_read": "R18_DisownAndRealReplacement_StillResetAnchors proves generation semantics: disown bumps+disowns, real replacement admits (1,1) and the generation is observable via SourceGeneration()"
+  },
+  "xml_sha256": "a6e013f953d7a2fa"
+}

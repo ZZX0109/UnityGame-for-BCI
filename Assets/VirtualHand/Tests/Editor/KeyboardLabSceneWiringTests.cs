@@ -940,5 +940,73 @@ namespace Neuralife.VirtualHand.Tests
             UnityEngine.Object.DestroyImmediate(hostGo);
         }
 
+        // ---- r18 (hb-20261203 review): same-source re-registration is
+        // idempotent; the anchors survive unless the identity changes ----
+
+        [Test]
+        public void R18_SameSourceReregistration_PreservesAnchors_OldTupleStaysRefused()
+        {
+            var hostGo = new GameObject("r18host");
+            var host = hostGo.AddComponent<VirtualHandHost>();
+            host.IsEnabled = true;
+            var src = new FakeJointSource();
+            host.RegisterAuthoritySource(SeatedHandSide.Left, src);
+            int generationBefore = host.SourceGeneration(SeatedHandSide.Left);
+
+            // Drive the watermark deep into epoch 3 at t=6.
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 6.0, 3, 5, src),
+                "the source's stream admits");
+
+            // THE COUNTEREXAMPLE: re-register the SAME source — this must
+            // NOT erase the anchors, or an old replayed tuple (3,1,t=2)
+            // would be admitted ("both replay and time anchors erased").
+            host.RegisterAuthoritySource(SeatedHandSide.Left, src);
+
+            Assert.AreEqual(generationBefore, host.SourceGeneration(SeatedHandSide.Left),
+                "a same-source re-register does NOT bump the generation");
+            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, 2.0, 3, 1, src),
+                "the old tuple stays refused: the replay anchor was preserved");
+            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, 6.0, 3, 5, src),
+                "the granted ticket stays once-consumed");
+
+            // A genuinely NEW tuple on the same stream still admits: the
+            // idempotent re-register did not break the live stream.
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 7.0, 3, 6, src),
+                "the live stream continues normally after an idempotent re-register");
+
+            UnityEngine.Object.DestroyImmediate(hostGo);
+        }
+
+        [Test]
+        public void R18_DisownAndRealReplacement_StillResetAnchors()
+        {
+            var hostGo = new GameObject("r18hostB");
+            var host = hostGo.AddComponent<VirtualHandHost>();
+            host.IsEnabled = true;
+            var src = new FakeJointSource();
+            host.RegisterAuthoritySource(SeatedHandSide.Left, src);
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 6.0, 3, 5, src));
+            int generationAfterFirst = host.SourceGeneration(SeatedHandSide.Left);
+
+            // DISOWN (null): a real lifecycle event — the generation bumps
+            // and the disowned source grants nothing afterwards.
+            host.RegisterAuthoritySource(SeatedHandSide.Left, null);
+            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, 7.0, 3, 6, src),
+                "a disowned source grants nothing");
+
+            // REAL replacement: a fresh source starting (epoch=1, seq=1)
+            // admits, and the generation reflects the new identity.
+            var replacement = new FakeJointSource();
+            host.RegisterAuthoritySource(SeatedHandSide.Left, replacement);
+            Assert.Greater(host.SourceGeneration(SeatedHandSide.Left), generationAfterFirst,
+                "the generation reflects the identity replacement");
+            Assert.IsTrue(host.TakeFrameAuthority(SeatedHandSide.Left, 8.0, 1, 1, replacement),
+                "the replacement source starts its own epoch-1 stream at seq 1");
+            Assert.IsFalse(host.TakeFrameAuthority(SeatedHandSide.Left, 8.0, 1, 1, replacement),
+                "the replacement's first ticket is once-consumed");
+
+            UnityEngine.Object.DestroyImmediate(hostGo);
+        }
+
     }
 }
