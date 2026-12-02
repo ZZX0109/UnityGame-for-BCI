@@ -1,0 +1,26 @@
+{
+ "task": "GLM-H07-103",
+ "title": "TrackingLab — rework 4 (independent per-side loss contrast, stale old-segment refusal)",
+ "generatedAt": "2026-12-02T19:35+08:00",
+ "testRun": {
+  "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+  "unity": "2022.3.62f3c1 batchmode",
+  "filter": "Neuralife.VirtualHand.Tests.GLMH07103Tests",
+  "resultsXml": "evidence/GLM-H07-103-targeted-r4.xml",
+  "resultsXmlSha256": "6ddf6575f02751958376392fcd524566dcacdecabf10d02fe15412e19b41f99a",
+  "total": 9,
+  "passed": 9,
+  "failed": 0,
+  "exitCode": 0
+ },
+ "reviewDefectsClosed": [
+  "INDEPENDENT PER-SIDE LOSS CONTRAST: new BuildIndependentLossFixtures — LEFT loses tracking for a 12-frame window while RIGHT streams continuously valid frames (distinct anchor, real content); recovery re-arms LEFT; right.missing==0, left.missing==12, right.valid==91 recomputable from the export (R4_IndependentLoss_OtherSideKeepsStreaming)",
+  "OLD-SEGMENT REFUSAL: the stale replay arrives LAST (explicit SortKey decouples arrival order from the supervisor clock) with a REGRESSED frame clock into the gap window — the supervisor refuses it as STALE_TIMESTAMP; refused==1 on the left, 0 on the right, denominator invariant preserved",
+  "SUPERVISOR CLOCK FIX: the supervisor is fed the FRAME clock (TimeSeconds), never the arrival-order key — the numeric precondition for any stale-refusal evidence"
+ ],
+ "deliverables": [
+  "Assets/VirtualHand/Experiments/Tracking/TrackingLabDriver.cs: BuildIndependentLossFixtures, SortKey arrival ordering, supervisor clock correction",
+  "Assets/VirtualHand/Tests/GLMH07103Tests.cs: R4 independent-loss test (9/9 targeted)"
+ ],
+ "evidence": "evidence/GLM-H07-103-targeted-r4.xml"
+}

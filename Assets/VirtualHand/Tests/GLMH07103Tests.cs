@@ -224,5 +224,41 @@ namespace Neuralife.VirtualHand.Tests
 #endif
         }
 
+        // ---- r4 (hb-20261202-1914): independent per-side loss contrast ----
+
+        [Test]
+        public void R4_IndependentLoss_OtherSideKeepsStreaming()
+        {
+            var d = NewDriver();
+            d.BuildIndependentLossFixtures();
+            d.PlayScenario();
+
+            // LEFT lost the gap window; RIGHT never dropped a frame.
+            Assert.AreEqual(12, d.MissingCount(SeatedHandSide.Left),
+                "left missing == gap width (recomputable)");
+            Assert.AreEqual(0, d.MissingCount(SeatedHandSide.Right),
+                "right streamed continuously through the left loss");
+            Assert.AreEqual(0, d.RefusedCount(SeatedHandSide.Right),
+                "right refused nothing: its frames were all valid+measured");
+
+            // RIGHT valid count covers baseline + gap + recovery + replay frame.
+            Assert.AreEqual(60 + 12 + 18 + 1, d.ValidCount(SeatedHandSide.Right),
+                "right stayed valid across the whole run");
+
+            // LEFT: recovery re-armed (r frames admitted after the gap).
+            Assert.Greater(d.ValidCount(SeatedHandSide.Left), 60,
+                "left admitted recovery frames after the loss");
+
+            // The stale old-segment frame is REFUSED on the left (its
+            // sequence regressed), never silently consumed.
+            Assert.AreEqual(1, d.RefusedCount(SeatedHandSide.Left),
+                "the old-epoch replay frame is the ONE left refusal");
+
+            // Recomputable export: denominators still sum per side.
+            Assert.AreEqual(d.left.Frames.Count,
+                d.ValidCount(SeatedHandSide.Left) + d.RefusedCount(SeatedHandSide.Left) +
+                d.MissingCount(SeatedHandSide.Left));
+        }
+
     }
 }

@@ -34,6 +34,10 @@ namespace Neuralife.VirtualHand.Experiments.Tracking
             public Quaternion InputRotation;
             public bool Valid;             // per-frame validity
             public string SourceCode;      // provenance letter ("m" measured, "l" loss, "r" recovery)
+            /// <summary>r4: explicit arrival order — a STALE old-segment
+            /// replay arrives LAST but carries a REGRESSED clock, which the
+            /// supervisor must refuse.</summary>
+            public double SortKey = -1;   // negative: fall back to TimeSeconds
         }
 
         /// <summary>One side's replay fixture.</summary>
@@ -136,8 +140,10 @@ namespace Neuralife.VirtualHand.Experiments.Tracking
 
             // Merge both sides into one timeline in original time order.
             var timeline = new List<(double t, SideFixture f, ReplayFrame fr)>();
-            if (left != null) foreach (var f in left.Frames) timeline.Add((f.TimeSeconds, left, f));
-            if (right != null) foreach (var f in right.Frames) timeline.Add((f.TimeSeconds, right, f));
+            if (left != null) foreach (var f in left.Frames) timeline.Add(
+                (f.SortKey < 0 ? f.TimeSeconds : f.SortKey, left, f));
+            if (right != null) foreach (var f in right.Frames) timeline.Add(
+                (f.SortKey < 0 ? f.TimeSeconds : f.SortKey, right, f));
             timeline.Sort((a, b) => a.t.CompareTo(b.t));
 
             var positions = new Vector3[jointCount];
@@ -154,7 +160,10 @@ namespace Neuralife.VirtualHand.Experiments.Tracking
                 _sideOrdinal[fixture.Side] = ordinal;
 
                 // Supervisor first: the measured flag gates the filter feed.
-                var report = supervisor.Report(frame.Measured, t);
+                // r4: the supervisor clock is the FRAME clock (TimeSeconds),
+                // never the arrival-order key — a stale replay arrives last
+                // with a regressed clock and must be refused as stale.
+                var report = supervisor.Report(frame.Measured, frame.TimeSeconds);
                 bool supervisedOk = report.Accepted;
 
                 double dt = 0.001; // first frame: minimal positive dt
@@ -354,6 +363,88 @@ namespace Neuralife.VirtualHand.Experiments.Tracking
             sb.Append(", \"firstOutputSequence\": ");
             sb.Append(FirstRecoveryOutputSequence(side).ToString(inv));
             sb.Append(" }");
+        }
+
+        /// <summary>
+        /// r4 (hb-20261202-1914): INDEPENDENT per-side loss contrast. LEFT
+        /// loses tracking for the gap window while RIGHT streams
+        /// continuously valid frames; LEFT recovers and a STALE old-epoch
+        /// frame is then offered (admission-gate refusal). Recomputable:
+        /// left.missing == gap width, right.missing == 0, right.valid
+        /// spans the whole window.
+        /// </summary>
+        public void BuildIndependentLossFixtures()
+        {
+            if (left == null) left = new SideFixture { Side = SeatedHandSide.Left };
+            if (right == null) right = new SideFixture { Side = SeatedHandSide.Right };
+            left.Frames.Clear(); right.Frames.Clear();
+
+            double t = 0.0;
+            const double dt = 0.0166;
+
+            // Baseline: both valid (60 frames).
+            for (int i = 0; i < 60; i++)
+            {
+                AddPair(t, new Vector3(0.1f, 1.0f, 0.2f), new Vector3(-0.1f, 1.0f, 0.2f), true, "m");
+                t += dt;
+            }
+
+            // Independent loss: LEFT not-measured for 12 frames; RIGHT keeps
+            // streaming valid frames (different anchor, real content).
+            for (int i = 0; i < 12; i++)
+            {
+                left.Frames.Add(new ReplayFrame
+                {
+                    TimeSeconds = t, Measured = false, TruthPosition = Vector3.zero,
+                    InputPosition = Vector3.zero, InputRotation = Quaternion.identity,
+                    Valid = false, SourceCode = "l",
+                });
+                right.Frames.Add(new ReplayFrame
+                {
+                    TimeSeconds = t, Measured = true, TruthPosition = new Vector3(-0.3f, 1.0f, 0.4f),
+                    InputPosition = new Vector3(-0.3f, 1.0f, 0.4f), InputRotation = Quaternion.identity,
+                    Valid = true, SourceCode = "m",
+                });
+                t += dt;
+            }
+
+            // LEFT recovers (source "r"); RIGHT continues (18 more frames).
+            for (int i = 0; i < 18; i++)
+            {
+                left.Frames.Add(new ReplayFrame
+                {
+                    TimeSeconds = t, Measured = true, TruthPosition = new Vector3(0.1f, 1.0f, 0.2f),
+                    InputPosition = new Vector3(0.1f, 1.0f, 0.2f), InputRotation = Quaternion.identity,
+                    Valid = true, SourceCode = "r",
+                });
+                right.Frames.Add(new ReplayFrame
+                {
+                    TimeSeconds = t, Measured = true, TruthPosition = new Vector3(-0.3f, 1.0f, 0.4f),
+                    InputPosition = new Vector3(-0.3f, 1.0f, 0.4f), InputRotation = Quaternion.identity,
+                    Valid = true, SourceCode = "m",
+                });
+                t += dt;
+            }
+
+            // Stale old-segment replay: a frame carrying the OLD sequence
+            // (from the loss window) is offered AFTER recovery — the
+            // admission gate must refuse it without touching the machines.
+            // The stale old-segment replay ARRIVES LAST but carries a
+            // timestamp from the GAP WINDOW (clock regression) — the
+            // supervisor must refuse it as STALE_TIMESTAMP.
+            left.Frames.Add(new ReplayFrame
+            {
+                TimeSeconds = t - 12 * dt, SortKey = t + dt,
+                Measured = true, TruthPosition = Vector3.zero,
+                InputPosition = Vector3.zero, InputRotation = Quaternion.identity,
+                Valid = true, SourceCode = "s", // stale replay marker
+            });
+            right.Frames.Add(new ReplayFrame
+            {
+                TimeSeconds = t, Measured = true, TruthPosition = new Vector3(-0.3f, 1.0f, 0.4f),
+                InputPosition = new Vector3(-0.3f, 1.0f, 0.4f), InputRotation = Quaternion.identity,
+                Valid = true, SourceCode = "m",
+            });
         }
 
         /// <summary>
