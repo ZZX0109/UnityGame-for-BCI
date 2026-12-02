@@ -5,6 +5,13 @@ using Neuralife.VirtualHand.Diagnostics;
 
 namespace Neuralife.VirtualHand
 {
+    /// <summary>r9: all ten digits of both hands (mirrors H12-102).</summary>
+    public enum HandDigit
+    {
+        LeftThumb = 0, LeftIndex = 1, LeftMiddle = 2, LeftRing = 3, LeftPinky = 4,
+        RightThumb = 5, RightIndex = 6, RightMiddle = 7, RightRing = 8, RightPinky = 9,
+    }
+
     /// <summary>
     /// GLM-H12-101 (rework 8): the SCENE's authorized-contact consumer,
     /// driven by PER-DIGIT canonical joint frames. The bridge reads an
@@ -60,6 +67,16 @@ namespace Neuralife.VirtualHand
                 ingress = GetComponent<KeyboardContactIngress>();
         }
 
+        /// <summary>r9: the SCENE's runtime caller — ConsumeJointFrame runs
+        /// every frame while the host authorizes; revocation terminates.</summary>
+        private void Update()
+        {
+            if (hostAuthorized)
+            {
+                ConsumeJointFrame();
+            }
+        }
+
         /// <summary>
         /// Consumes one canonical 26-joint frame. For every intended
         /// fingertip: an invalid sample is a typed skip; a valid tip whose
@@ -75,24 +92,45 @@ namespace Neuralife.VirtualHand
 
             for (int i = 0; i < TipJoints.Length; i++)
             {
-                var finger = (KeyboardLab.Finger)i;
+                bool isThumb = i == 0;
                 TrackedJointSample sample = default;
                 if (!TryGetTip(TipJoints[i], out sample))
                 {
                     _invalidJointSkips++;
-                    CloseEpisode(finger); // a tip that stops being valid lifts
+                    if (isThumb) CloseThumbEpisodes(); else CloseEpisode(SidedFinger(i));
                     continue;
                 }
-
                 Vector3 boardLocal = BoardLocalOf(sample.Pose.position);
                 bool pressed =
-                    VirtualKeyboardGeometry.TryGetCandidate(
+                    Diagnostics.VirtualKeyboardGeometry.TryGetCandidate(
                         boardLocal.x, boardLocal.y, boardLocal.z, out var candidate)
                     && boardLocal.z <= pressDepthMeters;
 
+                if (isThumb)
+                {
+                    // r9: THUMB tip -> the ingress THUMB channel (sided),
+                    // consistent with H12-102's first-class thumb channels.
+                    var channel = side == SeatedHandSide.Left
+                        ? (int)HandDigit.LeftThumb : (int)HandDigit.RightThumb;
+                    long liveT;
+                    bool openT = _liveThumbEpisodes.TryGetValue(channel, out liveT);
+                    if (pressed && !openT)
+                    {
+                        long id = ++_episodeId;
+                        _liveThumbEpisodes[channel] = id;
+                        ingress.HandleThumbDown(id, channel, ' ', boardLocal);
+                    }
+                    else if (!pressed && openT)
+                    {
+                        _liveThumbEpisodes.Remove(channel);
+                        ingress.HandleThumbUp(liveT, channel);
+                    }
+                    continue;
+                }
+
+                var finger = SidedFinger(i);
                 long live;
                 bool isOpen = _liveEpisodes.TryGetValue(finger, out live);
-
                 if (pressed && !isOpen)
                 {
                     long id = ++_episodeId;
@@ -104,6 +142,45 @@ namespace Neuralife.VirtualHand
                     CloseEpisode(finger);
                 }
             }
+        }
+
+        /// <summary>
+        /// r9: maps a tip index (0..4, thumb..little) to the true letter
+        /// finger of the BRIDGE'S SIDE — no cross-hand anatomical mixing.
+        /// </summary>
+        private KeyboardLab.Finger SidedFinger(int tipIndex)
+        {
+            switch (tipIndex)
+            {
+                case 0: return side == SeatedHandSide.Left
+                    ? KeyboardLab.Finger.LeftIndex // unreachable: tip 0 routes via the thumb channel
+                    : KeyboardLab.Finger.RightIndex;
+                case 1: return side == SeatedHandSide.Left
+                    ? KeyboardLab.Finger.LeftIndex : KeyboardLab.Finger.RightIndex;
+                case 2: return side == SeatedHandSide.Left
+                    ? KeyboardLab.Finger.LeftMiddle : KeyboardLab.Finger.RightMiddle;
+                case 3: return side == SeatedHandSide.Left
+                    ? KeyboardLab.Finger.LeftRing : KeyboardLab.Finger.RightRing;
+                default: return side == SeatedHandSide.Left
+                    ? KeyboardLab.Finger.LeftPinky : KeyboardLab.Finger.RightPinky;
+            }
+        }
+
+        /// <summary>
+        /// r9: HOST AUTHORITY REVOCATION. When the Host withdraws trust, every
+        /// OPEN episode terminates with its matching Up immediately (the
+        /// ingress live-state mirrors arbiter truth) and nothing new is
+        /// probed until trust is restored.
+        /// </summary>
+        public void RevokeAuthority()
+        {
+            hostAuthorized = false;
+            foreach (var kv in _liveEpisodes)
+            {
+                ingress.HandleContactUp(kv.Value, kv.Key);
+            }
+            _liveEpisodes.Clear();
+            CloseThumbEpisodes();
         }
 
         private bool TryGetTip(TrackedJoint joint, out TrackedJointSample sample)
@@ -133,6 +210,19 @@ namespace Neuralife.VirtualHand
                 _liveEpisodes.Remove(finger);
                 ingress.HandleContactUp(live, finger);
             }
+        }
+
+        // r9: sided thumb channels (first-class, per H12-102).
+        private readonly Dictionary<int, long> _liveThumbEpisodes =
+            new Dictionary<int, long>();
+
+        private void CloseThumbEpisodes()
+        {
+            foreach (var kv in _liveThumbEpisodes)
+            {
+                ingress.HandleThumbUp(kv.Value, kv.Key);
+            }
+            _liveThumbEpisodes.Clear();
         }
     }
 }

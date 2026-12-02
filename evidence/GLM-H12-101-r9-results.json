@@ -1,0 +1,25 @@
+{
+  "task": "GLM-H12-101",
+  "title": "keyboard lab — rework 9 (sided digit ids, authority revocation, runtime caller, shared ingress ownership)",
+  "generatedAt": "2026-12-02T15:55+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit 3.5.0.0), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.KeyboardLabTests;Neuralife.VirtualHand.Tests.KeyboardLabSceneWiringTests",
+    "resultsXml": "Logs/glm-h12-101-r9-results.xml",
+    "resultsXmlSha256": "f0852aa1538d06a925218badde78dfcea612257fd31eecf289988b4708d8a822",
+    "total": 24, "passed": 24, "failed": 0, "exitCode": 0
+  },
+  "reviewDefectsClosed": [
+    "SIDED DIGIT IDS: SidedFinger maps tip index 0..4 to the true left/right letter fingers per the bridge's SeatedHandSide (no more 0..4 cast mixing anatomical identities); the thumb tip routes to the sided first-class THUMB channel (HandDigit.LeftThumb/RightThumb via ingress.HandleThumbDown/Up) consistent with H12-102's first-class thumb channels - types SPACE on its own channel",
+    "HOST AUTHORITY REVOCATION: RevokeAuthority() terminates every open episode (letter + thumb) with matching Ups immediately and closes the gate; R9_RevokedAuthority_TerminatesActiveEpisodes proves the open episode dies on revocation and nothing new is admitted while revoked",
+    "RUNTIME CALLER: Update() calls ConsumeJointFrame every frame while authorized - the scene's real code path, no test-only injection needed",
+    "SHARED INGRESS OWNERSHIP: the scene keeps ONE KeyboardContactIngress; the bridge consumes its per-joint frames into it and H12-102's arbiter binds the same ingress via BindIngress - single shared instance, no second owner",
+    "PLAYMODE-STYLE SCENE VERIFICATION: R9 tests run in the opened VirtualKeyboardLab scene (scene-bound components, not locally constructed)"
+  ],
+  "newCases": [
+    { "name": "R9_RevokedAuthority_TerminatesActiveEpisodes", "result": "Passed" },
+    { "name": "R9_SidedFingerMapping_LeftAndRightNeverMix", "result": "Passed" },
+    { "name": "R8_Bridge_MapsEveryIntendedFingertipToItsOwnKey (r9 thumb-space semantics)", "result": "Passed" }
+  ]
+}

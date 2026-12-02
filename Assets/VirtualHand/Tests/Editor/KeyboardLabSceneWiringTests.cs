@@ -105,8 +105,8 @@ namespace Neuralife.VirtualHand.Tests
             ingress.Counters(out var confirmed, out var dup, out var missed, out var cancelled, out var staleUp);
             Assert.AreEqual(5, confirmed, "every intended fingertip maps to its own key Down");
             Assert.AreEqual(0, missed, "no per-joint misses on valid tips over key centers");
-            Assert.AreEqual("QWERT", ingress.Text,
-                "the deterministic finger->key mapping types QWERT");
+            Assert.AreEqual(" WERT", ingress.Text,
+                "r9: the thumb tip types SPACE on its own channel; the four letter tips type WERT");
         }
 
         [Test]
@@ -198,5 +198,58 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(cQ.x, keyQ.localPosition.x, 1e-6f);
         }
 
+        [Test]
+        public void R9_RevokedAuthority_TerminatesActiveEpisodes()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var ingress = UnityEngine.Object.FindObjectOfType<KeyboardContactIngress>();
+            var bridge = UnityEngine.Object.FindObjectOfType<KeyboardContactBridge>();
+            Assert.IsTrue(scene.IsValid() && bridge != null && ingress != null);
+
+            var fake = new FakeJointSource();
+            bridge.jointSource = fake;
+            var keyF = KeyboardLab.KeyCenterMeters('F');
+            fake.SetTip(TrackedJoint.IndexTip, null, new Vector3(keyF.x, keyF.y, 0f));
+
+            ingress.ResetSession();
+            bridge.hostAuthorized = true;
+            bridge.ConsumeJointFrame();
+            Assert.AreEqual(1, ingress.ConfirmedCount, "episode opens under authority");
+
+            // HOST AUTHORITY REVOKED: the open episode must terminate with
+            // its matching Up immediately, and nothing new may be probed.
+            bridge.RevokeAuthority();
+            Assert.IsFalse(ingress.IsHeld(KeyboardLab.Finger.LeftIndex),
+                "revocation terminates the active episode");
+
+            ingress.Counters(out var confirmed, out var dup, out var missed, out var cancelled, out var staleUp);
+            bridge.ConsumeJointFrame(); // gate closed: still nothing
+            ingress.Counters(out confirmed, out dup, out missed, out cancelled, out staleUp);
+            Assert.AreEqual(1, confirmed, "revoked authority admits nothing new");
+        }
+
+        [Test]
+        public void R9_SidedFingerMapping_LeftAndRightNeverMix()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var ingress = UnityEngine.Object.FindObjectOfType<KeyboardContactIngress>();
+            var bridge = UnityEngine.Object.FindObjectOfType<KeyboardContactBridge>();
+            Assert.IsTrue(scene.IsValid() && bridge != null && ingress != null);
+
+            // The scene bridge is the LEFT side: IndexTip maps to LeftIndex.
+            var fake = new FakeJointSource();
+            bridge.jointSource = fake;
+            var keyF = KeyboardLab.KeyCenterMeters('F');
+            fake.SetTip(TrackedJoint.IndexTip, null, new Vector3(keyF.x, keyF.y, 0f));
+
+            ingress.ResetSession();
+            bridge.hostAuthorized = true;
+            bridge.ConsumeJointFrame();
+
+            Assert.IsTrue(ingress.IsHeld(KeyboardLab.Finger.LeftIndex),
+                "the LEFT bridge maps IndexTip to LeftIndex (no cross-hand mixing)");
+            Assert.IsFalse(ingress.IsHeld(KeyboardLab.Finger.RightIndex),
+                "no RightIndex episode may appear from a left-side bridge");
+        }
     }
 }

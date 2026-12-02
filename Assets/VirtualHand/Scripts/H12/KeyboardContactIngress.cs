@@ -61,6 +61,57 @@ namespace Neuralife.VirtualHand
 
         public string Text { get { return buffer.Text; } }
 
+        /// <summary>r9: whether the thumb channel currently holds a live episode.</summary>
+        public bool IsThumbHeld(int thumbChannel) { return thumbLive.ContainsKey(thumbChannel); }
+
+        /// <summary>
+        /// r9: THUMB channels are first-class — a thumb episode is keyed by
+        /// an explicit channel id (negative range, disjoint from the letter
+        /// finger domain). Down validates identity only (space is off-grid).
+        /// </summary>
+        public bool HandleThumbDown(long episodeId, int thumbChannel, char declaredKey,
+            Vector3 boardLocalPositionMeters)
+        {
+            if (declaredKey != ' ')
+            {
+                missedCount++; // thumbs hold space only
+                return false;
+            }
+            if (consumedEpisodes.Contains(episodeId))
+            {
+                duplicateCount++;
+                return false;
+            }
+            if (buffer.KnowsEpisode(episodeId))
+            {
+                duplicateCount++;
+                return false;
+            }
+            if (!buffer.DownThumb(episodeId, thumbChannel, true))
+            {
+                return false;
+            }
+            consumedEpisodes.Add(episodeId);
+            thumbLive[thumbChannel] = episodeId;
+            confirmedCount++;
+            return true;
+        }
+
+        /// <summary>r9: thumb Up by channel + episode identity.</summary>
+        public bool HandleThumbUp(long episodeId, int thumbChannel)
+        {
+            long live;
+            if (!thumbLive.TryGetValue(thumbChannel, out live) || live != episodeId)
+            {
+                staleUpCount++;
+                return false;
+            }
+            thumbLive.Remove(thumbChannel);
+            return buffer.UpThumb(episodeId);
+        }
+
+        private readonly Dictionary<int, long> thumbLive = new Dictionary<int, long>();
+
         /// <summary>r8: whether the ingress currently holds a live episode for the letter finger (mirror of buffer state).</summary>
         public bool IsHeld(KeyboardLab.Finger finger) { return buffer.HeldByFinger.ContainsKey(finger); }
 
