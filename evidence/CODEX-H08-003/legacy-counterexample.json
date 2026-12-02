@@ -1,0 +1,128 @@
+{
+  "actual": {
+    "event_count": 4,
+    "path": "Assets/VirtualHand/Tests/DifferentialFixtures/CODEX-H08-002-glm-trace.json",
+    "scenario": "right-index-press-hold-release-debounce2",
+    "sha256": "7f7aead990e7d3fc1e44d6710a13999979428251827aa84629bce55e8bc95695",
+    "source": "GLM-H08-014@3f7536e/Unity-2022.3.62f3c1"
+  },
+  "divergences": [
+    {
+      "actual": 4,
+      "expected": 7,
+      "field": "count",
+      "index": -1
+    },
+    {
+      "actual": "Contact",
+      "expected": "Down",
+      "field": "kind",
+      "index": 0
+    },
+    {
+      "actual": 1.0,
+      "expected": 2.0,
+      "field": "timestamp_s",
+      "index": 0
+    },
+    {
+      "actual": "ENGINECOLLISION",
+      "expected": "SYNTHETIC",
+      "field": "truth_grade",
+      "index": 0
+    },
+    {
+      "actual": "Down",
+      "expected": "Contact",
+      "field": "kind",
+      "index": 1
+    },
+    {
+      "actual": "ENGINECOLLISION",
+      "expected": "SYNTHETIC",
+      "field": "truth_grade",
+      "index": 1
+    },
+    {
+      "actual": "ENGINECOLLISION",
+      "expected": "SYNTHETIC",
+      "field": "truth_grade",
+      "index": 2
+    },
+    {
+      "actual": "Up",
+      "expected": "Contact",
+      "field": "kind",
+      "index": 3
+    },
+    {
+      "actual": 5.0,
+      "expected": 3.0,
+      "field": "timestamp_s",
+      "index": 3
+    },
+    {
+      "actual": "ENGINECOLLISION",
+      "expected": "SYNTHETIC",
+      "field": "truth_grade",
+      "index": 3
+    }
+  ],
+  "expected": {
+    "event_count": 7,
+    "path": "Assets/VirtualHand/Tests/DifferentialFixtures/CODEX-H08-002-ds-trace.json",
+    "scenario": "right-index-press-hold-release-debounce2",
+    "sha256": "a6a48e7f1649d14490e1cd0647e10104fd10c555561ec4aee666a6a10c2028fa",
+    "source": "DS-H08-001@ec87288/contact_oracle.py"
+  },
+  "gate": "full",
+  "minimal_counterexample": {
+    "actual": [
+      {
+        "finger": "index",
+        "hand": "right",
+        "kind": "Contact",
+        "object_id": "101",
+        "reason": null,
+        "sequence": 1,
+        "timestamp_s": 1.0,
+        "truth_grade": "ENGINECOLLISION"
+      }
+    ],
+    "divergences": [
+      {
+        "actual": "Contact",
+        "expected": "Down",
+        "field": "kind",
+        "index": 0
+      },
+      {
+        "actual": 1.0,
+        "expected": 2.0,
+        "field": "timestamp_s",
+        "index": 0
+      },
+      {
+        "actual": "ENGINECOLLISION",
+        "expected": "SYNTHETIC",
+        "field": "truth_grade",
+        "index": 0
+      }
+    ],
+    "expected": [
+      {
+        "finger": "index",
+        "hand": "right",
+        "kind": "Down",
+        "object_id": "101",
+        "reason": null,
+        "sequence": 1,
+        "timestamp_s": 2.0,
+        "truth_grade": "SYNTHETIC"
+      }
+    ],
+    "prefix_length": 1
+  },
+  "passed": false,
+  "schema_version": "neuralife.codex-h08-contact-differential/1.0.0"
+}

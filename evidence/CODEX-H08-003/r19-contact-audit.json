@@ -1,0 +1,122 @@
+{
+  "event_count": 2055,
+  "gate": "r19_contact_grammar",
+  "grammar_issue_count": 3,
+  "passed": false,
+  "schema_version": "neuralife.codex-h08-contact-differential/1.0.0",
+  "trace_count": 12,
+  "traces": [
+    {
+      "event_count": 155,
+      "grammar_issue_count": 0,
+      "grammar_issues": [],
+      "path": "evidence/R19/traces/CylinderTransport.contacts.ndjson",
+      "scenario": "CylinderTransport",
+      "sha256": "9ddec9a5e2bccbf92aa1b55fe648d67b7cccfe596a9fe8c7be18210bb26b935e"
+    },
+    {
+      "event_count": 145,
+      "grammar_issue_count": 0,
+      "grammar_issues": [],
+      "path": "evidence/R19/traces/FinePinch.contacts.ndjson",
+      "scenario": "FinePinch",
+      "sha256": "83c71c1c01ca49a6c07e84184b0f2aa448cd979c9f0960f062875e799662d6ea"
+    },
+    {
+      "event_count": 330,
+      "grammar_issue_count": 0,
+      "grammar_issues": [],
+      "path": "evidence/R19/traces/IndependentObjects.contacts.ndjson",
+      "scenario": "IndependentObjects",
+      "sha256": "81ebf204bbdb83a5cd47f6ff572192e86e4f9ece110608ad85e0ad3cd9df308f"
+    },
+    {
+      "event_count": 0,
+      "grammar_issue_count": 0,
+      "grammar_issues": [],
+      "path": "evidence/R19/traces/InsufficientContactRefusal.contacts.ndjson",
+      "scenario": "InsufficientContactRefusal",
+      "sha256": "03b4772786847db655c8787e18cf1b09f6bc516c4883a0708ec6c4f9c77f93ce"
+    },
+    {
+      "event_count": 215,
+      "grammar_issue_count": 0,
+      "grammar_issues": [],
+      "path": "evidence/R19/traces/LeftCubePlacement.contacts.ndjson",
+      "scenario": "LeftCubePlacement",
+      "sha256": "e11e3c8170d61d89f38413b9806b51cf85c2b0795d518cfc8dffa7e269bfebbe"
+    },
+    {
+      "event_count": 260,
+      "grammar_issue_count": 0,
+      "grammar_issues": [],
+      "path": "evidence/R19/traces/LeftToRightHandover.contacts.ndjson",
+      "scenario": "LeftToRightHandover",
+      "sha256": "1d07282492b96b808e6d050b0545f91ad16070bfb0249f99ca7db4862b00f98c"
+    },
+    {
+      "event_count": 144,
+      "grammar_issue_count": 3,
+      "grammar_issues": [
+        {
+          "code": "missing_contact_mirror",
+          "detail": "Down/Held must be followed by Contact",
+          "index": 16
+        },
+        {
+          "code": "missing_contact_mirror",
+          "detail": "Down/Held must be followed by Contact",
+          "index": 17
+        },
+        {
+          "code": "missing_contact_mirror",
+          "detail": "Down/Held must be followed by Contact",
+          "index": 18
+        }
+      ],
+      "path": "evidence/R19/traces/MassFrictionComparison.contacts.ndjson",
+      "scenario": "MassFrictionComparison",
+      "sha256": "31c80b9ae3434af83b345a757af14db8b7d2e660f55672ae00d9acb451005746"
+    },
+    {
+      "event_count": 125,
+      "grammar_issue_count": 0,
+      "grammar_issues": [],
+      "path": "evidence/R19/traces/ReleasedObjectIndependence.contacts.ndjson",
+      "scenario": "ReleasedObjectIndependence",
+      "sha256": "9916ebde3212139d8188af03ddb8f526332ca0cd10e988d8d4512e45596e4ce1"
+    },
+    {
+      "event_count": 175,
+      "grammar_issue_count": 0,
+      "grammar_issues": [],
+      "path": "evidence/R19/traces/RightSphereRotation.contacts.ndjson",
+      "scenario": "RightSphereRotation",
+      "sha256": "e51475c5a20f7051a00f361c48feea9f933d567ba3ac9e5c3193ebb176fca481"
+    },
+    {
+      "event_count": 276,
+      "grammar_issue_count": 0,
+      "grammar_issues": [],
+      "path": "evidence/R19/traces/RightToLeftHandover.contacts.ndjson",
+      "scenario": "RightToLeftHandover",
+      "sha256": "90afb586c36f531a663e4ca465edc4a77346dde9eb1a5296251ae0ec270fb23d"
+    },
+    {
+      "event_count": 130,
+      "grammar_issue_count": 0,
+      "grammar_issues": [],
+      "path": "evidence/R19/traces/StaleDuplicateProtection.contacts.ndjson",
+      "scenario": "StaleDuplicateProtection",
+      "sha256": "713a6612d800cbf3de8db497d78ae955bd482ba3d3bf69a8771f6f4d40d650e3"
+    },
+    {
+      "event_count": 100,
+      "grammar_issue_count": 0,
+      "grammar_issues": [],
+      "path": "evidence/R19/traces/TrackingLossRecovery.contacts.ndjson",
+      "scenario": "TrackingLossRecovery",
+      "sha256": "effa7c85284da53d7a95f4e187dc006e632d170ebb28f7fb51deb1990c0c18ef"
+    }
+  ]
+}

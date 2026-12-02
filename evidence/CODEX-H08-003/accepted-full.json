@@ -1,0 +1,21 @@
+{
+  "actual": {
+    "event_count": 7,
+    "path": "Assets/VirtualHand/evidence/GLM-H08-023-unity-trace-press-hold-release.json",
+    "scenario": "right-index-press-hold-release-debounce2",
+    "sha256": "432d3901c9a07a030efb072287a5a15498e8042bfdfb3a9d4650885f3a568d8a",
+    "source": "unity://FingerContactStateMachine"
+  },
+  "divergences": [],
+  "expected": {
+    "event_count": 7,
+    "path": "Assets/VirtualHand/Tests/DifferentialFixtures/CODEX-H08-002-ds-trace.json",
+    "scenario": "right-index-press-hold-release-debounce2",
+    "sha256": "a6a48e7f1649d14490e1cd0647e10104fd10c555561ec4aee666a6a10c2028fa",
+    "source": "DS-H08-001@ec87288/contact_oracle.py"
+  },
+  "gate": "full",
+  "minimal_counterexample": null,
+  "passed": true,
+  "schema_version": "neuralife.codex-h08-contact-differential/1.0.0"
+}
