@@ -1,12 +1,15 @@
 {
   "verifier": "evidence/R19-stage2/verify_stage2_traces.ps1",
   "traceRoot": "evidence/R19-stage2/test-traces",
+  "scenes": 14,
+  "passed": 0,
   "exitCode": 1,
   "abortedOnFirstFailure": true,
   "firstFailure": "R19_STAGE2_TRACE_FAILURE: continuous transfer did not preserve one owner, Joint and binding",
   "scenario": "FingerTransferRegrasp",
   "knownPreExisting": true,
-  "crossReference": "final-stage2 / FingerTransfer_RebasesOnceAndKeepsOneBinding (reproduced on baseline d4b1692)",
+  "crossReference": "final-stage2 / FingerTransfer_RebasesOnceAndKeepsOneBinding, reproduced on baseline d4b1692",
   "log": "evidence/R20/trace-verify/stage2-traces.log",
+  "note": "passed=0 means this verifier run certified no scenario. It is NOT a claim that all 14 scenarios failed: the verifier aborts at the first violation, so the remaining 13 are undetermined in this run.",
   "claimable": "13 of 14 scenarios are NOT certified by this verifier run; it stops at the first violation."
 }

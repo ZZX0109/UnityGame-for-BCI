@@ -10,7 +10,7 @@
 | 基线 SHA（代码来源 1 / 主动掌内操作） | `d4b1692f6227ad1652f54a9b680d492a0d0d2cc8` |
 | 授权手动输入来源 | `32812d3ad552767ff13f8b916481b81e3508098b` (`codex/virtual-hand-authorized-manual-ingress`) |
 | 键盘候选来源（仅选择性移植） | `327fe92f5003da5306728db7865bc01c87e9e633` (`agent/glm-h12-101`) |
-| 建立时状态 | baseline `d4b1692`，working tree clean（0 项改动） |
+| 建立时状态 | 以 `d4b1692` 为 worktree 起点（该 commit 即创建时 HEAD）。创建瞬间的 `git status` 未留快照，不做"当时为 0 改动"的声明；当前分支含 2 笔提交，工作区干净（`git status -sb` 可复核） |
 | Unity | `2022.3.62f3c1`（`D:\SoftwareManagement\Unity\2022.3.62f3c1\Editor\Unity.exe`） |
 | 未触碰分支 | `codex/virtual-hand-stage2-inhand-r19`、`codex/virtual-hand-authorized-manual-ingress`、`codex/virtual-hand-cycle01-r18-integration`、`main` |
 
@@ -38,23 +38,24 @@ executor / labs）保留于基线，未从旧分支重复合并。
      `SetTrackedSource(..., trustedDevice: true)` 取得。
    - `HandSynergyInputProvider.cs` / `ContactGraspAssemblyInfo.cs`：新增 Intent
      来源桥和 internals 可见性，未改物理语义。
-2. **合并后修正（真实行为缺陷，非文本冲突）**：
-   - `HandInputRouter.RouteInput`：同一帧内的显式 lab 路由被 `Time.frameCount` 去重吞掉，
-     改为单调递增的 `_lastRouteTick`；否则 lab 与生产 tick 落在同一帧时第二次路由无效。
-   - `VirtualHandHost.ApplyEnabled`：当 `controllerPair` 存在时提前返回，导致两只手 rig
-     永远不会被 Host 激活（多个生产场景的 hand root 出厂为 disabled），
-     生产写入因此永远无法落地；改为无论是否存在 pair 都执行 rig 激活/停用。
-   - `HandInputRouter.TryGetTrackedWrist`：首次写入前要求非零 `route.Epoch`，而 `Epoch`
-     只有写入后才置位，形成"手不显示→不能写→不置位→手不显示"的死锁；
-     增加基于首个已接受帧的 bootstrap 手腕。
-   - `HandInputRouter.ApplySide`：driver 临时失活（视觉层隐藏）时不再
-     `LoseAllAuthorizedLanes`，保留已授权车道，只在真实源丢失时撤销。
-   - `HandInputRouter` 授权准入/写入：原实现要求提交时必须存在"active claimed"
-     driver，而展示层在无跟踪时会把 hand root `SetActive(false)`，导致软件
-     MANUAL/REPLAY 车道无法建立（授权入口整体不可用）。改为：绑定即可准入，
-     写入 tick 自行把已授权车道对应的 rig 拉起；不新增写入者、不新增接触判定。
-   - `VirtualHandHost.ApplyEnabled(false)` 补齐 `RevokeAllAuthorizedInput()`，
-     保证禁用后必须新 grant + 新 epoch。
+2. **合并后修正（真实行为缺陷，非文本冲突）**：每条给 `file:line` 锚点，可按锚点复核。
+   - `HandInputRouter.RouteInput`（`HandInputRouter.cs:694-708`，字段 `:372`）：同一帧内的
+     显式 lab 路由被 `Time.frameCount` 去重吞掉，改为单调递增的 `_lastRouteTick`；
+     否则 lab 与生产 tick 落在同一帧时第二次路由无效。
+   - `VirtualHandHost.ApplyEnabled`（`VirtualHandHost.cs:280-310`）：当 `controllerPair` 存在时
+     提前返回，导致两只手 rig 永远不会被 Host 激活（多个生产场景的 hand root 出厂为
+     disabled），生产写入因此永远无法落地；改为无论是否存在 pair 都执行 rig 激活/停用。
+   - `HandInputRouter.TryGetTrackedWrist`（`HandInputRouter.cs:742-748`）：首次写入前要求
+     非零 `route.Epoch`，而 `Epoch` 只有写入后才置位，形成"手不显示→不能写→不置位→
+     手不显示"的死锁；增加基于首个已接受帧（`TryGetAcceptedFrame`）的 bootstrap 手腕。
+   - `HandInputRouter.ApplySide`（`HandInputRouter.cs:851-870`）：展示层在无跟踪时会把生产
+     hand root `SetActive(false)`，而该侧可能已有准入的软件车道；原实现遇到失活 driver
+     直接放弃本 tick，导致软件 MANUAL/REPLAY 车道无法落地。改为：**已授权车道在写入 tick
+     内把自己这一侧的 rig 拉起**，然后照常走同一写入路径。不新增写入者、不新增接触判定。
+     仅在真实源丢失/被抢占时才 `LoseAllAuthorizedLanes`（`:815-817` 跟踪抢占、`:845-847`
+     driver 不存在）。
+   - `VirtualHandHost.ApplyEnabled(false)`（`VirtualHandHost.cs:287`）补齐
+     `RevokeAllAuthorizedInput()`，保证禁用后必须新 grant + 新 epoch。
    - 测试侧缺陷（非生产行为变更）：EditMode 下 `AddComponent` 不触发 `Awake`，
      授权 fixture 显式连接 `Host.inputRouter`；R19 旧测试 `Has.Count` 作用于数组，
      改为 `Has.Length`；JSON 浮点 `0.01f` 序列化为 `0.009999999776482582`，
@@ -94,8 +95,11 @@ DEVICE/INFERENCE/ASSISTANCE 路径保留 ✅；未重复创建接触/物权代�
 | In-Hand Manipulation Replay | 现有 `InHandManipulationLabDriver`，14 种场景（平移/球/圆柱/立方体旋转/Finger gaiting/换指/重抓/滑移恢复/失追恢复/腕驱动负对照等） | 继续使用同一个 PhysicalGraspExecutor |
 | Keyboard Prototype | H12 定位式接触 ingress + 26 键几何，按 NEURALIFE 软件 probe 逐步输入，显示 Down/Hold/Up 与文本 | 不直接追加字符到文本框；不宣称十指打字 |
 
-模式切换统一执行：撤销 grant → 停止两个 lab 的自动回放 → `ResetLab()` →
-`executor.ReleaseAll()`（清掉 pending target）→ 重置键盘 probe。
+模式切换统一执行（`NeuralifeDemoController.cs:169-192`）：撤销 grant → 停止两个 lab 的自动回放
+→ `ResetLab()` → `executor.ReleaseAll()`（清掉 pending target）→ 切换键盘根可见性 →
+重置键盘步数。**不重载场景、不重建生产链。**
+
+演示者操作说明、状态面板字段释义与对外口径红线见本目录 `DemoHubGuide.md`。
 
 ### 模块调用关系
 
@@ -113,9 +117,13 @@ KeyboardLabSceneDriver / KeyboardContactBridge → KeyboardContactIngress → Ke
 
 ## 4. 测试证据
 
+本节只给结论摘要；**逐格数字与逐条失败明细以 `TestSummary.md` 为准**，该文件由
+`Tools/Summarize-TestEvidence.ps1` 从 XML 自动生成（幂等，禁止手改数字）。
+
 所有数字来自真实 Unity Editor batchmode 运行，原始 XML / 日志 / 复跑参数保存在
 `evidence/R20/test-results/`（`<tag>.xml`、`<tag>.log`、`<tag>.run.json`），
-由 `tools/Run-UnityTests.ps1` 生成，可原样复跑。
+由 `Tools/Run-UnityTests.ps1` 生成，可原样复跑。早期批次（`playmode-all` 等）保留在
+`TestSummary.md` 的"已被取代"区块，只存档不参与结论。
 
 | 运行 tag | 平台 | 过滤 | 结果 | 结论 |
 |---|---|---|---|---|
@@ -167,8 +175,12 @@ trace 校验：`evidence/R19-stage2/verify_stage2_traces.ps1` 输出保存在
 
 ## 5. 冗余审计
 
-见 `RedundancyAudit.md`（R19 历史审计见
-`Assets/VirtualHand/Experiments/PhysicalGrasp/RedundancyAudit.md`，本轮结论以其为基线增量核对）。
+见本目录 `RedundancyAudit.md`：9 个单例责任的 `file:line`、6 条反证检索式（含 0 命中
+项）、与 R19 历史审计的差异，结论为"未发现双写入口 / 双接触机 / 双执行器"。
+
+注意区分两个同名文件：R19 历史审计在
+`Assets/VirtualHand/Experiments/PhysicalGrasp/RedundancyAudit.md`，本轮审计以它为基线做
+增量核对，不覆盖它。
 
 ## 6. 已知限制 / 不可宣称项
 
