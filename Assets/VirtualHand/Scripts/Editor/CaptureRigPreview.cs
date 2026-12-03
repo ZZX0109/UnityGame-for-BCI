@@ -91,7 +91,7 @@ namespace Neuralife.VirtualHand.Editor
         // demonstrate this and no Play/gameplay acceptance is implied.
         public static void VerifySavedHandedness()
         {
-            const string scenePath = "Assets/VirtualHand/Scenes/Demo.unity";
+            const string scenePath = "Assets/VirtualHand/Scenes/Archive/Demo.unity"; // legacy demo scene moved to Archive
             try
             {
                 EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);

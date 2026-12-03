@@ -11,58 +11,166 @@
 - 未绿 2：`v2-demo-hub` 5/6，`JointControlAuthorizedInputMovesRealElenaBone` —— MANUAL 车道已被准入且保持 active，但 Hub 场景内合成输出未落到骨骼（`ComposedControls20` 为 null）。
 
 **不能声明**：14 场景全部通过、四模式全部验证、演示集成测试全绿。
-
 <!-- BEGIN:GENERATED -->
-### 正式证据（当前结论唯一依据）
+### 正式证据
 
 | Tag | Platform | Suite/Filter | Total | Passed | Failed | Exit | Finished | Verdict |
 | --- | --- | --- | ---: | ---: | ---: | ---: | --- | --- |
+| authorized-editmode | EditMode | Neuralife.VirtualHand.Tests / AuthorizedManualIngressTests | 11 | 10 | 1 | -1 | 2026-12-03T09:55:09+08:00 | FAIL |
+| check-r19-scene | PlayMode | Neuralife.VirtualHand.PlayTests / PhysicalGraspLabScenePlayModeTests | 2 | 2 | 0 | 0 | 2026-12-03T11:11:23+08:00 | PASS |
+| editmode-after-archive | EditMode | Neuralife.VirtualHand.Tests | 659 | 659 | 0 | 0 | 2026-12-03T13:36:10+08:00 | PASS |
+| editmode-all | EditMode | Neuralife.VirtualHand.Tests | 659 | 659 | 0 | 0 | 2026-12-03T09:57:31+08:00 | PASS |
+| final-authorized | PlayMode | Neuralife.VirtualHand.PlayTests / AuthorizedManualIngressPlayModeTests | 4 | 3 | 1 | 2 | 2026-12-03T11:17:32+08:00 | FAIL |
+| final-demo-hub | PlayMode | Neuralife.VirtualHand.PlayTests / R20DemoIntegrationPlayModeTests | 6 | 3 | 3 | 2 | 2026-12-03T11:32:49+08:00 | FAIL |
+| final-editmode | EditMode | Neuralife.VirtualHand.Tests | 659 | 659 | 0 | 0 | 2026-12-03T11:24:31+08:00 | PASS |
+| final-r19-physics | PlayMode | Neuralife.VirtualHand.PlayTests / PhysicalGraspPhysicsPlayModeTests | 7 | 7 | 0 | 0 | 2026-12-03T11:19:00+08:00 | PASS |
+| final-r19-scene | PlayMode | Neuralife.VirtualHand.PlayTests / PhysicalGraspLabScenePlayModeTests | 2 | 2 | 0 | 0 | 2026-12-03T11:18:31+08:00 | PASS |
+| final-stage2 | PlayMode | Neuralife.VirtualHand.PlayTests / InHandManipulationLabScenePlayModeTests | 12 | 11 | 1 | 2 | 2026-12-03T11:23:57+08:00 | FAIL |
+| fix-authorized | PlayMode | Neuralife.VirtualHand.PlayTests / AuthorizedManualIngressPlayModeTests | 4 | 2 | 2 | 2 | 2026-12-03T11:13:09+08:00 | FAIL |
+| fix-authorized2 | PlayMode | Neuralife.VirtualHand.PlayTests / AuthorizedManualIngressPlayModeTests | 4 | 3 | 1 | 2 | 2026-12-03T11:16:15+08:00 | FAIL |
+| fix-hold | PlayMode | Neuralife.VirtualHand.PlayTests / R20DemoIntegrationPlayModeTests | 6 | 3 | 3 | 2 | 2026-12-03T11:49:41+08:00 | FAIL |
+| fix-hold2 | PlayMode | Neuralife.VirtualHand.PlayTests / R20DemoIntegrationPlayModeTests | 6 | 4 | 2 | 2 | 2026-12-03T11:50:55+08:00 | FAIL |
+| fix-hold3 | PlayMode | Neuralife.VirtualHand.PlayTests / R20DemoIntegrationPlayModeTests | 6 | 5 | 1 | 2 | 2026-12-03T11:51:50+08:00 | FAIL |
+| fix-hold4 | PlayMode | Neuralife.VirtualHand.PlayTests / R20DemoIntegrationPlayModeTests | 6 | 5 | 1 | 2 | 2026-12-03T12:06:47+08:00 | FAIL |
+| fix-preempt | PlayMode | Neuralife.VirtualHand.PlayTests / R20DemoIntegrationPlayModeTests | 6 | 5 | 1 | 2 | 2026-12-03T12:07:34+08:00 | FAIL |
+| fix-r19-single | PlayMode | Neuralife.VirtualHand.PlayTests / ProductionScene_ReplayCreatesAndReleasesPhysicalConstraint | 1 | 1 | 0 | 0 | 2026-12-03T10:47:04+08:00 | PASS |
+| fix-visibility | PlayMode | Neuralife.VirtualHand.PlayTests / R20DemoIntegrationPlayModeTests | 6 | 3 | 3 | 2 | 2026-12-03T11:46:13+08:00 | FAIL |
+| playmode-all | PlayMode | Neuralife.VirtualHand.PlayTests | 117 | 88 | 29 | 2 | 2026-12-03T10:02:54+08:00 | FAIL |
+| playmode-authorized | PlayMode | Neuralife.VirtualHand.PlayTests / AuthorizedManualIngressPlayModeTests | 4 | 1 | 3 | 2 | 2026-12-03T10:59:46+08:00 | FAIL |
+| playmode-r19-physics | PlayMode | Neuralife.VirtualHand.PlayTests / PhysicalGraspPhysicsPlayModeTests | 7 | 7 | 0 | 0 | 2026-12-03T10:48:29+08:00 | PASS |
+| playmode-r19-scene | PlayMode | Neuralife.VirtualHand.PlayTests / PhysicalGraspLabScenePlayModeTests | 2 | 2 | 0 | 0 | 2026-12-03T10:48:08+08:00 | PASS |
+| playmode-stage2 | PlayMode | Neuralife.VirtualHand.PlayTests / InHandManipulationLabScenePlayModeTests | 12 | 11 | 1 | 2 | 2026-12-03T10:53:28+08:00 | FAIL |
+| r19-scene-after-hostfix | PlayMode | Neuralife.VirtualHand.PlayTests / PhysicalGraspLabScenePlayModeTests | 2 | 1 | 1 | 2 | 2026-12-03T10:56:35+08:00 | FAIL |
+| r20-hub-verify | PlayMode | Neuralife.VirtualHand.PlayTests / R20DemoIntegrationPlayModeTests | 6 | 6 | 0 | 0 | 2026-12-03T13:35:45+08:00 | PASS |
+| v2-authorized | PlayMode | Neuralife.VirtualHand.PlayTests / AuthorizedManualIngressPlayModeTests | 4 | 4 | 0 | 0 | 2026-12-03T12:15:06+08:00 | PASS |
+| v2-demo-hub | PlayMode | Neuralife.VirtualHand.PlayTests / R20DemoIntegrationPlayModeTests | 6 | 5 | 1 | 2 | 2026-12-03T12:15:40+08:00 | FAIL |
 | v2-editmode | EditMode | Neuralife.VirtualHand.Tests | 659 | 659 | 0 | 0 | 2026-12-03T12:08:21+08:00 | PASS |
 | v2-r19-physics | PlayMode | Neuralife.VirtualHand.PlayTests / PhysicalGraspPhysicsPlayModeTests | 7 | 7 | 0 | 0 | 2026-12-03T12:09:38+08:00 | PASS |
+| v2-r19-scene | PlayMode | Neuralife.VirtualHand.PlayTests / PhysicalGraspLabScenePlayModeTests | 2 | 2 | 0 | 0 | 2026-12-03T12:09:21+08:00 | PASS |
+| v2-stage2 | PlayMode | Neuralife.VirtualHand.PlayTests / InHandManipulationLabScenePlayModeTests | 12 | 11 | 1 | 2 | 2026-12-03T12:14:34+08:00 | FAIL |
 | v3-authorized | PlayMode | Neuralife.VirtualHand.PlayTests / AuthorizedManualIngressPlayModeTests | 4 | 4 | 0 | 0 | 2026-12-03T13:12:10+08:00 | PASS |
 | v3-demo-hub | PlayMode | Neuralife.VirtualHand.PlayTests / R20DemoIntegrationPlayModeTests | 6 | 6 | 0 | 0 | 2026-12-03T13:11:44+08:00 | PASS |
 | v3-r19-scene | PlayMode | Neuralife.VirtualHand.PlayTests / PhysicalGraspLabScenePlayModeTests | 2 | 2 | 0 | 0 | 2026-12-03T13:13:09+08:00 | PASS |
 | v3-stage2 | PlayMode | Neuralife.VirtualHand.PlayTests / InHandManipulationLabScenePlayModeTests | 12 | 11 | 1 | 2 | 2026-12-03T13:18:24+08:00 | FAIL |
 
-### 正式证据的失败明细
+### 失败明细（正式证据）
 
+- **authorized-editmode** — `Neuralife.VirtualHand.Tests.AuthorizedManualIngressTests.WristOnlyLogicalFramesPublishLineageWithoutFingerWrites`
+  - Expected: 0
+- **final-authorized** — `Neuralife.VirtualHand.PlayTests.AuthorizedManualIngressPlayModeTests.TrustedDevicePreemptsRevokesContactAndRequiresFreshRecovery`
+  - Expected: True
+- **final-demo-hub** — `Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.JointControlAuthorizedInputMovesRealElenaBone`
+  - authorized MANUAL must move the real Elena bone through the single writer
+- **final-demo-hub** — `Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.ModeSwitchLeavesNoStaleGrantOrPendingTarget`
+  - old authorized lane cleared
+- **final-demo-hub** — `Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.PhysicalReplayStillCompletesOneGrasp`
+  - Expected: greater than 0
+- **final-stage2** — `Neuralife.VirtualHand.PlayTests.R19.InHandManipulationLabScenePlayModeTests.FingerTransfer_RebasesOnceAndKeepsOneBinding`
+  - Every transfer/regrasp sample must keep one live binding.
+- **fix-authorized** — `Neuralife.VirtualHand.PlayTests.AuthorizedManualIngressPlayModeTests.RealElenaBonesUsePerLaneAuthorityAndOneWriterPerFrame`
+  - Expected: greater than 0.0500000007f
+- **fix-authorized** — `Neuralife.VirtualHand.PlayTests.AuthorizedManualIngressPlayModeTests.TrustedDevicePreemptsRevokesContactAndRequiresFreshRecovery`
+  - Expected: True
+- **fix-authorized2** — `Neuralife.VirtualHand.PlayTests.AuthorizedManualIngressPlayModeTests.TrustedDevicePreemptsRevokesContactAndRequiresFreshRecovery`
+  - A streaming trusted device must produce a contact frame.
+- **fix-hold** — `Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.JointControlAuthorizedInputMovesRealElenaBone`
+  - Expected: True
+- **fix-hold** — `Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.ModeSwitchLeavesNoStaleGrantOrPendingTarget`
+  - old authorized lane cleared
+- **fix-hold** — `Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.PhysicalReplayStillCompletesOneGrasp`
+  - Expected: greater than 0
+- **fix-hold2** — `Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.JointControlAuthorizedInputMovesRealElenaBone`
+  - Expected: True
+- **fix-hold2** — `Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.PhysicalReplayStillCompletesOneGrasp`
+  - Expected: greater than 0
+- **fix-hold3** — `Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.JointControlAuthorizedInputMovesRealElenaBone`
+  - authorized MANUAL must move the real Elena bone through the single writer
+- **fix-hold4** — `Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.JointControlAuthorizedInputMovesRealElenaBone`
+  - authorized MANUAL must move the real Elena bone through the single writer
+- **fix-preempt** — `Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.JointControlAuthorizedInputMovesRealElenaBone`
+  - authorized MANUAL must move the real Elena bone through the single writer
+- **fix-visibility** — `Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.JointControlAuthorizedInputMovesRealElenaBone`
+  - authorized MANUAL must move the real Elena bone through the single writer
+- **fix-visibility** — `Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.ModeSwitchLeavesNoStaleGrantOrPendingTarget`
+  - old authorized lane cleared
+- **fix-visibility** — `Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.PhysicalReplayStillCompletesOneGrasp`
+  - Expected: greater than 0
+- **playmode-all** — `Neuralife.VirtualHand.PlayTests.AuthorizedManualIngressPlayModeTests.MirrorDisplayCannotCreateAControllerShadowOverAuthorizedRightLane`
+  - DriverUnavailable: No active claimed HandRigDriver exists for this side.
+- **playmode-all** — `Neuralife.VirtualHand.PlayTests.AuthorizedManualIngressPlayModeTests.RealElenaBonesUsePerLaneAuthorityAndOneWriterPerFrame`
+  - DriverUnavailable: No active claimed HandRigDriver exists for this side.
+- **playmode-all** — `Neuralife.VirtualHand.PlayTests.AuthorizedManualIngressPlayModeTests.TrustedDevicePreemptsRevokesContactAndRequiresFreshRecovery`
+  - DriverUnavailable: No active claimed HandRigDriver exists for this side.
+- **playmode-all** — `Neuralife.VirtualHand.PlayTests.ContactGraspLabSceneTests.SceneReplayProducesPinchHandoverLostAndSwitchTrace`
+  - Expected: not <empty>
+- **playmode-all** — `Neuralife.VirtualHand.PlayTests.R12FirstPersonRuntimeTests.K13HostFeedsConfirmedHandoverAndEpochCancellation`
+  - Expected: True
+- **playmode-all** — `Neuralife.VirtualHand.PlayTests.R12FirstPersonRuntimeTests.MeasuredContactOnlyCancelsOnceAndRequiresSeparationAfterLoss`
+  - Expected: True
+- **playmode-all** — `Neuralife.VirtualHand.PlayTests.R12FirstPersonRuntimeTests.MirroredHandDisplaysAnatomyWithoutIndependentContactAuthority`
+  - Expected: Mirror
+- **playmode-all** — `Neuralife.VirtualHand.PlayTests.R12FirstPersonRuntimeTests.RealUpdateAcceptsBothSidesAndExplicitSameSourceEpochs`
+  - Expected: same as <FirstPersonHands(Clone) (Neuralife.VirtualHand.XRHandsPoseProvider)>
+- **playmode-all** — `Neuralife.VirtualHand.PlayTests.R19.InHandManipulationLabScenePlayModeTests.CylinderRotation_TwoAxesAreFingerDrivenInsideWristBound`
+  - CylinderRotationX did not reach the existing physical constraint.
+- **playmode-all** — `Neuralife.VirtualHand.PlayTests.R19.InHandManipulationLabScenePlayModeTests.FingerGaiting_TwoCyclesKeepOneBindingAndExactMasks`
+  - Expected: True
+- **playmode-all** — `Neuralife.VirtualHand.PlayTests.R19.InHandManipulationLabScenePlayModeTests.FingerTransfer_RebasesOnceAndKeepsOneBinding`
+  - Every transfer/regrasp sample must keep one live binding.
+- **playmode-all** — `Neuralife.VirtualHand.PlayTests.R19.InHandManipulationLabScenePlayModeTests.GraspModeSwitch_UsesCanonicalCoordinatorAndOneBinding`
+  - Expected: not <empty>
+- **playmode-all** — `Neuralife.VirtualHand.PlayTests.R19.InHandManipulationLabScenePlayModeTests.PresetTrajectory_MovesConstraintButIsNeverActiveManipulation`
+  - Expected: True
+- **playmode-all** — `Neuralife.VirtualHand.PlayTests.R19.InHandManipulationLabScenePlayModeTests.SlipDropRecovery_EmitsOneDropAndReacquiresFreshEpoch`
+  - Expected: 1
+- **playmode-all** — `Neuralife.VirtualHand.PlayTests.R19.InHandManipulationLabScenePlayModeTests.SphereAndBoxRotation_DeclareCorrectObservability`
+  - SphereRotation
+- **playmode-all** — `Neuralife.VirtualHand.PlayTests.R19.InHandManipulationLabScenePlayModeTests.SphereTranslation_FixedWristFingerReplayIsCounted`
+  - No fixed-wrist Elena finger update reached the existing constraint.
+- **playmode-all** — `Neuralife.VirtualHand.PlayTests.R19.InHandManipulationLabScenePlayModeTests.TrackingLossRecovery_UsesOneTerminalAndFreshEpoch`
+  - The pre-recovery loss episode must emit exactly one terminal.
+- **playmode-all** — `Neuralife.VirtualHand.PlayTests.R19.InHandManipulationLabScenePlayModeTests.Translation_MultipleShapesAndDirectionsFollowElenaTipCentroid`
+  - SphereTranslation
+- **playmode-all** — `Neuralife.VirtualHand.PlayTests.R19.InHandManipulationLabScenePlayModeTests.WristDrivenNegativeControl_IsNeverCountedAsManipulation`
+  - The negative control never crossed the configured wrist bound.
+- **playmode-all** — `Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests.ProductionScene_AllRequiredScenariosTerminateAndExport`
+  - LeftCubePlacement:   Expected: True
+- **playmode-all** — `Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests.ProductionScene_ReplayCreatesAndReleasesPhysicalConstraint`
+  - the real Elena/Host/Coordinator/Mapper chain never authorized a cube constraint
+- **playmode-all** — `Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.HubEntersAllFourModesWithoutSecondProductionChain`
+  - single production chain loaded additively
+- **playmode-all** — `Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.JointControlAuthorizedInputMovesRealElenaBone`
+  - single production chain loaded additively
+- **playmode-all** — `Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.KeyboardPrototypeOutputsShortTextThroughIngress`
+  - single production chain loaded additively
+- **playmode-all** — `Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.ModeSwitchLeavesNoStaleGrantOrPendingTarget`
+  - single production chain loaded additively
+- **playmode-all** — `Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.PhysicalReplayStillCompletesOneGrasp`
+  - single production chain loaded additively
+- **playmode-all** — `Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.Stage2ReplayCommitsAtMostOncePerObjectPerHostStep`
+  - single production chain loaded additively
+- **playmode-all** — `Neuralife.VirtualHand.Tests.ControllerIndexPointerTests.RealPrefabUsesTrackedIndexAndRestoresRegularGrip(Left)`
+  - Expected: greater than 0.100000001f
+- **playmode-all** — `Neuralife.VirtualHand.Tests.ControllerIndexPointerTests.RealPrefabUsesTrackedIndexAndRestoresRegularGrip(Right)`
+  - Expected: greater than 0.100000001f
+- **playmode-authorized** — `Neuralife.VirtualHand.PlayTests.AuthorizedManualIngressPlayModeTests.MirrorDisplayCannotCreateAControllerShadowOverAuthorizedRightLane`
+  - DriverUnavailable: No active claimed HandRigDriver exists for this side.
+- **playmode-authorized** — `Neuralife.VirtualHand.PlayTests.AuthorizedManualIngressPlayModeTests.RealElenaBonesUsePerLaneAuthorityAndOneWriterPerFrame`
+  - DriverUnavailable: No active claimed HandRigDriver exists for this side.
+- **playmode-authorized** — `Neuralife.VirtualHand.PlayTests.AuthorizedManualIngressPlayModeTests.TrustedDevicePreemptsRevokesContactAndRequiresFreshRecovery`
+  - DriverUnavailable: No active claimed HandRigDriver exists for this side.
+- **playmode-stage2** — `Neuralife.VirtualHand.PlayTests.R19.InHandManipulationLabScenePlayModeTests.FingerTransfer_RebasesOnceAndKeepsOneBinding`
+  - Every transfer/regrasp sample must keep one live binding.
+- **r19-scene-after-hostfix** — `Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests.ProductionScene_AllRequiredScenariosTerminateAndExport`
+  - TrackingLossRecovery:   new epoch did not recover through explicit separation and debounce
+- **v2-demo-hub** — `Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.JointControlAuthorizedInputMovesRealElenaBone`
+  - authorized MANUAL must move the real Elena bone through the single writer
+- **v2-stage2** — `Neuralife.VirtualHand.PlayTests.R19.InHandManipulationLabScenePlayModeTests.FingerTransfer_RebasesOnceAndKeepsOneBinding`
+  - Every transfer/regrasp sample must keep one live binding.
 - **v3-stage2** — `Neuralife.VirtualHand.PlayTests.R19.InHandManipulationLabScenePlayModeTests.FingerTransfer_RebasesOnceAndKeepsOneBinding`
   - Every transfer/regrasp sample must keep one live binding.
 
-### 已被取代的运行（保留原始数字，不参与结论）
-
-| Tag | Total | Passed | Failed | Finished | 取代关系 |
-| --- | ---: | ---: | ---: | --- | --- |
-| authorized-editmode | 11 | 10 | 1 | 2026-12-03T09:55:09+08:00 | 同程序集全量由 editmode-all / final-editmode 取代；exit=-1 为进程提前终止 |
-| editmode-all | 659 | 659 | 0 | 2026-12-03T09:57:31+08:00 | 由 final-editmode 取代（同过滤、更晚） |
-| playmode-all | 117 | 88 | 29 | 2026-12-03T10:02:54+08:00 | 修复前全程序集快照，由各 final-* 定向运行取代 |
-| playmode-authorized | 4 | 1 | 3 | 2026-12-03T10:59:46+08:00 | 由 fix-authorized2 / final-authorized 取代 |
-| fix-authorized | 4 | 2 | 2 | 2026-12-03T11:13:09+08:00 | 由 fix-authorized2 取代 |
-| fix-authorized2 | 4 | 3 | 1 | 2026-12-03T11:16:15+08:00 | 由 final-authorized 取代 |
-| playmode-r19-physics | 7 | 7 | 0 | 2026-12-03T10:48:29+08:00 | 由 final-r19-physics 取代 |
-| playmode-r19-scene | 2 | 2 | 0 | 2026-12-03T10:48:08+08:00 | 由 final-r19-scene 取代 |
-| playmode-stage2 | 12 | 11 | 1 | 2026-12-03T10:53:28+08:00 | 由 final-stage2 取代 |
-| check-r19-scene | 2 | 2 | 0 | 2026-12-03T11:11:23+08:00 | 由 final-r19-scene 取代 |
-| fix-r19-single | 1 | 1 | 0 | 2026-12-03T10:47:04+08:00 | 由 final-r19-scene 取代 |
-| r19-scene-after-hostfix | 2 | 1 | 1 | 2026-12-03T10:56:35+08:00 | 由 check-r19-scene / final-r19-scene 取代 |
-| final-editmode | 659 | 659 | 0 | 2026-12-03T11:24:31+08:00 | 由 v2-editmode 取代（修复后重跑） |
-| final-r19-physics | 7 | 7 | 0 | 2026-12-03T11:19:00+08:00 | 由 v2-r19-physics 取代 |
-| final-r19-scene | 2 | 2 | 0 | 2026-12-03T11:18:31+08:00 | 由 v2-r19-scene 取代 |
-| final-stage2 | 12 | 11 | 1 | 2026-12-03T11:23:57+08:00 | 由 v2-stage2 取代 |
-| final-authorized | 4 | 3 | 1 | 2026-12-03T11:17:32+08:00 | 由 v3-authorized 取代（输出归属裁决 A 落地后重跑，仍 4/4） |
-| final-demo-hub | 6 | 3 | 3 | 2026-12-03T11:32:49+08:00 | 由 v3-demo-hub 取代 |
-| fix-visibility | 6 | 3 | 3 | 2026-12-03T11:46:13+08:00 | 调试中间批次，由 v3-demo-hub 取代 |
-| fix-hold | 6 | 3 | 3 | 2026-12-03T11:49:41+08:00 | 调试中间批次，由 v3-demo-hub 取代 |
-| fix-hold2 | 6 | 4 | 2 | 2026-12-03T11:50:55+08:00 | 调试中间批次，由 v3-demo-hub 取代 |
-| fix-hold3 | 6 | 5 | 1 | 2026-12-03T11:51:50+08:00 | 调试中间批次，由 v3-demo-hub 取代 |
-| fix-hold4 | 6 | 5 | 1 | 2026-12-03T12:06:47+08:00 | 调试中间批次，由 v3-demo-hub 取代 |
-| fix-preempt | 6 | 5 | 1 | 2026-12-03T12:07:34+08:00 | 调试中间批次，由 v3-demo-hub 取代 |
-| v2-authorized | 4 | 4 | 0 | 2026-12-03T12:15:06+08:00 | 由 v3-authorized 取代（裁决 A 落地后重跑，仍 4/4） |
-| v2-r19-scene | 2 | 2 | 0 | 2026-12-03T12:09:21+08:00 | 由 v3-r19-scene 取代（裁决 A 落地后重跑，仍 2/2） |
-| v2-stage2 | 12 | 11 | 1 | 2026-12-03T12:14:34+08:00 | 由 v3-stage2 取代（裁决 A 落地后重跑，仍 11/12，失败项未变） |
-| v2-demo-hub | 6 | 5 | 1 | 2026-12-03T12:15:40+08:00 | 由 v3-demo-hub 取代（裁决 A 落地后 6/6 全绿） |
-
-### 诊断运行（探针，不计入结论）
+### 诊断运行（不计入结论）
 
 | Tag | Total | Failed | Finished |
 | --- | ---: | ---: | --- |
@@ -91,13 +199,7 @@
 
 ### Stage 2 trace 校验
 
-场景总数：14；本次校验通过：0。（来源：`evidence/R20/trace-verify/summary.json`）
-
-校验器遇首个违约即中止（exit=1），首个违约场景 `FingerTransferRegrasp`：
-
-> R19_STAGE2_TRACE_FAILURE: continuous transfer did not preserve one owner, Joint and binding
-
-中止后未检查的场景**没有**通过证明，不得写成「全部场景通过」。已知历史既有：是（该缺陷已在干净基线复现，不属本分支引入）。
+场景数：14；通过：0。（来源：`evidence/R20/trace-verify/summary.json`）
 <!-- END:GENERATED -->
 
 ## 未绿项逐条说明

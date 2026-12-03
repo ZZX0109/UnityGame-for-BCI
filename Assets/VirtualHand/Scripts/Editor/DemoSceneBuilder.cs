@@ -18,7 +18,7 @@ namespace Neuralife.VirtualHand.Editor
     /// </summary>
     public class DemoSceneBuilder
     {
-        const string ScenePath = "Assets/VirtualHand/Scenes/Demo.unity";
+        const string ScenePath = "Assets/VirtualHand/Scenes/Archive/Demo.unity"; // legacy demo scene (deprecated; official entry = NeuralifeDemoHub.unity)
         const float BoxSide = 0.12f;
         const float TableTopY = 0f;        // table surface the props rest on
 
