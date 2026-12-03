@@ -253,6 +253,30 @@ namespace Neuralife.VirtualHand
             SynchronizeContacts();
         }
 
+        /// <summary>The tracked source currently attached, or null.</summary>
+        public ITrackedJointSource AttachedTrackedSource =>
+            inputRouter && inputRouter.TrackedSource
+                ? inputRouter.TrackedSource.AttachedSource : null;
+
+        /// <summary>
+        /// Detach <paramref name="source"/> only when it is provably the
+        /// attached, non-measured source. Returns false and changes nothing
+        /// otherwise — in particular a trusted device route is never cleared
+        /// by a presentation-layer mode switch. Callers must treat false as
+        /// "I do not own this route" and refuse, not retry with a blind clear.
+        /// </summary>
+        public bool TryDetachTrackedSource(ITrackedJointSource source)
+        {
+            if (source == null || !inputRouter || !inputRouter.TrackedSource)
+                return false;
+            if (!ReferenceEquals(inputRouter.TrackedSource.AttachedSource, source))
+                return false;
+            if (inputRouter.TrackedSource.AttachedSourceIsMeasured)
+                return false;
+            SetTrackedSource(null, trustedDevice: false);
+            return true;
+        }
+
         void Update()
         {
             if (!_enabled)

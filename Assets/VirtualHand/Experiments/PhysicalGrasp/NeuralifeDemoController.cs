@@ -126,6 +126,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if (!LabReady && !CacheChain())
                 return false;
             ClearModeState();
+            // Mode-level input exclusivity (R20 output-ownership decision, A).
+            // Ownership is claimed BEFORE the mode is entered, so a mode can
+            // never run in a half-owned state where an authorized software
+            // lane and a replay source both have a claim on the same rig.
+            if (mode == DemoMode.JointControl && !ClaimTrackedRouteForManual())
+                return false;
+            if ((mode == DemoMode.PhysicalGraspReplay ||
+                 mode == DemoMode.InHandManipulationReplay) &&
+                !ClaimTrackedRouteForReplay())
+                return false;
             CurrentMode = mode;
             switch (mode)
             {
@@ -133,7 +143,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     _physicalLab.externalExperimentControl = true;   // manual mode does not auto-physics
                     _physicalLab.autoRun = false;
                     if (AuthorizeManual())
-                        _status = "Joint Control · authorized MANUAL (both hands, 20 channels)";
+                        _status = "Joint Control · authorized MANUAL (both hands, 20 channels)" +
+                                  " · lab replay source detached";
                     else
                         _status = "Joint Control · authorization refused";
                     break;
@@ -197,6 +208,49 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if (_keyboardRoot != null)
                 _keyboardRoot.SetActive(CurrentMode == DemoMode.KeyboardPrototype);
             _keyboardStep = 0;
+        }
+
+        /// <summary>
+        /// A software MANUAL lane may only be granted once this lab's own replay
+        /// source is detached from the Host and the Host provably holds no
+        /// tracked source. Detaching is scoped to the source this lab created:
+        /// a route owned by anything else — notably a trusted device — makes the
+        /// claim fail instead of being cleared, because a presentation mode must
+        /// never seize a live device route.
+        /// </summary>
+        bool ClaimTrackedRouteForManual()
+        {
+            if (_physicalLab == null || _host == null)
+                return false;
+            if (!_physicalLab.DeactivateOwnedReplaySource())
+            {
+                _status = "Joint Control refused: tracked route is not owned by this lab" +
+                          " (a device or foreign source must be released first)";
+                return false;
+            }
+            if (_host.AttachedTrackedSource != null)
+            {
+                _status = "Joint Control refused: a tracked source is still attached";
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Replay modes must own the tracked route they drive. Claiming it here
+        /// makes ownership explicit instead of relying on the lab's internal
+        /// reset order; the scenario reset that follows re-primes the source.
+        /// </summary>
+        bool ClaimTrackedRouteForReplay()
+        {
+            if (_physicalLab == null)
+                return false;
+            if (!_physicalLab.ActivateOwnedReplaySource())
+            {
+                _status = "replay refused: tracked route is owned by another source";
+                return false;
+            }
+            return true;
         }
 
         bool AuthorizeManual()

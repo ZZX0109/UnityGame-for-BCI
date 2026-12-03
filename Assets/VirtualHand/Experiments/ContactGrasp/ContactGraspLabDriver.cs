@@ -524,6 +524,57 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
         }
 
         /// <summary>
+        /// Detach ONLY the replay source this experiment created, so a
+        /// presentation mode can hand the tracked route to an authorized
+        /// software lane. A route this lab does not own — in particular a
+        /// trusted device — is never cleared: the call returns false and the
+        /// caller must refuse instead of forcing a global clear.
+        /// The component stays enabled; no re-initialisation is triggered here,
+        /// so a later <see cref="ActivateOwnedReplaySource"/> reuses the same
+        /// source identity rather than minting a second one.
+        /// </summary>
+        public bool DeactivateOwnedReplaySource()
+        {
+            if (host == null)
+                return false;
+            if (host.AttachedTrackedSource == null)
+            {
+                // Already exclusive. Replay contact authority must still be
+                // revoked so a stale grant cannot outlive the detach.
+                host.AuthorizeDeterministicReplayContacts(false);
+                return true;
+            }
+            if (!_initialized || _source == null)
+                return false; // an initialized lab that never registered is not the owner
+            if (!host.TryDetachTrackedSource(_source))
+                return false; // foreign or measured route: not ours to clear
+            host.AuthorizeDeterministicReplayContacts(false);
+            return true;
+        }
+
+        /// <summary>
+        /// Re-claim the tracked route with this experiment's own replay source
+        /// and give it a fresh stream clock, so re-priming after a pause cannot
+        /// reverse the previous clock. Returns false when another source owns
+        /// the route; the caller must not steal it.
+        /// </summary>
+        public bool ActivateOwnedReplaySource()
+        {
+            Initialize();
+            if (host == null || _source == null || trackedProvider == null)
+                return false;
+            if (ReferenceEquals(host.AttachedTrackedSource, _source))
+                return true;
+            if (host.AttachedTrackedSource != null)
+                return false; // someone else's route
+            _replayClock = new ManualHandStreamClock();
+            trackedProvider.SetStreamClock(_replayClock);
+            host.SetTrackedSource(_source, trustedDevice: false);
+            host.AuthorizeDeterministicReplayContacts(true);
+            return true;
+        }
+
+        /// <summary>
         /// Sets one deterministic replay wrist pose without bypassing the
         /// provider/router path. Physical experiments use this only when
         /// <see cref="configureReplayHandPlacement"/> is disabled.

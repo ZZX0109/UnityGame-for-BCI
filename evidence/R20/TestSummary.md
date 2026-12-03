@@ -17,18 +17,16 @@
 
 | Tag | Platform | Suite/Filter | Total | Passed | Failed | Exit | Finished | Verdict |
 | --- | --- | --- | ---: | ---: | ---: | ---: | --- | --- |
-| v2-authorized | PlayMode | Neuralife.VirtualHand.PlayTests / AuthorizedManualIngressPlayModeTests | 4 | 4 | 0 | 0 | 2026-12-03T12:15:06+08:00 | PASS |
-| v2-demo-hub | PlayMode | Neuralife.VirtualHand.PlayTests / R20DemoIntegrationPlayModeTests | 6 | 5 | 1 | 2 | 2026-12-03T12:15:40+08:00 | FAIL |
 | v2-editmode | EditMode | Neuralife.VirtualHand.Tests | 659 | 659 | 0 | 0 | 2026-12-03T12:08:21+08:00 | PASS |
 | v2-r19-physics | PlayMode | Neuralife.VirtualHand.PlayTests / PhysicalGraspPhysicsPlayModeTests | 7 | 7 | 0 | 0 | 2026-12-03T12:09:38+08:00 | PASS |
-| v2-r19-scene | PlayMode | Neuralife.VirtualHand.PlayTests / PhysicalGraspLabScenePlayModeTests | 2 | 2 | 0 | 0 | 2026-12-03T12:09:21+08:00 | PASS |
-| v2-stage2 | PlayMode | Neuralife.VirtualHand.PlayTests / InHandManipulationLabScenePlayModeTests | 12 | 11 | 1 | 2 | 2026-12-03T12:14:34+08:00 | FAIL |
+| v3-authorized | PlayMode | Neuralife.VirtualHand.PlayTests / AuthorizedManualIngressPlayModeTests | 4 | 4 | 0 | 0 | 2026-12-03T13:12:10+08:00 | PASS |
+| v3-demo-hub | PlayMode | Neuralife.VirtualHand.PlayTests / R20DemoIntegrationPlayModeTests | 6 | 6 | 0 | 0 | 2026-12-03T13:11:44+08:00 | PASS |
+| v3-r19-scene | PlayMode | Neuralife.VirtualHand.PlayTests / PhysicalGraspLabScenePlayModeTests | 2 | 2 | 0 | 0 | 2026-12-03T13:13:09+08:00 | PASS |
+| v3-stage2 | PlayMode | Neuralife.VirtualHand.PlayTests / InHandManipulationLabScenePlayModeTests | 12 | 11 | 1 | 2 | 2026-12-03T13:18:24+08:00 | FAIL |
 
 ### 正式证据的失败明细
 
-- **v2-demo-hub** — `Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.JointControlAuthorizedInputMovesRealElenaBone`
-  - authorized MANUAL must move the real Elena bone through the single writer
-- **v2-stage2** — `Neuralife.VirtualHand.PlayTests.R19.InHandManipulationLabScenePlayModeTests.FingerTransfer_RebasesOnceAndKeepsOneBinding`
+- **v3-stage2** — `Neuralife.VirtualHand.PlayTests.R19.InHandManipulationLabScenePlayModeTests.FingerTransfer_RebasesOnceAndKeepsOneBinding`
   - Every transfer/regrasp sample must keep one live binding.
 
 ### 已被取代的运行（保留原始数字，不参与结论）
@@ -51,14 +49,18 @@
 | final-r19-physics | 7 | 7 | 0 | 2026-12-03T11:19:00+08:00 | 由 v2-r19-physics 取代 |
 | final-r19-scene | 2 | 2 | 0 | 2026-12-03T11:18:31+08:00 | 由 v2-r19-scene 取代 |
 | final-stage2 | 12 | 11 | 1 | 2026-12-03T11:23:57+08:00 | 由 v2-stage2 取代 |
-| final-authorized | 4 | 3 | 1 | 2026-12-03T11:17:32+08:00 | 由 v2-authorized 取代（该轮 4/4 全绿） |
-| final-demo-hub | 6 | 3 | 3 | 2026-12-03T11:32:49+08:00 | 由 v2-demo-hub 取代 |
-| fix-visibility | 6 | 3 | 3 | 2026-12-03T11:46:13+08:00 | 调试中间批次，由 v2-demo-hub 取代 |
-| fix-hold | 6 | 3 | 3 | 2026-12-03T11:49:41+08:00 | 调试中间批次，由 v2-demo-hub 取代 |
-| fix-hold2 | 6 | 4 | 2 | 2026-12-03T11:50:55+08:00 | 调试中间批次，由 v2-demo-hub 取代 |
-| fix-hold3 | 6 | 5 | 1 | 2026-12-03T11:51:50+08:00 | 调试中间批次，由 v2-demo-hub 取代 |
-| fix-hold4 | 6 | 5 | 1 | 2026-12-03T12:06:47+08:00 | 调试中间批次，由 v2-demo-hub 取代 |
-| fix-preempt | 6 | 5 | 1 | 2026-12-03T12:07:34+08:00 | 调试中间批次，由 v2-demo-hub 取代 |
+| final-authorized | 4 | 3 | 1 | 2026-12-03T11:17:32+08:00 | 由 v3-authorized 取代（输出归属裁决 A 落地后重跑，仍 4/4） |
+| final-demo-hub | 6 | 3 | 3 | 2026-12-03T11:32:49+08:00 | 由 v3-demo-hub 取代 |
+| fix-visibility | 6 | 3 | 3 | 2026-12-03T11:46:13+08:00 | 调试中间批次，由 v3-demo-hub 取代 |
+| fix-hold | 6 | 3 | 3 | 2026-12-03T11:49:41+08:00 | 调试中间批次，由 v3-demo-hub 取代 |
+| fix-hold2 | 6 | 4 | 2 | 2026-12-03T11:50:55+08:00 | 调试中间批次，由 v3-demo-hub 取代 |
+| fix-hold3 | 6 | 5 | 1 | 2026-12-03T11:51:50+08:00 | 调试中间批次，由 v3-demo-hub 取代 |
+| fix-hold4 | 6 | 5 | 1 | 2026-12-03T12:06:47+08:00 | 调试中间批次，由 v3-demo-hub 取代 |
+| fix-preempt | 6 | 5 | 1 | 2026-12-03T12:07:34+08:00 | 调试中间批次，由 v3-demo-hub 取代 |
+| v2-authorized | 4 | 4 | 0 | 2026-12-03T12:15:06+08:00 | 由 v3-authorized 取代（裁决 A 落地后重跑，仍 4/4） |
+| v2-r19-scene | 2 | 2 | 0 | 2026-12-03T12:09:21+08:00 | 由 v3-r19-scene 取代（裁决 A 落地后重跑，仍 2/2） |
+| v2-stage2 | 12 | 11 | 1 | 2026-12-03T12:14:34+08:00 | 由 v3-stage2 取代（裁决 A 落地后重跑，仍 11/12，失败项未变） |
+| v2-demo-hub | 6 | 5 | 1 | 2026-12-03T12:15:40+08:00 | 由 v3-demo-hub 取代（裁决 A 落地后 6/6 全绿） |
 
 ### 诊断运行（探针，不计入结论）
 

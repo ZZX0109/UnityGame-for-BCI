@@ -46,8 +46,9 @@
 
 ## 4. 发现
 
-本轮**未发现**双写入口、双接触机或双执行器。一处需要说明而非缺陷的事实：
+本轮**未发现**双写入口、双接触机或双执行器。两处需要说明而非缺陷的事实：
 
 - **`GraspConstraintCommandMapper` 的实例化点位于 ContactGraspLabDriver 而非 Host**（ContactGraspLabDriver.cs:513）。这**不是**第二套映射：ContactGraspLabDriver 是 `PhysicalGraspLab.unity` 场景内的子组件（PhysicalGraspLabDriver.cs:299 通过 `GetComponentInChildren` 复用），Physical 与 InHand 两个 lab 驱动共享同一 mapper 实例。若未来任何人给 ContactGraspLabDriver 第二实例化路径（如新建独立场景），才会构成双映射风险——本轮不存在该路径。
+- **`VirtualHandHost.TryDetachTrackedSource` 不是新的输入入口，而是准入的前置条件**（Host.cs:268）。它不写骨骼、不产帧，只在"当前挂的确实是调用方自己的源且非可信设备"时把源摘掉；任何不满足该前置的调用一律返回 false。它减少并存源，不增加写者。配合的 `DeactivateOwnedReplaySource`/`ActivateOwnedReplaySource`（ContactGraspLabDriver.cs:536,561）只改"源是否挂在 Host 上"，不改变 Router 的仲裁顺序。
 
 （以上全部为只读结论；未修复任何问题，因为未发现问题。）

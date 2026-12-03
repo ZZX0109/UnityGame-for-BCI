@@ -1,0 +1,11 @@
+﻿{
+    "tag":  "v3-demo-hub",
+    "platform":  "PlayMode",
+    "assembly":  "Neuralife.VirtualHand.PlayTests",
+    "filter":  "R20DemoIntegrationPlayModeTests",
+    "xml":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\r20-demo-integration\\evidence\\R20\\test-results\\v3-demo-hub.xml",
+    "log":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\r20-demo-integration\\evidence\\R20\\test-results\\v3-demo-hub.log",
+    "exitCode":  0,
+    "startedLocal":  "2026-12-03T13:11:19+08:00",
+    "finishedLocal":  "2026-12-03T13:11:44+08:00"
+}

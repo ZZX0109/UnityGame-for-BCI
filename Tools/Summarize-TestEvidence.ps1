@@ -53,14 +53,19 @@ $supersededReason = [ordered]@{
     'final-r19-physics'       = '由 v2-r19-physics 取代'
     'final-r19-scene'         = '由 v2-r19-scene 取代'
     'final-stage2'            = '由 v2-stage2 取代'
-    'final-authorized'        = '由 v2-authorized 取代（该轮 4/4 全绿）'
-    'final-demo-hub'          = '由 v2-demo-hub 取代'
-    'fix-visibility'          = '调试中间批次，由 v2-demo-hub 取代'
-    'fix-hold'                = '调试中间批次，由 v2-demo-hub 取代'
-    'fix-hold2'               = '调试中间批次，由 v2-demo-hub 取代'
-    'fix-hold3'               = '调试中间批次，由 v2-demo-hub 取代'
-    'fix-hold4'               = '调试中间批次，由 v2-demo-hub 取代'
-    'fix-preempt'             = '调试中间批次，由 v2-demo-hub 取代'
+    'final-authorized'        = '由 v3-authorized 取代（输出归属裁决 A 落地后重跑，仍 4/4）'
+    'final-demo-hub'          = '由 v3-demo-hub 取代'
+    'fix-visibility'          = '调试中间批次，由 v3-demo-hub 取代'
+    'fix-hold'                = '调试中间批次，由 v3-demo-hub 取代'
+    'fix-hold2'               = '调试中间批次，由 v3-demo-hub 取代'
+    'fix-hold3'               = '调试中间批次，由 v3-demo-hub 取代'
+    'fix-hold4'               = '调试中间批次，由 v3-demo-hub 取代'
+    'fix-preempt'             = '调试中间批次，由 v3-demo-hub 取代'
+    # R20 输出归属裁决 A 落地后重跑；v3-* 为当前正式批次。
+    'v2-authorized'           = '由 v3-authorized 取代（裁决 A 落地后重跑，仍 4/4）'
+    'v2-r19-scene'            = '由 v3-r19-scene 取代（裁决 A 落地后重跑，仍 2/2）'
+    'v2-stage2'               = '由 v3-stage2 取代（裁决 A 落地后重跑，仍 11/12，失败项未变）'
+    'v2-demo-hub'             = '由 v3-demo-hub 取代（裁决 A 落地后 6/6 全绿）'
 }
 $supersededTags = @($supersededReason.Keys)
 

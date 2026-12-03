@@ -321,6 +321,18 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             PrimeSeparatedReplay();
         }
 
+        /// <summary>
+        /// Hand the tracked route to a software lane by detaching the replay
+        /// source this lab owns. False means the route is not ours (for example
+        /// a trusted device); the caller must refuse rather than clear it.
+        /// </summary>
+        public bool DeactivateOwnedReplaySource() =>
+            contactDriver != null && contactDriver.DeactivateOwnedReplaySource();
+
+        /// <summary>Re-claim the tracked route with this lab's own replay source.</summary>
+        public bool ActivateOwnedReplaySource() =>
+            contactDriver != null && contactDriver.ActivateOwnedReplaySource();
+
         public void StartAutoDemo()
         {
             Initialize();

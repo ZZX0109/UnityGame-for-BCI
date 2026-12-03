@@ -42,12 +42,27 @@ Joint Control 面板附加按钮：`Natural / open pose`（恢复自然张开）
 
 点击任一模式按钮即调用 `EnterMode` → `ClearModeState()`（NeuralifeDemoController.cs:162-185），顺序固定：
 
-1. **撤销授权**：`Host.RevokeAuthorizedInput(_grant)` —— 旧 grant 立即失效；
+1. **撤销授权**：`Host.RevokeAuthorizedInput(_grant)` —— 旧 grant 立即失效，
+   Router 同时清掉该侧的软件最终输出（撤销与清理是同一个动作）；
 2. **停两个 lab 的自动回放**：`StopAutoDemo()` + `ResetLab()`（Physical 与 InHand 各自）；
 3. **清物理残留**：`executor.ReleaseAll()` —— 所有绑定与 pending target 清空，无陈旧目标存活到新模式；
 4. **重置键盘 probe**：键盘根对象仅键盘模式可见，`ResetSession()` 后重新注入 "NEURALIFE" 计划。
 
-再进入新模式（授权成功则显示 `authorized MANUAL (both hands, 20 channels)`，被拒则显示 `authorization refused: <原因>`）。**任何切换都不会重载场景、不会重建生产链。**
+清场之后，**进入任一模式前先认领输入归属**（R20 输出归属裁决 A）：
+
+- 进 `JointControl`：`DeactivateOwnedReplaySource()` 摘掉该 Lab 自己注册的回放源，
+  并断言 `Host.AttachedTrackedSource == null`，然后才签发 MANUAL grant。
+  若 Host 上挂的不是本 Lab 的源（例如可信 DEVICE），**拒绝进入**而不是清空它。
+- 进两个回放模式：`ActivateOwnedReplaySource()` 重新认领同一份回放源并换新流时钟，
+  再按场景重启回放并预热。
+
+再进入新模式（授权成功则显示 `authorized MANUAL (both hands, 20 channels) · lab replay source detached`，被拒则显示 `authorization refused: <原因>`）。**任何切换都不会重载场景、不会重建生产链。**
+
+> 为什么需要这一步：`ContactGraspLabDriver.Initialize()` 会无条件
+> `host.SetTrackedSource(_source)`，而 Router 的语义是"accepted tracked frame
+> 优先于软件回退"。只把 `PhysicalGraspLabDriver` 关掉（`enabled=false` 或
+> `externalExperimentControl=true`）**不会**把源从 Host 上摘掉，软件 MANUAL
+> 车道就会每个 tick 被合法抢占，最终骨骼输出永远不归 MANUAL。
 
 ## 5. 键盘模式的能力边界
 

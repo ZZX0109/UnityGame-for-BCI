@@ -357,6 +357,16 @@ namespace Neuralife.VirtualHand
         /// <summary>Called by the host's trusted device integration after it verifies source provenance.</summary>
         internal void SetMeasuredSource(ITrackedJointSource source) => AttachSource(source, true);
 
+        /// <summary>
+        /// The source currently attached, or null. Read-only identity so a
+        /// caller can prove it owns the route before detaching it, instead of
+        /// blind-clearing a route that may belong to a live device.
+        /// </summary>
+        internal ITrackedJointSource AttachedSource => _source;
+
+        /// <summary>True when the attached source came through the trusted device path.</summary>
+        internal bool AttachedSourceIsMeasured => _measuredSource;
+
         void AttachSource(ITrackedJointSource source, bool measured)
         {
             if (ReferenceEquals(_source, source) && _measuredSource == measured) return;

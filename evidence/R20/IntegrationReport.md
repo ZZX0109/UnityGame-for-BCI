@@ -109,9 +109,28 @@ DEVICE/INFERENCE/ASSISTANCE 路径保留 ✅；未重复创建接触/物权代�
 | In-Hand Manipulation Replay | 现有 `InHandManipulationLabDriver`，14 种场景（平移/球/圆柱/立方体旋转/Finger gaiting/换指/重抓/滑移恢复/失追恢复/腕驱动负对照等） | 继续使用同一个 PhysicalGraspExecutor |
 | Keyboard Prototype | H12 定位式接触 ingress + 26 键几何，按 NEURALIFE 软件 probe 逐步输入，显示 Down/Hold/Up 与文本 | 不直接追加字符到文本框；不宣称十指打字 |
 
-模式切换统一执行（`NeuralifeDemoController.cs:169-192`）：撤销 grant → 停止两个 lab 的自动回放
+模式切换统一执行（`NeuralifeDemoController.cs:183-211`）：撤销 grant → 停止两个 lab 的自动回放
 → `ResetLab()` → `executor.ReleaseAll()`（清掉 pending target）→ 切换键盘根可见性 →
 重置键盘步数。**不重载场景、不重建生产链。**
+
+切换完成后、进入模式之前必须先认领输入归属（`NeuralifeDemoController.cs:124-140`，
+R20 输出归属裁决 A，见本目录 `DECISION-REQUEST.md` §8）：
+
+- `JointControl` → `ClaimTrackedRouteForManual()`（`:221-242`）：
+  `PhysicalGraspLabDriver.DeactivateOwnedReplaySource()` 只摘除**本 Lab 自己注册的**
+  回放源（`ContactGraspLabDriver.cs:536-557` → `VirtualHandHost.TryDetachTrackedSource`
+  `:268` 只在 `ReferenceEquals` 且非 measured 时才摘），随后断言
+  `Host.AttachedTrackedSource == null`（`:257`），再签发 MANUAL grant。若路由属于外部源或可信
+  DEVICE，`TryDetachTrackedSource` 返回 false → **拒绝进入**，绝不全局清空。
+- 两个回放模式 → `ClaimTrackedRouteForReplay()`（`:244-256`）：
+  `ActivateOwnedReplaySource()`（`ContactGraspLabDriver.cs:561`）重新认领同一份源并换新流时钟
+  （避免 `ManualHandStreamClock` 的时钟反转拒绝），再由场景 `ResetLab()` 预热。
+
+这条不变量是必须的：`ContactGraspLabDriver.Initialize()` 无条件
+`host.SetTrackedSource(_source)`（`ContactGraspLabDriver.cs:503`），而 Router 语义是
+"accepted tracked frame 优先于软件回退"（`HandInputRouter.cs:234`）。只把
+`PhysicalGraspLabDriver` 设为 `externalExperimentControl = true` 或 `enabled = false`
+**不会**摘掉源，MANUAL 车道会每个 tick 被合法抢占，最终骨骼输出永远不归 MANUAL。
 
 演示者操作说明、状态面板字段释义与对外口径红线见本目录 `DemoHubGuide.md`。
 
@@ -141,41 +160,45 @@ KeyboardLabSceneDriver / KeyboardContactBridge → KeyboardContactIngress → Ke
 
 | 运行 tag | 平台 | 过滤 | 结果 | 结论 |
 |---|---|---|---|---|
-| `v2-editmode` | EditMode | 全程序集 `Neuralife.VirtualHand.Tests` | 659 / 659 | 通过 |
-| `v2-r19-physics` | PlayMode | `PhysicalGraspPhysicsPlayModeTests` | 7 / 7 | 通过 |
-| `v2-r19-scene` | PlayMode | `PhysicalGraspLabScenePlayModeTests` | 2 / 2 | 通过 |
-| `v2-authorized` | PlayMode | `AuthorizedManualIngressPlayModeTests` | 4 / 4 | 通过（含设备抢占/撤销/恢复） |
-| `v2-stage2` | PlayMode | `InHandManipulationLabScenePlayModeTests` | 11 / 12 | 1 项历史既有失败 |
-| `v2-demo-hub` | PlayMode | `R20DemoIntegrationPlayModeTests` | 5 / 6 | 1 项未收敛（Joint Control 骨骼） |
+| `v2-editmode` | EditMode | 全程序集 `Neuralife.VirtualHand.Tests` | 659 / 659 | 通过（裁决 A 未改公共 API，未重跑） |
+| `v2-r19-physics` | PlayMode | `PhysicalGraspPhysicsPlayModeTests` | 7 / 7 | 通过（裁决 A 不触碰 Executor/Joint，未重跑） |
+| `v3-r19-scene` | PlayMode | `PhysicalGraspLabScenePlayModeTests` | 2 / 2 | 通过 |
+| `v3-authorized` | PlayMode | `AuthorizedManualIngressPlayModeTests` | 4 / 4 | 通过（含设备抢占/撤销/恢复） |
+| `v3-stage2` | PlayMode | `InHandManipulationLabScenePlayModeTests` | 11 / 12 | 1 项历史既有失败，未变 |
+| `v3-demo-hub` | PlayMode | `R20DemoIntegrationPlayModeTests` | 6 / 6 | 全部通过（含 Joint Control 骨骼） |
 
 未绿项（逐条，不做笼统表述）：
 
-1. `FingerTransfer_RebasesOnceAndKeepsOneBinding`（`v2-stage2`）——
+1. `FingerTransfer_RebasesOnceAndKeepsOneBinding`（`v3-stage2`）——
    手指交接时出现第二个绑定，违反"单 owner / 单 binding"。**历史既有**：
    已在干净基线 `d4b1692` 的独立 worktree 上复现，与 R20 合并无关。
    独立的 trace verifier 在同一场景报同一违约
    （`R19_STAGE2_TRACE_FAILURE: continuous transfer did not preserve one owner,
    Joint and binding`），两套互不依赖的检测指向同一缺陷。本轮不修。
-2. `JointControlAuthorizedInputMovesRealElenaBone`（`v2-demo-hub`）——
-   已推进但未收敛。MANUAL 车道被接受、快照 `Source=Manual / Active=true /
-   LastRefusal=None`，路由 `ProductionWrites=12`；但 `ComposedControls20` 为 null、
-   `LastControls[4]` 为 0、骨骼角度为 0。已排除：选错 rig、车道未准入、
-   时间戳/修订号冲突、旧跟踪帧反复抢占（后者已修为"仅在新帧时抢占"）。
-   当前判断：Hub 场景内存在持续产生已接受帧的跟踪/回放源，MANUAL 车道虽被准入
-   却不是最终输出源，合成器未产出合成结果。需要一次设计决定：软件 MANUAL 车道
-   与场景内回放源并存时，谁拥有最终输出。
-   授权车道本身已被 `v2-authorized` 4/4 证明能驱动真实 Elena 骨骼，因此这是
-   Hub 场景的组合问题，不是车道问题。
 
-其余四个模式入口已证：Hub additive 拉起唯一生产链；四模式均可进入且全程
-Host / Router / Composer / Executor / DemoController 各 1 个；键盘按 NEURALIFE
-逐步输出；Stage 2 回放满足"单 object 单 host step 至多一次 relative-target commit"；
-物理回放在批处理时间缩放下仍到达一条被接受的抓握命令（`acceptedSeq>0`）。
+已收敛项（原 `v2-demo-hub` 的未绿项）：
+
+2. `JointControlAuthorizedInputMovesRealElenaBone` —— **已通过**（`v3-demo-hub`）。
+   根因不是车道缺陷，而是**输出归属没定义**：`ContactGraspLabDriver.Initialize()`
+   无条件把回放源挂到 Host 上，而 Router 语义是"accepted tracked frame 优先于软件
+   回退"，软件 MANUAL 车道因此永远拿不到最终输出。
+   裁决采用"模式级输入互斥"（A），在 `NeuralifeDemoController.EnterMode` 里
+   于授权前摘除本 Lab 自有回放源、回放模式前重新认领。
+   裁决全文与最小重跑集合见 `evidence/R20/DECISION-REQUEST.md` §8。
+   **注意**：`v2` 批次里记录的 `ProductionWrites=12` 只能说明 `FinalOutput` 车道
+   历史上发布过，不能说明这些发布属于 MANUAL；该数字不作为通过证据。
+
+四个模式的**入口**已证，且四模式行为本轮全部有独立证据（`v3-demo-hub` 6/6）：
+Hub additive 拉起唯一生产链；四模式均可进入且全程 Host / Router / Composer /
+Executor / DemoController 各 1 个；键盘按 NEURALIFE 逐步输出；
+Stage 2 回放满足"单 object 单 host step 至多一次 relative-target commit"；
+物理回放在批处理时间缩放下仍到达一条被接受的抓握命令（`acceptedSeq>0`）；
+Joint Control 的授权 MANUAL 输入经单一写者驱动了真实 Elena 骨骼。
 
 trace 校验：`evidence/R19-stage2/verify_stage2_traces.ps1` 输出保存在
 `evidence/R20/trace-verify/stage2-traces.log`。该脚本遇到首个违约即抛出并中止
 （退出码 1），因此本轮只得到"FingerTransferRegrasp 违约"这一条结论；其余场景的
-覆盖由 `v2-stage2`（11/12）与 `v2-r19-scene` 提供，不能声称"14 场景全部通过"。
+覆盖由 `v3-stage2`（11/12）与 `v3-r19-scene` 提供，不能声称"14 场景全部通过"。
 
 ## 5. 冗余审计
 
@@ -201,8 +224,10 @@ trace 校验：`evidence/R19-stage2/verify_stage2_traces.ps1` 输出保存在
   tick 内自行拉起对应 rig，且该侧保持可渲染（单一可见性权威）。该行为只覆盖
   "该侧存在已授权车道"的情形，不改变 `PoseSource` 上报，也不存在第二套可见性
   或接触仲裁。
-- Hub 场景内 Joint Control 的骨骼驱动**未收敛**（第 4 节第 2 条）。授权车道本身
-  已由 `v2-authorized` 4/4 证明可用，问题在场景内软件车道与跟踪/回放源的输出
-  归属，需要单独一轮决定后再改。
+- 模式级输入互斥（裁决 A）只保证"同一时刻只有一个输入源"，**不是** per-side
+  来源管理：`SetTrackedSource` 仍是全局来源，摘/挂同时作用于双手。未来若要
+  "左手 DEVICE、右手 MANUAL"的混合模式，需单独设计 per-side tracked source。
+- 若 Host 上挂的不是本 Lab 的回放源（例如可信 DEVICE），Joint Control **会拒绝进入**
+  而不是抢占；这是刻意行为，不是故障。
 - 手指交接单绑定缺陷（第 4 节第 1 条）本轮不修复，属 R19 阶段 2 的
   既有缺陷，需要单独一轮处理。
