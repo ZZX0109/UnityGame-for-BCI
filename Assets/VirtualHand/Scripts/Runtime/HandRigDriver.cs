@@ -675,8 +675,7 @@ namespace Neuralife.VirtualHand
                     rotation *= Quaternion.SlerpUnclamped(Quaternion.identity, _nativeDelta[i], weight);
                 t.localRotation = rotation;
             }
-            ApplyNativeThumbOpposition(v);
-        }
+            ApplyNativeThumbOpposition(v);        }
 
         float NativeFlexWeight(int control, float[] v)
         {

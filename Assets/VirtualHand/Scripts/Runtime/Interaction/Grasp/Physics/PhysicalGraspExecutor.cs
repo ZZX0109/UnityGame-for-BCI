@@ -286,6 +286,19 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
         public int ActiveBindingCount => _bindings.Count;
         public ulong LastAcceptedCommandSequence => _lastAcceptedCommandSequence;
         public IReadOnlyList<PhysicalGraspRecord> Records => _records;
+        /// <summary>Read-only demo diagnostics: last physics step processed by the single executor.</summary>
+        public ulong LastPhysicsStepSequence => _lastPhysicsStepSequence;
+        /// <summary>Read-only demo diagnostics: true while any binding still carries a pending relative target.</summary>
+        public bool HasPendingRelativeTarget
+        {
+            get
+            {
+                foreach (var pair in _bindings)
+                    if (pair.Value.HasPendingRelativeTarget)
+                        return true;
+                return false;
+            }
+        }
         public PhysicalGraspExecutionResult LastResult { get; private set; }
 
         void Awake()

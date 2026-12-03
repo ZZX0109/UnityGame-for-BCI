@@ -1,0 +1,20 @@
+﻿powershell : R19_STAGE2_TRACE_FAILURE: continuous transfer did not preserve one
+ owner, Joint
+所在位置 行:515 字符: 8
++ $out = powershell -NoProfile -ExecutionPolicy Bypass -File ".\evidenc ...
++        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (R19_STAGE2_TRAC...ne owner, Joint 
+   :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+ and binding
+所在位置 C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\r20-demo-in
+tegration\evidence\R19-stage2\verify_stage2_traces.ps1:17 字符: 5
++     throw "R19_STAGE2_TRACE_FAILURE: $Message"
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (R19_STAGE2_TRAC...int and bin 
+   ding:String) [], RuntimeException
+    + FullyQualifiedErrorId : R19_STAGE2_TRACE_FAILURE: continuous transfer di 
+   d not preserve one owner, Joint and binding
+ 
+

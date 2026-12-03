@@ -1,0 +1,11 @@
+﻿{
+    "tag":  "diag-bone",
+    "platform":  "PlayMode",
+    "assembly":  "Neuralife.VirtualHand.PlayTests",
+    "filter":  "RealElenaBonesUsePerLaneAuthorityAndOneWriterPerFrame",
+    "xml":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\r20-demo-integration\\evidence\\R20\\test-results\\diag-bone.xml",
+    "log":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\r20-demo-integration\\evidence\\R20\\test-results\\diag-bone.log",
+    "exitCode":  0,
+    "startedLocal":  "2026-12-03T11:14:34+08:00",
+    "finishedLocal":  "2026-12-03T11:15:05+08:00"
+}

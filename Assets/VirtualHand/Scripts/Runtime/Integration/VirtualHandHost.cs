@@ -87,6 +87,8 @@ namespace Neuralife.VirtualHand
         HandRigDriver _leftHand, _rightHand;
 
         readonly BimanualGraspCoordinator _grasps = new BimanualGraspCoordinator();
+        /// <summary>Read-only view of the single grasp authority, for the R20 demo state panel.</summary>
+        public BimanualGraspCoordinator GraspCoordinator => _grasps;
         readonly List<FingerContactEvent> _graspFrame = new List<FingerContactEvent>();
         int _graspResetMask;
         readonly List<GraspTransition> _graspTransitions = new List<GraspTransition>();
@@ -129,6 +131,7 @@ namespace Neuralife.VirtualHand
         void OnDisable()
         {
             ClearIntent();
+            inputRouter?.RevokeAllAuthorizedInput();
             RevokeContacts();
         }
 
@@ -139,6 +142,7 @@ namespace Neuralife.VirtualHand
         {
             if (!inputRouter)
                 throw new InvalidOperationException("The host has no hand input router.");
+            ClearIntent();
             inputRouter.IntentSource = frozenBasis == null ? null :
                 new HandSynergyInputProvider(HandSynergyBasis.Load(frozenBasis));
         }
@@ -153,12 +157,84 @@ namespace Neuralife.VirtualHand
                 inputRouter.IntentSource.TrySubmit(side, sequence, user, assistance, authority, out result);
         }
 
-        public void ClearIntent(SeatedHandSide side) => inputRouter?.IntentSource?.Clear(side);
+        public void ClearIntent(SeatedHandSide side)
+        {
+            inputRouter?.IntentSource?.Clear(side);
+            inputRouter?.ClearIntentLanes(side);
+        }
 
         void ClearIntent()
         {
             ClearIntent(SeatedHandSide.Left);
             ClearIntent(SeatedHandSide.Right);
+        }
+
+        /// <summary>
+        /// Issues an unforgeable capability for one stable MANUAL or REPLAY
+        /// producer. DEVICE remains exclusive to SetTrackedSource with trusted
+        /// device attestation; INFERENCE and ASSISTANCE remain on the intent
+        /// path and are deliberately refused here.
+        /// </summary>
+        public bool TryAuthorizeSoftwareInput(
+            AuthorizedHandInputSource source, string sourceId,
+            out AuthorizedHandInputGrant grant,
+            out AuthorizedHandInputDecision decision)
+        {
+            grant = null;
+            if (!_enabled || !isActiveAndEnabled || !inputRouter ||
+                !inputRouter.isActiveAndEnabled)
+            {
+                decision = new AuthorizedHandInputDecision(false,
+                    AuthorizedHandInputRefusal.HostDisabled,
+                    "The VirtualHandHost and production router must both be enabled.");
+                return false;
+            }
+            return inputRouter.TryAuthorizeSoftwareInput(
+                source, sourceId, out grant, out decision);
+        }
+
+        /// <summary>
+        /// Admits a software frame for the next production router tick. This
+        /// method never writes a rig or wrist transform directly.
+        /// </summary>
+        public bool TrySubmitAuthorizedInput(
+            AuthorizedHandInputGrant grant, in AuthorizedHandInputFrame frame,
+            out AuthorizedHandInputDecision decision)
+        {
+            if (!_enabled || !isActiveAndEnabled || !inputRouter ||
+                !inputRouter.isActiveAndEnabled)
+            {
+                decision = new AuthorizedHandInputDecision(false,
+                    AuthorizedHandInputRefusal.HostDisabled,
+                    "The VirtualHandHost and production router must both be enabled.");
+                return false;
+            }
+            return inputRouter.TrySubmitAuthorizedInput(grant, frame, out decision);
+        }
+
+        /// <summary>
+        /// Ends one side without revoking the producer capability. Recovery
+        /// requires a strictly newer epoch for that hand.
+        /// </summary>
+        public bool EndAuthorizedInput(AuthorizedHandInputGrant grant,
+                                       SeatedHandSide side)
+        {
+            return _enabled && isActiveAndEnabled && inputRouter &&
+                   inputRouter.EndAuthorizedInput(grant, side);
+        }
+
+        /// <summary>Revokes a producer and clears both hand lanes it owns.</summary>
+        public bool RevokeAuthorizedInput(AuthorizedHandInputGrant grant)
+        {
+            return inputRouter && inputRouter.RevokeAuthorizedInput(grant);
+        }
+
+        public bool TryGetAuthorizedInputSnapshot(
+            SeatedHandSide side, out AuthorizedHandInputSnapshot snapshot)
+        {
+            snapshot = default;
+            return inputRouter &&
+                   inputRouter.TryGetAuthorizedInputSnapshot(side, out snapshot);
         }
 
         /// <summary>
@@ -204,7 +280,12 @@ namespace Neuralife.VirtualHand
         void ApplyEnabled()
         {
             if (!_enabled)
+            {
                 ClearIntent();
+                // A disabled Host must invalidate every outstanding software
+                // capability; re-enabling requires a fresh grant and epoch.
+                inputRouter?.RevokeAllAuthorizedInput();
+            }
             if (inputRouter)
             {
                 inputRouter.enabled = _enabled;
@@ -215,15 +296,26 @@ namespace Neuralife.VirtualHand
                         inputRouter.controllerPair.ClearInput();
                         RevokeContacts();
                     }
+                    // The pair owns control input, but the Host still owns rig
+                    // enablement: several production scenes ship with the hand
+                    // visual roots disabled and rely on the Host to bring them
+                    // up. Skipping this here left such scenes with inactive rigs
+                    // that no production write could ever reach.
+                    ApplyHandActive(_enabled);
                     return;
                 }
             }
             if (!_enabled)
                 RevokeContacts();
+            ApplyHandActive(_enabled);
+        }
+
+        void ApplyHandActive(bool active)
+        {
             if (_leftHand)
-                _leftHand.gameObject.SetActive(_enabled);
+                _leftHand.gameObject.SetActive(active);
             if (_rightHand)
-                _rightHand.gameObject.SetActive(_enabled);
+                _rightHand.gameObject.SetActive(active);
         }
 
         /// <summary>Get a freshly routed, Host-authorized frame for a contact query.</summary>

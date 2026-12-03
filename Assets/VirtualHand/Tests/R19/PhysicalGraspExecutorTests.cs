@@ -349,8 +349,9 @@ namespace Neuralife.VirtualHand.Tests.R19
                         "palmRelativeRotationXyzw")),
                 Is.EqualTo(1.5f).Within(0.02f));
             string ndjson = (string)Invoke(_executor, "BuildNdjson");
+            // JsonUtility serializes the float 0.01f as 0.009999999776482582.
             Assert.That(ndjson,
-                Does.Contain("\"physics_step_dt_s\":0.01"));
+                Does.Contain("\"physics_step_dt_s\":0.00999"));
             Assert.That(ndjson,
                 Does.Contain("\"relative_target_clamped\":true"));
         }

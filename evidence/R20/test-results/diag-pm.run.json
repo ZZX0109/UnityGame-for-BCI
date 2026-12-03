@@ -1,0 +1,11 @@
+﻿{
+    "tag":  "diag-pm",
+    "platform":  "PlayMode",
+    "assembly":  "Neuralife.VirtualHand.PlayTests",
+    "filter":  "RealElenaBonesUsePerLaneAuthorityAndOneWriterPerFrame",
+    "xml":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\r20-demo-integration\\evidence\\R20\\test-results\\diag-pm.xml",
+    "log":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\r20-demo-integration\\evidence\\R20\\test-results\\diag-pm.log",
+    "exitCode":  2,
+    "startedLocal":  "2026-12-03T10:58:12+08:00",
+    "finishedLocal":  "2026-12-03T10:58:32+08:00"
+}

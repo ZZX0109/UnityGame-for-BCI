@@ -1,0 +1,11 @@
+﻿{
+    "tag":  "r19-scene-after-hostfix",
+    "platform":  "PlayMode",
+    "assembly":  "Neuralife.VirtualHand.PlayTests",
+    "filter":  "PhysicalGraspLabScenePlayModeTests",
+    "xml":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\r20-demo-integration\\evidence\\R20\\test-results\\r19-scene-after-hostfix.xml",
+    "log":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\r20-demo-integration\\evidence\\R20\\test-results\\r19-scene-after-hostfix.log",
+    "exitCode":  2,
+    "startedLocal":  "2026-12-03T10:55:33+08:00",
+    "finishedLocal":  "2026-12-03T10:56:35+08:00"
+}

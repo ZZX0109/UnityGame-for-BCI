@@ -1,0 +1,11 @@
+﻿{
+    "tag":  "final-editmode",
+    "platform":  "EditMode",
+    "assembly":  "Neuralife.VirtualHand.Tests",
+    "filter":  "",
+    "xml":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\r20-demo-integration\\evidence\\R20\\test-results\\final-editmode.xml",
+    "log":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\r20-demo-integration\\evidence\\R20\\test-results\\final-editmode.log",
+    "exitCode":  0,
+    "startedLocal":  "2026-12-03T11:24:06+08:00",
+    "finishedLocal":  "2026-12-03T11:24:31+08:00"
+}

@@ -299,7 +299,7 @@ namespace Neuralife.VirtualHand.Tests.R19
                 coordinator.ConsumeAuthorizedEvents(Contact(
                     FingerContactEventType.Down, FingerContactFinger.Index,
                     objectId, ++sequence, FingerContactHand.Right));
-            Assert.That(pending, Has.Count.EqualTo(1));
+            Assert.That(pending, Has.Length.EqualTo(1));
             Assert.That(pending[0].Type,
                 Is.EqualTo(GraspTransitionType.HandoverPending));
 
@@ -307,7 +307,7 @@ namespace Neuralife.VirtualHand.Tests.R19
                 coordinator.ConsumeAuthorizedEvents(Contact(
                     FingerContactEventType.Up, FingerContactFinger.Thumb,
                     objectId, ++sequence));
-            Assert.That(completed, Has.Count.EqualTo(1));
+            Assert.That(completed, Has.Length.EqualTo(1));
             Assert.That(completed[0].Type,
                 Is.EqualTo(GraspTransitionType.HandoverCompleted));
             Assert.That(completed[0].OwnerHand,
@@ -340,7 +340,7 @@ namespace Neuralife.VirtualHand.Tests.R19
                     FingerContactEventType.Up, FingerContactFinger.Thumb,
                     objectId, ++sequence));
 
-            Assert.That(transfer, Has.Count.EqualTo(1));
+            Assert.That(transfer, Has.Length.EqualTo(1));
             Assert.That(transfer[0].Type,
                 Is.EqualTo(GraspTransitionType.GraspMaintained));
             Assert.That(transfer[0].Reason,
@@ -357,7 +357,7 @@ namespace Neuralife.VirtualHand.Tests.R19
                 coordinator.ConsumeAuthorizedEvents(Contact(
                     FingerContactEventType.Up, FingerContactFinger.Ring,
                     objectId, ++sequence));
-            Assert.That(cageBroken, Has.Count.EqualTo(1));
+            Assert.That(cageBroken, Has.Length.EqualTo(1));
             Assert.That(cageBroken[0].Type,
                 Is.EqualTo(GraspTransitionType.GraspReleased));
             Assert.That(coordinator.TryGetOwner(objectId, out _), Is.False,

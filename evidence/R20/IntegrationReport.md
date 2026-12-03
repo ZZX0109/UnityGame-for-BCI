@@ -1,0 +1,169 @@
+# R20 — 统一演示版本代码整合报告
+
+## 1. 基线与工作区
+
+| 项 | 值 |
+|---|---|
+| 仓库 | `ZZX0109/UnityGame-for-BCI` |
+| 新分支 | `codex/virtual-hand-r20-demo-integration` |
+| 工作区 | `C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261201/r20-demo-integration` |
+| 基线 SHA（代码来源 1 / 主动掌内操作） | `d4b1692f6227ad1652f54a9b680d492a0d0d2cc8` |
+| 授权手动输入来源 | `32812d3ad552767ff13f8b916481b81e3508098b` (`codex/virtual-hand-authorized-manual-ingress`) |
+| 键盘候选来源（仅选择性移植） | `327fe92f5003da5306728db7865bc01c87e9e633` (`agent/glm-h12-101`) |
+| 建立时状态 | baseline `d4b1692`，working tree clean（0 项改动） |
+| Unity | `2022.3.62f3c1`（`D:\SoftwareManagement\Unity\2022.3.62f3c1\Editor\Unity.exe`） |
+| 未触碰分支 | `codex/virtual-hand-stage2-inhand-r19`、`codex/virtual-hand-authorized-manual-ingress`、`codex/virtual-hand-cycle01-r18-integration`、`main` |
+
+### 待合并公共文件（逐段核对）
+
+`HandInputRouter.cs`、`JointCommandComposer.cs`、`VirtualHandHost.cs`、
+`HandSynergyInputProvider.cs`、`ContactGraspAssemblyInfo.cs`、公共 asmdef、
+公共双手 prefab；键盘可视化/布局/输入组件（`Scripts/H12/*`）按需移植。
+Stage 2 物理链（Host / Router / Driver / contacts / coordinator / mapper /
+executor / labs）保留于基线，未从旧分支重复合并。
+
+## 2. 合并与冲突处理
+
+1. **授权手动输入**：`32812d3` 相对 merge-base `885f5a7` 只有一个独有提交，
+   以 `git cherry-pick --no-commit` 合入，**无文本冲突**。逐段复核：
+   - `HandInputRouter.cs`：新增 `AuthorizedHandInputSource/Grant/Frame/Decision`
+     与 fail-closed 准入、epoch/revision/timestamp 单调性、grant/loss/recovery/revoke
+     生命周期；原有 DEVICE、INFERENCE、ASSISTANCE 分道保留；每 tick 仍只有
+     `Driver.ApplyRoutedControls` 一处 Rig 写入。
+   - `JointCommandComposer.cs`：新增 `manual/replay/device` provenance 与
+     `Reset(currentControls)`；原有 Measurement/Prediction 路径保留。
+   - `VirtualHandHost.cs`：新增 `TryAuthorizeSoftwareInput` /
+     `TrySubmitAuthorizedInput` / `EndAuthorizedInput` / `RevokeAuthorizedInput`
+     / `TryGetAuthorizedInputSnapshot`；DEVICE 仍仅由
+     `SetTrackedSource(..., trustedDevice: true)` 取得。
+   - `HandSynergyInputProvider.cs` / `ContactGraspAssemblyInfo.cs`：新增 Intent
+     来源桥和 internals 可见性，未改物理语义。
+2. **合并后修正（真实行为缺陷，非文本冲突）**：
+   - `HandInputRouter.RouteInput`：同一帧内的显式 lab 路由被 `Time.frameCount` 去重吞掉，
+     改为单调递增的 `_lastRouteTick`；否则 lab 与生产 tick 落在同一帧时第二次路由无效。
+   - `VirtualHandHost.ApplyEnabled`：当 `controllerPair` 存在时提前返回，导致两只手 rig
+     永远不会被 Host 激活（多个生产场景的 hand root 出厂为 disabled），
+     生产写入因此永远无法落地；改为无论是否存在 pair 都执行 rig 激活/停用。
+   - `HandInputRouter.TryGetTrackedWrist`：首次写入前要求非零 `route.Epoch`，而 `Epoch`
+     只有写入后才置位，形成"手不显示→不能写→不置位→手不显示"的死锁；
+     增加基于首个已接受帧的 bootstrap 手腕。
+   - `HandInputRouter.ApplySide`：driver 临时失活（视觉层隐藏）时不再
+     `LoseAllAuthorizedLanes`，保留已授权车道，只在真实源丢失时撤销。
+   - `HandInputRouter` 授权准入/写入：原实现要求提交时必须存在"active claimed"
+     driver，而展示层在无跟踪时会把 hand root `SetActive(false)`，导致软件
+     MANUAL/REPLAY 车道无法建立（授权入口整体不可用）。改为：绑定即可准入，
+     写入 tick 自行把已授权车道对应的 rig 拉起；不新增写入者、不新增接触判定。
+   - `VirtualHandHost.ApplyEnabled(false)` 补齐 `RevokeAllAuthorizedInput()`，
+     保证禁用后必须新 grant + 新 epoch。
+   - 测试侧缺陷（非生产行为变更）：EditMode 下 `AddComponent` 不触发 `Awake`，
+     授权 fixture 显式连接 `Host.inputRouter`；R19 旧测试 `Has.Count` 作用于数组，
+     改为 `Has.Length`；JSON 浮点 `0.01f` 序列化为 `0.009999999776482582`，
+     断言改为匹配实际表示；授权 PlayMode fixture 关闭 `FirstPersonWrist` 视觉根
+     并显式抬高两只手（否则展示层隐藏使写入不可能）；批量模式下帧长短于 60 Hz，
+     命令合成器按秒限速，骨架角度断言改为"限时等待收敛"而非固定 8 帧。
+   - 演示状态面板需要的只读诊断属性加到单一执行器和 Host：
+     `CurrentBindingCount` / `HasPendingTarget` / `TotalTargetCommits` /
+     `GraspCoordinator` / `HostPhysicsStep`；不新增写入口。
+3. **键盘候选**：只移植 `Scripts/H12/{KeyboardBoardMeshBuilder,KeyboardContactBridge,
+   KeyboardContactIngress,KeyboardLab,KeyboardLabSceneDriver}.cs` 五个可视化/布局/
+   输入组件（从 `327fe92` 原样取出，不覆盖 Host/Router/Stage2）。没有移植其
+   场景、`GLM-H12-021Tests` 或任何输入来源仲裁。UI 明确标记
+   “Keyboard Prototype · software/manual input”。
+
+合并后检查项：Stage 2 物理执行链存在 ✅；授权输入仍走单写入链 ✅；旧
+DEVICE/INFERENCE/ASSISTANCE 路径保留 ✅；未重复创建接触/物权代码 ✅；
+无两个同名或同职责组件 ✅（见第 6 节审计）。
+
+## 3. 统一演示入口
+
+- 场景：`Assets/VirtualHand/Scenes/NeuralifeDemoHub.unity`
+  （由 `NeuralifeDemoHubBuilder` 在 Editor 中生成，已加入 EditorBuildSettings）
+- 控制器：`Assets/VirtualHand/Experiments/PhysicalGrasp/NeuralifeDemoController.cs`
+- 场景本身只含相机 + 控制器；生产链由已有
+  `PhysicalGraspLab.unity` 在运行时 **additive 加载**：单一 Host / Router /
+  Driver / contact state machine / coordinator / mapper / executor / labs。
+- Stage 2 驱动不加载第二个场景：在同一 lab 对象上 `AddComponent<InHandManipulationLabDriver>()`，
+  `Initialize()` 复用现有 physicalLab / contactDriver / executor / palmRecorder。
+
+### 四种模式
+
+| 模式 | 驱动方式 | 严禁事项 |
+|---|---|---|
+| Joint Control | `Host.TryAuthorizeSoftwareInput(Manual)` → `TrySubmitAuthorizedInput` → Router → Composer → `HandRigDriver.ApplyRoutedControls`；左右手各 20 通道、手腕 XYZ/旋转、自然姿态、保存/恢复 | 不直接 `SetControls`、不改骨骼 Transform；不宣称手动模式能自由抓取 |
+| Physical Grasp Replay | 现有 `PhysicalGraspLabDriver`，12 种软件回放（FinePinch / 立方体搬运 / 圆柱 / 左右手交接 / 释放掉落 / 失追恢复 / 质量摩擦对照等） | 不新建第二套抓握系统 |
+| In-Hand Manipulation Replay | 现有 `InHandManipulationLabDriver`，14 种场景（平移/球/圆柱/立方体旋转/Finger gaiting/换指/重抓/滑移恢复/失追恢复/腕驱动负对照等） | 继续使用同一个 PhysicalGraspExecutor |
+| Keyboard Prototype | H12 定位式接触 ingress + 26 键几何，按 NEURALIFE 软件 probe 逐步输入，显示 Down/Hold/Up 与文本 | 不直接追加字符到文本框；不宣称十指打字 |
+
+模式切换统一执行：撤销 grant → 停止两个 lab 的自动回放 → `ResetLab()` →
+`executor.ReleaseAll()`（清掉 pending target）→ 重置键盘 probe。
+
+### 模块调用关系
+
+```
+MANUAL / REPLAY / DEVICE / INFERENCE / ASSISTANCE
+        └─ VirtualHandHost → HandInputRouter (唯一准入 + 单一 tick 写入)
+              ├─ JointCommandComposer (per-side) → HandRigDriver.ApplyRoutedControls
+              └─ Intent → HandSynergyInputProvider → HandSynergyDecoder
+FingerContactStateMachine (确认事件)
+        └─ BimanualGraspCoordinator (唯一物权) → GraspConstraintCommandMapper
+              └─ PhysicalGraspExecutor (唯一 ConfigurableJoint 物理执行)
+PhysicalGraspLabDriver ↔ InHandManipulationLabDriver (同一 Host/Executor)
+KeyboardLabSceneDriver / KeyboardContactBridge → KeyboardContactIngress → KeyboardTextBuffer
+```
+
+## 4. 测试证据
+
+所有数字来自真实 Unity Editor batchmode 运行，原始 XML / 日志 / 复跑参数保存在
+`evidence/R20/test-results/`（`<tag>.xml`、`<tag>.log`、`<tag>.run.json`），
+由 `tools/Run-UnityTests.ps1` 生成，可原样复跑。
+
+| 运行 tag | 平台 | 过滤 | 结果 | 结论 |
+|---|---|---|---|---|
+| `final-editmode` | EditMode | 全程序集 `Neuralife.VirtualHand.Tests` | 659 / 659 | 通过 |
+| `final-r19-physics` | PlayMode | `PhysicalGraspPhysicsPlayModeTests` | 7 / 7 | 通过 |
+| `final-r19-scene` | PlayMode | `PhysicalGraspLabScenePlayModeTests` | 2 / 2 | 通过 |
+| `final-stage2` | PlayMode | `InHandManipulationLabScenePlayModeTests` | 11 / 12 | 1 项历史既有失败 |
+| `final-authorized` | PlayMode | `AuthorizedManualIngressPlayModeTests` | 3 / 4 | 1 项设备接触帧时序限制 |
+
+未绿项（逐条，不做笼统表述）：
+
+1. `FingerTransfer_RebasesOnceAndKeepsOneBinding`（`final-stage2`）——
+   手指交接时出现第二个绑定，违反"单 owner / 单 binding"。**历史既有**：
+   已在干净基线 `d4b1692` 的独立 worktree 上复现，与 R20 合并无关。
+   独立的 trace verifier 在同一场景报同一违约
+   （`R19_STAGE2_TRACE_FAILURE: continuous transfer did not preserve one owner,
+   Joint and binding`），两套互不依赖的检测指向同一缺陷。
+2. `TrustedDevicePreemptsRevokesContactAndRequiresFreshRecovery`
+   （`final-authorized`）——设备车道抢占、镜像、撤销与恢复的断言全部通过，
+   仅"同一帧内可观测到 measured 接触帧"一条失败。根因在证据侧：fixture 的
+   `DeviceSource` 是单次投递（消费即置空），而 `TryGetContactFrame` 要求
+   `IsFreshRoutedSample`（当帧 `WrittenFrame` + typed payload 仍新鲜），
+   断言时点必然落在 payload 已被消费之后。**非生产路径回归**：同一用例中
+   `device` 车道已 `Routed == true`、`inputSource == "device"` 断言通过。
+
+trace 校验：`evidence/R19-stage2/verify_stage2_traces.ps1` 输出保存在
+`evidence/R20/trace-verify/stage2-traces.log`。该脚本遇到首个违约即抛出并中止
+（退出码 1），因此本轮只得到"FingerTransferRegrasp 违约"这一条结论；其余场景的
+覆盖由 `final-stage2`（11/12）与 `final-r19-scene` 提供，不能声称"14 场景全部通过"。
+
+## 5. 冗余审计
+
+见 `RedundancyAudit.md`（R19 历史审计见
+`Assets/VirtualHand/Experiments/PhysicalGrasp/RedundancyAudit.md`，本轮结论以其为基线增量核对）。
+
+## 6. 已知限制 / 不可宣称项
+
+- 本轮不含 PICO 真机、完整十指打字、手动控制自动生成物理接触/抓握、
+  FreeHandSandbox、双手装配、工具操作、Stage 3–6。
+- 软件 MANUAL/REPLAY 输入不得显示为 DEVICE；DEVICE 必须经过
+  `SetTrackedSource(..., trustedDevice: true)` 的可信设备路径。
+- 物理抓握是 `SOFT_CONFIGURABLE_JOINT_APPROXIMATION` 的 Unity 仿真，
+  不是真实握力、临床或设备测量；键盘文本来自软件 probe/手动授权路径，
+  不是实测手指输入。
+- 冻结协同基 JSON 仍由研究侧/Codex 提供（`HandSynergyBasis.LoadJson`），
+  本分支不含新的用户数据。
+- 展示层在无跟踪时会 `SetActive(false)` 生产 hand root；已授权软件车道在写入
+  tick 内自行拉起对应 rig。该行为只覆盖"该侧存在已授权车道"的情形，
+  不存在第二套可见性或接触仲裁。
+- 手指交接单绑定缺陷（第 4 节第 1 条）本轮不修复，属 R19 阶段 2 的
+  既有缺陷，需要单独一轮处理。

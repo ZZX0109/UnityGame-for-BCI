@@ -1,3 +1,5 @@
 using System.Runtime.CompilerServices;
 
 [assembly: InternalsVisibleTo("Neuralife.VirtualHand.ContactGrasp")]
+[assembly: InternalsVisibleTo("Neuralife.VirtualHand.Tests")]
+[assembly: InternalsVisibleTo("Neuralife.VirtualHand.PlayTests")]

@@ -1,0 +1,11 @@
+﻿{
+    "tag":  "playmode-r19-physics",
+    "platform":  "PlayMode",
+    "assembly":  "Neuralife.VirtualHand.PlayTests",
+    "filter":  "PhysicalGraspPhysicsPlayModeTests",
+    "xml":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\r20-demo-integration\\evidence\\R20\\test-results\\playmode-r19-physics.xml",
+    "log":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\r20-demo-integration\\evidence\\R20\\test-results\\playmode-r19-physics.log",
+    "exitCode":  0,
+    "startedLocal":  "2026-12-03T10:48:13+08:00",
+    "finishedLocal":  "2026-12-03T10:48:29+08:00"
+}

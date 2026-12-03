@@ -1,0 +1,464 @@
+using System;
+using System.Collections;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Interaction.Grasp.Physics;
+
+namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+{
+    /// <summary>
+    /// R20 unified demonstration entry point. The scene hosts ONLY this
+    /// controller; the production chain is loaded additively from the already
+    /// authored PhysicalGraspLab scene, so no second Host / Router / Executor
+    /// is ever created. Modes switch the way the SAME chain is driven; they
+    /// never swap in a new implementation.
+    ///
+    /// Joint Control uses the authorized MANUAL ingress (grant -> framed
+    /// submission -> production Router -> Composer -> single HandRigDriver
+    /// write). It does NOT call HandRigDriver.SetControls or touch bones.
+    /// Physical / In-Hand replay use the existing lab drivers. Keyboard
+    /// Prototype uses the H12 positioned-contact ingress (software/manual
+    /// only) and is explicitly not ten-finger typing.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class NeuralifeDemoController : MonoBehaviour
+    {
+        public enum DemoMode
+        {
+            JointControl = 0,
+            PhysicalGraspReplay = 1,
+            InHandManipulationReplay = 2,
+            KeyboardPrototype = 3,
+        }
+
+        public enum DemoHand { Left = 0, Right = 1 }
+
+        const string LabScenePath = "Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity";
+        const string ManualSourceId = "r20.demo.manual";
+
+        [SerializeField] DemoMode _startMode = DemoMode.JointControl;
+
+        public DemoMode CurrentMode { get; private set; }
+        public bool LabReady { get; private set; }
+        public string KeyboardText => _ingress != null ? _ingress.Text : string.Empty;
+        public AuthorizedHandInputGrant ManualGrant => _grant;
+
+        VirtualHandHost _host;
+        PhysicalGraspLabDriver _physicalLab;
+        InHandManipulationLabDriver _stage2;
+        PhysicalGraspExecutor _executor;
+        AuthorizedHandInputGrant _grant;
+        long _epoch;
+        long _revision;
+        int _keyboardStep;
+        KeyboardContactIngress _ingress;
+        KeyboardLabSceneDriver _keyboardDriver;
+        GameObject _keyboardRoot;
+
+        readonly float[] _leftControls = OpenControls();
+        readonly float[] _rightControls = OpenControls();
+        Vector3 _wristPosition;
+        Quaternion _wristRotation = Quaternion.identity;
+        bool _manualAuthorizedThisMode;
+        string _status = "loading lab scene";
+
+        static float[] OpenControls()
+        {
+            var values = new float[20];
+            for (int i = 3; i < 20; i += 4)
+                values[i] = 0.5f; // spread channels rest at 0.5 in the frozen rig contract
+            return values;
+        }
+
+        IEnumerator Start()
+        {
+            if (FindObjectOfType<PhysicalGraspLabDriver>(true) == null)
+            {
+                var load = SceneManager.LoadSceneAsync(LabScenePath, LoadSceneMode.Additive);
+                if (load == null)
+                {
+                    _status = "lab scene load failed: " + LabScenePath;
+                    yield break;
+                }
+                while (!load.isDone)
+                    yield return null;
+            }
+            CacheChain();
+            LabReady = _host != null && _physicalLab != null && _executor != null;
+            if (!LabReady)
+            {
+                _status = "production chain missing (single Host/Router/Executor required)";
+                yield break;
+            }
+            EnterMode(_startMode);
+        }
+
+        /// <summary>Locate the already-authored production chain; never instantiate a second one.</summary>
+        public bool CacheChain()
+        {
+            _host = FindObjectOfType<VirtualHandHost>(true);
+            _physicalLab = FindObjectOfType<PhysicalGraspLabDriver>(true);
+            _executor = FindObjectOfType<PhysicalGraspExecutor>(true);
+            if (_host == null || _physicalLab == null || _executor == null)
+                return false;
+            _stage2 = FindObjectOfType<InHandManipulationLabDriver>(true);
+            return true;
+        }
+
+        /// <summary>
+        /// Switch mode. Clears previous grants, stops running replay, releases
+        /// physics bindings/pending targets and resets both lab drivers before
+        /// entering the new mode.
+        /// </summary>
+        public bool EnterMode(DemoMode mode)
+        {
+            if (!LabReady && !CacheChain())
+                return false;
+            ClearModeState();
+            CurrentMode = mode;
+            switch (mode)
+            {
+                case DemoMode.JointControl:
+                    _physicalLab.externalExperimentControl = true;   // manual mode does not auto-physics
+                    _physicalLab.autoRun = false;
+                    if (AuthorizeManual())
+                        _status = "Joint Control · authorized MANUAL (both hands, 20 channels)";
+                    else
+                        _status = "Joint Control · authorization refused";
+                    break;
+
+                case DemoMode.PhysicalGraspReplay:
+                    _physicalLab.externalExperimentControl = false;
+                    _physicalLab.autoRun = true;
+                    _physicalLab.Initialize();
+                    _physicalLab.SelectScenario(0);
+                    _physicalLab.StartAutoDemo();
+                    _status = "Physical Grasp Replay · REPLAY / UNITY physics";
+                    break;
+
+                case DemoMode.InHandManipulationReplay:
+                    if (_stage2 == null)
+                    {
+                        // Add the production Stage2 driver to the SAME lab object:
+                        // it reuses the single router / contact state machine / executor.
+                        _stage2 = _physicalLab.gameObject.AddComponent<InHandManipulationLabDriver>();
+                    }
+                    _stage2.Initialize();
+                    _stage2.autoRun = true;
+                    _stage2.SelectScenario(0);
+                    _stage2.StartAutoDemo();
+                    _status = "In-Hand Manipulation Replay · REPLAY / UNITY physics";
+                    break;
+
+                case DemoMode.KeyboardPrototype:
+                    EnsureKeyboard();
+                    _status = "Keyboard Prototype · software/manual input";
+                    break;
+            }
+            return true;
+        }
+
+        void ClearModeState()
+        {
+            if (_grant != null && _host != null)
+                _host.RevokeAuthorizedInput(_grant);
+            _grant = null;
+            _manualAuthorizedThisMode = false;
+            _status = string.Empty;
+
+            if (_physicalLab != null)
+            {
+                _physicalLab.StopAutoDemo();
+                _physicalLab.ResetLab();
+            }
+            if (_stage2 != null)
+            {
+                _stage2.StopAutoDemo();
+                _stage2.ResetLab();
+            }
+            if (_executor != null)
+                _executor.ReleaseAll();       // no stale target survives a mode switch
+            if (_keyboardRoot != null)
+                _keyboardRoot.SetActive(CurrentMode == DemoMode.KeyboardPrototype);
+            _keyboardStep = 0;
+        }
+
+        bool AuthorizeManual()
+        {
+            _epoch++;
+            _revision = 0;
+            if (_host.TryAuthorizeSoftwareInput(AuthorizedHandInputSource.Manual,
+                    ManualSourceId, out var grant, out var decision))
+            {
+                _grant = grant;
+                _manualAuthorizedThisMode = true;
+                return true;
+            }
+            _status = "authorization refused: " + decision.Refusal + " " + decision.Detail;
+            return false;
+        }
+
+        /// <summary>
+        /// Submit one frame through the single authorized ingress. Caller
+        /// supplies the full 20-channel vector; the router/composer own the
+        /// only rig write.
+        /// </summary>
+        public bool SubmitManual(DemoHand hand, float[] controls20)
+        {
+            if (CurrentMode != DemoMode.JointControl || _grant == null || controls20 == null ||
+                controls20.Length != 20)
+                return false;
+            var side = hand == DemoHand.Left ? SeatedHandSide.Left : SeatedHandSide.Right;
+            var controls = (float[])controls20.Clone();
+            if (hand == DemoHand.Left) Array.Copy(controls, _leftControls, 20);
+            else Array.Copy(controls, _rightControls, 20);
+            _revision++;
+            var frame = new AuthorizedHandInputFrame(side, AuthorizedHandInputSource.Manual,
+                ManualSourceId, _epoch, _revision, Time.unscaledTime, controls);
+            return _host.TrySubmitAuthorizedInput(_grant, in frame, out var decision) && decision.Accepted;
+        }
+
+        /// <summary>Wrist pose for the same authorized lane (metres, whole quaternion).</summary>
+        public bool SubmitWrist(DemoHand hand, Vector3 positionM, Quaternion rotation)
+        {
+            if (CurrentMode != DemoMode.JointControl || _grant == null)
+                return false;
+            _wristPosition = positionM;
+            _wristRotation = rotation;
+            var side = hand == DemoHand.Left ? SeatedHandSide.Left : SeatedHandSide.Right;
+            _revision++;
+            var frame = new AuthorizedHandInputFrame(side, AuthorizedHandInputSource.Manual,
+                ManualSourceId, _epoch, _revision, Time.unscaledTime, OpenControls(),
+                hasWrist: true, wristPositionM: positionM, wristRotationXyzw: rotation);
+            return _host.TrySubmitAuthorizedInput(_grant, in frame, out var decision) && decision.Accepted;
+        }
+
+        public float[] Controls(DemoHand hand) =>
+            (float[])(hand == DemoHand.Left ? _leftControls : _rightControls).Clone();
+
+        public bool TryGetSnapshot(SeatedHandSide side, out AuthorizedHandInputSnapshot snapshot)
+        {
+            snapshot = default;
+            return _host != null && _host.TryGetAuthorizedInputSnapshot(side, out snapshot);
+        }
+
+        public bool EnterReplayScenario(int index)
+        {
+            if (CurrentMode == DemoMode.PhysicalGraspReplay && _physicalLab != null)
+            {
+                _physicalLab.SelectScenario(index);
+                return true;
+            }
+            if (CurrentMode == DemoMode.InHandManipulationReplay && _stage2 != null)
+            {
+                _stage2.SelectScenario(index);
+                return true;
+            }
+            return false;
+        }
+
+        // --------------------------------------------------- keyboard mode ---
+
+        void EnsureKeyboard()
+        {
+            if (_keyboardRoot == null)
+            {
+                _keyboardRoot = new GameObject("R20_KeyboardPrototype");
+                var board = new GameObject("Board");
+                board.transform.SetParent(_keyboardRoot.transform, false);
+                board.transform.localPosition = new Vector3(0f, 1.1f, 1.2f);
+                board.transform.localScale = Vector3.one;
+                if (Camera.main != null)
+                    board.transform.LookAt(Camera.main.transform.position);
+                board.AddComponent<KeyboardBoardMeshBuilder>();
+                _ingress = board.AddComponent<KeyboardContactIngress>();
+                _ingress.board = board.transform;
+                var driver = new GameObject("SoftwareProbeDriver");
+                driver.transform.SetParent(_keyboardRoot.transform, false);
+                _keyboardDriver = driver.AddComponent<KeyboardLabSceneDriver>();
+                _keyboardDriver.board = board.transform;
+                _keyboardDriver.ingress = _ingress;
+            }
+            _keyboardRoot.SetActive(true);
+            _ingress.ResetSession();
+            _keyboardDriver.ResetSession();
+            var plan = new KeyboardLabSceneDriver.ProbeStep["NEURALIFE".Length];
+            for (int i = 0; i < plan.Length; i++)
+            {
+                plan[i] = new KeyboardLabSceneDriver.ProbeStep
+                {
+                    Key = "NEURALIFE"[i],
+                    Finger = KeyboardLab.FingerFor("NEURALIFE"[i]),
+                };
+            }
+            _keyboardDriver.plan = plan;
+        }
+
+        /// <summary>One positioned, episode-identified probe through the keyboard ingress.</summary>
+        public bool StepKeyboard()
+        {
+            if (CurrentMode != DemoMode.KeyboardPrototype || _keyboardDriver == null)
+                return false;
+            bool ok = _keyboardDriver.ExecuteNextStep();
+            if (ok) _keyboardStep++;
+            return ok;
+        }
+
+        public int KeyboardStepsExecuted => _keyboardStep;
+
+        // --------------------------------------------------------- UI panel ---
+
+        void OnGUI()
+        {
+            GUI.skin = GUI.skin ?? GUI.skin;
+            GUILayout.BeginArea(new Rect(8f, 8f, 430f, Screen.height - 16f));
+            GUILayout.BeginVertical("box");
+            GUILayout.Label("Neuralife R20 · Unified Technical Demo", GUI.skin.box);
+            GUILayout.Label("Mode: " + CurrentMode + (LabReady ? "" : " [lab not loaded]"));
+            GUILayout.Label("Input lane: " + LaneForMode());
+            GUILayout.Label(_status);
+
+            GUILayout.BeginHorizontal();
+            foreach (DemoMode mode in Enum.GetValues(typeof(DemoMode)))
+                if (GUILayout.Button(mode.ToString()))
+                    EnterMode(mode);
+            GUILayout.EndHorizontal();
+
+            if (CurrentMode == DemoMode.JointControl)
+                DrawJointPanel();
+            else if (CurrentMode == DemoMode.PhysicalGraspReplay ||
+                     CurrentMode == DemoMode.InHandManipulationReplay)
+                DrawReplayPanel();
+            else if (CurrentMode == DemoMode.KeyboardPrototype)
+                DrawKeyboardPanel();
+
+            DrawStatePanel();
+            GUILayout.EndVertical();
+            GUILayout.EndArea();
+        }
+
+        void DrawJointPanel()
+        {
+            GUILayout.Label("MANUAL grant: " + (_grant != null ? "active" : "none") +
+                            " · epoch " + _epoch + " · revision " + _revision);
+            foreach (DemoHand hand in new[] { DemoHand.Left, DemoHand.Right })
+            {
+                var controls = Controls(hand);
+                GUILayout.Label(hand + " channels (0..19, 0..1):");
+                for (int i = 0; i < 20; i++)
+                    controls[i] = GUILayout.HorizontalSlider(controls[i], 0f, 1f, GUILayout.Width(300f));
+                if (GUILayout.Button("Apply " + hand + " 20 channels"))
+                    SubmitManual(hand, controls);
+            }
+            _wristPosition = new Vector3(
+                GUILayout.HorizontalSlider(_wristPosition.x, -0.2f, 0.2f, GUILayout.Width(200f)),
+                GUILayout.HorizontalSlider(_wristPosition.y, -0.2f, 0.2f, GUILayout.Width(200f)),
+                GUILayout.HorizontalSlider(_wristPosition.z, -0.2f, 0.2f, GUILayout.Width(200f)));
+            if (GUILayout.Button("Apply wrist pose (both hands)"))
+            {
+                SubmitWrist(DemoHand.Left, _wristPosition, _wristRotation);
+                SubmitWrist(DemoHand.Right, _wristPosition, _wristRotation);
+            }
+            if (GUILayout.Button("Natural / open pose"))
+            {
+                SubmitManual(DemoHand.Left, OpenControls());
+                SubmitManual(DemoHand.Right, OpenControls());
+            }
+            if (GUILayout.Button("Save pose (memory)"))
+                _savedPose = true;
+            if (_savedPose && GUILayout.Button("Restore saved pose"))
+            {
+                if (_savedLeft != null) SubmitManual(DemoHand.Left, _savedLeft);
+                if (_savedRight != null) SubmitManual(DemoHand.Right, _savedRight);
+            }
+        }
+
+        bool _savedPose;
+        float[] _savedLeft;
+        float[] _savedRight;
+
+        void DrawReplayPanel()
+        {
+            if (GUILayout.Button("Next scenario"))
+                EnterReplayScenario((CurrentMode == DemoMode.PhysicalGraspReplay
+                    ? (int)_physicalLab.SelectedScenario
+                    : (int)_stage2.SelectedScenario) + 1);
+            if (CurrentMode == DemoMode.PhysicalGraspReplay)
+                GUILayout.Label("Selected: " + _physicalLab.SelectedScenario);
+            else if (_stage2 != null)
+                GUILayout.Label("Selected: " + _stage2.SelectedScenario);
+            if (GUILayout.Button("Restart replay"))
+            {
+                if (CurrentMode == DemoMode.PhysicalGraspReplay) _physicalLab.StartAutoDemo();
+                else if (_stage2 != null) _stage2.StartAutoDemo();
+            }
+        }
+
+        void DrawKeyboardPanel()
+        {
+            GUILayout.Label("Keyboard Prototype · software/manual input");
+            GUILayout.Label("Text: " + KeyboardText);
+            if (GUILayout.Button("Type next letter (NEURALIFE)"))
+                StepKeyboard();
+            GUILayout.Label("Probe steps: " + KeyboardStepsExecuted);
+        }
+
+        void DrawStatePanel()
+        {
+            GUILayout.Label("--- state ---");
+            TryGetSnapshot(SeatedHandSide.Left, out var left);
+            TryGetSnapshot(SeatedHandSide.Right, out var right);
+            GUILayout.Label("L: " + LaneText(left) + "   R: " + LaneText(right));
+            int ownerId = -1;
+            FingerContactHand ownerHand = FingerContactHand.Left;
+            if (_host != null)
+                for (int id = 0; id < 8; id++)
+                    if (_host.GraspCoordinator.TryGetOwner(id, out ownerHand))
+                    {
+                        ownerId = id;
+                        break;
+                    }
+            GUILayout.Label("Object owner: " + (ownerId < 0 ? "none" : ownerHand + " / object " + ownerId));
+            GUILayout.Label("Binding generation: " + (_executor != null ? _executor.ActiveBindingCount : 0));
+            GUILayout.Label("Physics step: " + (_executor != null ? _executor.LastPhysicsStepSequence : 0));
+            GUILayout.Label("Pending target: " + (_executor != null && _executor.HasPendingRelativeTarget));
+            GUILayout.Label("Target commits: " + (_executor != null ? _executor.LastAcceptedCommandSequence : 0));
+            GUILayout.Label("Joints: hand 40 / physics " +
+                            UnityEngine.Object.FindObjectsByType<ConfigurableJoint>(FindObjectsSortMode.None).Length);
+            GUILayout.Label("Keyboard text: " + KeyboardText);
+        }
+
+        string LaneForMode()
+        {
+            switch (CurrentMode)
+            {
+                case DemoMode.JointControl: return "MANUAL (authorized software)";
+                case DemoMode.KeyboardPrototype: return "MANUAL / software probe (keyboard)";
+                default: return "REPLAY (software) + UNITY_SIMULATION physics";
+            }
+        }
+
+        static string LaneText(AuthorizedHandInputSnapshot s) =>
+            s.Active ? s.Source + " ep=" + s.Epoch + " rev=" + s.Revision + " refusals=" + s.LastRefusal
+                     : "inactive";
+
+        // -------------------------------------------------- save/restore UI ---
+
+        public bool SavePose()
+        {
+            _savedLeft = Controls(DemoHand.Left);
+            _savedRight = Controls(DemoHand.Right);
+            _savedPose = true;
+            return true;
+        }
+
+        public bool RestorePose()
+        {
+            if (!_savedPose || _savedLeft == null || _savedRight == null)
+                return false;
+            return SubmitManual(DemoHand.Left, _savedLeft) &
+                   SubmitManual(DemoHand.Right, _savedRight);
+        }
+    }
+}

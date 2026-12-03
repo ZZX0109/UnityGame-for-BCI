@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Failed(Child)" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-03 02:55:50Z" end-time="2026-12-03 02:56:34Z" duration="43.2496194">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="117" result="Failed" site="Child" start-time="2026-12-03 02:55:50Z" end-time="2026-12-03 02:56:34Z" duration="43.249619" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1151" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261201/r20-demo-integration/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="117" result="Failed" site="Child" start-time="2026-12-03 02:55:50Z" end-time="2026-12-03 02:56:34Z" duration="43.243453" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="36176" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1152" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="113" result="Failed" site="Child" start-time="2026-12-03 02:55:50Z" end-time="2026-12-03 02:56:34Z" duration="43.242636" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1153" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="113" result="Failed" site="Child" start-time="2026-12-03 02:55:50Z" end-time="2026-12-03 02:56:34Z" duration="43.242140" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1155" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="98" result="Failed" site="Child" start-time="2026-12-03 02:55:50Z" end-time="2026-12-03 02:56:34Z" duration="43.241459" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="1156" name="R19" fullname="Neuralife.VirtualHand.PlayTests.R19" runstate="Runnable" testcasecount="21" result="Failed" site="Child" start-time="2026-12-03 02:55:50Z" end-time="2026-12-03 02:56:34Z" duration="43.240654" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="1140" name="PhysicalGraspLabScenePlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests" runstate="Runnable" testcasecount="2" result="Failed" site="Child" start-time="2026-12-03 02:55:50Z" end-time="2026-12-03 02:56:34Z" duration="43.239733" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1142" name="ProductionScene_AllRequiredScenariosTerminateAndExport" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests.ProductionScene_AllRequiredScenariosTerminateAndExport" methodname="ProductionScene_AllRequiredScenariosTerminateAndExport" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests" runstate="Runnable" seed="280770935" result="Failed" start-time="2026-12-03 02:55:50Z" end-time="2026-12-03 02:56:30Z" duration="39.362965" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  TrackingLossRecovery:   new epoch did not recover through explicit separation and debounce
+  Expected: True
+  But was:  False
+
+StaleDuplicateProtection:   Expected: True
+  But was:  False
+
+StaleDuplicateProtection: exported no live soft-constraint evidence
+ReleasedObjectIndependence:   Expected: True
+  But was:  False
+
+ReleasedObjectIndependence: exported no live soft-constraint evidence
+MassFrictionComparison:   Expected: True
+  But was:  False
+
+MassFrictionComparison: exported no live soft-constraint evidence
+MassFrictionComparison: low/high profiles are not independently closed across contact and executor streams
+  Expected: <empty>
+  But was:  < "TrackingLossRecovery:   new epoch did not recover through explicit separation and debounce
+  Expected: True
+  But was:  False
+", "StaleDuplicateProtection:   Expected: True
+  But was:  False
+", "StaleDuplicateProtection: exported no live soft-constraint evidence", "ReleasedObjectIndependence:   Expected: True
+  But was:  False
+", "ReleasedObjectIndependence: exported no live soft-constraint evidence", "MassFrictionComparison:   Expected: True
+  But was:  False
+", "MassFrictionComparison: exported no live soft-constraint evidence", "MassFrictionComparison: low/high profiles are not independently closed across contact and executor streams" >
+]]></message>
+                    <stack-trace><![CDATA[at Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests+<ProductionScene_AllRequiredScenariosTerminateAndExport>d__3.MoveNext () [0x003b6] in C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\r20-demo-integration\Assets\VirtualHand\Tests\PlayMode\R19\PhysicalGraspLabScenePlayModeTests.cs:130
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+                <test-case id="1141" name="ProductionScene_ReplayCreatesAndReleasesPhysicalConstraint" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests.ProductionScene_ReplayCreatesAndReleasesPhysicalConstraint" methodname="ProductionScene_ReplayCreatesAndReleasesPhysicalConstraint" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests" runstate="Runnable" seed="784458318" result="Passed" start-time="2026-12-03 02:56:30Z" end-time="2026-12-03 02:56:34Z" duration="3.871232" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                  <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

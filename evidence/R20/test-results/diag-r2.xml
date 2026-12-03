@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-03 02:29:10Z" end-time="2026-12-03 02:29:14Z" duration="3.8355995">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="117" result="Failed" site="Child" start-time="2026-12-03 02:29:10Z" end-time="2026-12-03 02:29:14Z" duration="3.835600" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1151" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261201/r20-demo-integration/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="117" result="Failed" site="Child" start-time="2026-12-03 02:29:10Z" end-time="2026-12-03 02:29:14Z" duration="3.829141" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="48288" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1152" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="113" result="Failed" site="Child" start-time="2026-12-03 02:29:10Z" end-time="2026-12-03 02:29:14Z" duration="3.828318" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1153" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="113" result="Failed" site="Child" start-time="2026-12-03 02:29:10Z" end-time="2026-12-03 02:29:14Z" duration="3.827791" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1155" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="98" result="Failed" site="Child" start-time="2026-12-03 02:29:10Z" end-time="2026-12-03 02:29:14Z" duration="3.827202" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="1156" name="R19" fullname="Neuralife.VirtualHand.PlayTests.R19" runstate="Runnable" testcasecount="21" result="Failed" site="Child" start-time="2026-12-03 02:29:10Z" end-time="2026-12-03 02:29:14Z" duration="3.826276" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="1140" name="PhysicalGraspLabScenePlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests" runstate="Runnable" testcasecount="2" result="Failed" site="Child" start-time="2026-12-03 02:29:10Z" end-time="2026-12-03 02:29:14Z" duration="3.825422" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1141" name="ProductionScene_ReplayCreatesAndReleasesPhysicalConstraint" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests.ProductionScene_ReplayCreatesAndReleasesPhysicalConstraint" methodname="ProductionScene_ReplayCreatesAndReleasesPhysicalConstraint" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests" runstate="Runnable" seed="93813813" result="Failed" start-time="2026-12-03 02:29:10Z" end-time="2026-12-03 02:29:14Z" duration="3.819279" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  the real Elena/Host/Coordinator/Mapper chain never authorized a cube constraint
+  Expected: True
+  But was:  False
+]]></message>
+                    <stack-trace><![CDATA[at Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests+<ProductionScene_ReplayCreatesAndReleasesPhysicalConstraint>d__2.MoveNext () [0x001f1] in C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\r20-demo-integration\Assets\VirtualHand\Tests\PlayMode\R19\PhysicalGraspLabScenePlayModeTests.cs:53
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[[R20R2] side=Left drv=R19_Astra_PhysicalGraspLab/FirstPersonHands_ProductionPrefab/Left wrist/ElenaHand_L active=False self=False pairL=R19_Astra_PhysicalGraspLab/FirstPersonHands_ProductionPrefab/Left wrist/ElenaHand_L:False pairR=R19_Astra_PhysicalGraspLab/FirstPersonHands_ProductionPrefab/Right wrist/ElenaHand_R:False sameAsLeft=True tick=1 lastTick=1 routerActive=True tracked=True
+[R20R2] side=Right drv=R19_Astra_PhysicalGraspLab/FirstPersonHands_ProductionPrefab/Right wrist/ElenaHand_R active=False self=False pairL=R19_Astra_PhysicalGraspLab/FirstPersonHands_ProductionPrefab/Left wrist/ElenaHand_L:False pairR=R19_Astra_PhysicalGraspLab/FirstPersonHands_ProductionPrefab/Right wrist/ElenaHand_R:False sameAsLeft=False tick=1 lastTick=1 routerActive=True tracked=True
+[R20DIAG] step routed=False epoch=0 rev=0 fresh=False polled=True running=True
+[R20CT] side=Left hostOn=True router=True routed=False src=- measured=False authOptIn=True fresh=False epoch=0 rev=0
+[R20CT] side=Right hostOn=True router=True routed=False src=- measured=False authOptIn=True fresh=False epoch=0 rev=0
+[R20R2] side=Left drv=R19_Astra_PhysicalGraspLab/FirstPersonHands_ProductionPrefab/Left wrist/ElenaHand_L active=False self=False pairL=R19_Astra_PhysicalGraspLab/FirstPersonHands_ProductionPrefab/Left wrist/ElenaHand_L:False pairR=R19_Astra_PhysicalGraspLab/FirstPersonHands_ProductionPrefab/Right wrist/ElenaHand_R:False sameAsLeft=True tick=2 lastTick=2 routerActive=True tracked=True
+[R20R2] side=Right drv=R19_Astra_PhysicalGraspLab/FirstPersonHands_ProductionPrefab/Right wrist/ElenaHand_R active=False self=False pairL=R19_Astra_PhysicalGraspLab/FirstPersonHands_ProductionPrefab/Left wrist/ElenaHand_L:False pairR=R19_Astra_PhysicalGraspLab/FirstPersonHands_ProductionPrefab/Right wrist/ElenaHand_R:False sameAsLeft=False tick=2 lastTick=2 routerActive=True tracked=True
+[R20DIAG] step routed=False epoch=0 rev=0 fresh=False polled=True running=True
+[R20CT] side=Left hostOn=True router=True routed=False src=- measured=False authOptIn=True fresh=False epoch=0 rev=0
+[R20CT] side=Right hostOn=True router=True routed=False src=- measured=False authOptIn=True fresh=False epoch=0 rev=0
+[R20DIAG] step routed=False epoch=0 rev=0 fresh=False polled=True running=True
+[R20CT] side=Left hostOn=True router=True routed=False src=- measured=False authOptIn=True fresh=False epoch=0 rev=0
+[R20CT] side=Right hostOn=True router=True routed=False src=- measured=False authOptIn=True fresh=False epoch=0 rev=0
+[R20DIAG] step routed=False epoch=0 rev=0 fresh=False polled=True running=True
+[R20CT] side=Left hostOn=True router=True routed=False src=- measured=False authOptIn=True fresh=False epoch=0 rev=0
+[R20CT] side=Right hostOn=True router=True routed=False src=- measured=False authOptIn=True fresh=False epoch=0 rev=0
+[R20DIAG] step routed=False epoch=0 rev=0 fresh=False polled=True running=True
+[R20CT] side=Left hostOn=True router=True routed=False src=- measured=False authOptIn=True fresh=False epoch=0 rev=0
+[R20CT] side=Right hostOn=True router=True routed=False src=- measured=False authOptIn=True fresh=False epoch=0 rev=0
+[R20DIAG] step routed=False epoch=0 rev=0 fresh=False polled=True running=True
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

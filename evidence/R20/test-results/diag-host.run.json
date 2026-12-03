@@ -1,0 +1,11 @@
+﻿{
+    "tag":  "diag-host",
+    "platform":  "PlayMode",
+    "assembly":  "Neuralife.VirtualHand.PlayTests",
+    "filter":  "ProductionScene_ReplayCreatesAndReleasesPhysicalConstraint",
+    "xml":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\r20-demo-integration\\evidence\\R20\\test-results\\diag-host.xml",
+    "log":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\r20-demo-integration\\evidence\\R20\\test-results\\diag-host.log",
+    "exitCode":  2,
+    "startedLocal":  "2026-12-03T10:18:00+08:00",
+    "finishedLocal":  "2026-12-03T10:18:20+08:00"
+}

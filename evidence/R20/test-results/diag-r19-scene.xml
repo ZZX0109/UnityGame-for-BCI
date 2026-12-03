@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-03 02:15:16Z" end-time="2026-12-03 02:15:17Z" duration="0.4898667">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="117" result="Failed" site="Child" start-time="2026-12-03 02:15:16Z" end-time="2026-12-03 02:15:17Z" duration="0.489867" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1151" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261201/r20-demo-integration/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="117" result="Failed" site="Child" start-time="2026-12-03 02:15:16Z" end-time="2026-12-03 02:15:17Z" duration="0.482568" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="39180" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1152" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="113" result="Failed" site="Child" start-time="2026-12-03 02:15:16Z" end-time="2026-12-03 02:15:17Z" duration="0.481506" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1153" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="113" result="Failed" site="Child" start-time="2026-12-03 02:15:16Z" end-time="2026-12-03 02:15:17Z" duration="0.480965" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1155" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="98" result="Failed" site="Child" start-time="2026-12-03 02:15:16Z" end-time="2026-12-03 02:15:17Z" duration="0.480265" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="1156" name="R19" fullname="Neuralife.VirtualHand.PlayTests.R19" runstate="Runnable" testcasecount="21" result="Failed" site="Child" start-time="2026-12-03 02:15:16Z" end-time="2026-12-03 02:15:17Z" duration="0.479352" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="1140" name="PhysicalGraspLabScenePlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests" runstate="Runnable" testcasecount="2" result="Failed" site="Child" start-time="2026-12-03 02:15:16Z" end-time="2026-12-03 02:15:17Z" duration="0.478511" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1141" name="ProductionScene_ReplayCreatesAndReleasesPhysicalConstraint" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests.ProductionScene_ReplayCreatesAndReleasesPhysicalConstraint" methodname="ProductionScene_ReplayCreatesAndReleasesPhysicalConstraint" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests" runstate="Runnable" seed="1434819373" result="Failed" start-time="2026-12-03 02:15:16Z" end-time="2026-12-03 02:15:17Z" duration="0.472085" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[Unhandled log message: '[Error] [R20DIAG] step routed=False epoch=0 rev=0 fresh=False polled=True running=True'. Use UnityEngine.TestTools.LogAssert.Expect]]></message>
+                    <stack-trace><![CDATA[Neuralife.VirtualHand.Experiments.ContactGrasp.ContactGraspLabDriver:StepReplay (string,string,Neuralife.VirtualHand.Experiments.ContactGrasp.ContactGraspReplayLayout,double,long,long,bool) (at Assets/VirtualHand/Experiments/ContactGrasp/ContactGraspLabDriver.cs:642)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.PhysicalGraspLabDriver:PrimeSeparatedReplay () (at Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs:888)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.PhysicalGraspLabDriver:Initialize () (at Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs:321)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.PhysicalGraspLabDriver:Start () (at Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs:254)
+
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[[R20DIAG] step routed=False epoch=0 rev=0 fresh=False polled=True running=True
+[R20DIAG] step routed=False epoch=0 rev=0 fresh=False polled=True running=True
+[R20DIAG] step routed=False epoch=0 rev=0 fresh=False polled=True running=True
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
