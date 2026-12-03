@@ -1,0 +1,11 @@
+﻿{
+    "tag":  "v2-stage2",
+    "platform":  "PlayMode",
+    "assembly":  "Neuralife.VirtualHand.PlayTests",
+    "filter":  "InHandManipulationLabScenePlayModeTests",
+    "xml":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\r20-demo-integration\\evidence\\R20\\test-results\\v2-stage2.xml",
+    "log":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\r20-demo-integration\\evidence\\R20\\test-results\\v2-stage2.log",
+    "exitCode":  2,
+    "startedLocal":  "2026-12-03T12:09:38+08:00",
+    "finishedLocal":  "2026-12-03T12:14:34+08:00"
+}

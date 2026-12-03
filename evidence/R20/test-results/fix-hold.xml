@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="6" result="Failed(Child)" total="6" passed="3" failed="3" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-03 03:49:28Z" end-time="2026-12-03 03:49:39Z" duration="11.6157184">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="117" result="Failed" site="Child" start-time="2026-12-03 03:49:28Z" end-time="2026-12-03 03:49:39Z" duration="11.615718" total="6" passed="3" failed="3" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1151" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261201/r20-demo-integration/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="117" result="Failed" site="Child" start-time="2026-12-03 03:49:28Z" end-time="2026-12-03 03:49:39Z" duration="11.609450" total="6" passed="3" failed="3" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="45816" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1152" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="113" result="Failed" site="Child" start-time="2026-12-03 03:49:28Z" end-time="2026-12-03 03:49:39Z" duration="11.608562" total="6" passed="3" failed="3" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1153" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="113" result="Failed" site="Child" start-time="2026-12-03 03:49:28Z" end-time="2026-12-03 03:49:39Z" duration="11.607993" total="6" passed="3" failed="3" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1155" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="98" result="Failed" site="Child" start-time="2026-12-03 03:49:28Z" end-time="2026-12-03 03:49:39Z" duration="11.607191" total="6" passed="3" failed="3" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1106" name="R20DemoIntegrationPlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests" classname="Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests" runstate="Runnable" testcasecount="6" result="Failed" site="Child" start-time="2026-12-03 03:49:28Z" end-time="2026-12-03 03:49:39Z" duration="11.605576" total="6" passed="3" failed="3" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1107" name="HubEntersAllFourModesWithoutSecondProductionChain" fullname="Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.HubEntersAllFourModesWithoutSecondProductionChain" methodname="HubEntersAllFourModesWithoutSecondProductionChain" classname="Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests" runstate="Runnable" seed="1900726041" result="Passed" start-time="2026-12-03 03:49:28Z" end-time="2026-12-03 03:49:31Z" duration="3.082002" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1108" name="JointControlAuthorizedInputMovesRealElenaBone" fullname="Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.JointControlAuthorizedInputMovesRealElenaBone" methodname="JointControlAuthorizedInputMovesRealElenaBone" classname="Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests" runstate="Runnable" seed="1262047381" result="Failed" start-time="2026-12-03 03:49:31Z" end-time="2026-12-03 03:49:31Z" duration="0.730651" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  Expected: True
+  But was:  False
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests+<JointControlAuthorizedInputMovesRealElenaBone>d__4.MoveNext () [0x00284] in C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\r20-demo-integration\Assets\VirtualHand\Tests\PlayMode\R20DemoIntegrationPlayModeTests.cs:106
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[R20CHK] drivers=2 mirroredPick=ElenaHand_L active=True routerLeft=ElenaHand_L same=True
+]]></output>
+              </test-case>
+              <test-case id="1111" name="KeyboardPrototypeOutputsShortTextThroughIngress" fullname="Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.KeyboardPrototypeOutputsShortTextThroughIngress" methodname="KeyboardPrototypeOutputsShortTextThroughIngress" classname="Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests" runstate="Runnable" seed="512290957" result="Passed" start-time="2026-12-03 03:49:31Z" end-time="2026-12-03 03:49:32Z" duration="0.727607" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1112" name="ModeSwitchLeavesNoStaleGrantOrPendingTarget" fullname="Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.ModeSwitchLeavesNoStaleGrantOrPendingTarget" methodname="ModeSwitchLeavesNoStaleGrantOrPendingTarget" classname="Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests" runstate="Runnable" seed="1776146148" result="Failed" start-time="2026-12-03 03:49:32Z" end-time="2026-12-03 03:49:36Z" duration="4.244601" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  old authorized lane cleared
+  Expected: False
+  But was:  True
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests+<ModeSwitchLeavesNoStaleGrantOrPendingTarget>d__8.MoveNext () [0x0016f] in C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\r20-demo-integration\Assets\VirtualHand\Tests\PlayMode\R20DemoIntegrationPlayModeTests.cs:199
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1109" name="PhysicalReplayStillCompletesOneGrasp" fullname="Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.PhysicalReplayStillCompletesOneGrasp" methodname="PhysicalReplayStillCompletesOneGrasp" classname="Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests" runstate="Runnable" seed="2034667433" result="Failed" start-time="2026-12-03 03:49:36Z" end-time="2026-12-03 03:49:37Z" duration="1.033803" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  Expected: greater than 0
+  But was:  0
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests+<PhysicalReplayStillCompletesOneGrasp>d__5.MoveNext () [0x0019b] in C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261201\r20-demo-integration\Assets\VirtualHand\Tests\PlayMode\R20DemoIntegrationPlayModeTests.cs:139
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[R20CHK3] records=9 autoRun=True external=False scenario=LeftCubePlacement fixedTime=6.18
+]]></output>
+              </test-case>
+              <test-case id="1110" name="Stage2ReplayCommitsAtMostOncePerObjectPerHostStep" fullname="Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.Stage2ReplayCommitsAtMostOncePerObjectPerHostStep" methodname="Stage2ReplayCommitsAtMostOncePerObjectPerHostStep" classname="Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests" runstate="Runnable" seed="151066699" result="Passed" start-time="2026-12-03 03:49:37Z" end-time="2026-12-03 03:49:39Z" duration="1.780687" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

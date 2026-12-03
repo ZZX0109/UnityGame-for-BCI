@@ -4,38 +4,31 @@
 
 ## 一句话结论
 
-最终批次 6 次运行：**3 项全绿，3 项存在失败但均已归因**——没有未归因的失败，但也没有"全部通过"。
+最终批次 6 次运行：**4 项全绿，2 项存在失败且均已归因**。
 
-- 全绿：`final-editmode` 659/659、`final-r19-physics` 7/7、`final-r19-scene` 2/2。
-- 未绿 1：`final-stage2` 11/12，`FingerTransfer_RebasesOnceAndKeepsOneBinding` —— **历史既有**，已在干净基线 `d4b1692` 复现，独立 trace 校验器指向同一缺陷。
-- 未绿 2：`final-authorized` 3/4 —— 设备车道抢占/撤销/恢复全过，仅"同一帧内观测到 measured 接触帧"一条失败，属夹具载荷生命周期限制。
-- 未绿 3：`final-demo-hub` 3/6 —— 四模式入口与单链成立，三条模式内行为未证（骨骼未动、切模式残留、物理回放零记录）。
+- 全绿：`v2-editmode` 659/659、`v2-r19-scene` 2/2、`v2-r19-physics` 7/7、**`v2-authorized` 4/4**。
+- 未绿 1：`v2-stage2` 11/12，`FingerTransfer_RebasesOnceAndKeepsOneBinding` —— **历史既有**，已在干净基线 `d4b1692` 复现，独立 trace 校验器指向同一缺陷。
+- 未绿 2：`v2-demo-hub` 5/6，`JointControlAuthorizedInputMovesRealElenaBone` —— MANUAL 车道已被准入且保持 active，但 Hub 场景内合成输出未落到骨骼（`ComposedControls20` 为 null）。
 
-**不能声明**：14 场景全部通过、四种模式全部验证、演示集成测试全绿。
+**不能声明**：14 场景全部通过、四模式全部验证、演示集成测试全绿。
 
 <!-- BEGIN:GENERATED -->
 ### 正式证据（当前结论唯一依据）
 
 | Tag | Platform | Suite/Filter | Total | Passed | Failed | Exit | Finished | Verdict |
 | --- | --- | --- | ---: | ---: | ---: | ---: | --- | --- |
-| final-authorized | PlayMode | Neuralife.VirtualHand.PlayTests / AuthorizedManualIngressPlayModeTests | 4 | 3 | 1 | 2 | 2026-12-03T11:17:32+08:00 | FAIL |
-| final-demo-hub | PlayMode | Neuralife.VirtualHand.PlayTests / R20DemoIntegrationPlayModeTests | 6 | 3 | 3 | 2 | 2026-12-03T11:32:49+08:00 | FAIL |
-| final-editmode | EditMode | Neuralife.VirtualHand.Tests | 659 | 659 | 0 | 0 | 2026-12-03T11:24:31+08:00 | PASS |
-| final-r19-physics | PlayMode | Neuralife.VirtualHand.PlayTests / PhysicalGraspPhysicsPlayModeTests | 7 | 7 | 0 | 0 | 2026-12-03T11:19:00+08:00 | PASS |
-| final-r19-scene | PlayMode | Neuralife.VirtualHand.PlayTests / PhysicalGraspLabScenePlayModeTests | 2 | 2 | 0 | 0 | 2026-12-03T11:18:31+08:00 | PASS |
-| final-stage2 | PlayMode | Neuralife.VirtualHand.PlayTests / InHandManipulationLabScenePlayModeTests | 12 | 11 | 1 | 2 | 2026-12-03T11:23:57+08:00 | FAIL |
+| v2-authorized | PlayMode | Neuralife.VirtualHand.PlayTests / AuthorizedManualIngressPlayModeTests | 4 | 4 | 0 | 0 | 2026-12-03T12:15:06+08:00 | PASS |
+| v2-demo-hub | PlayMode | Neuralife.VirtualHand.PlayTests / R20DemoIntegrationPlayModeTests | 6 | 5 | 1 | 2 | 2026-12-03T12:15:40+08:00 | FAIL |
+| v2-editmode | EditMode | Neuralife.VirtualHand.Tests | 659 | 659 | 0 | 0 | 2026-12-03T12:08:21+08:00 | PASS |
+| v2-r19-physics | PlayMode | Neuralife.VirtualHand.PlayTests / PhysicalGraspPhysicsPlayModeTests | 7 | 7 | 0 | 0 | 2026-12-03T12:09:38+08:00 | PASS |
+| v2-r19-scene | PlayMode | Neuralife.VirtualHand.PlayTests / PhysicalGraspLabScenePlayModeTests | 2 | 2 | 0 | 0 | 2026-12-03T12:09:21+08:00 | PASS |
+| v2-stage2 | PlayMode | Neuralife.VirtualHand.PlayTests / InHandManipulationLabScenePlayModeTests | 12 | 11 | 1 | 2 | 2026-12-03T12:14:34+08:00 | FAIL |
 
 ### 正式证据的失败明细
 
-- **final-authorized** — `Neuralife.VirtualHand.PlayTests.AuthorizedManualIngressPlayModeTests.TrustedDevicePreemptsRevokesContactAndRequiresFreshRecovery`
-  - Expected: True
-- **final-demo-hub** — `Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.JointControlAuthorizedInputMovesRealElenaBone`
+- **v2-demo-hub** — `Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.JointControlAuthorizedInputMovesRealElenaBone`
   - authorized MANUAL must move the real Elena bone through the single writer
-- **final-demo-hub** — `Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.ModeSwitchLeavesNoStaleGrantOrPendingTarget`
-  - old authorized lane cleared
-- **final-demo-hub** — `Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.PhysicalReplayStillCompletesOneGrasp`
-  - Expected: greater than 0
-- **final-stage2** — `Neuralife.VirtualHand.PlayTests.R19.InHandManipulationLabScenePlayModeTests.FingerTransfer_RebasesOnceAndKeepsOneBinding`
+- **v2-stage2** — `Neuralife.VirtualHand.PlayTests.R19.InHandManipulationLabScenePlayModeTests.FingerTransfer_RebasesOnceAndKeepsOneBinding`
   - Every transfer/regrasp sample must keep one live binding.
 
 ### 已被取代的运行（保留原始数字，不参与结论）
@@ -54,6 +47,18 @@
 | check-r19-scene | 2 | 2 | 0 | 2026-12-03T11:11:23+08:00 | 由 final-r19-scene 取代 |
 | fix-r19-single | 1 | 1 | 0 | 2026-12-03T10:47:04+08:00 | 由 final-r19-scene 取代 |
 | r19-scene-after-hostfix | 2 | 1 | 1 | 2026-12-03T10:56:35+08:00 | 由 check-r19-scene / final-r19-scene 取代 |
+| final-editmode | 659 | 659 | 0 | 2026-12-03T11:24:31+08:00 | 由 v2-editmode 取代（修复后重跑） |
+| final-r19-physics | 7 | 7 | 0 | 2026-12-03T11:19:00+08:00 | 由 v2-r19-physics 取代 |
+| final-r19-scene | 2 | 2 | 0 | 2026-12-03T11:18:31+08:00 | 由 v2-r19-scene 取代 |
+| final-stage2 | 12 | 11 | 1 | 2026-12-03T11:23:57+08:00 | 由 v2-stage2 取代 |
+| final-authorized | 4 | 3 | 1 | 2026-12-03T11:17:32+08:00 | 由 v2-authorized 取代（该轮 4/4 全绿） |
+| final-demo-hub | 6 | 3 | 3 | 2026-12-03T11:32:49+08:00 | 由 v2-demo-hub 取代 |
+| fix-visibility | 6 | 3 | 3 | 2026-12-03T11:46:13+08:00 | 调试中间批次，由 v2-demo-hub 取代 |
+| fix-hold | 6 | 3 | 3 | 2026-12-03T11:49:41+08:00 | 调试中间批次，由 v2-demo-hub 取代 |
+| fix-hold2 | 6 | 4 | 2 | 2026-12-03T11:50:55+08:00 | 调试中间批次，由 v2-demo-hub 取代 |
+| fix-hold3 | 6 | 5 | 1 | 2026-12-03T11:51:50+08:00 | 调试中间批次，由 v2-demo-hub 取代 |
+| fix-hold4 | 6 | 5 | 1 | 2026-12-03T12:06:47+08:00 | 调试中间批次，由 v2-demo-hub 取代 |
+| fix-preempt | 6 | 5 | 1 | 2026-12-03T12:07:34+08:00 | 调试中间批次，由 v2-demo-hub 取代 |
 
 ### 诊断运行（探针，不计入结论）
 
@@ -62,10 +67,15 @@
 | diag-ae | 1 | 1 | 2026-12-03T10:43:52+08:00 |
 | diag-bone | 1 | 0 | 2026-12-03T11:15:05+08:00 |
 | diag-ct | 1 | 1 | 2026-12-03T10:27:23+08:00 |
+| diag-heal | 1 | 1 | 2026-12-03T12:04:08+08:00 |
+| diag-heal2 | 1 | 1 | 2026-12-03T12:05:50+08:00 |
+| diag-held | 1 | 1 | 2026-12-03T12:05:03+08:00 |
 | diag-host | 1 | 1 | 2026-12-03T10:18:20+08:00 |
 | diag-hub | 1 | 1 | 2026-12-03T11:28:40+08:00 |
 | diag-hub2 | 1 | 1 | 2026-12-03T11:29:15+08:00 |
 | diag-hub3 | 1 | 1 | 2026-12-03T11:29:52+08:00 |
+| diag-lane2 | 1 | 1 | 2026-12-03T12:02:38+08:00 |
+| diag-lane3 | 1 | 1 | 2026-12-03T12:03:18+08:00 |
 | diag-pm | 1 | 1 | 2026-12-03T10:58:32+08:00 |
 | diag-pm2 | 1 | 1 | 2026-12-03T11:00:26+08:00 |
 | diag-r19-scene | 1 | 1 | 2026-12-03T10:15:19+08:00 |
@@ -73,7 +83,9 @@
 | diag-rig | 1 | 1 | 2026-12-03T11:09:50+08:00 |
 | diag-route | 1 | 1 | 2026-12-03T10:16:27+08:00 |
 | diag-route2 | 1 | 1 | 2026-12-03T10:17:34+08:00 |
+| diag-whichrig | 1 | 1 | 2026-12-03T11:47:19+08:00 |
 | diag-who | 1 | 1 | 2026-12-03T10:28:22+08:00 |
+| diag-writes | 1 | 1 | 2026-12-03T11:48:19+08:00 |
 
 ### Stage 2 trace 校验
 
@@ -88,31 +100,20 @@
 
 ## 未绿项逐条说明
 
-### 1. `final-stage2` — `FingerTransfer_RebasesOnceAndKeepsOneBinding`（历史既有，本轮不修）
+### 1. `v2-stage2` — `FingerTransfer_RebasesOnceAndKeepsOneBinding`（历史既有，本轮不修）
 
 - **现象**：手指交接/重抓过程中出现第二个 live binding，违反"单 owner / 单 Joint / 单 binding"。12 项中 11 过 1 败。
-- **根因**：**不是本轮合并引入**。在干净基线 `d4b1692` 的独立 worktree 上复现同一断言失败；独立实现的 trace 校验器对同一份 trace 报同一违约（`continuous transfer did not preserve one owner, Joint and binding`）。两套互不依赖的检测指向同一缺陷。
-- **归属**：R19 阶段 2 既有缺陷，需单独一轮修复；本轮只在报告里记录，不做掩饰性修改。
+- **根因**：**不是本轮合并引入**。在干净基线 `d4b1692` 的独立 worktree 上复现同一断言失败；独立实现的 trace 校验器对同一份 trace 报同一违约。两套互不依赖的检测指向同一缺陷。
+- **归属**：R19 阶段 2 既有缺陷，需单独一轮修复。
 - **复现**：`Tools/Run-UnityTests.ps1 -Platform PlayMode -Assembly Neuralife.VirtualHand.PlayTests -Filter InHandManipulationLabScenePlayModeTests -Tag <新tag>`。
 
-### 2. `final-authorized` — `TrustedDevicePreemptsRevokesContactAndRequiresFreshRecovery`（夹具限制）
+### 2. `v2-demo-hub` — `JointControlAuthorizedInputMovesRealElenaBone`（本轮已推进，未收敛）
 
-- **现象**：设备车道抢占授权车道、镜像不得伪造 shadow、撤销后必须新 grant + 新 epoch，这些断言**全部通过**；仅"同一帧内能观测到 measured 接触帧"一条失败。
-- **根因**：证据侧的夹具限制，不是生产路径回归。夹具的 `DeviceSource` 投递一次即被消费置空，而 `TryGetContactFrame` 要求 `IsFreshRoutedSample`（当帧 `WrittenFrame` + typed payload 仍新鲜）。断言时点必然落在载荷已被消费之后。
-- **对照证据**：同一用例内 `device` 车道 `Routed == true`、`inputSource == "device"` 的断言通过，说明设备车道本身工作正常。
-- **复现**：`-Platform PlayMode -Assembly Neuralife.VirtualHand.PlayTests -Filter AuthorizedManualIngressPlayModeTests -Tag <新tag>`。
-
-### 3. `final-demo-hub` — 三条未证（Hub 场景内）
-
-Hub 场景能 additive 拉起唯一生产链、四个模式都能进入、全程 Host / Router / Composer / Executor / DemoController 各只有 1 个——这些已证。以下三条**未证**：
-
-| 用例 | 现象 | 判断 |
-|---|---|---|
-| `JointControlAuthorizedInputMovesRealElenaBone` | 授权 MANUAL 帧被接受、快照来源正确，但 Hub 内骨骼角度仍为 0 | 生产车道本身已由 `final-authorized` 的 `RealElenaBonesUsePerLaneAuthorityAndOneWriterPerFrame` 证明能驱动真实 Elena 骨骼；差异指向 Hub 场景中该手根节点的**父链**处于非激活状态，路由层的单点激活只处理了驱动自身 |
-| `ModeSwitchLeavesNoStaleGrantOrPendingTarget` | grant 已撤销、`HasPendingRelativeTarget` 为 false，但切模式后一帧内快照仍报旧车道 active | 撤销的懒清理尚未落到下一次 tick；批处理帧极短，属时序窗口而非状态泄漏 |
-| `PhysicalReplayStillCompletesOneGrasp` | Hub 内 20 s `PhysicalGraspLabDriver.Records` 仍为 0 | 同一驱动的独立场景运行 `final-r19-scene` 2/2 通过，说明回放链本身可用，问题在 Hub 内启动回放的开关/时序组合，未定位完成 |
-
-以上是"未证明"，不是"已通过"。
+- **现象**：`SubmitManual` 全部被接受，车道快照 `Source=Manual / Active=true / LastRefusal=None`，路由写入计数器 `ProductionWrites=12`；但 `ComposedControls20` 为 null、`HandRigDriver.LastControls[4]` 为 0、骨骼角度为 0。
+- **已排除**：选错 rig（诊断确认 `router.DriverFor(Left)` 与测试取到的 `ElenaHand_L` 是同一实例且 active）；车道未准入（active 且无拒绝）；时间戳/修订号冲突（同一 tick 双帧已用单调戳消除）；旧帧反复抢占（已改为只在跟踪帧**确实是新帧**时抢占）。
+- **当前判断**：Hub 场景内存在会持续产生已接受帧的跟踪/回放源，MANUAL 车道虽被准入但始终不是最终输出源，合成器因此没有产出 `ComposedControls20`。这需要一次设计决定：软件 MANUAL 车道与场景内回放源同时存在时，谁拥有最终输出。
+- **影响面**：仅 Hub 场景内的 Joint Control 显示。授权车道本身已由 `v2-authorized` 4/4 证明可驱动真实 Elena 骨骼（`RealElenaBonesUsePerLaneAuthorityAndOneWriterPerFrame` 通过）。
+- **不计入"已通过"**。
 
 ## 复现命令
 

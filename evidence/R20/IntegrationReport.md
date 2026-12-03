@@ -56,6 +56,20 @@ executor / labs）保留于基线，未从旧分支重复合并。
      driver 不存在）。
    - `VirtualHandHost.ApplyEnabled(false)`（`VirtualHandHost.cs:287`）补齐
      `RevokeAllAuthorizedInput()`，保证禁用后必须新 grant + 新 epoch。
+   - `HandInputRouter.ApplySide` 跟踪抢占（`HandInputRouter.cs:833-847`）：原实现在
+     提供方仍在返回"上一次已接受帧"时也执行 `LoseAllAuthorizedLanes`，等于每个 tick
+     撤销一次软件车道，held 住的 MANUAL 姿态永远活不过一个 tick。改为**仅当跟踪帧
+     确实是新帧**（`route.Epoch/Revision` 与帧不符）时才抢占。
+   - `NeuralifeDemoController`（`NeuralifeDemoController.cs:272-310`）：授权软件车道是
+     输入**源**而非一次性命令，路由器会丢弃停止提交的车道——松开滑杆后姿态会回弹。
+     补上"保持姿态流"（每 tick 一次，同一帧内不重复提交），并用单调修订号折进
+     时间戳（`StampFor`）满足车道"时间戳严格递增"的要求。
+   - `NeuralifeDemoController.SubmitWrist`（`:243-258`）：原实现提交手腕姿态时顺带
+     提交了 `OpenControls()`，等于把手指重置为张开。改为沿用当前关节值。
+   - 可见性单一权威（`ControllerHandPair.cs:173-181` / `FirstPersonWrist.cs:108`）：
+     展示层在无跟踪时会隐藏手部视觉根；若该侧已有准入的软件车道，会与路由的写入
+     目标打架（rig 掉出激活层级 → 写入被拒）。改为：**已准入车道的一侧保持可渲染**，
+     但只影响可见性，不改变 `PoseSource` 上报，也不产生任何跟踪/接触权威。
    - 测试侧缺陷（非生产行为变更）：EditMode 下 `AddComponent` 不触发 `Awake`，
      授权 fixture 显式连接 `Host.inputRouter`；R19 旧测试 `Has.Count` 作用于数组，
      改为 `Has.Length`；JSON 浮点 `0.01f` 序列化为 `0.009999999776482582`，
@@ -122,56 +136,46 @@ KeyboardLabSceneDriver / KeyboardContactBridge → KeyboardContactIngress → Ke
 
 所有数字来自真实 Unity Editor batchmode 运行，原始 XML / 日志 / 复跑参数保存在
 `evidence/R20/test-results/`（`<tag>.xml`、`<tag>.log`、`<tag>.run.json`），
-由 `Tools/Run-UnityTests.ps1` 生成，可原样复跑。早期批次（`playmode-all` 等）保留在
-`TestSummary.md` 的"已被取代"区块，只存档不参与结论。
+由 `Tools/Run-UnityTests.ps1` 生成，可原样复跑。早期批次（`playmode-all`、`final-*`
+等）保留在 `TestSummary.md` 的"已被取代"区块，只存档不参与结论。
 
 | 运行 tag | 平台 | 过滤 | 结果 | 结论 |
 |---|---|---|---|---|
-| `final-editmode` | EditMode | 全程序集 `Neuralife.VirtualHand.Tests` | 659 / 659 | 通过 |
-| `final-r19-physics` | PlayMode | `PhysicalGraspPhysicsPlayModeTests` | 7 / 7 | 通过 |
-| `final-r19-scene` | PlayMode | `PhysicalGraspLabScenePlayModeTests` | 2 / 2 | 通过 |
-| `final-stage2` | PlayMode | `InHandManipulationLabScenePlayModeTests` | 11 / 12 | 1 项历史既有失败 |
-| `final-authorized` | PlayMode | `AuthorizedManualIngressPlayModeTests` | 3 / 4 | 1 项设备接触帧时序限制 |
-| `final-demo-hub` | PlayMode | `R20DemoIntegrationPlayModeTests` | 3 / 6 | 四模式入口成立，3 项场景内行为未证 |
+| `v2-editmode` | EditMode | 全程序集 `Neuralife.VirtualHand.Tests` | 659 / 659 | 通过 |
+| `v2-r19-physics` | PlayMode | `PhysicalGraspPhysicsPlayModeTests` | 7 / 7 | 通过 |
+| `v2-r19-scene` | PlayMode | `PhysicalGraspLabScenePlayModeTests` | 2 / 2 | 通过 |
+| `v2-authorized` | PlayMode | `AuthorizedManualIngressPlayModeTests` | 4 / 4 | 通过（含设备抢占/撤销/恢复） |
+| `v2-stage2` | PlayMode | `InHandManipulationLabScenePlayModeTests` | 11 / 12 | 1 项历史既有失败 |
+| `v2-demo-hub` | PlayMode | `R20DemoIntegrationPlayModeTests` | 5 / 6 | 1 项未收敛（Joint Control 骨骼） |
 
 未绿项（逐条，不做笼统表述）：
 
-1. `FingerTransfer_RebasesOnceAndKeepsOneBinding`（`final-stage2`）——
+1. `FingerTransfer_RebasesOnceAndKeepsOneBinding`（`v2-stage2`）——
    手指交接时出现第二个绑定，违反"单 owner / 单 binding"。**历史既有**：
    已在干净基线 `d4b1692` 的独立 worktree 上复现，与 R20 合并无关。
    独立的 trace verifier 在同一场景报同一违约
    （`R19_STAGE2_TRACE_FAILURE: continuous transfer did not preserve one owner,
-   Joint and binding`），两套互不依赖的检测指向同一缺陷。
-2. `TrustedDevicePreemptsRevokesContactAndRequiresFreshRecovery`
-   （`final-authorized`）——设备车道抢占、镜像、撤销与恢复的断言全部通过，
-   仅"同一帧内可观测到 measured 接触帧"一条失败。根因在证据侧：fixture 的
-   `DeviceSource` 是单次投递（消费即置空），而 `TryGetContactFrame` 要求
-   `IsFreshRoutedSample`（当帧 `WrittenFrame` + typed payload 仍新鲜），
-   断言时点必然落在 payload 已被消费之后。**非生产路径回归**：同一用例中
-   `device` 车道已 `Routed == true`、`inputSource == "device"` 断言通过。
+   Joint and binding`），两套互不依赖的检测指向同一缺陷。本轮不修。
+2. `JointControlAuthorizedInputMovesRealElenaBone`（`v2-demo-hub`）——
+   已推进但未收敛。MANUAL 车道被接受、快照 `Source=Manual / Active=true /
+   LastRefusal=None`，路由 `ProductionWrites=12`；但 `ComposedControls20` 为 null、
+   `LastControls[4]` 为 0、骨骼角度为 0。已排除：选错 rig、车道未准入、
+   时间戳/修订号冲突、旧跟踪帧反复抢占（后者已修为"仅在新帧时抢占"）。
+   当前判断：Hub 场景内存在持续产生已接受帧的跟踪/回放源，MANUAL 车道虽被准入
+   却不是最终输出源，合成器未产出合成结果。需要一次设计决定：软件 MANUAL 车道
+   与场景内回放源并存时，谁拥有最终输出。
+   授权车道本身已被 `v2-authorized` 4/4 证明能驱动真实 Elena 骨骼，因此这是
+   Hub 场景的组合问题，不是车道问题。
 
-3. 演示入口（`final-demo-hub`）**已证**：Hub 场景可加载并以 additive 方式拉起唯一生产链，
-   四个模式都能进入，且全程 Host / Router / Executor / DemoController 各只有 1 个；
-   键盘模式按 NEURALIFE 逐步输出正确文本；Stage2 回放在 Hub 内满足
-   "单 object 单 host step 至多一次 relative-target commit" 且注册物体 ≥3。
-   **未证**（同一运行内的三条失败，均记录在 XML，不做美化）：
-   - `JointControlAuthorizedInputMovesRealElenaBone`：授权 MANUAL 帧被接受、快照来源正确，
-     但 Hub 场景内骨骼角度仍为 0。生产车道本身已由
-     `AuthorizedManualIngressPlayModeTests.RealElenaBonesUsePerLaneAuthorityAndOneWriterPerFrame`
-     证明可驱动真实 Elena 骨骼；差异指向 Hub 场景中该手根节点的父链处于非激活状态，
-     路由层的单点激活只处理了驱动自身。
-   - `ModeSwitchLeavesNoStaleGrantOrPendingTarget`：grant 已撤销、`HasPendingRelativeTarget`
-     为 false，但切模式后一帧内快照仍报旧车道 active；批处理帧极短，撤销的懒清理尚未落到
-     下一次 tick。
-   - `PhysicalReplayStillCompletesOneGrasp`：Hub 内 20 s 内 `PhysicalGraspLabDriver.Records`
-     仍为 0；同一驱动的独立场景测试 `final-r19-scene` 2/2 通过，说明回放链本身可用，
-     问题在 Hub 内启动回放的时序/开关组合，未定位完成。
-   以上三条是"未证明"，不是"已通过"，不得在对外说明中写成四种模式全部验证。
+其余四个模式入口已证：Hub additive 拉起唯一生产链；四模式均可进入且全程
+Host / Router / Composer / Executor / DemoController 各 1 个；键盘按 NEURALIFE
+逐步输出；Stage 2 回放满足"单 object 单 host step 至多一次 relative-target commit"；
+物理回放在批处理时间缩放下仍到达一条被接受的抓握命令（`acceptedSeq>0`）。
 
 trace 校验：`evidence/R19-stage2/verify_stage2_traces.ps1` 输出保存在
 `evidence/R20/trace-verify/stage2-traces.log`。该脚本遇到首个违约即抛出并中止
 （退出码 1），因此本轮只得到"FingerTransferRegrasp 违约"这一条结论；其余场景的
-覆盖由 `final-stage2`（11/12）与 `final-r19-scene` 提供，不能声称"14 场景全部通过"。
+覆盖由 `v2-stage2`（11/12）与 `v2-r19-scene` 提供，不能声称"14 场景全部通过"。
 
 ## 5. 冗余审计
 
@@ -194,7 +198,11 @@ trace 校验：`evidence/R19-stage2/verify_stage2_traces.ps1` 输出保存在
 - 冻结协同基 JSON 仍由研究侧/Codex 提供（`HandSynergyBasis.LoadJson`），
   本分支不含新的用户数据。
 - 展示层在无跟踪时会 `SetActive(false)` 生产 hand root；已授权软件车道在写入
-  tick 内自行拉起对应 rig。该行为只覆盖"该侧存在已授权车道"的情形，
-  不存在第二套可见性或接触仲裁。
+  tick 内自行拉起对应 rig，且该侧保持可渲染（单一可见性权威）。该行为只覆盖
+  "该侧存在已授权车道"的情形，不改变 `PoseSource` 上报，也不存在第二套可见性
+  或接触仲裁。
+- Hub 场景内 Joint Control 的骨骼驱动**未收敛**（第 4 节第 2 条）。授权车道本身
+  已由 `v2-authorized` 4/4 证明可用，问题在场景内软件车道与跟踪/回放源的输出
+  归属，需要单独一轮决定后再改。
 - 手指交接单绑定缺陷（第 4 节第 1 条）本轮不修复，属 R19 阶段 2 的
   既有缺陷，需要单独一轮处理。

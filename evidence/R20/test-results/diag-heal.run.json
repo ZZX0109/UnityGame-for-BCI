@@ -1,0 +1,11 @@
+﻿{
+    "tag":  "diag-heal",
+    "platform":  "PlayMode",
+    "assembly":  "Neuralife.VirtualHand.PlayTests",
+    "filter":  "JointControlAuthorizedInputMovesRealElenaBone",
+    "xml":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\r20-demo-integration\\evidence\\R20\\test-results\\diag-heal.xml",
+    "log":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\r20-demo-integration\\evidence\\R20\\test-results\\diag-heal.log",
+    "exitCode":  2,
+    "startedLocal":  "2026-12-03T12:03:44+08:00",
+    "finishedLocal":  "2026-12-03T12:04:08+08:00"
+}

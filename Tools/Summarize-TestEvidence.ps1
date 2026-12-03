@@ -49,6 +49,18 @@ $supersededReason = [ordered]@{
     'check-r19-scene'         = '由 final-r19-scene 取代'
     'fix-r19-single'          = '由 final-r19-scene 取代'
     'r19-scene-after-hostfix' = '由 check-r19-scene / final-r19-scene 取代'
+    'final-editmode'          = '由 v2-editmode 取代（修复后重跑）'
+    'final-r19-physics'       = '由 v2-r19-physics 取代'
+    'final-r19-scene'         = '由 v2-r19-scene 取代'
+    'final-stage2'            = '由 v2-stage2 取代'
+    'final-authorized'        = '由 v2-authorized 取代（该轮 4/4 全绿）'
+    'final-demo-hub'          = '由 v2-demo-hub 取代'
+    'fix-visibility'          = '调试中间批次，由 v2-demo-hub 取代'
+    'fix-hold'                = '调试中间批次，由 v2-demo-hub 取代'
+    'fix-hold2'               = '调试中间批次，由 v2-demo-hub 取代'
+    'fix-hold3'               = '调试中间批次，由 v2-demo-hub 取代'
+    'fix-hold4'               = '调试中间批次，由 v2-demo-hub 取代'
+    'fix-preempt'             = '调试中间批次，由 v2-demo-hub 取代'
 }
 $supersededTags = @($supersededReason.Keys)
 

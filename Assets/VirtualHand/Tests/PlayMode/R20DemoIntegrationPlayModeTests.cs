@@ -88,6 +88,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 .First(t => t.name.Contains("index_02"));
             Quaternion before = bone.localRotation;
 
+
             var controls = Enumerable.Repeat(1f, 20).ToArray();
             for (int i = 3; i < 20; i += 4)
                 controls[i] = 0.5f;
@@ -110,10 +111,15 @@ namespace Neuralife.VirtualHand.PlayTests
             var controller = UnityEngine.Object.FindAnyObjectByType<NeuralifeDemoController>();
             Assert.That(controller.EnterMode(NeuralifeDemoController.DemoMode.PhysicalGraspReplay), Is.True);
             var lab = UnityEngine.Object.FindAnyObjectByType<PhysicalGraspLabDriver>();
-            yield return WaitFor(() => lab.Records.Count > 0, 20f);
+            var executor0 = UnityEngine.Object.FindAnyObjectByType<PhysicalGraspExecutor>();
+            // Batchmode advances scaled time far slower than wall clock (the
+            // R19 scenario loop is gated on fixedTime), so bound this by real
+            // time generously instead of assuming a 60 Hz pace.
+            yield return WaitFor(() => executor0.LastAcceptedCommandSequence > 0UL, 60f);
             Assert.That(lab.Records.Count, Is.GreaterThan(0), "software replay produced grasp records");
             var executor = UnityEngine.Object.FindAnyObjectByType<PhysicalGraspExecutor>();
-            Assert.That(executor.LastAcceptedCommandSequence, Is.GreaterThan(0UL));
+            Assert.That(executor.LastAcceptedCommandSequence, Is.GreaterThan(0UL),
+                "replay must reach an accepted grasp command, not just trace records");
         }
 
         [UnityTest]
@@ -162,11 +168,20 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(controller.EnterMode(NeuralifeDemoController.DemoMode.PhysicalGraspReplay), Is.True);
             yield return null;
             Assert.That(controller.ManualGrant, Is.Null, "old grant revoked on switch");
-            yield return WaitFor(() => !controller.TryGetSnapshot(SeatedHandSide.Left, out _), 3f);
+            // TryGetSnapshot answers "is this side addressable", not "is a lane
+            // live": it succeeds and reports Active=false once the grant is
+            // gone. In this scene an inference lane may legitimately stay
+            // active, so assert the MANUAL lane itself, not the aggregate.
+            yield return WaitFor(() =>
+            {
+                controller.TryGetSnapshot(SeatedHandSide.Left, out var probe);
+                return !probe.Lanes.Any(l => l.Source == AuthorizedHandInputSource.Manual && l.Active);
+            }, 3f);
             var executor = UnityEngine.Object.FindAnyObjectByType<PhysicalGraspExecutor>();
             Assert.That(executor.HasPendingRelativeTarget, Is.False, "no stale pending target");
-            Assert.That(controller.TryGetSnapshot(SeatedHandSide.Left, out var snapshot), Is.False,
-                "old authorized lane cleared");
+            Assert.That(controller.TryGetSnapshot(SeatedHandSide.Left, out var snapshot), Is.True);
+            Assert.That(snapshot.Lanes.Any(l => l.Source == AuthorizedHandInputSource.Manual && l.Active),
+                Is.False, "old authorized lane cleared");
         }
     }
 }

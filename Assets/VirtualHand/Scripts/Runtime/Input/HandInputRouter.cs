@@ -766,6 +766,33 @@ namespace Neuralife.VirtualHand
             return true;
         }
 
+        /// <summary>
+        /// True when this side is owned by an admitted software (MANUAL/REPLAY)
+        /// lane. The presentation layer uses this to decide whether it may hide
+        /// the hand: a lane that already owns the side must stay renderable,
+        /// otherwise the pair would re-hide the very rig the router is writing
+        /// to and the write target would drop out of the hierarchy every frame.
+        /// This is a read-only query; it grants no input authority.
+        /// </summary>
+        internal bool HasAdmittedSoftwareLane(SeatedHandSide side)
+        {
+            Side route = side == SeatedHandSide.Left ? _left :
+                         side == SeatedHandSide.Right ? _right : null;
+            return route != null && route.Ingress.HasAuthorizedSoftware;
+        }
+
+        /// <summary>
+        /// Read-only: the rig this router actually writes for a side. Callers
+        /// must not write through it; it exists so verification code can assert
+        /// on the rig that received the write instead of guessing from flags.
+        /// </summary>
+        internal HandRigDriver DriverFor(SeatedHandSide side)
+        {
+            Side route = side == SeatedHandSide.Left ? _left :
+                         side == SeatedHandSide.Right ? _right : null;
+            return route != null ? route.Driver : null;
+        }
+
         internal bool TryGetRoutedFrame(SeatedHandSide side, out HandTrackingFrame frame,
                                         out long epoch, out long revision, out bool measured)
         {
@@ -803,8 +830,15 @@ namespace Neuralife.VirtualHand
                 trackedSource.TryGetAcceptedFrame(side, out var trackedFrame,
                                                   out long epoch, out long revision))
             {
-                if (route.Ingress.HasAuthorizedSoftware)
+                if (route.Ingress.HasAuthorizedSoftware &&
+                    (route.Epoch != epoch || route.Revision != revision))
                 {
+                    // Preempt a software lane only for a tracked frame that is
+                    // actually NEW. The provider keeps handing back the last
+                    // accepted frame after it stops publishing; preempting on
+                    // that stale repeat revoked every software lane once per
+                    // tick, so a held MANUAL pose could never survive a replay
+                    // source going quiet.
                     LaneState final = route.Ingress.Lane(
                         AuthorizedHandInputSource.FinalOutput);
                     LaneState output = route.Ingress.Lane(

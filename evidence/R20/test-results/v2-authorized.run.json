@@ -1,0 +1,11 @@
+﻿{
+    "tag":  "v2-authorized",
+    "platform":  "PlayMode",
+    "assembly":  "Neuralife.VirtualHand.PlayTests",
+    "filter":  "AuthorizedManualIngressPlayModeTests",
+    "xml":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\r20-demo-integration\\evidence\\R20\\test-results\\v2-authorized.xml",
+    "log":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\r20-demo-integration\\evidence\\R20\\test-results\\v2-authorized.log",
+    "exitCode":  0,
+    "startedLocal":  "2026-12-03T12:14:35+08:00",
+    "finishedLocal":  "2026-12-03T12:15:06+08:00"
+}

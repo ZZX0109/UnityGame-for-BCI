@@ -1,0 +1,11 @@
+﻿{
+    "tag":  "fix-visibility",
+    "platform":  "PlayMode",
+    "assembly":  "Neuralife.VirtualHand.PlayTests",
+    "filter":  "R20DemoIntegrationPlayModeTests",
+    "xml":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\r20-demo-integration\\evidence\\R20\\test-results\\fix-visibility.xml",
+    "log":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\r20-demo-integration\\evidence\\R20\\test-results\\fix-visibility.log",
+    "exitCode":  2,
+    "startedLocal":  "2026-12-03T11:45:35+08:00",
+    "finishedLocal":  "2026-12-03T11:46:13+08:00"
+}

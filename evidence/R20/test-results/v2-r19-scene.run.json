@@ -1,0 +1,11 @@
+﻿{
+    "tag":  "v2-r19-scene",
+    "platform":  "PlayMode",
+    "assembly":  "Neuralife.VirtualHand.PlayTests",
+    "filter":  "PhysicalGraspLabScenePlayModeTests",
+    "xml":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\r20-demo-integration\\evidence\\R20\\test-results\\v2-r19-scene.xml",
+    "log":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\r20-demo-integration\\evidence\\R20\\test-results\\v2-r19-scene.log",
+    "exitCode":  0,
+    "startedLocal":  "2026-12-03T12:08:21+08:00",
+    "finishedLocal":  "2026-12-03T12:09:21+08:00"
+}

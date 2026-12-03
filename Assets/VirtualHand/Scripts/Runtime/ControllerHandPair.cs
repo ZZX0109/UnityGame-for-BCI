@@ -168,8 +168,17 @@ namespace Neuralife.VirtualHand
             if (permitted && inputRouter && inputRouter.controllerPair == this &&
                 inputRouter.TryGetTrackedWrist(side, out var pose) && wrist.ApplyCalibratedWristPose(pose))
                 return PoseSource.Tracked;
-            return wrist.ApplyTrackedPose(sample.pose, sample.tracked && permitted)
+            var source = wrist.ApplyTrackedPose(sample.pose, sample.tracked && permitted)
                 ? PoseSource.Controller : PoseSource.Hidden;
+            // Single visibility authority: a side already owned by an admitted
+            // software lane must stay renderable. Without this the pair hides
+            // the rig the router is writing to, the rig drops out of the active
+            // hierarchy and every authorized write is refused one frame later.
+            // Visibility only - the returned source still reports what it was.
+            if (permitted && inputRouter && inputRouter.controllerPair == this &&
+                inputRouter.HasAdmittedSoftwareLane(side))
+                wrist.ShowVisualsForSoftwareLane();
+            return source;
         }
 
         PoseSource RenderMirror(SeatedHandSide side, FirstPersonWrist source, Transform origin, FirstPersonWrist target)

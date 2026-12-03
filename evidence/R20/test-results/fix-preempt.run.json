@@ -1,0 +1,11 @@
+﻿{
+    "tag":  "fix-preempt",
+    "platform":  "PlayMode",
+    "assembly":  "Neuralife.VirtualHand.PlayTests",
+    "filter":  "R20DemoIntegrationPlayModeTests",
+    "xml":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\r20-demo-integration\\evidence\\R20\\test-results\\fix-preempt.xml",
+    "log":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\r20-demo-integration\\evidence\\R20\\test-results\\fix-preempt.log",
+    "exitCode":  2,
+    "startedLocal":  "2026-12-03T12:07:02+08:00",
+    "finishedLocal":  "2026-12-03T12:07:34+08:00"
+}

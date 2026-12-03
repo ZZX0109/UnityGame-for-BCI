@@ -99,6 +99,21 @@ namespace Neuralife.VirtualHand
                 SetInactiveIfSafe(lastSafeVisualRoot);
         }
 
+        /// <summary>
+        /// Keeps the hand renderable for a side owned by an admitted software
+        /// lane. Visibility only: the pose is left untouched and no tracking or
+        /// contact authority is implied. The rig itself is still written by the
+        /// single router path.
+        /// </summary>
+        internal void ShowVisualsForSoftwareLane()
+        {
+            if (visualRoot == null || visualRoot == transform || !visualRoot.IsChildOf(transform))
+                return;
+
+            lastSafeVisualRoot = visualRoot;
+            SetActiveIfNeeded(visualRoot, true);
+        }
+
         private void SetInactiveIfSafe(Transform candidate)
         {
             if (candidate == null || candidate == transform || !candidate.IsChildOf(transform))

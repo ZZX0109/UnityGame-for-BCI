@@ -62,6 +62,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         readonly float[] _rightControls = OpenControls();
         Vector3 _wristPosition;
         Quaternion _wristRotation = Quaternion.identity;
+        bool _wristSet;
+        int _lastSubmitFrame = -1;
+        int _heldFrames;
         bool _manualAuthorizedThisMode;
         string _status = "loading lab scene";
 
@@ -173,6 +176,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _grant = null;
             _manualAuthorizedThisMode = false;
             _status = string.Empty;
+            // A new mode starts from the open pose with no wrist, otherwise the
+            // previous mode's held pose would stream into the next one.
+            _wristSet = false;
+            Array.Copy(OpenControls(), _leftControls, 20);
+            Array.Copy(OpenControls(), _rightControls, 20);
 
             if (_physicalLab != null)
             {
@@ -218,11 +226,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 return false;
             var side = hand == DemoHand.Left ? SeatedHandSide.Left : SeatedHandSide.Right;
             var controls = (float[])controls20.Clone();
+            _lastSubmitFrame = Time.frameCount;
             if (hand == DemoHand.Left) Array.Copy(controls, _leftControls, 20);
             else Array.Copy(controls, _rightControls, 20);
             _revision++;
             var frame = new AuthorizedHandInputFrame(side, AuthorizedHandInputSource.Manual,
-                ManualSourceId, _epoch, _revision, Time.unscaledTime, controls);
+                ManualSourceId, _epoch, _revision, StampFor(_revision), controls);
             return _host.TrySubmitAuthorizedInput(_grant, in frame, out var decision) && decision.Accepted;
         }
 
@@ -231,18 +240,78 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             if (CurrentMode != DemoMode.JointControl || _grant == null)
                 return false;
+            _lastSubmitFrame = Time.frameCount;
             _wristPosition = positionM;
             _wristRotation = rotation;
+            _wristSet = true;
             var side = hand == DemoHand.Left ? SeatedHandSide.Left : SeatedHandSide.Right;
+            // A wrist update must not touch the joint pose: the operator is
+            // moving the hand, not resetting the fingers to open.
+            var controls = (float[])(hand == DemoHand.Left ? _leftControls : _rightControls).Clone();
             _revision++;
             var frame = new AuthorizedHandInputFrame(side, AuthorizedHandInputSource.Manual,
-                ManualSourceId, _epoch, _revision, Time.unscaledTime, OpenControls(),
+                ManualSourceId, _epoch, _revision, StampFor(_revision), controls,
                 hasWrist: true, wristPositionM: positionM, wristRotationXyzw: rotation);
             return _host.TrySubmitAuthorizedInput(_grant, in frame, out var decision) && decision.Accepted;
         }
 
+        /// <summary>Diagnostics only: how many frames the held pose streamed.</summary>
+        public int HeldFrames => _heldFrames;
+        public long LaneEpoch => _epoch;
+
         public float[] Controls(DemoHand hand) =>
             (float[])(hand == DemoHand.Left ? _leftControls : _rightControls).Clone();
+
+        /// <summary>
+        /// An authorized software lane is an input SOURCE, not a one-shot
+        /// command: the router drops a lane whose last frame goes stale, so a
+        /// slider the operator released would snap back to the open pose. Keep
+        /// streaming the current pose while the lane is held, exactly like a
+        /// device streaming at frame rate. Still the same single ingress.
+        /// </summary>
+        void Update()
+        {
+            if (CurrentMode != DemoMode.JointControl || _host == null)
+                return;
+            if (_grant == null)
+                return;   // EnterMode owns re-authorization; no per-frame retry.
+            // One frame per tick. An explicit SubmitManual/SubmitWrist already
+            // spoke for this frame; adding a second frame with the same
+            // timestamp would be refused as non-monotonic.
+            if (_lastSubmitFrame == Time.frameCount)
+                return;
+            _lastSubmitFrame = Time.frameCount;
+            _heldFrames++;
+            StreamHeldPose(SeatedHandSide.Left, _leftControls);
+            StreamHeldPose(SeatedHandSide.Right, _rightControls);
+        }
+
+        // Two frames can land in the same Unity tick (the held-pose stream and
+        // an explicit operator submit share Time.unscaledTime), and the lane
+        // demands a strictly increasing timestamp. Fold the monotonic revision
+        // into sub-millisecond space instead of dropping one of the two frames.
+        static double StampFor(long revision) => Time.unscaledTime + revision * 1e-6;
+
+        void StreamHeldPose(SeatedHandSide side, float[] controls)
+        {
+            _revision++;
+            var frame = new AuthorizedHandInputFrame(side, AuthorizedHandInputSource.Manual,
+                ManualSourceId, _epoch, _revision, StampFor(_revision),
+                (float[])controls.Clone(), hasWrist: _wristSet,
+                wristPositionM: _wristPosition, wristRotationXyzw: _wristRotation);
+            if (_host.TrySubmitAuthorizedInput(_grant, in frame, out var decision) ||
+                decision.Accepted)
+                return;
+            // A capability that was revoked or refused outright is spent; stop
+            // streaming it. A lane preempted by a tracked source recovers on
+            // its own once that source stops publishing, so it is left alone:
+            // bumping the epoch here would spin every frame while the preempting
+            // source is live.
+            if (decision.Refusal == AuthorizedHandInputRefusal.GrantRevoked ||
+                decision.Refusal == AuthorizedHandInputRefusal.Unauthorized ||
+                decision.Refusal == AuthorizedHandInputRefusal.HostDisabled)
+                _grant = null;
+        }
 
         public bool TryGetSnapshot(SeatedHandSide side, out AuthorizedHandInputSnapshot snapshot)
         {
