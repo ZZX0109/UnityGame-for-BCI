@@ -1423,13 +1423,21 @@ namespace Neuralife.VirtualHand.Tests
 
             // THE COUNTEREXAMPLE: NO new provider poll - the host Update
             // runs again with the SAME cached frame (sticky reason still on
-            // it). It must NOT push, NOT advance the global sequence, and
-            // NOT re-admit the identical timestamp a second time.
+            // it). The DISCRIMINATING oracle is the buffer's per-side
+            // FrameSequence watermark (PoseReconstructionBuffer._freshest
+            // -> Snapshot()[0].FrameSequence): the rejected r11 code
+            // re-pushed the cached frame and inflated this sequence on
+            // every no-op tick; the consume-once ledger keeps it FROZEN.
+            ulong seqAfterSwitch = host.ContactFrameBuffer
+                .Snapshot(SeatedHandSide.Left)[0].FrameSequence;
+            Assert.Greater(seqAfterSwitch, 0ul, "sanity: the switch frame pushed");
             Feed(host);
             Feed(host);
-            Assert.AreEqual(1.0,
-                host.ContactFrameBuffer.Snapshot(SeatedHandSide.Left)[0].Timestamp, 1e-9,
+            var stickySnap = host.ContactFrameBuffer.Snapshot(SeatedHandSide.Left)[0];
+            Assert.AreEqual(1.0, stickySnap.Timestamp, 1e-9,
                 "the cached switch frame cannot re-enter through its own sticky reason");
+            Assert.AreEqual(seqAfterSwitch, stickySnap.FrameSequence,
+                "the FrameSequence is FROZEN across no-fresh-poll ticks - the discriminating invariant the r11 code violated");
 
             UnityEngine.Object.DestroyImmediate(hostGo);
             UnityEngine.Object.DestroyImmediate(sourceGo);
@@ -1450,12 +1458,35 @@ namespace Neuralife.VirtualHand.Tests
             provider.SetSource(source);
             host.ContactPoseProvider = provider;
 
-            // A shape mismatch (validity shorter than poses) must be bounded
-            // by the validity length, never an out-of-range throw.
+            // r13 (hb-20261203 review): inject a REAL short-validity frame
+            // (jointPoses 26, validity 3) into the provider's cached frame -
+            // BuildFrame always emits 26/26, so the mismatch is written
+            // into the cached snapshot the host is about to consume.
             source.TimestampOverride = 5.0;
             Assert.IsTrue(provider.UpdateFromSource());
-            Feed(host); // must not throw
-            Assert.IsTrue(host.ContactFrameBuffer.Snapshot(SeatedHandSide.Left)[0].HasPose);
+            var cachedFrame = provider.GetFrame(SeatedHandSide.Left);
+            cachedFrame.jointValidity = new bool[] { true, true, true }; // SHORT (3) but true
+
+            // The AnyJointValid-style gate must not eat the frame: the first
+            // 3 validity flags are true, and the bounded loop must stop at
+            // the validity length instead of over-indexing to 26.
+            typeof(XRHandsPoseProvider)
+                .GetField("_lastLeftFrame",
+                    System.Reflection.BindingFlags.NonPublic |
+                    System.Reflection.BindingFlags.Instance)
+                .SetValue(provider, cachedFrame);
+            typeof(XRHandsPoseProvider)
+                .GetField("_lastRightFrame",
+                    System.Reflection.BindingFlags.NonPublic |
+                    System.Reflection.BindingFlags.Instance)
+                .SetValue(provider, cachedFrame);
+
+            Feed(host); // must not throw on the over-index
+            var snap = host.ContactFrameBuffer.Snapshot(SeatedHandSide.Left);
+            Assert.IsTrue(snap[0].HasPose,
+                "the first 3 joints from the bounded loop are still served");
+            Assert.IsFalse(snap[6].Valid,
+                "joints beyond the validity array stay invalid (bounded)");
 
             UnityEngine.Object.DestroyImmediate(hostGo);
             UnityEngine.Object.DestroyImmediate(sourceGo);

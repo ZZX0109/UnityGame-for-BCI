@@ -214,12 +214,20 @@ namespace Neuralife.VirtualHand
         readonly ulong[] _lastPushedSequence = new ulong[2];
         readonly double?[] _lastPushedFrameTime = new double?[2];
 
-        /// <summary>r12: per-side ledger of already-consumed switch-frame
-        /// timestamps - the consume-once guarantee for sticky cached frames.</summary>
-        readonly System.Collections.Generic.HashSet<double>[] _consumedSwitchTimes =
-            new System.Collections.Generic.HashSet<double>[]
-            { new System.Collections.Generic.HashSet<double>(),
-              new System.Collections.Generic.HashSet<double>() };
+        /// <summary>r13 (hb-20261203 kimi review): per-side ledger of
+        /// already-consumed switch frames, keyed to (source identity,
+        /// timestamp) - the consume-once guarantee for sticky cached
+        /// frames, WITHOUT colliding a DIFFERENT source that legitimately
+        /// reuses the same timestamp, and bounded by clearing on source
+        /// identity change.</summary>
+        readonly System.Collections.Generic.HashSet<(string source, double ts)>[] _consumedSwitchTimes =
+            new System.Collections.Generic.HashSet<(string, double)>[]
+            { new System.Collections.Generic.HashSet<(string, double)>(),
+              new System.Collections.Generic.HashSet<(string, double)>() };
+
+        /// <summary>r13: the source identity each side's ledger is currently
+        /// scoped to; an identity change clears that side's ledger.</summary>
+        readonly string[] _ledgerSourceIdentity = new string[2];
 
         /// <summary>
         /// r10 (hb-20261203 review): the ONLY provenance label eligible for
@@ -323,10 +331,19 @@ namespace Neuralife.VirtualHand
                 bool switchArmed = !string.IsNullOrEmpty(frame.sourceSwitchReason);
                 if (switchArmed)
                 {
-                    if (_consumedSwitchTimes[sideIdx].Contains(frame.timestamp))
+                    // r13: scope the ledger to the CURRENT source identity;
+                    // an identity change clears stale entries.
+                    string identity = contactPoseProvider.name + "|" + frame.inputSource;
+                    if (_ledgerSourceIdentity[sideIdx] != identity)
+                    {
+                        _ledgerSourceIdentity[sideIdx] = identity;
+                        _consumedSwitchTimes[sideIdx].Clear();
+                    }
+                    var key = (identity, frame.timestamp);
+                    if (_consumedSwitchTimes[sideIdx].Contains(key))
                         switchArmed = false; // same sticky frame: already consumed
                     else
-                        _consumedSwitchTimes[sideIdx].Add(frame.timestamp);
+                        _consumedSwitchTimes[sideIdx].Add(key);
                 }
 
                 if (switchArmed)

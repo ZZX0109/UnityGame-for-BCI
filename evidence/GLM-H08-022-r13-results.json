@@ -1,0 +1,19 @@
+{
+  "task": "GLM-H08-022",
+  "round": "r13",
+  "date": "2026-12-03",
+  "unity": "2022.3.62f3c1",
+  "filter": "Neuralife.VirtualHand.Tests.GLMH08022Tests",
+  "result": "Passed",
+  "total": 43,
+  "passed": 43,
+  "failed": 0,
+  "exit_code": 0,
+  "fixes": [
+    "PHANTOM TEST 1 replaced: R12_StickySwitchReason now asserts the DISCRIMINATING oracle - the buffer per-side FrameSequence (Snapshot()[0].FrameSequence) is FROZEN across the two no-fresh-poll ticks; the rejected r11 code inflated that sequence on every no-op tick, so this test now fails on r11 and passes only on r13",
+    "PHANTOM TEST 2 replaced: R12_ShortValidityArray now constructs a REAL mismatch (jointPoses 26, validity 3 with true flags) injected into the provider cached frame; the bounded loop serves the first 3 joints and keeps joints beyond the validity array invalid, without an out-of-range throw",
+    "switch ledger keyed to (source identity, timestamp): a DIFFERENT source legitimately reusing a timestamp is no longer locked out by the old entry, and the ledger clears on identity change (bounded memory)"
+  ],
+  "secondary_fixes": "the injected-logger-across-rebind observation is noted as info; _lastPushedSequence remains a write-only informational mirror (info)",
+  "xml_sha256": "c22e91b3e3b09e95"
+}
