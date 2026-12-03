@@ -124,6 +124,7 @@ KeyboardLabSceneDriver / KeyboardContactBridge → KeyboardContactIngress → Ke
 | `final-r19-scene` | PlayMode | `PhysicalGraspLabScenePlayModeTests` | 2 / 2 | 通过 |
 | `final-stage2` | PlayMode | `InHandManipulationLabScenePlayModeTests` | 11 / 12 | 1 项历史既有失败 |
 | `final-authorized` | PlayMode | `AuthorizedManualIngressPlayModeTests` | 3 / 4 | 1 项设备接触帧时序限制 |
+| `final-demo-hub` | PlayMode | `R20DemoIntegrationPlayModeTests` | 3 / 6 | 四模式入口成立，3 项场景内行为未证 |
 
 未绿项（逐条，不做笼统表述）：
 
@@ -140,6 +141,24 @@ KeyboardLabSceneDriver / KeyboardContactBridge → KeyboardContactIngress → Ke
    `IsFreshRoutedSample`（当帧 `WrittenFrame` + typed payload 仍新鲜），
    断言时点必然落在 payload 已被消费之后。**非生产路径回归**：同一用例中
    `device` 车道已 `Routed == true`、`inputSource == "device"` 断言通过。
+
+3. 演示入口（`final-demo-hub`）**已证**：Hub 场景可加载并以 additive 方式拉起唯一生产链，
+   四个模式都能进入，且全程 Host / Router / Executor / DemoController 各只有 1 个；
+   键盘模式按 NEURALIFE 逐步输出正确文本；Stage2 回放在 Hub 内满足
+   "单 object 单 host step 至多一次 relative-target commit" 且注册物体 ≥3。
+   **未证**（同一运行内的三条失败，均记录在 XML，不做美化）：
+   - `JointControlAuthorizedInputMovesRealElenaBone`：授权 MANUAL 帧被接受、快照来源正确，
+     但 Hub 场景内骨骼角度仍为 0。生产车道本身已由
+     `AuthorizedManualIngressPlayModeTests.RealElenaBonesUsePerLaneAuthorityAndOneWriterPerFrame`
+     证明可驱动真实 Elena 骨骼；差异指向 Hub 场景中该手根节点的父链处于非激活状态，
+     路由层的单点激活只处理了驱动自身。
+   - `ModeSwitchLeavesNoStaleGrantOrPendingTarget`：grant 已撤销、`HasPendingRelativeTarget`
+     为 false，但切模式后一帧内快照仍报旧车道 active；批处理帧极短，撤销的懒清理尚未落到
+     下一次 tick。
+   - `PhysicalReplayStillCompletesOneGrasp`：Hub 内 20 s 内 `PhysicalGraspLabDriver.Records`
+     仍为 0；同一驱动的独立场景测试 `final-r19-scene` 2/2 通过，说明回放链本身可用，
+     问题在 Hub 内启动回放的时序/开关组合，未定位完成。
+   以上三条是"未证明"，不是"已通过"，不得在对外说明中写成四种模式全部验证。
 
 trace 校验：`evidence/R19-stage2/verify_stage2_traces.ps1` 输出保存在
 `evidence/R20/trace-verify/stage2-traces.log`。该脚本遇到首个违约即抛出并中止

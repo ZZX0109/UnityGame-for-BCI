@@ -1,0 +1,11 @@
+﻿{
+    "tag":  "diag-hub",
+    "platform":  "PlayMode",
+    "assembly":  "Neuralife.VirtualHand.PlayTests",
+    "filter":  "HubEntersAllFourModesWithoutSecondProductionChain",
+    "xml":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\r20-demo-integration\\evidence\\R20\\test-results\\diag-hub.xml",
+    "log":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\r20-demo-integration\\evidence\\R20\\test-results\\diag-hub.log",
+    "exitCode":  2,
+    "startedLocal":  "2026-12-03T11:28:20+08:00",
+    "finishedLocal":  "2026-12-03T11:28:40+08:00"
+}

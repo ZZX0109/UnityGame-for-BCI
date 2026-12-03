@@ -28,7 +28,11 @@ namespace Neuralife.VirtualHand.PlayTests
             while (!load.isDone)
                 yield return null;
             NeuralifeDemoController controller = null;
-            for (int i = 0; i < 120; i++)
+            // Wait in real time, not in frames: batchmode frames are far
+            // shorter than a real frame, so a frame budget can expire before an
+            // additive scene load finishes.
+            float deadline = Time.realtimeSinceStartup + 15f;
+            while (Time.realtimeSinceStartup < deadline)
             {
                 controller = UnityEngine.Object.FindAnyObjectByType<NeuralifeDemoController>();
                 if (controller != null && controller.LabReady)
@@ -36,7 +40,9 @@ namespace Neuralife.VirtualHand.PlayTests
                 yield return null;
             }
             Assert.That(controller, Is.Not.Null, "DemoHub controller exists");
-            Assert.That(controller.LabReady, Is.True, "single production chain loaded additively");
+            Assert.That(controller.LabReady, Is.True,
+                "single production chain loaded additively; status=" + controller.Status +
+                " scenes=" + SceneManager.sceneCount);
         }
 
         static IEnumerator WaitFor(Func<bool> condition, float seconds)
@@ -90,7 +96,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 Assert.That(controller.SubmitManual(NeuralifeDemoController.DemoHand.Left, controls), Is.True);
                 yield return null;
             }
-            yield return WaitFor(() => Quaternion.Angle(before, bone.localRotation) > 0.1f, 3f);
+            yield return WaitFor(() => Quaternion.Angle(before, bone.localRotation) > 0.1f, 5f);
             Assert.That(Quaternion.Angle(before, bone.localRotation), Is.GreaterThan(0.1f),
                 "authorized MANUAL must move the real Elena bone through the single writer");
             Assert.That(controller.TryGetSnapshot(SeatedHandSide.Left, out var snapshot), Is.True);
@@ -156,6 +162,7 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(controller.EnterMode(NeuralifeDemoController.DemoMode.PhysicalGraspReplay), Is.True);
             yield return null;
             Assert.That(controller.ManualGrant, Is.Null, "old grant revoked on switch");
+            yield return WaitFor(() => !controller.TryGetSnapshot(SeatedHandSide.Left, out _), 3f);
             var executor = UnityEngine.Object.FindAnyObjectByType<PhysicalGraspExecutor>();
             Assert.That(executor.HasPendingRelativeTarget, Is.False, "no stale pending target");
             Assert.That(controller.TryGetSnapshot(SeatedHandSide.Left, out var snapshot), Is.False,

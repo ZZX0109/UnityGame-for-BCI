@@ -41,6 +41,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         public DemoMode CurrentMode { get; private set; }
         public bool LabReady { get; private set; }
+        /// <summary>Current human-readable state, also painted on the on-screen panel.</summary>
+        public string Status => _status;
         public string KeyboardText => _ingress != null ? _ingress.Text : string.Empty;
         public AuthorizedHandInputGrant ManualGrant => _grant;
 
@@ -89,6 +91,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if (!LabReady)
             {
                 _status = "production chain missing (single Host/Router/Executor required)";
+                Debug.LogWarning("[NeuralifeDemo] " + _status +
+                                 " host=" + (_host != null) +
+                                 " lab=" + (_physicalLab != null) +
+                                 " executor=" + (_executor != null) +
+                                 " loadedScenes=" + SceneManager.sceneCount);
                 yield break;
             }
             EnterMode(_startMode);
