@@ -1,0 +1,39 @@
+{
+  "task": "GLM-H02-101",
+  "title": "四指MCP屈伸与外展内收独立驱动 (independent four-finger MCP flexion + spread drive)",
+  "generatedAt": "2026-12-03T09:00+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.GLMH02101Tests",
+    "resultsXml": "evidence/GLM-H02-101-targeted-r2.xml",
+    "resultsXmlSha256": "83f1d29c4a41c09dca2e43dbe9f001367def0453786920cfc8dc47f46c509881",
+    "total": 7,
+    "passed": 7,
+    "failed": 0,
+    "exitCode": 0
+  },
+  "contract": {
+    "channels": "MCP flexion = 4+f, spread = 7+f (f=0..3 index..little) on the frozen 20-control layout (HandJointLab.ControlLabels)",
+    "independence": "MCP-flexion and spread writes never perturb each other; fingers are independent of each other",
+    "thumb": "channels 0..3 are out of scope and preserved verbatim",
+    "project": "Project(frame20) overwrites only the 8 scope channels; all others pass through verbatim; input never mutated"
+  },
+  "iteration": [
+    {
+      "run": 1,
+      "result": "6/7",
+      "note": "test-side assertion typo (channel 14 vs 15 for ring spread)"
+    },
+    {
+      "run": 2,
+      "result": "7/7",
+      "note": "final"
+    }
+  ],
+  "route": {
+    "model": "new-provider/glm-5.3-flash",
+    "effort": "max",
+    "cost": "0 CNY"
+  }
+}

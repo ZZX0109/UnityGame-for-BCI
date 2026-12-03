@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="7" result="Passed" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-03 00:54:41Z" end-time="2026-12-03 00:54:41Z" duration="0.0453566">
+  <test-suite type="TestSuite" id="1772" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="677" result="Passed" start-time="2026-12-03 00:54:41Z" end-time="2026-12-03 00:54:41Z" duration="0.045357" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2528" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h02-101/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="617" result="Passed" start-time="2026-12-03 00:54:41Z" end-time="2026-12-03 00:54:41Z" duration="0.034999" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="58460" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2529" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="615" result="Passed" start-time="2026-12-03 00:54:41Z" end-time="2026-12-03 00:54:41Z" duration="0.033247" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2530" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="615" result="Passed" start-time="2026-12-03 00:54:41Z" end-time="2026-12-03 00:54:41Z" duration="0.029007" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2532" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="590" result="Passed" start-time="2026-12-03 00:54:41Z" end-time="2026-12-03 00:54:41Z" duration="0.025410" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2208" name="GLMH02101Tests" fullname="Neuralife.VirtualHand.Tests.GLMH02101Tests" classname="Neuralife.VirtualHand.Tests.GLMH02101Tests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-03 00:54:41Z" end-time="2026-12-03 00:54:41Z" duration="0.019948" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2213" name="AtomicArrays_ExactFourRequired" fullname="Neuralife.VirtualHand.Tests.GLMH02101Tests.AtomicArrays_ExactFourRequired" methodname="AtomicArrays_ExactFourRequired" classname="Neuralife.VirtualHand.Tests.GLMH02101Tests" runstate="Runnable" seed="1601166875" result="Passed" start-time="2026-12-03 00:54:41Z" end-time="2026-12-03 00:54:41Z" duration="0.007637" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2211" name="ChannelLayout_MatchesFrozen20ControlContract" fullname="Neuralife.VirtualHand.Tests.GLMH02101Tests.ChannelLayout_MatchesFrozen20ControlContract" methodname="ChannelLayout_MatchesFrozen20ControlContract" classname="Neuralife.VirtualHand.Tests.GLMH02101Tests" runstate="Runnable" seed="2088113717" result="Passed" start-time="2026-12-03 00:54:41Z" end-time="2026-12-03 00:54:41Z" duration="0.000691" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2212" name="Clamping_NonFiniteToZero_OutOfRangeClamped" fullname="Neuralife.VirtualHand.Tests.GLMH02101Tests.Clamping_NonFiniteToZero_OutOfRangeClamped" methodname="Clamping_NonFiniteToZero_OutOfRangeClamped" classname="Neuralife.VirtualHand.Tests.GLMH02101Tests" runstate="Runnable" seed="377232400" result="Passed" start-time="2026-12-03 00:54:41Z" end-time="2026-12-03 00:54:41Z" duration="0.000182" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2210" name="Fingers_AreIndependentOfEachOther" fullname="Neuralife.VirtualHand.Tests.GLMH02101Tests.Fingers_AreIndependentOfEachOther" methodname="Fingers_AreIndependentOfEachOther" classname="Neuralife.VirtualHand.Tests.GLMH02101Tests" runstate="Runnable" seed="577999275" result="Passed" start-time="2026-12-03 00:54:41Z" end-time="2026-12-03 00:54:41Z" duration="0.000142" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2209" name="McpFlexion_AndSpread_AreIndependent" fullname="Neuralife.VirtualHand.Tests.GLMH02101Tests.McpFlexion_AndSpread_AreIndependent" methodname="McpFlexion_AndSpread_AreIndependent" classname="Neuralife.VirtualHand.Tests.GLMH02101Tests" runstate="Runnable" seed="716155807" result="Passed" start-time="2026-12-03 00:54:41Z" end-time="2026-12-03 00:54:41Z" duration="0.000099" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2214" name="Project_PassesNonScopeChannelsVerbatim_OverwritesScopeChannels" fullname="Neuralife.VirtualHand.Tests.GLMH02101Tests.Project_PassesNonScopeChannelsVerbatim_OverwritesScopeChannels" methodname="Project_PassesNonScopeChannelsVerbatim_OverwritesScopeChannels" classname="Neuralife.VirtualHand.Tests.GLMH02101Tests" runstate="Runnable" seed="1305418007" result="Passed" start-time="2026-12-03 00:54:41Z" end-time="2026-12-03 00:54:41Z" duration="0.001015" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2215" name="Snapshot_IsADefensiveCopy" fullname="Neuralife.VirtualHand.Tests.GLMH02101Tests.Snapshot_IsADefensiveCopy" methodname="Snapshot_IsADefensiveCopy" classname="Neuralife.VirtualHand.Tests.GLMH02101Tests" runstate="Runnable" seed="1517044175" result="Passed" start-time="2026-12-03 00:54:41Z" end-time="2026-12-03 00:54:41Z" duration="0.000124" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
