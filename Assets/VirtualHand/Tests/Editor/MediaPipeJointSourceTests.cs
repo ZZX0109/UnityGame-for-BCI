@@ -615,8 +615,154 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.AreEqual(SeatedHandSide.Left, source.LastHandedness,
                     "the compat echo declares the requested side");
                 // The typed provenance keeps the synthetic identity apart:
-                // the observation the adapter built carries SyntheticEcho.
+                // downstream READS the tag through the typed surface -
+                // the compat path's identity is SyntheticEcho, never a
+                // service observation.
+                Assert.AreEqual(MediaPipeIdentityProvenance.SyntheticEcho,
+                    source.LastProviderFrame.IdentityProvenance,
+                    "downstream reads the typed identity class of the served frame");
                 Assert.IsNotNull(source.LastProvenance, "mask served");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        // ---- r5 (hb-20261203 review + arbitration ruling) -------------------
+
+        [Test]
+        public void R5_RefusedFrame_PublishesNothing()
+        {
+            // F4: a refused frame must not write LastProviderFrame /
+            // LastHandedness / LastConfidence, and out samples stays empty.
+            var go = new GameObject("mpR5f4");
+            try
+            {
+                double now = 10.0;
+                long obsSeq = 1;
+                MediaPipeObservation ObsFor(SeatedHandSide side) => new MediaPipeObservation
+                {
+                    Landmarks = Landmarks21(),
+                    Confidence = 0.9f,
+                    ObservedHandedness = side,
+                    ObservationId = side + "-obs-" + obsSeq,
+                    ObservationTimeSeconds = 100.0 + obsSeq++,
+                    IdentityProvenance = MediaPipeIdentityProvenance.ServiceObserved,
+                };
+                var source = new MediaPipeJointSource(
+                    side => ObsFor(side), go.transform, 1f, clock: () => now,
+                    trackingOriginId: "mp", inputSource: "software-replay");
+
+                // First read admits and publishes the typed record.
+                Assert.IsTrue(source.TryGetJoints(SeatedHandSide.Left, out var first));
+                Assert.IsNotNull(source.LastProviderFrame);
+                Assert.AreEqual(10.0, source.LastProviderFrame.ConsumerTimestamp, 1e-9);
+                Assert.AreEqual(MediaPipeIdentityProvenance.ServiceObserved,
+                    source.LastProviderFrame.IdentityProvenance);
+
+                // A REGRESSED consumer clock refuses the next read...
+                now = 9.0;
+                Assert.IsFalse(source.TryGetJoints(SeatedHandSide.Right, out var refused));
+                // ...and NOTHING observable moved: samples empty, record and
+                // echo channels still show the first admitted frame.
+                Assert.AreEqual(0, refused.Length, "a refused read serves zero samples");
+                Assert.AreEqual(10.0, source.LastProviderFrame.ConsumerTimestamp, 1e-9,
+                    "the typed record still shows the last ADMITTED frame");
+                Assert.AreEqual(SeatedHandSide.Left, source.LastHandedness,
+                    "LastHandedness is untouched by a refusal");
+                Assert.AreEqual(10.0, source.Timestamp, 1e-9);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void R5_RefusalKeepsLedger_StaleReplayStillRefused()
+        {
+            // F5: a refusal must NOT clear the per-side monotonic ledger -
+            // after Left@obs=5 is accepted, a refusal on Right must leave
+            // the ledger intact so a replayed Left@obs=3 is still refused.
+            var go = new GameObject("mpR5f5");
+            try
+            {
+                double now = 10.0;
+                MediaPipeObservation ObsFor(SeatedHandSide side, double obsTime) =>
+                    new MediaPipeObservation
+                    {
+                        Landmarks = Landmarks21(),
+                        Confidence = 0.9f,
+                        ObservedHandedness = side,
+                        ObservationId = side + "-obs",
+                        ObservationTimeSeconds = obsTime,
+                        IdentityProvenance = MediaPipeIdentityProvenance.ServiceObserved,
+                    };
+                double leftObsTime = 5.0;
+                var source = new MediaPipeJointSource(
+                    side => ObsFor(side, side == SeatedHandSide.Left ? leftObsTime : 2.0),
+                    go.transform, 1f, clock: () => now,
+                    trackingOriginId: "mp", inputSource: "software-replay");
+
+                Assert.IsTrue(source.TryGetJoints(SeatedHandSide.Left, out _),
+                    "Left@obs=5 admits");
+
+                // The right read hits the cross-side clock regression...
+                now = 9.0;
+                Assert.IsFalse(source.TryGetJoints(SeatedHandSide.Right, out _),
+                    "the regressed right read is refused");
+                // ...and the LEFT ledger survives the refusal.
+                now = 11.0;
+                leftObsTime = 3.0; // STALE replay for the left side
+                Assert.IsFalse(source.TryGetJoints(SeatedHandSide.Left, out _),
+                    "a stale replay (obs=3 < accepted 5) stays refused after a refusal");
+                StringAssert.Contains("replay", source.LastNote,
+                    "the refusal is the typed monotonic-gate refusal");
+
+                // A FRESH left observation still admits (ledger only blocks <=).
+                leftObsTime = 6.0;
+                Assert.IsTrue(source.TryGetJoints(SeatedHandSide.Left, out _),
+                    "a forward left observation admits after the refused replay");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void R5_ClockZero_FirstFrameArmsTheBilateralGate()
+        {
+            // F6: the gate is armed by an explicit flag, not a !=0 sentinel -
+            // a first frame at clock 0 still arms it, so a second read at
+            // clock -1 can never publish a backward Timestamp.
+            var go = new GameObject("mpR5f6");
+            try
+            {
+                double now = 0.0;
+                MediaPipeObservation ObsFor(SeatedHandSide side) => new MediaPipeObservation
+                {
+                    Landmarks = Landmarks21(),
+                    Confidence = 0.9f,
+                    ObservedHandedness = side,
+                    ObservationId = side + "-obs",
+                    ObservationTimeSeconds = 1.0,
+                    IdentityProvenance = MediaPipeIdentityProvenance.ServiceObserved,
+                };
+                var source = new MediaPipeJointSource(
+                    side => ObsFor(side), go.transform, 1f, clock: () => now,
+                    trackingOriginId: "mp", inputSource: "software-replay");
+
+                Assert.IsTrue(source.TryGetJoints(SeatedHandSide.Left, out _),
+                    "the first frame at clock 0 admits");
+                Assert.AreEqual(0.0, source.Timestamp, 1e-9);
+
+                now = -1.0; // regressed consumer clock
+                Assert.IsFalse(source.TryGetJoints(SeatedHandSide.Right, out _),
+                    "a read at clock -1 after a frame at clock 0 is refused: 0 is a real watermark");
+                Assert.AreEqual(0.0, source.Timestamp, 1e-9,
+                    "the published Timestamp never regresses below 0");
             }
             finally
             {
@@ -625,4 +771,3 @@ namespace Neuralife.VirtualHand.Tests
         }
     }
 }
-

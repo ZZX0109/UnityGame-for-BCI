@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="27" result="Passed" total="27" passed="27" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-03 02:21:00Z" end-time="2026-12-03 02:21:00Z" duration="0.052647">
+  <test-suite type="TestSuite" id="1236" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="194" result="Passed" start-time="2026-12-03 02:21:00Z" end-time="2026-12-03 02:21:00Z" duration="0.052647" total="27" passed="27" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1459" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/user/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h03-mediapipe/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="169" result="Passed" start-time="2026-12-03 02:21:00Z" end-time="2026-12-03 02:21:00Z" duration="0.044284" total="27" passed="27" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="45980" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1460" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="167" result="Passed" start-time="2026-12-03 02:21:00Z" end-time="2026-12-03 02:21:00Z" duration="0.043374" total="27" passed="27" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1461" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="167" result="Passed" start-time="2026-12-03 02:21:00Z" end-time="2026-12-03 02:21:00Z" duration="0.039809" total="27" passed="27" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1463" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="142" result="Passed" start-time="2026-12-03 02:21:00Z" end-time="2026-12-03 02:21:00Z" duration="0.035382" total="27" passed="27" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1324" name="MediaPipeJointSourceTests" fullname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests" classname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests" runstate="Runnable" testcasecount="27" result="Passed" start-time="2026-12-03 02:21:00Z" end-time="2026-12-03 02:21:00Z" duration="0.031643" total="27" passed="27" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1337" name="Calibrate_AppliesDeclaredRigidTransform" fullname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests.Calibrate_AppliesDeclaredRigidTransform" methodname="Calibrate_AppliesDeclaredRigidTransform" classname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests" runstate="Runnable" seed="1831729749" result="Passed" start-time="2026-12-03 02:21:00Z" end-time="2026-12-03 02:21:00Z" duration="0.010070" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1325" name="MapLandmarks_Produces26Slots_WithMeasuredJointsValid" fullname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests.MapLandmarks_Produces26Slots_WithMeasuredJointsValid" methodname="MapLandmarks_Produces26Slots_WithMeasuredJointsValid" classname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests" runstate="Runnable" seed="543014768" result="Passed" start-time="2026-12-03 02:21:00Z" end-time="2026-12-03 02:21:00Z" duration="0.000483" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1336" name="NonPositiveScale_IsRejected" fullname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests.NonPositiveScale_IsRejected" methodname="NonPositiveScale_IsRejected" classname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests" runstate="Runnable" seed="1711581329" result="Passed" start-time="2026-12-03 02:21:00Z" end-time="2026-12-03 02:21:00Z" duration="0.001168" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1326" name="Palm_IsKinematicInference_FromWristAndMiddleMcp" fullname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests.Palm_IsKinematicInference_FromWristAndMiddleMcp" methodname="Palm_IsKinematicInference_FromWristAndMiddleMcp" classname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests" runstate="Runnable" seed="1040162686" result="Passed" start-time="2026-12-03 02:21:00Z" end-time="2026-12-03 02:21:00Z" duration="0.000175" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1327" name="ProvenanceMap_NeverClaimsInferenceAsDevice" fullname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests.ProvenanceMap_NeverClaimsInferenceAsDevice" methodname="ProvenanceMap_NeverClaimsInferenceAsDevice" classname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests" runstate="Runnable" seed="1738184088" result="Passed" start-time="2026-12-03 02:21:00Z" end-time="2026-12-03 02:21:00Z" duration="0.000123" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1332" name="R2_HandednessAndConfidence_AreTypedOutputs_AndGated" fullname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests.R2_HandednessAndConfidence_AreTypedOutputs_AndGated" methodname="R2_HandednessAndConfidence_AreTypedOutputs_AndGated" classname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests" runstate="Runnable" seed="3710145" result="Passed" start-time="2026-12-03 02:21:00Z" end-time="2026-12-03 02:21:00Z" duration="0.000270" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1330" name="R2_InferredMetacarpals_LerpFromWristToEachFingerProximal" fullname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests.R2_InferredMetacarpals_LerpFromWristToEachFingerProximal" methodname="R2_InferredMetacarpals_LerpFromWristToEachFingerProximal" classname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests" runstate="Runnable" seed="1023665827" result="Passed" start-time="2026-12-03 02:21:00Z" end-time="2026-12-03 02:21:00Z" duration="0.000160" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1331" name="R2_NonFiniteLandmarkOrCalibration_IsRefused" fullname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests.R2_NonFiniteLandmarkOrCalibration_IsRefused" methodname="R2_NonFiniteLandmarkOrCalibration_IsRefused" classname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests" runstate="Runnable" seed="1022096977" result="Passed" start-time="2026-12-03 02:21:00Z" end-time="2026-12-03 02:21:00Z" duration="0.000207" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1329" name="R2_OfficialIdMapping_ThumbTipIs6_LittleTipIs26" fullname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests.R2_OfficialIdMapping_ThumbTipIs6_LittleTipIs26" methodname="R2_OfficialIdMapping_ThumbTipIs6_LittleTipIs26" classname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests" runstate="Runnable" seed="94273774" result="Passed" start-time="2026-12-03 02:21:00Z" end-time="2026-12-03 02:21:00Z" duration="0.000176" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1328" name="R2_PerSlotProvenance_Measured21_Inferred5_InvalidNull" fullname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests.R2_PerSlotProvenance_Measured21_Inferred5_InvalidNull" methodname="R2_PerSlotProvenance_Measured21_Inferred5_InvalidNull" classname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests" runstate="Runnable" seed="1284537558" result="Passed" start-time="2026-12-03 02:21:00Z" end-time="2026-12-03 02:21:00Z" duration="0.000970" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1333" name="R2_SourceGates_UnspecifiedSide_BadConfidence_BadClock" fullname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests.R2_SourceGates_UnspecifiedSide_BadConfidence_BadClock" methodname="R2_SourceGates_UnspecifiedSide_BadConfidence_BadClock" classname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests" runstate="Runnable" seed="1516435773" result="Passed" start-time="2026-12-03 02:21:00Z" end-time="2026-12-03 02:21:00Z" duration="0.001544" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1342" name="R3_EmptyObservationId_AndDuplicateOrRegressingTime_AreRefused" fullname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests.R3_EmptyObservationId_AndDuplicateOrRegressingTime_AreRefused" methodname="R3_EmptyObservationId_AndDuplicateOrRegressingTime_AreRefused" classname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests" runstate="Runnable" seed="2047442782" result="Passed" start-time="2026-12-03 02:21:00Z" end-time="2026-12-03 02:21:00Z" duration="0.002614" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1344" name="R3_MultiHand_BothServesStayOnTheirOwnObservation" fullname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests.R3_MultiHand_BothServesStayOnTheirOwnObservation" methodname="R3_MultiHand_BothServesStayOnTheirOwnObservation" classname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests" runstate="Runnable" seed="1596688508" result="Passed" start-time="2026-12-03 02:21:00Z" end-time="2026-12-03 02:21:00Z" duration="0.000914" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1343" name="R3_ProvenanceMask_IsDefensiveCopyOnContract" fullname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests.R3_ProvenanceMask_IsDefensiveCopyOnContract" methodname="R3_ProvenanceMask_IsDefensiveCopyOnContract" classname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests" runstate="Runnable" seed="1191714472" result="Passed" start-time="2026-12-03 02:21:00Z" end-time="2026-12-03 02:21:00Z" duration="0.000465" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1341" name="R3_RightObservationToLeftRequest_IsRefusedNeverRelabelled" fullname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests.R3_RightObservationToLeftRequest_IsRefusedNeverRelabelled" methodname="R3_RightObservationToLeftRequest_IsRefusedNeverRelabelled" classname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests" runstate="Runnable" seed="2122459620" result="Passed" start-time="2026-12-03 02:21:00Z" end-time="2026-12-03 02:21:00Z" duration="0.000260" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1348" name="R4_CompatPath_TypedSyntheticEcho" fullname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests.R4_CompatPath_TypedSyntheticEcho" methodname="R4_CompatPath_TypedSyntheticEcho" classname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests" runstate="Runnable" seed="1551787191" result="Passed" start-time="2026-12-03 02:21:00Z" end-time="2026-12-03 02:21:00Z" duration="0.000484" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1347" name="R4_EmptyIdentities_AreRefusedAtConstruction" fullname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests.R4_EmptyIdentities_AreRefusedAtConstruction" methodname="R4_EmptyIdentities_AreRefusedAtConstruction" classname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests" runstate="Runnable" seed="1510574329" result="Passed" start-time="2026-12-03 02:21:00Z" end-time="2026-12-03 02:21:00Z" duration="0.000305" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1345" name="R4_FiniteInputOverflowingTransform_Throws" fullname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests.R4_FiniteInputOverflowingTransform_Throws" methodname="R4_FiniteInputOverflowingTransform_Throws" classname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests" runstate="Runnable" seed="1213301552" result="Passed" start-time="2026-12-03 02:21:00Z" end-time="2026-12-03 02:21:00Z" duration="0.000229" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1346" name="R4_RegressingConsumerClock_BilateralReads_NeverPublishBackward" fullname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests.R4_RegressingConsumerClock_BilateralReads_NeverPublishBackward" methodname="R4_RegressingConsumerClock_BilateralReads_NeverPublishBackward" classname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests" runstate="Runnable" seed="1883596120" result="Passed" start-time="2026-12-03 02:21:00Z" end-time="2026-12-03 02:21:00Z" duration="0.000317" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1351" name="R5_ClockZero_FirstFrameArmsTheBilateralGate" fullname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests.R5_ClockZero_FirstFrameArmsTheBilateralGate" methodname="R5_ClockZero_FirstFrameArmsTheBilateralGate" classname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests" runstate="Runnable" seed="848651893" result="Passed" start-time="2026-12-03 02:21:00Z" end-time="2026-12-03 02:21:00Z" duration="0.000437" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1350" name="R5_RefusalKeepsLedger_StaleReplayStillRefused" fullname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests.R5_RefusalKeepsLedger_StaleReplayStillRefused" methodname="R5_RefusalKeepsLedger_StaleReplayStillRefused" classname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests" runstate="Runnable" seed="484052691" result="Passed" start-time="2026-12-03 02:21:00Z" end-time="2026-12-03 02:21:00Z" duration="0.000642" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1349" name="R5_RefusedFrame_PublishesNothing" fullname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests.R5_RefusedFrame_PublishesNothing" methodname="R5_RefusedFrame_PublishesNothing" classname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests" runstate="Runnable" seed="104471640" result="Passed" start-time="2026-12-03 02:21:00Z" end-time="2026-12-03 02:21:00Z" duration="0.000413" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1334" name="Scale_AppliesExplicitMetres" fullname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests.Scale_AppliesExplicitMetres" methodname="Scale_AppliesExplicitMetres" classname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests" runstate="Runnable" seed="1304080362" result="Passed" start-time="2026-12-03 02:21:00Z" end-time="2026-12-03 02:21:00Z" duration="0.000124" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1338" name="Source_ServesMappedSamples_ThroughTheSeam" fullname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests.Source_ServesMappedSamples_ThroughTheSeam" methodname="Source_ServesMappedSamples_ThroughTheSeam" classname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests" runstate="Runnable" seed="1673071212" result="Passed" start-time="2026-12-03 02:21:00Z" end-time="2026-12-03 02:21:00Z" duration="0.000209" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1339" name="Source_UntrackedHand_ReturnsFalse_WithoutThrowing" fullname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests.Source_UntrackedHand_ReturnsFalse_WithoutThrowing" methodname="Source_UntrackedHand_ReturnsFalse_WithoutThrowing" classname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests" runstate="Runnable" seed="236487106" result="Passed" start-time="2026-12-03 02:21:00Z" end-time="2026-12-03 02:21:00Z" duration="0.000170" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1340" name="Stop_EndsTheStream" fullname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests.Stop_EndsTheStream" methodname="Stop_EndsTheStream" classname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests" runstate="Runnable" seed="1497037348" result="Passed" start-time="2026-12-03 02:21:00Z" end-time="2026-12-03 02:21:00Z" duration="0.000179" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1335" name="WrongLandmarkCount_IsRejected" fullname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests.WrongLandmarkCount_IsRejected" methodname="WrongLandmarkCount_IsRejected" classname="Neuralife.VirtualHand.Tests.MediaPipeJointSourceTests" runstate="Runnable" seed="521390402" result="Passed" start-time="2026-12-03 02:21:00Z" end-time="2026-12-03 02:21:00Z" duration="0.000170" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

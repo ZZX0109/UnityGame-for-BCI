@@ -123,6 +123,10 @@ namespace Neuralife.VirtualHand.Tracking
         string _originId;
         string _inputSource;
         double _timestamp;
+        /// <summary>r5 (F6): the watermark flag replaces the _timestamp!=0
+        /// sentinel — a first frame at clock 0 must still arm the
+        /// cross-side gate (clock 0 -> -1 must not publish backward).</summary>
+        bool _hasTimestamp;
         bool _running;
 
         /// <summary>
@@ -400,45 +404,80 @@ namespace Neuralife.VirtualHand.Tracking
             private set => _lastProvenanceInternal = value;
         }
 
+        /// <summary>r5: publisher-side sync of the compat diagnostics channel (def copy at the getter).</summary>
+        string[] LastProvenanceInternal
+        {
+            set => _lastProvenanceInternal = value;
+        }
+
         /// <summary>r2: the handedness/confidence echoed from the last served observation.</summary>
         public SeatedHandSide LastHandedness { get; private set; }
         public float LastConfidence { get; private set; }
 
+        /// <summary>r5: typed diagnostics for the LAST read's refusal (null
+        /// after an admitted frame); refused reads publish nothing else.</summary>
+        public string LastNote { get; private set; }
+
         public bool TryGetJoints(SeatedHandSide side, out TrackedJointSample[] samples)
         {
             samples = Array.Empty<TrackedJointSample>();
+            LastNote = null;
             if (!_running)
                 return false;
             // r2: an Unspecified/unknown side declares no hand — nothing to serve.
             if (side != SeatedHandSide.Left && side != SeatedHandSide.Right)
+            {
+                LastNote = "unspecified-side";
                 return false;
+            }
 
             if (!_provider(side).TryGet(out var observation))
+            {
+                LastNote = "observation-lost";
                 return false;
+            }
             var landmarks = observation.Landmarks;
             if (landmarks == null || landmarks.Length != 21)
+            {
+                LastNote = "bad-landmarks-shape";
                 return false;
+            }
             // r2: the declared confidence is part of the admission gate.
             if (!observation.Confidence.IsFinite()
                 || observation.Confidence < 0f || observation.Confidence > 1f)
+            {
+                LastNote = "bad-confidence";
                 return false;
+            }
 
             // r3 (review 1+2): OBSERVED handedness must be present and must
             // MATCH the requested side — a right-hand observation served for
             // a Left request is a silent relabel and is REFUSED here.
             if (observation.ObservedHandedness != side)
+            {
+                LastNote = $"handedness-mismatch requested={side} declared={observation.ObservedHandedness}";
                 return false;
+            }
             // r3 (review 2): a non-empty observation identity is mandatory.
             if (string.IsNullOrEmpty(observation.ObservationId))
+            {
+                LastNote = "empty-observation-id";
                 return false;
+            }
             // r3 (review 2): the observation timestamp must be strictly
             // MONOTONIC per side — a duplicate (<=) or regressing stamp is a
             // replay/old-frame and is refused before anything is served.
             if (!observation.ObservationTimeSeconds.IsFinite())
+            {
+                LastNote = "non-finite-observation-time";
                 return false;
+            }
             if (_lastObservationTimeBySide.TryGetValue(side, out double last)
                 && observation.ObservationTimeSeconds <= last)
+            {
+                LastNote = $"stale-replay obs={observation.ObservationTimeSeconds:0.###} last={last:0.###}";
                 return false;
+            }
 
             Matrix4x4 matrix = _cameraToTracking
                 ? Matrix4x4.TRS(_cameraToTracking.position, _cameraToTracking.rotation, Vector3.one)
@@ -447,7 +486,10 @@ namespace Neuralife.VirtualHand.Tracking
             // the frame timestamp must stay auditable.
             double now = _clock();
             if (!now.IsFinite())
+            {
+                LastNote = "non-finite-clock";
                 return false;
+            }
 
             MappedLandmarks mapped;
             try
@@ -456,25 +498,33 @@ namespace Neuralife.VirtualHand.Tracking
             }
             catch (ArgumentException)
             {
-                return false; // non-finite landmarks/calibration: fail closed
+                LastNote = "invalid-frame"; // non-finite landmarks/calibration: fail closed
+                return false;
             }
-            samples = mapped.Samples;
-
-            // r3 (review 3): the provenance mask rides ON the consumed frame
-            // contract itself (immutable snapshot, def copied at the boundary),
-            // not on an adapter-only mutable side channel.
-            samples = AttachProvenance(samples, mapped.Provenance);
-            LastHandedness = mapped.Handedness;
-            LastConfidence = mapped.Confidence;
-            _lastObservationTimeBySide[side] = observation.ObservationTimeSeconds;
             // r4 (hb-20261203 review): bilateral reads share ONE public
             // Timestamp - a consumer clock that regresses between the left
             // and right read must not publish a backward-stamped frame.
-            if (_timestamp != 0 && now < _timestamp)
+            // r5 (F6): the gate is armed by an explicit flag, not a !=0
+            // sentinel, so a first frame at clock 0 still arms it.
+            if (_hasTimestamp && now < _timestamp)
             {
-                _lastObservationTimeBySide.Remove(side);
+                LastNote = $"cross-side-clock-regression t={now:0.###} lastPublished={_timestamp:0.###}";
                 return false;
             }
+
+            // r5 (F4): EVERY gate has now passed — only here is any
+            // observable state written. A refused frame publishes nothing:
+            // out samples stays empty and Last* / ledgers are untouched.
+            samples = mapped.Samples;
+            PublishProviderFrame(side, observation, mapped, now);
+            LastHandedness = mapped.Handedness;
+            LastConfidence = mapped.Confidence;
+            // r5 (F5): the per-side ledger stamps ONLY on an admitted frame
+            // and is NEVER cleared on a refusal — wiping it would let a
+            // stale replay (obs time <= last accepted) pass the monotonic
+            // gate on the next read.
+            _lastObservationTimeBySide[side] = observation.ObservationTimeSeconds;
+            _hasTimestamp = true;
             _timestamp = now;
             return true;
         }
@@ -484,16 +534,59 @@ namespace Neuralife.VirtualHand.Tracking
             new Dictionary<SeatedHandSide, double>();
 
         /// <summary>
-        /// r3 (review 3): publishes the per-slot provenance mask as a
-        /// DEFENSIVE COPY — later callers cannot rewrite the served
-        /// evidence through the read surface. The mask rides on the
-        /// adapter contract (LastProvenance + ProvenanceMask reads); the
-        /// sample array itself stays the identity carrier (26 official ids).
+        /// r5 (hb-20261203 arbitration ruling): the RICH typed read surface.
+        /// <see cref="ITrackedJointSource"/> is demoted to an explicit LOSSY
+        /// compatibility view — its 26 TrackedJointSample slots carry no
+        /// observation identity, no provenance tag and no mask. Consumers
+        /// that need the served evidence read this immutable record instead
+        /// (zero shared-seam changes: the type lives in this file).
         /// </summary>
-        TrackedJointSample[] AttachProvenance(TrackedJointSample[] samples, string[] provenance)
+        public sealed class MediaPipeProviderFrame
         {
-            LastProvenance = provenance != null ? (string[])provenance.Clone() : null;
-            return samples;
+            readonly string[] _provenanceMask;
+
+            public MediaPipeProviderFrame(
+                SeatedHandSide side, string observationId, double observationTimeSeconds,
+                string identityProvenance, string[] provenanceMask, double consumerTimestamp)
+            {
+                Side = side;
+                ObservationId = observationId;
+                ObservationTimeSeconds = observationTimeSeconds;
+                IdentityProvenance = identityProvenance;
+                // immutable snapshot: def-copy IN at the boundary
+                _provenanceMask = provenanceMask != null ? (string[])provenanceMask.Clone() : null;
+                ConsumerTimestamp = consumerTimestamp;
+            }
+
+            public SeatedHandSide Side { get; }
+            public string ObservationId { get; }
+            public double ObservationTimeSeconds { get; }
+            /// <summary>WHO asserted the identity (typed ServiceObserved / SyntheticEcho tag).</summary>
+            public string IdentityProvenance { get; }
+            /// <summary>Per-slot mask, def-copied OUT — a reader cannot rewrite served evidence.</summary>
+            public string[] ProvenanceMask => _provenanceMask != null ? (string[])_provenanceMask.Clone() : null;
+            /// <summary>The public consumer-clock stamp this read was served under.</summary>
+            public double ConsumerTimestamp { get; }
+        }
+
+        /// <summary>r5: the LAST admitted provider frame (null before the first admitted read).</summary>
+        public MediaPipeProviderFrame LastProviderFrame { get; private set; }
+
+        /// <summary>
+        /// r5 (hb-20261203 review, point 5): publishes the served evidence as
+        /// a typed immutable record — the provenance mask is def-copied into
+        /// and out of it, and the observation's IdentityProvenance tag is
+        /// carried verbatim so downstream code can READ who asserted the
+        /// identity instead of relying on the lossy compat view.
+        /// </summary>
+        void PublishProviderFrame(SeatedHandSide side, MediaPipeObservation observation,
+            MappedLandmarks mapped, double consumerTimestamp)
+        {
+            LastProviderFrame = new MediaPipeProviderFrame(
+                side, observation.ObservationId, observation.ObservationTimeSeconds,
+                observation.IdentityProvenance, mapped.Provenance, consumerTimestamp);
+            // compat diagnostics channel kept in sync (def copy at the getter).
+            LastProvenanceInternal = mapped.Provenance;
         }
 
         /// <summary>Stops the source (IsRunning=false; TryGetJoints then returns false).</summary>
