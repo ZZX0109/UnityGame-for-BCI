@@ -1,0 +1,34 @@
+{
+  "task": "GLM-H02-102",
+  "title": "四指PIP独立屈伸驱动 (independent four-finger PIP flexion drive)",
+  "generatedAt": "2026-12-03T09:35+08:00",
+  "testRun": {
+    "framework": "Unity Test Runner (NUnit), EditMode",
+    "unity": "2022.3.62f3c1 batchmode",
+    "filter": "Neuralife.VirtualHand.Tests.GLMH02102Tests",
+    "resultsXml": "evidence/GLM-H02-102-targeted.xml",
+    "resultsXmlSha256": "153d18d90b55f9df23af7b2922c9485ccf18edd95d46d2979fea38b2cef791ac",
+    "total": 7,
+    "passed": 7,
+    "failed": 0,
+    "exitCode": 0
+  },
+  "contract": {
+    "channels": "PIP flexion = 5+f (f=0..3 index..little) on the frozen 20-control layout (HandJointLab.ControlLabels)",
+    "independence": "PIP writes never perturb the same finger's MCP/DIP/spread channels, nor other fingers",
+    "outOfScope": "thumb channels 0..3 and the four spread channels pass through verbatim",
+    "project": "Project(frame20) overwrites only the 4 PIP channels; input never mutated; Snapshot defensive copy"
+  },
+  "iteration": [
+    {
+      "run": 1,
+      "result": "7/7",
+      "note": "first pass"
+    }
+  ],
+  "route": {
+    "model": "new-provider/glm-5.3-flash",
+    "effort": "max",
+    "cost": "0 CNY"
+  }
+}
