@@ -1,0 +1,107 @@
+{
+  "task": "GLM-H12-103",
+  "title": "Function-key layer: Space/Backspace/Enter/Shift, long-press auto-repeat, Shift+letter chords",
+  "date": "2026-12-03",
+  "runner": "glm-5.3-flash (ZCode GLM-02 run)",
+  "baseline": "bfef588 (agent/glm-h12-102 rework 12 tip carrying the ACCEPTED H12-101/102 shared types: KeyboardLab, KeyboardTextBuffer, KeyboardContactIngress, TenFingerInputArbiter; main HEAD 2e317d7 does not contain Scripts/H12)",
+  "deliverables": {
+    "sources": [
+      "Assets/VirtualHand/Scripts/H12/glm-h12-103.cs"
+    ],
+    "tests": [
+      "Assets/VirtualHand/Tests/glm-h12-103Tests.cs"
+    ]
+  },
+  "design": {
+    "layering": "builds ON TOP of the accepted H12-101/102 types instead of a second contact system: Space routes through the accepted KeyboardTextBuffer.DownThumb/UpThumb thumb channel (real space characters in the real buffer text); Backspace calls the accepted buffer's Backspace() on every confirmed tap and every auto-repeat tick (real deletions); Enter is an action key (confirmed count + event stream; the accepted buffer stores A-Z/space only and was not modified); Shift is a hold latch with the pure ApplyChord case mapping; TypeChord records shifted presses as typed events for the display layer",
+    "longPress": "Tick(now) advances per-actor schedules: non-Backspace keys fire one-shot LongPressFired at down+HoldSeconds; Backspace keeps AutoRepeat firing every RepeatSeconds while text remains, one deletion per due firing (no burst), stops on exhausted text and after Up",
+    "episodeDiscipline": "mirrors the accepted ingress: an episode id is terminal across ALL keys once consumed (cross-key theft refusal), an actor channel (0..9) holds at most one live episode, stale/wrong-key/wrong-actor Ups are counted no-ops, empty-text Backspace is a typed miss consuming nothing, all refusals transactional"
+  },
+  "testRun": {
+    "command": "Unity 2022.3.62f3c1 -batchmode -runTests -testPlatform EditMode -testFilter Neuralife.VirtualHand.Tests.GLMH12103Tests",
+    "result": "Passed",
+    "total": 19,
+    "passed": 19,
+    "failed": 0,
+    "artifacts": [
+      "evidence/GLM-H12-103/rework3.xml",
+      "evidence/GLM-H12-103/rework3.log"
+    ]
+  },
+  "iterationLog": [
+    "r1: CS1503 Fill overload ambiguity (long[] vs long) -> factory Fill/FillDouble split + Reset in-loop refill",
+    "r2: 7/13 — real bug: Down(Shift) never registered the latch (5 Shift tests red) + 2 test miscounts (Tick(21.6) expectation, event count omitted Up); fixed latch registration + assertions",
+    "r3: 12/13 — Up() double-counted confirmedCount; removed (confirmed belongs to Down, family semantics)",
+    "r4: 13/13 Passed. Note: a killed background Unity run left a stale ScriptAssemblies cache that made one intermediate run report total=0 with a stale DLL; cache cleared (ScriptAssemblies/Bee) and the final run recompiled fresh (compile time 12.6s in log)",
+    "r5 (disclosure): the two source files were lost from the worktree during the stale-cache cleanup window and were rewritten byte-equivalent from session context before the final green run; final state on disk == final state tested"
+  ],
+  "constraints": {
+    "noPushNoMerge": true,
+    "singleCommit": true,
+    "worktreeIsolated": "C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h12-103",
+    "mainWorktreeUntouched": true,
+    "secondContactSystemAvoided": true
+  },
+  "rework2": {
+    "reviewDate": "2026-12-03T16:54+08:00",
+    "defectsFixed": {
+      "characterField": "FunctionKeyEvent gained Character (the FINAL character the event contributed); the chord event records the same shifted character that enters the buffer",
+      "chordTextRouting": "TypeChord now: (a) REQUIRES the Shift latch (chord without Shift = typed miss, nothing consumed); (b) maps through ApplyChord; (c) routes the FINAL character into the ACCEPTED KeyboardTextBuffer as a Down/Up episode pair using the letter key REAL plane center as the seam probe (KeyCenterMeters — the buffer re-classifies every probe, so a synthetic zero probe is a typed miss by design); (d) records the event. Buffer text is the single ledger.",
+      "finiteTimeGuards": "Down refuses NaN/±Infinity timestamps as typed misses; Tick returns 0 on a non-finite clock reading without poisoning the repeat schedule",
+      "thresholdValidation": "HoldSeconds/RepeatSeconds setters refuse non-finite and <=0 values (previous value survives); internal read points use the validated private fields",
+      "immutableEvents": "Events returns a fresh copy of the stream — earlier snapshots are immune to later mutations"
+    },
+    "testsAdded": [
+      "Rework2_NonFiniteTimes_AreTypedRefusals",
+      "Rework2_Thresholds_RefuseInvalidAssignments",
+      "Rework2_EventsSnapshot_IsImmutable",
+      "TypeChord test migrated to the Shift-gated, buffer-routing contract"
+    ],
+    "disclosed": "a lingering Unity process after XML write was stopped (known pattern); final file state == tested state"
+  },
+  "rework3": {
+    "reviewDate": "2026-12-04T13:55+08:00",
+    "defectFixed": "TypeChord now validates actorChannel (0..9) and timeSeconds (finite) BEFORE the Shift latch check — each violation is a typed miss consuming nothing; regression test Rework3_TypeChord_ValidatesChannelAndTime pins all four refusal cases plus the valid mapping path",
+    "testRun": "17/17 EditMode (16 prior + 1 new)"
+  },
+  "rework4": {
+    "reviewDate": "2026-12-04T15:40+08:00",
+    "defectsFixed": {
+      "sameActorShiftAndChord": "TypeChord refuses when the SAME actorChannel already holds an episode (Shift or any key) — one live episode per actor; the hold survives the refusal and a cross-actor chord still passes",
+      "illegalCharacter": "non A-Z chords are a typed miss (explicit A-Z domain guard BEFORE KeyboardLab.FingerFor, which throws on foreign chars); nothing consumed"
+    },
+    "testsAdded": [
+      "Rework4_SameActorShiftAndChord_IsRefused_CrossActorStillPasses",
+      "Rework4_IllegalCharacter_IsATypedMiss_NeverAnException"
+    ],
+    "testRun": "19/19 EditMode (17 prior + 2 new)"
+  },
+  "rework5": {
+    "reviewDate": "2026-12-04T16:30+08:00",
+    "defectFixed": "Down() validates Enum.IsDefined(typeof(FunctionKey), key) after the finite-time guard and BEFORE any episode/actor state is touched — a cast-through unrecognized enum value is a typed miss (missedCount++) consuming nothing: no episode registered, no confirmed counter, no Down event, IsHeld stays false",
+    "testsAdded": [
+      "Rework5_UnrecognizedFunctionKeyEnum_IsATypedMiss"
+    ],
+    "testRun": "20/20 EditMode (19 prior + 1 new)",
+    "evidence": "evidence/GLM-H12-103/rework5.xml"
+  },
+  "rework6": {
+    "reviewDate": "2026-12-04T19:40+08:00",
+    "review": "evidence/reviews/codex-review-20261204-hour18-h12-103.md",
+    "defectsFixed": {
+      "sentinelEpisodeId": "Down() rejects episodeId == long.MinValue (the idle sentinel) as a typed miss BEFORE the latch/buffer/counters — a Shift sentinel Down can no longer engage the latch while the actor reads idle",
+      "chronologyWatermark": "documented non-strict watermark: every observation (Down/Up/TypeChord/Cancel, Tick when fired) must be finite and at/after the last admitted time; backward readings are refused transactionally preserving the live hold and emitting no event; equal times admitted (multi-device same-tick); Reset restores -Infinity",
+      "perEpisodeCancel": "new Cancel(actorChannel, reason, timeSeconds) typed API (TrackingLoss | SourceSwitch): releases ONLY that actor, releases the Shift latch / Space thumb slot, stops the repeat schedule, records a Cancelled event carrying the reason, leaves other actors and text intact; stale/invalid/out-of-range cancels are harmless no-ops; the cancelled episode id stays terminal"
+    },
+    "testsAdded": [
+      "Rework6_IdleSentinelEpisodeId_IsATypedMissWithZeroSideEffects",
+      "Rework6_InvalidOrBackwardUp_PreservesHoldAndEmitsNothing",
+      "Rework6_BackwardDownAndChord_AreTypedMisses",
+      "Rework6_CancelReleasesOnlyThatActor_StopsRepeat_KeepsText",
+      "Rework6_CancelShiftReleasesLatch_CancelSpaceReleasesThumbSlot",
+      "Rework6_StaleOrInvalidCancels_AreHarmlessNoOps"
+    ],
+    "testRun": "26/26 EditMode (20 prior + 6 new)",
+    "evidence": "evidence/GLM-H12-103/rework6.xml"
+  }
+}
