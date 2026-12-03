@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="5" result="Passed" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-03 02:35:03Z" end-time="2026-12-03 02:35:03Z" duration="0.0389747">
+  <test-suite type="TestSuite" id="1190" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="149" result="Passed" start-time="2026-12-03 02:35:03Z" end-time="2026-12-03 02:35:03Z" duration="0.038975" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1367" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/user/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h02-105/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="124" result="Passed" start-time="2026-12-03 02:35:03Z" end-time="2026-12-03 02:35:03Z" duration="0.029702" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="16688" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1368" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="122" result="Passed" start-time="2026-12-03 02:35:03Z" end-time="2026-12-03 02:35:03Z" duration="0.028709" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1369" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="122" result="Passed" start-time="2026-12-03 02:35:03Z" end-time="2026-12-03 02:35:03Z" duration="0.026310" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1371" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="97" result="Passed" start-time="2026-12-03 02:35:03Z" end-time="2026-12-03 02:35:03Z" duration="0.023214" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1278" name="GLMH02105RuntimeTests" fullname="Neuralife.VirtualHand.Tests.GLMH02105RuntimeTests" classname="Neuralife.VirtualHand.Tests.GLMH02105RuntimeTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-03 02:35:03Z" end-time="2026-12-03 02:35:03Z" duration="0.017987" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1281" name="Compat20D_MapsThroughTheDeclaredTable" fullname="Neuralife.VirtualHand.Tests.GLMH02105RuntimeTests.Compat20D_MapsThroughTheDeclaredTable" methodname="Compat20D_MapsThroughTheDeclaredTable" classname="Neuralife.VirtualHand.Tests.GLMH02105RuntimeTests" runstate="Runnable" seed="1924559965" result="Passed" start-time="2026-12-03 02:35:03Z" end-time="2026-12-03 02:35:03Z" duration="0.008373" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1282" name="Compat20D_RefusesWrongShapeAndBadAngles" fullname="Neuralife.VirtualHand.Tests.GLMH02105RuntimeTests.Compat20D_RefusesWrongShapeAndBadAngles" methodname="Compat20D_RefusesWrongShapeAndBadAngles" classname="Neuralife.VirtualHand.Tests.GLMH02105RuntimeTests" runstate="Runnable" seed="729492991" result="Passed" start-time="2026-12-03 02:35:03Z" end-time="2026-12-03 02:35:03Z" duration="0.001366" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1280" name="FullHandChannel_RefusesWrongShapeAndBadAngles" fullname="Neuralife.VirtualHand.Tests.GLMH02105RuntimeTests.FullHandChannel_RefusesWrongShapeAndBadAngles" methodname="FullHandChannel_RefusesWrongShapeAndBadAngles" classname="Neuralife.VirtualHand.Tests.GLMH02105RuntimeTests" runstate="Runnable" seed="755956749" result="Passed" start-time="2026-12-03 02:35:03Z" end-time="2026-12-03 02:35:03Z" duration="0.000305" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1279" name="FullHandChannel_ServesAll26Dimensions" fullname="Neuralife.VirtualHand.Tests.GLMH02105RuntimeTests.FullHandChannel_ServesAll26Dimensions" methodname="FullHandChannel_ServesAll26Dimensions" classname="Neuralife.VirtualHand.Tests.GLMH02105RuntimeTests" runstate="Runnable" seed="1838211613" result="Passed" start-time="2026-12-03 02:35:03Z" end-time="2026-12-03 02:35:03Z" duration="0.000494" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1283" name="ProvenanceFlipsWithEachChannelWrite" fullname="Neuralife.VirtualHand.Tests.GLMH02105RuntimeTests.ProvenanceFlipsWithEachChannelWrite" methodname="ProvenanceFlipsWithEachChannelWrite" classname="Neuralife.VirtualHand.Tests.GLMH02105RuntimeTests" runstate="Runnable" seed="2033141368" result="Passed" start-time="2026-12-03 02:35:03Z" end-time="2026-12-03 02:35:03Z" duration="0.000138" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
