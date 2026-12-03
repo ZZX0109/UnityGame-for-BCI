@@ -1,0 +1,11 @@
+﻿{
+    "tag":  "r20-hud-clean",
+    "platform":  "PlayMode",
+    "assembly":  "Neuralife.VirtualHand.PlayTests",
+    "filter":  "R20DemoIntegrationPlayModeTests",
+    "xml":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\r20-demo-integration\\evidence\\R20\\test-results\\r20-hud-clean.xml",
+    "log":  "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261201\\r20-demo-integration\\evidence\\R20\\test-results\\r20-hud-clean.log",
+    "exitCode":  1073741845,
+    "startedLocal":  "2026-12-03T13:49:23+08:00",
+    "finishedLocal":  "2026-12-03T13:49:35+08:00"
+}

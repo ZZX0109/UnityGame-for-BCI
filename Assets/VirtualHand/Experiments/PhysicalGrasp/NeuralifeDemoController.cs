@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using Neuralife.VirtualHand.Experiments.ContactGrasp;
 using Neuralife.VirtualHand.Interaction;
 using Neuralife.VirtualHand.Interaction.Grasp.Physics;
 
@@ -101,7 +102,53 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                                  " loadedScenes=" + SceneManager.sceneCount);
                 yield break;
             }
+            ApplyDemoPresentation();
             EnterMode(_startMode);
+        }
+
+        /// <summary>
+        /// One-time demo-entry cleanup: silence legacy lab HUDs, hide
+        /// world-space diagnostic text and display-only debug markers, and
+        /// retire the additive lab camera so exactly one camera renders.
+        /// Never destroys anything; lab scenes opened standalone keep their
+        /// full diagnostics because this only runs from the DemoHub.
+        /// </summary>
+        void ApplyDemoPresentation()
+        {
+            if (_physicalLab != null)
+                _physicalLab.showOnGui = false;
+            if (_stage2 != null)
+                HideStatusText(_stage2);
+            HideStatusText(_physicalLab);
+            var contactDriver = FindObjectOfType<ContactGraspLabDriver>(true);
+            if (contactDriver != null)
+                contactDriver.statusText.gameObject.SetActive(false);
+
+            foreach (var name in new[] {
+                "ContactGraspStatus", "PhysicalGraspStatus",   // giant center texts
+                "FiveFingerContactVisualization",              // contact-normal lines
+                "ReusableContactTargets" })                    // debug target markers
+            {
+                var go = GameObject.Find(name);
+                if (go != null) go.SetActive(false);
+            }
+
+            var keep = Camera.main;
+            if (keep == null) return;
+            foreach (var cam in FindObjectsByType<Camera>(
+                         FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (cam != keep)
+                    cam.enabled = false;
+            }
+        }
+
+        static void HideStatusText(MonoBehaviour driver)
+        {
+            if (driver == null) return;
+            var field = driver.GetType().GetField("statusText");
+            if (field?.GetValue(driver) is TextMesh text)
+                text.gameObject.SetActive(false);
         }
 
         /// <summary>Locate the already-authored production chain; never instantiate a second one.</summary>
@@ -114,6 +161,34 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 return false;
             _stage2 = FindObjectOfType<InHandManipulationLabDriver>(true);
             return true;
+        }
+
+        /// <summary>
+        /// Frame the hub camera on the hands after the rig renders: close-up
+        /// for JointControl/keyboard, wider for the replay environments.
+        /// Camera-only: hand transforms are never touched by the demo layer.
+        /// </summary>
+        void FrameCameraOnHands(bool closeUp)
+        {
+            var cam = Camera.main;
+            if (cam == null) return;
+            var bounds = new Bounds(Vector3.zero, Vector3.zero);
+            bool has = false;
+            foreach (var rig in FindObjectsByType<HandRigDriver>(FindObjectsSortMode.None))
+                foreach (var renderer in rig.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (!has) { bounds = renderer.bounds; has = true; }
+                    else bounds.Encapsulate(renderer.bounds);
+                }
+            if (!has) return;
+            Vector3 center = bounds.center;
+            float vHalf = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            float hHalf = vHalf * cam.aspect;
+            float distance = Mathf.Max(bounds.extents.y / vHalf,
+                                       bounds.extents.x / hHalf) * 1.2f + 0.3f;
+            if (closeUp) distance *= 0.9f;
+            cam.transform.position = center + new Vector3(0f, 0.05f, -distance);
+            cam.transform.LookAt(center);
         }
 
         /// <summary>
@@ -177,6 +252,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     _status = "Keyboard Prototype · software/manual input";
                     break;
             }
+            FrameCameraOnHands(mode != DemoMode.PhysicalGraspReplay &&
+                               mode != DemoMode.InHandManipulationReplay);
             return true;
         }
 
