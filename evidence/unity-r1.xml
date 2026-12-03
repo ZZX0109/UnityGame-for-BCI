@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="5" result="Passed" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-03 08:32:58Z" end-time="2026-12-03 08:32:58Z" duration="0.0455935">
+  <test-suite type="TestSuite" id="1190" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="149" result="Passed" start-time="2026-12-03 08:32:58Z" end-time="2026-12-03 08:32:58Z" duration="0.045594" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1367" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/user/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h18-101/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="124" result="Passed" start-time="2026-12-03 08:32:58Z" end-time="2026-12-03 08:32:58Z" duration="0.037246" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="67376" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1368" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="122" result="Passed" start-time="2026-12-03 08:32:58Z" end-time="2026-12-03 08:32:58Z" duration="0.036429" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1369" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="122" result="Passed" start-time="2026-12-03 08:32:58Z" end-time="2026-12-03 08:32:58Z" duration="0.032741" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1371" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="97" result="Passed" start-time="2026-12-03 08:32:58Z" end-time="2026-12-03 08:32:58Z" duration="0.028432" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1278" name="GLMH18101RuntimeTests" fullname="Neuralife.VirtualHand.Tests.GLMH18101RuntimeTests" classname="Neuralife.VirtualHand.Tests.GLMH18101RuntimeTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-03 08:32:58Z" end-time="2026-12-03 08:32:58Z" duration="0.024500" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1279" name="Record_CarriesSourceAuthorityAndErrors" fullname="Neuralife.VirtualHand.Tests.GLMH18101RuntimeTests.Record_CarriesSourceAuthorityAndErrors" methodname="Record_CarriesSourceAuthorityAndErrors" classname="Neuralife.VirtualHand.Tests.GLMH18101RuntimeTests" runstate="Runnable" seed="2109276533" result="Passed" start-time="2026-12-03 08:32:58Z" end-time="2026-12-03 08:32:58Z" duration="0.010960" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1280" name="Record_RefusesOutOfOrderAndMalformed" fullname="Neuralife.VirtualHand.Tests.GLMH18101RuntimeTests.Record_RefusesOutOfOrderAndMalformed" methodname="Record_RefusesOutOfOrderAndMalformed" classname="Neuralife.VirtualHand.Tests.GLMH18101RuntimeTests" runstate="Runnable" seed="1282788496" result="Passed" start-time="2026-12-03 08:32:58Z" end-time="2026-12-03 08:32:58Z" duration="0.002799" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1282" name="Replay_ServesInOrder_LabelledReplay" fullname="Neuralife.VirtualHand.Tests.GLMH18101RuntimeTests.Replay_ServesInOrder_LabelledReplay" methodname="Replay_ServesInOrder_LabelledReplay" classname="Neuralife.VirtualHand.Tests.GLMH18101RuntimeTests" runstate="Runnable" seed="1392187669" result="Passed" start-time="2026-12-03 08:32:58Z" end-time="2026-12-03 08:32:58Z" duration="0.001173" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1281" name="Seal_IsDeterministicAndImmutable" fullname="Neuralife.VirtualHand.Tests.GLMH18101RuntimeTests.Seal_IsDeterministicAndImmutable" methodname="Seal_IsDeterministicAndImmutable" classname="Neuralife.VirtualHand.Tests.GLMH18101RuntimeTests" runstate="Runnable" seed="1565512418" result="Passed" start-time="2026-12-03 08:32:58Z" end-time="2026-12-03 08:32:58Z" duration="0.001143" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1283" name="Summarise_ColorsPerSourceAndPerErrorCode" fullname="Neuralife.VirtualHand.Tests.GLMH18101RuntimeTests.Summarise_ColorsPerSourceAndPerErrorCode" methodname="Summarise_ColorsPerSourceAndPerErrorCode" classname="Neuralife.VirtualHand.Tests.GLMH18101RuntimeTests" runstate="Runnable" seed="402663989" result="Passed" start-time="2026-12-03 08:32:58Z" end-time="2026-12-03 08:32:58Z" duration="0.000408" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
