@@ -1,0 +1,65 @@
+{
+  "task": "GLM-H12-106",
+  "title": "True ten-independent-fingertip keyboard ingress",
+  "date": "2026-12-03",
+  "runner": "glm-5.3-flash (ZCode GLM run)",
+  "baseline": "bfef588 (agent/glm-h12-102 rework 12 tip: includes accepted H12-101 shared types KeyboardLab/KeyboardContactIngress/TenFingerInputArbiter + VirtualKeyboardGeometry seam)",
+  "deliverables": {
+    "sources": [
+      "Assets/VirtualHand/Scripts/H12/FingertipIdentity.cs",
+      "Assets/VirtualHand/Scripts/H12/FingertipKeyboardIngress.cs"
+    ],
+    "tests": [
+      "Assets/VirtualHand/Tests/Editor/FingertipKeyboardIngressTests.cs"
+    ]
+  },
+  "design": {
+    "FingertipIdentity": "immutable value identity of one fingertip: (HandSide x Kind) over a dense 0..9 channel space (left thumb=0 .. right pinky=9); maps each non-thumb tip onto its own KeyboardLab.Finger letter channel (left hand pinky-first, right hand index-first); thumbs are space-bar actors with no letter channel (typed throw, never a silent remap); ctor throws on out-of-range parts",
+    "FingertipKeyboardIngress": "replaces whole-hand-root and fixed index-finger mapping: every tip is an independent contact actor keyed by its dense ChannelId; letter tips re-classify the positioned probe through the frozen canonical seam and drive their OWN letter channel (identity-derived, not layout-derived); thumbs drive SPACE through the buffer's thumb channel keyed by ChannelId; episode semantics mirror accepted KeyboardContactIngress: consumed ids terminal across ALL tips (cross-tip theft refusal), tip holds at most one live episode, stale Ups counted no-ops, all refusal paths transactional"
+  },
+  "testRun": {
+    "command": "Unity 2022.3.62f3c1 -batchmode -runTests -testPlatform EditMode -testFilter Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests",
+    "result": "Passed",
+    "total": 16,
+    "passed": 16,
+    "failed": 0,
+    "skipped": 0,
+    "durationSeconds": 0.057,
+    "artifacts": [
+      "evidence/GLM-H12-106/rework2.xml",
+      "evidence/GLM-H12-106/rework2.log"
+    ]
+  },
+  "rework2": {
+    "reviewDate": "2026-12-03T17:40+08:00",
+    "defects": [
+      "mutable public FingertipIdentity.All -> static backing array + defensive clone getter (tamper test added)",
+      "long.MinValue accepted as episode id while serving as idle sentinel -> explicit IsValidEpisodeId (positive && != sentinel); invalid ids are typed cancels; sentinel constant replaced across liveEpisodes/Up/IsHeld/Reset",
+      "CancelledCount had no incrementing path -> HandleContactUp gained a cancelled:true path for mid-episode contact loss (releases the hold without counting a terminal, increments CancelledCount); stale/unknown episodes stay stale no-ops in both paths"
+    ],
+    "testsAdded": [
+      "Rework2_IdentityTableMutation_DoesNotAffectTheIngress",
+      "Rework2_SentinelAndNonPositiveEpisodeIds_AreTypedCancels",
+      "Rework2_CancelledUp_ReleasesTheHoldAndCountsCancelled"
+    ],
+    "fixedDuringVerification": "the first validation form (>= MinValidEpisodeId) wrongly accepted 0; replaced by (episodeId > 0 && != sentinel) before the green run"
+  },
+  "invariantsCovered": [
+    "ten dense identity channels all distinct; round-trip FromChannel/TryFromChannel; out-of-range ctor throws",
+    "LetterFinger maps each of the 8 non-thumb tips onto its own channel; thumb LetterFinger is a typed throw",
+    "all ten tips hold live episodes simultaneously (8 letters + 2 thumb spaces), text = FDSAJKLP + '  '",
+    "channel comes from the tip's own identity: left-middle tip types Q while left-pinky tip holds Q concurrently (no fixed index-finger mapping)",
+    "second Down on a holding tip: refused transactionally (hold survives, no counter drift, no episode flip)",
+    "episode id consumed through one tip refused via any other tip (cross-tip theft guard)",
+    "stale Up (unknown id / wrong tip) is a counted no-op leaving the hold intact",
+    "Up releases; fresh episode represses; stale Up count stays 0",
+    "letter tip declaring space / thumb declaring letter / off-board probe / probe-declaration disagreement: each a typed miss consuming nothing",
+    "ResetSession clears text, holds and all five counters; reset episode ids reusable"
+  },
+  "constraints": {
+    "noPushNoMerge": true,
+    "singleCommit": true,
+    "worktreeIsolated": "C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h12-106",
+    "mainWorktreeUntouched": true
+  }
+}
