@@ -522,6 +522,54 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(21, validCount,
                 "wrist + palm + 19 finger joints measured; 5 metacarpal/CMC slots declared absent");
         }
+            [Test]
+        public void R5_BilateralReads_NeverPublishBackwardTimestamp()
+        {
+            // THE REVIEW COUNTEREXAMPLE: Left@clock=50 accepted, then the
+            // first Right@clock=1 short-circuits the per-side watermark and
+            // publishes Timestamp 50 -> 1 backward. r5: one GLOBAL
+            // watermark guards the published Timestamp across both sides.
+            var go = new GameObject("ulR5bi");
+            UltraleapJointSource source = null;
+            try
+            {
+                double now = 50.0;
+                long leftFrameId = 1;
+                source = new UltraleapJointSource(
+                    side => side == SeatedHandSide.Left
+                        ? LeapHandRight("left", frameId: leftFrameId)
+                        : LeapHandRight("right", frameId: leftFrameId),
+                    Identity, clock: () => now,
+                    trackingOriginId: "ul-replay", inputSource: "software-replay");
+                source.Start();
+
+                // LEFT at t=50: admitted, publishes 50.
+                Assert.IsTrue(source.TryGetJoints(SeatedHandSide.Left, out _),
+                    "the left frame at t=50 admits");
+                Assert.AreEqual(50.0, source.Timestamp, 1e-9);
+
+                // RIGHT at t=1 (EARLIER clock, own-side frame id fresh):
+                // the cross-side watermark refuses it - the published
+                // Timestamp must never regress.
+                now = 1.0;
+                Assert.IsFalse(source.TryGetJoints(SeatedHandSide.Right, out _),
+                    "the right frame at t=1 is refused: the published Timestamp must not regress");
+                StringAssert.Contains("cross-side-clock-regression", source.LastNote);
+                Assert.AreEqual(50.0, source.Timestamp, 1e-9,
+                    "the published Timestamp stays at 50 (never backward)");
+
+                // A right frame at a MONOTONIC clock admits normally.
+                now = 51.0;
+                Assert.IsTrue(source.TryGetJoints(SeatedHandSide.Right, out _),
+                    "a right frame at a forward clock admits");
+                Assert.AreEqual(51.0, source.Timestamp, 1e-9);
+            }
+            finally
+            {
+                source?.Stop(); // authority-slot hygiene
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
     }
 }
 

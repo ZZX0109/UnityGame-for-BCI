@@ -1,0 +1,11 @@
+{
+  "task": "GLM-H03-022",
+  "round": "r5",
+  "testFilter": "Neuralife.VirtualHand.Tests.UltraleapJointSourceTests",
+  "platform": "EditMode",
+  "result": "Passed",
+  "passed": 20,
+  "failed": 0,
+  "total": 20,
+  "xml": "evidence/unity-r5.xml"
+}

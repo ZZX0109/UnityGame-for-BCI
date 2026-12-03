@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="20" result="Passed" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-03 02:13:34Z" end-time="2026-12-03 02:13:34Z" duration="0.0518835">
+  <test-suite type="TestSuite" id="1229" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="187" result="Passed" start-time="2026-12-03 02:13:34Z" end-time="2026-12-03 02:13:34Z" duration="0.051884" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1445" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/user/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h03-ultraleap/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="162" result="Passed" start-time="2026-12-03 02:13:34Z" end-time="2026-12-03 02:13:34Z" duration="0.043788" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="52388" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1446" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="160" result="Passed" start-time="2026-12-03 02:13:34Z" end-time="2026-12-03 02:13:34Z" duration="0.042331" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1447" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="160" result="Passed" start-time="2026-12-03 02:13:34Z" end-time="2026-12-03 02:13:34Z" duration="0.038769" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1449" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="135" result="Passed" start-time="2026-12-03 02:13:34Z" end-time="2026-12-03 02:13:34Z" duration="0.035163" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1319" name="UltraleapJointSourceTests" fullname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests" classname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests" runstate="Runnable" testcasecount="20" result="Passed" start-time="2026-12-03 02:13:34Z" end-time="2026-12-03 02:13:34Z" duration="0.029692" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1328" name="ArmAbsent_IsDeclaredAbsence_NoCrash" fullname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests.ArmAbsent_IsDeclaredAbsence_NoCrash" methodname="ArmAbsent_IsDeclaredAbsence_NoCrash" classname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests" runstate="Runnable" seed="1279072879" result="Passed" start-time="2026-12-03 02:13:34Z" end-time="2026-12-03 02:13:34Z" duration="0.007402" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1323" name="InvalidHandedness_IsRejected" fullname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests.InvalidHandedness_IsRejected" methodname="InvalidHandedness_IsRejected" classname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests" runstate="Runnable" seed="461489491" result="Passed" start-time="2026-12-03 02:13:34Z" end-time="2026-12-03 02:13:34Z" duration="0.001256" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1321" name="MapHand_AppliesDeclaredLeapFrameTransform" fullname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests.MapHand_AppliesDeclaredLeapFrameTransform" methodname="MapHand_AppliesDeclaredLeapFrameTransform" classname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests" runstate="Runnable" seed="865121780" result="Passed" start-time="2026-12-03 02:13:34Z" end-time="2026-12-03 02:13:34Z" duration="0.002702" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1320" name="MapHand_ConvertsMillimetresToMetres" fullname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests.MapHand_ConvertsMillimetresToMetres" methodname="MapHand_ConvertsMillimetresToMetres" classname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests" runstate="Runnable" seed="979068615" result="Passed" start-time="2026-12-03 02:13:34Z" end-time="2026-12-03 02:13:34Z" duration="0.000423" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1327" name="OneHandOnly_OtherSideReturnsFalse" fullname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests.OneHandOnly_OtherSideReturnsFalse" methodname="OneHandOnly_OtherSideReturnsFalse" classname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests" runstate="Runnable" seed="143613674" result="Passed" start-time="2026-12-03 02:13:34Z" end-time="2026-12-03 02:13:34Z" duration="0.001621" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1332" name="R2_DuplicateOrRegressingFrameId_Refused_AdvancingAdmitted" fullname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests.R2_DuplicateOrRegressingFrameId_Refused_AdvancingAdmitted" methodname="R2_DuplicateOrRegressingFrameId_Refused_AdvancingAdmitted" classname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests" runstate="Runnable" seed="1689954561" result="Passed" start-time="2026-12-03 02:13:34Z" end-time="2026-12-03 02:13:34Z" duration="0.001135" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1330" name="R2_DuplicateSubsystem_SecondInstanceRefused_ThenAdmittedAfterStop" fullname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests.R2_DuplicateSubsystem_SecondInstanceRefused_ThenAdmittedAfterStop" methodname="R2_DuplicateSubsystem_SecondInstanceRefused_ThenAdmittedAfterStop" classname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests" runstate="Runnable" seed="395972155" result="Passed" start-time="2026-12-03 02:13:34Z" end-time="2026-12-03 02:13:34Z" duration="0.000311" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1334" name="R2_EmptyIdentitiesAndNonFiniteTransform_RefusedAtConstruction" fullname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests.R2_EmptyIdentitiesAndNonFiniteTransform_RefusedAtConstruction" methodname="R2_EmptyIdentitiesAndNonFiniteTransform_RefusedAtConstruction" classname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests" runstate="Runnable" seed="1020621866" result="Passed" start-time="2026-12-03 02:13:34Z" end-time="2026-12-03 02:13:34Z" duration="0.000360" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1331" name="R2_HandednessMismatch_IsTypedRefusal" fullname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests.R2_HandednessMismatch_IsTypedRefusal" methodname="R2_HandednessMismatch_IsTypedRefusal" classname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests" runstate="Runnable" seed="313298170" result="Passed" start-time="2026-12-03 02:13:34Z" end-time="2026-12-03 02:13:34Z" duration="0.000415" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1333" name="R2_NonFinitePositionsWristOrClock_Refused" fullname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests.R2_NonFinitePositionsWristOrClock_Refused" methodname="R2_NonFinitePositionsWristOrClock_Refused" classname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests" runstate="Runnable" seed="1060257498" result="Passed" start-time="2026-12-03 02:13:34Z" end-time="2026-12-03 02:13:34Z" duration="0.000638" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1335" name="R2_UnspecifiedSide_IsTypedRefusal" fullname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests.R2_UnspecifiedSide_IsTypedRefusal" methodname="R2_UnspecifiedSide_IsTypedRefusal" classname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests" runstate="Runnable" seed="1483740241" result="Passed" start-time="2026-12-03 02:13:34Z" end-time="2026-12-03 02:13:34Z" duration="0.000151" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1336" name="R3_FiniteInputOverflowingTransform_IsRefused" fullname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests.R3_FiniteInputOverflowingTransform_IsRefused" methodname="R3_FiniteInputOverflowingTransform_IsRefused" classname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests" runstate="Runnable" seed="1229547526" result="Passed" start-time="2026-12-03 02:13:34Z" end-time="2026-12-03 02:13:34Z" duration="0.000336" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1337" name="R3_IncreasingFrameId_RegressingClock_IsRefused" fullname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests.R3_IncreasingFrameId_RegressingClock_IsRefused" methodname="R3_IncreasingFrameId_RegressingClock_IsRefused" classname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests" runstate="Runnable" seed="131970902" result="Passed" start-time="2026-12-03 02:13:34Z" end-time="2026-12-03 02:13:34Z" duration="0.001413" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1338" name="R4_OfficialJointBands_NoCrossBandCollisions" fullname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests.R4_OfficialJointBands_NoCrossBandCollisions" methodname="R4_OfficialJointBands_NoCrossBandCollisions" classname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests" runstate="Runnable" seed="514847076" result="Passed" start-time="2026-12-03 02:13:34Z" end-time="2026-12-03 02:13:34Z" duration="0.000278" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1339" name="R5_BilateralReads_NeverPublishBackwardTimestamp" fullname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests.R5_BilateralReads_NeverPublishBackwardTimestamp" methodname="R5_BilateralReads_NeverPublishBackwardTimestamp" classname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests" runstate="Runnable" seed="1293646404" result="Passed" start-time="2026-12-03 02:13:34Z" end-time="2026-12-03 02:13:34Z" duration="0.000322" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1329" name="SeamContract_FieldsFlowThrough" fullname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests.SeamContract_FieldsFlowThrough" methodname="SeamContract_FieldsFlowThrough" classname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests" runstate="Runnable" seed="1238489476" result="Passed" start-time="2026-12-03 02:13:34Z" end-time="2026-12-03 02:13:34Z" duration="0.000246" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1326" name="ServiceMissing_ReturnsFalse_TypedNote" fullname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests.ServiceMissing_ReturnsFalse_TypedNote" methodname="ServiceMissing_ReturnsFalse_TypedNote" classname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests" runstate="Runnable" seed="125425660" result="Passed" start-time="2026-12-03 02:13:34Z" end-time="2026-12-03 02:13:34Z" duration="0.000175" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1325" name="StartStop_LifecycleAndDuplicateSubsystemRefusal" fullname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests.StartStop_LifecycleAndDuplicateSubsystemRefusal" methodname="StartStop_LifecycleAndDuplicateSubsystemRefusal" classname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests" runstate="Runnable" seed="152040706" result="Passed" start-time="2026-12-03 02:13:34Z" end-time="2026-12-03 02:13:34Z" duration="0.000269" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1322" name="UnprovidedJoints_StayInvalid_NothingInvented" fullname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests.UnprovidedJoints_StayInvalid_NothingInvented" methodname="UnprovidedJoints_StayInvalid_NothingInvented" classname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests" runstate="Runnable" seed="564398658" result="Passed" start-time="2026-12-03 02:13:34Z" end-time="2026-12-03 02:13:34Z" duration="0.000149" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1324" name="WrongJointCount_IsRejected" fullname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests.WrongJointCount_IsRejected" methodname="WrongJointCount_IsRejected" classname="Neuralife.VirtualHand.Tests.UltraleapJointSourceTests" runstate="Runnable" seed="1116037263" result="Passed" start-time="2026-12-03 02:13:34Z" end-time="2026-12-03 02:13:34Z" duration="0.000127" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

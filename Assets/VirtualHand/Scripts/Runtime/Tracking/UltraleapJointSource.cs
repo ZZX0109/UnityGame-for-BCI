@@ -335,13 +335,19 @@ namespace Neuralife.VirtualHand.Tracking
                 LastNote = "non-finite-clock";
                 return false;
             }
-            // r3 (hb-20261203 review): an INCREASING frame id with a
-            // REGRESSING clock value must not publish a regressed
-            // Timestamp — the session's timestamp watermark is monotonic
-            // and commits only with the frame id.
+            // r3/r5 (hb-20261203 review): the published Timestamp is
+            // MONOTONIC ACROSS BOTH SIDES - one global watermark. An
+            // increasing frame id with a regressing clock is refused
+            // (same-side case), and a Left@50 followed by a Right@1 can
+            // never publish a backward Timestamp (cross-side case).
             if (_hasFrameId[idx] && now < _lastGrantedTime[idx])
             {
                 LastNote = $"regressing-clock t={now:F3} last={_lastGrantedTime[idx]:F3}";
+                return false;
+            }
+            if (_timestamp != 0 && now < _timestamp)
+            {
+                LastNote = $"cross-side-clock-regression t={now:F3} lastPublished={_timestamp:F3}";
                 return false;
             }
             _hasFrameId[idx] = true;
