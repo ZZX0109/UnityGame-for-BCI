@@ -140,5 +140,59 @@ namespace Neuralife.VirtualHand.Tests
             Assert.Throws<ArgumentException>(
                 () => rt.CanReach(Fingertip(0, 0, 0), -1.0));
         }
+
+        // r3 (codex-review-20261204-hour14): every one of the four target
+        // points must be validated finite BEFORE any distance is computed,
+        // so a poisoned target can never surface as a usable "nearest".
+        [Test]
+        public void NearestFinger_RefusesNonFiniteForEachOfTheFourPoints()
+        {
+            var rt = new GLMH02104Runtime();
+            GLMVec3 good = Fingertip(0.0, 0.0, 0.30);
+            Assert.Throws<ArgumentException>(() => rt.NearestFinger(
+                Fingertip(double.NaN, 0.0, 0.30), good, good, good, out _),
+                "index target with NaN is refused");
+            Assert.Throws<ArgumentException>(() => rt.NearestFinger(
+                good, Fingertip(0.0, double.PositiveInfinity, 0.30), good, good, out _),
+                "middle target with +Infinity is refused");
+            Assert.Throws<ArgumentException>(() => rt.NearestFinger(
+                good, good, Fingertip(0.0, 0.0, double.NaN), good, out _),
+                "ring target with NaN is refused");
+            Assert.Throws<ArgumentException>(() => rt.NearestFinger(
+                good, good, good, Fingertip(double.NegativeInfinity, 0.0, 0.0), out _),
+                "little target with -Infinity is refused");
+        }
+
+        [Test]
+        public void NearestFinger_RefusalKeepsPoseAndProvenance_DistanceStaysValid()
+        {
+            var rt = new GLMH02104Runtime();
+            rt.SetThumbPose(0.20, 0.10, 0.30, 0.40);
+            string provenanceBefore = rt.Provenance;
+
+            Assert.Throws<ArgumentException>(() => rt.NearestFinger(
+                Fingertip(double.NaN, 0, 0), Fingertip(0, 0, 1),
+                Fingertip(0, 0, 1), Fingertip(0, 0, 1), out _));
+            Assert.AreEqual(0.20, rt.CmcFlexion, 1e-15, "refused query must not move the pose");
+            Assert.AreEqual(0.10, rt.CmcAbduction, 1e-15);
+            Assert.AreEqual(0.30, rt.McpFlexion, 1e-15);
+            Assert.AreEqual(0.40, rt.IpFlexion, 1e-15);
+            Assert.AreEqual(provenanceBefore, rt.Provenance,
+                "refused query must not retag provenance");
+
+            // A valid query afterwards still yields a finite, checkable
+            // minimal distance (validity of the reported minimum).
+            GLMVec3 tip = rt.ThumbTipPosition();
+            GLMFingerIndex nearest = rt.NearestFinger(
+                Fingertip(tip.X + 0.20, tip.Y, tip.Z),
+                Fingertip(tip.X + 0.05, tip.Y, tip.Z),
+                Fingertip(tip.X + 0.20, tip.Y + 0.20, tip.Z),
+                Fingertip(tip.X - 0.20, tip.Y, tip.Z),
+                out double minimal);
+            Assert.AreEqual(GLMFingerIndex.Middle, nearest);
+            Assert.AreEqual(0.05, minimal, 1e-12);
+            Assert.IsFalse(double.IsNaN(minimal) || double.IsInfinity(minimal),
+                "a finite-input query reports a finite minimum");
+        }
     }
 }

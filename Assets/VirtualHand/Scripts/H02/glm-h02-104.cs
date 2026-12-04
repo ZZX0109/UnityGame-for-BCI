@@ -167,10 +167,17 @@ namespace Neuralife.VirtualHand.H02
         /// <summary>
         /// Thumb-to-finger reach over all four fingertips: the INDEX of the
         /// nearest finger and the minimal distance. Fingertips are metres.
+        /// Every target point must be finite; an invalid point refuses the
+        /// whole query before any distance is computed, so the pose and the
+        /// provenance label are left untouched.
         /// </summary>
         public GLMFingerIndex NearestFinger(GLMVec3 index, GLMVec3 middle,
             GLMVec3 ring, GLMVec3 little, out double minimalDistanceMetres)
         {
+            EnsureFinite(nameof(index), index);
+            EnsureFinite(nameof(middle), middle);
+            EnsureFinite(nameof(ring), ring);
+            EnsureFinite(nameof(little), little);
             GLMVec3 tip = ThumbTipPosition();
             GLMVec3[] tips = { index, middle, ring, little };
             int best = 0;
@@ -181,6 +188,16 @@ namespace Neuralife.VirtualHand.H02
                 if (d < minimalDistanceMetres) { minimalDistanceMetres = d; best = i; }
             }
             return (GLMFingerIndex)best;
+        }
+
+        /// <summary>Refuses NaN/Infinity coordinates for the named finger.</summary>
+        static void EnsureFinite(string fingerName, GLMVec3 p)
+        {
+            if (double.IsNaN(p.X) || double.IsInfinity(p.X)
+                || double.IsNaN(p.Y) || double.IsInfinity(p.Y)
+                || double.IsNaN(p.Z) || double.IsInfinity(p.Z))
+                throw new ArgumentException(
+                    fingerName + " fingertip must be finite", fingerName);
         }
     }
 }
