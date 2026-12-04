@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="10" result="Passed" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-04 08:55:43Z" end-time="2026-12-04 08:55:43Z" duration="0.0656958">
+  <test-suite type="TestSuite" id="1821" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="719" result="Passed" start-time="2026-12-04 08:55:43Z" end-time="2026-12-04 08:55:43Z" duration="0.065696" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2625" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/&lt;user&gt;/Desktop/Neuralife-worktrees/VH72-dev-20261203/glm-h08-110-press-poke/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="669" result="Passed" start-time="2026-12-04 08:55:43Z" end-time="2026-12-04 08:55:43Z" duration="0.054668" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="43352" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2626" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="667" result="Passed" start-time="2026-12-04 08:55:43Z" end-time="2026-12-04 08:55:43Z" duration="0.050979" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2627" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="667" result="Passed" start-time="2026-12-04 08:55:43Z" end-time="2026-12-04 08:55:43Z" duration="0.046672" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2629" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="642" result="Passed" start-time="2026-12-04 08:55:43Z" end-time="2026-12-04 08:55:43Z" duration="0.042707" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2075" name="PressPokeProcessorTests" fullname="Neuralife.VirtualHand.Tests.PressPokeProcessorTests" classname="Neuralife.VirtualHand.Tests.PressPokeProcessorTests" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-12-04 08:55:43Z" end-time="2026-12-04 08:55:43Z" duration="0.028252" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2077" name="Consume_SkipsForeignObjects_AppliesHandFilter_RefusesReplay" fullname="Neuralife.VirtualHand.Tests.PressPokeProcessorTests.Consume_SkipsForeignObjects_AppliesHandFilter_RefusesReplay" methodname="Consume_SkipsForeignObjects_AppliesHandFilter_RefusesReplay" classname="Neuralife.VirtualHand.Tests.PressPokeProcessorTests" runstate="Runnable" seed="830938743" result="Passed" start-time="2026-12-04 08:55:43Z" end-time="2026-12-04 08:55:43Z" duration="0.012405" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2084" name="DepthDrivenDisplacement_ActuationFractionBoundsTheDepth" fullname="Neuralife.VirtualHand.Tests.PressPokeProcessorTests.DepthDrivenDisplacement_ActuationFractionBoundsTheDepth" methodname="DepthDrivenDisplacement_ActuationFractionBoundsTheDepth" classname="Neuralife.VirtualHand.Tests.PressPokeProcessorTests" runstate="Runnable" seed="383146138" result="Passed" start-time="2026-12-04 08:55:43Z" end-time="2026-12-04 08:55:43Z" duration="0.002145" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2083" name="DepthDrivenDisplacement_FollowsContactDepthNotConstant" fullname="Neuralife.VirtualHand.Tests.PressPokeProcessorTests.DepthDrivenDisplacement_FollowsContactDepthNotConstant" methodname="DepthDrivenDisplacement_FollowsContactDepthNotConstant" classname="Neuralife.VirtualHand.Tests.PressPokeProcessorTests" runstate="Runnable" seed="873333091" result="Passed" start-time="2026-12-04 08:55:43Z" end-time="2026-12-04 08:55:43Z" duration="0.000508" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2085" name="DepthDrivenDisplacement_NullTransformFallsBackToConstant" fullname="Neuralife.VirtualHand.Tests.PressPokeProcessorTests.DepthDrivenDisplacement_NullTransformFallsBackToConstant" methodname="DepthDrivenDisplacement_NullTransformFallsBackToConstant" classname="Neuralife.VirtualHand.Tests.PressPokeProcessorTests" runstate="Runnable" seed="344623264" result="Passed" start-time="2026-12-04 08:55:43Z" end-time="2026-12-04 08:55:43Z" duration="0.000225" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2076" name="PressAchieves_AtDeclaredFingerCount_AndReleasesOnUp" fullname="Neuralife.VirtualHand.Tests.PressPokeProcessorTests.PressAchieves_AtDeclaredFingerCount_AndReleasesOnUp" methodname="PressAchieves_AtDeclaredFingerCount_AndReleasesOnUp" classname="Neuralife.VirtualHand.Tests.PressPokeProcessorTests" runstate="Runnable" seed="412724359" result="Passed" start-time="2026-12-04 08:55:43Z" end-time="2026-12-04 08:55:43Z" duration="0.000924" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2078" name="R2_BatchPreValidation_NoHalfCommittedState" fullname="Neuralife.VirtualHand.Tests.PressPokeProcessorTests.R2_BatchPreValidation_NoHalfCommittedState" methodname="R2_BatchPreValidation_NoHalfCommittedState" classname="Neuralife.VirtualHand.Tests.PressPokeProcessorTests" runstate="Runnable" seed="1210413612" result="Passed" start-time="2026-12-04 08:55:43Z" end-time="2026-12-04 08:55:43Z" duration="0.000268" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2079" name="R2_PerEventTransitions_SameBatchDownThenUp" fullname="Neuralife.VirtualHand.Tests.PressPokeProcessorTests.R2_PerEventTransitions_SameBatchDownThenUp" methodname="R2_PerEventTransitions_SameBatchDownThenUp" classname="Neuralife.VirtualHand.Tests.PressPokeProcessorTests" runstate="Runnable" seed="1392571025" result="Passed" start-time="2026-12-04 08:55:43Z" end-time="2026-12-04 08:55:43Z" duration="0.000234" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2080" name="R2_PressGeometry_BoundedSimulatedDisplacement" fullname="Neuralife.VirtualHand.Tests.PressPokeProcessorTests.R2_PressGeometry_BoundedSimulatedDisplacement" methodname="R2_PressGeometry_BoundedSimulatedDisplacement" classname="Neuralife.VirtualHand.Tests.PressPokeProcessorTests" runstate="Runnable" seed="1985201902" result="Passed" start-time="2026-12-04 08:55:43Z" end-time="2026-12-04 08:55:43Z" duration="0.000486" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2082" name="ReleaseOrCancel_OutOfBand_AbortsOnlyWhenPressed" fullname="Neuralife.VirtualHand.Tests.PressPokeProcessorTests.ReleaseOrCancel_OutOfBand_AbortsOnlyWhenPressed" methodname="ReleaseOrCancel_OutOfBand_AbortsOnlyWhenPressed" classname="Neuralife.VirtualHand.Tests.PressPokeProcessorTests" runstate="Runnable" seed="1346655944" result="Passed" start-time="2026-12-04 08:55:43Z" end-time="2026-12-04 08:55:43Z" duration="0.000227" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2081" name="TwoHandButton_NeedsBothHands_CancelAbortsWithoutRelease" fullname="Neuralife.VirtualHand.Tests.PressPokeProcessorTests.TwoHandButton_NeedsBothHands_CancelAbortsWithoutRelease" methodname="TwoHandButton_NeedsBothHands_CancelAbortsWithoutRelease" classname="Neuralife.VirtualHand.Tests.PressPokeProcessorTests" runstate="Runnable" seed="2077168049" result="Passed" start-time="2026-12-04 08:55:43Z" end-time="2026-12-04 08:55:43Z" duration="0.000360" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

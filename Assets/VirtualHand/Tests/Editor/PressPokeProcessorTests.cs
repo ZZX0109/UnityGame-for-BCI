@@ -190,5 +190,93 @@ namespace Neuralife.VirtualHand.Tests
                 "an active press aborts on out-of-band cancel");
             Assert.IsFalse(proc.IsPressed);
         }
+
+        // ---- r3 (review): depth-driven simulated displacement -------------
+
+        static FingerContactEvent EvAt(FingerContactEventType type, FingerContactHand hand,
+            FingerContactFinger finger, int objectId, ulong seq, Vector3 point, double time = 1.0)
+        {
+            var e = Ev(type, hand, finger, objectId, seq, time);
+            e.Point = point;
+            return e;
+        }
+
+        [Test]
+        public void DepthDrivenDisplacement_FollowsContactDepthNotConstant()
+        {
+            var target = new NonGraspActionTarget(7, 1, null,
+                UnityEngine.Vector3.up, maxTravelMeters: 0.02);
+            var go = new GameObject("pressTarget");
+            go.transform.position = Vector3.zero; // rest plane through origin
+            try
+            {
+                var proc = new PressPokeProcessor(target) { ObjectTransform = go.transform };
+
+                // Shallow contact: 25% of the 0.02 m travel.
+                var shallow = EvAt(FingerContactEventType.Down, FingerContactHand.Left,
+                    FingerContactFinger.Index, 7, 1, new Vector3(0f, 0.005f, 0f));
+                var shallowResults = proc.EvaluatePressAllWithDepth(
+                    new[] { shallow });
+                Assert.AreEqual(PressPokeTransition.Pressed,
+                    shallowResults[0].Transition);
+                Assert.AreEqual(0.005, shallowResults[0].DisplacementMeters, 1e-6,
+                    "displacement equals the projected contact depth, not a constant");
+
+                // Release, then a DEEPER contact must yield a LARGER
+                // displacement — the value tracks geometry.
+                proc.ReleaseOrCancel();
+                var deep = EvAt(FingerContactEventType.Down, FingerContactHand.Left,
+                    FingerContactFinger.Index, 7, 2, new Vector3(0f, 0.015f, 0f));
+                var deepResults = proc.EvaluatePressAllWithDepth(new[] { deep });
+                Assert.AreEqual(0.015, deepResults[0].DisplacementMeters, 1e-6,
+                    "deeper contact yields larger displacement");
+
+                // Travel beyond the limit clamps to MaxTravelMeters.
+                proc.ReleaseOrCancel();
+                var beyond = EvAt(FingerContactEventType.Down, FingerContactHand.Left,
+                    FingerContactFinger.Index, 7, 3, new Vector3(0f, 0.5f, 0f));
+                var beyondResults = proc.EvaluatePressAllWithDepth(new[] { beyond });
+                Assert.AreEqual(target.MaxTravelMeters,
+                    beyondResults[0].DisplacementMeters, 1e-9,
+                    "displacement clamps to the declared travel bound");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(go); }
+        }
+
+        [Test]
+        public void DepthDrivenDisplacement_ActuationFractionBoundsTheDepth()
+        {
+            // Soft button: 50% actuation fraction caps the depth at half travel.
+            var target = new NonGraspActionTarget(7, 1, null,
+                UnityEngine.Vector3.up, maxTravelMeters: 0.02,
+                pressActuationFraction: 0.5);
+            var go = new GameObject("pressTargetSoft");
+            go.transform.position = Vector3.zero;
+            try
+            {
+                var proc = new PressPokeProcessor(target) { ObjectTransform = go.transform };
+                var deep = EvAt(FingerContactEventType.Down, FingerContactHand.Left,
+                    FingerContactFinger.Index, 7, 1, new Vector3(0f, 0.015f, 0f));
+                var results = proc.EvaluatePressAllWithDepth(new[] { deep });
+                Assert.AreEqual(0.01, results[0].DisplacementMeters, 1e-9,
+                    "soft button caps displacement at actuationFraction x travel");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(go); }
+        }
+
+        [Test]
+        public void DepthDrivenDisplacement_NullTransformFallsBackToConstant()
+        {
+            var target = new NonGraspActionTarget(7, 1, null,
+                UnityEngine.Vector3.up, maxTravelMeters: 0.02,
+                pressActuationFraction: 1.0);
+            var proc = new PressPokeProcessor(target) { ObjectTransform = null };
+            var down = EvAt(FingerContactEventType.Down, FingerContactHand.Left,
+                FingerContactFinger.Index, 7, 1, new Vector3(0f, 0.005f, 0f));
+            var results = proc.EvaluatePressAllWithDepth(new[] { down });
+            Assert.AreEqual(target.SimulatedPressDisplacementMeters(),
+                results[0].DisplacementMeters, 1e-9,
+                "without a transform the documented constant fallback applies");
+        }
     }
 }

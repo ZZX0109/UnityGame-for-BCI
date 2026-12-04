@@ -76,5 +76,40 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
         /// </summary>
         public double SimulatedPressDisplacementMeters()
             => PressActuationFraction * MaxTravelMeters;
+
+        /// <summary>
+        /// r3 (review): depth-driven SIMULATED displacement. The contact
+        /// point (world metres) is projected onto the LOCAL press axis via
+        /// the object's world transform, so a deeper contact yields a
+        /// larger displacement instead of the constant actuation value.
+        /// The result stays bounded to [0, MaxTravelMeters] and remains a
+        /// SIMULATED value — never a physics force claim.
+        /// </summary>
+        public double SimulatedDisplacementFromContact(
+            UnityEngine.Vector3 worldContactPoint,
+            UnityEngine.Transform objectTransform)
+        {
+            if (objectTransform == null)
+                return SimulatedPressDisplacementMeters();
+            // Axis points along the travel direction in the object's local
+            // frame; convert the contact point into that frame and project.
+            UnityEngine.Vector3 local = objectTransform.InverseTransformPoint(worldContactPoint);
+            double along = UnityEngine.Vector3.Dot(local, LocalPressAxis);
+            // The rest surface sits at travel-origin offset; depth measured
+            // from the declared surface origin (target origin plane).
+            double depth = along - RestPlaneLocalOffset;
+            if (double.IsNaN(depth) || double.IsInfinity(depth))
+                return 0.0;
+            if (depth < 0.0) depth = 0.0;
+            if (depth > MaxTravelMeters) depth = MaxTravelMeters;
+            return depth;
+        }
+
+        /// <summary>
+        /// Local-frame coordinate of the travel origin plane along the
+        /// press axis (the unpressed surface). Zero by default; callers
+        /// with a recessed button declare the offset.
+        /// </summary>
+        public double RestPlaneLocalOffset { get; set; }
     }
 }

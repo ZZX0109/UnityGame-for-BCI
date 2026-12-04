@@ -113,6 +113,48 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
         }
 
         /// <summary>
+        /// r3 (review): per-event ordered evaluation PLUS the depth-driven
+        /// simulated displacement for each event. A batch containing Down
+        /// then Up produces [Pressed, Released] with the depths the contact
+        /// geometry actually supported — never a constant. Result tuples
+        /// pair each transition with the simulated displacement in metres
+        /// (0 when the transition carries no displacement).
+        /// </summary>
+        public IReadOnlyList<(PressPokeTransition Transition, double DisplacementMeters)>
+            EvaluatePressAllWithDepth(IReadOnlyList<FingerContactEvent> events)
+        {
+            if (events == null) throw new ArgumentNullException(nameof(events));
+            var results = new List<(PressPokeTransition, double)>();
+            foreach (var e in events)
+            {
+                var t = EvaluatePressSingle(e);
+                double displacement = 0.0;
+                if (t == PressPokeTransition.Pressed || t == PressPokeTransition.Held)
+                {
+                    displacement = _target.SimulatedDisplacementFromContact(
+                        e.Point, ObjectTransform);
+                    // The actuation fraction bounds the achievable depth for
+                    // a soft button (1.0 = hard stop); value stays in
+                    // [0, MaxTravelMeters] by the target's own clamping.
+                    displacement = Math.Min(displacement,
+                        _target.PressActuationFraction * _target.MaxTravelMeters);
+                }
+                if (t != PressPokeTransition.None || results.Count == 0)
+                    results.Add((t, displacement));
+            }
+            if (results.Count == 0)
+                results.Add((PressPokeTransition.None, 0.0));
+            return results;
+        }
+
+        /// <summary>
+        /// r3: the object transform used to project world contact points
+        /// into the local press axis. Optional; null degrades to the
+        /// constant actuation depth (documented fallback).
+        /// </summary>
+        public UnityEngine.Transform ObjectTransform { get; set; }
+
+        /// <summary>
         /// Single-event evaluation; returns the transition for THIS event
         /// (None when nothing changed). Kept public for per-event callers.
         /// </summary>
