@@ -414,6 +414,8 @@ namespace Neuralife.VirtualHand.UpperLimb
                     if (!replayPlayer.TryLoadLatestRecordedTrace(out string error)) _notice = error;
                 }
                 GUILayout.EndHorizontal();
+                if (!string.IsNullOrEmpty(traceRecorder.LastError))
+                    GUILayout.Label("记录错误: " + traceRecorder.LastError, GUI.skin.box);
             }
             if (replayPlayer)
             {

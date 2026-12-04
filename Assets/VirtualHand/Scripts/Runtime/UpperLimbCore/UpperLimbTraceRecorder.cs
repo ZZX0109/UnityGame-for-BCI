@@ -18,17 +18,20 @@ namespace Neuralife.VirtualHand.UpperLimb
         StreamWriter _writer;
         float _lastFlushTime;
         string _filePath;
+        string _lastError = string.Empty;
         double _nextLeftFrameTimestampS;
         double _nextRightFrameTimestampS;
 
         public string FilePath => _filePath;
         public bool IsRecording => _writer != null;
+        public string LastError => _lastError;
 
         void Start()
         {
             if (!controller) controller = GetComponent<BilateralUpperLimbController>();
             if (!controller)
             {
+                _lastError = "BilateralUpperLimbController is missing.";
                 Debug.LogError("[UpperLimbTraceRecorder] BilateralUpperLimbController is missing.");
                 return;
             }
@@ -40,10 +43,12 @@ namespace Neuralife.VirtualHand.UpperLimb
         {
             error = string.Empty;
             if (_writer != null) return true;
+            _lastError = string.Empty;
             if (!controller) controller = GetComponent<BilateralUpperLimbController>();
             if (!controller)
             {
                 error = "BilateralUpperLimbController is missing.";
+                _lastError = error;
                 return false;
             }
             try
@@ -65,6 +70,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             catch (Exception exception)
             {
                 error = "Could not open trace file: " + exception.Message;
+                _lastError = error;
                 return false;
             }
         }
@@ -146,7 +152,8 @@ namespace Neuralife.VirtualHand.UpperLimb
             }
             catch (Exception exception)
             {
-                Debug.LogError("[UpperLimbTraceRecorder] Final flush failed: " + exception.Message);
+                _lastError = "Final flush failed: " + exception.Message;
+                Debug.LogError("[UpperLimbTraceRecorder] " + _lastError);
             }
             try
             {
@@ -154,7 +161,10 @@ namespace Neuralife.VirtualHand.UpperLimb
             }
             catch (Exception exception)
             {
-                Debug.LogError("[UpperLimbTraceRecorder] Close failed: " + exception.Message);
+                _lastError = string.IsNullOrEmpty(_lastError)
+                    ? "Close failed: " + exception.Message
+                    : _lastError + " | Close failed: " + exception.Message;
+                Debug.LogError("[UpperLimbTraceRecorder] " + _lastError);
             }
         }
 
@@ -164,8 +174,8 @@ namespace Neuralife.VirtualHand.UpperLimb
             if (writer == null) return;
             _writer = null;
             Unsubscribe();
-            Debug.LogError("[UpperLimbTraceRecorder] Recording stopped after " + operation +
-                           " failed: " + exception.Message);
+            _lastError = "Recording stopped after " + operation + " failed: " + exception.Message;
+            Debug.LogError("[UpperLimbTraceRecorder] " + _lastError);
             try
             {
                 writer.Dispose();
