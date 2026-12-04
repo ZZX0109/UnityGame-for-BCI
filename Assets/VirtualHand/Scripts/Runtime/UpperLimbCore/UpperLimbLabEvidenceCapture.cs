@@ -16,7 +16,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         const string CaptureFlag = "-upper-limb-screenshot";
         const string MotionSmokeFlag = "-upper-limb-motion-smoke";
         const string CollisionGuardSmokeFlag = "-upper-limb-collision-guard-smoke";
-        const string EvidenceDirectoryVariable = "NEURALIFE_UPPER_LIMB_EVIDENCE_DIR";
+        internal const string EvidenceDirectoryVariable = "NEURALIFE_UPPER_LIMB_EVIDENCE_DIR";
 
         public bool captureOnCommandLine = true;
 
