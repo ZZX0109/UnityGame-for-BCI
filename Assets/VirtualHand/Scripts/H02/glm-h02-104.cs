@@ -36,10 +36,24 @@ namespace Neuralife.VirtualHand.H02
     /// angle at zero the chain extends along +Z from the CMC origin
     /// (straight thumb). Flexion bends toward +X in the chain plane,
     /// abduction (the opposition axis) lifts the chain plane toward +Y.
+    /// SCOPE (r4, codex-review-20261204-hour15 option B): this is a
+    /// SYNTHETIC REFERENCE module — declared segment lengths, arbitrary
+    /// caller-supplied target points, no consumption of real Elena thumb
+    /// bones, local rotations, measured fingertip positions or contact
+    /// evidence. It must NOT be counted as real thumb capability; the
+    /// production chain on the actual Elena rig is a separate,
+    /// dependency-gated task.
     /// </summary>
     public sealed class GLMH02104Runtime
     {
         public const string DataContract = "neuralife.virtual-hand.joint-frame/1.0.0";
+        /// <summary>
+        /// Versioned scope statement (r4 narrowing, hour15 review):
+        /// synthetic reference only; real-Elena integration excluded.
+        /// </summary>
+        public const string ScopeDeclaration =
+            "synthetic-reference; declared segment lengths; " +
+            "no real-Elena bone consumption; not real thumb capability";
         /// <summary>Provenance: angles came from an external estimator.</summary>
         public const string ProvenanceInference = "inference";
         /// <summary>Provenance: a composed adapter motion (opposition/reset).</summary>

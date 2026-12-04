@@ -194,5 +194,20 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsFalse(double.IsNaN(minimal) || double.IsInfinity(minimal),
                 "a finite-input query reports a finite minimum");
         }
+
+        // r4 (codex-review-20261204-hour15, option B): the task is
+        // version-narrowed to a synthetic reference module; the class must
+        // carry that scope statement so it can never be mistaken for real
+        // Elena thumb capability.
+        [Test]
+        public void ScopeDeclaration_StatesSyntheticReferenceStatus()
+        {
+            Assert.IsTrue(GLMH02104Runtime.ScopeDeclaration.Contains("synthetic-reference"),
+                "scope must declare synthetic-reference status");
+            Assert.IsTrue(GLMH02104Runtime.ScopeDeclaration.Contains("no real-Elena bone consumption"),
+                "scope must deny real-Elena bone consumption");
+            Assert.IsTrue(GLMH02104Runtime.ScopeDeclaration.Contains("not real thumb capability"),
+                "scope must deny real thumb capability");
+        }
     }
 }
