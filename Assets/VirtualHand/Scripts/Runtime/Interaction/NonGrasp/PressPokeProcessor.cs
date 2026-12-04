@@ -66,16 +66,25 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
             IReadOnlyList<FingerContactEvent> feed)
         {
             if (feed == null) throw new ArgumentNullException(nameof(feed));
-            // PASS 1: validate everything first.
+            // PASS 1: validate everything first. r4 (review): validation
+            // runs against a TEMPORARY watermark that advances WITH the
+            // batch, so an in-batch regression like [8,7] or a duplicate
+            // like [8,8] is refused even though both are above the
+            // pre-batch watermark. The committed watermark only moves
+            // after the whole batch proved valid (atomic rejection).
+            ulong watermark = _hasSequence ? _lastSequence : 0UL;
+            bool hasWatermark = _hasSequence;
             foreach (var e in feed)
             {
                 if (e.ObjectId != _target.ObjectId)
                     continue; // another object's event: skipped, not validated
                 if (_target.HandFilter.HasValue && e.Hand != _target.HandFilter.Value)
                     continue;
-                if (_hasSequence && e.Sequence <= _lastSequence)
+                if (hasWatermark && e.Sequence <= watermark)
                     throw new InvalidOperationException(
-                        $"contact feed sequence regressed: {e.Sequence} <= {_lastSequence}");
+                        $"contact feed sequence regressed: {e.Sequence} <= {watermark}");
+                watermark = e.Sequence;
+                hasWatermark = true;
             }
             // PASS 2: commit — the watermark advances only after the whole
             // batch proved valid.

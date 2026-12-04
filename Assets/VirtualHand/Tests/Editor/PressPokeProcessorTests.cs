@@ -278,5 +278,65 @@ namespace Neuralife.VirtualHand.Tests
                 results[0].DisplacementMeters, 1e-9,
                 "without a transform the documented constant fallback applies");
         }
+        // ---- r4 (review): in-batch monotonicity against a TEMPORARY
+        // watermark; atomic rejection of [8,7] and [8,8] ----
+
+        [Test]
+        public void Consume_RefusesInBatchRegression_BothAboveOldWatermark()
+        {
+            // Hour17 counterexample: previous watermark 5, batch [8,7].
+            // Both are above 5, so the old pre-validation passed and the
+            // committed watermark REGRESSED to 7. It must throw and leave
+            // the watermark untouched.
+            var target = new NonGraspActionTarget(objectId: 7, requiredFingerCount: 1);
+            var proc = new PressPokeProcessor(target);
+            proc.ConsumeAuthorizedEvents(new[]
+            {
+                Ev(FingerContactEventType.Down, FingerContactHand.Left,
+                    FingerContactFinger.Index, 7, 5),
+            });
+
+            var regressing = new[]
+            {
+                Ev(FingerContactEventType.Down, FingerContactHand.Left,
+                    FingerContactFinger.Index, 7, 8),
+                Ev(FingerContactEventType.Down, FingerContactHand.Left,
+                    FingerContactFinger.Middle, 7, 7),
+            };
+            Assert.Throws<InvalidOperationException>(() => proc.ConsumeAuthorizedEvents(regressing),
+                "an in-batch regression must be refused atomically");
+
+            // The watermark must NOT have moved (no half-committed state):
+            // sequence 8 remains consumable in a valid later batch.
+            Assert.DoesNotThrow(() => proc.ConsumeAuthorizedEvents(new[]
+            {
+                Ev(FingerContactEventType.Held, FingerContactHand.Left,
+                    FingerContactFinger.Index, 7, 8),
+            }));
+        }
+
+        [Test]
+        public void Consume_RefusesInBatchDuplicate()
+        {
+            // Hour17 counterexample: [8,8] — the duplicate passes any check
+            // that only compares against the pre-batch watermark.
+            var target = new NonGraspActionTarget(objectId: 7, requiredFingerCount: 1);
+            var proc = new PressPokeProcessor(target);
+            proc.ConsumeAuthorizedEvents(new[]
+            {
+                Ev(FingerContactEventType.Down, FingerContactHand.Left,
+                    FingerContactFinger.Index, 7, 5),
+            });
+
+            var duplicate = new[]
+            {
+                Ev(FingerContactEventType.Down, FingerContactHand.Left,
+                    FingerContactFinger.Index, 7, 8),
+                Ev(FingerContactEventType.Down, FingerContactHand.Left,
+                    FingerContactFinger.Middle, 7, 8),
+            };
+            Assert.Throws<InvalidOperationException>(() => proc.ConsumeAuthorizedEvents(duplicate),
+                "an in-batch duplicate sequence must be refused");
+        }
     }
 }
