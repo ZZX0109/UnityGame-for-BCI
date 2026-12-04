@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "neuralife.upper-limb-rig-map-validation/2.0.0",
+  "rigMap": "evidence/upper-limb-rig-map-v2.json",
+  "rigMapSha256": "1fd58d71c8b8b57e40652f88e3ddc84bac6018d1fedf5126170bc350758cdbbe",
+  "unityExportLog": "evidence/upper-limb-rig-map-v2-export.log",
+  "unityExportLogSha256": "7d95760b8d072804241c6f43924f305c7cd5179289315788db841f5074345a11",
+  "unityBatchExport": "PASS",
+  "result": "PASS",
+  "sourceAsset": "Assets/VirtualHand/Prefabs/FirstPersonFullBody.prefab",
+  "rigMapSchemaVersion": "neuralife.upper-limb-rig-map/2.0.0",
+  "scapulaBoneCount": 0,
+  "clavicleArticulationStatus": "clavicle bones are mapped; the current controller does not actuate them; scapula bone count=0",
+  "sides": [
+    {
+      "side": "Left",
+      "clavicle_bind_pose_mapped": true,
+      "upper_arm_forearm_wrist_bind_pose_mapped": true,
+      "hand_control_root_is_non_skinned": true,
+      "hand_skinned_bones": 69,
+      "hand_bind_poses_consistent": true,
+      "shoulder_girdle_articulation_claimed": false
+    },
+    {
+      "side": "Right",
+      "clavicle_bind_pose_mapped": true,
+      "upper_arm_forearm_wrist_bind_pose_mapped": true,
+      "hand_control_root_is_non_skinned": true,
+      "hand_skinned_bones": 69,
+      "hand_bind_poses_consistent": true,
+      "shoulder_girdle_articulation_claimed": false
+    }
+  ],
+  "limitations": [
+    "Clavicle bones are mapped but not actuated by the historical 7-DOF controller.",
+    "No scapula bones or scapula articulation are present in this asset map.",
+    "The map is an asset and software audit, not clinical or human measurement evidence."
+  ]
+}

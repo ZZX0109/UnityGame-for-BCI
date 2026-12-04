@@ -1,0 +1,27 @@
+{
+  "schemaVersion": "neuralife.upper-limb-validation/1.0.0",
+  "sourceCommit": "d6179d2a56570b8c920999b475fc6febcc16b21d",
+  "result": "PASS",
+  "validationKind": "compile-only; no tests executed",
+  "unityVersionFromBeeResponseFiles": "2022.3.62f3c1",
+  "compiler": "Roslyn csc.dll from .NET SDK 10.0.403",
+  "responseFiles": [
+    "Library/Bee/artifacts/1900b0aP.dag/Neuralife.VirtualHand.Runtime.rsp",
+    "Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Editor.rsp",
+    "Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Tests.rsp"
+  ],
+  "assembliesCompiled": [
+    "Neuralife.VirtualHand.Runtime",
+    "Neuralife.VirtualHand.Editor",
+    "Neuralife.VirtualHand.Tests"
+  ],
+  "outputs": "DLL, reference assembly, and response-file outputs were redirected to a temporary directory outside the repository; no Unity Editor process was launched.",
+  "reportedWarnings": [
+    "Assets/VirtualHand/Scripts/Runtime/Diagnostics/GraspLabGeometry.cs(336,71): CS0219 unused local bhz",
+    "Assets/VirtualHand/Scripts/Runtime/Input/HandInputRouter.cs(955,41): CS0252 possible unintended reference comparison",
+    "Assets/VirtualHand/Scripts/Runtime/Tracking/HandTrackingFrameContract.cs(539,26): CS0219 unused local path"
+  ],
+  "unityEditModeTests": "NOT_RUN; Unity processes were active in other worktrees.",
+  "playerBuildAndRuntimeSmoke": "NOT_RUN; requires a Unity Editor build/run.",
+  "rigMapV3Export": "NOT_RUN; requires Unity Editor execution."
+}
