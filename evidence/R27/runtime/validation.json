@@ -77,5 +77,30 @@
     "persistentScreenshotUnchanged": true,
     "latestPersistentTraceUnchanged": true,
     "allPreserved": true
+  },
+  "implementationCommit": "23491ce42e181772e2ad263a16f9ba572590f63a",
+  "implementationBranch": "codex/upper-limb-core-r1",
+  "evidenceOutputDirectoryVariable": "NEURALIFE_UPPER_LIMB_EVIDENCE_DIR",
+  "currentHandoffState": {
+    "blackboardVersion": 2426,
+    "blackboardSha256": "982fd0a412bbd8878772d7b83f2995943c062db8b0c9f66062ea0a80107d6271",
+    "formalCycle": "SAFE_STOP",
+    "strictAuth": "PROVISIONED",
+    "upperLimbTaskRegistered": false,
+    "roleTokenPresent": false,
+    "freeHandSandboxState": "BLOCKED",
+    "freeHandUnmetDependencyCount": 10,
+    "freeHandUnmetDependencyIds": [
+      "CODEX-R19-INTEGRATION-001",
+      "EXT-R19-STAGE2-INHAND",
+      "GLM-H06-111",
+      "CODEX-H06-120",
+      "GLM-H05-102",
+      "CODEX-H02-110",
+      "CODEX-H08-110",
+      "CODEX-H09-110",
+      "GLM-H10-110",
+      "H08/H09/H10/H11 gates PASS on one SHA"
+    ]
   }
 }
