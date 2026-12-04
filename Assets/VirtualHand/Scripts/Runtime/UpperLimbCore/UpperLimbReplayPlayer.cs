@@ -170,8 +170,34 @@ namespace Neuralife.VirtualHand.UpperLimb
                     int timeOrder = File.GetLastWriteTimeUtc(right).CompareTo(File.GetLastWriteTimeUtc(left));
                     return timeOrder != 0 ? timeOrder : string.CompareOrdinal(left, right);
                 });
-                string path = files[0];
-                return TryLoadJsonl(File.ReadAllText(path), path, out error);
+                var candidateErrors = new List<string>();
+                for (int i = 0; i < files.Length; i++)
+                {
+                    string path = files[i];
+                    string candidateError;
+                    try
+                    {
+                        if (TryLoadJsonl(File.ReadAllText(path), path, out candidateError))
+                        {
+                            if (i > 0)
+                                _status += " Skipped " + i.ToString(CultureInfo.InvariantCulture) +
+                                           " newer unusable trace(s).";
+                            error = string.Empty;
+                            return true;
+                        }
+                    }
+                    catch (Exception exception)
+                    {
+                        candidateError = "Could not read file: " + exception.Message;
+                    }
+
+                    candidateErrors.Add(Path.GetFileName(path) + ": " + candidateError);
+                }
+
+                error = "No readable completed upper-limb v2 trace was found in " + traceDirectory +
+                        ". " + string.Join(" | ", candidateErrors.ToArray());
+                ResetLoadState(error);
+                return false;
             }
             catch (Exception exception)
             {

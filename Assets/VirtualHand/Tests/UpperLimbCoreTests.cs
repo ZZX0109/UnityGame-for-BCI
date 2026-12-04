@@ -462,6 +462,64 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void LatestRecordedTraceSkipsTruncatedNewerFile()
+        {
+            const string evidenceDirectoryVariable = "NEURALIFE_UPPER_LIMB_EVIDENCE_DIR";
+            string previousEvidenceDirectory = System.Environment.GetEnvironmentVariable(
+                evidenceDirectoryVariable);
+            string testDirectory = Path.Combine(Path.GetTempPath(),
+                "UpperLimbReplayFallbackTest-" + System.Guid.NewGuid().ToString("N"));
+            var owner = new GameObject("UpperLimbReplayFallbackTest");
+            try
+            {
+                Directory.CreateDirectory(testDirectory);
+                System.Environment.SetEnvironmentVariable(evidenceDirectoryVariable, testDirectory);
+
+                var frame = new UpperLimbMotionFrame
+                {
+                    recordType = "upper_limb_motion_frame",
+                    schemaVersion = 2,
+                    side = SeatedHandSide.Left,
+                    epoch = 1,
+                    revision = 1,
+                    timestampS = 0.1d,
+                    provenance = UpperLimbInputProvenance.Simulated,
+                    originalProvenance = UpperLimbInputProvenance.Simulated,
+                    sourceId = "UpperLimbReplayFallbackTest",
+                    hasPose = true,
+                    isValid = true,
+                    finalHandControls20 = new float[20]
+                };
+                string olderTrace = Path.Combine(testDirectory, "upper-limb-v2-older.ndjson");
+                string truncatedTrace = Path.Combine(testDirectory, "upper-limb-v2-newer.ndjson");
+                string activePartialTrace = Path.Combine(testDirectory, "upper-limb-v2-active.ndjson.partial");
+                File.WriteAllText(olderTrace, JsonUtility.ToJson(frame));
+                File.WriteAllText(truncatedTrace, "{\"recordType\":\"upper_limb_motion_frame\"");
+                File.WriteAllText(activePartialTrace, "incomplete");
+                File.SetLastWriteTimeUtc(olderTrace,
+                    new System.DateTime(2020, 1, 1, 0, 0, 0, System.DateTimeKind.Utc));
+                File.SetLastWriteTimeUtc(truncatedTrace,
+                    new System.DateTime(2021, 1, 1, 0, 0, 0, System.DateTimeKind.Utc));
+                File.SetLastWriteTimeUtc(activePartialTrace,
+                    new System.DateTime(2022, 1, 1, 0, 0, 0, System.DateTimeKind.Utc));
+
+                UpperLimbReplayPlayer player = owner.AddComponent<UpperLimbReplayPlayer>();
+                Assert.That(player.TryLoadLatestRecordedTrace(out string error), Is.True, error);
+                Assert.That(player.LoadedSource, Is.EqualTo(olderTrace));
+                Assert.That(player.FrameCount, Is.EqualTo(1));
+                Assert.That(player.Status, Does.Contain("Skipped 1 newer unusable trace"));
+            }
+            finally
+            {
+                System.Environment.SetEnvironmentVariable(evidenceDirectoryVariable,
+                    previousEvidenceDirectory);
+                Object.DestroyImmediate(owner);
+                if (Directory.Exists(testDirectory))
+                    Directory.Delete(testDirectory, true);
+            }
+        }
+
+        [Test]
         public void CapturedUpperLimbSmokeTraceCanBeLoadedForReplay()
         {
             string projectRoot = Directory.GetParent(Application.dataPath).FullName;
@@ -1004,6 +1062,48 @@ namespace Neuralife.VirtualHand.Tests
             finally
             {
                 Object.DestroyImmediate(owner);
+            }
+        }
+
+        [Test]
+        public void RecorderPublishesOnlyCompletedNdjsonAfterCleanStop()
+        {
+            const string evidenceDirectoryVariable = "NEURALIFE_UPPER_LIMB_EVIDENCE_DIR";
+            string previousEvidenceDirectory = System.Environment.GetEnvironmentVariable(
+                evidenceDirectoryVariable);
+            string testDirectory = System.IO.Path.Combine(System.IO.Path.GetTempPath(),
+                "UpperLimbTraceRecorderTest-" + System.Guid.NewGuid().ToString("N"));
+            var owner = new GameObject("UpperLimbTraceRecorderFinalizeTest");
+            try
+            {
+                System.Environment.SetEnvironmentVariable(evidenceDirectoryVariable, testDirectory);
+                BilateralUpperLimbController controller = owner.AddComponent<BilateralUpperLimbController>();
+                UpperLimbTraceRecorder recorder = owner.AddComponent<UpperLimbTraceRecorder>();
+                recorder.controller = controller;
+                recorder.recordOnStart = false;
+
+                Assert.That(recorder.StartRecording(out string error), Is.True, error);
+                string activePath = recorder.FilePath;
+                Assert.That(System.IO.File.Exists(activePath), Is.True);
+                Assert.That(activePath, Does.EndWith(".ndjson.partial"));
+                recorder.StopRecording();
+
+                string completedPath = recorder.FilePath;
+                Assert.That(recorder.IsRecording, Is.False);
+                Assert.That(recorder.LastError, Is.Empty);
+                Assert.That(completedPath, Does.EndWith(".ndjson"));
+                Assert.That(System.IO.File.Exists(completedPath), Is.True);
+                Assert.That(System.IO.File.Exists(activePath), Is.False);
+                Assert.That(System.IO.Directory.GetFiles(testDirectory,
+                    "upper-limb-v2-*.ndjson").Length, Is.EqualTo(1));
+            }
+            finally
+            {
+                System.Environment.SetEnvironmentVariable(evidenceDirectoryVariable,
+                    previousEvidenceDirectory);
+                Object.DestroyImmediate(owner);
+                if (System.IO.Directory.Exists(testDirectory))
+                    System.IO.Directory.Delete(testDirectory, true);
             }
         }
 

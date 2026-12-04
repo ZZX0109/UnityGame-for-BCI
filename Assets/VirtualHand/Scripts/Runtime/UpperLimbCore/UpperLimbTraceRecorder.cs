@@ -56,7 +56,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 string directory = UpperLimbLabEvidenceCapture.ResolveEvidenceDirectory(folderName);
                 Directory.CreateDirectory(directory);
                 string fileName = "upper-limb-v2-" + DateTime.UtcNow.ToString("yyyyMMddTHHmmssfffZ") +
-                    "-" + Guid.NewGuid().ToString("N") + ".ndjson";
+                    "-" + Guid.NewGuid().ToString("N") + ".ndjson.partial";
                 _filePath = Path.Combine(directory, fileName);
                 _writer = new StreamWriter(_filePath, false, new UTF8Encoding(false));
                 _writer.AutoFlush = false;
@@ -160,12 +160,14 @@ namespace Neuralife.VirtualHand.UpperLimb
             if (writer == null) return;
             _writer = null;
             Unsubscribe();
+            bool canFinalize = true;
             try
             {
                 writer.Flush();
             }
             catch (Exception exception)
             {
+                canFinalize = false;
                 _lastError = "Final flush failed: " + exception.Message;
                 Debug.LogError("[UpperLimbTraceRecorder] " + _lastError);
             }
@@ -175,9 +177,29 @@ namespace Neuralife.VirtualHand.UpperLimb
             }
             catch (Exception exception)
             {
+                canFinalize = false;
                 _lastError = string.IsNullOrEmpty(_lastError)
                     ? "Close failed: " + exception.Message
                     : _lastError + " | Close failed: " + exception.Message;
+                Debug.LogError("[UpperLimbTraceRecorder] " + _lastError);
+            }
+            if (!canFinalize || string.IsNullOrEmpty(_filePath)) return;
+            const string partialSuffix = ".partial";
+            if (!_filePath.EndsWith(".ndjson" + partialSuffix, StringComparison.OrdinalIgnoreCase))
+            {
+                _lastError = "Completed trace path did not have the expected .ndjson.partial suffix.";
+                Debug.LogError("[UpperLimbTraceRecorder] " + _lastError);
+                return;
+            }
+            string completedPath = _filePath.Substring(0, _filePath.Length - partialSuffix.Length);
+            try
+            {
+                File.Move(_filePath, completedPath);
+                _filePath = completedPath;
+            }
+            catch (Exception exception)
+            {
+                _lastError = "Could not publish completed trace: " + exception.Message;
                 Debug.LogError("[UpperLimbTraceRecorder] " + _lastError);
             }
         }
