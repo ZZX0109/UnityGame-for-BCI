@@ -1,0 +1,11 @@
+{
+  "task": "GLM-H10-110",
+  "round": "r1",
+  "testFilter": "Neuralife.VirtualHand.Tests.ArticulatedInteractionProfileTests",
+  "platform": "EditMode",
+  "result": "Passed",
+  "passed": 3,
+  "failed": 0,
+  "total": 3,
+  "xml": "evidence/unity-r1.xml"
+}

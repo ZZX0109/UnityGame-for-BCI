@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Passed" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-04 02:19:27Z" end-time="2026-12-04 02:19:27Z" duration="0.0403996">
+  <test-suite type="TestSuite" id="1814" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="712" result="Passed" start-time="2026-12-04 02:19:27Z" end-time="2026-12-04 02:19:27Z" duration="0.040400" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2611" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/user/Desktop/Neuralife-worktrees/VH72-dev-20261203/glm-h10-110-object-profiles/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="662" result="Passed" start-time="2026-12-04 02:19:27Z" end-time="2026-12-04 02:19:27Z" duration="0.032127" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="38208" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2612" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="660" result="Passed" start-time="2026-12-04 02:19:27Z" end-time="2026-12-04 02:19:27Z" duration="0.031535" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2613" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="660" result="Passed" start-time="2026-12-04 02:19:27Z" end-time="2026-12-04 02:19:27Z" duration="0.028165" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2615" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="635" result="Passed" start-time="2026-12-04 02:19:27Z" end-time="2026-12-04 02:19:27Z" duration="0.025085" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2005" name="ArticulatedInteractionProfileTests" fullname="Neuralife.VirtualHand.Tests.ArticulatedInteractionProfileTests" classname="Neuralife.VirtualHand.Tests.ArticulatedInteractionProfileTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-04 02:19:27Z" end-time="2026-12-04 02:19:27Z" duration="0.018636" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2006" name="CompositeColliders_RejectsMissingNullAndDuplicateBindings" fullname="Neuralife.VirtualHand.Tests.ArticulatedInteractionProfileTests.CompositeColliders_RejectsMissingNullAndDuplicateBindings" methodname="CompositeColliders_RejectsMissingNullAndDuplicateBindings" classname="Neuralife.VirtualHand.Tests.ArticulatedInteractionProfileTests" runstate="Runnable" seed="680537894" result="Passed" start-time="2026-12-04 02:19:27Z" end-time="2026-12-04 02:19:27Z" duration="0.007898" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2007" name="HingeSliderLimits_OrderedFinite_Normalised" fullname="Neuralife.VirtualHand.Tests.ArticulatedInteractionProfileTests.HingeSliderLimits_OrderedFinite_Normalised" methodname="HingeSliderLimits_OrderedFinite_Normalised" classname="Neuralife.VirtualHand.Tests.ArticulatedInteractionProfileTests" runstate="Runnable" seed="1524321178" result="Passed" start-time="2026-12-04 02:19:27Z" end-time="2026-12-04 02:19:27Z" duration="0.003189" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2008" name="ScrewInsertion_PitchDepthConsistency" fullname="Neuralife.VirtualHand.Tests.ArticulatedInteractionProfileTests.ScrewInsertion_PitchDepthConsistency" methodname="ScrewInsertion_PitchDepthConsistency" classname="Neuralife.VirtualHand.Tests.ArticulatedInteractionProfileTests" runstate="Runnable" seed="658994471" result="Passed" start-time="2026-12-04 02:19:27Z" end-time="2026-12-04 02:19:27Z" duration="0.000284" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
