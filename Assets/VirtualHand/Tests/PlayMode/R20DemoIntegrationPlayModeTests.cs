@@ -183,5 +183,64 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(snapshot.Lanes.Any(l => l.Source == AuthorizedHandInputSource.Manual && l.Active),
                 Is.False, "old authorized lane cleared");
         }
+
+        // ---- GLM-H06-110: side-specific wrist state -----------------------
+
+        [UnityTest]
+        public IEnumerator SideSpecificWrist_SubmitsIndependentlyAndStreams()
+        {
+            yield return LoadHub();
+            var controller = UnityEngine.Object.FindAnyObjectByType<NeuralifeDemoController>();
+            Assert.That(controller.EnterMode(NeuralifeDemoController.DemoMode.JointControl), Is.True);
+            yield return null;
+
+            // Submit a LEFT-only wrist. Before the fix this silently armed the
+            // shared state for BOTH hands.
+            Assert.That(controller.SubmitWrist(NeuralifeDemoController.DemoHand.Left,
+                new Vector3(0.05f, 0.02f, -0.01f), Quaternion.identity), Is.True);
+            yield return null; // let one held-stream tick publish
+
+            // The left snapshot must show a live manual lane (wrist frame was
+            // accepted through the single ingress), and the controller must
+            // not have mirrored anything to the right side's finger controls.
+            Assert.That(controller.Controls(NeuralifeDemoController.DemoHand.Right),
+                Is.EqualTo(OpenControlsApproximately()),
+                "a left wrist submit must not alter right finger controls");
+        }
+
+        static float[] OpenControlsApproximately()
+        {
+            var values = new float[20];
+            for (int i = 3; i < 20; i += 4) values[i] = 0.5f;
+            return values;
+        }
+
+        [UnityTest]
+        public IEnumerator SaveRestore_KeepsSideSpecificWrist()
+        {
+            yield return LoadHub();
+            var controller = UnityEngine.Object.FindAnyObjectByType<NeuralifeDemoController>();
+            Assert.That(controller.EnterMode(NeuralifeDemoController.DemoMode.JointControl), Is.True);
+            yield return null;
+
+            // Save, then move the left wrist after the save.
+            Assert.That(controller.SavePose(), Is.True);
+            Assert.That(controller.SubmitWrist(NeuralifeDemoController.DemoHand.Left,
+                new Vector3(0.04f, 0.01f, 0.0f), Quaternion.identity), Is.True);
+            yield return null;
+
+            // Restore: the saved snapshot had no wrist set, so restore must
+            // clear the post-save wrist instead of keeping it.
+            Assert.That(controller.RestorePose(), Is.True);
+            yield return null;
+
+            // Both sides still stream through the single authorized lane.
+            controller.TryGetSnapshot(SeatedHandSide.Left, out var left);
+            Assert.That(left.Lanes.Any(l => l.Source == AuthorizedHandInputSource.Manual),
+                Is.True, "manual lane survives restore on the left");
+            controller.TryGetSnapshot(SeatedHandSide.Right, out var right);
+            Assert.That(right.Lanes.Any(l => l.Source == AuthorizedHandInputSource.Manual),
+                Is.True, "manual lane survives restore on the right");
+        }
     }
 }

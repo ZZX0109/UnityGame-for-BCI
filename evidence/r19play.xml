@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="7" result="Passed" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-04 02:04:16Z" end-time="2026-12-04 02:04:16Z" duration="0.1967519">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="119" result="Passed" start-time="2026-12-04 02:04:16Z" end-time="2026-12-04 02:04:16Z" duration="0.196752" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1153" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/<user>/Desktop/Neuralife-worktrees/VH72-dev-20261203/glm-h06-110/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="119" result="Passed" start-time="2026-12-04 02:04:16Z" end-time="2026-12-04 02:04:16Z" duration="0.189675" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="29092" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1154" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="115" result="Passed" start-time="2026-12-04 02:04:16Z" end-time="2026-12-04 02:04:16Z" duration="0.188531" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1155" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="115" result="Passed" start-time="2026-12-04 02:04:16Z" end-time="2026-12-04 02:04:16Z" duration="0.187758" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1157" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="100" result="Passed" start-time="2026-12-04 02:04:16Z" end-time="2026-12-04 02:04:16Z" duration="0.186712" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1158" name="R19" fullname="Neuralife.VirtualHand.PlayTests.R19" runstate="Runnable" testcasecount="21" result="Passed" start-time="2026-12-04 02:04:16Z" end-time="2026-12-04 02:04:16Z" duration="0.185468" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1145" name="PhysicalGraspPhysicsPlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-04 02:04:16Z" end-time="2026-12-04 02:04:16Z" duration="0.184346" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1146" name="Attach_UsesRealConfigurableJointAndTracksTranslation" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests.Attach_UsesRealConfigurableJointAndTracksTranslation" methodname="Attach_UsesRealConfigurableJointAndTracksTranslation" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests" runstate="Runnable" seed="1725636164" result="Passed" start-time="2026-12-04 02:04:16Z" end-time="2026-12-04 02:04:16Z" duration="0.060077" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                </test-case>
+                <test-case id="1147" name="JointDrive_TracksRotationWithoutTransformTeleport" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests.JointDrive_TracksRotationWithoutTransformTeleport" methodname="JointDrive_TracksRotationWithoutTransformTeleport" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests" runstate="Runnable" seed="662186430" result="Passed" start-time="2026-12-04 02:04:16Z" end-time="2026-12-04 02:04:16Z" duration="0.032890" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                </test-case>
+                <test-case id="1151" name="LowFrictionLightBody_TracksBetterThanHighFrictionHeavyBody" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests.LowFrictionLightBody_TracksBetterThanHighFrictionHeavyBody" methodname="LowFrictionLightBody_TracksBetterThanHighFrictionHeavyBody" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests" runstate="Runnable" seed="196240495" result="Passed" start-time="2026-12-04 02:04:16Z" end-time="2026-12-04 02:04:16Z" duration="0.007051" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                </test-case>
+                <test-case id="1152" name="NonFiniteAnchorAndPose_AreRejectedWithoutPoisoningPhysics" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests.NonFiniteAnchorAndPose_AreRejectedWithoutPoisoningPhysics" methodname="NonFiniteAnchorAndPose_AreRejectedWithoutPoisoningPhysics" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests" runstate="Runnable" seed="1607827493" result="Passed" start-time="2026-12-04 02:04:16Z" end-time="2026-12-04 02:04:16Z" duration="0.005032" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                </test-case>
+                <test-case id="1149" name="Release_StopsFollowingAndRestoresGravityLifecycle" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests.Release_StopsFollowingAndRestoresGravityLifecycle" methodname="Release_StopsFollowingAndRestoresGravityLifecycle" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests" runstate="Runnable" seed="1908749311" result="Passed" start-time="2026-12-04 02:04:16Z" end-time="2026-12-04 02:04:16Z" duration="0.020519" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                </test-case>
+                <test-case id="1148" name="Transfer_PreservesOneJointAndTracksOnlyReceivingAnchor" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests.Transfer_PreservesOneJointAndTracksOnlyReceivingAnchor" methodname="Transfer_PreservesOneJointAndTracksOnlyReceivingAnchor" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests" runstate="Runnable" seed="1114265871" result="Passed" start-time="2026-12-04 02:04:16Z" end-time="2026-12-04 02:04:16Z" duration="0.025597" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                </test-case>
+                <test-case id="1150" name="TwoObjects_HaveIndependentBindingsAndOppositeMotion" fullname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests.TwoObjects_HaveIndependentBindingsAndOppositeMotion" methodname="TwoObjects_HaveIndependentBindingsAndOppositeMotion" classname="Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspPhysicsPlayModeTests" runstate="Runnable" seed="1755773832" result="Passed" start-time="2026-12-04 02:04:16Z" end-time="2026-12-04 02:04:16Z" duration="0.025378" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

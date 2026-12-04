@@ -61,9 +61,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         readonly float[] _leftControls = OpenControls();
         readonly float[] _rightControls = OpenControls();
-        Vector3 _wristPosition;
-        Quaternion _wristRotation = Quaternion.identity;
-        bool _wristSet;
+        // GLM-H06-110: wrist state is SIDE-SPECIFIC — R20's Host/Router
+        // support independent wrist frames per hand, so sharing one target
+        // between both hands silently mirrored a left-only wrist onto the
+        // right (and vice versa).
+        readonly Vector3[] _wristPositions = new Vector3[2];
+        readonly Quaternion[] _wristRotations =
+            { Quaternion.identity, Quaternion.identity };
+        readonly bool[] _wristSetPerSide = new bool[2];
         int _lastSubmitFrame = -1;
         int _heldFrames;
         bool _manualAuthorizedThisMode;
@@ -127,8 +132,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             foreach (var name in new[] {
                 "ContactGraspStatus", "PhysicalGraspStatus",   // giant center texts
                 "FiveFingerContactVisualization",              // contact-normal lines
-                "ReusableContactTargets" })                    // debug target markers
+                "PhysicalPlacementGoals" })                    // placement-goal ghosts
             {
+                // NB: ReusableContactTargets (the parents of the three live
+                // PhysicalGraspBody instances) must stay active — deactivating
+                // it detaches the colliders from physics (attachedRigidbody
+                // resolves null on an inactive hierarchy) and fails lab reset.
                 var go = GameObject.Find(name);
                 if (go != null) go.SetActive(false);
             }
@@ -266,7 +275,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _status = string.Empty;
             // A new mode starts from the open pose with no wrist, otherwise the
             // previous mode's held pose would stream into the next one.
-            _wristSet = false;
+            // GLM-H06-110: per-side wrist state, both sides cleared.
+            _wristSetPerSide[0] = false;
+            _wristSetPerSide[1] = false;
             Array.Copy(OpenControls(), _leftControls, 20);
             Array.Copy(OpenControls(), _rightControls, 20);
 
@@ -366,15 +377,20 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             return _host.TrySubmitAuthorizedInput(_grant, in frame, out var decision) && decision.Accepted;
         }
 
-        /// <summary>Wrist pose for the same authorized lane (metres, whole quaternion).</summary>
+        /// <summary>
+        /// Wrist pose for the same authorized lane (metres, whole quaternion).
+        /// GLM-H06-110: side-specific — a left wrist submit no longer
+        /// overwrites the right hand's target.
+        /// </summary>
         public bool SubmitWrist(DemoHand hand, Vector3 positionM, Quaternion rotation)
         {
             if (CurrentMode != DemoMode.JointControl || _grant == null)
                 return false;
+            int slot = hand == DemoHand.Left ? 0 : 1;
             _lastSubmitFrame = Time.frameCount;
-            _wristPosition = positionM;
-            _wristRotation = rotation;
-            _wristSet = true;
+            _wristPositions[slot] = positionM;
+            _wristRotations[slot] = rotation;
+            _wristSetPerSide[slot] = true;
             var side = hand == DemoHand.Left ? SeatedHandSide.Left : SeatedHandSide.Right;
             // A wrist update must not touch the joint pose: the operator is
             // moving the hand, not resetting the fingers to open.
@@ -426,10 +442,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         void StreamHeldPose(SeatedHandSide side, float[] controls)
         {
             _revision++;
+            // GLM-H06-110: the held stream now carries the SIDE-SPECIFIC
+            // wrist (finger frames no longer omit wrist state when one was
+            // submitted for that side).
+            int slot = side == SeatedHandSide.Left ? 0 : 1;
             var frame = new AuthorizedHandInputFrame(side, AuthorizedHandInputSource.Manual,
                 ManualSourceId, _epoch, _revision, StampFor(_revision),
-                (float[])controls.Clone(), hasWrist: _wristSet,
-                wristPositionM: _wristPosition, wristRotationXyzw: _wristRotation);
+                (float[])controls.Clone(), hasWrist: _wristSetPerSide[slot],
+                wristPositionM: _wristPositions[slot],
+                wristRotationXyzw: _wristRotations[slot]);
             if (_host.TrySubmitAuthorizedInput(_grant, in frame, out var decision) ||
                 decision.Accepted)
                 return;
@@ -557,15 +578,18 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     controls[i] = GUILayout.HorizontalSlider(controls[i], 0f, 1f, GUILayout.Width(300f));
                 if (GUILayout.Button("Apply " + hand + " 20 channels"))
                     SubmitManual(hand, controls);
-            }
-            _wristPosition = new Vector3(
-                GUILayout.HorizontalSlider(_wristPosition.x, -0.2f, 0.2f, GUILayout.Width(200f)),
-                GUILayout.HorizontalSlider(_wristPosition.y, -0.2f, 0.2f, GUILayout.Width(200f)),
-                GUILayout.HorizontalSlider(_wristPosition.z, -0.2f, 0.2f, GUILayout.Width(200f)));
-            if (GUILayout.Button("Apply wrist pose (both hands)"))
-            {
-                SubmitWrist(DemoHand.Left, _wristPosition, _wristRotation);
-                SubmitWrist(DemoHand.Right, _wristPosition, _wristRotation);
+
+                // GLM-H06-110: per-side wrist editing (was one shared set of
+                // sliders feeding both hands).
+                int slot = hand == DemoHand.Left ? 0 : 1;
+                GUILayout.Label(hand + " wrist (m, side-specific" +
+                                (_wristSetPerSide[slot] ? ", set)" : ", unset)"));
+                _wristPositions[slot] = new Vector3(
+                    GUILayout.HorizontalSlider(_wristPositions[slot].x, -0.2f, 0.2f, GUILayout.Width(200f)),
+                    GUILayout.HorizontalSlider(_wristPositions[slot].y, -0.2f, 0.2f, GUILayout.Width(200f)),
+                    GUILayout.HorizontalSlider(_wristPositions[slot].z, -0.2f, 0.2f, GUILayout.Width(200f)));
+                if (GUILayout.Button("Apply " + hand + " wrist pose"))
+                    SubmitWrist(hand, _wristPositions[slot], _wristRotations[slot]);
             }
             if (GUILayout.Button("Natural / open pose"))
             {
@@ -573,17 +597,19 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 SubmitManual(DemoHand.Right, OpenControls());
             }
             if (GUILayout.Button("Save pose (memory)"))
-                _savedPose = true;
+                SavePose();
             if (_savedPose && GUILayout.Button("Restore saved pose"))
-            {
-                if (_savedLeft != null) SubmitManual(DemoHand.Left, _savedLeft);
-                if (_savedRight != null) SubmitManual(DemoHand.Right, _savedRight);
-            }
+                RestorePose();
         }
 
         bool _savedPose;
         float[] _savedLeft;
         float[] _savedRight;
+        // GLM-H06-110: save/restore now covers the side-specific wrist too
+        // (previously fingers-only, so a restored pose lost the wrist).
+        Vector3[] _savedWristPositions = new Vector3[2];
+        Quaternion[] _savedWristRotations = new Quaternion[2];
+        bool[] _savedWristSetPerSide = new bool[2];
 
         void DrawReplayPanel()
         {
@@ -656,6 +682,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             _savedLeft = Controls(DemoHand.Left);
             _savedRight = Controls(DemoHand.Right);
+            // GLM-H06-110: include the side-specific wrist in the snapshot.
+            for (int slot = 0; slot < 2; slot++)
+            {
+                _savedWristPositions[slot] = _wristPositions[slot];
+                _savedWristRotations[slot] = _wristRotations[slot];
+                _savedWristSetPerSide[slot] = _wristSetPerSide[slot];
+            }
             _savedPose = true;
             return true;
         }
@@ -664,8 +697,25 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             if (!_savedPose || _savedLeft == null || _savedRight == null)
                 return false;
-            return SubmitManual(DemoHand.Left, _savedLeft) &
-                   SubmitManual(DemoHand.Right, _savedRight);
+            bool fingers = SubmitManual(DemoHand.Left, _savedLeft) &
+                           SubmitManual(DemoHand.Right, _savedRight);
+            // GLM-H06-110: wrist is restored per side, only for sides that
+            // had a wrist set when saved; a side without wrist stays
+            // finger-only (its previous wrist target is cleared on restore).
+            _wristSetPerSide[0] = _savedWristSetPerSide[0];
+            _wristSetPerSide[1] = _savedWristSetPerSide[1];
+            for (int slot = 0; slot < 2; slot++)
+            {
+                _wristPositions[slot] = _savedWristPositions[slot];
+                _wristRotations[slot] = _savedWristRotations[slot];
+            }
+            bool leftOk = !_savedWristSetPerSide[0] ||
+                          SubmitWrist(DemoHand.Left, _savedWristPositions[0],
+                              _savedWristRotations[0]);
+            bool rightOk = !_savedWristSetPerSide[1] ||
+                           SubmitWrist(DemoHand.Right, _savedWristPositions[1],
+                               _savedWristRotations[1]);
+            return fingers && leftOk && rightOk;
         }
     }
 }

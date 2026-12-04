@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="6" result="Failed(Child)" total="6" passed="0" failed="6" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-04 01:19:21Z" end-time="2026-12-04 01:19:23Z" duration="2.4471372">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="117" result="Failed" site="Child" start-time="2026-12-04 01:19:21Z" end-time="2026-12-04 01:19:23Z" duration="2.447137" total="6" passed="0" failed="6" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1151" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/<user>/Desktop/Neuralife-worktrees/VH72-dev-20261203/glm-h06-110/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="117" result="Failed" site="Child" start-time="2026-12-04 01:19:21Z" end-time="2026-12-04 01:19:23Z" duration="2.440006" total="6" passed="0" failed="6" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="29260" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1152" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="113" result="Failed" site="Child" start-time="2026-12-04 01:19:21Z" end-time="2026-12-04 01:19:23Z" duration="2.438843" total="6" passed="0" failed="6" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1153" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="113" result="Failed" site="Child" start-time="2026-12-04 01:19:21Z" end-time="2026-12-04 01:19:23Z" duration="2.438023" total="6" passed="0" failed="6" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1155" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="98" result="Failed" site="Child" start-time="2026-12-04 01:19:21Z" end-time="2026-12-04 01:19:23Z" duration="2.436940" total="6" passed="0" failed="6" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1106" name="R20DemoIntegrationPlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests" classname="Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests" runstate="Runnable" testcasecount="6" result="Failed" site="Child" start-time="2026-12-04 01:19:21Z" end-time="2026-12-04 01:19:23Z" duration="2.435151" total="6" passed="0" failed="6" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1107" name="HubEntersAllFourModesWithoutSecondProductionChain" fullname="Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.HubEntersAllFourModesWithoutSecondProductionChain" methodname="HubEntersAllFourModesWithoutSecondProductionChain" classname="Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests" runstate="Runnable" seed="1032014865" result="Failed" start-time="2026-12-04 01:19:21Z" end-time="2026-12-04 01:19:21Z" duration="0.532602" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[Unhandled log message: '[Exception] InvalidOperationException: MissingCollider: every collider must be non-null and attached to the declared Rigidbody'. Use UnityEngine.TestTools.LogAssert.Expect]]></message>
+                  <stack-trace><![CDATA[Neuralife.VirtualHand.Interaction.Grasp.Physics.PhysicalGraspBody.ApplyProfile () (at Assets/VirtualHand/Scripts/Runtime/Interaction/Grasp/Physics/PhysicalGraspBody.cs:130)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.PhysicalGraspLabDriver.ApplyProfile (Neuralife.VirtualHand.Interaction.Grasp.Physics.PhysicalGraspBody profile, System.Single massKg, System.Single staticFriction, System.Single dynamicFriction) (at Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs:1064)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.PhysicalGraspLabDriver.RestoreBodies () (at Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs:1026)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.PhysicalGraspLabDriver.ResetPipelineAndBodies (System.Boolean preserveEvidence) (at Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs:857)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.PhysicalGraspLabDriver.ResetLab () (at Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs:374)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.NeuralifeDemoController.ClearModeState () (at Assets/VirtualHand/Experiments/PhysicalGrasp/NeuralifeDemoController.cs:276)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.NeuralifeDemoController.EnterMode (Neuralife.VirtualHand.Experiments.PhysicalGrasp.NeuralifeDemoController+DemoMode mode) (at Assets/VirtualHand/Experiments/PhysicalGrasp/NeuralifeDemoController.cs:203)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.NeuralifeDemoController+<Start>d__40.MoveNext () (at Assets/VirtualHand/Experiments/PhysicalGrasp/NeuralifeDemoController.cs:106)
+UnityEngine.SetupCoroutine.InvokeMoveNext (System.Collections.IEnumerator enumerator, System.IntPtr returnValueAddress) (at <8cdc7e7e8a17404287a8b220eb9eec72>:0)
+
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+InvalidOperationException: MissingCollider: every collider must be non-null and attached to the declared Rigidbody
+]]></output>
+              </test-case>
+              <test-case id="1108" name="JointControlAuthorizedInputMovesRealElenaBone" fullname="Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.JointControlAuthorizedInputMovesRealElenaBone" methodname="JointControlAuthorizedInputMovesRealElenaBone" classname="Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests" runstate="Runnable" seed="1757655816" result="Failed" start-time="2026-12-04 01:19:21Z" end-time="2026-12-04 01:19:22Z" duration="0.375314" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[Unhandled log message: '[Exception] InvalidOperationException: MissingCollider: every collider must be non-null and attached to the declared Rigidbody'. Use UnityEngine.TestTools.LogAssert.Expect]]></message>
+                  <stack-trace><![CDATA[Neuralife.VirtualHand.Interaction.Grasp.Physics.PhysicalGraspBody.ApplyProfile () (at Assets/VirtualHand/Scripts/Runtime/Interaction/Grasp/Physics/PhysicalGraspBody.cs:130)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.PhysicalGraspLabDriver.ApplyProfile (Neuralife.VirtualHand.Interaction.Grasp.Physics.PhysicalGraspBody profile, System.Single massKg, System.Single staticFriction, System.Single dynamicFriction) (at Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs:1064)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.PhysicalGraspLabDriver.RestoreBodies () (at Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs:1026)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.PhysicalGraspLabDriver.ResetPipelineAndBodies (System.Boolean preserveEvidence) (at Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs:857)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.PhysicalGraspLabDriver.ResetLab () (at Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs:374)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.NeuralifeDemoController.ClearModeState () (at Assets/VirtualHand/Experiments/PhysicalGrasp/NeuralifeDemoController.cs:276)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.NeuralifeDemoController.EnterMode (Neuralife.VirtualHand.Experiments.PhysicalGrasp.NeuralifeDemoController+DemoMode mode) (at Assets/VirtualHand/Experiments/PhysicalGrasp/NeuralifeDemoController.cs:203)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.NeuralifeDemoController+<Start>d__40.MoveNext () (at Assets/VirtualHand/Experiments/PhysicalGrasp/NeuralifeDemoController.cs:106)
+UnityEngine.SetupCoroutine.InvokeMoveNext (System.Collections.IEnumerator enumerator, System.IntPtr returnValueAddress) (at <8cdc7e7e8a17404287a8b220eb9eec72>:0)
+
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+InvalidOperationException: MissingCollider: every collider must be non-null and attached to the declared Rigidbody
+]]></output>
+              </test-case>
+              <test-case id="1111" name="KeyboardPrototypeOutputsShortTextThroughIngress" fullname="Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.KeyboardPrototypeOutputsShortTextThroughIngress" methodname="KeyboardPrototypeOutputsShortTextThroughIngress" classname="Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests" runstate="Runnable" seed="1320372379" result="Failed" start-time="2026-12-04 01:19:22Z" end-time="2026-12-04 01:19:22Z" duration="0.373417" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[Unhandled log message: '[Exception] InvalidOperationException: MissingCollider: every collider must be non-null and attached to the declared Rigidbody'. Use UnityEngine.TestTools.LogAssert.Expect]]></message>
+                  <stack-trace><![CDATA[Neuralife.VirtualHand.Interaction.Grasp.Physics.PhysicalGraspBody.ApplyProfile () (at Assets/VirtualHand/Scripts/Runtime/Interaction/Grasp/Physics/PhysicalGraspBody.cs:130)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.PhysicalGraspLabDriver.ApplyProfile (Neuralife.VirtualHand.Interaction.Grasp.Physics.PhysicalGraspBody profile, System.Single massKg, System.Single staticFriction, System.Single dynamicFriction) (at Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs:1064)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.PhysicalGraspLabDriver.RestoreBodies () (at Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs:1026)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.PhysicalGraspLabDriver.ResetPipelineAndBodies (System.Boolean preserveEvidence) (at Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs:857)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.PhysicalGraspLabDriver.ResetLab () (at Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs:374)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.NeuralifeDemoController.ClearModeState () (at Assets/VirtualHand/Experiments/PhysicalGrasp/NeuralifeDemoController.cs:276)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.NeuralifeDemoController.EnterMode (Neuralife.VirtualHand.Experiments.PhysicalGrasp.NeuralifeDemoController+DemoMode mode) (at Assets/VirtualHand/Experiments/PhysicalGrasp/NeuralifeDemoController.cs:203)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.NeuralifeDemoController+<Start>d__40.MoveNext () (at Assets/VirtualHand/Experiments/PhysicalGrasp/NeuralifeDemoController.cs:106)
+UnityEngine.SetupCoroutine.InvokeMoveNext (System.Collections.IEnumerator enumerator, System.IntPtr returnValueAddress) (at <8cdc7e7e8a17404287a8b220eb9eec72>:0)
+
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+InvalidOperationException: MissingCollider: every collider must be non-null and attached to the declared Rigidbody
+]]></output>
+              </test-case>
+              <test-case id="1112" name="ModeSwitchLeavesNoStaleGrantOrPendingTarget" fullname="Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.ModeSwitchLeavesNoStaleGrantOrPendingTarget" methodname="ModeSwitchLeavesNoStaleGrantOrPendingTarget" classname="Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests" runstate="Runnable" seed="1349626118" result="Failed" start-time="2026-12-04 01:19:22Z" end-time="2026-12-04 01:19:23Z" duration="0.376229" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[Unhandled log message: '[Exception] InvalidOperationException: MissingCollider: every collider must be non-null and attached to the declared Rigidbody'. Use UnityEngine.TestTools.LogAssert.Expect]]></message>
+                  <stack-trace><![CDATA[Neuralife.VirtualHand.Interaction.Grasp.Physics.PhysicalGraspBody.ApplyProfile () (at Assets/VirtualHand/Scripts/Runtime/Interaction/Grasp/Physics/PhysicalGraspBody.cs:130)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.PhysicalGraspLabDriver.ApplyProfile (Neuralife.VirtualHand.Interaction.Grasp.Physics.PhysicalGraspBody profile, System.Single massKg, System.Single staticFriction, System.Single dynamicFriction) (at Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs:1064)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.PhysicalGraspLabDriver.RestoreBodies () (at Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs:1026)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.PhysicalGraspLabDriver.ResetPipelineAndBodies (System.Boolean preserveEvidence) (at Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs:857)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.PhysicalGraspLabDriver.ResetLab () (at Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs:374)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.NeuralifeDemoController.ClearModeState () (at Assets/VirtualHand/Experiments/PhysicalGrasp/NeuralifeDemoController.cs:276)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.NeuralifeDemoController.EnterMode (Neuralife.VirtualHand.Experiments.PhysicalGrasp.NeuralifeDemoController+DemoMode mode) (at Assets/VirtualHand/Experiments/PhysicalGrasp/NeuralifeDemoController.cs:203)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.NeuralifeDemoController+<Start>d__40.MoveNext () (at Assets/VirtualHand/Experiments/PhysicalGrasp/NeuralifeDemoController.cs:106)
+UnityEngine.SetupCoroutine.InvokeMoveNext (System.Collections.IEnumerator enumerator, System.IntPtr returnValueAddress) (at <8cdc7e7e8a17404287a8b220eb9eec72>:0)
+
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+InvalidOperationException: MissingCollider: every collider must be non-null and attached to the declared Rigidbody
+]]></output>
+              </test-case>
+              <test-case id="1109" name="PhysicalReplayStillCompletesOneGrasp" fullname="Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.PhysicalReplayStillCompletesOneGrasp" methodname="PhysicalReplayStillCompletesOneGrasp" classname="Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests" runstate="Runnable" seed="330272628" result="Failed" start-time="2026-12-04 01:19:23Z" end-time="2026-12-04 01:19:23Z" duration="0.376161" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[Unhandled log message: '[Exception] InvalidOperationException: MissingCollider: every collider must be non-null and attached to the declared Rigidbody'. Use UnityEngine.TestTools.LogAssert.Expect]]></message>
+                  <stack-trace><![CDATA[Neuralife.VirtualHand.Interaction.Grasp.Physics.PhysicalGraspBody.ApplyProfile () (at Assets/VirtualHand/Scripts/Runtime/Interaction/Grasp/Physics/PhysicalGraspBody.cs:130)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.PhysicalGraspLabDriver.ApplyProfile (Neuralife.VirtualHand.Interaction.Grasp.Physics.PhysicalGraspBody profile, System.Single massKg, System.Single staticFriction, System.Single dynamicFriction) (at Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs:1064)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.PhysicalGraspLabDriver.RestoreBodies () (at Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs:1026)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.PhysicalGraspLabDriver.ResetPipelineAndBodies (System.Boolean preserveEvidence) (at Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs:857)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.PhysicalGraspLabDriver.ResetLab () (at Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs:374)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.NeuralifeDemoController.ClearModeState () (at Assets/VirtualHand/Experiments/PhysicalGrasp/NeuralifeDemoController.cs:276)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.NeuralifeDemoController.EnterMode (Neuralife.VirtualHand.Experiments.PhysicalGrasp.NeuralifeDemoController+DemoMode mode) (at Assets/VirtualHand/Experiments/PhysicalGrasp/NeuralifeDemoController.cs:203)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.NeuralifeDemoController+<Start>d__40.MoveNext () (at Assets/VirtualHand/Experiments/PhysicalGrasp/NeuralifeDemoController.cs:106)
+UnityEngine.SetupCoroutine.InvokeMoveNext (System.Collections.IEnumerator enumerator, System.IntPtr returnValueAddress) (at <8cdc7e7e8a17404287a8b220eb9eec72>:0)
+
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+InvalidOperationException: MissingCollider: every collider must be non-null and attached to the declared Rigidbody
+]]></output>
+              </test-case>
+              <test-case id="1110" name="Stage2ReplayCommitsAtMostOncePerObjectPerHostStep" fullname="Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests.Stage2ReplayCommitsAtMostOncePerObjectPerHostStep" methodname="Stage2ReplayCommitsAtMostOncePerObjectPerHostStep" classname="Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests" runstate="Runnable" seed="1110943035" result="Failed" start-time="2026-12-04 01:19:23Z" end-time="2026-12-04 01:19:23Z" duration="0.394684" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[Unhandled log message: '[Exception] InvalidOperationException: MissingCollider: every collider must be non-null and attached to the declared Rigidbody'. Use UnityEngine.TestTools.LogAssert.Expect]]></message>
+                  <stack-trace><![CDATA[Neuralife.VirtualHand.Interaction.Grasp.Physics.PhysicalGraspBody.ApplyProfile () (at Assets/VirtualHand/Scripts/Runtime/Interaction/Grasp/Physics/PhysicalGraspBody.cs:130)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.PhysicalGraspLabDriver.ApplyProfile (Neuralife.VirtualHand.Interaction.Grasp.Physics.PhysicalGraspBody profile, System.Single massKg, System.Single staticFriction, System.Single dynamicFriction) (at Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs:1064)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.PhysicalGraspLabDriver.RestoreBodies () (at Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs:1026)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.PhysicalGraspLabDriver.ResetPipelineAndBodies (System.Boolean preserveEvidence) (at Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs:857)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.PhysicalGraspLabDriver.ResetLab () (at Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs:374)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.NeuralifeDemoController.ClearModeState () (at Assets/VirtualHand/Experiments/PhysicalGrasp/NeuralifeDemoController.cs:276)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.NeuralifeDemoController.EnterMode (Neuralife.VirtualHand.Experiments.PhysicalGrasp.NeuralifeDemoController+DemoMode mode) (at Assets/VirtualHand/Experiments/PhysicalGrasp/NeuralifeDemoController.cs:203)
+Neuralife.VirtualHand.Experiments.PhysicalGrasp.NeuralifeDemoController+<Start>d__40.MoveNext () (at Assets/VirtualHand/Experiments/PhysicalGrasp/NeuralifeDemoController.cs:106)
+UnityEngine.SetupCoroutine.InvokeMoveNext (System.Collections.IEnumerator enumerator, System.IntPtr returnValueAddress) (at <8cdc7e7e8a17404287a8b220eb9eec72>:0)
+
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+InvalidOperationException: MissingCollider: every collider must be non-null and attached to the declared Rigidbody
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
