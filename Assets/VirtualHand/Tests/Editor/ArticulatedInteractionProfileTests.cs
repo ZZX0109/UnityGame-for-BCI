@@ -477,5 +477,95 @@ namespace Neuralife.VirtualHand.Tests
             }
             finally { UnityEngine.Object.DestroyImmediate(body.gameObject); }
         }
+
+        // ---- r6 (hour22): consumption interface on the accepted
+        // PhysicalGraspExecutor execution records, with provenance ----
+
+        static PhysicalGraspBindingSnapshot ValidSnapshot()
+        {
+            return new PhysicalGraspBindingSnapshot
+            {
+                Valid = true,
+                ObjectId = 7,
+                LastCommandSequence = 4242,
+                AnchorTimestampS = 123.5,
+                SlipM = 0.02f,
+            };
+        }
+
+        [Test]
+        public void ExecutionObservation_ForceIsAlwaysUnavailableWithProvenance()
+        {
+            // The executor produces configuration limits only, never a
+            // measured contact force — a grip-force observation from
+            // execution records must be typed UNAVAILABLE, every time.
+            Assert.AreEqual(GLMH10110GripEffortProxy.ProxyAvailability.Unavailable,
+                GLMH10110ExecutionObservation.TryGripForce(
+                    ValidSnapshot(), out double effort, out string reason,
+                    out var provenance));
+            Assert.AreEqual(0.0, effort, "an unavailable force carries no number");
+            Assert.That(reason, Does.Contain("no-force-observation-in-execution-records"),
+                "the reason names the missing observation source explicitly");
+            Assert.That(reason, Does.Contain("configured joint ceiling"),
+                "the reason prevents mistaking the config limit for a measurement");
+            Assert.AreEqual("PhysicalGraspExecutor.binding-snapshot", provenance.Source);
+            Assert.AreEqual(4242UL, provenance.RecordSequence,
+                "provenance carries the record sequence");
+            Assert.AreEqual(123.5, provenance.AnchorTimestampS, 1e-9,
+                "provenance carries the anchor timestamp");
+            Assert.AreEqual("N (config limit only)", provenance.Unit,
+                "the unit label states the limit-only semantics");
+        }
+
+        [Test]
+        public void ExecutionObservation_ConstraintSlipConsumedWithProvenance()
+        {
+            var body = GraspBody(0.8f); // maxSlipM stays the declared 0.08 m
+            try
+            {
+                Assert.AreEqual(GLMH10110GripEffortProxy.ProxyAvailability.Available,
+                    GLMH10110ExecutionObservation.TryConstraintSlipObservation(
+                        ValidSnapshot(), body, out double slip, out string reason,
+                        out var provenance));
+                Assert.AreEqual(0.25, slip, 1e-9,
+                    "0.02 m constraint error against the 0.08 m ceiling is 0.25");
+                Assert.IsNull(reason);
+                Assert.AreEqual("PhysicalGraspExecutor.binding-snapshot", provenance.Source);
+                Assert.AreEqual(4242UL, provenance.RecordSequence);
+                Assert.AreEqual(123.5, provenance.AnchorTimestampS, 1e-9);
+                Assert.AreEqual("m (constraint target-position error proxy)",
+                    provenance.Unit,
+                    "the unit label must NOT claim skin slip — it is the "
+                    + "constraint target-position error proxy");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(body.gameObject); }
+        }
+
+        [Test]
+        public void ExecutionObservation_RefusesInvalidSnapshotsAndBodies()
+        {
+            var body = GraspBody(0.8f);
+            try
+            {
+                var invalid = new PhysicalGraspBindingSnapshot { Valid = false };
+                Assert.AreEqual(GLMH10110GripEffortProxy.ProxyAvailability.Unavailable,
+                    GLMH10110ExecutionObservation.TryConstraintSlipObservation(
+                        invalid, body, out _, out string invalidReason, out _));
+                Assert.AreEqual("snapshot-invalid", invalidReason);
+
+                var badSlip = ValidSnapshot();
+                badSlip.SlipM = float.NaN;
+                Assert.AreEqual(GLMH10110GripEffortProxy.ProxyAvailability.Unavailable,
+                    GLMH10110ExecutionObservation.TryConstraintSlipObservation(
+                        badSlip, body, out _, out string nanReason, out _));
+                Assert.AreEqual("observation-invalid", nanReason);
+
+                Assert.AreEqual(GLMH10110GripEffortProxy.ProxyAvailability.Unavailable,
+                    GLMH10110ExecutionObservation.TryConstraintSlipObservation(
+                        ValidSnapshot(), null, out _, out string noBody, out _));
+                Assert.AreEqual("physical-body-missing", noBody);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(body.gameObject); }
+        }
     }
 }

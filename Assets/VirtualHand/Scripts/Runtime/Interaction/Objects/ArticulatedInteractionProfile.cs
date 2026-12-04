@@ -308,6 +308,115 @@ namespace Neuralife.VirtualHand.H10
     }
 
     /// <summary>
+    /// r6 (hour22): the explicit consumption interface between the
+    /// accepted PhysicalGraspExecutor execution records and the proxy
+    /// surface. Every result carries provenance — the record source
+    /// (schema, sequence, anchor timestamp) and the physical unit of the
+    /// consumed quantity — so a caller can state WHERE a number came from
+    /// and WHEN it was observed. Force: the executor produces
+    /// configuration limits only (applied_force_limit_n is the joint
+    /// ceiling, never a measured contact force), so a grip-force
+    /// observation from execution records is typed UNAVAILABLE.
+    /// Slip: the executor's slip_m is the CONSTRAINT TARGET-POSITION
+    /// ERROR proxy in metres, not a skin-slip measurement; the accessor
+    /// is named and documented accordingly.
+    /// </summary>
+    public static class GLMH10110ExecutionObservation
+    {
+        /// <summary>Provenance of one consumed execution record.</summary>
+        public struct RecordProvenance
+        {
+            public string Source;
+            public ulong RecordSequence;
+            public double AnchorTimestampS;
+            public string Unit;
+        }
+
+        /// <summary>
+        /// NO grip-force observation exists in the execution records: the
+        /// constraint model reports only the configured joint force
+        /// ceiling (applied_force_limit_n in newtons), never a measured
+        /// contact force. This accessor is therefore ALWAYS typed
+        /// UNAVAILABLE with an explicit reason, so no caller can mistake
+        /// a configuration limit for a force measurement.
+        /// </summary>
+        public static GLMH10110GripEffortProxy.ProxyAvailability TryGripForce(
+            PhysicalGraspBindingSnapshot snapshot,
+            out double gripEffort, out string unavailabilityReason,
+            out RecordProvenance provenance)
+        {
+            gripEffort = 0.0;
+            unavailabilityReason = "no-force-observation-in-execution-records; "
+                + "applied_force_limit_n is a configured joint ceiling, "
+                + "not a measured contact force";
+            provenance = snapshot.Valid
+                ? new RecordProvenance
+                {
+                    Source = "PhysicalGraspExecutor.binding-snapshot",
+                    RecordSequence = snapshot.LastCommandSequence,
+                    AnchorTimestampS = snapshot.AnchorTimestampS,
+                    Unit = "N (config limit only)",
+                }
+                : new RecordProvenance
+                {
+                    Source = "PhysicalGraspExecutor.binding-snapshot",
+                    RecordSequence = 0,
+                    AnchorTimestampS = 0.0,
+                    Unit = "N (config limit only)",
+                };
+            return GLMH10110GripEffortProxy.ProxyAvailability.Unavailable;
+        }
+
+        /// <summary>
+        /// Consumes slip_m from a binding snapshot: the constraint
+        /// TARGET-POSITION ERROR proxy in metres, normalised against the
+        /// declared maxSlipM ceiling. This is NOT a skin-slip measurement.
+        /// Unavailable when the snapshot is invalid or the slip value is
+        /// not a finite non-negative distance; provenance carries the
+        /// record sequence, anchor timestamp and the metre unit.
+        /// </summary>
+        public static GLMH10110GripEffortProxy.ProxyAvailability TryConstraintSlipObservation(
+            PhysicalGraspBindingSnapshot snapshot, PhysicalGraspBody body,
+            out double slipProxy, out string unavailabilityReason,
+            out RecordProvenance provenance)
+        {
+            slipProxy = 0.0;
+            provenance = new RecordProvenance
+            {
+                Source = "PhysicalGraspExecutor.binding-snapshot",
+                RecordSequence = snapshot.LastCommandSequence,
+                AnchorTimestampS = snapshot.AnchorTimestampS,
+                Unit = "m (constraint target-position error proxy)",
+            };
+            if (!snapshot.Valid)
+            {
+                unavailabilityReason = "snapshot-invalid";
+                return GLMH10110GripEffortProxy.ProxyAvailability.Unavailable;
+            }
+            if (body == null)
+            {
+                unavailabilityReason = "physical-body-missing";
+                return GLMH10110GripEffortProxy.ProxyAvailability.Unavailable;
+            }
+            float slipM = snapshot.SlipM;
+            if (float.IsNaN(slipM) || float.IsInfinity(slipM) || slipM < 0f)
+            {
+                unavailabilityReason = "observation-invalid";
+                return GLMH10110GripEffortProxy.ProxyAvailability.Unavailable;
+            }
+            double ceilingM = body.maxSlipM; // metres, declared
+            if (ceilingM <= 0.0)
+            {
+                unavailabilityReason = "limit-invalid";
+                return GLMH10110GripEffortProxy.ProxyAvailability.Unavailable;
+            }
+            slipProxy = Math.Min(slipM / ceilingM, 1.0);
+            unavailabilityReason = null;
+            return GLMH10110GripEffortProxy.ProxyAvailability.Available;
+        }
+    }
+
+    /// <summary>
     /// r4 (hour20): the five frozen reusable sample profiles match the
     /// spec archetypes — cup with handle, knob, drawer, bottle cap, peg.
     /// Each is built purely from configuration — no game-side executor

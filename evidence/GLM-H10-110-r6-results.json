@@ -1,0 +1,13 @@
+{
+  "task": "GLM-H10-110",
+  "round": "r6 hour22: explicit consumption interface GLMH10110ExecutionObservation on the accepted PhysicalGraspExecutor binding snapshots, with provenance (source/record-sequence/anchor-timestamp/unit); grip force from execution records is typed UNAVAILABLE (executor emits configured joint ceilings only, never measured contact force); slip accessor renamed to constraint-semantics and labeled a target-position error proxy, never skin slip",
+  "platform": "EditMode",
+  "total": 17,
+  "passed": 17,
+  "hour22_demands": [
+    "explicit consumption interface on existing execution records: TryGripForce/TryConstraintSlipObservation consume PhysicalGraspBindingSnapshot (the executor-accepted record type) — source PhysicalGraspExecutor.binding-snapshot, record sequence LastCommandSequence, anchor timestamp AnchorTimestampS, unit labels N-config-limit-only and m-constraint-target-position-error-proxy",
+    "no actual force observation exists in the records: TryGripForce ALWAYS returns typed UNAVAILABLE with reason no-force-observation-in-execution-records; callers cannot pass arbitrary newtons any more",
+    "SlipM semantics: accessor named TryConstraintSlipObservation, unit string states constraint target-position error proxy; no skin-slip claim anywhere"
+  ],
+  "receipt_source": "evidence/targeted.xml (NUnit XML, this run)"
+}
