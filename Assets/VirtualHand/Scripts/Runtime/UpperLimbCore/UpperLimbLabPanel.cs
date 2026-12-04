@@ -403,6 +403,10 @@ namespace Neuralife.VirtualHand.UpperLimb
             GUILayout.Label(left + "    " + right, GUI.skin.box);
             if (!string.IsNullOrEmpty(controller.LastAdmissionError))
                 GUILayout.Label(controller.LastAdmissionError, GUI.skin.box);
+            if (controller.CollisionGuardUnavailable)
+                GUILayout.Label("碰撞代理或采样配置无效，上肢运动已暂停。", GUI.skin.box);
+            else if (controller.CollisionMotionLimited)
+                GUILayout.Label("胶囊碰撞代理已限制运动；代理是几何估算，不代表物理碰撞。", GUI.skin.box);
             if (!string.IsNullOrEmpty(_notice))
                 GUILayout.Label(_notice, GUI.skin.box);
             GUILayout.Label("抓握接线只读取现有物理执行器绑定：" +

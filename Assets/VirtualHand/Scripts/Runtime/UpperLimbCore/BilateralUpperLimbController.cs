@@ -47,6 +47,10 @@ namespace Neuralife.VirtualHand.UpperLimb
         [Min(0.001f)] public float trunkCollisionRadiusM = 0.14f;
         [Min(0f)] public float collisionContactMarginM = 0.005f;
         [Min(0f)] public float collisionPenetrationToleranceM = 0.005f;
+        [Tooltip("Stops a commanded path before the first sampled capsule-proxy penetration; this is not a physics collision response.")]
+        public bool preventProxyPenetration = true;
+        [Min(0.25f)] public float collisionPathAngularSampleDeg = 1f;
+        [Range(1, 16)] public int collisionPathRefinementIterations = 8;
 
         [Header("Control profile")]
         public UpperLimbRomProfile romProfile = UpperLimbRomProfile.LabDefault;
@@ -116,10 +120,26 @@ namespace Neuralife.VirtualHand.UpperLimb
         bool _hasTrunkReferenceFrame;
         Transform _leftHandRoot;
         Transform _rightHandRoot;
+        bool _leftCollisionMotionLimited;
+        bool _rightCollisionMotionLimited;
+        bool _collisionGuardUnavailable;
+        Func<float, bool> _collisionPathSafetyPredicate;
+        UpperLimbJointAngles _collisionPathStartLeft;
+        UpperLimbJointAngles _collisionPathStartRight;
+        UpperLimbJointAngles _collisionPathGoalLeft;
+        UpperLimbJointAngles _collisionPathGoalRight;
+        UpperLimbArmGeometry _collisionPathLeftGeometry;
+        UpperLimbArmGeometry _collisionPathRightGeometry;
+        UpperLimbCollisionEvaluation _collisionPathStartLeftEvaluation;
+        UpperLimbCollisionEvaluation _collisionPathStartRightEvaluation;
 
         public bool IsReady => _grant != null && bodyController && handHost &&
-            bodySpace && trackingOrigin && romProfile.IsValid && ikOptions.IsValid;
+            bodySpace && trackingOrigin && romProfile.IsValid && ikOptions.IsValid &&
+            (!preventProxyPenetration || IsCollisionGuardConfigurationValid);
         public bool MotionPaused => _motionPaused;
+        public bool CollisionMotionLimited =>
+            _leftCollisionMotionLimited || _rightCollisionMotionLimited;
+        public bool CollisionGuardUnavailable => _collisionGuardUnavailable;
         public UpperLimbTrunkMode TrunkMode => trunkMode;
         public bool LeftHandInputAccepted => _leftAdmission;
         public bool RightHandInputAccepted => _rightAdmission;
@@ -148,6 +168,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             RefreshSpatialTargets();
             _leftCurrent = romProfile.Clamp(leftTarget, out _);
             _rightCurrent = romProfile.Clamp(rightTarget, out _);
+            _collisionPathSafetyPredicate = IsCollisionPathSampleSafe;
             _leftReady = _rightReady = true;
             _started = true;
             TryAcquireGrant();
@@ -187,12 +208,23 @@ namespace Neuralife.VirtualHand.UpperLimb
             {
                 float maxSpeed = Mathf.Max(0f, maximumJointSpeedDegPerSecond);
                 float maxAcceleration = Mathf.Max(0f, maximumJointAccelerationDegPerSecondSquared);
+                UpperLimbJointAngles leftMotionTarget = romProfile.Clamp(leftTarget, out _);
+                UpperLimbJointAngles rightMotionTarget = romProfile.Clamp(rightTarget, out _);
+                ResolveCollisionConstrainedTargets(
+                    leftMotionTarget, rightMotionTarget,
+                    out UpperLimbJointAngles safeLeftTarget,
+                    out UpperLimbJointAngles safeRightTarget);
+                UpperLimbJointAngles stepStartLeft = _leftCurrent;
+                UpperLimbJointAngles stepStartRight = _rightCurrent;
                 if (_leftReady)
-                    _leftCurrent = StepMotion(_leftCurrent, romProfile.Clamp(leftTarget, out _),
+                    _leftCurrent = StepMotion(_leftCurrent, safeLeftTarget,
                         ref _leftVelocity, out _leftAcceleration, maxSpeed, maxAcceleration, dt);
                 if (_rightReady)
-                    _rightCurrent = StepMotion(_rightCurrent, romProfile.Clamp(rightTarget, out _),
+                    _rightCurrent = StepMotion(_rightCurrent, safeRightTarget,
                         ref _rightVelocity, out _rightAcceleration, maxSpeed, maxAcceleration, dt);
+                if (_leftReady && _rightReady)
+                    ConstrainPlannedMotionStep(stepStartLeft, stepStartRight,
+                        _leftCurrent, _rightCurrent, dt);
             }
 
             ApplySide(SeatedHandSide.Left, _leftCurrent, ref _leftRevision,
@@ -1010,30 +1042,317 @@ namespace Neuralife.VirtualHand.UpperLimb
             MotionFrameProduced?.Invoke(frame);
         }
 
+        void ResolveCollisionConstrainedTargets(
+            UpperLimbJointAngles requestedLeft, UpperLimbJointAngles requestedRight,
+            out UpperLimbJointAngles safeLeft, out UpperLimbJointAngles safeRight)
+        {
+            safeLeft = requestedLeft;
+            safeRight = requestedRight;
+            if (!preventProxyPenetration)
+            {
+                _collisionGuardUnavailable = false;
+                SetCollisionMotionLimited(false, false);
+                return;
+            }
+
+            if (!IsCollisionGuardConfigurationValid || !bodyController || !trunkCollisionLower ||
+                !trunkCollisionUpper || !bodySpace)
+            {
+                _collisionGuardUnavailable = true;
+                safeLeft = _leftCurrent;
+                safeRight = _rightCurrent;
+                SetCollisionMotionLimited(
+                    !safeLeft.ApproximatelyEquals(requestedLeft, 0.01f),
+                    !safeRight.ApproximatelyEquals(requestedRight, 0.01f));
+                return;
+            }
+
+            if (!bodyController.TryGetUpperLimbGeometry(
+                    SeatedHandSide.Left, out _collisionPathLeftGeometry) ||
+                !bodyController.TryGetUpperLimbGeometry(
+                    SeatedHandSide.Right, out _collisionPathRightGeometry) ||
+                !UpperLimbKinematics.TryForward(_collisionPathLeftGeometry, _leftCurrent,
+                    romProfile, out UpperLimbKinematicPose startLeftPose, out _) ||
+                !UpperLimbKinematics.TryForward(_collisionPathRightGeometry, _rightCurrent,
+                    romProfile, out UpperLimbKinematicPose startRightPose, out _))
+            {
+                _collisionGuardUnavailable = true;
+                safeLeft = _leftCurrent;
+                safeRight = _rightCurrent;
+                SetCollisionMotionLimited(
+                    !safeLeft.ApproximatelyEquals(requestedLeft, 0.01f),
+                    !safeRight.ApproximatelyEquals(requestedRight, 0.01f));
+                return;
+            }
+
+            EvaluateCollisionPair(startLeftPose, startRightPose,
+                out _collisionPathStartLeftEvaluation,
+                out _collisionPathStartRightEvaluation);
+            if (!IsEvaluatedCollision(_collisionPathStartLeftEvaluation) ||
+                !IsEvaluatedCollision(_collisionPathStartRightEvaluation))
+            {
+                _collisionGuardUnavailable = true;
+                safeLeft = _leftCurrent;
+                safeRight = _rightCurrent;
+                SetCollisionMotionLimited(
+                    !safeLeft.ApproximatelyEquals(requestedLeft, 0.01f),
+                    !safeRight.ApproximatelyEquals(requestedRight, 0.01f));
+                return;
+            }
+
+            _collisionGuardUnavailable = false;
+
+            _collisionPathStartLeft = _leftCurrent;
+            _collisionPathStartRight = _rightCurrent;
+            _collisionPathGoalLeft = requestedLeft;
+            _collisionPathGoalRight = requestedRight;
+            int sampleCount = GetCollisionPathSampleCount(
+                _collisionPathStartLeft, _collisionPathStartRight,
+                _collisionPathGoalLeft, _collisionPathGoalRight);
+            float safeFraction = UpperLimbCollisionMotionGuard.FindMaximumSafeFraction(
+                _collisionPathSafetyPredicate, sampleCount,
+                collisionPathRefinementIterations);
+
+            safeLeft = InterpolateAngles(
+                _collisionPathStartLeft, _collisionPathGoalLeft, safeFraction);
+            safeRight = InterpolateAngles(
+                _collisionPathStartRight, _collisionPathGoalRight, safeFraction);
+            SetCollisionMotionLimited(
+                !safeLeft.ApproximatelyEquals(requestedLeft, 0.01f),
+                !safeRight.ApproximatelyEquals(requestedRight, 0.01f));
+        }
+
+        void ConstrainPlannedMotionStep(
+            UpperLimbJointAngles startLeft, UpperLimbJointAngles startRight,
+            UpperLimbJointAngles plannedLeft, UpperLimbJointAngles plannedRight,
+            float deltaTimeSeconds)
+        {
+            if (!preventProxyPenetration)
+                return;
+
+            if (!IsCollisionGuardConfigurationValid || !bodyController || !trunkCollisionLower ||
+                !trunkCollisionUpper || !bodySpace ||
+                !bodyController.TryGetUpperLimbGeometry(
+                    SeatedHandSide.Left, out _collisionPathLeftGeometry) ||
+                !bodyController.TryGetUpperLimbGeometry(
+                    SeatedHandSide.Right, out _collisionPathRightGeometry) ||
+                !UpperLimbKinematics.TryForward(_collisionPathLeftGeometry, startLeft,
+                    romProfile, out UpperLimbKinematicPose startLeftPose, out _) ||
+                !UpperLimbKinematics.TryForward(_collisionPathRightGeometry, startRight,
+                    romProfile, out UpperLimbKinematicPose startRightPose, out _))
+            {
+                _collisionGuardUnavailable = true;
+                HoldAtCollisionPathStart(startLeft, startRight,
+                    plannedLeft, plannedRight, deltaTimeSeconds);
+                return;
+            }
+
+            EvaluateCollisionPair(startLeftPose, startRightPose,
+                out _collisionPathStartLeftEvaluation,
+                out _collisionPathStartRightEvaluation);
+            if (!IsEvaluatedCollision(_collisionPathStartLeftEvaluation) ||
+                !IsEvaluatedCollision(_collisionPathStartRightEvaluation))
+            {
+                _collisionGuardUnavailable = true;
+                HoldAtCollisionPathStart(startLeft, startRight,
+                    plannedLeft, plannedRight, deltaTimeSeconds);
+                return;
+            }
+
+            _collisionGuardUnavailable = false;
+            _collisionPathStartLeft = startLeft;
+            _collisionPathStartRight = startRight;
+            _collisionPathGoalLeft = plannedLeft;
+            _collisionPathGoalRight = plannedRight;
+            int sampleCount = GetCollisionPathSampleCount(
+                startLeft, startRight, plannedLeft, plannedRight);
+            float safeFraction = UpperLimbCollisionMotionGuard.FindMaximumSafeFraction(
+                _collisionPathSafetyPredicate, sampleCount,
+                collisionPathRefinementIterations);
+            if (safeFraction >= 0.999999f)
+                return;
+
+            UpperLimbJointAngles previousLeftVelocity = _leftVelocity;
+            UpperLimbJointAngles previousRightVelocity = _rightVelocity;
+            _leftCurrent = InterpolateAngles(startLeft, plannedLeft, safeFraction);
+            _rightCurrent = InterpolateAngles(startRight, plannedRight, safeFraction);
+            _leftVelocity = _rightVelocity = default;
+            _leftAcceleration = ScaleAngles(previousLeftVelocity, -1f / deltaTimeSeconds);
+            _rightAcceleration = ScaleAngles(previousRightVelocity, -1f / deltaTimeSeconds);
+            SetCollisionMotionLimited(
+                _leftCollisionMotionLimited ||
+                    !_leftCurrent.ApproximatelyEquals(plannedLeft, 0.01f),
+                _rightCollisionMotionLimited ||
+                    !_rightCurrent.ApproximatelyEquals(plannedRight, 0.01f));
+        }
+
+        void HoldAtCollisionPathStart(
+            UpperLimbJointAngles startLeft, UpperLimbJointAngles startRight,
+            UpperLimbJointAngles plannedLeft, UpperLimbJointAngles plannedRight,
+            float deltaTimeSeconds)
+        {
+            UpperLimbJointAngles previousLeftVelocity = _leftVelocity;
+            UpperLimbJointAngles previousRightVelocity = _rightVelocity;
+            _leftCurrent = startLeft;
+            _rightCurrent = startRight;
+            _leftVelocity = _rightVelocity = default;
+            _leftAcceleration = ScaleAngles(previousLeftVelocity, -1f / deltaTimeSeconds);
+            _rightAcceleration = ScaleAngles(previousRightVelocity, -1f / deltaTimeSeconds);
+            SetCollisionMotionLimited(
+                _leftCollisionMotionLimited ||
+                    !_leftCurrent.ApproximatelyEquals(plannedLeft, 0.01f),
+                _rightCollisionMotionLimited ||
+                    !_rightCurrent.ApproximatelyEquals(plannedRight, 0.01f));
+        }
+
+        bool IsCollisionGuardConfigurationValid =>
+            !float.IsNaN(collisionPathAngularSampleDeg) &&
+            !float.IsInfinity(collisionPathAngularSampleDeg) &&
+            collisionPathAngularSampleDeg >= 0.25f &&
+            collisionPathRefinementIterations >= 1 &&
+            collisionPathRefinementIterations <= 16;
+
+        int GetCollisionPathSampleCount(
+            UpperLimbJointAngles startLeft, UpperLimbJointAngles startRight,
+            UpperLimbJointAngles goalLeft, UpperLimbJointAngles goalRight)
+        {
+            float maximumJointDelta = Mathf.Max(
+                MaximumAbsoluteDifference(startLeft, goalLeft),
+                MaximumAbsoluteDifference(startRight, goalRight));
+            return Mathf.Max(1, Mathf.CeilToInt(
+                maximumJointDelta / collisionPathAngularSampleDeg));
+        }
+
+        static UpperLimbJointAngles ScaleAngles(UpperLimbJointAngles angles, float scale)
+        {
+            UpperLimbJointAngles result = default;
+            for (int dof = 0; dof < 7; dof++)
+                result = result.With(dof, angles.Get(dof) * scale);
+            return result;
+        }
+
+        bool IsCollisionPathSampleSafe(float fraction)
+        {
+            UpperLimbJointAngles leftAngles = InterpolateAngles(
+                _collisionPathStartLeft, _collisionPathGoalLeft, fraction);
+            UpperLimbJointAngles rightAngles = InterpolateAngles(
+                _collisionPathStartRight, _collisionPathGoalRight, fraction);
+            if (!UpperLimbKinematics.TryForward(_collisionPathLeftGeometry, leftAngles,
+                    romProfile, out UpperLimbKinematicPose leftPose, out _) ||
+                !UpperLimbKinematics.TryForward(_collisionPathRightGeometry, rightAngles,
+                    romProfile, out UpperLimbKinematicPose rightPose, out _))
+                return false;
+
+            EvaluateCollisionPair(leftPose, rightPose, out UpperLimbCollisionEvaluation left,
+                out UpperLimbCollisionEvaluation right);
+            return IsSafeRelativeToStart(left, _collisionPathStartLeftEvaluation) &&
+                   IsSafeRelativeToStart(right, _collisionPathStartRightEvaluation);
+        }
+
+        bool IsSafeRelativeToStart(
+            UpperLimbCollisionEvaluation candidate, UpperLimbCollisionEvaluation start)
+        {
+            if (!IsEvaluatedCollision(candidate))
+                return false;
+            if (start.status == UpperLimbCollisionStatus.Penetration)
+                return candidate.minimumClearanceM >= start.minimumClearanceM - 0.0001f;
+            return candidate.status != UpperLimbCollisionStatus.Penetration;
+        }
+
+        void SetCollisionMotionLimited(bool leftLimited, bool rightLimited)
+        {
+            if (leftLimited != _leftCollisionMotionLimited)
+            {
+                _leftCollisionMotionLimited = leftLimited;
+                EmitControlEvent(leftLimited
+                        ? UpperLimbControlEventKind.CollisionMotionLimited
+                        : UpperLimbControlEventKind.CollisionMotionReleased,
+                    SeatedHandSide.Left, true,
+                    leftLimited
+                        ? "The left motion target was reduced before the first sampled proxy penetration."
+                        : "The left motion target no longer requires proxy collision limiting.");
+            }
+            if (rightLimited != _rightCollisionMotionLimited)
+            {
+                _rightCollisionMotionLimited = rightLimited;
+                EmitControlEvent(rightLimited
+                        ? UpperLimbControlEventKind.CollisionMotionLimited
+                        : UpperLimbControlEventKind.CollisionMotionReleased,
+                    SeatedHandSide.Right, true,
+                    rightLimited
+                        ? "The right motion target was reduced before the first sampled proxy penetration."
+                        : "The right motion target no longer requires proxy collision limiting.");
+            }
+        }
+
         UpperLimbCollisionEvaluation EvaluateCollision(
             SeatedHandSide side, UpperLimbKinematicPose pose)
         {
-            if (!trunkCollisionLower || !trunkCollisionUpper || !bodySpace)
+            if (!bodyController.TryGetUpperLimbGeometry(
+                    side == SeatedHandSide.Left ? SeatedHandSide.Right : SeatedHandSide.Left,
+                    out UpperLimbArmGeometry otherGeometry))
                 return UpperLimbCollisionEvaluation.NotEvaluated;
-
             SeatedHandSide otherSide = side == SeatedHandSide.Left
                 ? SeatedHandSide.Right : SeatedHandSide.Left;
-            UpperLimbKinematicPose otherPose = default;
-            bool hasOtherArm = bodyController.TryGetUpperLimbGeometry(
-                    otherSide, out UpperLimbArmGeometry otherGeometry) &&
-                UpperLimbKinematics.TryForward(otherGeometry,
-                    otherSide == SeatedHandSide.Left ? _leftCurrent : _rightCurrent,
-                    romProfile, out otherPose, out _);
+            UpperLimbJointAngles otherAngles = otherSide == SeatedHandSide.Left
+                ? _leftCurrent : _rightCurrent;
+            if (!UpperLimbKinematics.TryForward(otherGeometry, otherAngles,
+                    romProfile, out UpperLimbKinematicPose otherPose, out _))
+                return UpperLimbCollisionEvaluation.NotEvaluated;
+
+            if (side == SeatedHandSide.Left)
+            {
+                EvaluateCollisionPair(pose, otherPose,
+                    out UpperLimbCollisionEvaluation left, out _);
+                return left;
+            }
+            EvaluateCollisionPair(otherPose, pose, out _,
+                out UpperLimbCollisionEvaluation right);
+            return right;
+        }
+
+        void EvaluateCollisionPair(
+            UpperLimbKinematicPose leftPose, UpperLimbKinematicPose rightPose,
+            out UpperLimbCollisionEvaluation left, out UpperLimbCollisionEvaluation right)
+        {
+            left = right = UpperLimbCollisionEvaluation.NotEvaluated;
+            if (!trunkCollisionLower || !trunkCollisionUpper || !bodySpace)
+                return;
 
             Vector3 trunkStartBodyM = UpperLimbCoordinateFrames.WorldToBodyPosition(
                 bodySpace, trunkCollisionLower.position);
             Vector3 trunkEndBodyM = UpperLimbCoordinateFrames.WorldToBodyPosition(
                 bodySpace, trunkCollisionUpper.position);
-            return UpperLimbCollisionEvaluator.Evaluate(
-                pose, upperArmCollisionRadiusM, forearmCollisionRadiusM,
+            left = UpperLimbCollisionEvaluator.Evaluate(
+                leftPose, upperArmCollisionRadiusM, forearmCollisionRadiusM,
                 trunkStartBodyM, trunkEndBodyM, trunkCollisionRadiusM,
-                otherPose, hasOtherArm,
-                collisionContactMarginM, collisionPenetrationToleranceM);
+                rightPose, true, collisionContactMarginM, collisionPenetrationToleranceM);
+            right = UpperLimbCollisionEvaluator.Evaluate(
+                rightPose, upperArmCollisionRadiusM, forearmCollisionRadiusM,
+                trunkStartBodyM, trunkEndBodyM, trunkCollisionRadiusM,
+                leftPose, true, collisionContactMarginM, collisionPenetrationToleranceM);
+        }
+
+        static bool IsEvaluatedCollision(UpperLimbCollisionEvaluation evaluation) =>
+            evaluation.IsEvaluated && evaluation.status != UpperLimbCollisionStatus.InvalidSample;
+
+        static UpperLimbJointAngles InterpolateAngles(
+            UpperLimbJointAngles start, UpperLimbJointAngles end, float fraction)
+        {
+            UpperLimbJointAngles result = default;
+            for (int dof = 0; dof < 7; dof++)
+                result = result.With(dof, Mathf.LerpUnclamped(
+                    start.Get(dof), end.Get(dof), fraction));
+            return result;
+        }
+
+        static float MaximumAbsoluteDifference(
+            UpperLimbJointAngles first, UpperLimbJointAngles second)
+        {
+            float maximum = 0f;
+            for (int dof = 0; dof < 7; dof++)
+                maximum = Mathf.Max(maximum, Mathf.Abs(second.Get(dof) - first.Get(dof)));
+            return maximum;
         }
 
         static UpperLimbJointAngles StepMotion(

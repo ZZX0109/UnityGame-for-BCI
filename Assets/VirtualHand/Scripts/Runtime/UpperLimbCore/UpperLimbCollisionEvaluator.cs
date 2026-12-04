@@ -174,4 +174,43 @@ namespace Neuralife.VirtualHand.UpperLimb
         static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
         static bool IsFinite(Vector3 value) => IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z);
     }
+
+    /// <summary>
+    /// Finds the last safe point along a sampled joint-space path. The caller
+    /// supplies a predicate that returns false for penetrations or invalid
+    /// samples and chooses sampling density from the path's angular span.
+    /// </summary>
+    public static class UpperLimbCollisionMotionGuard
+    {
+        public static float FindMaximumSafeFraction(
+            Func<float, bool> isSafe, int sampleCount, int refinementIterations)
+        {
+            if (isSafe == null || sampleCount < 1 || refinementIterations < 0 || !isSafe(0f))
+                return 0f;
+
+            float lastSafe = 0f;
+            for (int sample = 1; sample <= sampleCount; sample++)
+            {
+                float fraction = (float)sample / sampleCount;
+                if (isSafe(fraction))
+                {
+                    lastSafe = fraction;
+                    continue;
+                }
+
+                float firstUnsafe = fraction;
+                for (int iteration = 0; iteration < refinementIterations; iteration++)
+                {
+                    float midpoint = (lastSafe + firstUnsafe) * 0.5f;
+                    if (isSafe(midpoint))
+                        lastSafe = midpoint;
+                    else
+                        firstUnsafe = midpoint;
+                }
+                return lastSafe;
+            }
+
+            return 1f;
+        }
+    }
 }

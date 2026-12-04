@@ -57,7 +57,9 @@ namespace Neuralife.VirtualHand.UpperLimb
         ProvenanceChanged = 8,
         TrunkModeChanged = 9,
         PoseRestored = 10,
-        SafeRecoveryRequested = 11
+        SafeRecoveryRequested = 11,
+        CollisionMotionLimited = 12,
+        CollisionMotionReleased = 13
     }
 
     [Flags]

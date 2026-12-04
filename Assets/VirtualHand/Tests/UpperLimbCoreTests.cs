@@ -179,6 +179,28 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void CollisionMotionGuardStopsAtFirstUnsafePartOfSampledPath()
+        {
+            float safeFraction = UpperLimbCollisionMotionGuard.FindMaximumSafeFraction(
+                fraction => fraction < 0.4375f || fraction > 0.625f,
+                sampleCount: 16, refinementIterations: 10);
+
+            Assert.That(safeFraction, Is.LessThan(0.4375f));
+            Assert.That(safeFraction, Is.EqualTo(0.4375f).Within(0.001f));
+        }
+
+        [Test]
+        public void CollisionMotionGuardFailsClosedForUnsafeStartOrInvalidPath()
+        {
+            Assert.That(UpperLimbCollisionMotionGuard.FindMaximumSafeFraction(
+                _ => false, sampleCount: 8, refinementIterations: 8), Is.EqualTo(0f));
+            Assert.That(UpperLimbCollisionMotionGuard.FindMaximumSafeFraction(
+                null, sampleCount: 8, refinementIterations: 8), Is.EqualTo(0f));
+            Assert.That(UpperLimbCollisionMotionGuard.FindMaximumSafeFraction(
+                _ => true, sampleCount: 0, refinementIterations: 8), Is.EqualTo(0f));
+        }
+
+        [Test]
         public void FixedAndFreeTargetReferenceFramesFollowDifferentTrunkMotionPolicies()
         {
             var fixedReference = new UpperLimbTargetReferenceFrame
