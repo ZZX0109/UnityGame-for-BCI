@@ -50,7 +50,8 @@ namespace Neuralife.VirtualHand.UpperLimb
             {
                 string directory = UpperLimbLabEvidenceCapture.ResolveEvidenceDirectory(folderName);
                 Directory.CreateDirectory(directory);
-                string fileName = "upper-limb-v2-" + DateTime.UtcNow.ToString("yyyyMMddTHHmmssfffZ") + ".ndjson";
+                string fileName = "upper-limb-v2-" + DateTime.UtcNow.ToString("yyyyMMddTHHmmssfffZ") +
+                    "-" + Guid.NewGuid().ToString("N") + ".ndjson";
                 _filePath = Path.Combine(directory, fileName);
                 _writer = new StreamWriter(_filePath, false, new UTF8Encoding(false));
                 _writer.AutoFlush = false;
