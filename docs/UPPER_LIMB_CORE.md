@@ -9,7 +9,7 @@ The runtime panel has four modes:
 1. **Joint control** — independent seven-channel sliders for each arm and twenty normalized channels for each hand.
 2. **End-effector IK** — move and orient either wrist target in the selected trunk-reference frame, in metres.
 3. **Bimanual coordination** — set paired height, forward reach, and hand separation.
-4. **Replay** — play, pause, resume from the paused timestamp, step, or loop bundled v1 command JSONL and v2 motion traces. The panel can start/stop recording and load the latest completed v2 trace from `Application.persistentDataPath/NeuralifeUpperLimb`; v2 hand channels replay through the existing Host/Router path.
+4. **Replay** — play, pause, resume from the paused timestamp, step, or loop bundled v1 command JSONL and v2 motion traces. The panel can start/stop recording and load the latest completed v2 trace from the directory resolved by `NEURALIFE_UPPER_LIMB_EVIDENCE_DIR` (default: `Application.persistentDataPath/NeuralifeUpperLimb`); v2 hand channels replay through the existing Host/Router path.
 
 The view toggle switches between third-person orbit and the avatar head anchor. In third-person view, hold the right mouse button to orbit and use the wheel to zoom. The diagnostics toggle shows the arm chains, joint axes, reachable envelopes, targets, and recent wrist paths in Unity's Scene view. The moving wrist targets and two static, reachable spatial touch goals remain visible in the Game view; the static goals are recalculated from the calibrated natural-seated rig at startup. The panel also supports pause, cancel, safe return to neutral, trunk reference/record mode selection, and full arm-plus-hand pose save/restore under `Application.persistentDataPath/NeuralifeUpperLimb`.
 
