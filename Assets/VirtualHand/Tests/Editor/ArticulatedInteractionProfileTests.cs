@@ -380,5 +380,102 @@ namespace Neuralife.VirtualHand.Tests
             }
             finally { UnityEngine.Object.DestroyImmediate(body.gameObject); }
         }
+
+        [Test]
+        public void GripEffortProxy_EffortInvariantUnderDeclaredForceSlipLimits()
+        {
+            // hour21: the simulated index reads only StaticFriction, the
+            // contact count and the commanded fraction. Changing the
+            // declared force/torque/slip ceilings must NOT change it —
+            // the narrowed claim, verified as an invariance.
+            var pull = GLMH10110SampleProfiles.Drawer().Axes[0];
+            var a = GraspBody(0.8f);
+            var b = GraspBody(0.8f);
+            try
+            {
+                a.maxForceN = 80f; a.maxTorqueNm = 12f; a.maxSlipM = 0.08f;
+                b.maxForceN = 5f; b.maxTorqueNm = 1f; b.maxSlipM = 0.01f;
+                Assert.AreEqual(
+                    GLMH10110GripEffortProxy.ProxyAvailability.Available,
+                    GLMH10110GripEffortProxy.TrySimulatedGripEffort(
+                        pull, 0.125, a, 3, out double ea, out _));
+                Assert.AreEqual(
+                    GLMH10110GripEffortProxy.ProxyAvailability.Available,
+                    GLMH10110GripEffortProxy.TrySimulatedGripEffort(
+                        pull, 0.125, b, 3, out double eb, out _));
+                Assert.AreEqual(ea, eb, 1e-12,
+                    "declared force/torque/slip ceilings must not move the simulated index");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(a.gameObject);
+                UnityEngine.Object.DestroyImmediate(b.gameObject);
+            }
+        }
+
+        [Test]
+        public void ObservedGripForce_ConsumesNewtonsAgainstDeclaredCeiling()
+        {
+            var body = GraspBody(0.8f); // maxForceN stays the declared 80 N
+            try
+            {
+                Assert.AreEqual(GLMH10110GripEffortProxy.ProxyAvailability.Available,
+                    GLMH10110GripEffortProxy.TryObservedGripForce(
+                        body, 40.0, out double half, out _));
+                Assert.AreEqual(0.5, half, 1e-9,
+                    "40 N against the declared 80 N ceiling is effort 0.5");
+
+                GLMH10110GripEffortProxy.TryObservedGripForce(
+                    body, 120.0, out double saturated, out _);
+                Assert.AreEqual(1.0, saturated, 1e-9,
+                    "at or past the ceiling the hold cannot be reported harder");
+
+                Assert.AreEqual(GLMH10110GripEffortProxy.ProxyAvailability.Unavailable,
+                    GLMH10110GripEffortProxy.TryObservedGripForce(
+                        body, -1.0, out _, out string negative));
+                Assert.AreEqual("observation-invalid", negative);
+                Assert.AreEqual(GLMH10110GripEffortProxy.ProxyAvailability.Unavailable,
+                    GLMH10110GripEffortProxy.TryObservedGripForce(
+                        null, 40.0, out _, out string noBody));
+                Assert.AreEqual("physical-body-missing", noBody);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(body.gameObject); }
+        }
+
+        [Test]
+        public void ObservedSlipProxy_ConsumesMetresAgainstDeclaredCeiling()
+        {
+            var body = GraspBody(0.8f); // maxSlipM stays the declared 0.08 m
+            try
+            {
+                Assert.AreEqual(GLMH10110GripEffortProxy.ProxyAvailability.Available,
+                    GLMH10110GripEffortProxy.TryObservedSlipProxy(
+                        body, 0.04, out double half, out _));
+                // The ceiling is a float field (0.08f is not exactly 0.08
+                // in double), so the tolerance matches float source precision.
+                Assert.AreEqual(0.5, half, 1e-6,
+                    "0.04 m against the declared 0.08 m ceiling is slip 0.5");
+
+                GLMH10110GripEffortProxy.TryObservedSlipProxy(
+                    body, 0.0, out double rest, out _);
+                Assert.AreEqual(0.0, rest, 1e-9,
+                    "no observed slip means the hold is solid");
+
+                GLMH10110GripEffortProxy.TryObservedSlipProxy(
+                    body, 0.08, out double full, out _);
+                Assert.AreEqual(1.0, full, 1e-9,
+                    "at the declared slip ceiling the hold is lost");
+
+                Assert.AreEqual(GLMH10110GripEffortProxy.ProxyAvailability.Unavailable,
+                    GLMH10110GripEffortProxy.TryObservedSlipProxy(
+                        body, double.NaN, out _, out string nan));
+                Assert.AreEqual("observation-invalid", nan);
+                Assert.AreEqual(GLMH10110GripEffortProxy.ProxyAvailability.Unavailable,
+                    GLMH10110GripEffortProxy.TryObservedSlipProxy(
+                        null, 0.04, out _, out string noBody));
+                Assert.AreEqual("physical-body-missing", noBody);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(body.gameObject); }
+        }
     }
 }

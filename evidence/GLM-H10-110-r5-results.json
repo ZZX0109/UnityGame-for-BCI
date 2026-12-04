@@ -1,0 +1,72 @@
+{
+  "task": "GLM-H10-110",
+  "round": "r5 hour21: narrowed SIMULATED claim (only StaticFriction + contact count + commanded fraction consumed); new unit-labeled observed-quantity variants TryObservedGripForce (newtons vs maxForceN) and TryObservedSlipProxy (metres vs maxSlipM); invariance test proves changing declared force/torque/slip ceilings does not move the simulated index",
+  "platform": "EditMode",
+  "total": 14,
+  "passed": 14,
+  "cases": [
+    {
+      "name": "CompositeColliders_RejectsMissingNullAndDuplicateBindings",
+      "result": "Passed"
+    },
+    {
+      "name": "FiveSampleProfiles_AreConfiguredAndValidate",
+      "result": "Passed"
+    },
+    {
+      "name": "GripEffortProxy_EffortInvariantUnderDeclaredForceSlipLimits",
+      "result": "Passed"
+    },
+    {
+      "name": "GripEffortProxy_IsBoundedAndTraceableToPhysicalInputs",
+      "result": "Passed"
+    },
+    {
+      "name": "GripEffortProxy_SameCommandDifferentContactIsNotEqualEffort",
+      "result": "Passed"
+    },
+    {
+      "name": "GripEffortProxy_TypedUnavailableWhenPhysicalInputsMissing",
+      "result": "Passed"
+    },
+    {
+      "name": "HingeSliderLimits_OrderedFinite_Normalised",
+      "result": "Passed"
+    },
+    {
+      "name": "ObservedGripForce_ConsumesNewtonsAgainstDeclaredCeiling",
+      "result": "Passed"
+    },
+    {
+      "name": "ObservedSlipProxy_ConsumesMetresAgainstDeclaredCeiling",
+      "result": "Passed"
+    },
+    {
+      "name": "ProfileConstructor_RefusesDuplicatesAndNonFiniteLimits",
+      "result": "Passed"
+    },
+    {
+      "name": "Resolve_DoesNotMutateTheCallerConstraint",
+      "result": "Passed"
+    },
+    {
+      "name": "Resolve_RefusesNaNAxis",
+      "result": "Passed"
+    },
+    {
+      "name": "Resolve_ReturnsNormalisedCopies",
+      "result": "Passed"
+    },
+    {
+      "name": "ScrewInsertion_PitchDepthConsistency",
+      "result": "Passed"
+    }
+  ],
+  "hour21_demands": [
+    "claim narrowed: TrySimulatedGripEffort reads ONLY StaticFriction + observedContactCount + commanded axis fraction; docs state maxForceN/maxTorqueNm/maxSlipM are NOT consulted by that index",
+    "invariance counterexample: same command, bodies with 80N/12Nm/0.08m vs 5N/1Nm/0.01m ceilings yield identical effort",
+    "unit-labeled observations: TryObservedGripForce consumes newtons against declared maxForceN ceiling; TryObservedSlipProxy consumes metres against declared maxSlipM ceiling; both typed UNAVAILABLE with reason on missing/invalid inputs",
+    "slip complement renamed conceptually: simulated complement is a hold index, real slip observations go through TryObservedSlipProxy"
+  ],
+  "receipt_source": "evidence/targeted.xml (NUnit XML, this run)"
+}

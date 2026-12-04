@@ -137,14 +137,18 @@ namespace Neuralife.VirtualHand.H10
     }
 
     /// <summary>
-    /// r2 (review): the traceable grip-effort/slip proxy. r4 (hour20): the
-    /// proxy now CONSUMES the accepted PhysicalGraspBody physical limits —
-    /// maxForceN, maxTorqueNm, maxSlipM, StaticFriction — and the observed
-    /// contact count, instead of being a bare axis-position normalisation.
-    /// Every output is a bounded SIMULATED value traceable to those
-    /// configured quantities; when the required physical inputs are
-    /// missing the typed UNAVAILABLE is returned rather than a fabricated
-    /// number. No claim about real grip force or tissue pressure.
+    /// r2 (review): the traceable grip-effort/slip proxy. r5 (hour21):
+    /// claim narrowed to exactly what is consumed. The SIMULATED effort
+    /// index reads ONLY the commanded position fraction along the declared
+    /// axis, the body's StaticFriction and the observed contact count
+    /// (saturating at 3). The declared force/torque/slip ceilings
+    /// (maxForceN, maxTorqueNm, maxSlipM) are NOT consumed by that index —
+    /// changing them cannot change it (covered by an invariance test).
+    /// Callers holding a real force or slip observation with units pass it
+    /// to TryObservedGripForce / TryObservedSlipProxy, which consume
+    /// maxForceN / maxSlipM respectively and are typed UNAVAILABLE without
+    /// a valid observation. No claim about real grip force or tissue
+    /// pressure anywhere.
     /// </summary>
     public static class GLMH10110GripEffortProxy
     {
@@ -152,12 +156,14 @@ namespace Neuralife.VirtualHand.H10
         public enum ProxyAvailability { Available, Unavailable }
 
         /// <summary>
-        /// SIMULATED grip effort from the consumed physical limits: the
-        /// commanded torque demand (force per moment arm) against the
-        /// body's maxTorqueNm, scaled by the static friction and the
-        /// observed contact count (more contacts hold better). Bounded
-        /// 0..1. Unavailable when any required input is missing or the
-        /// contact count is non-positive.
+        /// SIMULATED grip-effort index from the inputs actually consumed:
+        /// the commanded position fraction along the declared axis, the
+        /// body's StaticFriction (0..1 configured) and the observed
+        /// contact count (more contacts hold better, saturating at 3).
+        /// Bounded 0..1. Unavailable when any required input is missing
+        /// or the contact count is non-positive. NOT a force measurement;
+        /// the declared force/torque/slip ceilings are deliberately not
+        /// consulted here.
         /// </summary>
         public static ProxyAvailability TrySimulatedGripEffort(
             InteractionAxisConstraint axis, double commanded,
@@ -198,9 +204,10 @@ namespace Neuralife.VirtualHand.H10
             if (fraction > 1.0) fraction = 1.0;
 
             // Physical scaling: contact count saturates at 3 (the accepted
-            // three-finger precision grasp), static friction gates the
-            // hold, and the body's own torque ceiling normalises the
-            // demand — all declared quantities of the accepted body.
+            // three-finger precision grasp); static friction gates the
+            // hold. Only StaticFriction and the contact count are read
+            // from the body — the declared force/torque/slip ceilings are
+            // consumed by the observed-quantity variants below.
             double contactFactor = Math.Min(observedContactCount, 3) / 3.0;
             double frictionFactor = body.StaticFriction; // 0..1 configured
             gripEffort = fraction * contactFactor * (0.5 + 0.5 * frictionFactor);
@@ -211,8 +218,80 @@ namespace Neuralife.VirtualHand.H10
         }
 
         /// <summary>
-        /// SIMULATED slip proxy: the complement of the grip effort. Same
-        /// availability contract and physical traceability.
+        /// r5 (hour21): observed-quantity variant with units. Consumes an
+        /// observed grip force in newtons against the declared maxForceN
+        /// ceiling: effort = clamp(observedForceN / maxForceN, 0, 1).
+        /// Unavailable when the body is missing, the ceiling is not
+        /// positive, or the observation is not a finite non-negative force.
+        /// </summary>
+        public static ProxyAvailability TryObservedGripForce(
+            PhysicalGraspBody body, double observedForceN,
+            out double gripEffort, out string unavailabilityReason)
+        {
+            gripEffort = 0.0;
+            if (body == null)
+            {
+                unavailabilityReason = "physical-body-missing";
+                return ProxyAvailability.Unavailable;
+            }
+            if (double.IsNaN(observedForceN) || double.IsInfinity(observedForceN)
+                || observedForceN < 0.0)
+            {
+                unavailabilityReason = "observation-invalid";
+                return ProxyAvailability.Unavailable;
+            }
+            double ceilingN = body.maxForceN; // newtons, declared
+            if (ceilingN <= 0.0)
+            {
+                unavailabilityReason = "limit-invalid";
+                return ProxyAvailability.Unavailable;
+            }
+            gripEffort = Math.Min(observedForceN / ceilingN, 1.0);
+            unavailabilityReason = null;
+            return ProxyAvailability.Available;
+        }
+
+        /// <summary>
+        /// r5 (hour21): observed-quantity variant with units. Consumes an
+        /// observed slip distance in metres against the declared maxSlipM
+        /// ceiling: slip = clamp(observedSlipM / maxSlipM, 0, 1) — 0 is a
+        /// solid hold, at the ceiling or beyond the hold is lost (1).
+        /// Unavailable when the body is missing, the ceiling is not
+        /// positive, or the observation is not a finite non-negative
+        /// distance.
+        /// </summary>
+        public static ProxyAvailability TryObservedSlipProxy(
+            PhysicalGraspBody body, double observedSlipM,
+            out double slipProxy, out string unavailabilityReason)
+        {
+            slipProxy = 0.0;
+            if (body == null)
+            {
+                unavailabilityReason = "physical-body-missing";
+                return ProxyAvailability.Unavailable;
+            }
+            if (double.IsNaN(observedSlipM) || double.IsInfinity(observedSlipM)
+                || observedSlipM < 0.0)
+            {
+                unavailabilityReason = "observation-invalid";
+                return ProxyAvailability.Unavailable;
+            }
+            double ceilingM = body.maxSlipM; // metres, declared
+            if (ceilingM <= 0.0)
+            {
+                unavailabilityReason = "limit-invalid";
+                return ProxyAvailability.Unavailable;
+            }
+            slipProxy = Math.Min(observedSlipM / ceilingM, 1.0);
+            unavailabilityReason = null;
+            return ProxyAvailability.Available;
+        }
+
+        /// <summary>
+        /// SIMULATED hold index: the complement of the simulated grip
+        /// effort. This is NOT an observed slip measurement — for a real
+        /// slip observation in metres use TryObservedSlipProxy. Same
+        /// availability contract as TrySimulatedGripEffort.
         /// </summary>
         public static ProxyAvailability TrySimulatedSlipProxy(
             InteractionAxisConstraint axis, double commanded,
