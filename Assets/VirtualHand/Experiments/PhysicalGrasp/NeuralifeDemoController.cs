@@ -381,16 +381,18 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         /// Wrist pose for the same authorized lane (metres, whole quaternion).
         /// GLM-H06-110: side-specific — a left wrist submit no longer
         /// overwrites the right hand's target.
+        /// r4 (codex-review-20261204-ready-wave): commit-after-accept — the
+        /// controller's cached wrist state is written ONLY after the host
+        /// accepts the frame, so a refused submit (invalid quaternion,
+        /// non-finite values, stale stamp) leaves the previously accepted
+        /// both-side wrist poses and all 20 finger channels untouched and
+        /// cannot poison the next frame.
         /// </summary>
         public bool SubmitWrist(DemoHand hand, Vector3 positionM, Quaternion rotation)
         {
             if (CurrentMode != DemoMode.JointControl || _grant == null)
                 return false;
             int slot = hand == DemoHand.Left ? 0 : 1;
-            _lastSubmitFrame = Time.frameCount;
-            _wristPositions[slot] = positionM;
-            _wristRotations[slot] = rotation;
-            _wristSetPerSide[slot] = true;
             var side = hand == DemoHand.Left ? SeatedHandSide.Left : SeatedHandSide.Right;
             // A wrist update must not touch the joint pose: the operator is
             // moving the hand, not resetting the fingers to open.
@@ -399,7 +401,20 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             var frame = new AuthorizedHandInputFrame(side, AuthorizedHandInputSource.Manual,
                 ManualSourceId, _epoch, _revision, StampFor(_revision), controls,
                 hasWrist: true, wristPositionM: positionM, wristRotationXyzw: rotation);
-            return _host.TrySubmitAuthorizedInput(_grant, in frame, out var decision) && decision.Accepted;
+            bool accepted = _host.TrySubmitAuthorizedInput(_grant, in frame, out var decision)
+                && decision.Accepted;
+            if (!accepted)
+            {
+                // Refused: roll the revision back so the next accepted submit
+                // stays contiguous, and change nothing else.
+                _revision--;
+                return false;
+            }
+            _lastSubmitFrame = Time.frameCount;
+            _wristPositions[slot] = positionM;
+            _wristRotations[slot] = rotation;
+            _wristSetPerSide[slot] = true;
+            return true;
         }
 
         /// <summary>Diagnostics only: how many frames the held pose streamed.</summary>

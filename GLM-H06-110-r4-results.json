@@ -1,0 +1,16 @@
+{
+  "task": "GLM-H06-110",
+  "round": "r4",
+  "command": "Unity.exe -batchmode -runTests -testPlatform PlayMode -testFilter Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests -testResults .../glm-h06-110-r4.xml",
+  "version": "Unity 2022.3.62f3c1",
+  "started_utc": "2026-12-04 07:02:19Z",
+  "finished_utc": "2026-12-04 07:02:32Z",
+  "exit_code": 0,
+  "tests_total": 12,
+  "tests_passed": 12,
+  "tests_failed": 0,
+  "outcome": "passed",
+  "result": "Passed",
+  "platform": "PlayMode",
+  "xml": "evidence/unity-r4.xml"
+}

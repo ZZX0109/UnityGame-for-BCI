@@ -358,5 +358,81 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(manual.HasWrist, Is.False,
                 "the no-wrist snapshot side clears the post-save wrist");
         }
+
+        // ---- r4 (codex-review-20261204-ready-wave): commit-after-accept ----
+
+        [UnityTest]
+        public IEnumerator R4_RefusedWristSubmit_LeavesAcceptedStateUntouched()
+        {
+            yield return LoadHub();
+            var controller = UnityEngine.Object.FindAnyObjectByType<NeuralifeDemoController>();
+            Assert.That(controller.EnterMode(NeuralifeDemoController.DemoMode.JointControl), Is.True);
+
+            // Accepted baseline: one wrist pose per side, distinct fingers.
+            Assert.That(controller.SubmitWrist(NeuralifeDemoController.DemoHand.Left,
+                new Vector3(0.01f, 0.0f, 0.0f), Quaternion.Euler(0f, 20f, 0f)), Is.True);
+            Assert.That(controller.SubmitWrist(NeuralifeDemoController.DemoHand.Right,
+                new Vector3(-0.01f, 0.0f, 0.0f), Quaternion.Euler(0f, -20f, 0f)), Is.True);
+            var leftFingers = Enumerable.Repeat(0.4f, 20).ToArray();
+            Assert.That(controller.SubmitManual(NeuralifeDemoController.DemoHand.Left, leftFingers), Is.True);
+            yield return null;
+
+            // The accepted left/right wrist poses and the 20 finger channels
+            // zero quaternion, non-finite values. Each must leave the lane
+            // exactly at the previously accepted state.
+            Assert.That(controller.SubmitWrist(NeuralifeDemoController.DemoHand.Left,
+                new Vector3(float.NaN, 0f, 0f), Quaternion.Euler(0f, 60f, 0f)), Is.False,
+                "NaN position is refused");
+            Assert.That(controller.SubmitWrist(NeuralifeDemoController.DemoHand.Left,
+                new Vector3(0f, 0f, 0f), new Quaternion(0f, 0f, 0f, 0f)), Is.False,
+                "all-zero quaternion is refused");
+            Assert.That(controller.SubmitWrist(NeuralifeDemoController.DemoHand.Left,
+                new Vector3(float.PositiveInfinity, 0f, 0f), Quaternion.identity), Is.False,
+                "infinite position is refused");
+            yield return null;
+
+            // The accepted left/right wrist poses and the 20 finger channels
+            // must be exactly what they were after the last accept.
+            controller.TryGetSnapshot(SeatedHandSide.Left, out var left);
+            controller.TryGetSnapshot(SeatedHandSide.Right, out var right);
+            var leftManual = left.Lanes.First(l => l.Source == AuthorizedHandInputSource.Manual);
+            var rightManual = right.Lanes.First(l => l.Source == AuthorizedHandInputSource.Manual);
+            Assert.That(leftManual.HasWrist, Is.True, "left wrist stays set");
+            Assert.That(Quaternion.Angle(leftManual.WristRotationXyzw, Quaternion.Euler(0f, 20f, 0f)),
+                Is.LessThan(1e-3f), "left wrist rotation unchanged by refusals");
+            Assert.That(leftManual.Controls20, Is.EqualTo(leftFingers),
+                "left 20 finger channels unchanged by refusals");
+            Assert.That(rightManual.HasWrist, Is.True, "right wrist stays set");
+        }
+
+        [UnityTest]
+        public IEnumerator R4_RejectedThenNextFrame_ContinuesFromLastAcceptedState()
+        {
+            yield return LoadHub();
+            var controller = UnityEngine.Object.FindAnyObjectByType<NeuralifeDemoController>();
+            Assert.That(controller.EnterMode(NeuralifeDemoController.DemoMode.JointControl), Is.True);
+
+            var fingers = Enumerable.Repeat(0.6f, 20).ToArray();
+            Assert.That(controller.SubmitManual(NeuralifeDemoController.DemoHand.Left, fingers), Is.True);
+            Assert.That(controller.SubmitWrist(NeuralifeDemoController.DemoHand.Left,
+                new Vector3(0.02f, 0.0f, 0.0f), Quaternion.Euler(0f, 30f, 0f)), Is.True);
+
+            // A refused submit in between must not advance or corrupt state.
+            Assert.That(controller.SubmitWrist(NeuralifeDemoController.DemoHand.Left,
+                new Vector3(float.NaN, 0f, 0f), Quaternion.identity), Is.False);
+
+            // Next accepted submit flows normally and the snapshot reflects
+            // the new pose, not a mix with the refused one.
+            Assert.That(controller.SubmitWrist(NeuralifeDemoController.DemoHand.Left,
+                new Vector3(0.03f, 0.0f, 0.0f), Quaternion.Euler(0f, 60f, 0f)), Is.True);
+            yield return null;
+
+            controller.TryGetSnapshot(SeatedHandSide.Left, out var left);
+            var manual = left.Lanes.First(l => l.Source == AuthorizedHandInputSource.Manual);
+            Assert.That(Quaternion.Angle(manual.WristRotationXyzw, Quaternion.Euler(0f, 60f, 0f)),
+                Is.LessThan(1e-3f), "the next accepted submit defines the pose");
+            Assert.That(manual.Controls20, Is.EqualTo(fingers),
+                "finger channels still intact after refuse-then-accept");
+        }
     }
 }
