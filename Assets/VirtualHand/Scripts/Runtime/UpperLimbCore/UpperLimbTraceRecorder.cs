@@ -107,6 +107,8 @@ namespace Neuralife.VirtualHand.UpperLimb
         {
             if (_writer == null) return;
             _writer.WriteLine(JsonUtility.ToJson(controlEvent));
+            _writer.Flush();
+            _lastFlushTime = Time.unscaledTime;
         }
 
         public void StopRecording() => Close();
