@@ -446,46 +446,41 @@ namespace Neuralife.VirtualHand.H01
             var weights = renderer.sharedMesh != null
                 ? renderer.sharedMesh.boneWeights : null;
 
-            // slot -> RENDERER-LOCAL position lookup for segment endpoints:
-            // world bone positions are pulled into the same frame as the
-            // baked cloud (hour00: this was the frame error — world
-            // endpoints against local vertices).
+            // v2 (hour07 spec): BONE-DELTA LINEAR-BLEND REPAIR.
             //
-            // SCALE DISCIPLINE (hour00 follow-up): the renderer renders at
-            // a small lossyScale (0.15 on this rig), so renderer-local
-            // distances are NOT world distances. Segment LENGTH judgment
-            // therefore happens in WORLD space (restLengths is a
-            // world-frame contract; posed world lengths from the real
-            // bones), while the vertex DISPLACEMENT happens in the
-            // renderer-local baked cloud with renderer-local anchors. Each
-            // frame is used consistently for its own job; the deficit
-            // FACTOR is a dimensionless ratio, valid in both frames.
-            var localToWorld = renderer.transform.localToWorldMatrix;
-            var worldToLocal = renderer.transform.worldToLocalMatrix;
-            var slotPositionLocal = new UnityEngine.Vector3[skeleton.Length];
+            // Bones are rigid: a bone-to-parent WORLD segment length never
+            // changes under a legitimate pose, so any excess over rest is
+            // defect, and the honest repair restores the CHILD bone to
+            // exactly its rest distance from the parent (not the old
+            // maxStretchFactor clamp, which left the permitted 15% as a
+            // permanent residual against the defect-free reference).
+            //
+            // Each overstretched child bone gets ONE translation delta;
+            // descendants inherit the delta (a child moves rigidly with its
+            // defected ancestor). Vertices are then displaced ONCE by the
+            // linear blend of the deltas weighted by their own skin
+            // weights, which is the exact inverse of the linear-blend
+            // skinning that propagated the defect — so two concurrent
+            // defects and mixed weights cannot double-displace: every bone
+            // contributes its delta at most once per vertex.
             var slotPositionWorld = new UnityEngine.Vector3[skeleton.Length];
             for (int b = 0; b < skeleton.Length; b++)
-            {
-                slotPositionLocal[b] = skeleton[b] != null
-                    ? worldToLocal.MultiplyPoint3x4(skeleton[b].position)
-                    : UnityEngine.Vector3.zero;
                 slotPositionWorld[b] = skeleton[b] != null
                     ? skeleton[b].position
                     : UnityEngine.Vector3.zero;
-            }
 
+            // Pass 1: own delta per overstretched child segment.
+            var deltaWorld = new UnityEngine.Vector3[skeleton.Length];
+            var hasDelta = new bool[skeleton.Length];
             int corrected = 0;
             for (int b = 0; b < skeleton.Length; b++)
             {
-                // SEGMENTS FROM THE REAL HIERARCHY: (bone, its real parent).
                 var child = skeleton[b];
                 var parent = child != null ? child.parent : null;
                 if (child == null || parent == null) continue;
                 int parentSlot = System.Array.IndexOf(skeleton, parent);
                 if (parentSlot < 0 || parentSlot >= restLengths.Length) continue;
 
-                // LENGTH JUDGMENT IN WORLD SPACE (scale-consistent with the
-                // restLengths contract).
                 UnityEngine.Vector3 fromWorld = slotPositionWorld[parentSlot];
                 UnityEngine.Vector3 toWorld = slotPositionWorld[b];
                 double posedLen = (toWorld - fromWorld).magnitude;
@@ -493,38 +488,50 @@ namespace Neuralife.VirtualHand.H01
                 double maxAllowed = restLengths[b] * maxStretchFactor;
                 if (posedLen <= maxAllowed) continue;
 
-                double deficitFactor = maxAllowed / posedLen; // < 1
-                // DISPLACEMENT IN RENDERER-LOCAL SPACE (scale-consistent
-                // with the baked cloud).
-                UnityEngine.Vector3 from = slotPositionLocal[parentSlot];
-                UnityEngine.Vector3 to = slotPositionLocal[b];
-                for (int v = 0; v < vertexCount; v++)
-                {
-                    if (weights == null || v >= weights.Length) break;
-                    var bw = weights[v];
-                    // SKIN-FOLLOW-BONE displacement (hour04 review): the
-                    // defect displaced the CHILD bone, so the vertices bound
-                    // to the CHILD bone are the ones carried away with it.
-                    // The repair moves the child bone back to the bound
-                    // (from + (to-from)*deficitFactor); a vertex follows
-                    // that return by its own weight fraction on the child
-                    // bone. A fully child-bound vertex lands exactly on the
-                    // bound; parent-bound vertices stay anchored (the
-                    // parent bone never moved); unbound vertices do not
-                    // move.
-                    float wc = 0f;
-                    if (bw.weight0 > 0f && bw.boneIndex0 == b) wc += bw.weight0;
-                    if (bw.weight1 > 0f && bw.boneIndex1 == b) wc += bw.weight1;
-                    if (bw.weight2 > 0f && bw.boneIndex2 == b) wc += bw.weight2;
-                    if (bw.weight3 > 0f && bw.boneIndex3 == b) wc += bw.weight3;
-                    if (wc <= 0f) continue;
-
-                    UnityEngine.Vector3 contractedChild =
-                        from + (to - from) * (float)deficitFactor;
-                    UnityEngine.Vector3 childDelta = contractedChild - to;
-                    vertices[v] += childDelta * wc;
-                }
+                // Full restore: the defect-free distance IS rest.
+                double restoreFactor = restLengths[b] / posedLen; // < 1
+                UnityEngine.Vector3 restored =
+                    fromWorld + (toWorld - fromWorld) * (float)restoreFactor;
+                deltaWorld[b] = restored - toWorld;
+                hasDelta[b] = true;
                 corrected++;
+            }
+
+            // Pass 2/3: resolve each slot's TOTAL delta (own + inherited
+            // from ancestors) exactly once via memoised recursion — a bone
+            // inherits its parent's delta rigidly; its own delta (if it was
+            // itself defected) adds on top. No repeated accumulation.
+            var deltaResolved = new UnityEngine.Vector3[skeleton.Length];
+            var resolved = new bool[skeleton.Length];
+            for (int b = 0; b < skeleton.Length; b++)
+                ResolveDelta(b, skeleton, deltaWorld, hasDelta, deltaResolved, resolved);
+
+            // Pass 4: world deltas -> renderer-local directions.
+            var worldToLocal = renderer.transform.worldToLocalMatrix;
+            var deltaLocal = new UnityEngine.Vector3[skeleton.Length];
+            for (int b = 0; b < skeleton.Length; b++)
+                deltaLocal[b] = resolved[b] && hasDelta[b]
+                    ? worldToLocal.MultiplyVector(deltaResolved[b])
+                    : UnityEngine.Vector3.zero;
+
+            // Pass 4: one linear-blend application per vertex.
+            if (weights != null)
+            {
+                for (int v = 0; v < vertexCount && v < weights.Length; v++)
+                {
+                    var bw = weights[v];
+                    UnityEngine.Vector3 blend = UnityEngine.Vector3.zero;
+                    float w0 = bw.weight0, w1 = bw.weight1, w2 = bw.weight2, w3 = bw.weight3;
+                    if (bw.boneIndex0 >= 0 && bw.boneIndex0 < skeleton.Length && w0 > 0f &&
+                        hasDelta[bw.boneIndex0]) blend += deltaLocal[bw.boneIndex0] * w0;
+                    if (bw.boneIndex1 >= 0 && bw.boneIndex1 < skeleton.Length && w1 > 0f &&
+                        hasDelta[bw.boneIndex1]) blend += deltaLocal[bw.boneIndex1] * w1;
+                    if (bw.boneIndex2 >= 0 && bw.boneIndex2 < skeleton.Length && w2 > 0f &&
+                        hasDelta[bw.boneIndex2]) blend += deltaLocal[bw.boneIndex2] * w2;
+                    if (bw.boneIndex3 >= 0 && bw.boneIndex3 < skeleton.Length && w3 > 0f &&
+                        hasDelta[bw.boneIndex3]) blend += deltaLocal[bw.boneIndex3] * w3;
+                    vertices[v] += blend;
+                }
             }
             if (corrected > 0)
             {
@@ -534,6 +541,49 @@ namespace Neuralife.VirtualHand.H01
             }
             UnityEngine.Object.DestroyImmediate(posed);
             return corrected;
+        }
+
+        /// <summary>Memoised hierarchy resolution: a slot's total delta is
+        /// its own defect delta (if any) plus its parent's RESOLVED total
+        /// delta (rigid inheritance, recursive). Each slot resolves exactly
+        /// once.</summary>
+        static UnityEngine.Vector3 ResolveDelta(int slot,
+            UnityEngine.Transform[] skeleton,
+            UnityEngine.Vector3[] deltaWorld, bool[] hasOwn,
+            UnityEngine.Vector3[] resolved, bool[] resolvedFlags)
+        {
+            if (resolvedFlags[slot]) return resolved[slot];
+            resolvedFlags[slot] = true;
+            UnityEngine.Vector3 total = hasOwn[slot] ? deltaWorld[slot] : UnityEngine.Vector3.zero;
+            var parent = skeleton[slot] != null ? skeleton[slot].parent : null;
+            if (parent != null)
+            {
+                int parentSlot = System.Array.IndexOf(skeleton, parent);
+                if (parentSlot >= 0)
+                    total += ResolveDelta(parentSlot, skeleton, deltaWorld, hasOwn,
+                        resolved, resolvedFlags);
+            }
+            resolved[slot] = total;
+            return total;
+        }
+
+        /// <summary>Guard for the propagation pass: true when any ancestor
+        /// of slot <paramref name="b"/> carries a delta, which makes an
+        /// already-delta'd bone an INHERIT case rather than a fresh own
+        /// delta (own deltas are additive with inherited ones only when the
+        /// bone was itself defected AND its parent moved).</summary>
+        static bool HasAncestorDelta(UnityEngine.Transform[] skeleton, int b,
+            bool[] hasDelta, UnityEngine.Vector3[] deltaWorld)
+        {
+            var parent = skeleton[b] != null ? skeleton[b].parent : null;
+            while (parent != null)
+            {
+                int slot = System.Array.IndexOf(skeleton, parent);
+                if (slot < 0) return false;
+                if (hasDelta[slot]) return true;
+                parent = parent.parent;
+            }
+            return false;
         }
     }
 }

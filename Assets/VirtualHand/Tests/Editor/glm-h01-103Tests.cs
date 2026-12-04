@@ -365,19 +365,20 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(corrected, Is.GreaterThanOrEqualTo(1),
                 "the authored overstretch is corrected");
 
-            // CHILD-FOLLOW assertion (hour04): the child bone returns to
-            // the bound (from + (to-from)*deficitFactor); every vertex with
-            // ANY weight on the child bone follows that return exactly by
-            // its own child-weight fraction. Recomputed independently here
-            // in the renderer-local frame.
+            // CHILD-FOLLOW assertion (r10, v2 spec): the child bone returns
+            // ALL THE WAY to its rest distance (the old 1.15x clamp left a
+            // permanent residual against the defect-free reference); every
+            // vertex with ANY weight on the child bone follows that return
+            // exactly by its own child-weight fraction. Recomputed
+            // independently here in the renderer-local frame.
             var afterVerts = snapshot.vertices;
             var bw = _smr.sharedMesh.boneWeights;
-            double deficitFactor = (restLengths[pipSlot] * 1.15) / posedLength;
+            double restoreFactor = restLengths[pipSlot] / posedLength;
             Vector3 from = _smr.transform.worldToLocalMatrix.MultiplyPoint3x4(
                 mcp.position);
             Vector3 to = _smr.transform.worldToLocalMatrix.MultiplyPoint3x4(
                 pip.position);
-            Vector3 childDelta = (from + (to - from) * (float)deficitFactor) - to;
+            Vector3 childDelta = (from + (to - from) * (float)restoreFactor) - to;
             double worst = 0.0;
             int checkedCount = 0;
             for (int v = 0; v < afterVerts.Length; v++)
@@ -393,7 +394,7 @@ namespace Neuralife.VirtualHand.Tests
                 "child-bound vertices exist on the real rig");
             Assert.That(worst, Is.LessThan(1e-4),
                 "every child-bound vertex follows the bone's return to the "
-                + "bound exactly by its own weight fraction (worst "
+                + "rest distance exactly by its own weight fraction (worst "
                 + worst.ToString("F6") + " m)");
             UnityEngine.Object.DestroyImmediate(beforeWorld);
             UnityEngine.Object.DestroyImmediate(snapshot);
@@ -427,12 +428,12 @@ namespace Neuralife.VirtualHand.Tests
             // overstretch), not a 0.09 percent wiggle.
             var afterVerts = snapshot.vertices;
             var bw = _smr.sharedMesh.boneWeights;
-            double deficitFactor = (restLengths[pipSlot] * 1.15) / posedLength;
+            double restoreFactor = restLengths[pipSlot] / posedLength;
             Vector3 from = _smr.transform.worldToLocalMatrix.MultiplyPoint3x4(
                 mcp.position);
             Vector3 to = _smr.transform.worldToLocalMatrix.MultiplyPoint3x4(
                 pip.position);
-            Vector3 childDelta = (from + (to - from) * (float)deficitFactor) - to;
+            Vector3 childDelta = (from + (to - from) * (float)restoreFactor) - to;
             double posedLocal = (to - from).magnitude;
             double maxMove = 0.0;
             for (int v = 0; v < afterVerts.Length; v++)
@@ -443,9 +444,9 @@ namespace Neuralife.VirtualHand.Tests
                 if (move > maxMove) maxMove = move;
             }
             // A fully child-bound vertex must follow the bone's return —
-            // the bone moved by (1-deficitFactor) of the posed length, so
+            // the bone moved by (1-restoreFactor) of the posed length, so
             // the vertex must move by nearly that much too.
-            double expectedMove = posedLocal * (1.0 - deficitFactor);
+            double expectedMove = posedLocal * (1.0 - restoreFactor);
             Assert.That(maxMove, Is.GreaterThan(expectedMove * 0.9),
                 "a fully child-bound vertex follows the bone's return by its "
                 + "full delta (expected ~" + expectedMove.ToString("F4")

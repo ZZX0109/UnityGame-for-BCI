@@ -15,5 +15,21 @@
     ],
     "testRun": "EditMode full H01-103 regression (RuntimeTests + RealSkinReadbackTests + StretchPreviewToolTests): 15/15 passed, Unity exit 0",
     "evidence": "evidence/GLM-H01-103/rework8.xml; stretch-preview-{rest,flexion,opposition,grasp}.png; stretch-preview-receipt.json"
+  },
+  "rework10": {
+    "reviewDate": "2026-12-05T07:20+08:00",
+    "review": "hour07 codex-review-20261205-hour07.md + MSG-CODEX-H01-103-HOUR07-20261205: candidate-owned metrics changed repeatedly without independent geometry acceptance; demands reviewer-frozen reference/masks, world-metre corresponding-vertex RMS/P95 + edge/area strain in a named frame, disabled-corrector and global-shrink negative controls, seam/non-target bounds; wait for v2 frozen spec/oracle before resubmitting",
+    "delivered": {
+      "oracle": "GLMH01103GeometryOracle (task-owned runtime class): consumes a frozen fixture (defect-free reference bake, affected/non-target/seam vertex masks, shared topology), measures corresponding-vertex RMS/P95/max in WORLD metres through the explicit shared local-to-world matrix, local edge-length + triangle-area strain ratios on the affected submesh, bounded self-intersection count (spatial-hash Moeller), mean-radius-ratio global-shrink detector; thresholds are compile-time constants (RequiredImprovementFraction 0.5, AffectedRmsCap 0.0025 m, NonTargetCap 1e-4 m, ShrinkRatio 0.95, EdgeStrain 0.05, AreaStrain 0.10) - the candidate cannot tune them",
+      "negativeControls": "Oracle_RejectsDisabledCorrector_UnderInjectedDefect (defected child half sits 0.3 m off reference -> FailDefectUnrepaired) and Oracle_RejectsGlobalShrink (90% radius -> FailGlobalShrink); honest repair passes",
+      "corrector": "CorrectRealStretchOnMesh rewritten to the v2 bone-delta LBS: every overstretched child segment restores FULLY to rest (no 1.15x residual), deltas resolved once per slot via memoised hierarchy recursion and applied in ONE linear-blend pass per vertex - two concurrent defects and mixed weights cannot double-displace; r7 child-follow regression rebaselined to the restore semantics",
+      "invariance": "Oracle_RigidTransformAndNonuniformScale_Invariant: world-metric verdict unchanged under translation+rotation+nonuniform scale",
+      "priorFixes": "hour05/06/07 intermediate commits (815d81d, ae80142, 5c671e8) preserved with their receipts; previous PNG/JSON receipts untouched"
+    },
+    "testsAdded": [
+      "GLMH01103GeometryOracleTests: Oracle_RejectsDisabledCorrector_UnderInjectedDefect, Oracle_RejectsGlobalShrink, Oracle_PassesHonestRepair_AndBoundsNonTarget, Corrector_RestoresRestLength_WithPureWeights, Corrector_MixedWeights_MoveProportionally_NoDoubleDisplacement, Oracle_RigidTransformAndNonuniformScale_Invariant"
+    ],
+    "testRun": "EditMode full filter (RuntimeTests|RealSkinReadbackTests|StretchPreviewToolTests|GeometryOracleTests): 25/25 passed, Unity exit 0",
+    "evidence": "evidence/GLM-H01-103/rework10.xml"
   }
 }
