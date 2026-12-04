@@ -89,6 +89,43 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void InverseKinematicsPreservesExistingElbowPoleBranch()
+        {
+            UpperLimbArmGeometry geometry = UpperLimbArmGeometry.CreateLaboratoryDefault(
+                SeatedHandSide.Right, new Vector3(0.24f, 0.94f, 0f), 0.30f, 0.26f);
+            UpperLimbJointAngles targetJoints = new UpperLimbJointAngles
+            {
+                shoulderFlexionDeg = 34f,
+                shoulderAbductionDeg = 18f,
+                shoulderRotationDeg = 12f,
+                elbowFlexionDeg = 62f,
+                forearmPronationDeg = -15f,
+                wristFlexionDeg = 12f,
+                wristDeviationDeg = 8f
+            };
+            Assert.That(UpperLimbKinematics.TryForward(geometry, targetJoints,
+                UpperLimbRomProfile.LabDefault, out UpperLimbKinematicPose target,
+                out _), Is.True);
+
+            UpperLimbIkResult solved = UpperLimbKinematics.SolveInverse(
+                geometry, UpperLimbRomProfile.LabDefault, default,
+                target.wristPositionBodyM, target.wristRotationBody,
+                UpperLimbIkOptions.Default);
+
+            Assert.That(solved.IsValid, Is.True);
+            Assert.That(solved.positionResidualM, Is.LessThan(0.025f));
+            Assert.That(solved.orientationResidualDeg, Is.LessThan(8f));
+            Assert.That(solved.elbowPoleResidualM, Is.LessThan(0.025f));
+
+            Vector3 axis = (solved.reachableWristBodyM - geometry.shoulderPositionBodyM).normalized;
+            Vector3 expectedRadial = Vector3.ProjectOnPlane(
+                solved.analyticReach.ElbowPositionMeters - geometry.shoulderPositionBodyM, axis).normalized;
+            Vector3 solvedRadial = Vector3.ProjectOnPlane(
+                solved.pose.elbowPositionBodyM - geometry.shoulderPositionBodyM, axis).normalized;
+            Assert.That(Vector3.Angle(solvedRadial, expectedRadial), Is.LessThan(12f));
+        }
+
+        [Test]
         public void CollisionProxyReportsClearanceAndTrunkPenetrationWithoutPhysicsAuthority()
         {
             UpperLimbKinematicPose left = new UpperLimbKinematicPose

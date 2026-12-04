@@ -586,6 +586,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         public Vector3 requestedWristBodyM;
         public Vector3 reachableWristBodyM;
         public float positionResidualM;
+        public float elbowPoleResidualM;
         public float orientationResidualDeg;
         public int iterations;
 
@@ -601,7 +602,11 @@ namespace Neuralife.VirtualHand.UpperLimb
     public static class UpperLimbKinematics
     {
         const int DofCount = 7;
-        const int TaskDimension = 6;
+        const int PoseTaskDimension = 6;
+        const int ElbowPoleTaskDimension = 2;
+        const int TaskDimension = PoseTaskDimension + ElbowPoleTaskDimension;
+        // Keep the elbow-pole term soft relative to the direct wrist pose task.
+        const float ElbowPoleConstraintWeight = 0.5f;
 
         public static bool TryForward(
             UpperLimbArmGeometry geometry, UpperLimbJointAngles joints,
@@ -660,15 +665,16 @@ namespace Neuralife.VirtualHand.UpperLimb
 
             for (; iterations < options.maxIterations; iterations++)
             {
-                BuildError(currentPose, solveTarget, requestedWristRotationBody,
+                BuildError(geometry, reach, currentPose, solveTarget, requestedWristRotationBody,
                     options.orientationWeightM, out double[] error, out float positionErrorM,
-                    out float orientationErrorDeg);
+                    out float orientationErrorDeg, out float elbowPoleResidualM);
                 if (positionErrorM <= options.positionToleranceM &&
-                    orientationErrorDeg <= options.orientationToleranceDeg)
+                    orientationErrorDeg <= options.orientationToleranceDeg &&
+                    elbowPoleResidualM <= options.positionToleranceM)
                     break;
 
                 var jacobian = new double[TaskDimension, DofCount];
-                if (!BuildJacobian(geometry, rom, current, currentPose, options, jacobian))
+                if (!BuildJacobian(geometry, rom, current, currentPose, reach, options, jacobian))
                     break;
 
                 var normal = new double[TaskDimension, TaskDimension];
@@ -723,9 +729,9 @@ namespace Neuralife.VirtualHand.UpperLimb
                             out UpperLimbKinematicPose candidatePose, out _))
                         continue;
 
-                    BuildError(candidatePose, solveTarget, requestedWristRotationBody,
+                    BuildError(geometry, reach, candidatePose, solveTarget, requestedWristRotationBody,
                         options.orientationWeightM, out double[] candidateError,
-                        out _, out _);
+                        out _, out _, out _);
                     float candidateNorm = ErrorNorm(candidateError);
                     if (candidateNorm + 0.0000001f < bestNorm)
                     {
@@ -749,11 +755,12 @@ namespace Neuralife.VirtualHand.UpperLimb
                 damping = Mathf.Max(options.damping * 0.5f, damping * 0.75f);
             }
 
-            BuildError(currentPose, solveTarget, requestedWristRotationBody,
+            BuildError(geometry, reach, currentPose, solveTarget, requestedWristRotationBody,
                 options.orientationWeightM, out _, out float finalPositionError,
-                out float finalOrientationError);
+                out float finalOrientationError, out float finalElbowPoleResidual);
             bool converged = finalPositionError <= options.positionToleranceM &&
-                             finalOrientationError <= options.orientationToleranceDeg;
+                             finalOrientationError <= options.orientationToleranceDeg &&
+                             finalElbowPoleResidual <= options.positionToleranceM;
             UpperLimbIkStatus status = reach.ReachStatus != SeatedArmReachStatus.Reachable
                 ? UpperLimbIkStatus.PositionClamped
                 : converged ? UpperLimbIkStatus.Converged : UpperLimbIkStatus.BestEffort;
@@ -767,6 +774,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 requestedWristBodyM = requestedWristBodyM,
                 reachableWristBodyM = solveTarget,
                 positionResidualM = finalPositionError,
+                elbowPoleResidualM = finalElbowPoleResidual,
                 orientationResidualDeg = finalOrientationError,
                 iterations = Math.Min(iterations + 1, options.maxIterations)
             };
@@ -813,9 +821,14 @@ namespace Neuralife.VirtualHand.UpperLimb
         static bool BuildJacobian(
             UpperLimbArmGeometry geometry, UpperLimbRomProfile rom,
             UpperLimbJointAngles joints, UpperLimbKinematicPose basePose,
-            UpperLimbIkOptions options, double[,] jacobian)
+            SeatedArmSolver.Solution reach, UpperLimbIkOptions options, double[,] jacobian)
         {
             float stepDeg = options.finiteDifferenceDeg;
+            bool hasElbowPole = TryCreateElbowPoleReference(geometry, reach,
+                out Vector3 poleAxis, out Vector3 poleRadialAxis,
+                out Vector3 poleTangentAxis, out _);
+            GetElbowPoleCoordinates(basePose, geometry, poleAxis, poleRadialAxis,
+                poleTangentAxis, out float baseRadial, out float baseTangent);
             for (int dof = 0; dof < DofCount; dof++)
             {
                 UpperLimbJointAngles plus = rom.Clamp(joints.With(dof, joints.Get(dof) + stepDeg), out _);
@@ -844,14 +857,23 @@ namespace Neuralife.VirtualHand.UpperLimb
                 jacobian[3, dof] = rotationDelta.x * options.orientationWeightM / deltaRad;
                 jacobian[4, dof] = rotationDelta.y * options.orientationWeightM / deltaRad;
                 jacobian[5, dof] = rotationDelta.z * options.orientationWeightM / deltaRad;
+                if (hasElbowPole)
+                {
+                    GetElbowPoleCoordinates(pose, geometry, poleAxis, poleRadialAxis,
+                        poleTangentAxis, out float radial, out float tangent);
+                    jacobian[6, dof] = (radial - baseRadial) * ElbowPoleConstraintWeight / deltaRad;
+                    jacobian[7, dof] = (tangent - baseTangent) * ElbowPoleConstraintWeight / deltaRad;
+                }
             }
             return true;
         }
 
         static void BuildError(
+            UpperLimbArmGeometry geometry, SeatedArmSolver.Solution reach,
             UpperLimbKinematicPose pose, Vector3 targetPosition, Quaternion targetRotation,
             float orientationWeightM, out double[] error,
-            out float positionErrorM, out float orientationErrorDeg)
+            out float positionErrorM, out float orientationErrorDeg,
+            out float elbowPoleResidualM)
         {
             Vector3 position = targetPosition - pose.wristPositionBodyM;
             Vector3 rotation = RotationVector(targetRotation * Quaternion.Inverse(pose.wristRotationBody));
@@ -860,10 +882,69 @@ namespace Neuralife.VirtualHand.UpperLimb
                 position.x, position.y, position.z,
                 rotation.x * orientationWeightM,
                 rotation.y * orientationWeightM,
-                rotation.z * orientationWeightM
+                rotation.z * orientationWeightM,
+                0.0, 0.0
             };
             positionErrorM = position.magnitude;
             orientationErrorDeg = rotation.magnitude * Mathf.Rad2Deg;
+            elbowPoleResidualM = 0f;
+
+            if (!TryCreateElbowPoleReference(geometry, reach,
+                    out Vector3 poleAxis, out Vector3 poleRadialAxis,
+                    out Vector3 poleTangentAxis, out float targetRadius))
+                return;
+
+            GetElbowPoleCoordinates(pose, geometry, poleAxis, poleRadialAxis,
+                poleTangentAxis, out float radial, out float tangent);
+            float radialError = targetRadius - radial;
+            float tangentError = -tangent;
+            error[6] = radialError * ElbowPoleConstraintWeight;
+            error[7] = tangentError * ElbowPoleConstraintWeight;
+            elbowPoleResidualM = Mathf.Sqrt(radialError * radialError + tangentError * tangentError);
+        }
+
+        static bool TryCreateElbowPoleReference(
+            UpperLimbArmGeometry geometry, SeatedArmSolver.Solution reach,
+            out Vector3 axis, out Vector3 radialAxis, out Vector3 tangentAxis,
+            out float targetRadius)
+        {
+            axis = Vector3.zero;
+            radialAxis = Vector3.zero;
+            tangentAxis = Vector3.zero;
+            targetRadius = 0f;
+            Vector3 reachAxis = reach.SolvedWristPositionMeters - geometry.shoulderPositionBodyM;
+            float reachDistance = reachAxis.magnitude;
+            if (!IsFinite(reachDistance) || reachDistance <= 0.0001f)
+                return false;
+
+            axis = reachAxis / reachDistance;
+            Vector3 targetRadial = Vector3.ProjectOnPlane(
+                reach.ElbowPositionMeters - geometry.shoulderPositionBodyM, axis);
+            if (!IsFinite(targetRadial) || targetRadial.sqrMagnitude <= 0.000001f)
+                return false;
+
+            targetRadius = targetRadial.magnitude;
+            radialAxis = targetRadial / targetRadius;
+            tangentAxis = Vector3.Cross(axis, radialAxis).normalized;
+            return IsFinite(targetRadius) && targetRadius > 0.0001f &&
+                   IsFinite(radialAxis) && IsFinite(tangentAxis) && tangentAxis.sqrMagnitude > 0.5f;
+        }
+
+        static void GetElbowPoleCoordinates(
+            UpperLimbKinematicPose pose, UpperLimbArmGeometry geometry,
+            Vector3 axis, Vector3 radialAxis, Vector3 tangentAxis,
+            out float radial, out float tangent)
+        {
+            radial = 0f;
+            tangent = 0f;
+            if (axis.sqrMagnitude <= 0.5f || radialAxis.sqrMagnitude <= 0.5f ||
+                tangentAxis.sqrMagnitude <= 0.5f)
+                return;
+
+            Vector3 currentRadial = Vector3.ProjectOnPlane(
+                pose.elbowPositionBodyM - geometry.shoulderPositionBodyM, axis);
+            radial = Vector3.Dot(currentRadial, radialAxis);
+            tangent = Vector3.Dot(currentRadial, tangentAxis);
         }
 
         static Vector3 RotationVector(Quaternion rotation)

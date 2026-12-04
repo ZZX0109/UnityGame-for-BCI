@@ -249,7 +249,8 @@ namespace Neuralife.VirtualHand.UpperLimb
             if (changed && controller.TrySetWristTarget(side, target, rotation, out UpperLimbIkResult result))
                 _notice = (left ? "左" : "右") + "IK: " + result.status +
                           " · 位置残差 " + result.positionResidualM.ToString("F3") + " m · 朝向残差 " +
-                          result.orientationResidualDeg.ToString("F1") + "°";
+                          result.orientationResidualDeg.ToString("F1") + "° · 肘部方向残差 " +
+                          result.elbowPoleResidualM.ToString("F3") + " m";
             GUILayout.EndVertical();
         }
 
