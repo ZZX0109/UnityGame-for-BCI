@@ -1,11 +1,11 @@
 {
   "schemaVersion": "neuralife.upper-limb-object-gate/1.0.0",
-  "capturedAtUtc": "2026-12-04T10:02:43Z",
+  "capturedAtUtc": "2026-12-04T10:29:22.041801+00:00",
   "result": "BLOCKED",
   "authority": {
     "blackboardPath": "C:\\Users\\Ait\\Desktop\\Neuralife\\ops\\virtual-hand-dev\\blackboard.md",
-    "blackboardVersion": 2368,
-    "blackboardSha256": "6b4c73360449772e42128cd91981c33b2365f340763a35e74d0a0df3ae29dd18",
+    "blackboardVersion": 2379,
+    "blackboardSha256": "97c516005f9fd27b95fd6f3fc974c4713f1d07a56f0e4b034356c47d1d727d98",
     "taskId": "EXT-FREE-HAND-SANDBOX",
     "taskState": "BLOCKED",
     "taskVersion": 5,
@@ -18,7 +18,7 @@
       "id": "CODEX-R19-INTEGRATION-001",
       "required": "CODEX-R19-INTEGRATION-001 ACCEPTED",
       "state": "TODO",
-      "taskVersion": 7,
+      "taskVersion": 10,
       "specVersion": 7,
       "satisfied": false
     },
@@ -26,7 +26,7 @@
       "id": "EXT-R19-STAGE2-INHAND",
       "required": "EXT-R19-STAGE2-INHAND ACCEPTED",
       "state": "REVIEW_PENDING",
-      "taskVersion": 4,
+      "taskVersion": 11,
       "specVersion": 4,
       "satisfied": false
     },
@@ -34,7 +34,7 @@
       "id": "CODEX-H15-003",
       "required": "CODEX-H15-003 ACCEPTED",
       "state": "ACCEPTED",
-      "taskVersion": 1,
+      "taskVersion": 5,
       "specVersion": 1,
       "satisfied": true
     },
@@ -42,7 +42,7 @@
       "id": "GLM-H06-110",
       "required": "GLM-H06-110 ACCEPTED",
       "state": "REVIEW_PENDING",
-      "taskVersion": 1,
+      "taskVersion": 15,
       "specVersion": 1,
       "satisfied": false
     },
@@ -58,7 +58,7 @@
       "id": "GLM-H06-120",
       "required": "GLM-H06-120 ACCEPTED",
       "state": "ACCEPTED",
-      "taskVersion": 1,
+      "taskVersion": 7,
       "specVersion": 1,
       "satisfied": true
     },
@@ -105,8 +105,8 @@
     {
       "id": "GLM-H10-110",
       "required": "GLM-H10-110 ACCEPTED",
-      "state": "REWORK",
-      "taskVersion": 2,
+      "state": "REVIEW_PENDING",
+      "taskVersion": 8,
       "specVersion": 2,
       "satisfied": false
     },
