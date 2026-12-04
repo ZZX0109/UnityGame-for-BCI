@@ -1,0 +1,102 @@
+{
+  "schemaVersion": "neuralife.upper-limb-r32-runtime-validation/1.0.0",
+  "capturedAtUtc": "2026-12-04T13:08:26Z",
+  "sourceHeadAtBuild": "8dd0f63dd60e8fdadc9491aee9c815e022985d32",
+  "implementationCommit": "7c3f81f34e00ba7ec1d64bc390750e58e3dd879f",
+  "implementationBranch": "codex/upper-limb-core-r1",
+  "workingTreeCodePaths": [
+    "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs",
+    "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbKinematics.cs",
+    "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbLabEvidenceCapture.cs",
+    "Assets/VirtualHand/Tests/UpperLimbCoreTests.cs"
+  ],
+  "unityVersion": "2022.3.62f3c1",
+  "scene": "Assets/VirtualHand/Experiments/UpperLimbCore/NeuralifeUpperLimbLab.unity",
+  "build": {
+    "result": "Succeeded",
+    "target": "StandaloneWindows64",
+    "summaryBytes": 107980976,
+    "outputDirectory": "C:\\Users\\Ait\\AppData\\Local\\Temp\\NeuralifeUpperLimb-R32-20261204"
+  },
+  "editMode": {
+    "upperLimbCore": {
+      "result": "Passed",
+      "total": 28,
+      "passed": 28,
+      "failed": 0,
+      "testResults": "evidence/R32/test-results/upper-limb-core-tests.xml",
+      "newRegression": "WristQuaternionInverseSolveKeepsCurrentElbowBranch (left and right)"
+    }
+  },
+  "runtime": {
+    "launchFlags": [
+      "-upper-limb-motion-smoke",
+      "-upper-limb-screenshot"
+    ],
+    "evidenceDirectory": "evidence/R32/runtime",
+    "smokePassed": true,
+    "bothHandInputsAccepted": true,
+    "bothInitialJointTargetsReached": true,
+    "sourceProvenance": "Simulated",
+    "hasMeasuredInput": {
+      "left": false,
+      "right": false
+    },
+    "wristQuaternion": {
+      "bothTargetsAccepted": true,
+      "bothTargetsReachedAndSettled": true,
+      "left": {
+        "inputDeltaDeg": 20.673398971557617,
+        "mappingResidualDeg": 0.08846932649612427,
+        "ikStatus": "Converged",
+        "ikPositionResidualM": 0.0000000298023224,
+        "ikOrientationResidualDeg": 0.09691328555345535,
+        "executedOrientationResidualDeg": 0.0
+      },
+      "right": {
+        "inputDeltaDeg": 19.692365646362305,
+        "mappingResidualDeg": 0.03956468030810356,
+        "ikStatus": "Converged",
+        "ikPositionResidualM": 0.0000000298023224,
+        "ikOrientationResidualDeg": 0.0,
+        "executedOrientationResidualDeg": 0.0
+      }
+    },
+    "spatialTargets": {
+      "bothReachedAndSettled": true,
+      "left": {
+        "targetId": "LeftSpatialTouchGoal",
+        "ikStatus": "Converged",
+        "positionResidualM": 0.007299454882740974,
+        "orientationResidualDeg": 1.3492735624313354,
+        "collisionClearanceM": 0.08943391591310501
+      },
+      "right": {
+        "targetId": "RightSpatialTouchGoal",
+        "ikStatus": "Converged",
+        "positionResidualM": 0.004112132824957371,
+        "orientationResidualDeg": 1.5591816902160645,
+        "collisionClearanceM": 0.05127573758363724
+      }
+    },
+    "v2GeometryAndHandChannelsRecorded": true,
+    "collisionProxyEvaluatedAndNonPenetrating": true,
+    "handOnlyInputIndependent": true,
+    "screenshot": {
+      "path": "evidence/R32/runtime/upper-limb-lab-runtime.png",
+      "width": 1280,
+      "height": 800,
+      "bytes": 97948
+    },
+    "trace": {
+      "path": "evidence/R32/runtime/upper-limb-v2-20261204T130402992Z.ndjson",
+      "records": 80,
+      "motionFrames": 78,
+      "leftFrames": 39,
+      "rightFrames": 39,
+      "eventRecords": 2,
+      "invalidOrPenetratingFrames": 0
+    }
+  },
+  "evidenceOutputDirectoryVariable": "NEURALIFE_UPPER_LIMB_EVIDENCE_DIR"
+}
