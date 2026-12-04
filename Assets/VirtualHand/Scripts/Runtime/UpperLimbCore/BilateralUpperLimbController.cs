@@ -333,8 +333,9 @@ namespace Neuralife.VirtualHand.UpperLimb
             leftWasClamped = rightWasClamped = false;
             if (!IsReady)
             {
-                RejectInput(SeatedHandSide.Unspecified,
-                    "Bilateral joint input was rejected because the controller is not ready.");
+                const string reason = "Bilateral joint input was rejected because the controller is not ready.";
+                RejectInput(SeatedHandSide.Left, reason);
+                RejectInput(SeatedHandSide.Right, reason);
                 return false;
             }
 

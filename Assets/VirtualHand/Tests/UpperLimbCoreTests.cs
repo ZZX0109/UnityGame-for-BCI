@@ -1100,6 +1100,34 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void BilateralJointInputRejectsAndTracksBothSidesWhenControllerIsNotReady()
+        {
+            var owner = new GameObject("UpperLimbBilateralNotReadyTest");
+            try
+            {
+                BilateralUpperLimbController controller = owner.AddComponent<BilateralUpperLimbController>();
+                var events = new System.Collections.Generic.List<UpperLimbControlEvent>();
+                controller.ControlEventProduced += value => events.Add(value);
+
+                Assert.That(controller.TrySetBilateralJointAngles(
+                    UpperLimbJointAngles.Neutral, UpperLimbJointAngles.Neutral,
+                    out bool leftWasClamped, out bool rightWasClamped), Is.False);
+                Assert.That(leftWasClamped, Is.False);
+                Assert.That(rightWasClamped, Is.False);
+                Assert.That(events.Count, Is.EqualTo(2));
+                Assert.That(events.All(value => value.eventKind == UpperLimbControlEventKind.InputRejected), Is.True);
+                Assert.That(events.All(value => !value.accepted), Is.True);
+                CollectionAssert.AreEquivalent(
+                    new[] { SeatedHandSide.Left, SeatedHandSide.Right },
+                    events.Select(value => value.side));
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+            }
+        }
+
+        [Test]
         public void RejectedHandInputIsPreservedAndRecoveryIsRecorded()
         {
             GameObject owner = new GameObject("UpperLimbInputRecoveryTest");
