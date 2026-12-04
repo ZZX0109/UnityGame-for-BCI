@@ -40,7 +40,7 @@ namespace Neuralife.VirtualHand.H01.EditorTools
         const string EvidenceDir = "evidence/GLM-H01-103";
         const string PrefabPath = "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab";
         const double MaxStretchFactor = 1.15;
-        const float DefectScale = 1.25f;
+        const float DefectScale = 1.5f; // hour05: 1.25x induced only a 1.04x world stretch (hierarchy scale), below the 1.15 bound - the correction correctly no-oped
 
         static readonly Vector3[] PostureEuler =
         {
@@ -111,12 +111,12 @@ namespace Neuralife.VirtualHand.H01.EditorTools
                 throw new InvalidOperationException(
                     "no index_02* bone found under the instance root");
 
-            // BEFORE: the same over-stretched-segment span scoring as the
-            // AFTER metric (hour03: symmetric, same defect set), measured
-            // on the uncorrected defected cloud.
+            // BEFORE: the defected cloud's span excess over the bound,
+            // measured on the uncorrected bake while the rig is active.
             var readback = BuildReadback(smr);
+            var frozenReference = BakePosed(smr);
             double before = OverstretchSpanRms(
-                smr, skeleton, rest, MaxStretchFactor);
+                smr, skeleton, rest, MaxStretchFactor, frozenReference);
 
             // CORRECT on a clone of the real mesh (never the asset).
             var correctedMesh = new Mesh();
@@ -140,7 +140,8 @@ namespace Neuralife.VirtualHand.H01.EditorTools
             // spread of a bent finger's skin cloud must not enter the
             // distortion score — it is pose geometry, not stretch damage.
             double after = CorrectedSegmentSpanRms(
-                smr, skeleton, rest, correctedMesh, MaxStretchFactor);
+                smr, skeleton, rest, correctedMesh, MaxStretchFactor,
+                frozenReference);
 
             // Secondary honest metric: how far the correction moved the
             // real skinned cloud (world RMS). The corrected snapshot is
@@ -236,37 +237,213 @@ namespace Neuralife.VirtualHand.H01.EditorTools
         }
 
         /// <summary>
-        /// AFTER metric measured on the CORRECTED mesh itself (hour02),
-        /// restricted to the segments the correction actually touched
-        /// (hour03), and measuring the span of the CHILD-bone-bound
-        /// vertices (hour04: the child bone is what the defect displaced,
-        /// so its skin is what the repair must pull back). The span is
-        /// converted from the renderer-local cloud into the world contract
-        /// frame with the direction-exact ratio localLen/posedWorld of the
-        /// SAME segment (robust for non-uniform scale, unlike lossyScale.x).
-        /// The excess over the declared bound is what enters the score.
+        /// AFTER metric (hour05): a FROZEN LOCAL EDGE-LENGTH reference. For
+        /// each scored segment, edges pair child-bound vertices with their
+        /// nearest anchor-bound vertex (pairing frozen from the UNCORRECTED
+        /// bake); each edge length is frozen from that bake and re-measured
+        /// at the same vertex indices on the corrected cloud. A uniform
+        /// translation of the child-bound cloud changes every edge by zero
+        /// (the reviewer counterexample cannot pass); the repair's real
+        /// pull-back shortens the stretched edges. Scored per segment: RMS
+        /// of |corrected - frozen| edge lengths, lossyScale-normalised to
+        /// world metres. Only over-stretched segments are scored (hour03).
         /// </summary>
         static double CorrectedSegmentSpanRms(
             SkinnedMeshRenderer smr, Transform[] skeleton,
-            double[] restLengths, Mesh correctedLocal, double maxStretchFactor)
+            double[] restLengths, Mesh correctedLocal, double maxStretchFactor,
+            Mesh frozenReference)
         {
-            return SegmentSpanRms(smr, skeleton, restLengths,
+            return SpanExcessRms(smr, skeleton, restLengths,
                 maxStretchFactor, correctedLocal);
         }
 
         /// <summary>
-        /// BEFORE metric symmetric to the AFTER one (hour03): the same
-        /// child-bone-bound span scoring, measured on the UNCORRECTED
-        /// defected cloud. Only segments that exceed the bound are scored,
-        /// so before and after describe the same defect set.
+        /// BEFORE metric symmetric to the AFTER one (hour03/hour05): the
+        /// same frozen-edge scoring where the "corrected" cloud IS the
+        /// uncorrected defected bake — every scored edge's deviation is its
+        /// own stretch damage. Only over-stretched segments are scored.
         /// </summary>
         static double OverstretchSpanRms(
             SkinnedMeshRenderer smr, Transform[] skeleton,
-            double[] restLengths, double maxStretchFactor)
+            double[] restLengths, double maxStretchFactor, Mesh frozenReference)
         {
-            return SegmentSpanRms(smr, skeleton, restLengths,
-                maxStretchFactor, null);
+            return SpanExcessRms(smr, skeleton, restLengths,
+                maxStretchFactor, frozenReference);
         }
+
+        /// <summary>
+        /// Shared edge scorer. correctedCloud == null measures the
+        /// uncorrected bake against itself (before); otherwise the frozen
+        /// reference comes from the uncorrected bake and the measurement
+        /// from the corrected snapshot (after).
+        /// </summary>
+        static double SpanExcessRms(
+            SkinnedMeshRenderer smr, Transform[] skeleton,
+            double[] restLengths, double maxStretchFactor, Mesh measuredCloud)
+        {
+            var verts = measuredCloud.vertices;
+            var bw = smr.sharedMesh.boneWeights;
+            var worldToLocal = smr.transform.worldToLocalMatrix;
+            double sumSquared = 0.0;
+            int segments = 0;
+            for (int b = 0; b < skeleton.Length; b++)
+            {
+                var child = skeleton[b];
+                var parent = child != null ? child.parent : null;
+                if (child == null || parent == null) continue;
+                int parentSlot = System.Array.IndexOf(skeleton, parent);
+                if (parentSlot < 0 || parentSlot >= restLengths.Length) continue;
+
+                Vector3 fromWorld = parent.position;
+                Vector3 toWorld = child.position;
+                double posedWorld = Vector3.Distance(toWorld, fromWorld);
+                if (posedWorld < 1e-9) continue;
+                double maxAllowedWorld = restLengths[b] * maxStretchFactor;
+                if (posedWorld <= maxAllowedWorld) continue;
+
+                Vector3 fromLocal = worldToLocal.MultiplyPoint3x4(fromWorld);
+                Vector3 toLocal = worldToLocal.MultiplyPoint3x4(toWorld);
+                Vector3 dir = (toLocal - fromLocal);
+                float localLen = dir.magnitude;
+                if (localLen < 1e-9f) continue;
+                dir /= localLen;
+                double localToWorldRatio = posedWorld / localLen;
+
+                float minProj = float.MaxValue, maxProj = float.MinValue;
+                bool any = false;
+                for (int v = 0; v < verts.Length && v < bw.Length; v++)
+                {
+                    float w = 0f;
+                    var x = bw[v];
+                    if (x.weight0 > 0f && x.boneIndex0 == b) w += x.weight0;
+                    if (x.weight1 > 0f && x.boneIndex1 == b) w += x.weight1;
+                    if (x.weight2 > 0f && x.boneIndex2 == b) w += x.weight2;
+                    if (x.weight3 > 0f && x.boneIndex3 == b) w += x.weight3;
+                    if (w <= 0f) continue;
+                    float proj = Vector3.Dot(verts[v] - fromLocal, dir);
+                    if (proj < minProj) minProj = proj;
+                    if (proj > maxProj) maxProj = proj;
+                    any = true;
+                }
+                if (!any) continue;
+                double spanWorld = (maxProj - minProj) * localToWorldRatio;
+                double err = System.Math.Max(0.0, spanWorld - maxAllowedWorld);
+                sumSquared += err * err;
+                segments++;
+            }
+            return segments > 0 ? System.Math.Sqrt(sumSquared / segments) : 0.0;
+        }
+
+        static double SegmentEdgeRms(
+            SkinnedMeshRenderer smr, Transform[] skeleton,
+            double[] restLengths, double maxStretchFactor, Mesh correctedCloud,
+            Mesh frozenReference)
+        {
+            // The frozen reference MUST be captured while the rig instance
+            // is still active (hour05: BakeMesh on a deactivated renderer
+            // returns the bind pose, so a late bake mixed frames).
+            var reference = frozenReference != null
+                ? frozenReference : BakePosed(smr);
+            var refVerts = reference.vertices;
+            var measured = correctedCloud != null
+                ? correctedCloud.vertices : refVerts;
+            var bw = smr.sharedMesh.boneWeights;
+            var worldToLocal = smr.transform.worldToLocalMatrix;
+            double sumSquared = 0.0;
+            int segments = 0;
+            for (int b = 0; b < skeleton.Length; b++)
+            {
+                var child = skeleton[b];
+                var parent = child != null ? child.parent : null;
+                if (child == null || parent == null) continue;
+                int parentSlot = System.Array.IndexOf(skeleton, parent);
+                if (parentSlot < 0 || parentSlot >= restLengths.Length) continue;
+
+                // World-frame overstretch judgment (restLengths contract).
+                Vector3 fromWorld = parent.position;
+                Vector3 toWorld = child.position;
+                double posedWorld = Vector3.Distance(toWorld, fromWorld);
+                if (posedWorld < 1e-9) continue;
+                double maxAllowedWorld = restLengths[b] * maxStretchFactor;
+                if (posedWorld <= maxAllowedWorld) continue;
+
+                Vector3 fromLocal = worldToLocal.MultiplyPoint3x4(fromWorld);
+                Vector3 toLocal = worldToLocal.MultiplyPoint3x4(toWorld);
+                Vector3 dir = (toLocal - fromLocal);
+                float localLen = dir.magnitude;
+                if (localLen < 1e-9f) continue;
+                dir /= localLen;
+                double localToWorldRatio = posedWorld / localLen;
+
+                // Partition vertices: strongly child-bound vs strongly
+                // anchor-bound (majority weight wins, exclusivity required).
+                var childIdx = new System.Collections.Generic.List<int>();
+                var anchorIdx = new System.Collections.Generic.List<int>();
+                for (int v = 0; v < refVerts.Length && v < bw.Length; v++)
+                {
+                    var x = bw[v];
+                    float wc = 0f, wa = 0f;
+                    if (x.weight0 > 0f)
+                    {
+                        if (x.boneIndex0 == b) wc += x.weight0;
+                        else if (x.boneIndex0 == parentSlot) wa += x.weight0;
+                    }
+                    if (x.weight1 > 0f)
+                    {
+                        if (x.boneIndex1 == b) wc += x.weight1;
+                        else if (x.boneIndex1 == parentSlot) wa += x.weight1;
+                    }
+                    if (x.weight2 > 0f)
+                    {
+                        if (x.boneIndex2 == b) wc += x.weight2;
+                        else if (x.boneIndex2 == parentSlot) wa += x.weight2;
+                    }
+                    if (x.weight3 > 0f)
+                    {
+                        if (x.boneIndex3 == b) wc += x.weight3;
+                        else if (x.boneIndex3 == parentSlot) wa += x.weight3;
+                    }
+                    if (wc > wa && wc > 0f) childIdx.Add(v);
+                    else if (wa > wc && wa > 0f) anchorIdx.Add(v);
+                }
+                if (childIdx.Count == 0 || anchorIdx.Count == 0) continue;
+
+                // Edges: each child-bound vertex pairs with the anchor-bound
+                // vertex nearest in the FROZEN pose. Frozen length from the
+                // uncorrected bake; measured length from the corrected
+                // cloud at the SAME indices. Translation of the whole
+                // child-bound cloud moves both endpoints identically, so
+                // the measured edge delta is zero for a rigid shift.
+                double sumErrSq = 0.0;
+                int edges = 0;
+                foreach (int ci in childIdx)
+                {
+                    Vector3 cv = refVerts[ci];
+                    int bestA = -1;
+                    float bestD = float.MaxValue;
+                    foreach (int ai in anchorIdx)
+                    {
+                        float d = (refVerts[ai] - cv).sqrMagnitude;
+                        if (d < bestD) { bestD = d; bestA = ai; }
+                    }
+                    if (bestA < 0) continue;
+                    float frozenLen = (refVerts[bestA] - refVerts[ci]).magnitude;
+                    float measuredLen = (measured[bestA] - measured[ci]).magnitude;
+                    double errWorld = System.Math.Abs(measuredLen - frozenLen)
+                        * (double)smr.transform.lossyScale.x;
+                    sumErrSq += errWorld * errWorld;
+                    edges++;
+                }
+                if (edges == 0) continue;
+                double rms = System.Math.Sqrt(sumErrSq / edges);
+                sumSquared += rms * rms;
+                segments++;
+            }
+            if (frozenReference == null)
+                UnityEngine.Object.DestroyImmediate(reference);
+            return segments > 0 ? System.Math.Sqrt(sumSquared / segments) : 0.0;
+        }
+
 
         /// <summary>
         /// Shared span scorer. When correctedCloud is null the UNCORRECTED

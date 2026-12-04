@@ -507,6 +507,119 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void R7_Corrective_DisabledCorrectionUnderDefectIsDetectable()
+        {
+            // hour05 no-op control WITH a live defect: the defect is
+            // authored exactly as in the preview path, but the correction
+            // is skipped - the child-bound cloud must keep its stretched
+            // geometry, proving the earlier "improvement" numbers come
+            // from the correction itself, not from the defect setup.
+            var bones = _smr.bones;
+            Transform pip = FindDeep(_hand.transform, "index_02.R_018");
+            Transform mcp = pip.parent;
+            double[] restLengths = HierarchyRestLengths(bones);
+            int pipSlot = System.Array.IndexOf(bones, pip);
+
+            foreach (var t in _hand.transform.GetComponentsInChildren<Transform>(true))
+                if (t.name.StartsWith("index_02", System.StringComparison.Ordinal))
+                    t.localPosition = t.localPosition * 1.5f;
+
+            var before = BakePosed(_smr);
+            var untouched = new UnityEngine.Mesh();
+            untouched.vertices = (Vector3[])before.vertices.Clone();
+            // CORRECTION INTENTIONALLY SKIPPED.
+
+            // The span excess of the untouched cloud over the bound must be
+            // substantial - this is what a disabled repair leaves behind.
+            var worldToLocal = _smr.transform.worldToLocalMatrix;
+            Vector3 from = worldToLocal.MultiplyPoint3x4(mcp.position);
+            Vector3 to = worldToLocal.MultiplyPoint3x4(pip.position);
+            Vector3 segDir = (to - from).normalized;
+            float localLen = (to - from).magnitude;
+            var verts = untouched.vertices;
+            var bw = _smr.sharedMesh.boneWeights;
+            float minProj = float.MaxValue, maxProj = float.MinValue;
+            int any = 0;
+            for (int v = 0; v < verts.Length; v++)
+            {
+                float w = WeightFor(bw[v], pipSlot);
+                if (w <= 0f) continue;
+                float proj = Vector3.Dot(verts[v] - from, segDir);
+                if (proj < minProj) minProj = proj;
+                if (proj > maxProj) maxProj = proj;
+                any++;
+            }
+            Assert.That(any, Is.GreaterThan(0));
+            double spanWorld = (maxProj - minProj)
+                * (double)_smr.transform.lossyScale.x;
+            double bound = restLengths[pipSlot] * 1.15;
+            double excess = spanWorld - bound;
+            Assert.That(excess, Is.GreaterThan(0.003),
+                "with the correction disabled the defected span exceeds the "
+                + "bound by a substantial margin (excess "
+                + excess.ToString("F4") + " m) — a disabled repair is "
+                + "distinguishable from a working one");
+            UnityEngine.Object.DestroyImmediate(before);
+            UnityEngine.Object.DestroyImmediate(untouched);
+        }
+
+        [Test]
+        public void R7_Corrective_UniformShrinkIsNotConfusedWithRepair()
+        {
+            // hour05 global-shrink control: the repair must NOT be
+            // satisfiable by trivially scaling the whole cloud down — the
+            // child-follow displacement moves ONLY child-bound vertices,
+            // so a uniform shrink of everything is a different signature.
+            var readback = BuildReadback(_smr);
+            var bones = _smr.bones;
+            Transform pip = FindDeep(_hand.transform, "index_02.R_018");
+            Transform mcp = pip.parent;
+            double[] restLengths = HierarchyRestLengths(bones);
+            int pipSlot = System.Array.IndexOf(bones, pip);
+            int mcpSlot = System.Array.IndexOf(bones, mcp);
+
+            foreach (var t in _hand.transform.GetComponentsInChildren<Transform>(true))
+                if (t.name.StartsWith("index_02", System.StringComparison.Ordinal))
+                    t.localPosition = t.localPosition * 1.5f;
+
+            var before = BakePosed(_smr);
+            var snapshot = new UnityEngine.Mesh();
+            snapshot.vertices = (Vector3[])before.vertices.Clone();
+            readback.CorrectRealStretchOnMesh(
+                snapshot, _smr, bones, restLengths, 1.15);
+            var afterVerts = snapshot.vertices;
+            var beforeVerts = before.vertices;
+            var bw = _smr.sharedMesh.boneWeights;
+
+            // A uniform shrink moves EVERY vertex toward one point; the
+            // repair moves only child-bound vertices. Count both: unbound
+            // vertices (no index-chain weight at all) must not move.
+            int unboundChecked = 0;
+            double unboundMaxMove = 0.0;
+            for (int v = 0; v < afterVerts.Length; v++)
+            {
+                bool anyTarget =
+                    (bw[v].weight0 > 0f && (bw[v].boneIndex0 == pipSlot || bw[v].boneIndex0 == mcpSlot)) ||
+                    (bw[v].weight1 > 0f && (bw[v].boneIndex1 == pipSlot || bw[v].boneIndex1 == mcpSlot)) ||
+                    (bw[v].weight2 > 0f && (bw[v].boneIndex2 == pipSlot || bw[v].boneIndex2 == mcpSlot)) ||
+                    (bw[v].weight3 > 0f && (bw[v].boneIndex3 == pipSlot || bw[v].boneIndex3 == mcpSlot));
+                if (anyTarget) continue;
+                bool anyAtAll = bw[v].weight0 > 0f || bw[v].weight1 > 0f ||
+                    bw[v].weight2 > 0f || bw[v].weight3 > 0f;
+                if (!anyAtAll) continue;
+                unboundChecked++;
+                double move = (afterVerts[v] - beforeVerts[v]).magnitude;
+                if (move > unboundMaxMove) unboundMaxMove = move;
+            }
+            Assert.That(unboundChecked, Is.GreaterThan(0));
+            Assert.That(unboundMaxMove, Is.EqualTo(0.0).Within(1e-9),
+                "vertices with no index-chain weight do not move — a uniform "
+                + "shrink of the whole cloud cannot fake the repair");
+            UnityEngine.Object.DestroyImmediate(before);
+            UnityEngine.Object.DestroyImmediate(snapshot);
+        }
+
+        [Test]
         public void R6_Corrective_WeightsAndSkeletonUntouched()
         {
             var readback = BuildReadback(_smr);
