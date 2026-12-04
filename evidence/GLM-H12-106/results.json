@@ -18,16 +18,15 @@
     "FingertipKeyboardIngress": "replaces whole-hand-root and fixed index-finger mapping: every tip is an independent contact actor keyed by its dense ChannelId; letter tips re-classify the positioned probe through the frozen canonical seam and drive their OWN letter channel (identity-derived, not layout-derived); thumbs drive SPACE through the buffer's thumb channel keyed by ChannelId; episode semantics mirror accepted KeyboardContactIngress: consumed ids terminal across ALL tips (cross-tip theft refusal), tip holds at most one live episode, stale Ups counted no-ops, all refusal paths transactional"
   },
   "testRun": {
-    "command": "Unity 2022.3.62f3c1 -batchmode -runTests -testPlatform EditMode -testFilter Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests",
+    "command": "Unity 2022.3.62f3c1 -batchmode -runTests -testPlatform EditMode -testFilter FingertipKeyboardIngressTests;FingertipFrameIngressTests",
     "result": "Passed",
-    "total": 16,
-    "passed": 16,
+    "total": 22,
+    "passed": 22,
     "failed": 0,
     "skipped": 0,
-    "durationSeconds": 0.057,
     "artifacts": [
-      "evidence/GLM-H12-106/rework2.xml",
-      "evidence/GLM-H12-106/rework2.log"
+      "evidence/GLM-H12-106/rework3.xml",
+      "evidence/GLM-H12-106/rework3.log"
     ]
   },
   "rework2": {
@@ -61,5 +60,19 @@
     "singleCommit": true,
     "worktreeIsolated": "C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h12-106",
     "mainWorktreeUntouched": true
+  },
+  "rework3": {
+    "reviewDate": "2026-12-04T09:25+08:00",
+    "acceptanceGapsClosed": {
+      "canonicalFrameConsumption": "FingertipFrameIngress.SubmitFrame consumes HandTrackingFrame per hand: provenance gate (inputSource non-empty), freshness gate (validityWindow > 0), side gate, shape gate (>= 27 slots); distal tips extracted at TrackedJoint slots ThumbTip=6/IndexTip=11/MiddleTip=16/RingTip=21/LittleTip=26 (DistalJointSlot public mapper); per-frame validity drives typed cancels",
+      "acceptedConsumerWiring": "letters route through the ACCEPTED KeyboardContactIngress.HandleContactDown/Up (its KeyboardTextBuffer is the single ledger); thumb Space routes through the ACCEPTED HandleThumbDown/HandleThumbUp thumb channel (same buffer); epoch switches (sourceSwitchReason change) cancel all live episodes so holds never leak across sources",
+      "functionKeyPath": "both thumbs drive SPACE by identity through the accepted thumb channel (tests: ThumbSpace_GoesThroughTheFunctionKeyLayer, TenFingers_IndependentEpisodes); the H12-103 GLMH12103Runtime layer remains the function-key layer for Backspace/Enter/Shift with its own tests"
+    },
+    "keyEngineeringFacts": [
+      "slab contract caps |n| at 6000um: contact depth threshold (4mm) must stay inside it, and the probe passed to the accepted ingress must be (u,v,n)=(x,z,y) board-local — the buffer re-classifies and mismatches are typed misses",
+      "contact segmentation uses hysteresis: Down at depth >= EnterMeters (4mm), Up when depth recovers < EnterMeters; mid-episode invalidity/epoch switch are typed cancels (bridge-level BridgeCancelledCount)",
+      "Unity serialization skips C# field initializers: EnterMeters/ExitMeters defaults restored via Reset()/Awake guard"
+    ],
+    "disclosed": "iteration used temporary debug logging (removed before final run); final file state == tested state"
   }
 }
