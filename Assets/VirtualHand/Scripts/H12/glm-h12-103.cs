@@ -42,9 +42,32 @@ namespace Neuralife.VirtualHand
 
         /// <summary>
         /// The FINAL character this event contributed (e.g. the shifted
-        /// letter of a chord); ' ' when the event carries no character.
+        /// letter of a chord, the deleted character of a Backspace); ' '
+        /// when the event carries no character.
         /// </summary>
         public char Character;
+
+        /// <summary>
+        /// Rework 7 ledger — the ORIGINAL key the operator intended, kept
+        /// separately from <see cref="Character"/>: a chord records the
+        /// unshifted letter here ('z') while <see cref="Character"/> holds
+        /// the shifted result ('Z'); Space records ' '. '\0' when the
+        /// event has no original key (Backspace/Enter).
+        /// </summary>
+        public char OriginalKey;
+
+        /// <summary>
+        /// Rework 7 ledger — Backspace events only: the full buffer text
+        /// BEFORE the deletion (correction linkage; null on other events).
+        /// </summary>
+        public string TextBefore;
+
+        /// <summary>
+        /// Rework 7 ledger — Backspace events only: the buffer text AFTER
+        /// the deletion (the final-text record a replay reconciles
+        /// against; null on other events).
+        /// </summary>
+        public string TextAfter;
 
         /// <summary>The cancel reason (Cancelled events only; None otherwise).</summary>
         public CancelReason Reason;
@@ -235,6 +258,8 @@ namespace Neuralife.VirtualHand
 
             // Transactionality precondition: the buffer must accept the
             // routed action before any state is committed.
+            string textBefore = null, textAfter = null;
+            char deletedChar = '\0';
             if (key == FunctionKey.Space)
             {
                 if (!buffer.DownThumb(episodeId, actorChannel, true))
@@ -244,11 +269,16 @@ namespace Neuralife.VirtualHand
             }
             else if (key == FunctionKey.Backspace)
             {
+                textBefore = buffer.Text; // r7 correction ledger: full before snapshot
                 if (!buffer.Backspace())
                 {
                     missedCount++; // nothing to delete: a typed loss, nothing consumed
                     return false;
                 }
+                textAfter = buffer.Text;
+                deletedChar = textBefore.Length > 0
+                    ? textBefore[textBefore.Length - 1]
+                    : '\0';
             }
             else if (key == FunctionKey.Enter)
             {
@@ -274,6 +304,12 @@ namespace Neuralife.VirtualHand
                 ActorChannel = actorChannel,
                 Kind = FunctionKeyEventKind.Down,
                 TimeSeconds = timeSeconds,
+                // r7 ledger: Space contributes ' ' (original ' ' → final ' ');
+                // Backspace carries the deleted character + before/after text.
+                OriginalKey = key == FunctionKey.Space ? ' ' : '\0',
+                Character = key == FunctionKey.Backspace ? deletedChar : (key == FunctionKey.Space ? ' ' : '\0'),
+                TextBefore = textBefore,
+                TextAfter = textAfter,
             });
             return true;
         }
@@ -355,6 +391,7 @@ namespace Neuralife.VirtualHand
                 bool longPress = double.IsNaN(nextRepeatByActor[actor]);
                 if (key == FunctionKey.Backspace)
                 {
+                    string textBefore = buffer.Text; // r7 correction ledger
                     if (!buffer.Backspace())
                     {
                         // The text is exhausted: stop scheduling repeats.
@@ -368,6 +405,10 @@ namespace Neuralife.VirtualHand
                         ActorChannel = actor,
                         Kind = longPress ? FunctionKeyEventKind.LongPressFired : FunctionKeyEventKind.AutoRepeat,
                         TimeSeconds = nowSeconds,
+                        OriginalKey = '\0',
+                        Character = textBefore.Length > 0 ? textBefore[textBefore.Length - 1] : '\0',
+                        TextBefore = textBefore,
+                        TextAfter = buffer.Text,
                     });
                     fired++;
                     nextRepeatByActor[actor] = longPress
@@ -471,6 +512,7 @@ namespace Neuralife.VirtualHand
                 Kind = FunctionKeyEventKind.Down,
                 TimeSeconds = timeSeconds,
                 Character = final,
+                OriginalKey = letter, // r7 ledger: the unshifted intent, kept apart from the final char
             });
             return true;
         }

@@ -103,5 +103,18 @@
     ],
     "testRun": "26/26 EditMode (20 prior + 6 new)",
     "evidence": "evidence/GLM-H12-103/rework6.xml"
+  },
+  "rework7": {
+    "reviewDate": "2026-12-05T01:30+08:00",
+    "review": "hour review at task v20: original-key/correction/final-text separate record absent",
+    "defectFixed": "explicit event LEDGER on FunctionKeyEvent: OriginalKey (the unshifted operator intent, kept apart from Character which holds the final char - chord records z->Z, Space records space, Backspace/Enter carry none); TextBefore/TextAfter full buffer snapshots on every Backspace deletion (Down tap AND long-press/AutoRepeat ticks) linking the correction to its deleted character; the final-text record reconciles against buffer.Text by construction",
+    "note": "the PLANNED-FREEZE placeholders in spec v1 (current_code/git_baseline/targets/reproduce_commands) are a version-task-spec action reserved to codex - flagged for reviewer action, not fillable by glm",
+    "testsAdded": [
+      "R7_ChordLedger_SeparatesOriginalKeyFromFinalCharacter",
+      "R7_BackspaceLedger_CarriesBeforeAfterTextAndDeletedChar",
+      "R7_SpaceLedger_RecordsOriginalAndFinalAsSpace"
+    ],
+    "testRun": "29/29 EditMode (26 prior + 3 new)",
+    "evidence": "evidence/GLM-H12-103/rework7.xml"
   }
 }

@@ -491,5 +491,88 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(0, _rt.CancelledCount);
             Assert.IsTrue(_rt.Cancel(0, CancelReason.SourceSwitch, 1.3), "a valid cancel still lands");
         }
+
+        // ------------------------------------------------------------------
+        // Rework 7 (hour review v20): the event LEDGER — original-key,
+        // correction and final-text are recorded as separate, auditable
+        // fields. The PLANNED-FREEZE spec placeholders are a codex-only
+        // version-task-spec action and are called out in the receipt.
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void R7_ChordLedger_SeparatesOriginalKeyFromFinalCharacter()
+        {
+            Assert.IsTrue(_rt.Down(1, FunctionKey.Shift, 0, 1.0));
+            Assert.IsTrue(_rt.TypeChord(2, 'z', 1, 1.1));
+
+            FunctionKeyEvent chord = _rt.Events[_rt.Events.Count - 1];
+            Assert.AreEqual('z', chord.OriginalKey, "the UNshifted intent is recorded");
+            Assert.AreEqual('Z', chord.Character, "the final character is recorded separately");
+
+            // ApplyChord consistency: original + latch = final.
+            Assert.AreEqual(_rt.ApplyChord(chord.OriginalKey), chord.Character);
+        }
+
+        [Test]
+        public void R7_BackspaceLedger_CarriesBeforeAfterTextAndDeletedChar()
+        {
+            // Seed "AB " via two chords + a space, then one Backspace.
+            Assert.IsTrue(_rt.Down(10, FunctionKey.Shift, 0, 1.0));
+            Assert.IsTrue(_rt.TypeChord(11, 'a', 1, 1.1));
+            Assert.IsTrue(_rt.TypeChord(12, 'b', 2, 1.2));
+            Assert.IsTrue(_rt.Up(10, FunctionKey.Shift, 0, 1.3));
+            Assert.IsTrue(_rt.Down(13, FunctionKey.Space, 3, 1.4));
+            Assert.IsTrue(_rt.Up(13, FunctionKey.Space, 3, 1.5));
+            Assert.AreEqual("AB ", _rt.Text);
+
+            Assert.IsTrue(_rt.Down(14, FunctionKey.Backspace, 4, 1.6));
+            FunctionKeyEvent del = _rt.Events[_rt.Events.Count - 1];
+            Assert.AreEqual("AB ", del.TextBefore, "correction linkage: full before text");
+            Assert.AreEqual("AB", del.TextAfter, "final-text record: full after text");
+            Assert.AreEqual(' ', del.Character, "the deleted character is the correction target");
+            Assert.AreEqual("AB", _rt.Text, "the buffer itself matches the after record");
+
+            // Auto-repeat deletions carry the same ledger shape: release
+            // the first Backspace hold, then press again — the Down itself
+            // deletes one character immediately ("AB" -> "A").
+            Assert.IsTrue(_rt.Up(14, FunctionKey.Backspace, 4, 1.9));
+            Assert.IsTrue(_rt.Down(15, FunctionKey.Backspace, 4, 2.0));
+            Assert.AreEqual("A", _rt.Text);
+            _rt.HoldSeconds = 0.1;
+            _rt.RepeatSeconds = 0.1;
+            Assert.AreEqual(1, _rt.Tick(2.11), "long-press fires the first repeat deletion");
+            FunctionKeyEvent rep = _rt.Events[_rt.Events.Count - 1];
+            Assert.AreEqual(FunctionKeyEventKind.LongPressFired, rep.Kind,
+                "the first due firing is the long-press one-shot");
+            Assert.AreEqual("A", rep.TextBefore);
+            Assert.AreEqual("", rep.TextAfter);
+            Assert.AreEqual('A', rep.Character);
+
+            // Seed one more character so the NEXT due firing is a true
+            // AutoRepeat with the same ledger shape.
+            Assert.IsTrue(_rt.Down(16, FunctionKey.Space, 5, 2.15));
+            Assert.IsTrue(_rt.Up(16, FunctionKey.Space, 5, 2.16));
+            Assert.AreEqual(1, _rt.Tick(2.22), "auto-repeat fires next");
+            FunctionKeyEvent rep2 = _rt.Events[_rt.Events.Count - 1];
+            Assert.AreEqual(FunctionKeyEventKind.AutoRepeat, rep2.Kind);
+            Assert.AreEqual(" ", rep2.TextBefore);
+            Assert.AreEqual("", rep2.TextAfter);
+            Assert.AreEqual(' ', rep2.Character);
+        }
+
+        [Test]
+        public void R7_SpaceLedger_RecordsOriginalAndFinalAsSpace()
+        {
+            Assert.IsTrue(_rt.Down(20, FunctionKey.Space, 0, 1.0));
+            FunctionKeyEvent space = _rt.Events[_rt.Events.Count - 1];
+            Assert.AreEqual(' ', space.OriginalKey);
+            Assert.AreEqual(' ', space.Character);
+            Assert.IsNull(space.TextBefore, "non-Backspace events carry no correction snapshot");
+            Assert.IsNull(space.TextAfter);
+
+            // Enter/Shift carry no original key at all.
+            Assert.IsTrue(_rt.Down(21, FunctionKey.Enter, 1, 1.1));
+            Assert.AreEqual(' ', _rt.Events[_rt.Events.Count - 1].OriginalKey);
+        }
     }
 }
