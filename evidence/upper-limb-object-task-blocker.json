@@ -1,11 +1,11 @@
 {
   "schemaVersion": "neuralife.upper-limb-object-gate/1.0.0",
-  "capturedAtUtc": "2026-12-04T12:17:51.060140+00:00",
+  "capturedAtUtc": "2026-12-04T12:37:06.639735+00:00",
   "result": "BLOCKED",
   "authority": {
     "blackboardPath": "C:\\Users\\Ait\\Desktop\\Neuralife\\ops\\virtual-hand-dev\\blackboard.md",
-    "blackboardVersion": 2426,
-    "blackboardSha256": "982fd0a412bbd8878772d7b83f2995943c062db8b0c9f66062ea0a80107d6271",
+    "blackboardVersion": 2450,
+    "blackboardSha256": "f59cf7d7622562d9b097a8412d250d1627e0ac2f9afad7788c9668bd3ba42cb7",
     "taskId": "EXT-FREE-HAND-SANDBOX",
     "taskState": "BLOCKED",
     "taskVersion": 5,
@@ -50,7 +50,7 @@
       "id": "GLM-H06-111",
       "required": "GLM-H06-111 ACCEPTED",
       "state": "REVIEW_PENDING",
-      "taskVersion": 4,
+      "taskVersion": 7,
       "specVersion": 1,
       "satisfied": false
     },
@@ -105,8 +105,8 @@
     {
       "id": "GLM-H10-110",
       "required": "GLM-H10-110 ACCEPTED",
-      "state": "REVIEW_PENDING",
-      "taskVersion": 11,
+      "state": "REWORK",
+      "taskVersion": 12,
       "specVersion": 2,
       "satisfied": false
     },

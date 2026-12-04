@@ -82,8 +82,9 @@
   "implementationBranch": "codex/upper-limb-core-r1",
   "evidenceOutputDirectoryVariable": "NEURALIFE_UPPER_LIMB_EVIDENCE_DIR",
   "currentHandoffState": {
-    "blackboardVersion": 2426,
-    "blackboardSha256": "982fd0a412bbd8878772d7b83f2995943c062db8b0c9f66062ea0a80107d6271",
+    "capturedAtUtc": "2026-12-04T12:37:53.6554774Z",
+    "blackboardVersion": 2450,
+    "blackboardSha256": "f59cf7d7622562d9b097a8412d250d1627e0ac2f9afad7788c9668bd3ba42cb7",
     "formalCycle": "SAFE_STOP",
     "strictAuth": "PROVISIONED",
     "upperLimbTaskRegistered": false,
