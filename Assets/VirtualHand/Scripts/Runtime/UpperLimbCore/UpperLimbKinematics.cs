@@ -59,7 +59,8 @@ namespace Neuralife.VirtualHand.UpperLimb
         PoseRestored = 10,
         SafeRecoveryRequested = 11,
         CollisionMotionLimited = 12,
-        CollisionMotionReleased = 13
+        CollisionMotionReleased = 13,
+        AssistanceChanged = 14
     }
 
     [Flags]
@@ -254,6 +255,69 @@ namespace Neuralife.VirtualHand.UpperLimb
     }
 
     /// <summary>
+    /// Composes a caller-supplied joint-space assistance offset with a user
+    /// target. This is a control seam only; it does not define an assistance
+    /// policy or a patient-specific prescription.
+    /// </summary>
+    public static class UpperLimbAssistanceMixer
+    {
+        public static bool TryCompose(
+            UpperLimbRomProfile romProfile,
+            UpperLimbJointAngles userTarget,
+            UpperLimbJointAngles assistanceDelta,
+            float assistanceStrength,
+            out UpperLimbJointAngles acceptedUserTarget,
+            out UpperLimbJointAngles acceptedTarget,
+            out UpperLimbJointAngles appliedAssistance,
+            out UpperLimbJointLimitMask limitMask,
+            out bool wasClamped,
+            out bool hasAssistance)
+        {
+            acceptedUserTarget = default;
+            acceptedTarget = default;
+            appliedAssistance = default;
+            limitMask = UpperLimbJointLimitMask.None;
+            wasClamped = false;
+            hasAssistance = false;
+            if (!romProfile.IsValid || !userTarget.IsFinite || !assistanceDelta.IsFinite ||
+                float.IsNaN(assistanceStrength) || float.IsInfinity(assistanceStrength) ||
+                assistanceStrength < 0f || assistanceStrength > 1f)
+                return false;
+
+            acceptedUserTarget = romProfile.Clamp(userTarget, out bool userWasClamped);
+            UpperLimbJointAngles requestedTarget = acceptedUserTarget;
+            for (int i = 0; i < 7; i++)
+            {
+                float value = acceptedUserTarget.Get(i) +
+                    assistanceDelta.Get(i) * assistanceStrength;
+                if (float.IsNaN(value) || float.IsInfinity(value))
+                {
+                    acceptedUserTarget = default;
+                    return false;
+                }
+                requestedTarget = requestedTarget.With(i, value);
+            }
+
+            acceptedTarget = romProfile.Clamp(requestedTarget, out bool assistanceWasClamped);
+            for (int i = 0; i < 7; i++)
+                appliedAssistance = appliedAssistance.With(i,
+                    acceptedTarget.Get(i) - acceptedUserTarget.Get(i));
+            limitMask = romProfile.GetLimitMask(userTarget) |
+                romProfile.GetLimitMask(requestedTarget) |
+                romProfile.GetActiveLimitMask(acceptedTarget);
+            wasClamped = userWasClamped || assistanceWasClamped;
+            hasAssistance = assistanceStrength > 0f &&
+                !appliedAssistance.ApproximatelyEquals(default, 0.000001f);
+            if (!hasAssistance)
+            {
+                acceptedTarget = acceptedUserTarget;
+                appliedAssistance = default;
+            }
+            return true;
+        }
+    }
+
+    /// <summary>
     /// Neutral-pose geometry for one arm. Bone lengths and neutral directions
     /// should come from the bound avatar or an explicitly sourced calibration.
     /// </summary>
@@ -445,7 +509,9 @@ namespace Neuralife.VirtualHand.UpperLimb
         public bool hasAssistance;
         public UpperLimbIkStatus ikStatus;
         public UpperLimbJointAngles userInputAngles;
+        // Actually applied additive joint correction in degrees, after ROM clipping.
         public UpperLimbJointAngles assistanceAngles;
+        public string assistanceSourceId;
         public UpperLimbJointAngles finalOutputAngles;
         // Compatibility alias for consumers of the original v1 motion frame.
         // New readers should use finalOutputAngles.

@@ -32,6 +32,9 @@ namespace Neuralife.VirtualHand.UpperLimb
             public bool hasConfidence;
             public float confidence;
             public UpperLimbJointAngles jointAngles;
+            public bool hasAssistance;
+            public UpperLimbJointAngles assistanceAngles;
+            public string assistanceSourceId;
             public float[] handControls20;
             public bool hasHandControls;
         }
@@ -342,6 +345,9 @@ namespace Neuralife.VirtualHand.UpperLimb
                 (frame.side != SeatedHandSide.Left && frame.side != SeatedHandSide.Right) ||
                 !IsFiniteNonNegative(frame.timestampS) || !frame.userInputAngles.IsFinite ||
                 !IsValidHandControls(frame.finalHandControls20) ||
+                (frame.hasAssistance && (!frame.assistanceAngles.IsFinite ||
+                    frame.assistanceAngles.ApproximatelyEquals(default, 0.000001f) ||
+                    string.IsNullOrWhiteSpace(frame.assistanceSourceId))) ||
                 !Enum.IsDefined(typeof(UpperLimbInputProvenance), frame.provenance) ||
                 (frame.hasConfidence && !IsValidConfidence(frame.confidence)))
             {
@@ -388,6 +394,9 @@ namespace Neuralife.VirtualHand.UpperLimb
                 hasConfidence = frame.hasConfidence,
                 confidence = frame.hasConfidence ? frame.confidence : 0f,
                 jointAngles = frame.userInputAngles,
+                hasAssistance = frame.hasAssistance,
+                assistanceAngles = frame.hasAssistance ? frame.assistanceAngles : default,
+                assistanceSourceId = frame.hasAssistance ? frame.assistanceSourceId.Trim() : string.Empty,
                 handControls20 = (float[])frame.finalHandControls20.Clone(),
                 hasHandControls = true
             };
@@ -529,7 +538,13 @@ namespace Neuralife.VirtualHand.UpperLimb
 
         bool ApplyFrame(ReplaySample frame)
         {
-            if (!controller.TrySetJointAngles(frame.side, frame.jointAngles, out _, out bool clamped))
+            bool clamped;
+            bool accepted = frame.hasAssistance
+                ? controller.TrySetJointAnglesWithAssistance(
+                    frame.side, frame.jointAngles, frame.assistanceAngles, 1f,
+                    frame.assistanceSourceId, out _, out clamped)
+                : controller.TrySetJointAngles(frame.side, frame.jointAngles, out _, out clamped);
+            if (!accepted)
             {
                 _status = "Replay frame refused by the upper-limb controller.";
                 return false;

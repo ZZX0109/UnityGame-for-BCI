@@ -454,6 +454,13 @@ namespace Neuralife.VirtualHand.Tests
                 invalidConfidence.confidence = 1.01f;
                 Assert.That(player.TryLoadJsonl(JsonUtility.ToJson(invalidConfidence), out error), Is.False);
                 Assert.That(error, Does.Contain("version-2 motion-frame contract"));
+
+                var missingAssistSource = left;
+                missingAssistSource.hasAssistance = true;
+                missingAssistSource.assistanceAngles = new UpperLimbJointAngles { elbowFlexionDeg = 5f };
+                missingAssistSource.assistanceSourceId = string.Empty;
+                Assert.That(player.TryLoadJsonl(JsonUtility.ToJson(missingAssistSource), out error), Is.False);
+                Assert.That(error, Does.Contain("version-2 motion-frame contract"));
             }
             finally
             {
@@ -550,6 +557,8 @@ namespace Neuralife.VirtualHand.Tests
                     .SelectMany(root => root.GetComponentsInChildren<BilateralUpperLimbController>(true))
                     .SingleOrDefault();
                 Assert.That(controller, Is.Not.Null);
+                CaptureControllerMotionFrame(controller, SeatedHandSide.Left);
+                CaptureControllerMotionFrame(controller, SeatedHandSide.Right);
 
                 var handControls = new float[20];
                 handControls[3] = 0.25f;
@@ -570,6 +579,9 @@ namespace Neuralife.VirtualHand.Tests
                     hasPose = true,
                     isValid = true,
                     userInputAngles = new UpperLimbJointAngles { elbowFlexionDeg = 25f },
+                    hasAssistance = true,
+                    assistanceAngles = new UpperLimbJointAngles { elbowFlexionDeg = 5f },
+                    assistanceSourceId = "ReplayAssistTest",
                     finalHandControls20 = handControls
                 };
                 var secondFrame = frame;
@@ -580,6 +592,9 @@ namespace Neuralife.VirtualHand.Tests
                 secondFrame.sourceId = "RightPresetReplaySource";
                 secondFrame.hasConfidence = false;
                 secondFrame.confidence = 0f;
+                secondFrame.hasAssistance = false;
+                secondFrame.assistanceAngles = default;
+                secondFrame.assistanceSourceId = string.Empty;
 
                 UpperLimbReplayPlayer player = controller.GetComponent<UpperLimbReplayPlayer>();
                 Assert.That(player, Is.Not.Null);
@@ -589,7 +604,7 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.That(player.Play(), Is.True, player.Status);
                 Assert.That(player.Step(), Is.True, player.Status);
                 Assert.That(controller.inputProvenance, Is.EqualTo(UpperLimbInputProvenance.Replay));
-                Assert.That(controller.leftTarget.elbowFlexionDeg, Is.EqualTo(25f).Within(0.001f));
+                Assert.That(controller.leftTarget.elbowFlexionDeg, Is.EqualTo(30f).Within(0.001f));
                 Assert.That(controller.GetHandControlValue(SeatedHandSide.Left, 3), Is.EqualTo(0.25f));
                 Assert.That(controller.GetHandControlValue(SeatedHandSide.Left, 7), Is.EqualTo(0.75f));
                 UpperLimbMotionFrame leftOutput = CaptureControllerMotionFrame(controller, SeatedHandSide.Left);
@@ -597,6 +612,10 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.That(leftOutput.originalSourceId, Is.EqualTo("UpperLimbReplayIntegrationTest"));
                 Assert.That(leftOutput.hasConfidence, Is.True);
                 Assert.That(leftOutput.confidence, Is.EqualTo(0.73f).Within(0.0001f));
+                Assert.That(leftOutput.hasAssistance, Is.True);
+                Assert.That(leftOutput.userInputAngles.elbowFlexionDeg, Is.EqualTo(25f).Within(0.001f));
+                Assert.That(leftOutput.assistanceAngles.elbowFlexionDeg, Is.EqualTo(5f).Within(0.001f));
+                Assert.That(leftOutput.assistanceSourceId, Is.EqualTo("ReplayAssistTest"));
                 UpperLimbMotionFrame rightBeforeSample = CaptureControllerMotionFrame(controller, SeatedHandSide.Right);
                 Assert.That(rightBeforeSample.hasOriginalInputMetadata, Is.False);
                 Assert.That(rightBeforeSample.hasConfidence, Is.False);
@@ -615,6 +634,39 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.That(rightOutput.originalSourceId, Is.EqualTo("RightPresetReplaySource"));
                 Assert.That(rightOutput.hasConfidence, Is.False);
                 Assert.That(rightOutput.confidence, Is.EqualTo(0f));
+
+                Assert.That(controller.TrySetInputProvenance(UpperLimbInputProvenance.Simulated), Is.True);
+                var inputEvents = new System.Collections.Generic.List<UpperLimbControlEventKind>();
+                controller.ControlEventProduced += value => inputEvents.Add(value.eventKind);
+                Assert.That(controller.TrySetBilateralJointAnglesWithAssistance(
+                    new UpperLimbJointAngles { elbowFlexionDeg = 35f },
+                    new UpperLimbJointAngles { elbowFlexionDeg = 30f }, 0.5f, "LabAssist.Left",
+                    new UpperLimbJointAngles { elbowFlexionDeg = 40f }, default, 0f, string.Empty,
+                    out bool leftWasClamped, out bool rightWasClamped), Is.True);
+                Assert.That(leftWasClamped, Is.False);
+                Assert.That(rightWasClamped, Is.False);
+                Assert.That(controller.leftTarget.elbowFlexionDeg, Is.EqualTo(50f).Within(0.001f));
+                Assert.That(controller.rightTarget.elbowFlexionDeg, Is.EqualTo(40f).Within(0.001f));
+                leftOutput = CaptureControllerMotionFrame(controller, SeatedHandSide.Left);
+                Assert.That(leftOutput.userInputAngles.elbowFlexionDeg, Is.EqualTo(35f).Within(0.001f));
+                Assert.That(leftOutput.assistanceAngles.elbowFlexionDeg, Is.EqualTo(15f).Within(0.001f));
+                Assert.That(leftOutput.assistanceSourceId, Is.EqualTo("LabAssist.Left"));
+                CollectionAssert.Contains(inputEvents, UpperLimbControlEventKind.AssistanceChanged);
+
+                float previousLeftTarget = controller.leftTarget.elbowFlexionDeg;
+                float previousRightTarget = controller.rightTarget.elbowFlexionDeg;
+                Assert.That(controller.TrySetBilateralJointAnglesWithAssistance(
+                    new UpperLimbJointAngles { elbowFlexionDeg = 70f }, default, 0f, string.Empty,
+                    new UpperLimbJointAngles { shoulderFlexionDeg = float.NaN }, default, 0f, string.Empty,
+                    out _, out _), Is.False);
+                Assert.That(controller.leftTarget.elbowFlexionDeg, Is.EqualTo(previousLeftTarget));
+                Assert.That(controller.rightTarget.elbowFlexionDeg, Is.EqualTo(previousRightTarget));
+
+                Assert.That(controller.TrySetInputProvenance(UpperLimbInputProvenance.Preset), Is.True);
+                Assert.That(controller.leftTarget.elbowFlexionDeg, Is.EqualTo(35f).Within(0.001f));
+                leftOutput = CaptureControllerMotionFrame(controller, SeatedHandSide.Left);
+                Assert.That(leftOutput.hasAssistance, Is.False);
+                Assert.That(leftOutput.assistanceSourceId, Is.Empty);
             }
             finally
             {
@@ -992,6 +1044,59 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(mask.HasFlag(UpperLimbJointLimitMask.ShoulderFlexion), Is.True);
             Assert.That(mask.HasFlag(UpperLimbJointLimitMask.ForearmPronation), Is.True);
             Assert.That(mask.HasFlag(UpperLimbJointLimitMask.ElbowFlexion), Is.False);
+        }
+
+        [Test]
+        public void AssistanceMixerWeightsAndRomClampsJointOffsets()
+        {
+            UpperLimbJointAngles user = new UpperLimbJointAngles
+            {
+                elbowFlexionDeg = 35f,
+                wristFlexionDeg = 68f
+            };
+            UpperLimbJointAngles assistance = new UpperLimbJointAngles
+            {
+                elbowFlexionDeg = 20f,
+                wristFlexionDeg = 10f
+            };
+
+            Assert.That(UpperLimbAssistanceMixer.TryCompose(
+                UpperLimbRomProfile.LabDefault, user, assistance, 0.5f,
+                out UpperLimbJointAngles acceptedUser,
+                out UpperLimbJointAngles acceptedTarget,
+                out UpperLimbJointAngles appliedAssistance,
+                out UpperLimbJointLimitMask limitMask,
+                out bool wasClamped, out bool hasAssistance), Is.True);
+            Assert.That(acceptedUser.elbowFlexionDeg, Is.EqualTo(35f).Within(0.001f));
+            Assert.That(acceptedTarget.elbowFlexionDeg, Is.EqualTo(45f).Within(0.001f));
+            Assert.That(acceptedTarget.wristFlexionDeg, Is.EqualTo(70f).Within(0.001f));
+            Assert.That(appliedAssistance.elbowFlexionDeg, Is.EqualTo(10f).Within(0.001f));
+            Assert.That(appliedAssistance.wristFlexionDeg, Is.EqualTo(2f).Within(0.001f));
+            Assert.That(limitMask.HasFlag(UpperLimbJointLimitMask.WristFlexion), Is.True);
+            Assert.That(wasClamped, Is.True);
+            Assert.That(hasAssistance, Is.True);
+
+            Assert.That(UpperLimbAssistanceMixer.TryCompose(
+                UpperLimbRomProfile.LabDefault, user, assistance, 0f,
+                out _, out UpperLimbJointAngles unassistedTarget,
+                out UpperLimbJointAngles unappliedAssistance, out _, out _, out bool stillAssisted), Is.True);
+            Assert.That(unassistedTarget.wristFlexionDeg, Is.EqualTo(68f).Within(0.001f));
+            Assert.That(unappliedAssistance.ApproximatelyEquals(default, 0.0001f), Is.True);
+            Assert.That(stillAssisted, Is.False);
+        }
+
+        [Test]
+        public void AssistanceMixerRejectsNonFiniteAndOutOfRangeInputs()
+        {
+            UpperLimbJointAngles user = new UpperLimbJointAngles { elbowFlexionDeg = 30f };
+            UpperLimbJointAngles assistance = new UpperLimbJointAngles { elbowFlexionDeg = 10f };
+            Assert.That(UpperLimbAssistanceMixer.TryCompose(
+                UpperLimbRomProfile.LabDefault, user, assistance, 1.01f,
+                out _, out _, out _, out _, out _, out _), Is.False);
+            assistance.wristFlexionDeg = float.PositiveInfinity;
+            Assert.That(UpperLimbAssistanceMixer.TryCompose(
+                UpperLimbRomProfile.LabDefault, user, assistance, 0.5f,
+                out _, out _, out _, out _, out _, out _), Is.False);
         }
 
         [Test]

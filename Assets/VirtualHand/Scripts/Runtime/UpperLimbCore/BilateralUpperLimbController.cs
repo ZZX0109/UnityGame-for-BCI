@@ -73,6 +73,10 @@ namespace Neuralife.VirtualHand.UpperLimb
         AuthorizedHandInputGrant _grant;
         UpperLimbJointAngles _leftCurrent;
         UpperLimbJointAngles _rightCurrent;
+        UpperLimbJointAngles _leftUserInputTarget;
+        UpperLimbJointAngles _rightUserInputTarget;
+        UpperLimbJointAngles _leftAssistanceAngles;
+        UpperLimbJointAngles _rightAssistanceAngles;
         UpperLimbJointAngles _leftVelocity;
         UpperLimbJointAngles _rightVelocity;
         UpperLimbJointAngles _leftAcceleration;
@@ -97,6 +101,10 @@ namespace Neuralife.VirtualHand.UpperLimb
         bool _motionPaused;
         bool _leftInputFaulted;
         bool _rightInputFaulted;
+        bool _leftHasAssistance;
+        bool _rightHasAssistance;
+        string _leftAssistanceSourceId = string.Empty;
+        string _rightAssistanceSourceId = string.Empty;
         Vector3 _leftIkTarget;
         Vector3 _rightIkTarget;
         Vector3 _leftReachableIkTarget;
@@ -176,6 +184,8 @@ namespace Neuralife.VirtualHand.UpperLimb
             RefreshSpatialTargets();
             _leftCurrent = romProfile.Clamp(leftTarget, out _);
             _rightCurrent = romProfile.Clamp(rightTarget, out _);
+            _leftUserInputTarget = _leftCurrent;
+            _rightUserInputTarget = _rightCurrent;
             _collisionPathSafetyPredicate = IsCollisionPathSampleSafe;
             _leftReady = _rightReady = true;
             _started = true;
@@ -245,41 +255,55 @@ namespace Neuralife.VirtualHand.UpperLimb
         public bool TrySetJointAngles(SeatedHandSide side, UpperLimbJointAngles requested,
                                       out UpperLimbJointAngles accepted, out bool wasClamped)
         {
+            return TrySetJointAnglesWithAssistance(side, requested, default, 0f, string.Empty,
+                out accepted, out wasClamped);
+        }
+
+        /// <summary>
+        /// Submits a user joint target with an optional caller-generated degree
+        /// offset. The offset is weighted, ROM-clamped, speed-limited, collision
+        /// guarded, and recorded with its source by this same controller path.
+        /// </summary>
+        public bool TrySetJointAnglesWithAssistance(
+            SeatedHandSide side, UpperLimbJointAngles userTarget,
+            UpperLimbJointAngles assistanceDelta, float assistanceStrength,
+            string assistanceSourceId,
+            out UpperLimbJointAngles accepted, out bool wasClamped)
+        {
             accepted = default;
             wasClamped = false;
             if (side != SeatedHandSide.Left && side != SeatedHandSide.Right)
             {
-                RejectInput(side, "Joint input requires an explicit left or right side.");
+                RejectInput(side, "Joint input with assistance requires an explicit left or right side.");
                 return false;
             }
-            if (!IsReady || !requested.IsFinite)
+            if (!IsReady)
             {
-                RejectInput(side, !requested.IsFinite
-                    ? "Joint input contains NaN or Infinity."
-                    : "Upper-limb controller is not ready to accept joint input.");
+                RejectInput(side, "Upper-limb controller is not ready to accept joint input.");
                 return false;
             }
-            UpperLimbJointLimitMask requestedLimitMask = romProfile.GetLimitMask(requested);
-            accepted = romProfile.Clamp(requested, out wasClamped);
-            UpperLimbJointLimitMask acceptedActiveLimits = romProfile.GetActiveLimitMask(accepted);
-            if (side == SeatedHandSide.Left)
+            if (!UpperLimbAssistanceMixer.TryCompose(
+                    romProfile, userTarget, assistanceDelta, assistanceStrength,
+                    out UpperLimbJointAngles acceptedUserTarget,
+                    out accepted, out UpperLimbJointAngles appliedAssistance,
+                    out UpperLimbJointLimitMask limitMask, out wasClamped,
+                    out bool hasAssistance))
             {
-                leftTarget = accepted;
-                _leftLimitMask = requestedLimitMask | acceptedActiveLimits;
-                _leftReady = true;
-                _leftHasIkTarget = false;
-                _leftIkResult = default;
-                _leftIkStatus = UpperLimbIkStatus.InvalidInput;
+                RejectInput(side, "Joint target or assistance offset is invalid; assistance strength must be finite and within 0..1.");
+                return false;
             }
-            else
+            string normalizedAssistanceSource = hasAssistance
+                ? (assistanceSourceId ?? string.Empty).Trim() : string.Empty;
+            if (hasAssistance && string.IsNullOrEmpty(normalizedAssistanceSource))
             {
-                rightTarget = accepted;
-                _rightLimitMask = requestedLimitMask | acceptedActiveLimits;
-                _rightReady = true;
-                _rightHasIkTarget = false;
-                _rightIkResult = default;
-                _rightIkStatus = UpperLimbIkStatus.InvalidInput;
+                RejectInput(side, "Applied assistance requires a non-empty assistance source ID.");
+                accepted = default;
+                wasClamped = false;
+                return false;
             }
+            if (StoreJointControlTarget(side, acceptedUserTarget, appliedAssistance,
+                    normalizedAssistanceSource, accepted, limitMask))
+                EmitAssistanceChanged(side);
             RecoverInputIfNeeded(side);
             return true;
         }
@@ -289,27 +313,150 @@ namespace Neuralife.VirtualHand.UpperLimb
             UpperLimbJointAngles left, UpperLimbJointAngles right,
             out bool leftWasClamped, out bool rightWasClamped)
         {
+            return TrySetBilateralJointAnglesWithAssistance(
+                left, default, 0f, string.Empty,
+                right, default, 0f, string.Empty,
+                out leftWasClamped, out rightWasClamped);
+        }
+
+        /// <summary>
+        /// Atomically submits both user targets and optional per-side assistance
+        /// offsets. Neither side changes unless both commands pass validation.
+        /// </summary>
+        public bool TrySetBilateralJointAnglesWithAssistance(
+            UpperLimbJointAngles leftUserTarget, UpperLimbJointAngles leftAssistanceDelta,
+            float leftAssistanceStrength, string leftAssistanceSourceId,
+            UpperLimbJointAngles rightUserTarget, UpperLimbJointAngles rightAssistanceDelta,
+            float rightAssistanceStrength, string rightAssistanceSourceId,
+            out bool leftWasClamped, out bool rightWasClamped)
+        {
             leftWasClamped = rightWasClamped = false;
-            if (!left.IsFinite || !right.IsFinite || !IsReady)
+            if (!IsReady)
             {
-                RejectInput(!left.IsFinite ? SeatedHandSide.Left : SeatedHandSide.Right,
-                    "Bilateral joint input was rejected because the controller is not ready or an angle is not finite.");
+                RejectInput(SeatedHandSide.Unspecified,
+                    "Bilateral joint input was rejected because the controller is not ready.");
                 return false;
             }
-            UpperLimbJointAngles acceptedLeft = romProfile.Clamp(left, out leftWasClamped);
-            UpperLimbJointAngles acceptedRight = romProfile.Clamp(right, out rightWasClamped);
-            leftTarget = acceptedLeft;
-            rightTarget = acceptedRight;
-            _leftLimitMask = romProfile.GetLimitMask(left);
-            _leftLimitMask |= romProfile.GetActiveLimitMask(acceptedLeft);
-            _rightLimitMask = romProfile.GetLimitMask(right) | romProfile.GetActiveLimitMask(acceptedRight);
-            _leftReady = _rightReady = true;
-            _leftHasIkTarget = _rightHasIkTarget = false;
-            _leftIkResult = _rightIkResult = default;
-            _leftIkStatus = _rightIkStatus = UpperLimbIkStatus.InvalidInput;
+
+            bool leftValid = UpperLimbAssistanceMixer.TryCompose(
+                romProfile, leftUserTarget, leftAssistanceDelta, leftAssistanceStrength,
+                out UpperLimbJointAngles acceptedLeftUser,
+                out UpperLimbJointAngles acceptedLeft,
+                out UpperLimbJointAngles appliedLeftAssistance,
+                out UpperLimbJointLimitMask leftLimitMask,
+                out leftWasClamped, out bool leftHasAssistance);
+            bool rightValid = UpperLimbAssistanceMixer.TryCompose(
+                romProfile, rightUserTarget, rightAssistanceDelta, rightAssistanceStrength,
+                out UpperLimbJointAngles acceptedRightUser,
+                out UpperLimbJointAngles acceptedRight,
+                out UpperLimbJointAngles appliedRightAssistance,
+                out UpperLimbJointLimitMask rightLimitMask,
+                out rightWasClamped, out bool rightHasAssistance);
+            if (!leftValid)
+                RejectInput(SeatedHandSide.Left,
+                    "Left joint target or assistance offset is invalid; assistance strength must be finite and within 0..1.");
+            if (!rightValid)
+                RejectInput(SeatedHandSide.Right,
+                    "Right joint target or assistance offset is invalid; assistance strength must be finite and within 0..1.");
+            if (!leftValid || !rightValid)
+            {
+                leftWasClamped = rightWasClamped = false;
+                return false;
+            }
+
+            string normalizedLeftAssistanceSource = leftHasAssistance
+                ? (leftAssistanceSourceId ?? string.Empty).Trim() : string.Empty;
+            string normalizedRightAssistanceSource = rightHasAssistance
+                ? (rightAssistanceSourceId ?? string.Empty).Trim() : string.Empty;
+            if (leftHasAssistance && string.IsNullOrEmpty(normalizedLeftAssistanceSource))
+                RejectInput(SeatedHandSide.Left, "Applied assistance requires a non-empty assistance source ID.");
+            if (rightHasAssistance && string.IsNullOrEmpty(normalizedRightAssistanceSource))
+                RejectInput(SeatedHandSide.Right, "Applied assistance requires a non-empty assistance source ID.");
+            if ((leftHasAssistance && string.IsNullOrEmpty(normalizedLeftAssistanceSource)) ||
+                (rightHasAssistance && string.IsNullOrEmpty(normalizedRightAssistanceSource)))
+            {
+                leftWasClamped = rightWasClamped = false;
+                return false;
+            }
+
+            bool leftAssistanceChanged = StoreJointControlTarget(SeatedHandSide.Left, acceptedLeftUser,
+                appliedLeftAssistance, normalizedLeftAssistanceSource, acceptedLeft, leftLimitMask);
+            bool rightAssistanceChanged = StoreJointControlTarget(SeatedHandSide.Right, acceptedRightUser,
+                appliedRightAssistance, normalizedRightAssistanceSource, acceptedRight, rightLimitMask);
+            if (leftAssistanceChanged) EmitAssistanceChanged(SeatedHandSide.Left);
+            if (rightAssistanceChanged) EmitAssistanceChanged(SeatedHandSide.Right);
             RecoverInputIfNeeded(SeatedHandSide.Left);
             RecoverInputIfNeeded(SeatedHandSide.Right);
             return true;
+        }
+
+        bool StoreJointControlTarget(
+            SeatedHandSide side, UpperLimbJointAngles userTarget,
+            UpperLimbJointAngles assistance, string assistanceSource,
+            UpperLimbJointAngles acceptedTarget, UpperLimbJointLimitMask limitMask)
+        {
+            if (side == SeatedHandSide.Left)
+            {
+                leftTarget = acceptedTarget;
+                _leftLimitMask = limitMask;
+                _leftReady = true;
+                _leftHasIkTarget = false;
+                _leftIkResult = default;
+                _leftIkStatus = UpperLimbIkStatus.InvalidInput;
+            }
+            else
+            {
+                rightTarget = acceptedTarget;
+                _rightLimitMask = limitMask;
+                _rightReady = true;
+                _rightHasIkTarget = false;
+                _rightIkResult = default;
+                _rightIkStatus = UpperLimbIkStatus.InvalidInput;
+            }
+            return StoreJointInputMetadata(side, userTarget, assistance, assistanceSource);
+        }
+
+        bool StoreJointInputMetadata(
+            SeatedHandSide side, UpperLimbJointAngles userTarget,
+            UpperLimbJointAngles assistance, string assistanceSource)
+        {
+            bool hasAssistance = !assistance.ApproximatelyEquals(default, 0.000001f);
+            string normalizedSource = hasAssistance ? (assistanceSource ?? string.Empty).Trim() : string.Empty;
+            bool previousHasAssistance = side == SeatedHandSide.Left
+                ? _leftHasAssistance : _rightHasAssistance;
+            string previousSource = side == SeatedHandSide.Left
+                ? _leftAssistanceSourceId : _rightAssistanceSourceId;
+            bool stateChanged = previousHasAssistance != hasAssistance ||
+                (hasAssistance && !string.Equals(previousSource, normalizedSource, StringComparison.Ordinal));
+
+            if (side == SeatedHandSide.Left)
+            {
+                _leftUserInputTarget = userTarget;
+                _leftAssistanceAngles = assistance;
+                _leftHasAssistance = hasAssistance;
+                _leftAssistanceSourceId = normalizedSource;
+            }
+            else
+            {
+                _rightUserInputTarget = userTarget;
+                _rightAssistanceAngles = assistance;
+                _rightHasAssistance = hasAssistance;
+                _rightAssistanceSourceId = normalizedSource;
+            }
+
+            return stateChanged;
+        }
+
+        void EmitAssistanceChanged(SeatedHandSide side)
+        {
+            bool hasAssistance = side == SeatedHandSide.Left
+                ? _leftHasAssistance : _rightHasAssistance;
+            string assistanceSource = side == SeatedHandSide.Left
+                ? _leftAssistanceSourceId : _rightAssistanceSourceId;
+            EmitControlEvent(UpperLimbControlEventKind.AssistanceChanged, side, true,
+                hasAssistance
+                    ? "Joint assistance activated from " + assistanceSource + "."
+                    : "Joint assistance cleared.");
         }
 
         /// <summary>
@@ -327,8 +474,9 @@ namespace Neuralife.VirtualHand.UpperLimb
                     out Vector3 targetCurrentBodyM, out Quaternion targetCurrentBodyRotation,
                     out result))
                 return false;
-            StoreWristTarget(side, targetBodyM, targetRotationBody.normalized,
+            bool assistanceChanged = StoreWristTarget(side, targetBodyM, targetRotationBody.normalized,
                 targetCurrentBodyM, targetCurrentBodyRotation, result);
+            if (assistanceChanged) EmitAssistanceChanged(side);
             RecoverInputIfNeeded(side);
             return true;
         }
@@ -354,12 +502,14 @@ namespace Neuralife.VirtualHand.UpperLimb
                     out rightResult))
                 return false;
 
-            StoreWristTarget(SeatedHandSide.Left, leftTargetReferenceM,
+            bool leftAssistanceChanged = StoreWristTarget(SeatedHandSide.Left, leftTargetReferenceM,
                 leftTargetReferenceRotation.normalized, leftTargetBodyM,
                 leftTargetBodyRotation, leftResult);
-            StoreWristTarget(SeatedHandSide.Right, rightTargetReferenceM,
+            bool rightAssistanceChanged = StoreWristTarget(SeatedHandSide.Right, rightTargetReferenceM,
                 rightTargetReferenceRotation.normalized, rightTargetBodyM,
                 rightTargetBodyRotation, rightResult);
+            if (leftAssistanceChanged) EmitAssistanceChanged(SeatedHandSide.Left);
+            if (rightAssistanceChanged) EmitAssistanceChanged(SeatedHandSide.Right);
             RecoverInputIfNeeded(SeatedHandSide.Left);
             RecoverInputIfNeeded(SeatedHandSide.Right);
             return true;
@@ -422,7 +572,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             return false;
         }
 
-        void StoreWristTarget(
+        bool StoreWristTarget(
             SeatedHandSide side, Vector3 targetReferenceM,
             Quaternion targetReferenceRotation, Vector3 targetCurrentBodyM,
             Quaternion targetCurrentBodyRotation, UpperLimbIkResult result)
@@ -443,7 +593,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 _leftIkResult = result;
                 _leftIkRotation = targetCurrentBodyRotation;
                 _leftIkStatus = result.status;
-                return;
+                return StoreJointInputMetadata(side, accepted, default, string.Empty);
             }
 
             rightTarget = accepted;
@@ -457,6 +607,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             _rightIkResult = result;
             _rightIkRotation = targetCurrentBodyRotation;
             _rightIkStatus = result.status;
+            return StoreJointInputMetadata(side, accepted, default, string.Empty);
         }
 
         public bool TryReachSpatialTarget(SeatedHandSide side, out UpperLimbIkResult result)
@@ -593,11 +744,17 @@ namespace Neuralife.VirtualHand.UpperLimb
         {
             leftTarget = _leftCurrent;
             rightTarget = _rightCurrent;
+            bool leftAssistanceChanged = StoreJointInputMetadata(
+                SeatedHandSide.Left, _leftCurrent, default, string.Empty);
+            bool rightAssistanceChanged = StoreJointInputMetadata(
+                SeatedHandSide.Right, _rightCurrent, default, string.Empty);
             _leftVelocity = _rightVelocity = default;
             _leftAcceleration = _rightAcceleration = default;
             _leftHasIkTarget = _rightHasIkTarget = false;
             _leftIkResult = _rightIkResult = default;
             _leftReady = _rightReady = true;
+            if (leftAssistanceChanged) EmitAssistanceChanged(SeatedHandSide.Left);
+            if (rightAssistanceChanged) EmitAssistanceChanged(SeatedHandSide.Right);
             EmitControlEvent(UpperLimbControlEventKind.MotionCancelled, SeatedHandSide.Unspecified,
                 true, "Pending bilateral trajectories were cancelled; the current pose is held.");
         }
@@ -663,6 +820,10 @@ namespace Neuralife.VirtualHand.UpperLimb
             UpperLimbJointAngles right = romProfile.Clamp(snapshot.rightTarget, out _);
             leftTarget = left;
             rightTarget = right;
+            bool leftAssistanceChanged = StoreJointInputMetadata(
+                SeatedHandSide.Left, left, default, string.Empty);
+            bool rightAssistanceChanged = StoreJointInputMetadata(
+                SeatedHandSide.Right, right, default, string.Empty);
             _leftLimitMask = romProfile.GetLimitMask(snapshot.leftTarget);
             _rightLimitMask = romProfile.GetLimitMask(snapshot.rightTarget);
             _leftReady = _rightReady = true;
@@ -672,6 +833,8 @@ namespace Neuralife.VirtualHand.UpperLimb
             rightControls20 = (float[])snapshot.rightHandControls20.Clone();
             SetTrunkMode(snapshot.trunkMode);
             ResumeMotion();
+            if (leftAssistanceChanged) EmitAssistanceChanged(SeatedHandSide.Left);
+            if (rightAssistanceChanged) EmitAssistanceChanged(SeatedHandSide.Right);
             EmitControlEvent(UpperLimbControlEventKind.PoseRestored, SeatedHandSide.Unspecified,
                 true, "Saved bilateral pose and hand channels were restored through the normal motion limiter.");
             return true;
@@ -725,11 +888,27 @@ namespace Neuralife.VirtualHand.UpperLimb
             if (inputProvenance == provenance)
                 return true;
             UpperLimbInputProvenance previous = inputProvenance;
+            bool leftAssistanceChanged = _leftHasAssistance;
+            bool rightAssistanceChanged = _rightHasAssistance;
+            if (leftAssistanceChanged)
+            {
+                leftTarget = _leftUserInputTarget;
+                _leftLimitMask = romProfile.GetActiveLimitMask(leftTarget);
+            }
+            if (rightAssistanceChanged)
+            {
+                rightTarget = _rightUserInputTarget;
+                _rightLimitMask = romProfile.GetActiveLimitMask(rightTarget);
+            }
+            StoreJointInputMetadata(SeatedHandSide.Left, _leftUserInputTarget, default, string.Empty);
+            StoreJointInputMetadata(SeatedHandSide.Right, _rightUserInputTarget, default, string.Empty);
             ReleaseGrant();
             inputProvenance = provenance;
             ClearReplayMetadata(SeatedHandSide.Left);
             ClearReplayMetadata(SeatedHandSide.Right);
             TryAcquireGrant();
+            if (leftAssistanceChanged) EmitAssistanceChanged(SeatedHandSide.Left);
+            if (rightAssistanceChanged) EmitAssistanceChanged(SeatedHandSide.Right);
             EmitControlEvent(UpperLimbControlEventKind.ProvenanceChanged, SeatedHandSide.Unspecified,
                 _grant != null, "Input provenance changed from " + previous + " to " + provenance + ".", previous);
             return _grant != null;
@@ -895,22 +1074,28 @@ namespace Neuralife.VirtualHand.UpperLimb
             if (isLeft)
             {
                 leftTarget = result.jointAngles;
+                bool assistanceChanged = StoreJointInputMetadata(
+                    SeatedHandSide.Left, result.jointAngles, default, string.Empty);
                 _leftIkTarget = targetBody;
                 _leftIkRotation = targetRotationBody;
                 _leftReachableIkTarget = result.reachableWristBodyM;
                 _leftIkResult = result;
                 _leftLimitMask = romProfile.GetActiveLimitMask(result.jointAngles);
                 _leftIkStatus = result.status;
+                if (assistanceChanged) EmitAssistanceChanged(SeatedHandSide.Left);
             }
             else
             {
                 rightTarget = result.jointAngles;
+                bool assistanceChanged = StoreJointInputMetadata(
+                    SeatedHandSide.Right, result.jointAngles, default, string.Empty);
                 _rightIkTarget = targetBody;
                 _rightIkRotation = targetRotationBody;
                 _rightReachableIkTarget = result.reachableWristBodyM;
                 _rightIkResult = result;
                 _rightLimitMask = romProfile.GetActiveLimitMask(result.jointAngles);
                 _rightIkStatus = result.status;
+                if (assistanceChanged) EmitAssistanceChanged(SeatedHandSide.Right);
             }
             return true;
         }
@@ -1064,7 +1249,14 @@ namespace Neuralife.VirtualHand.UpperLimb
                 ? ikResult.analyticReach.ElbowPositionMeters : Vector3.zero;
             UpperLimbJointAngles velocity = side == SeatedHandSide.Left ? _leftVelocity : _rightVelocity;
             UpperLimbJointAngles acceleration = side == SeatedHandSide.Left ? _leftAcceleration : _rightAcceleration;
-            UpperLimbJointAngles userAngles = side == SeatedHandSide.Left ? leftTarget : rightTarget;
+            UpperLimbJointAngles userAngles = side == SeatedHandSide.Left
+                ? _leftUserInputTarget : _rightUserInputTarget;
+            UpperLimbJointAngles appliedAssistAngles = side == SeatedHandSide.Left
+                ? _leftAssistanceAngles : _rightAssistanceAngles;
+            bool assistanceActive = side == SeatedHandSide.Left
+                ? _leftHasAssistance : _rightHasAssistance;
+            string assistSourceId = side == SeatedHandSide.Left
+                ? _leftAssistanceSourceId : _rightAssistanceSourceId;
             UpperLimbJointLimitMask limitMask = side == SeatedHandSide.Left ? _leftLimitMask : _rightLimitMask;
             Transform spatialTarget = side == SeatedHandSide.Left ? leftSpatialTarget : rightSpatialTarget;
             float spatialTargetDistance = spatialTarget
@@ -1143,10 +1335,11 @@ namespace Neuralife.VirtualHand.UpperLimb
                     (inputProvenance == UpperLimbInputProvenance.Replay &&
                      originalInputProvenance == UpperLimbInputProvenance.SensorMeasured)),
                 hasEndEffectorTarget = side == SeatedHandSide.Left ? _leftHasIkTarget : _rightHasIkTarget,
-                hasAssistance = false,
+                hasAssistance = assistanceActive,
                 ikStatus = side == SeatedHandSide.Left ? _leftIkStatus : _rightIkStatus,
                 userInputAngles = userAngles,
-                assistanceAngles = default,
+                assistanceAngles = appliedAssistAngles,
+                assistanceSourceId = assistSourceId,
                 finalOutputAngles = current,
                 jointAngles = current,
                 jointVelocityDegS = velocity,

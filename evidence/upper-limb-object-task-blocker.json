@@ -1,10 +1,11 @@
 {
   "schemaVersion": "neuralife.upper-limb-object-gate/1.0.0",
+  "capturedAtUtc": "2026-12-04T15:37:18.734853+00:00",
   "result": "BLOCKED",
   "authority": {
     "blackboardPath": "C:\\Users\\Ait\\Desktop\\Neuralife\\ops\\virtual-hand-dev\\blackboard.md",
-    "blackboardVersion": 2507,
-    "blackboardSha256": "331add79bba7e66c9a6c0ca8ddfdf470df082d93b8115f740d864285386af6c4",
+    "blackboardVersion": 2525,
+    "blackboardSha256": "4f3561735c6638eea73c41ae57441855968f4727ec16ed5d61940cb2797066e4",
     "taskId": "EXT-FREE-HAND-SANDBOX",
     "taskState": "BLOCKED",
     "taskVersion": 5,
@@ -104,10 +105,10 @@
     {
       "id": "GLM-H10-110",
       "required": "GLM-H10-110 ACCEPTED",
-      "state": "REVIEW_PENDING",
-      "taskVersion": 20,
+      "state": "ACCEPTED",
+      "taskVersion": 21,
       "specVersion": 2,
-      "satisfied": false
+      "satisfied": true
     },
     {
       "id": "H08/H09/H10/H11 gates PASS on one SHA",
@@ -124,7 +125,6 @@
     "CODEX-H02-110",
     "CODEX-H08-110",
     "CODEX-H09-110",
-    "GLM-H10-110",
     "H08/H09/H10/H11 gates PASS on one SHA"
   ],
   "upperLimbFallback": {
@@ -143,6 +143,5 @@
     "Run blackboardctl.py status under the stated blackboard root.",
     "Run this script with --blackboard pointing to blackboard.md and --spec pointing to the immutable FreeHandSandbox task spec.",
     "Compare every dependency state with ACCEPTED and verify the one-SHA H08/H09/H10/H11 gate before enabling object tasks."
-  ],
-  "capturedAtUtc": "2026-12-04T15:05:52.289195+00:00"
+  ]
 }
