@@ -54,8 +54,11 @@ namespace Neuralife.VirtualHand.Tests
             var empty = new Dictionary<int, GLMH10110Role>();
             Assert.IsFalse(InteractionProfileValidator.ValidateCompositeColliders(
                 null, empty), "a null host is refused even with empty roles");
+            // r2 (review): the original assertion here was `... == false || true`
+            // — always true, it tested nothing. The real intent: a non-null
+            // host with empty roles is a valid (un-driven) composite.
             Assert.IsTrue(InteractionProfileValidator.ValidateCompositeColliders(
-                new[] { BoxCollider() }, empty) == false || true); // shape preserved
+                new[] { BoxCollider() }, empty), "shape preserved");
 
             // Null collider reference refused.
             var withNull = new Collider[] { colliders[0], null };
@@ -80,8 +83,15 @@ namespace Neuralife.VirtualHand.Tests
             };
             Assert.IsTrue(InteractionProfileValidator.ResolveHingeSliderProfile(
                 new[] { hinge, slider }));
-            Assert.AreEqual(1f, slider.LocalAxis.x, 1e-5f,
-                "the declared axis is normalised by the gate");
+            // r2 (review): the gate no longer rewrites the caller's object —
+            // the un-normalised declared axis stays as authored; the
+            // normalised value is available on the returned copies.
+            Assert.AreEqual(2f, slider.LocalAxis.x, 1e-5f,
+                "the caller's declared axis is not rewritten by the gate");
+            Assert.IsTrue(InteractionProfileValidator.ResolveHingeSliderProfile(
+                new[] { hinge, slider }, out var validated));
+            Assert.AreEqual(1f, validated[1].LocalAxis.x, 1e-5f,
+                "the validated copy carries the normalised axis");
 
             // Inverted limits refused.
             Assert.IsFalse(InteractionProfileValidator.ResolveHingeSliderProfile(
@@ -133,6 +143,57 @@ namespace Neuralife.VirtualHand.Tests
                     Name = "zero-pitch", Kind = GLMH10110AxisKind.Screw,
                     ScrewPitchMeters = 0.0, ScrewInsertionDepthMeters = 0.02,
                 }));
+        }
+
+        // ---- r2 (review): immutability, NaN axis, real assertions ---------
+
+        [Test]
+        public void Resolve_DoesNotMutateTheCallerConstraint()
+        {
+            var constraint = new InteractionAxisConstraint
+            {
+                Name = "hinge", Kind = GLMH10110AxisKind.Hinge,
+                LocalAxis = new Vector3(0f, 10f, 0f), // deliberately un-normalised
+                LimitMin = 0.0, LimitMax = 1.0,
+            };
+            Assert.IsTrue(InteractionProfileValidator.ResolveHingeSliderProfile(
+                new[] { constraint }));
+            // The caller's instance must be untouched (still un-normalised).
+            Assert.AreEqual(10f, constraint.LocalAxis.y, 1e-5f,
+                "validation must not rewrite the caller's axis");
+        }
+
+        [Test]
+        public void Resolve_ReturnsNormalisedCopies()
+        {
+            var constraint = new InteractionAxisConstraint
+            {
+                Name = "hinge", Kind = GLMH10110AxisKind.Hinge,
+                LocalAxis = new Vector3(0f, 10f, 0f),
+                LimitMin = 0.0, LimitMax = 1.0,
+            };
+            Assert.IsTrue(InteractionProfileValidator.ResolveHingeSliderProfile(
+                new[] { constraint }, out var validated));
+            Assert.AreEqual(1, validated.Count);
+            Assert.AreEqual(1f, validated[0].LocalAxis.y, 1e-5f,
+                "the returned copy carries the normalised axis");
+            Assert.AreNotSame(constraint, validated[0],
+                "the returned constraint must be a copy, not the caller's instance");
+        }
+
+        [Test]
+        public void Resolve_RefusesNaNAxis()
+        {
+            // A NaN component defeats the sqrMagnitude zero-check (NaN
+            // comparisons are false) and must be refused explicitly.
+            var constraint = new InteractionAxisConstraint
+            {
+                Name = "hinge", Kind = GLMH10110AxisKind.Hinge,
+                LocalAxis = new Vector3(float.NaN, 1f, 0f),
+                LimitMin = 0.0, LimitMax = 1.0,
+            };
+            Assert.IsFalse(InteractionProfileValidator.ResolveHingeSliderProfile(
+                new[] { constraint }), "a NaN axis component is refused");
         }
     }
 }

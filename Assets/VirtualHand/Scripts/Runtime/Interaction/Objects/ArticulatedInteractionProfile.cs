@@ -137,20 +137,45 @@ namespace Neuralife.VirtualHand.H10
         /// </summary>
         public static bool ResolveHingeSliderProfile(IReadOnlyList<InteractionAxisConstraint> axes)
         {
+            return ResolveHingeSliderProfile(axes, out _);
+        }
+
+        /// <summary>
+        /// r2 (review) overload: on success the validated constraint
+        /// COPIES (axes normalised) are returned — the caller's instances
+        /// are never mutated.
+        /// </summary>
+        public static bool ResolveHingeSliderProfile(
+            IReadOnlyList<InteractionAxisConstraint> axes,
+            out IReadOnlyList<InteractionAxisConstraint> validated)
+        {
+            validated = Array.Empty<InteractionAxisConstraint>();
             if (axes == null || axes.Count == 0) return false;
+            var copies = new List<InteractionAxisConstraint>();
             foreach (var a in axes)
             {
                 if (a == null) return false;
-                if (a.Kind == GLMH10110AxisKind.Screw) continue;
+                if (a.Kind == GLMH10110AxisKind.Screw) { copies.Add(a.Copy()); continue; }
                 if (double.IsNaN(a.LimitMin) || double.IsInfinity(a.LimitMin)
                     || double.IsNaN(a.LimitMax) || double.IsInfinity(a.LimitMax))
                     return false;
                 if (a.LimitMin >= a.LimitMax) return false;
                 if (a.Kind == GLMH10110AxisKind.Slider && (a.LimitMax - a.LimitMin) <= 0.0)
                     return false;
+                // r2 (review): a NaN component defeats the zero-magnitude
+                // check (NaN comparisons are false), so finiteness is
+                // tested explicitly before the degenerate-axis refusal.
+                if (float.IsNaN(a.LocalAxis.x) || float.IsInfinity(a.LocalAxis.x)
+                    || float.IsNaN(a.LocalAxis.y) || float.IsInfinity(a.LocalAxis.y)
+                    || float.IsNaN(a.LocalAxis.z) || float.IsInfinity(a.LocalAxis.z))
+                    return false;
                 if (a.LocalAxis.sqrMagnitude < 1e-6f) return false;
-                a.LocalAxis = a.LocalAxis.normalized; // declared normalisation
+                // Normalise a COPY: the caller's instance stays untouched.
+                var copy = a.Copy();
+                copy.LocalAxis = a.LocalAxis.normalized;
+                copies.Add(copy);
             }
+            validated = copies;
             return true;
         }
 
