@@ -483,6 +483,44 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void R9_LongPressRepeats_UpdateThePublicFinalText()
+        {
+            // Seed "ab" through the chord ledger (Shift slot + two letters).
+            var shift = FrameWith(SeatedHandSide.Right, 9.8,
+                FingertipIdentity.Kind.Middle, FnSlot(2, -0.005f),
+                FingertipIdentity.Kind.Middle, FnSlot(2, -0.005f));
+            Assert.IsTrue(_ingress.SubmitFrame(shift));
+            var l1 = FrameWith(SeatedHandSide.Right, 9.85,
+                FingertipIdentity.Kind.Pinky, Above('A', -0.005f),
+                FingertipIdentity.Kind.Middle, FnSlot(2, -0.005f));
+            Assert.IsTrue(_ingress.SubmitFrame(l1));
+            var l2 = FrameWith(SeatedHandSide.Right, 9.87,
+                FingertipIdentity.Kind.Ring, Above('S', -0.005f),
+                FingertipIdentity.Kind.Middle, FnSlot(2, -0.005f));
+            Assert.IsTrue(_ingress.SubmitFrame(l2));
+            Assert.AreEqual("AS", _ingress.Text, "two chord finals in the public text (shifted)");
+
+            // A Backspace slot press deletes one character IMMEDIATELY, and
+            // the held long-press repeats keep deleting through the bridge
+            // tick — the public text must track every repeat.
+            var bs = FrameWith(SeatedHandSide.Right, 10.0,
+                FingertipIdentity.Kind.Index, FnSlot(0, -0.005f),
+                FingertipIdentity.Kind.Middle, FnSlot(2, -0.005f));
+            Assert.IsTrue(_ingress.SubmitFrame(bs));
+            Assert.AreEqual("A", _ingress.Text, "the tap deletion reached the public text");
+
+            _ingress.FunctionKeys.HoldSeconds = 0.1;
+            _ingress.FunctionKeys.RepeatSeconds = 0.1;
+            Assert.GreaterOrEqual(_ingress.TickFunctionKeys(10.2), 1,
+                "the first repeat fires through the bridge (the pinned Shift one-shot may also fire)");
+            Assert.AreEqual("", _ingress.Text, "R9: the repeat deletion reached the PUBLIC text");
+
+            // No text left: further repeats delete nothing (typed misses).
+            Assert.AreEqual(0, _ingress.TickFunctionKeys(10.4));
+            Assert.AreEqual("", _ingress.Text);
+        }
+
+        [Test]
         public void R7_FunctionKeysTick_DrivesLongPressRepeat_ThroughTheBridge()
         {
             // Press Enter on its slot (an action key, no buffer dependency).

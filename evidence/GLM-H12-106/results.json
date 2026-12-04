@@ -113,5 +113,15 @@
     ],
     "testRun": "31/31 EditMode (30 prior re-baselined + 1 new)",
     "evidence": "evidence/GLM-H12-106/rework7.xml"
+  },
+  "rework9": {
+    "reviewDate": "2026-12-05T05:50+08:00",
+    "review": "hour22 review (task v27): TickFunctionKeys never reconciles finalText",
+    "defectFixed": "TickFunctionKeys is now the SINGLE final-event merge point: it snapshots the event count, drives the accepted runtime Tick, and merges every NEW event into the public finalText (Backspace LongPressFired/AutoRepeat delete one character, Space AutoRepeat appends one) — a repeat that changes the function-key ledger changes the public text in the same call. The counterexample test R9 seeds \"AS\" via two chord finals, deletes one through the Backspace slot tap, then proves the bridge-driven repeat deletes the second character through the PUBLIC text",
+    "testsAdded": [
+      "R9_LongPressRepeats_UpdateThePublicFinalText"
+    ],
+    "testRun": "32/32 EditMode (31 prior + 1 new)",
+    "evidence": "evidence/GLM-H12-106/rework7.xml"
   }
 }

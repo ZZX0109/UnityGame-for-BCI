@@ -182,7 +182,30 @@ namespace Neuralife.VirtualHand
         /// <summary>Drives the long-press/auto-repeat clock of the accepted function-key layer.</summary>
         public int TickFunctionKeys(double nowSeconds)
         {
-            return functionKeys.Tick(nowSeconds);
+            // Rework 9 (hour22 review): the SINGLE final-event merge point.
+            // Tick-emitted events (long-press/auto-repeat deletions, Space
+            // repeats) must update the ONE public final-text view exactly
+            // like the Down/Up paths do — a repeat that changes the
+            // function-key ledger changes the public text too.
+            var before = functionKeys.Events.Count;
+            int fired = functionKeys.Tick(nowSeconds);
+            var events = functionKeys.Events;
+            for (int i = before; i < events.Count; i++)
+            {
+                var e = events[i];
+                if (e.Key == FunctionKey.Backspace &&
+                    (e.Kind == FunctionKeyEventKind.LongPressFired ||
+                     e.Kind == FunctionKeyEventKind.AutoRepeat))
+                {
+                    if (finalText.Length > 0) finalText.Length -= 1;
+                }
+                else if (e.Key == FunctionKey.Space &&
+                         e.Kind == FunctionKeyEventKind.AutoRepeat)
+                {
+                    finalText.Append(' ');
+                }
+            }
+            return fired;
         }
 
         /// <summary>Live episode state per dense fingertip channel (0..9).</summary>
