@@ -1,11 +1,10 @@
 {
   "schemaVersion": "neuralife.upper-limb-object-gate/1.0.0",
-  "capturedAtUtc": "2026-12-04T14:29:05.113627+00:00",
   "result": "BLOCKED",
   "authority": {
     "blackboardPath": "C:\\Users\\Ait\\Desktop\\Neuralife\\ops\\virtual-hand-dev\\blackboard.md",
-    "blackboardVersion": 2495,
-    "blackboardSha256": "bf8ae87fee23388b83db39eb0705e35b81939b04d676b139c9eb543bdcec069e",
+    "blackboardVersion": 2502,
+    "blackboardSha256": "303f4ec634c5225eb8f330220c701516629004d4bfd8737a4a5d56f25a72660d",
     "taskId": "EXT-FREE-HAND-SANDBOX",
     "taskState": "BLOCKED",
     "taskVersion": 5,
@@ -144,5 +143,6 @@
     "Run blackboardctl.py status under the stated blackboard root.",
     "Run this script with --blackboard pointing to blackboard.md and --spec pointing to the immutable FreeHandSandbox task spec.",
     "Compare every dependency state with ACCEPTED and verify the one-SHA H08/H09/H10/H11 gate before enabling object tasks."
-  ]
+  ],
+  "capturedAtUtc": "2026-12-04T14:46:40.626962+00:00"
 }
