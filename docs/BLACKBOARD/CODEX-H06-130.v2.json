@@ -7,7 +7,7 @@
   "spec_version": 2,
   "priority": "P0",
   "problem": "The approved Virtual Hand baseline had no unified bilateral seven-channel upper-limb control, end-effector IK, replayable motion record, or runnable UpperLimbLab. Object pickup, handover, and one-hand fixation must remain attached to the existing physical interaction authority.",
-  "current_code": "Unity subrepository baseline a0fb6473cadd44de2255b57c502783893540dea2; current branch codex/upper-limb-core-r1, verified implementation commit 266f30369b89a3c11141eaab316afabe197d2e76. The lab has bilateral seven-channel control, fixed/free trunk target-reference behavior, per-frame metric capsule collision telemetry, v2 target-reference provenance, and a read-only physical-grasp seam. FreeHandSandbox remains BLOCKED; no physical object task, live trunk source, device, human, or clinical result is claimed.",
+  "current_code": "Unity subrepository baseline a0fb6473cadd44de2255b57c502783893540dea2; current branch codex/upper-limb-core-r1, implementation commit 5ae14927f2b41bf77f9c34a01eb9c902cce7e86. The lab has bilateral seven-channel control, fixed/free trunk target-reference behavior, per-frame metric capsule collision telemetry, v2 target-reference provenance, mixed v1/v2 replay, latest-trace loading, recorded 20-channel hand replay through Host/Router, and a read-only physical-grasp seam. FreeHandSandbox remains BLOCKED; no physical object task, live trunk source, device, human, or clinical result is claimed.",
   "dependencies": [
     "Baseline SeatedArmSolver reach clamp and pole continuity",
     "Baseline FullBodyPoseController and calibrated bilateral arm transforms",
@@ -16,7 +16,7 @@
     "FreeHandSandbox acceptance is required before claiming physical grasp, handover, or fixed-object tasks"
   ],
   "workdir": "C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261204/codex-upper-limb-core-r1",
-  "git_baseline": "Unity subrepo baseline a0fb6473cadd44de2255b57c502783893540dea2; implementation and evidence commit 266f30369b89a3c11141eaab316afabe197d2e76 on codex/upper-limb-core-r1",
+  "git_baseline": "Unity subrepo baseline a0fb6473cadd44de2255b57c502783893540dea2; implementation and evidence commit 5ae14927f2b41bf77f9c34a01eb9c902cce7e86 on codex/upper-limb-core-r1",
   "targets": {
     "files": [
       "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbKinematics.cs",
@@ -26,6 +26,7 @@
       "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbPhysicalGraspPort.cs",
       "Assets/VirtualHand/Scripts/Runtime/Body/FullBodyPoseController.cs",
       "Assets/VirtualHand/Scripts/Editor/UpperLimbLabBuilder.cs",
+      "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbLabPanel.cs",
       "Assets/VirtualHand/Experiments/UpperLimbCore/NeuralifeUpperLimbLab.unity",
       "Assets/VirtualHand/Tests/UpperLimbCoreTests.cs",
       "docs/UPPER_LIMB_CORE.md",
@@ -60,7 +61,8 @@
       "read-only adapter and status panel for the existing physical-grasp binding",
       "reproducible FreeHandSandbox blocker capture with dependency state and hashes",
       "per-frame arm/trunk and inter-arm capsule-proxy collision status with configurable engineering radii and fail-closed invalid samples",
-      "fixed/free end-effector target reference semantics and v2 target-reference pose fields"
+      "fixed/free end-effector target reference semantics and v2 target-reference pose fields",
+      "v2 mixed motion/event trace loading, start/stop recording controls, latest completed trace discovery, and 20-channel hand replay through Host/Router"
     ],
     "modify": [
       "FullBodyPoseController only to expose calibrated arm geometry and apply the single accepted upper-limb pose",
@@ -129,37 +131,42 @@
     "invalid replay frames and unauthorized sensor provenance are refused",
     "missing/disabled physical executor and missing binding fail closed",
     "snapshot object-id mismatch or non-finite pose/metrics are rejected",
+    "latest-trace loading stops active recording first and only searches under persistentDataPath",
     "handover and fixed-object actions remain blocked while FreeHandSandbox dependencies are unmet"
   ],
   "experiments": [
-    "Unity 2022.3.62f3c1 UpperLimbCoreTests: 17 passed, 0 failed; includes target-reference math, capsule clearance and trunk-proxy penetration classifications",
-    "Windows standalone build succeeded: 107,954,725 bytes",
+    "Unity 2022.3.62f3c1 UpperLimbCoreTests: 20 passed, 0 failed; includes mixed v2 parsing, captured-trace loading, scene Host/Router replay, and target-reference/collision classifications",
+    "Unity Test Runner full run: 729 passed, 0 failed, shown after the v2 scene binding update",
+    "Windows standalone build succeeded: 107,963,461 bytes; duplicate already-open lab paths are handled by the builder",
+    "Visible runtime replay loaded 1,748 v2 frames with 1,748 hand-control frames and stepped frame 1",
     "Explicit motion smoke passed for bilateral joint targets, two spatial goals, v2 geometry/hand/collision records, hand-only independence, and SIMULATED provenance with measured=false",
     "Captured 46 v2 motion frames: each side recorded 21 Clear and 2 Contact statuses, no Penetration; minimum raw proxy clearance -0.95 mm, within 5 mm contact tolerance",
-    "Read-only object gate snapshot is BLOCKED at Blackboard v2283 with 11 unmet dependency conditions",
+    "Read-only object gate snapshot is BLOCKED at Blackboard v2284 with 11 unmet dependency conditions",
     "Visible runtime screenshot confirms bilateral avatar, controls, simulated posture, and gated object-task status"
   ],
   "tests": {
     "unit": [
-      "17 focused EditMode tests: fixed/free target-reference transforms; segment lengths and ROM clamp; reachable/unreachable IK; replay validation; provenance refusal; rig binding/single writer; collision clearance and penetration; frame serialization; object-binding fail-closed behavior"
+      "20 focused EditMode tests: fixed/free target-reference transforms; segment lengths and ROM clamp; reachable/unreachable IK; v1/v2 replay validation; captured v2 trace loading; Host/Router replay; provenance refusal; rig binding/single writer; collision clearance and penetration; frame serialization; object-binding fail-closed behavior"
     ],
     "integration": [
-      "Unity 2022.3.62f3c1 UpperLimbLab scene generation",
+      "Unity 2022.3.62f3c1 UpperLimbLab scene generation with panel-to-recorder binding and existing-scene path handling",
       "Windows standalone player build",
-      "visible standalone motion smoke through both authorized Host inputs, spatial goals, per-frame v2 proxy records and paused hand-only input"
+      "visible standalone motion smoke through both authorized Host inputs, spatial goals, per-frame v2 proxy records and paused hand-only input",
+      "visible loading and single-step replay of the latest recorded v2 trace with all recorded hand channels"
     ],
     "visual": [
-      "visible 1280x800 runtime screenshot of bilateral arm pose, control panel and gated object interaction status"
+      "visible runtime screenshots of bilateral controls, the latest v2 trace's frame/hand counts, single-step status, and successful player build"
     ]
   },
   "metrics": [
-    "17/17 focused EditMode tests passed",
+    "20/20 focused EditMode tests passed; Unity Test Runner full run showed 729 passed and 0 failed",
     "left and right smoke targets reached within configured tolerance",
     "left/right Host admissions accepted; provenance SIMULATED and hasMeasuredInput=false",
     "collision proxy evaluated on both sides; no Penetration in captured smoke trace; proxy tolerances and uncalibrated radii disclosed",
     "zero direct HandRigDriver writes by upper-limb controller",
     "zero object transform, ownership, contact FSM, or executor writes by the binding port",
-    "blocker JSON records Blackboard v2283, current task/spec hashes and 11 unmet dependency conditions",
+    "v2 replay loaded 1,748 motion frames and 1,748 hand-control frames; one frame stepped successfully",
+    "blocker JSON records Blackboard v2284, current task/spec hashes and 11 unmet dependency conditions",
     "Blackboard registration remains unperformed because no role token is present in process, user, or machine scope"
   ],
   "reproduce_commands": [
@@ -179,10 +186,13 @@
     "evidence/upper-limb-blackboard-auth-blocker.json",
     "evidence/upper-limb-player-build-final.log",
     "evidence/upper-limb-player-smoke-final.log",
+    "evidence/R21/upper-limb-v2-replay-build.log",
+    "evidence/R21/upper-limb-v2-replay-build-tests.png",
+    "evidence/R21/upper-limb-v2-replay-runtime.png",
     "docs/UPPER_LIMB_CORE.md"
   ],
   "deliverables": [
-    "branch codex/upper-limb-core-r1; verified implementation/evidence commit 266f30369b89a3c11141eaab316afabe197d2e76",
+    "branch codex/upper-limb-core-r1; verified implementation/evidence commit 5ae14927f2b41bf77f9c34a01eb9c902cce7e86",
     "runnable bilateral upper-limb lab and Windows player outside the repository",
     "single-writer integration, provenance-aware recording/replay, fixed/free IK target references and collision-proxy telemetry",
     "test, visual, runtime-smoke, rig-map, and current shared-sandbox blocker evidence",
@@ -191,7 +201,8 @@
   "acceptance": [
     "The lab permits unpreset left/right seven-channel joint input, wrist IK, asymmetric bilateral coordination, and replay through one shared controller.",
     "Existing avatar geometry and Elena hands are used; arm bones have a single FullBodyPoseController writer and hand frames route through VirtualHandHost/HandInputRouter.",
-    "Focused EditMode suite passes 17/17; standalone two-target smoke passes with explicit simulated provenance and no measured-input claim.",
+    "Focused EditMode suite passes 20/20; the Unity Test Runner full run shows 729 passed and 0 failed; standalone two-target smoke passes with explicit simulated provenance and no measured-input claim.",
+    "The Replay panel loads v1 command traces and v2 motion/event traces, discovers the latest completed recording, and replays recorded hand controls through the Host/Router route.",
     "FixedReference and FreeReference affect wrist IK target coordinates; v2 records include selected reference frame pose. CompensationRecord logs trunk displacement/rotation but does not provide active assistance or torso locking.",
     "Capsule telemetry is explicitly geometric proxy data and does not claim physical object collision or avoidance.",
     "The read-only physical-grasp port remains attached to the existing executor; FreeHandSandbox remains BLOCKED and physical pickup/handover/fixation are gated.",
@@ -201,7 +212,7 @@
     "EXT-FREE-HAND-SANDBOX acceptance for physical pickup, transport, handover, and one-hand fixation/other-hand manipulation",
     "Independent Codex review of this exact local commit"
   ],
-  "rollback": "Revert implementation/evidence commit 266f30369b89a3c11141eaab316afabe197d2e76 in the isolated subrepository only; preserve the main dirty workspace and all parent-repository Blackboard changes.",
+  "rollback": "Revert implementation/evidence commit 5ae14927f2b41bf77f9c34a01eb9c902cce7e86 in the isolated subrepository only; preserve the main dirty workspace and all parent-repository Blackboard changes.",
   "forbidden_scope": [
     "no duplicate GraspCoordinator, contact state machine, object-owner ledger, or physical executor",
     "no direct HandRigDriver writes or object transform writes",
