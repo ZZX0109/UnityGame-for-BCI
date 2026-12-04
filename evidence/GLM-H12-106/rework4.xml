@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="26" result="Passed" total="26" passed="26" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-04 06:42:23Z" end-time="2026-12-04 06:42:23Z" duration="0.0563533">
+  <test-suite type="TestSuite" id="1300" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="254" result="Passed" start-time="2026-12-04 06:42:23Z" end-time="2026-12-04 06:42:23Z" duration="0.056353" total="26" passed="26" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1587" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h12-106/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="229" result="Passed" start-time="2026-12-04 06:42:23Z" end-time="2026-12-04 06:42:23Z" duration="0.046504" total="26" passed="26" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="59180" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1588" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="227" result="Passed" start-time="2026-12-04 06:42:23Z" end-time="2026-12-04 06:42:23Z" duration="0.045777" total="26" passed="26" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1589" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="227" result="Passed" start-time="2026-12-04 06:42:23Z" end-time="2026-12-04 06:42:23Z" duration="0.041422" total="26" passed="26" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1591" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="202" result="Passed" start-time="2026-12-04 06:42:23Z" end-time="2026-12-04 06:42:23Z" duration="0.036862" total="26" passed="26" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1388" name="FingertipFrameIngressTests" fullname="Neuralife.VirtualHand.Tests.FingertipFrameIngressTests" classname="Neuralife.VirtualHand.Tests.FingertipFrameIngressTests" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-12-04 06:42:23Z" end-time="2026-12-04 06:42:23Z" duration="0.026594" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1391" name="InvalidMidEpisode_TypedCancel_ReleasesWithoutTerminal" fullname="Neuralife.VirtualHand.Tests.FingertipFrameIngressTests.InvalidMidEpisode_TypedCancel_ReleasesWithoutTerminal" methodname="InvalidMidEpisode_TypedCancel_ReleasesWithoutTerminal" classname="Neuralife.VirtualHand.Tests.FingertipFrameIngressTests" runstate="Runnable" seed="1987133821" result="Passed" start-time="2026-12-04 06:42:23Z" end-time="2026-12-04 06:42:23Z" duration="0.011850" asserts="0">
+                <properties />
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+]]></output>
+              </test-case>
+              <test-case id="1389" name="LetterPress_TypeThroughTheAcceptedIngress" fullname="Neuralife.VirtualHand.Tests.FingertipFrameIngressTests.LetterPress_TypeThroughTheAcceptedIngress" methodname="LetterPress_TypeThroughTheAcceptedIngress" classname="Neuralife.VirtualHand.Tests.FingertipFrameIngressTests" runstate="Runnable" seed="812313208" result="Passed" start-time="2026-12-04 06:42:23Z" end-time="2026-12-04 06:42:23Z" duration="0.000708" asserts="0">
+                <properties />
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+]]></output>
+              </test-case>
+              <test-case id="1392" name="ProvenanceAndShape_Gates_RefuseFramesWholesale" fullname="Neuralife.VirtualHand.Tests.FingertipFrameIngressTests.ProvenanceAndShape_Gates_RefuseFramesWholesale" methodname="ProvenanceAndShape_Gates_RefuseFramesWholesale" classname="Neuralife.VirtualHand.Tests.FingertipFrameIngressTests" runstate="Runnable" seed="1195242118" result="Passed" start-time="2026-12-04 06:42:23Z" end-time="2026-12-04 06:42:23Z" duration="0.000522" asserts="0">
+                <properties />
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+]]></output>
+              </test-case>
+              <test-case id="1396" name="Rework4_Hysteresis_IsReal_EnterBelowExitAbove" fullname="Neuralife.VirtualHand.Tests.FingertipFrameIngressTests.Rework4_Hysteresis_IsReal_EnterBelowExitAbove" methodname="Rework4_Hysteresis_IsReal_EnterBelowExitAbove" classname="Neuralife.VirtualHand.Tests.FingertipFrameIngressTests" runstate="Runnable" seed="667255776" result="Passed" start-time="2026-12-04 06:42:23Z" end-time="2026-12-04 06:42:23Z" duration="0.000464" asserts="0">
+                <properties />
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+]]></output>
+              </test-case>
+              <test-case id="1398" name="Rework4_StaleFrames_AreRefusedByTheConsumptionClock" fullname="Neuralife.VirtualHand.Tests.FingertipFrameIngressTests.Rework4_StaleFrames_AreRefusedByTheConsumptionClock" methodname="Rework4_StaleFrames_AreRefusedByTheConsumptionClock" classname="Neuralife.VirtualHand.Tests.FingertipFrameIngressTests" runstate="Runnable" seed="28350881" result="Passed" start-time="2026-12-04 06:42:23Z" end-time="2026-12-04 06:42:23Z" duration="0.000540" asserts="0">
+                <properties />
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+]]></output>
+              </test-case>
+              <test-case id="1395" name="Rework4_UnconfiguredBoard_IsATypedRefusal_NotAnNRE" fullname="Neuralife.VirtualHand.Tests.FingertipFrameIngressTests.Rework4_UnconfiguredBoard_IsATypedRefusal_NotAnNRE" methodname="Rework4_UnconfiguredBoard_IsATypedRefusal_NotAnNRE" classname="Neuralife.VirtualHand.Tests.FingertipFrameIngressTests" runstate="Runnable" seed="1494420775" result="Passed" start-time="2026-12-04 06:42:23Z" end-time="2026-12-04 06:42:23Z" duration="0.000659" asserts="0">
+                <properties />
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+]]></output>
+              </test-case>
+              <test-case id="1397" name="Rework5_LetterKeysAreNeverHijackedByFunctionKeys" fullname="Neuralife.VirtualHand.Tests.FingertipFrameIngressTests.Rework5_LetterKeysAreNeverHijackedByFunctionKeys" methodname="Rework5_LetterKeysAreNeverHijackedByFunctionKeys" classname="Neuralife.VirtualHand.Tests.FingertipFrameIngressTests" runstate="Runnable" seed="388785503" result="Passed" start-time="2026-12-04 06:42:23Z" end-time="2026-12-04 06:42:23Z" duration="0.000464" asserts="0">
+                <properties />
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+]]></output>
+              </test-case>
+              <test-case id="1393" name="SourceSwitch_CancelsLiveEpisodes_NeverLeaksAcrossEpochs" fullname="Neuralife.VirtualHand.Tests.FingertipFrameIngressTests.SourceSwitch_CancelsLiveEpisodes_NeverLeaksAcrossEpochs" methodname="SourceSwitch_CancelsLiveEpisodes_NeverLeaksAcrossEpochs" classname="Neuralife.VirtualHand.Tests.FingertipFrameIngressTests" runstate="Runnable" seed="94947382" result="Passed" start-time="2026-12-04 06:42:23Z" end-time="2026-12-04 06:42:23Z" duration="0.000547" asserts="0">
+                <properties />
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+]]></output>
+              </test-case>
+              <test-case id="1394" name="TenFingers_IndependentEpisodes_ThroughTheRealFrames" fullname="Neuralife.VirtualHand.Tests.FingertipFrameIngressTests.TenFingers_IndependentEpisodes_ThroughTheRealFrames" methodname="TenFingers_IndependentEpisodes_ThroughTheRealFrames" classname="Neuralife.VirtualHand.Tests.FingertipFrameIngressTests" runstate="Runnable" seed="1784362934" result="Passed" start-time="2026-12-04 06:42:23Z" end-time="2026-12-04 06:42:23Z" duration="0.001230" asserts="0">
+                <properties />
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+]]></output>
+              </test-case>
+              <test-case id="1390" name="ThumbSpace_GoesThroughTheFunctionKeyLayer" fullname="Neuralife.VirtualHand.Tests.FingertipFrameIngressTests.ThumbSpace_GoesThroughTheFunctionKeyLayer" methodname="ThumbSpace_GoesThroughTheFunctionKeyLayer" classname="Neuralife.VirtualHand.Tests.FingertipFrameIngressTests" runstate="Runnable" seed="2085166698" result="Passed" start-time="2026-12-04 06:42:23Z" end-time="2026-12-04 06:42:23Z" duration="0.000874" asserts="0">
+                <properties />
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+]]></output>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1399" name="FingertipKeyboardIngressTests" fullname="Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests" classname="Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests" runstate="Runnable" testcasecount="16" result="Passed" start-time="2026-12-04 06:42:23Z" end-time="2026-12-04 06:42:23Z" duration="0.006504" total="16" passed="16" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1404" name="AllTenTips_HoldEpisodesSimultaneously" fullname="Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests.AllTenTips_HoldEpisodesSimultaneously" methodname="AllTenTips_HoldEpisodesSimultaneously" classname="Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests" runstate="Runnable" seed="174322217" result="Passed" start-time="2026-12-04 06:42:23Z" end-time="2026-12-04 06:42:23Z" duration="0.000704" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1407" name="EpisodeId_ReusableAcrossTips_IsACrossTipTheftRefusal" fullname="Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests.EpisodeId_ReusableAcrossTips_IsACrossTipTheftRefusal" methodname="EpisodeId_ReusableAcrossTips_IsACrossTipTheftRefusal" classname="Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests" runstate="Runnable" seed="1401416778" result="Passed" start-time="2026-12-04 06:42:23Z" end-time="2026-12-04 06:42:23Z" duration="0.000184" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1403" name="Identity_FromChannel_RoundTripAndBounds" fullname="Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests.Identity_FromChannel_RoundTripAndBounds" methodname="Identity_FromChannel_RoundTripAndBounds" classname="Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests" runstate="Runnable" seed="481140648" result="Passed" start-time="2026-12-04 06:42:23Z" end-time="2026-12-04 06:42:23Z" duration="0.001941" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1401" name="Identity_LetterFinger_MapsEachNonThumbTipOntoItsOwnChannel" fullname="Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests.Identity_LetterFinger_MapsEachNonThumbTipOntoItsOwnChannel" methodname="Identity_LetterFinger_MapsEachNonThumbTipOntoItsOwnChannel" classname="Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests" runstate="Runnable" seed="1090200237" result="Passed" start-time="2026-12-04 06:42:23Z" end-time="2026-12-04 06:42:23Z" duration="0.000176" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1400" name="Identity_TenDenseChannels_AllDistinct" fullname="Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests.Identity_TenDenseChannels_AllDistinct" methodname="Identity_TenDenseChannels_AllDistinct" classname="Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests" runstate="Runnable" seed="1536119736" result="Passed" start-time="2026-12-04 06:42:23Z" end-time="2026-12-04 06:42:23Z" duration="0.000153" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1402" name="Identity_ThumbHasNoLetterChannel_TypedThrow" fullname="Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests.Identity_ThumbHasNoLetterChannel_TypedThrow" methodname="Identity_ThumbHasNoLetterChannel_TypedThrow" classname="Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests" runstate="Runnable" seed="1022063693" result="Passed" start-time="2026-12-04 06:42:23Z" end-time="2026-12-04 06:42:23Z" duration="0.000169" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1410" name="LetterTipDeclaringSpace_AndThumbDeclaringLetter_AreTypedMisses" fullname="Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests.LetterTipDeclaringSpace_AndThumbDeclaringLetter_AreTypedMisses" methodname="LetterTipDeclaringSpace_AndThumbDeclaringLetter_AreTypedMisses" classname="Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests" runstate="Runnable" seed="1902003997" result="Passed" start-time="2026-12-04 06:42:23Z" end-time="2026-12-04 06:42:23Z" duration="0.000142" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1411" name="OffBoardOrDisagreeingProbes_AreMissedAndConsumeNothing" fullname="Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests.OffBoardOrDisagreeingProbes_AreMissedAndConsumeNothing" methodname="OffBoardOrDisagreeingProbes_AreMissedAndConsumeNothing" classname="Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests" runstate="Runnable" seed="194360649" result="Passed" start-time="2026-12-04 06:42:23Z" end-time="2026-12-04 06:42:23Z" duration="0.000160" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1415" name="ResetSession_ClearsTextHoldsAndCounters" fullname="Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests.ResetSession_ClearsTextHoldsAndCounters" methodname="ResetSession_ClearsTextHoldsAndCounters" classname="Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests" runstate="Runnable" seed="1819778826" result="Passed" start-time="2026-12-04 06:42:23Z" end-time="2026-12-04 06:42:23Z" duration="0.000430" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1414" name="Rework2_CancelledUp_ReleasesTheHoldAndCountsCancelled" fullname="Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests.Rework2_CancelledUp_ReleasesTheHoldAndCountsCancelled" methodname="Rework2_CancelledUp_ReleasesTheHoldAndCountsCancelled" classname="Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests" runstate="Runnable" seed="1474078232" result="Passed" start-time="2026-12-04 06:42:23Z" end-time="2026-12-04 06:42:23Z" duration="0.000206" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1412" name="Rework2_IdentityTableMutation_DoesNotAffectTheIngress" fullname="Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests.Rework2_IdentityTableMutation_DoesNotAffectTheIngress" methodname="Rework2_IdentityTableMutation_DoesNotAffectTheIngress" classname="Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests" runstate="Runnable" seed="651188158" result="Passed" start-time="2026-12-04 06:42:23Z" end-time="2026-12-04 06:42:23Z" duration="0.000128" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1413" name="Rework2_SentinelAndNonPositiveEpisodeIds_AreTypedCancels" fullname="Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests.Rework2_SentinelAndNonPositiveEpisodeIds_AreTypedCancels" methodname="Rework2_SentinelAndNonPositiveEpisodeIds_AreTypedCancels" classname="Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests" runstate="Runnable" seed="324684107" result="Passed" start-time="2026-12-04 06:42:23Z" end-time="2026-12-04 06:42:23Z" duration="0.000354" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1406" name="SameTip_SecondDownWhileHolding_IsRefusedTransactionally" fullname="Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests.SameTip_SecondDownWhileHolding_IsRefusedTransactionally" methodname="SameTip_SecondDownWhileHolding_IsRefusedTransactionally" classname="Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests" runstate="Runnable" seed="674600607" result="Passed" start-time="2026-12-04 06:42:23Z" end-time="2026-12-04 06:42:23Z" duration="0.000153" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1408" name="StaleUp_IsACountedNoOp_TheHoldStaysIntact" fullname="Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests.StaleUp_IsACountedNoOp_TheHoldStaysIntact" methodname="StaleUp_IsACountedNoOp_TheHoldStaysIntact" classname="Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests" runstate="Runnable" seed="58193851" result="Passed" start-time="2026-12-04 06:42:23Z" end-time="2026-12-04 06:42:23Z" duration="0.000134" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1405" name="TipChannelComesFromTheTipsOwnIdentity_NotFromLayoutAssignment" fullname="Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests.TipChannelComesFromTheTipsOwnIdentity_NotFromLayoutAssignment" methodname="TipChannelComesFromTheTipsOwnIdentity_NotFromLayoutAssignment" classname="Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests" runstate="Runnable" seed="1580376780" result="Passed" start-time="2026-12-04 06:42:23Z" end-time="2026-12-04 06:42:23Z" duration="0.000103" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1409" name="UpReleasesAndTheTipCanRepress_WithAFreshEpisode" fullname="Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests.UpReleasesAndTheTipCanRepress_WithAFreshEpisode" methodname="UpReleasesAndTheTipCanRepress_WithAFreshEpisode" classname="Neuralife.VirtualHand.Tests.FingertipKeyboardIngressTests" runstate="Runnable" seed="668057426" result="Passed" start-time="2026-12-04 06:42:23Z" end-time="2026-12-04 06:42:23Z" duration="0.000116" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
