@@ -101,12 +101,10 @@ namespace Neuralife.VirtualHand.H06
             if (provenance != ProvenanceBone && provenance != ProvenanceSoftwareReference)
                 throw new ArgumentException(
                     "provenance must be bone-readback or software-reference", nameof(provenance));
-            if (calibration.TwistAxis.sqrMagnitude < 0.99f ||
-                calibration.TwistAxis.sqrMagnitude > 1.01f)
-                throw new ArgumentException("twistAxis must be unit length", nameof(calibration));
-            if (calibration.FlexionAxis.sqrMagnitude < 0.99f ||
-                calibration.FlexionAxis.sqrMagnitude > 1.01f)
-                throw new ArgumentException("flexionAxis must be unit length", nameof(calibration));
+            if (!ValidateCalibration(calibration))
+                throw new ArgumentException(
+                    "calibration failed validation (unit + orthogonal axes, "
+                    + "finite neutral quaternion, side set)", nameof(calibration));
         }
 
         /// <summary>
@@ -128,7 +126,10 @@ namespace Neuralife.VirtualHand.H06
             Quaternion ruSwing = Quaternion.AngleAxis(
                 (float)(pose.RadialUlnarRad * 180.0 / Math.PI),
                 Vector3.Cross(_calibration.TwistAxis, _calibration.FlexionAxis));
-            return twist * feSwing * ruSwing;
+            // r2 (hour20): the composed command is expressed against the
+            // calibrated NEUTRAL pose - DecomposePose removes NeutralLocal
+            // before peeling, so composition must apply it first.
+            return _calibration.NeutralLocal * twist * feSwing * ruSwing;
         }
 
         /// <summary>
@@ -256,7 +257,11 @@ namespace Neuralife.VirtualHand.H06
             return Vector3.Dot(twistAxis, new Vector3(x.x, x.y, x.z));
         }
 
-        /// <summary>Validates a calibration: unit axes, finite values, side set.</summary>
+        /// <summary>
+        /// Validates a calibration: unit axes, an ORTHOGONAL frame (twist
+        /// ⊥ flexion - a nonorthogonal frame yields a nonunit RU axis),
+        /// a finite neutral quaternion, and a side set. r2 (hour20).
+        /// </summary>
         public static bool ValidateCalibration(AnatomicalWristCalibration calibration)
         {
             if (calibration.Side != WristSide.Left && calibration.Side != WristSide.Right)
@@ -265,8 +270,21 @@ namespace Neuralife.VirtualHand.H06
             float f = calibration.FlexionAxis.sqrMagnitude;
             if (float.IsNaN(t) || float.IsNaN(f)) return false;
             if (t < 0.99f || t > 1.01f || f < 0.99f || f > 1.01f) return false;
+            // r2: the frame must be ORTHOGONAL - the RU axis is built as
+            // Cross(twist, flexion), and nonorthogonal unit axes produce a
+            // nonunit RU axis (magnitude = sin of the angle between them).
+            float dot = Vector3.Dot(calibration.TwistAxis, calibration.FlexionAxis);
+            if (Math.Abs(dot) > 1e-3f) return false;
+            if (float.IsNaN(dot)) return false;
+            // Full finite check on the neutral quaternion (all four slots).
             if (float.IsNaN(calibration.NeutralLocal.x) ||
+                float.IsNaN(calibration.NeutralLocal.y) ||
+                float.IsNaN(calibration.NeutralLocal.z) ||
                 float.IsNaN(calibration.NeutralLocal.w)) return false;
+            if (float.IsInfinity(calibration.NeutralLocal.x) ||
+                float.IsInfinity(calibration.NeutralLocal.y) ||
+                float.IsInfinity(calibration.NeutralLocal.z) ||
+                float.IsInfinity(calibration.NeutralLocal.w)) return false;
             return true;
         }
 

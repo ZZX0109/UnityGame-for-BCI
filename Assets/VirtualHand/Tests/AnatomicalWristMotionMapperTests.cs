@@ -125,6 +125,60 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(WristSide.Left, reset.Side);
             Assert.IsTrue(AnatomicalWristMotionMapper.ValidateCalibration(reset));
         }
+
+        // ---- r2 (hour20 review): nonorthogonal frames are refused -------
+        //
+        // The RU axis is Cross(twist, flexion); unit but nonorthogonal
+        // axes produce a nonunit RU axis and a broken decomposition. The
+        // constructor must refuse them via ValidateCalibration.
+
+        [Test]
+        public void NonorthogonalAxes_AreRefusedByConstructor()
+        {
+            var cal = Cal();
+            // Unit vectors but not orthogonal (dot = 0.5).
+            cal.FlexionAxis = new Vector3(0.5f, 0f, -0.5f);
+            Assert.Throws<ArgumentException>(
+                () => new AnatomicalWristMotionMapper(cal,
+                    AnatomicalWristMotionMapper.ProvenanceBone),
+                "unit but nonorthogonal axes must be refused");
+        }
+
+        [Test]
+        public void NonFiniteNeutral_IsRefused()
+        {
+            var cal = Cal();
+            cal.NeutralLocal = new Quaternion(0f, float.PositiveInfinity, 0f, 1f);
+            Assert.IsFalse(
+                AnatomicalWristMotionMapper.ValidateCalibration(cal),
+                "a non-finite neutral quaternion is refused");
+        }
+
+        [Test]
+        public void NonIdentityNeutral_RoundTripsWithCalibratedFrame()
+        {
+            // A calibrated neutral away from identity: ComposeCommand must
+            // apply NeutralLocal and DecomposePose must remove it, so the
+            // channels survive the round trip.
+            var cal = Cal();
+            cal.NeutralLocal = Quaternion.Euler(15f, 25f, 5f);
+            var mapper = new AnatomicalWristMotionMapper(cal,
+                AnatomicalWristMotionMapper.ProvenanceBone);
+            var original = new AnatomicalWristPose
+            {
+                PronationSupinationRad = 0.2,
+                FlexionExtensionRad = -0.3,
+                RadialUlnarRad = 0.1,
+            };
+            Quaternion composed = mapper.ComposeCommand(original);
+            var decomposed = mapper.DecomposePose(composed);
+            Assert.AreEqual(original.PronationSupinationRad,
+                decomposed.PronationSupinationRad, 5e-3);
+            Assert.AreEqual(original.FlexionExtensionRad,
+                decomposed.FlexionExtensionRad, 5e-3);
+            Assert.AreEqual(original.RadialUlnarRad,
+                decomposed.RadialUlnarRad, 5e-3);
+        }
     }
 
     static class QuaternionAngleExtension
