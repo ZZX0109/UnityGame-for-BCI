@@ -52,10 +52,11 @@ namespace Neuralife.VirtualHand.Tests
                 "opposition lifts the tip out of the chain plane toward the fingers");
             Assert.AreEqual(GLMH02104Runtime.ProvenancePreset, rt.Provenance,
                 "opposition is a composed adapter motion (preset)");
-            // Declared targets: abduction +60°, CMC/MCP flexion +40° each.
+            // Declared targets: abduction +60°, CMC/MCP flexion +40° each
+            // (r2: the implementation now matches the documentation).
             Assert.AreEqual(Math.PI / 3.0, rt.CmcAbduction, 1e-9);
-            Assert.AreEqual(Math.PI / 9.0, rt.CmcFlexion, 1e-9);
-            Assert.AreEqual(Math.PI / 9.0, rt.McpFlexion, 1e-9);
+            Assert.AreEqual(40.0 * Math.PI / 180.0, rt.CmcFlexion, 1e-9);
+            Assert.AreEqual(40.0 * Math.PI / 180.0, rt.McpFlexion, 1e-9);
         }
 
         [Test]

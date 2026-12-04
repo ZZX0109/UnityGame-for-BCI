@@ -103,8 +103,10 @@ namespace Neuralife.VirtualHand.H02
                 || amount < 0.0 || amount > 1.0)
                 throw new ArgumentException("opposition amount must be finite within [0,1]", nameof(amount));
             _cmcAbduction = Math.Min(_cmcAbduction + amount * (Math.PI / 3.0), Math.PI / 2.0);
-            _cmcFlexion = Math.Min(_cmcFlexion + amount * (Math.PI / 9.0), Math.PI / 2.0);
-            _mcpFlexion = Math.Min(_mcpFlexion + amount * (Math.PI / 9.0), Math.PI / 2.0);
+            // r2: the documented +40deg per joint is authoritative — the
+            // original PI/9 (20deg) silently halved the composed motion.
+            _cmcFlexion = Math.Min(_cmcFlexion + amount * (Math.PI / 4.5), Math.PI / 2.0);
+            _mcpFlexion = Math.Min(_mcpFlexion + amount * (Math.PI / 4.5), Math.PI / 2.0);
             _provenance = ProvenancePreset;
         }
 
