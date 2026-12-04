@@ -28,6 +28,51 @@ namespace Neuralife.VirtualHand.UpperLimb
         PositionClamped = 3
     }
 
+    public enum UpperLimbTrunkMode
+    {
+        FixedReference = 0,
+        FreeReference = 1,
+        CompensationRecord = 2
+    }
+
+    public enum UpperLimbCollisionStatus
+    {
+        NotEvaluated = 0,
+        Clear = 1,
+        Contact = 2,
+        Penetration = 3,
+        InvalidSample = 4
+    }
+
+    public enum UpperLimbControlEventKind
+    {
+        ControlGrantAcquired = 0,
+        ControlGrantLost = 1,
+        InputRejected = 2,
+        InputRecovered = 3,
+        MotionPaused = 4,
+        MotionResumed = 5,
+        MotionCancelled = 6,
+        PoseReset = 7,
+        ProvenanceChanged = 8,
+        TrunkModeChanged = 9,
+        PoseRestored = 10,
+        SafeRecoveryRequested = 11
+    }
+
+    [Flags]
+    public enum UpperLimbJointLimitMask
+    {
+        None = 0,
+        ShoulderFlexion = 1 << 0,
+        ShoulderAbduction = 1 << 1,
+        ShoulderRotation = 1 << 2,
+        ElbowFlexion = 1 << 3,
+        ForearmPronation = 1 << 4,
+        WristFlexion = 1 << 5,
+        WristDeviation = 1 << 6
+    }
+
     /// <summary>Inclusive angular interval in degrees.</summary>
     [Serializable]
     public struct UpperLimbAngleRange
@@ -107,6 +152,41 @@ namespace Neuralife.VirtualHand.UpperLimb
             wasClamped = !value.ApproximatelyEquals(result, 0.0001f);
             return result;
         }
+
+        public UpperLimbJointLimitMask GetLimitMask(UpperLimbJointAngles value)
+        {
+            UpperLimbJointLimitMask mask = UpperLimbJointLimitMask.None;
+            if (!shoulderFlexion.IsValid || !Within(value.shoulderFlexionDeg, shoulderFlexion)) mask |= UpperLimbJointLimitMask.ShoulderFlexion;
+            if (!shoulderAbduction.IsValid || !Within(value.shoulderAbductionDeg, shoulderAbduction)) mask |= UpperLimbJointLimitMask.ShoulderAbduction;
+            if (!shoulderRotation.IsValid || !Within(value.shoulderRotationDeg, shoulderRotation)) mask |= UpperLimbJointLimitMask.ShoulderRotation;
+            if (!elbowFlexion.IsValid || !Within(value.elbowFlexionDeg, elbowFlexion)) mask |= UpperLimbJointLimitMask.ElbowFlexion;
+            if (!forearmPronation.IsValid || !Within(value.forearmPronationDeg, forearmPronation)) mask |= UpperLimbJointLimitMask.ForearmPronation;
+            if (!wristFlexion.IsValid || !Within(value.wristFlexionDeg, wristFlexion)) mask |= UpperLimbJointLimitMask.WristFlexion;
+            if (!wristDeviation.IsValid || !Within(value.wristDeviationDeg, wristDeviation)) mask |= UpperLimbJointLimitMask.WristDeviation;
+            return mask;
+        }
+
+        public UpperLimbJointLimitMask GetActiveLimitMask(UpperLimbJointAngles value, float toleranceDeg = 0.05f)
+        {
+            UpperLimbJointLimitMask mask = UpperLimbJointLimitMask.None;
+            if (AtLimit(value.shoulderFlexionDeg, shoulderFlexion, toleranceDeg)) mask |= UpperLimbJointLimitMask.ShoulderFlexion;
+            if (AtLimit(value.shoulderAbductionDeg, shoulderAbduction, toleranceDeg)) mask |= UpperLimbJointLimitMask.ShoulderAbduction;
+            if (AtLimit(value.shoulderRotationDeg, shoulderRotation, toleranceDeg)) mask |= UpperLimbJointLimitMask.ShoulderRotation;
+            if (AtLimit(value.elbowFlexionDeg, elbowFlexion, toleranceDeg)) mask |= UpperLimbJointLimitMask.ElbowFlexion;
+            if (AtLimit(value.forearmPronationDeg, forearmPronation, toleranceDeg)) mask |= UpperLimbJointLimitMask.ForearmPronation;
+            if (AtLimit(value.wristFlexionDeg, wristFlexion, toleranceDeg)) mask |= UpperLimbJointLimitMask.WristFlexion;
+            if (AtLimit(value.wristDeviationDeg, wristDeviation, toleranceDeg)) mask |= UpperLimbJointLimitMask.WristDeviation;
+            return mask;
+        }
+
+        static bool Within(float value, UpperLimbAngleRange range) =>
+            !float.IsNaN(value) && !float.IsInfinity(value) &&
+            value >= range.minDeg && value <= range.maxDeg;
+
+        static bool AtLimit(float value, UpperLimbAngleRange range, float toleranceDeg) =>
+            !range.IsValid || float.IsNaN(value) || float.IsInfinity(value) ||
+            value <= range.minDeg + Mathf.Max(0f, toleranceDeg) ||
+            value >= range.maxDeg - Mathf.Max(0f, toleranceDeg);
     }
 
     /// <summary>Seven joint channels for one side, in degrees.</summary>
@@ -184,6 +264,8 @@ namespace Neuralife.VirtualHand.UpperLimb
         public float forearmLengthM;
         public Vector3 neutralUpperDirectionBody;
         public Vector3 neutralForearmDirectionBody;
+        public Vector3 upperArmSegmentVectorLocalM;
+        public Vector3 forearmSegmentVectorLocalM;
         public Quaternion neutralUpperRotationBody;
         public Quaternion neutralForearmRotationBody;
         public Quaternion neutralHandRelativeRotation;
@@ -201,6 +283,9 @@ namespace Neuralife.VirtualHand.UpperLimb
             IsFinite(shoulderPositionBodyM) && IsFinite(upperArmLengthM) && upperArmLengthM > 0.001f &&
             IsFinite(forearmLengthM) && forearmLengthM > 0.001f &&
             IsDirection(neutralUpperDirectionBody) && IsDirection(neutralForearmDirectionBody) &&
+            IsDirection(upperArmSegmentVectorLocalM) && IsDirection(forearmSegmentVectorLocalM) &&
+            Mathf.Abs(upperArmSegmentVectorLocalM.magnitude - upperArmLengthM) <= 0.005f &&
+            Mathf.Abs(forearmSegmentVectorLocalM.magnitude - forearmLengthM) <= 0.005f &&
             IsRotation(neutralUpperRotationBody) && IsRotation(neutralForearmRotationBody) &&
             IsRotation(neutralHandRelativeRotation) && IsDirection(shoulderFlexionAxisBody) &&
             IsDirection(shoulderAbductionAxisBody) && IsDirection(shoulderRotationAxisBody) &&
@@ -221,6 +306,8 @@ namespace Neuralife.VirtualHand.UpperLimb
                 forearmLengthM = forearmLengthM,
                 neutralUpperDirectionBody = Vector3.down,
                 neutralForearmDirectionBody = Vector3.down,
+                upperArmSegmentVectorLocalM = Vector3.down * upperArmLengthM,
+                forearmSegmentVectorLocalM = Vector3.down * forearmLengthM,
                 neutralUpperRotationBody = Quaternion.identity,
                 neutralForearmRotationBody = Quaternion.identity,
                 neutralHandRelativeRotation = Quaternion.identity,
@@ -254,11 +341,37 @@ namespace Neuralife.VirtualHand.UpperLimb
         public Quaternion wristRotationBody;
     }
 
-    /// <summary>Versioned, provenance-carrying upper-limb sample; additive to the hand frame contract.</summary>
+    /// <summary>
+    /// Converts metric body-space coordinates using only rigid translation and
+    /// rotation. Imported skeleton scale (often centimeters-to-meters) must not
+    /// scale kinematic lengths or task targets a second time.
+    /// </summary>
+    public static class UpperLimbCoordinateFrames
+    {
+        public static Vector3 BodyToWorldPosition(Transform bodySpace, Vector3 positionBodyM) =>
+            bodySpace ? bodySpace.position + bodySpace.rotation * positionBodyM : positionBodyM;
+
+        public static Vector3 WorldToBodyPosition(Transform bodySpace, Vector3 positionWorldM) =>
+            bodySpace ? Quaternion.Inverse(bodySpace.rotation) * (positionWorldM - bodySpace.position) : positionWorldM;
+
+        public static Quaternion BodyToWorldRotation(Transform bodySpace, Quaternion rotationBody) =>
+            bodySpace ? bodySpace.rotation * rotationBody : rotationBody;
+
+        public static Quaternion WorldToBodyRotation(Transform bodySpace, Quaternion rotationWorld) =>
+            bodySpace ? Quaternion.Inverse(bodySpace.rotation) * rotationWorld : rotationWorld;
+    }
+
+    /// <summary>Versioned upper-limb record; additive to and independent of the public hand-frame contract.</summary>
     [Serializable]
     public struct UpperLimbMotionFrame
     {
+        public string recordType;
         public int schemaVersion;
+        public string bodyFrame;
+        public string spatialFrame;
+        public string positionUnit;
+        public string angleUnit;
+        public string jointIdentitySchema;
         public SeatedHandSide side;
         public long epoch;
         public long revision;
@@ -273,13 +386,91 @@ namespace Neuralife.VirtualHand.UpperLimb
         public bool isJointLimited;
         public bool hasMeasuredInput;
         public bool hasEndEffectorTarget;
+        public bool hasAssistance;
         public UpperLimbIkStatus ikStatus;
+        public UpperLimbJointAngles userInputAngles;
+        public UpperLimbJointAngles assistanceAngles;
+        public UpperLimbJointAngles finalOutputAngles;
+        // Compatibility alias for consumers of the original v1 motion frame.
+        // New readers should use finalOutputAngles.
         public UpperLimbJointAngles jointAngles;
-        public Vector3 requestedWristBodyM;
-        public Vector3 solvedWristBodyM;
+        public UpperLimbJointAngles jointVelocityDegS;
+        public UpperLimbJointAngles jointAccelerationDegS2;
+        public float continuityRmsDegS;
+        public float maximumJointAccelerationDegS2;
+        public UpperLimbJointLimitMask jointLimitMask;
+        public UpperLimbCollisionStatus collisionStatus;
+        public UpperLimbTrunkMode trunkMode;
+        public Vector3 trunkDisplacementWorldM;
+        public Quaternion trunkRotationFromReferenceWorld;
+        public Vector3 shoulderPositionBodyM;
+        public Vector3 elbowPositionBodyM;
+        public Vector3 wristPositionBodyM;
+        public Vector3 handPositionBodyM;
+        public Quaternion shoulderRotationBody;
+        public Quaternion elbowRotationBody;
         public Quaternion wristRotationBody;
+        public Quaternion handRotationBody;
+        public Vector3 shoulderPositionWorldM;
+        public Vector3 elbowPositionWorldM;
+        public Vector3 wristPositionWorldM;
+        public Vector3 handPositionWorldM;
+        public Quaternion shoulderRotationWorld;
+        public Quaternion elbowRotationWorld;
+        public Quaternion wristRotationWorld;
+        public Quaternion handRotationWorld;
+        public Vector3 requestedWristReferenceBodyM;
+        public Vector3 requestedWristBodyM;
+        public Vector3 reachableWristBodyM;
+        public Vector3 solvedWristBodyM;
+        public Quaternion requestedWristRotationBody;
+        public Quaternion reachableWristRotationBody;
+        public Quaternion solvedWristRotationBody;
+        public Vector3 requestedWristWorldM;
+        public Vector3 reachableWristWorldM;
+        public Vector3 solvedWristWorldM;
+        public Quaternion requestedWristRotationWorld;
+        public Quaternion reachableWristRotationWorld;
+        public Quaternion solvedWristRotationWorld;
         public float positionResidualM;
         public float orientationResidualDeg;
+        public bool hasSpatialTarget;
+        public bool spatialTargetReached;
+        public string spatialTargetId;
+        public float spatialTargetDistanceM;
+        public float[] userHandControls20;
+        public float[] assistanceHandControls20;
+        public float[] finalHandControls20;
+    }
+
+    [Serializable]
+    public struct UpperLimbControlEvent
+    {
+        public string recordType;
+        public int schemaVersion;
+        public UpperLimbControlEventKind eventKind;
+        public SeatedHandSide side;
+        public double timestampS;
+        public UpperLimbInputProvenance previousProvenance;
+        public UpperLimbInputProvenance currentProvenance;
+        public long epoch;
+        public long revision;
+        public bool accepted;
+        public string controlOwner;
+        public string reason;
+    }
+
+    [Serializable]
+    public sealed class UpperLimbPoseSnapshot
+    {
+        public int schemaVersion = 1;
+        public string recordType = "upper_limb_pose_snapshot";
+        public string savedAtUtc;
+        public UpperLimbJointAngles leftTarget;
+        public UpperLimbJointAngles rightTarget;
+        public float[] leftHandControls20 = new float[20];
+        public float[] rightHandControls20 = new float[20];
+        public UpperLimbTrunkMode trunkMode;
     }
 
     /// <summary>
@@ -540,16 +731,13 @@ namespace Neuralife.VirtualHand.UpperLimb
 
             Quaternion elbowRotation = Quaternion.AngleAxis(
                 joints.elbowFlexionDeg, geometry.elbowFlexionAxisBody.normalized);
-            Vector3 upperDirection = (shoulderRotation * geometry.neutralUpperDirectionBody.normalized).normalized;
-            Vector3 forearmDirection = (shoulderRotation * elbowRotation *
-                geometry.neutralForearmDirectionBody.normalized).normalized;
-            Vector3 elbow = geometry.shoulderPositionBodyM + upperDirection * geometry.upperArmLengthM;
-            Vector3 wrist = elbow + forearmDirection * geometry.forearmLengthM;
-
             Quaternion upperRotation = shoulderRotation * geometry.neutralUpperRotationBody.normalized;
             Quaternion forearmRotation = shoulderRotation * elbowRotation *
                 geometry.neutralForearmRotationBody.normalized * Quaternion.AngleAxis(
                     joints.forearmPronationDeg * sideSign, geometry.forearmLongAxisLocal.normalized);
+            Vector3 elbow = geometry.shoulderPositionBodyM +
+                upperRotation * geometry.upperArmSegmentVectorLocalM;
+            Vector3 wrist = elbow + forearmRotation * geometry.forearmSegmentVectorLocalM;
             Quaternion wristRotation = forearmRotation * geometry.neutralHandRelativeRotation.normalized *
                 Quaternion.AngleAxis(joints.wristFlexionDeg,
                     geometry.wristFlexionAxisLocal.normalized) *
@@ -701,6 +889,79 @@ namespace Neuralife.VirtualHand.UpperLimb
         static bool IsRotation(Quaternion value) =>
             IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z) && IsFinite(value.w) &&
             value.x * value.x + value.y * value.y + value.z * value.z + value.w * value.w > 0.000001f;
+
+        static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+    }
+
+    /// <summary>
+    /// Per-joint acceleration and speed limited position planner. Its state is
+    /// supplied by the owner so left and right trajectories remain independent.
+    /// </summary>
+    public static class UpperLimbMotionPlanner
+    {
+        public static UpperLimbJointAngles Step(
+            UpperLimbJointAngles current, UpperLimbJointAngles target,
+            ref UpperLimbJointAngles velocity, out UpperLimbJointAngles acceleration,
+            float maximumSpeedDegPerSecond, float maximumAccelerationDegPerSecondSquared,
+            float deltaTimeSeconds)
+        {
+            acceleration = default;
+            if (!current.IsFinite || !target.IsFinite || !velocity.IsFinite ||
+                !IsFinite(maximumSpeedDegPerSecond) || maximumSpeedDegPerSecond < 0f ||
+                !IsFinite(maximumAccelerationDegPerSecondSquared) ||
+                maximumAccelerationDegPerSecondSquared < 0f ||
+                !IsFinite(deltaTimeSeconds) || deltaTimeSeconds <= 0f)
+            {
+                velocity = default;
+                return current.IsFinite ? current : UpperLimbJointAngles.Neutral;
+            }
+
+            UpperLimbJointAngles result = current;
+            float maxSpeed = maximumSpeedDegPerSecond;
+            float maxAcceleration = maximumAccelerationDegPerSecondSquared;
+            for (int dof = 0; dof < 7; dof++)
+            {
+                float before = current.Get(dof);
+                float previousVelocity = velocity.Get(dof);
+                float delta = target.Get(dof) - before;
+                float nextVelocity;
+                float nextPosition;
+
+                if (maxSpeed <= 0f || maxAcceleration <= 0f)
+                {
+                    nextVelocity = 0f;
+                    nextPosition = before;
+                }
+                else
+                {
+                    float accelerationStep = maxAcceleration * deltaTimeSeconds;
+                    float brakingSpeed = Mathf.Max(0f,
+                        Mathf.Sqrt(accelerationStep * accelerationStep +
+                            2f * maxAcceleration * Mathf.Abs(delta)) - accelerationStep);
+                    float desiredVelocity = Mathf.Sign(delta) * Mathf.Min(maxSpeed, brakingSpeed);
+                    nextVelocity = Mathf.MoveTowards(previousVelocity, desiredVelocity,
+                        maxAcceleration * deltaTimeSeconds);
+                    nextPosition = before + nextVelocity * deltaTimeSeconds;
+
+                    bool reachedTarget = Mathf.Abs(delta) <= 0.0001f &&
+                        Mathf.Abs(nextVelocity) <= 0.0001f;
+                    bool crossedTarget = Mathf.Abs(delta) > 0.0001f &&
+                        Mathf.Sign(target.Get(dof) - nextPosition) != Mathf.Sign(delta);
+                    if (reachedTarget || crossedTarget ||
+                        Mathf.Abs(nextPosition - target.Get(dof)) <= 0.0001f)
+                    {
+                        nextPosition = target.Get(dof);
+                        nextVelocity = 0f;
+                    }
+                }
+
+                result = result.With(dof, nextPosition);
+                velocity = velocity.With(dof, nextVelocity);
+                acceleration = acceleration.With(dof,
+                    (nextVelocity - previousVelocity) / deltaTimeSeconds);
+            }
+            return result;
+        }
 
         static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
     }

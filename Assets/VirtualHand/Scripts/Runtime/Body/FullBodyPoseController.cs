@@ -188,11 +188,13 @@ namespace Neuralife.VirtualHand.Body
             geometry = new UpperLimbArmGeometry
             {
                 side = side,
-                shoulderPositionBodyM = space.InverseTransformPoint(upper.position),
+                shoulderPositionBodyM = UpperLimbCoordinateFrames.WorldToBodyPosition(space, upper.position),
                 upperArmLengthM = upperLength,
                 forearmLengthM = forearmLength,
                 neutralUpperDirectionBody = neutralUpperDirection,
                 neutralForearmDirectionBody = neutralForearmDirection,
+                upperArmSegmentVectorLocalM = upper.InverseTransformDirection(upperSegment),
+                forearmSegmentVectorLocalM = elbow.InverseTransformDirection(forearmSegment),
                 neutralUpperRotationBody = neutralUpperRotation,
                 neutralForearmRotationBody = neutralForearmRotation,
                 neutralHandRelativeRotation = Quaternion.Inverse(neutralForearmRotation) * neutralHandRotation,
@@ -517,9 +519,11 @@ namespace Neuralife.VirtualHand.Body
             if (upper != null && elbow != null)
                 AimBone(upper, elbow, space.TransformDirection(solution.ElbowPositionMeters - solution.ShoulderPositionMeters), k);
             if (elbow != null && (upper == null || !elbow.IsChildOf(upper)))
-                elbow.position = Vector3.Lerp(elbow.position, space.TransformPoint(solution.ElbowPositionMeters), k);
+                elbow.position = Vector3.Lerp(elbow.position,
+                    UpperLimbCoordinateFrames.BodyToWorldPosition(space, solution.ElbowPositionMeters), k);
             if (wrist != null)
-                wrist.position = Vector3.Lerp(wrist.position, space.TransformPoint(solution.SolvedWristPositionMeters), k);
+                wrist.position = Vector3.Lerp(wrist.position,
+                    UpperLimbCoordinateFrames.BodyToWorldPosition(space, solution.SolvedWristPositionMeters), k);
         }
 
         Vector3 PelvisOrigin => bodySpace != null ? bodySpace.position : transform.position;

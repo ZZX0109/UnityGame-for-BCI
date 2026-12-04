@@ -80,12 +80,93 @@ namespace Neuralife.VirtualHand.UpperLimb
                 smoke.rightProvenance = rightHasFrame ? rightFrame.provenance : UpperLimbInputProvenance.Unknown;
                 smoke.leftHasMeasuredInput = leftHasFrame && leftFrame.hasMeasuredInput;
                 smoke.rightHasMeasuredInput = rightHasFrame && rightFrame.hasMeasuredInput;
+
+                smoke.motionFramesAreV2 = leftHasFrame && rightHasFrame &&
+                    leftFrame.schemaVersion == 2 && rightFrame.schemaVersion == 2 &&
+                    leftFrame.recordType == "upper_limb_motion_frame" &&
+                    rightFrame.recordType == "upper_limb_motion_frame";
+                smoke.bodyWorldGeometryRecorded = smoke.motionFramesAreV2 &&
+                    leftFrame.hasPose && rightFrame.hasPose &&
+                    IsFinite(leftFrame.shoulderPositionWorldM) && IsFinite(leftFrame.elbowPositionWorldM) &&
+                    IsFinite(leftFrame.wristPositionWorldM) && IsFinite(rightFrame.shoulderPositionBodyM) &&
+                    IsFinite(rightFrame.elbowPositionBodyM) && IsFinite(rightFrame.handPositionBodyM);
+                smoke.handChannelsRecorded = smoke.motionFramesAreV2 &&
+                    leftFrame.finalHandControls20 != null && leftFrame.finalHandControls20.Length == 20 &&
+                    rightFrame.finalHandControls20 != null && rightFrame.finalHandControls20.Length == 20;
+
+                bool leftGoalCommand = controller.TryReachSpatialTarget(
+                    SeatedHandSide.Left, out _);
+                bool rightGoalCommand = controller.TryReachSpatialTarget(
+                    SeatedHandSide.Right, out _);
+                float goalDeadline = Time.realtimeSinceStartup + 4f;
+                while (leftGoalCommand && rightGoalCommand && Time.realtimeSinceStartup < goalDeadline)
+                {
+                    leftHasFrame = controller.TryGetMotionFrame(SeatedHandSide.Left, out leftFrame);
+                    rightHasFrame = controller.TryGetMotionFrame(SeatedHandSide.Right, out rightFrame);
+                    if (leftHasFrame && rightHasFrame && leftFrame.spatialTargetReached &&
+                        rightFrame.spatialTargetReached)
+                        break;
+                    yield return null;
+                }
+                smoke.spatialTargetsConfigured = leftHasFrame && rightHasFrame &&
+                    leftFrame.hasSpatialTarget && rightFrame.hasSpatialTarget;
+                smoke.spatialGoalsReached = leftGoalCommand && rightGoalCommand &&
+                    leftHasFrame && rightHasFrame && leftFrame.spatialTargetReached &&
+                    rightFrame.spatialTargetReached;
+
+                bool wasPausedBeforeHandCheck = controller.MotionPaused;
+                controller.PauseMotion();
+                yield return null;
+
+                leftHasFrame = controller.TryGetMotionFrame(SeatedHandSide.Left, out leftFrame);
+                rightHasFrame = controller.TryGetMotionFrame(SeatedHandSide.Right, out rightFrame);
+                UpperLimbJointAngles leftPoseBeforeFingerInput = controller.LeftCurrent;
+                UpperLimbJointAngles rightPoseBeforeFingerInput = controller.RightCurrent;
+                float[] leftHandBefore = leftHasFrame && leftFrame.finalHandControls20 != null
+                    ? (float[])leftFrame.finalHandControls20.Clone() : null;
+                float[] rightHandBefore = rightHasFrame && rightFrame.finalHandControls20 != null
+                    ? (float[])rightFrame.finalHandControls20.Clone() : null;
+                smoke.handOnlyInputAccepted = leftHandBefore != null && rightHandBefore != null;
+                if (smoke.handOnlyInputAccepted)
+                {
+                    float changedValue = leftHandBefore[4] < 0.6f ? 0.8f : 0.2f;
+                    float[] changedLeftHand = (float[])leftHandBefore.Clone();
+                    changedLeftHand[4] = changedValue;
+                    smoke.handOnlyInputAccepted = controller.TrySetHandControls(
+                        SeatedHandSide.Left, changedLeftHand);
+                    float handDeadline = Time.realtimeSinceStartup + 1f;
+                    while (smoke.handOnlyInputAccepted && Time.realtimeSinceStartup < handDeadline)
+                    {
+                        controller.TryGetMotionFrame(SeatedHandSide.Left, out leftFrame);
+                        controller.TryGetMotionFrame(SeatedHandSide.Right, out rightFrame);
+                        if (leftFrame.finalHandControls20 != null &&
+                            Mathf.Abs(leftFrame.finalHandControls20[4] - changedValue) < 0.001f)
+                            break;
+                        yield return null;
+                    }
+                    smoke.handOnlyInputIndependent = smoke.handOnlyInputAccepted &&
+                        leftFrame.finalHandControls20 != null && rightFrame.finalHandControls20 != null &&
+                        Mathf.Abs(leftFrame.finalHandControls20[4] - changedValue) < 0.001f &&
+                        Mathf.Abs(rightFrame.finalHandControls20[4] - rightHandBefore[4]) < 0.001f &&
+                        controller.LeftCurrent.ApproximatelyEquals(leftPoseBeforeFingerInput, 0.01f) &&
+                        controller.RightCurrent.ApproximatelyEquals(rightPoseBeforeFingerInput, 0.01f);
+                    controller.TrySetHandControls(SeatedHandSide.Left, leftHandBefore);
+                }
+                if (!wasPausedBeforeHandCheck)
+                    controller.ResumeMotion();
+
                 smoke.passed = smoke.targetsAccepted && smoke.leftHandInputAccepted &&
                     smoke.rightHandInputAccepted && smoke.leftReachedTarget && smoke.rightReachedTarget &&
                     smoke.leftProvenance == UpperLimbInputProvenance.Simulated &&
                     smoke.rightProvenance == UpperLimbInputProvenance.Simulated &&
-                    !smoke.leftHasMeasuredInput && !smoke.rightHasMeasuredInput;
+                    !smoke.leftHasMeasuredInput && !smoke.rightHasMeasuredInput &&
+                    smoke.motionFramesAreV2 && smoke.bodyWorldGeometryRecorded &&
+                    smoke.handChannelsRecorded && smoke.spatialTargetsConfigured &&
+                    smoke.spatialGoalsReached && smoke.handOnlyInputIndependent;
                 WriteSmokeResult(smoke);
+                UpperLimbTraceRecorder recorder = FindObjectOfType<UpperLimbTraceRecorder>();
+                if (recorder)
+                    recorder.StopRecording();
             }
 
             if (capture)
@@ -109,6 +190,11 @@ namespace Neuralife.VirtualHand.UpperLimb
                     return true;
             return false;
         }
+
+        static bool IsFinite(Vector3 value) =>
+            !float.IsNaN(value.x) && !float.IsInfinity(value.x) &&
+            !float.IsNaN(value.y) && !float.IsInfinity(value.y) &&
+            !float.IsNaN(value.z) && !float.IsInfinity(value.z);
 
         static void WriteSmokeResult(LabMotionSmokeResult result)
         {
@@ -135,6 +221,13 @@ namespace Neuralife.VirtualHand.UpperLimb
             public UpperLimbInputProvenance rightProvenance;
             public bool leftHasMeasuredInput;
             public bool rightHasMeasuredInput;
+            public bool motionFramesAreV2;
+            public bool bodyWorldGeometryRecorded;
+            public bool handChannelsRecorded;
+            public bool spatialTargetsConfigured;
+            public bool spatialGoalsReached;
+            public bool handOnlyInputAccepted;
+            public bool handOnlyInputIndependent;
         }
     }
 }

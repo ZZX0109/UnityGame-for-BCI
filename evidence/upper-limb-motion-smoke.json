@@ -10,5 +10,12 @@
     "leftProvenance": 2,
     "rightProvenance": 2,
     "leftHasMeasuredInput": false,
-    "rightHasMeasuredInput": false
+    "rightHasMeasuredInput": false,
+    "motionFramesAreV2": true,
+    "bodyWorldGeometryRecorded": true,
+    "handChannelsRecorded": true,
+    "spatialTargetsConfigured": true,
+    "spatialGoalsReached": true,
+    "handOnlyInputAccepted": true,
+    "handOnlyInputIndependent": true
 }

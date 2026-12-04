@@ -21,12 +21,30 @@ namespace Neuralife.VirtualHand.UpperLimb
         public Transform trackingOrigin;
         [Tooltip("The same pelvis/body reference used by FullBodyPoseController.")]
         public Transform bodySpace;
+        [Header("Optional non-grasp spatial targets")]
+        public Transform leftSpatialTarget;
+        public Transform rightSpatialTarget;
+        public UpperLimbJointAngles leftSpatialGoalPose = new UpperLimbJointAngles
+        {
+            shoulderFlexionDeg = 28f, shoulderAbductionDeg = 14f,
+            shoulderRotationDeg = -8f, elbowFlexionDeg = 62f,
+            forearmPronationDeg = 8f, wristFlexionDeg = 8f, wristDeviationDeg = -5f
+        };
+        public UpperLimbJointAngles rightSpatialGoalPose = new UpperLimbJointAngles
+        {
+            shoulderFlexionDeg = 38f, shoulderAbductionDeg = 8f,
+            shoulderRotationDeg = 10f, elbowFlexionDeg = 52f,
+            forearmPronationDeg = -12f, wristFlexionDeg = 5f, wristDeviationDeg = 6f
+        };
+        [Min(0f)] public float spatialTargetContactRadiusM = 0.05f;
 
         [Header("Control profile")]
         public UpperLimbRomProfile romProfile = UpperLimbRomProfile.LabDefault;
         public UpperLimbIkOptions ikOptions = UpperLimbIkOptions.Default;
         [Min(0f)] public float maximumJointSpeedDegPerSecond = 240f;
+        [Min(0f)] public float maximumJointAccelerationDegPerSecondSquared = 720f;
         public UpperLimbInputProvenance inputProvenance = UpperLimbInputProvenance.Simulated;
+        public UpperLimbTrunkMode trunkMode = UpperLimbTrunkMode.FixedReference;
         public string sourceId = "Neuralife.UpperLimbCore.Lab";
         public bool applyNaturalSeatedPoseOnStart = true;
 
@@ -35,12 +53,18 @@ namespace Neuralife.VirtualHand.UpperLimb
         public UpperLimbJointAngles rightTarget;
 
         [Header("Independent finger control")]
-        [SerializeField] float[] leftControls20 = new float[20];
-        [SerializeField] float[] rightControls20 = new float[20];
+        [SerializeField] float[] leftControls20 = CreateNeutralHandControls20();
+        [SerializeField] float[] rightControls20 = CreateNeutralHandControls20();
 
         AuthorizedHandInputGrant _grant;
         UpperLimbJointAngles _leftCurrent;
         UpperLimbJointAngles _rightCurrent;
+        UpperLimbJointAngles _leftVelocity;
+        UpperLimbJointAngles _rightVelocity;
+        UpperLimbJointAngles _leftAcceleration;
+        UpperLimbJointAngles _rightAcceleration;
+        UpperLimbJointLimitMask _leftLimitMask;
+        UpperLimbJointLimitMask _rightLimitMask;
         UpperLimbMotionFrame _leftFrame;
         UpperLimbMotionFrame _rightFrame;
         long _leftEpoch;
@@ -56,8 +80,13 @@ namespace Neuralife.VirtualHand.UpperLimb
         bool _rightAdmission;
         bool _leftHasIkTarget;
         bool _rightHasIkTarget;
+        bool _motionPaused;
+        bool _leftInputFaulted;
+        bool _rightInputFaulted;
         Vector3 _leftIkTarget;
         Vector3 _rightIkTarget;
+        Vector3 _leftReachableIkTarget;
+        Vector3 _rightReachableIkTarget;
         Quaternion _leftIkRotation = Quaternion.identity;
         Quaternion _rightIkRotation = Quaternion.identity;
         UpperLimbIkStatus _leftIkStatus;
@@ -65,9 +94,15 @@ namespace Neuralife.VirtualHand.UpperLimb
         UpperLimbInputProvenance _replayOriginalProvenance = UpperLimbInputProvenance.Unknown;
         string _replayOriginalSourceId = string.Empty;
         string _lastAdmissionError = string.Empty;
+        Vector3 _trunkReferencePositionWorld;
+        Quaternion _trunkReferenceRotationWorld = Quaternion.identity;
+        Transform _leftHandRoot;
+        Transform _rightHandRoot;
 
         public bool IsReady => _grant != null && bodyController && handHost &&
             bodySpace && trackingOrigin && romProfile.IsValid && ikOptions.IsValid;
+        public bool MotionPaused => _motionPaused;
+        public UpperLimbTrunkMode TrunkMode => trunkMode;
         public bool LeftHandInputAccepted => _leftAdmission;
         public bool RightHandInputAccepted => _rightAdmission;
         public string LastAdmissionError => _lastAdmissionError;
@@ -76,12 +111,21 @@ namespace Neuralife.VirtualHand.UpperLimb
         public UpperLimbMotionFrame LeftFrame => _leftFrame;
         public UpperLimbMotionFrame RightFrame => _rightFrame;
         public event Action<UpperLimbMotionFrame> MotionFrameProduced;
+        public event Action<UpperLimbControlEvent> ControlEventProduced;
 
         void Start()
         {
             ResolveReferences();
             if (applyNaturalSeatedPoseOnStart && bodyController)
                 bodyController.ApplyPose(FullBodyPoseController.PoseNaturalSeated);
+            RefreshSpatialTargets();
+            EnsureHandControlArrays();
+            ResolveHandRoots();
+            if (bodySpace)
+            {
+                _trunkReferencePositionWorld = bodySpace.position;
+                _trunkReferenceRotationWorld = bodySpace.rotation;
+            }
             _leftCurrent = romProfile.Clamp(leftTarget, out _);
             _rightCurrent = romProfile.Clamp(rightTarget, out _);
             _leftReady = _rightReady = true;
@@ -101,7 +145,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 !romProfile.IsValid || !ikOptions.IsValid ||
                 !IsUnitScale(trackingOrigin.lossyScale))
             {
-                _lastAdmissionError = "Controller references, ROM/IK settings, or unit-scale input coordinates are invalid.";
+                _lastAdmissionError = "Controller references, ROM/IK settings, or unit-scale tracking coordinates are invalid.";
                 return;
             }
 
@@ -109,11 +153,22 @@ namespace Neuralife.VirtualHand.UpperLimb
             if (!(dt > 0f) || float.IsNaN(dt) || float.IsInfinity(dt))
                 return;
 
-            float maxDelta = Mathf.Max(0f, maximumJointSpeedDegPerSecond) * dt;
-            if (_leftReady)
-                _leftCurrent = MoveToward(_leftCurrent, romProfile.Clamp(leftTarget, out _), maxDelta);
-            if (_rightReady)
-                _rightCurrent = MoveToward(_rightCurrent, romProfile.Clamp(rightTarget, out _), maxDelta);
+            if (_motionPaused)
+            {
+                _leftVelocity = _rightVelocity = default;
+                _leftAcceleration = _rightAcceleration = default;
+            }
+            else
+            {
+                float maxSpeed = Mathf.Max(0f, maximumJointSpeedDegPerSecond);
+                float maxAcceleration = Mathf.Max(0f, maximumJointAccelerationDegPerSecondSquared);
+                if (_leftReady)
+                    _leftCurrent = StepMotion(_leftCurrent, romProfile.Clamp(leftTarget, out _),
+                        ref _leftVelocity, out _leftAcceleration, maxSpeed, maxAcceleration, dt);
+                if (_rightReady)
+                    _rightCurrent = StepMotion(_rightCurrent, romProfile.Clamp(rightTarget, out _),
+                        ref _rightVelocity, out _rightAcceleration, maxSpeed, maxAcceleration, dt);
+            }
 
             ApplySide(SeatedHandSide.Left, _leftCurrent, ref _leftRevision,
                 ref _leftTimestamp, ref _leftAdmission, out _leftFrame);
@@ -127,13 +182,25 @@ namespace Neuralife.VirtualHand.UpperLimb
         {
             accepted = default;
             wasClamped = false;
-            if (!IsReady || !requested.IsFinite ||
-                (side != SeatedHandSide.Left && side != SeatedHandSide.Right))
+            if (side != SeatedHandSide.Left && side != SeatedHandSide.Right)
+            {
+                RejectInput(side, "Joint input requires an explicit left or right side.");
                 return false;
+            }
+            if (!IsReady || !requested.IsFinite)
+            {
+                RejectInput(side, !requested.IsFinite
+                    ? "Joint input contains NaN or Infinity."
+                    : "Upper-limb controller is not ready to accept joint input.");
+                return false;
+            }
+            UpperLimbJointLimitMask requestedLimitMask = romProfile.GetLimitMask(requested);
             accepted = romProfile.Clamp(requested, out wasClamped);
+            UpperLimbJointLimitMask acceptedActiveLimits = romProfile.GetActiveLimitMask(accepted);
             if (side == SeatedHandSide.Left)
             {
                 leftTarget = accepted;
+                _leftLimitMask = requestedLimitMask | acceptedActiveLimits;
                 _leftReady = true;
                 _leftHasIkTarget = false;
                 _leftIkStatus = UpperLimbIkStatus.InvalidInput;
@@ -141,10 +208,12 @@ namespace Neuralife.VirtualHand.UpperLimb
             else
             {
                 rightTarget = accepted;
+                _rightLimitMask = requestedLimitMask | acceptedActiveLimits;
                 _rightReady = true;
                 _rightHasIkTarget = false;
                 _rightIkStatus = UpperLimbIkStatus.InvalidInput;
             }
+            RecoverInputIfNeeded(side);
             return true;
         }
 
@@ -154,9 +223,25 @@ namespace Neuralife.VirtualHand.UpperLimb
             out bool leftWasClamped, out bool rightWasClamped)
         {
             leftWasClamped = rightWasClamped = false;
-            if (!TrySetJointAngles(SeatedHandSide.Left, left, out _, out leftWasClamped))
+            if (!left.IsFinite || !right.IsFinite || !IsReady)
+            {
+                RejectInput(!left.IsFinite ? SeatedHandSide.Left : SeatedHandSide.Right,
+                    "Bilateral joint input was rejected because the controller is not ready or an angle is not finite.");
                 return false;
-            return TrySetJointAngles(SeatedHandSide.Right, right, out _, out rightWasClamped);
+            }
+            UpperLimbJointAngles acceptedLeft = romProfile.Clamp(left, out leftWasClamped);
+            UpperLimbJointAngles acceptedRight = romProfile.Clamp(right, out rightWasClamped);
+            leftTarget = acceptedLeft;
+            rightTarget = acceptedRight;
+            _leftLimitMask = romProfile.GetLimitMask(left);
+            _leftLimitMask |= romProfile.GetActiveLimitMask(acceptedLeft);
+            _rightLimitMask = romProfile.GetLimitMask(right) | romProfile.GetActiveLimitMask(acceptedRight);
+            _leftReady = _rightReady = true;
+            _leftHasIkTarget = _rightHasIkTarget = false;
+            _leftIkStatus = _rightIkStatus = UpperLimbIkStatus.InvalidInput;
+            RecoverInputIfNeeded(SeatedHandSide.Left);
+            RecoverInputIfNeeded(SeatedHandSide.Right);
+            return true;
         }
 
         /// <summary>
@@ -176,13 +261,18 @@ namespace Neuralife.VirtualHand.UpperLimb
             result = UpperLimbKinematics.SolveInverse(
                 geometry, romProfile, initial, targetBodyM, targetRotationBody, ikOptions);
             if (!result.IsValid)
+            {
+                RejectInput(side, "Wrist target could not be solved from the current rig geometry.");
                 return false;
+            }
             if (!TrySetJointAngles(side, result.jointAngles, out _, out _))
                 return false;
             if (side == SeatedHandSide.Left)
             {
                 _leftHasIkTarget = true;
                 _leftIkTarget = targetBodyM;
+                _leftReachableIkTarget = result.reachableWristBodyM;
+                _leftLimitMask = romProfile.GetActiveLimitMask(result.jointAngles);
                 _leftIkRotation = targetRotationBody.normalized;
                 _leftIkStatus = result.status;
             }
@@ -190,9 +280,60 @@ namespace Neuralife.VirtualHand.UpperLimb
             {
                 _rightHasIkTarget = true;
                 _rightIkTarget = targetBodyM;
+                _rightReachableIkTarget = result.reachableWristBodyM;
+                _rightLimitMask = romProfile.GetActiveLimitMask(result.jointAngles);
                 _rightIkRotation = targetRotationBody.normalized;
                 _rightIkStatus = result.status;
             }
+            return true;
+        }
+
+        public bool TryReachSpatialTarget(SeatedHandSide side, out UpperLimbIkResult result)
+        {
+            result = default;
+            Transform target = side == SeatedHandSide.Left ? leftSpatialTarget :
+                side == SeatedHandSide.Right ? rightSpatialTarget : null;
+            if (!target || !bodySpace)
+            {
+                RejectInput(side, "No spatial target is configured for this side.");
+                return false;
+            }
+            Vector3 targetBody = UpperLimbCoordinateFrames.WorldToBodyPosition(bodySpace, target.position);
+            Transform wrist = side == SeatedHandSide.Left ? bodyController.leftWrist :
+                side == SeatedHandSide.Right ? bodyController.rightWrist : null;
+            if (!wrist)
+            {
+                RejectInput(side, "The selected side has no bound wrist transform.");
+                return false;
+            }
+            Quaternion targetRotationBody = UpperLimbCoordinateFrames.WorldToBodyRotation(
+                bodySpace, wrist.rotation);
+            return TrySetWristTarget(side, targetBody, targetRotationBody, out result);
+        }
+
+        /// <summary>
+        /// Repositions the demo's non-grasp target markers from the bound rig's
+        /// current seated geometry. This keeps editor-built markers aligned after
+        /// ApplyPose recalibrates the avatar at runtime.
+        /// </summary>
+        public bool RefreshSpatialTargets()
+        {
+            bool left = RefreshSpatialTarget(SeatedHandSide.Left, leftSpatialTarget, leftSpatialGoalPose);
+            bool right = RefreshSpatialTarget(SeatedHandSide.Right, rightSpatialTarget, rightSpatialGoalPose);
+            return left && right;
+        }
+
+        bool RefreshSpatialTarget(SeatedHandSide side, Transform target, UpperLimbJointAngles goal)
+        {
+            if (!target || !bodyController || !bodySpace ||
+                !bodyController.TryGetUpperLimbGeometry(side, out UpperLimbArmGeometry geometry) ||
+                !UpperLimbKinematics.TryForward(geometry, goal, romProfile,
+                    out UpperLimbKinematicPose pose, out _))
+                return false;
+            target.position = UpperLimbCoordinateFrames.BodyToWorldPosition(
+                bodySpace, pose.wristPositionBodyM);
+            target.rotation = UpperLimbCoordinateFrames.BodyToWorldRotation(
+                bodySpace, pose.wristRotationBody);
             return true;
         }
 
@@ -202,19 +343,169 @@ namespace Neuralife.VirtualHand.UpperLimb
         /// </summary>
         public bool TrySetHandControls(SeatedHandSide side, float[] controls20)
         {
-            if (controls20 == null || controls20.Length != 20 ||
-                (side != SeatedHandSide.Left && side != SeatedHandSide.Right))
+            if (side != SeatedHandSide.Left && side != SeatedHandSide.Right)
+            {
+                RejectInput(side, "Hand input requires an explicit left or right side.");
                 return false;
+            }
+            if (!IsValidControls(controls20))
+            {
+                RejectInput(side, "Hand input requires 20 finite values in the normalized 0..1 range.");
+                return false;
+            }
             var copy = new float[20];
             for (int i = 0; i < copy.Length; i++)
-            {
-                float value = controls20[i];
-                if (float.IsNaN(value) || float.IsInfinity(value) || value < 0f || value > 1f)
-                    return false;
-                copy[i] = value;
-            }
+                copy[i] = controls20[i];
             if (side == SeatedHandSide.Left) leftControls20 = copy;
             else rightControls20 = copy;
+            RecoverInputIfNeeded(side);
+            return true;
+        }
+
+        public float GetHandControlValue(SeatedHandSide side, int channel)
+        {
+            if (channel < 0 || channel >= 20)
+                throw new ArgumentOutOfRangeException(nameof(channel));
+            if (side != SeatedHandSide.Left && side != SeatedHandSide.Right)
+                throw new ArgumentOutOfRangeException(nameof(side));
+            float[] controls = side == SeatedHandSide.Left ? leftControls20 : rightControls20;
+            return controls != null && controls.Length == 20 ? controls[channel] : 0f;
+        }
+
+        public bool TrySetHandControl(SeatedHandSide side, int channel, float value)
+        {
+            if (side != SeatedHandSide.Left && side != SeatedHandSide.Right)
+            {
+                RejectInput(side, "Hand channel requires an explicit left or right side.");
+                return false;
+            }
+            if (channel < 0 || channel >= 20 ||
+                float.IsNaN(value) || float.IsInfinity(value) || value < 0f || value > 1f)
+            {
+                RejectInput(side, "Hand channel requires an index in 0..19 and a finite normalized value.");
+                return false;
+            }
+            EnsureHandControlArrays();
+            float[] controls = (float[])(side == SeatedHandSide.Left ? leftControls20 : rightControls20).Clone();
+            controls[channel] = value;
+            return TrySetHandControls(side, controls);
+        }
+
+        public bool PauseMotion()
+        {
+            if (_motionPaused) return true;
+            _motionPaused = true;
+            _leftVelocity = _rightVelocity = default;
+            _leftAcceleration = _rightAcceleration = default;
+            EmitControlEvent(UpperLimbControlEventKind.MotionPaused, SeatedHandSide.Unspecified,
+                true, "Motion held at the current bilateral joint outputs.");
+            return true;
+        }
+
+        public bool ResumeMotion()
+        {
+            if (!_motionPaused) return true;
+            _motionPaused = false;
+            EmitControlEvent(UpperLimbControlEventKind.MotionResumed, SeatedHandSide.Unspecified,
+                true, "Motion resumed under configured speed and acceleration limits.");
+            return true;
+        }
+
+        /// <summary>Stops the current trajectory at the present pose and drops both pending targets.</summary>
+        public void CancelMotion()
+        {
+            leftTarget = _leftCurrent;
+            rightTarget = _rightCurrent;
+            _leftVelocity = _rightVelocity = default;
+            _leftAcceleration = _rightAcceleration = default;
+            _leftHasIkTarget = _rightHasIkTarget = false;
+            _leftReady = _rightReady = true;
+            EmitControlEvent(UpperLimbControlEventKind.MotionCancelled, SeatedHandSide.Unspecified,
+                true, "Pending bilateral trajectories were cancelled; the current pose is held.");
+        }
+
+        /// <summary>Requests a smooth return to the calibrated neutral joint pose.</summary>
+        public bool RecoverToNeutral()
+        {
+            ResumeMotion();
+            bool accepted = TrySetBilateralJointAngles(
+                UpperLimbJointAngles.Neutral, UpperLimbJointAngles.Neutral, out _, out _);
+            if (accepted)
+                EmitControlEvent(UpperLimbControlEventKind.SafeRecoveryRequested, SeatedHandSide.Unspecified,
+                    true, "Safe recovery trajectory to the calibrated neutral joint pose was requested.");
+            return accepted;
+        }
+
+        /// <summary>Resets both arm targets and hand controls to the neutral open-hand pose.</summary>
+        public bool ResetToNeutral()
+        {
+            if (!RecoverToNeutral()) return false;
+            float[] neutral = CreateNeutralHandControls20();
+            TrySetHandControls(SeatedHandSide.Left, neutral);
+            TrySetHandControls(SeatedHandSide.Right, neutral);
+            EmitControlEvent(UpperLimbControlEventKind.PoseReset, SeatedHandSide.Unspecified,
+                true, "Bilateral arm targets and normalized hand controls were reset.");
+            return true;
+        }
+
+        public UpperLimbPoseSnapshot CapturePoseSnapshot()
+        {
+            EnsureHandControlArrays();
+            return new UpperLimbPoseSnapshot
+            {
+                savedAtUtc = DateTime.UtcNow.ToString("o"),
+                leftTarget = _leftCurrent,
+                rightTarget = _rightCurrent,
+                leftHandControls20 = (float[])leftControls20.Clone(),
+                rightHandControls20 = (float[])rightControls20.Clone(),
+                trunkMode = trunkMode
+            };
+        }
+
+        /// <summary>Validates the full snapshot before changing any target or hand channel.</summary>
+        public bool TryRestorePoseSnapshot(UpperLimbPoseSnapshot snapshot, out string error)
+        {
+            error = string.Empty;
+            if (!IsReady)
+            {
+                error = "Upper-limb controller is not ready.";
+                return false;
+            }
+            if (snapshot == null || snapshot.schemaVersion != 1 ||
+                !snapshot.leftTarget.IsFinite || !snapshot.rightTarget.IsFinite ||
+                !IsValidControls(snapshot.leftHandControls20) ||
+                !IsValidControls(snapshot.rightHandControls20) ||
+                !Enum.IsDefined(typeof(UpperLimbTrunkMode), snapshot.trunkMode))
+            {
+                error = "Pose snapshot schema or values are invalid; no state was changed.";
+                return false;
+            }
+
+            UpperLimbJointAngles left = romProfile.Clamp(snapshot.leftTarget, out _);
+            UpperLimbJointAngles right = romProfile.Clamp(snapshot.rightTarget, out _);
+            leftTarget = left;
+            rightTarget = right;
+            _leftLimitMask = romProfile.GetLimitMask(snapshot.leftTarget);
+            _rightLimitMask = romProfile.GetLimitMask(snapshot.rightTarget);
+            _leftReady = _rightReady = true;
+            _leftHasIkTarget = _rightHasIkTarget = false;
+            leftControls20 = (float[])snapshot.leftHandControls20.Clone();
+            rightControls20 = (float[])snapshot.rightHandControls20.Clone();
+            SetTrunkMode(snapshot.trunkMode);
+            ResumeMotion();
+            EmitControlEvent(UpperLimbControlEventKind.PoseRestored, SeatedHandSide.Unspecified,
+                true, "Saved bilateral pose and hand channels were restored through the normal motion limiter.");
+            return true;
+        }
+
+        public bool SetTrunkMode(UpperLimbTrunkMode mode)
+        {
+            if (!Enum.IsDefined(typeof(UpperLimbTrunkMode), mode))
+                return false;
+            if (trunkMode == mode) return true;
+            trunkMode = mode;
+            EmitControlEvent(UpperLimbControlEventKind.TrunkModeChanged, SeatedHandSide.Unspecified,
+                true, "Trunk reference/record mode changed; this controller does not write trunk bones.");
             return true;
         }
 
@@ -223,14 +514,21 @@ namespace Neuralife.VirtualHand.UpperLimb
             if (provenance != UpperLimbInputProvenance.Preset &&
                 provenance != UpperLimbInputProvenance.Simulated &&
                 provenance != UpperLimbInputProvenance.Replay)
+            {
+                RejectInput(SeatedHandSide.Unspecified,
+                    "The software adapter accepts PRESET, SIMULATED, or REPLAY provenance only.");
                 return false;
+            }
             if (inputProvenance == provenance)
                 return true;
+            UpperLimbInputProvenance previous = inputProvenance;
             ReleaseGrant();
             inputProvenance = provenance;
             _replayOriginalProvenance = UpperLimbInputProvenance.Unknown;
             _replayOriginalSourceId = string.Empty;
             TryAcquireGrant();
+            EmitControlEvent(UpperLimbControlEventKind.ProvenanceChanged, SeatedHandSide.Unspecified,
+                _grant != null, "Input provenance changed from " + previous + " to " + provenance + ".", previous);
             return _grant != null;
         }
 
@@ -241,7 +539,11 @@ namespace Neuralife.VirtualHand.UpperLimb
             if (inputProvenance != UpperLimbInputProvenance.Replay ||
                 originalProvenance == UpperLimbInputProvenance.Unknown ||
                 string.IsNullOrWhiteSpace(originalSourceId))
+            {
+                RejectInput(SeatedHandSide.Unspecified,
+                    "Replay metadata requires REPLAY transport, a known original provenance, and a source ID.");
                 return false;
+            }
             _replayOriginalProvenance = originalProvenance;
             _replayOriginalSourceId = originalSourceId.Trim();
             return true;
@@ -283,7 +585,8 @@ namespace Neuralife.VirtualHand.UpperLimb
                 inputProvenance != UpperLimbInputProvenance.Simulated &&
                 inputProvenance != UpperLimbInputProvenance.Replay)
             {
-                _lastAdmissionError = "This adapter accepts only PRESET, SIMULATED, or REPLAY input; sensor claims require a measured device source.";
+                RejectInput(SeatedHandSide.Unspecified,
+                    "This adapter accepts PRESET, SIMULATED, or REPLAY only; sensor claims require a measured device source.");
                 return false;
             }
             AuthorizedHandInputSource source = inputProvenance == UpperLimbInputProvenance.Replay
@@ -291,7 +594,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             if (!handHost.TryAuthorizeSoftwareInput(source, sourceId,
                     out AuthorizedHandInputGrant grant, out AuthorizedHandInputDecision decision))
             {
-                _lastAdmissionError = decision.Detail;
+                RejectInput(SeatedHandSide.Unspecified, decision.Detail);
                 return false;
             }
             _grant = grant;
@@ -299,6 +602,8 @@ namespace Neuralife.VirtualHand.UpperLimb
             _rightEpoch++;
             _leftRevision = _rightRevision = 0;
             _leftTimestamp = _rightTimestamp = 0d;
+            EmitControlEvent(UpperLimbControlEventKind.ControlGrantAcquired,
+                SeatedHandSide.Unspecified, true, "Authorized software input grant acquired.");
             return true;
         }
 
@@ -306,14 +611,17 @@ namespace Neuralife.VirtualHand.UpperLimb
         {
             if (_grant == null)
                 return;
+            AuthorizedHandInputGrant previousGrant = _grant;
             if (handHost)
             {
-                handHost.EndAuthorizedInput(_grant, SeatedHandSide.Left);
-                handHost.EndAuthorizedInput(_grant, SeatedHandSide.Right);
-                handHost.RevokeAuthorizedInput(_grant);
+                handHost.EndAuthorizedInput(previousGrant, SeatedHandSide.Left);
+                handHost.EndAuthorizedInput(previousGrant, SeatedHandSide.Right);
+                handHost.RevokeAuthorizedInput(previousGrant);
             }
             _grant = null;
             _leftAdmission = _rightAdmission = false;
+            EmitControlEvent(UpperLimbControlEventKind.ControlGrantLost,
+                SeatedHandSide.Unspecified, true, "Authorized software input grant released.");
         }
 
         void ApplySide(SeatedHandSide side, UpperLimbJointAngles current,
@@ -327,18 +635,33 @@ namespace Neuralife.VirtualHand.UpperLimb
                     geometry, current, romProfile, out UpperLimbKinematicPose pose,
                     out bool limited))
             {
-                _lastAdmissionError = side + " arm geometry or joint state is invalid.";
+                RejectInput(side, side + " arm geometry or joint state is invalid.");
                 return;
             }
 
-            Vector3 worldWrist = bodySpace.TransformPoint(pose.wristPositionBodyM);
-            Quaternion worldRotation = bodySpace.rotation * pose.wristRotationBody;
+            Transform upperBone = side == SeatedHandSide.Left
+                ? bodyController.leftUpperArm : bodyController.rightUpperArm;
+            Transform elbowBone = side == SeatedHandSide.Left
+                ? bodyController.leftElbow : bodyController.rightElbow;
+            Transform wristBone = side == SeatedHandSide.Left
+                ? bodyController.leftWrist : bodyController.rightWrist;
+            Transform handRoot = side == SeatedHandSide.Left ? _leftHandRoot : _rightHandRoot;
+            if (!upperBone || !elbowBone || !wristBone)
+            {
+                RejectInput(side, side + " rig lost its bound upper-arm, elbow, or wrist transform.");
+                handAdmission = false;
+                return;
+            }
+            if (!handRoot) handRoot = wristBone;
+
+            Vector3 worldWrist = UpperLimbCoordinateFrames.BodyToWorldPosition(bodySpace, pose.wristPositionBodyM);
+            Quaternion worldRotation = UpperLimbCoordinateFrames.BodyToWorldRotation(bodySpace, pose.wristRotationBody);
             Vector3 inputPosition = trackingOrigin.InverseTransformPoint(worldWrist);
             Quaternion inputRotation = Quaternion.Inverse(trackingOrigin.rotation) * worldRotation;
             float[] controls = side == SeatedHandSide.Left ? leftControls20 : rightControls20;
             if (!IsValidControls(controls))
             {
-                _lastAdmissionError = side + " hand controls must remain 20 finite normalized values.";
+                RejectInput(side, side + " hand controls must remain 20 finite normalized values.");
                 handAdmission = false;
                 return;
             }
@@ -359,7 +682,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 _grant, input, out AuthorizedHandInputDecision decision);
             if (!handAdmission)
             {
-                _lastAdmissionError = decision.Detail;
+                RejectInput(side, decision.Detail);
                 return;
             }
 
@@ -367,14 +690,62 @@ namespace Neuralife.VirtualHand.UpperLimb
                     side, current, romProfile, out pose, out limited))
             {
                 handAdmission = false;
-                _lastAdmissionError = side + " arm rig could not accept the admitted state.";
+                RejectInput(side, side + " arm rig could not accept the admitted state.");
                 return;
             }
             _lastAdmissionError = string.Empty;
+            RecoverInputIfNeeded(side);
+
+            Vector3 shoulderWorld = upperBone.position;
+            Vector3 elbowWorld = elbowBone.position;
+            Vector3 solvedWristWorld = wristBone.position;
+            Vector3 handWorld = handRoot.position;
+            Quaternion shoulderWorldRotation = upperBone.rotation;
+            Quaternion elbowWorldRotation = elbowBone.rotation;
+            Quaternion wristWorldRotation = wristBone.rotation;
+            Quaternion handWorldRotation = handRoot.rotation;
+            Vector3 requestedWrist = side == SeatedHandSide.Left
+                ? (_leftHasIkTarget ? _leftIkTarget : pose.wristPositionBodyM)
+                : (_rightHasIkTarget ? _rightIkTarget : pose.wristPositionBodyM);
+            Vector3 reachableWrist = side == SeatedHandSide.Left
+                ? (_leftHasIkTarget ? _leftReachableIkTarget : requestedWrist)
+                : (_rightHasIkTarget ? _rightReachableIkTarget : requestedWrist);
+            Quaternion requestedRotation = side == SeatedHandSide.Left
+                ? (_leftHasIkTarget ? _leftIkRotation : pose.wristRotationBody)
+                : (_rightHasIkTarget ? _rightIkRotation : pose.wristRotationBody);
+            UpperLimbJointAngles velocity = side == SeatedHandSide.Left ? _leftVelocity : _rightVelocity;
+            UpperLimbJointAngles acceleration = side == SeatedHandSide.Left ? _leftAcceleration : _rightAcceleration;
+            UpperLimbJointAngles userAngles = side == SeatedHandSide.Left ? leftTarget : rightTarget;
+            UpperLimbJointLimitMask limitMask = side == SeatedHandSide.Left ? _leftLimitMask : _rightLimitMask;
+            Transform spatialTarget = side == SeatedHandSide.Left ? leftSpatialTarget : rightSpatialTarget;
+            float spatialTargetDistance = spatialTarget
+                ? Vector3.Distance(handWorld, spatialTarget.position) : -1f;
+            bool hasSpatialTarget = spatialTarget;
+            float[] handControls = (float[])controls.Clone();
+            Vector3 shoulderBody = UpperLimbCoordinateFrames.WorldToBodyPosition(bodySpace, shoulderWorld);
+            Vector3 elbowBody = UpperLimbCoordinateFrames.WorldToBodyPosition(bodySpace, elbowWorld);
+            Vector3 wristBody = UpperLimbCoordinateFrames.WorldToBodyPosition(bodySpace, solvedWristWorld);
+            Vector3 handBody = UpperLimbCoordinateFrames.WorldToBodyPosition(bodySpace, handWorld);
+            Quaternion shoulderBodyRotation = UpperLimbCoordinateFrames.WorldToBodyRotation(bodySpace, shoulderWorldRotation);
+            Quaternion elbowBodyRotation = UpperLimbCoordinateFrames.WorldToBodyRotation(bodySpace, elbowWorldRotation);
+            Quaternion wristBodyRotation = UpperLimbCoordinateFrames.WorldToBodyRotation(bodySpace, wristWorldRotation);
+            Quaternion handBodyRotation = UpperLimbCoordinateFrames.WorldToBodyRotation(bodySpace, handWorldRotation);
+            Vector3 trunkDisplacement = bodySpace.position - _trunkReferencePositionWorld;
+            Quaternion trunkRotation = Quaternion.Inverse(_trunkReferenceRotationWorld) * bodySpace.rotation;
+            Vector3 reachableWorld = UpperLimbCoordinateFrames.BodyToWorldPosition(bodySpace, reachableWrist);
+            Vector3 requestedWorld = UpperLimbCoordinateFrames.BodyToWorldPosition(bodySpace, requestedWrist);
+            Quaternion requestedWorldRotation = UpperLimbCoordinateFrames.BodyToWorldRotation(bodySpace, requestedRotation);
+            UpperLimbKinematicPose bodyPose = pose;
 
             frame = new UpperLimbMotionFrame
             {
-                schemaVersion = 1,
+                recordType = "upper_limb_motion_frame",
+                schemaVersion = 2,
+                bodyFrame = "pelvis_bodySpace(+Y-up,+X-wearer-right,+Z-forward)",
+                spatialFrame = "UnityWorld(+Y-up,+Z-forward)",
+                positionUnit = "m",
+                angleUnit = "deg",
+                jointIdentitySchema = "shoulder_flexion,shoulder_abduction,shoulder_rotation,elbow_flexion,forearm_pronation,wrist_flexion,wrist_deviation",
                 side = side,
                 epoch = epoch,
                 revision = revision,
@@ -388,39 +759,166 @@ namespace Neuralife.VirtualHand.UpperLimb
                 confidence = 1f,
                 hasPose = true,
                 isValid = true,
-                isJointLimited = limited,
+                isJointLimited = limited || limitMask != UpperLimbJointLimitMask.None,
                 hasMeasuredInput = inputProvenance == UpperLimbInputProvenance.SensorMeasured ||
                     (inputProvenance == UpperLimbInputProvenance.Replay &&
                      _replayOriginalProvenance == UpperLimbInputProvenance.SensorMeasured),
                 hasEndEffectorTarget = side == SeatedHandSide.Left ? _leftHasIkTarget : _rightHasIkTarget,
+                hasAssistance = false,
                 ikStatus = side == SeatedHandSide.Left ? _leftIkStatus : _rightIkStatus,
+                userInputAngles = userAngles,
+                assistanceAngles = default,
+                finalOutputAngles = current,
                 jointAngles = current,
-                requestedWristBodyM = side == SeatedHandSide.Left
-                    ? (_leftHasIkTarget ? _leftIkTarget : pose.wristPositionBodyM)
-                    : (_rightHasIkTarget ? _rightIkTarget : pose.wristPositionBodyM),
-                solvedWristBodyM = pose.wristPositionBodyM,
-                wristRotationBody = pose.wristRotationBody,
-                positionResidualM = Vector3.Distance(
-                    side == SeatedHandSide.Left
-                        ? (_leftHasIkTarget ? _leftIkTarget : pose.wristPositionBodyM)
-                        : (_rightHasIkTarget ? _rightIkTarget : pose.wristPositionBodyM),
-                    pose.wristPositionBodyM),
-                orientationResidualDeg = Quaternion.Angle(
-                    side == SeatedHandSide.Left
-                        ? (_leftHasIkTarget ? _leftIkRotation : pose.wristRotationBody)
-                        : (_rightHasIkTarget ? _rightIkRotation : pose.wristRotationBody),
-                    pose.wristRotationBody)
+                jointVelocityDegS = velocity,
+                jointAccelerationDegS2 = acceleration,
+                continuityRmsDegS = RootMeanSquare(velocity),
+                maximumJointAccelerationDegS2 = MaximumAbsolute(acceleration),
+                jointLimitMask = limitMask,
+                collisionStatus = UpperLimbCollisionStatus.NotEvaluated,
+                trunkMode = trunkMode,
+                trunkDisplacementWorldM = trunkDisplacement,
+                trunkRotationFromReferenceWorld = trunkRotation,
+                shoulderPositionBodyM = shoulderBody,
+                elbowPositionBodyM = elbowBody,
+                wristPositionBodyM = wristBody,
+                handPositionBodyM = handBody,
+                shoulderRotationBody = shoulderBodyRotation,
+                elbowRotationBody = elbowBodyRotation,
+                wristRotationBody = wristBodyRotation,
+                handRotationBody = handBodyRotation,
+                shoulderPositionWorldM = shoulderWorld,
+                elbowPositionWorldM = elbowWorld,
+                wristPositionWorldM = solvedWristWorld,
+                handPositionWorldM = handWorld,
+                shoulderRotationWorld = shoulderWorldRotation,
+                elbowRotationWorld = elbowWorldRotation,
+                wristRotationWorld = wristWorldRotation,
+                handRotationWorld = handWorldRotation,
+                requestedWristReferenceBodyM = requestedWrist,
+                requestedWristBodyM = requestedWrist,
+                reachableWristBodyM = reachableWrist,
+                solvedWristBodyM = bodyPose.wristPositionBodyM,
+                requestedWristRotationBody = requestedRotation,
+                reachableWristRotationBody = requestedRotation,
+                solvedWristRotationBody = bodyPose.wristRotationBody,
+                requestedWristWorldM = requestedWorld,
+                reachableWristWorldM = reachableWorld,
+                solvedWristWorldM = solvedWristWorld,
+                requestedWristRotationWorld = requestedWorldRotation,
+                reachableWristRotationWorld = requestedWorldRotation,
+                solvedWristRotationWorld = wristWorldRotation,
+                positionResidualM = Vector3.Distance(requestedWrist, bodyPose.wristPositionBodyM),
+                orientationResidualDeg = Quaternion.Angle(requestedRotation, bodyPose.wristRotationBody),
+                hasSpatialTarget = hasSpatialTarget,
+                spatialTargetReached = hasSpatialTarget && spatialTargetDistance <= Mathf.Max(0f, spatialTargetContactRadiusM),
+                spatialTargetId = spatialTarget ? spatialTarget.name : string.Empty,
+                spatialTargetDistanceM = spatialTargetDistance,
+                userHandControls20 = handControls,
+                assistanceHandControls20 = CreateNeutralHandControls20(),
+                finalHandControls20 = handControls
             };
             MotionFrameProduced?.Invoke(frame);
         }
 
-        static UpperLimbJointAngles MoveToward(
-            UpperLimbJointAngles current, UpperLimbJointAngles target, float maxDeltaDeg)
+        static UpperLimbJointAngles StepMotion(
+            UpperLimbJointAngles current, UpperLimbJointAngles target,
+            ref UpperLimbJointAngles velocity, out UpperLimbJointAngles acceleration,
+            float maximumSpeed, float maximumAcceleration, float dt)
         {
-            UpperLimbJointAngles result = current;
-            for (int i = 0; i < 7; i++)
-                result = result.With(i, Mathf.MoveTowards(current.Get(i), target.Get(i), maxDeltaDeg));
-            return result;
+            return UpperLimbMotionPlanner.Step(current, target, ref velocity,
+                out acceleration, maximumSpeed, maximumAcceleration, dt);
+        }
+
+        void ResolveHandRoots()
+        {
+            if (bodyController && bodyController.leftWrist)
+            {
+                HandRigDriver driver = bodyController.leftWrist.GetComponentInChildren<HandRigDriver>(true);
+                _leftHandRoot = driver ? driver.transform : bodyController.leftWrist;
+            }
+            if (bodyController && bodyController.rightWrist)
+            {
+                HandRigDriver driver = bodyController.rightWrist.GetComponentInChildren<HandRigDriver>(true);
+                _rightHandRoot = driver ? driver.transform : bodyController.rightWrist;
+            }
+        }
+
+        void EnsureHandControlArrays()
+        {
+            if (!IsValidControls(leftControls20)) leftControls20 = CreateNeutralHandControls20();
+            if (!IsValidControls(rightControls20)) rightControls20 = CreateNeutralHandControls20();
+        }
+
+        static float[] CreateNeutralHandControls20()
+        {
+            var controls = new float[20];
+            controls[3] = controls[7] = controls[11] = controls[15] = controls[19] = 0.5f;
+            return controls;
+        }
+
+        void RejectInput(SeatedHandSide side, string reason)
+        {
+            _lastAdmissionError = reason ?? "Input rejected.";
+            bool alreadyFaulted = side == SeatedHandSide.Left ? _leftInputFaulted :
+                side == SeatedHandSide.Right ? _rightInputFaulted : false;
+            if (side == SeatedHandSide.Left) _leftInputFaulted = true;
+            else if (side == SeatedHandSide.Right) _rightInputFaulted = true;
+            if (!alreadyFaulted)
+                EmitControlEvent(UpperLimbControlEventKind.InputRejected, side, false, _lastAdmissionError);
+        }
+
+        void RecoverInputIfNeeded(SeatedHandSide side)
+        {
+            bool faulted = side == SeatedHandSide.Left ? _leftInputFaulted :
+                side == SeatedHandSide.Right ? _rightInputFaulted : false;
+            if (!faulted) return;
+            if (side == SeatedHandSide.Left) _leftInputFaulted = false;
+            else if (side == SeatedHandSide.Right) _rightInputFaulted = false;
+            if (!_leftInputFaulted && !_rightInputFaulted)
+                _lastAdmissionError = string.Empty;
+            EmitControlEvent(UpperLimbControlEventKind.InputRecovered, side, true,
+                "A valid input was accepted after the previous rejection.");
+        }
+
+        void EmitControlEvent(UpperLimbControlEventKind kind, SeatedHandSide side,
+                              bool accepted, string reason,
+                              UpperLimbInputProvenance previousProvenance = UpperLimbInputProvenance.Unknown)
+        {
+            long epoch = side == SeatedHandSide.Left ? _leftEpoch :
+                side == SeatedHandSide.Right ? _rightEpoch : 0L;
+            long revision = side == SeatedHandSide.Left ? _leftRevision :
+                side == SeatedHandSide.Right ? _rightRevision : 0L;
+            ControlEventProduced?.Invoke(new UpperLimbControlEvent
+            {
+                recordType = "upper_limb_control_event",
+                schemaVersion = 1,
+                eventKind = kind,
+                side = side,
+                timestampS = Time.realtimeSinceStartupAsDouble,
+                previousProvenance = previousProvenance == UpperLimbInputProvenance.Unknown
+                    ? inputProvenance : previousProvenance,
+                currentProvenance = inputProvenance,
+                epoch = epoch,
+                revision = revision,
+                accepted = accepted,
+                controlOwner = sourceId,
+                reason = reason ?? string.Empty
+            });
+        }
+
+        static float RootMeanSquare(UpperLimbJointAngles value)
+        {
+            float sum = 0f;
+            for (int i = 0; i < 7; i++) sum += value.Get(i) * value.Get(i);
+            return Mathf.Sqrt(sum / 7f);
+        }
+
+        static float MaximumAbsolute(UpperLimbJointAngles value)
+        {
+            float maximum = 0f;
+            for (int i = 0; i < 7; i++) maximum = Mathf.Max(maximum, Mathf.Abs(value.Get(i)));
+            return maximum;
         }
 
         static bool IsValidControls(float[] controls)

@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Neuralife.VirtualHand;
@@ -59,6 +60,8 @@ namespace Neuralife.VirtualHand.Editor
                 !poseController.leftWrist || !poseController.rightWrist)
                 throw new InvalidOperationException("The full-body prefab is missing the existing bilateral arm rig mapping.");
 
+            poseController.ApplyPose(FullBodyPoseController.PoseNaturalSeated);
+
             HandInputRouter router = avatar.GetComponent<HandInputRouter>();
             if (!router) router = avatar.AddComponent<HandInputRouter>();
             VirtualHandHost host = avatar.GetComponent<VirtualHandHost>();
@@ -71,12 +74,19 @@ namespace Neuralife.VirtualHand.Editor
             armController.handHost = host;
             armController.trackingOrigin = coordinateRoot.transform;
             armController.bodySpace = poseController.bodySpace;
+            GameObject leftTouchGoal = CreateMarker("LeftSpatialTouchGoal", new Color(0.20f, 0.92f, 0.55f), 0.075f);
+            leftTouchGoal.transform.SetParent(sceneRoot.transform, true);
+            GameObject rightTouchGoal = CreateMarker("RightSpatialTouchGoal", new Color(0.82f, 0.38f, 0.96f), 0.075f);
+            rightTouchGoal.transform.SetParent(sceneRoot.transform, true);
+            armController.leftSpatialTarget = leftTouchGoal.transform;
+            armController.rightSpatialTarget = rightTouchGoal.transform;
             armController.romProfile = UpperLimbRomProfile.LabDefault;
             armController.ikOptions = UpperLimbIkOptions.Default;
             armController.maximumJointSpeedDegPerSecond = 180f;
             armController.sourceId = "Neuralife.UpperLimbCore.Lab";
             armController.inputProvenance = UpperLimbInputProvenance.Simulated;
             armController.applyNaturalSeatedPoseOnStart = true;
+            armController.RefreshSpatialTargets();
             UpperLimbPhysicalGraspPort physicalGraspPort =
                 avatar.AddComponent<UpperLimbPhysicalGraspPort>();
             UpperLimbReplayPlayer replayPlayer = avatar.AddComponent<UpperLimbReplayPlayer>();
@@ -128,6 +138,7 @@ namespace Neuralife.VirtualHand.Editor
                 throw new InvalidOperationException("Could not save the UpperLimbLab scene.");
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
+            WriteRigMap(avatar, poseController);
 
             string[] handDrivers = avatar.GetComponentsInChildren<HandRigDriver>(true)
                 .Select(driver => driver.name + " mirrored=" + driver.IsMirrored)
@@ -138,6 +149,240 @@ namespace Neuralife.VirtualHand.Editor
                       " | hand controls route=VirtualHandHost/HandInputRouter" +
                       " | physical grasp=read-only port; executor intentionally unbound until sandbox gate closes" +
                       " | replay=software-simulated provenance.");
+        }
+
+        static void WriteRigMap(GameObject avatar, FullBodyPoseController poseController)
+        {
+            var artifact = new RigMapArtifact
+            {
+                schemaVersion = "neuralife.upper-limb-rig-map/1.0.0",
+                generatedAtUtc = DateTime.UtcNow.ToString("o"),
+                prefabAssetPath = PrefabPath,
+                bodyFrame = "pelvis/bodySpace translation+rotation only; +Y up, +X wearer-right, +Z forward; positions metres; imported scale ignored",
+                skeletonWriter = "FullBodyPoseController",
+                bodySpaceWorldPositionM = poseController.bodySpace.position,
+                bodySpaceWorldRotation = poseController.bodySpace.rotation,
+                bodySpaceLossyScale = poseController.bodySpace.lossyScale,
+                upperLimbDofMap = new[]
+                {
+                    "upper-arm: shoulder flexion/abduction/axial rotation",
+                    "elbow/forearm: elbow flexion and forearm pronation/supination",
+                    "wrist: wrist flexion/extension and radial/ulnar deviation",
+                    "hand root: follows wrist; 20 normalized finger controls route through VirtualHandHost/HandInputRouter"
+                }
+            };
+
+            Transform[] allBones = avatar.GetComponentsInChildren<Transform>(true);
+            foreach (Transform bone in allBones)
+            {
+                string name = bone.name.ToLowerInvariant();
+                if (name.Contains("clav"))
+                    artifact.clavicleBonePaths.Add(TransformPath(avatar.transform, bone));
+                if (name.Contains("scap"))
+                    artifact.scapulaBonePaths.Add(TransformPath(avatar.transform, bone));
+            }
+            artifact.hasIndependentClavicleOrScapulaBones =
+                artifact.clavicleBonePaths.Count > 0 || artifact.scapulaBonePaths.Count > 0;
+
+            AddArmMap(artifact, avatar, poseController, SeatedHandSide.Left);
+            AddArmMap(artifact, avatar, poseController, SeatedHandSide.Right);
+
+            string outputPath = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "evidence", "upper-limb-rig-map.json"));
+            Directory.CreateDirectory(Path.GetDirectoryName(outputPath));
+            File.WriteAllText(outputPath, JsonUtility.ToJson(artifact, true));
+        }
+
+        static void AddArmMap(RigMapArtifact artifact, GameObject avatar,
+                              FullBodyPoseController poseController, SeatedHandSide side)
+        {
+            bool left = side == SeatedHandSide.Left;
+            Transform upper = left ? poseController.leftUpperArm : poseController.rightUpperArm;
+            Transform elbow = left ? poseController.leftElbow : poseController.rightElbow;
+            Transform wrist = left ? poseController.leftWrist : poseController.rightWrist;
+            Transform space = poseController.bodySpace ? poseController.bodySpace : poseController.transform;
+            var entry = new RigArmMap
+            {
+                side = side.ToString(),
+                geometryCaptured = poseController.TryGetUpperLimbGeometry(side, out UpperLimbArmGeometry geometry),
+                clavicleBonePath = upper.parent && upper.parent.name.ToLowerInvariant().Contains("clav")
+                    ? TransformPath(avatar.transform, upper.parent) : string.Empty,
+                shoulderPositionBodyM = UpperLimbCoordinateFrames.WorldToBodyPosition(space, upper.position),
+                upperArmLengthM = Vector3.Distance(upper.position, elbow.position),
+                forearmLengthM = Vector3.Distance(elbow.position, wrist.position),
+                clavicleOrScapulaArticulation = false,
+                bones = new List<RigBoneMap>()
+            };
+            if (entry.geometryCaptured)
+            {
+                entry.shoulderFlexionAxisBody = geometry.shoulderFlexionAxisBody;
+                entry.upperArmSegmentVectorLocalM = geometry.upperArmSegmentVectorLocalM;
+                entry.forearmSegmentVectorLocalM = geometry.forearmSegmentVectorLocalM;
+                entry.shoulderAbductionAxisBody = geometry.shoulderAbductionAxisBody;
+                entry.shoulderRotationAxisBody = geometry.shoulderRotationAxisBody;
+                entry.elbowFlexionAxisBody = geometry.elbowFlexionAxisBody;
+                entry.forearmLongAxisLocal = geometry.forearmLongAxisLocal;
+                entry.wristFlexionAxisLocal = geometry.wristFlexionAxisLocal;
+                entry.wristDeviationAxisLocal = geometry.wristDeviationAxisLocal;
+            }
+
+            entry.bones.Add(CaptureBone("upper_arm", "shoulder flexion/abduction/rotation", avatar.transform, upper, elbow, avatar));
+            entry.bones.Add(CaptureBone("elbow_forearm", "elbow flexion; forearm pronation/supination", avatar.transform, elbow, wrist, avatar));
+            entry.bones.Add(CaptureBone("wrist", "wrist flexion/extension; radial/ulnar deviation", avatar.transform, wrist, null, avatar));
+            HandRigDriver driver = wrist.GetComponentInChildren<HandRigDriver>(true);
+            if (driver)
+                entry.bones.Add(CaptureBone("hand_root", "20 normalized finger channels via authorized Host/Router", avatar.transform, driver.transform, null, avatar));
+
+            entry.handControlChannels = new List<HandControlMap>();
+            for (int index = 0; index < Neuralife.VirtualHand.Diagnostics.HandJointLab.ControlLabels.Length; index++)
+                entry.handControlChannels.Add(new HandControlMap
+                {
+                    index = index,
+                    label = Neuralife.VirtualHand.Diagnostics.HandJointLab.ControlLabels[index],
+                    valueRange = "0..1 normalized",
+                    neutralValue = index == 3 || index == 7 || index == 11 || index == 15 || index == 19 ? 0.5f : 0f
+                });
+            artifact.arms.Add(entry);
+        }
+
+        static RigBoneMap CaptureBone(string role, string channels, Transform rigRoot,
+                                      Transform bone, Transform segmentEnd, GameObject avatar)
+        {
+            Vector3 direction = segmentEnd ? segmentEnd.position - bone.position : Vector3.zero;
+            var map = new RigBoneMap
+            {
+                role = role,
+                channels = channels,
+                name = bone.name,
+                pathFromAvatarRoot = TransformPath(rigRoot, bone),
+                parentPathFromAvatarRoot = bone.parent ? TransformPath(rigRoot, bone.parent) : string.Empty,
+                localRestPosition = bone.localPosition,
+                localRestRotation = bone.localRotation,
+                localScale = bone.localScale,
+                localAxisRight = bone.localRotation * Vector3.right,
+                localAxisUp = bone.localRotation * Vector3.up,
+                localAxisForward = bone.localRotation * Vector3.forward,
+                worldPositionM = bone.position,
+                worldRotation = bone.rotation,
+                segmentLengthToChildM = direction.magnitude,
+                segmentDirectionWorld = direction.sqrMagnitude > 0.000001f ? direction.normalized : Vector3.zero,
+                bindPoseMappings = new List<RigBindPoseMap>()
+            };
+            foreach (SkinnedMeshRenderer renderer in avatar.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (!renderer.sharedMesh || renderer.bones == null) continue;
+                Matrix4x4[] bindposes = renderer.sharedMesh.bindposes;
+                for (int index = 0; index < renderer.bones.Length && index < bindposes.Length; index++)
+                {
+                    if (renderer.bones[index] != bone) continue;
+                    map.bindPoseMappings.Add(new RigBindPoseMap
+                    {
+                        meshName = renderer.sharedMesh.name,
+                        rendererPath = TransformPath(avatar.transform, renderer.transform),
+                        boneIndex = index,
+                        matrixRowMajor = FlattenMatrix(bindposes[index])
+                    });
+                }
+            }
+            return map;
+        }
+
+        static string TransformPath(Transform root, Transform target)
+        {
+            var names = new List<string>();
+            for (Transform current = target; current && current != root; current = current.parent)
+                names.Add(current.name);
+            names.Reverse();
+            return string.Join("/", names);
+        }
+
+        static float[] FlattenMatrix(Matrix4x4 matrix)
+        {
+            var values = new float[16];
+            int index = 0;
+            for (int row = 0; row < 4; row++)
+                for (int column = 0; column < 4; column++)
+                    values[index++] = matrix[row, column];
+            return values;
+        }
+
+        [Serializable]
+        sealed class RigMapArtifact
+        {
+            public string schemaVersion;
+            public string generatedAtUtc;
+            public string prefabAssetPath;
+            public string bodyFrame;
+            public string skeletonWriter;
+            public Vector3 bodySpaceWorldPositionM;
+            public Quaternion bodySpaceWorldRotation;
+            public Vector3 bodySpaceLossyScale;
+            public string[] upperLimbDofMap;
+            public bool hasIndependentClavicleOrScapulaBones;
+            public List<string> clavicleBonePaths = new List<string>();
+            public List<string> scapulaBonePaths = new List<string>();
+            public List<RigArmMap> arms = new List<RigArmMap>();
+        }
+
+        [Serializable]
+        sealed class RigArmMap
+        {
+            public string side;
+            public bool geometryCaptured;
+            public Vector3 shoulderPositionBodyM;
+            public float upperArmLengthM;
+            public float forearmLengthM;
+            public Vector3 upperArmSegmentVectorLocalM;
+            public Vector3 forearmSegmentVectorLocalM;
+            public bool clavicleOrScapulaArticulation;
+            public string clavicleBonePath;
+            public Vector3 shoulderFlexionAxisBody;
+            public Vector3 shoulderAbductionAxisBody;
+            public Vector3 shoulderRotationAxisBody;
+            public Vector3 elbowFlexionAxisBody;
+            public Vector3 forearmLongAxisLocal;
+            public Vector3 wristFlexionAxisLocal;
+            public Vector3 wristDeviationAxisLocal;
+            public List<RigBoneMap> bones;
+            public List<HandControlMap> handControlChannels;
+        }
+
+        [Serializable]
+        sealed class RigBoneMap
+        {
+            public string role;
+            public string channels;
+            public string name;
+            public string pathFromAvatarRoot;
+            public string parentPathFromAvatarRoot;
+            public Vector3 localRestPosition;
+            public Quaternion localRestRotation;
+            public Vector3 localScale;
+            public Vector3 localAxisRight;
+            public Vector3 localAxisUp;
+            public Vector3 localAxisForward;
+            public Vector3 worldPositionM;
+            public Quaternion worldRotation;
+            public float segmentLengthToChildM;
+            public Vector3 segmentDirectionWorld;
+            public List<RigBindPoseMap> bindPoseMappings;
+        }
+
+        [Serializable]
+        sealed class RigBindPoseMap
+        {
+            public string meshName;
+            public string rendererPath;
+            public int boneIndex;
+            public float[] matrixRowMajor;
+        }
+
+        [Serializable]
+        sealed class HandControlMap
+        {
+            public int index;
+            public string label;
+            public string valueRange;
+            public float neutralValue;
         }
 
         [MenuItem("VirtualHand/Upper Limb/Build Windows Lab Player")]

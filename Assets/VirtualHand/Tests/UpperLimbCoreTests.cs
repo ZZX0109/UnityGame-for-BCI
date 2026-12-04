@@ -162,6 +162,34 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.That(arm.bodyController.rightElbow, Is.Not.Null);
                 Assert.That(arm.bodyController.leftWrist, Is.Not.Null);
                 Assert.That(arm.bodyController.rightWrist, Is.Not.Null);
+                Assert.That(arm.leftSpatialTarget, Is.Not.Null);
+                Assert.That(arm.rightSpatialTarget, Is.Not.Null);
+                Assert.That(arm.leftSpatialTarget.position, Is.Not.EqualTo(arm.rightSpatialTarget.position));
+                Assert.That(arm.bodyController.TryGetUpperLimbGeometry(SeatedHandSide.Left,
+                    out UpperLimbArmGeometry leftGeometry), Is.True);
+                AssertNeutralRigFit(arm.bodyController, arm.bodySpace, SeatedHandSide.Left,
+                    leftGeometry);
+                Assert.That(arm.bodyController.TryGetUpperLimbGeometry(SeatedHandSide.Right,
+                    out UpperLimbArmGeometry rightGeometry), Is.True);
+                AssertNeutralRigFit(arm.bodyController, arm.bodySpace, SeatedHandSide.Right,
+                    rightGeometry);
+                Assert.That(UpperLimbKinematics.TryForward(leftGeometry, arm.leftSpatialGoalPose,
+                    arm.romProfile, out UpperLimbKinematicPose leftGoalPose, out _), Is.True);
+                Assert.That(UpperLimbKinematics.TryForward(rightGeometry, arm.rightSpatialGoalPose,
+                    arm.romProfile, out UpperLimbKinematicPose rightGoalPose, out _), Is.True);
+                Assert.That(Vector3.Distance(arm.leftSpatialTarget.position,
+                    UpperLimbCoordinateFrames.BodyToWorldPosition(arm.bodySpace,
+                        leftGoalPose.wristPositionBodyM)), Is.LessThan(0.001f));
+                Assert.That(Vector3.Distance(arm.rightSpatialTarget.position,
+                    UpperLimbCoordinateFrames.BodyToWorldPosition(arm.bodySpace,
+                        rightGoalPose.wristPositionBodyM)), Is.LessThan(0.001f));
+                UpperLimbIkResult leftGoal = UpperLimbKinematics.SolveInverse(
+                    leftGeometry, arm.romProfile, default,
+                    UpperLimbCoordinateFrames.WorldToBodyPosition(arm.bodySpace, arm.leftSpatialTarget.position),
+                    Quaternion.Inverse(arm.bodySpace.rotation) * arm.leftSpatialTarget.rotation,
+                    arm.ikOptions);
+                Assert.That(leftGoal.IsValid, Is.True);
+                Assert.That(leftGoal.status, Is.Not.EqualTo(UpperLimbIkStatus.PositionClamped));
                 Assert.That(arm.GetComponentInChildren<HandRigDriver>(), Is.Not.Null);
                 UpperLimbPhysicalGraspPort graspPort = arm.GetComponent<UpperLimbPhysicalGraspPort>();
                 Assert.That(graspPort, Is.Not.Null);
@@ -232,9 +260,214 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(refusal, Is.EqualTo(UpperLimbPhysicalBindingRefusal.InvalidBinding));
         }
 
+        [Test]
+        public void MotionPlannerRespectsAccelerationSpeedAndTargetWithoutOvershoot()
+        {
+            const float maximumSpeed = 120f;
+            const float maximumAcceleration = 60f;
+            const float dt = 0.01f;
+            UpperLimbJointAngles current = default;
+            UpperLimbJointAngles velocity = default;
+            UpperLimbJointAngles target = new UpperLimbJointAngles { elbowFlexionDeg = 30f };
+            bool reached = false;
+
+            for (int step = 0; step < 2000; step++)
+            {
+                float before = current.elbowFlexionDeg;
+                current = UpperLimbMotionPlanner.Step(current, target, ref velocity,
+                    out UpperLimbJointAngles acceleration, maximumSpeed,
+                    maximumAcceleration, dt);
+
+                Assert.That(Mathf.Abs(acceleration.elbowFlexionDeg),
+                    Is.LessThanOrEqualTo(maximumAcceleration + 0.05f));
+                Assert.That(Mathf.Abs(velocity.elbowFlexionDeg),
+                    Is.LessThanOrEqualTo(maximumSpeed + 0.001f));
+                Assert.That(current.elbowFlexionDeg, Is.GreaterThanOrEqualTo(before - 0.0001f));
+                Assert.That(current.elbowFlexionDeg, Is.LessThanOrEqualTo(30.0001f));
+
+                if (Mathf.Abs(current.elbowFlexionDeg - 30f) < 0.0001f &&
+                    Mathf.Abs(velocity.elbowFlexionDeg) < 0.0001f)
+                {
+                    reached = true;
+                    break;
+                }
+            }
+
+            Assert.That(reached, Is.True, "The bounded trajectory should settle on its target.");
+        }
+
+        [Test]
+        public void HandControlChangesDoNotModifyArmTargetsOrOppositeHand()
+        {
+            GameObject owner = new GameObject("UpperLimbHandIndependenceTest");
+            try
+            {
+                BilateralUpperLimbController controller = owner.AddComponent<BilateralUpperLimbController>();
+                controller.leftTarget = new UpperLimbJointAngles { shoulderFlexionDeg = 22f };
+                controller.rightTarget = new UpperLimbJointAngles { shoulderAbductionDeg = 14f };
+                float rightIndexMcp = controller.GetHandControlValue(SeatedHandSide.Right, 4);
+
+                Assert.That(controller.TrySetHandControl(SeatedHandSide.Left, 4, 0.73f), Is.True);
+                Assert.That(controller.GetHandControlValue(SeatedHandSide.Left, 4), Is.EqualTo(0.73f).Within(0.0001f));
+                Assert.That(controller.GetHandControlValue(SeatedHandSide.Right, 4), Is.EqualTo(rightIndexMcp));
+                Assert.That(controller.leftTarget.shoulderFlexionDeg, Is.EqualTo(22f));
+                Assert.That(controller.rightTarget.shoulderAbductionDeg, Is.EqualTo(14f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+            }
+        }
+
+        [Test]
+        public void PauseResumeAndCancelEmitControlEvents()
+        {
+            GameObject owner = new GameObject("UpperLimbMotionEventsTest");
+            try
+            {
+                BilateralUpperLimbController controller = owner.AddComponent<BilateralUpperLimbController>();
+                var kinds = new System.Collections.Generic.List<UpperLimbControlEventKind>();
+                controller.ControlEventProduced += value => kinds.Add(value.eventKind);
+                controller.leftTarget = new UpperLimbJointAngles { elbowFlexionDeg = 45f };
+
+                Assert.That(controller.PauseMotion(), Is.True);
+                Assert.That(controller.MotionPaused, Is.True);
+                Assert.That(controller.ResumeMotion(), Is.True);
+                Assert.That(controller.MotionPaused, Is.False);
+                controller.CancelMotion();
+                Assert.That(controller.leftTarget.elbowFlexionDeg, Is.EqualTo(0f));
+
+                CollectionAssert.Contains(kinds, UpperLimbControlEventKind.MotionPaused);
+                CollectionAssert.Contains(kinds, UpperLimbControlEventKind.MotionResumed);
+                CollectionAssert.Contains(kinds, UpperLimbControlEventKind.MotionCancelled);
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+            }
+        }
+
+        [Test]
+        public void RomLimitMaskIdentifiesEachOutOfRangeChannel()
+        {
+            UpperLimbJointAngles input = new UpperLimbJointAngles
+            {
+                shoulderFlexionDeg = 151f,
+                forearmPronationDeg = -91f
+            };
+
+            UpperLimbJointLimitMask mask = UpperLimbRomProfile.LabDefault.GetLimitMask(input);
+            Assert.That(mask.HasFlag(UpperLimbJointLimitMask.ShoulderFlexion), Is.True);
+            Assert.That(mask.HasFlag(UpperLimbJointLimitMask.ForearmPronation), Is.True);
+            Assert.That(mask.HasFlag(UpperLimbJointLimitMask.ElbowFlexion), Is.False);
+        }
+
+        [Test]
+        public void RejectedHandInputIsPreservedAndRecoveryIsRecorded()
+        {
+            GameObject owner = new GameObject("UpperLimbInputRecoveryTest");
+            try
+            {
+                BilateralUpperLimbController controller = owner.AddComponent<BilateralUpperLimbController>();
+                var kinds = new System.Collections.Generic.List<UpperLimbControlEventKind>();
+                controller.ControlEventProduced += value => kinds.Add(value.eventKind);
+                float before = controller.GetHandControlValue(SeatedHandSide.Left, 4);
+                var invalid = new float[20];
+                invalid[3] = 0.5f;
+                invalid[7] = invalid[11] = invalid[15] = invalid[19] = 0.5f;
+                invalid[4] = float.NaN;
+
+                Assert.That(controller.TrySetHandControls(SeatedHandSide.Left, invalid), Is.False);
+                Assert.That(controller.GetHandControlValue(SeatedHandSide.Left, 4), Is.EqualTo(before));
+                CollectionAssert.Contains(kinds, UpperLimbControlEventKind.InputRejected);
+
+                invalid[4] = 0.62f;
+                Assert.That(controller.TrySetHandControls(SeatedHandSide.Left, invalid), Is.True);
+                CollectionAssert.Contains(kinds, UpperLimbControlEventKind.InputRecovered);
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+            }
+        }
+
+        [Test]
+        public void PoseSnapshotCopiesBothHandsAndFrameUsesExplicitV2CollisionState()
+        {
+            GameObject owner = new GameObject("UpperLimbSnapshotContractTest");
+            try
+            {
+                BilateralUpperLimbController controller = owner.AddComponent<BilateralUpperLimbController>();
+                Assert.That(controller.TrySetHandControl(SeatedHandSide.Left, 4, 0.44f), Is.True);
+                UpperLimbPoseSnapshot snapshot = controller.CapturePoseSnapshot();
+                Assert.That(snapshot.schemaVersion, Is.EqualTo(1));
+                Assert.That(snapshot.leftHandControls20.Length, Is.EqualTo(20));
+                Assert.That(snapshot.rightHandControls20.Length, Is.EqualTo(20));
+                snapshot.leftHandControls20[4] = 0f;
+                Assert.That(controller.GetHandControlValue(SeatedHandSide.Left, 4), Is.EqualTo(0.44f).Within(0.0001f));
+
+                var frame = new UpperLimbMotionFrame
+                {
+                    recordType = "upper_limb_motion_frame",
+                    schemaVersion = 2,
+                    collisionStatus = UpperLimbCollisionStatus.NotEvaluated
+                };
+                string json = JsonUtility.ToJson(frame);
+                Assert.That(json, Does.Contain("\"schemaVersion\":2"));
+                Assert.That(json, Does.Contain("\"collisionStatus\":0"));
+                Assert.That(json, Does.Contain("upper_limb_motion_frame"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+            }
+        }
+
+        [Test]
+        public void MetricBodyCoordinatesIgnoreImportedSkeletonScale()
+        {
+            GameObject body = new GameObject("ScaledBodyFrameTest");
+            try
+            {
+                body.transform.position = new Vector3(1.1f, 0.8f, -0.3f);
+                body.transform.rotation = Quaternion.Euler(18f, 32f, -7f);
+                body.transform.localScale = Vector3.one * 100f;
+                Vector3 bodyPointM = new Vector3(0.18f, 0.31f, 0.27f);
+
+                Vector3 worldPoint = UpperLimbCoordinateFrames.BodyToWorldPosition(
+                    body.transform, bodyPointM);
+                Vector3 roundTrip = UpperLimbCoordinateFrames.WorldToBodyPosition(
+                    body.transform, worldPoint);
+
+                Assert.That(body.transform.lossyScale.x, Is.GreaterThan(50f));
+                Assert.That(Vector3.Distance(worldPoint, body.transform.position),
+                    Is.EqualTo(bodyPointM.magnitude).Within(0.0001f));
+                Assert.That(Vector3.Distance(roundTrip, bodyPointM), Is.LessThan(0.0001f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(body);
+            }
+        }
+
         static bool IsFinite(Vector3 value) =>
             !float.IsNaN(value.x) && !float.IsInfinity(value.x) &&
             !float.IsNaN(value.y) && !float.IsInfinity(value.y) &&
             !float.IsNaN(value.z) && !float.IsInfinity(value.z);
+
+        static void AssertNeutralRigFit(FullBodyPoseController body, Transform bodySpace,
+            SeatedHandSide side, UpperLimbArmGeometry geometry)
+        {
+            Assert.That(UpperLimbKinematics.TryForward(geometry, UpperLimbJointAngles.Neutral,
+                UpperLimbRomProfile.LabDefault, out UpperLimbKinematicPose pose, out _), Is.True);
+            Transform elbow = side == SeatedHandSide.Left ? body.leftElbow : body.rightElbow;
+            Transform wrist = side == SeatedHandSide.Left ? body.leftWrist : body.rightWrist;
+            Vector3 actualElbowBody = UpperLimbCoordinateFrames.WorldToBodyPosition(bodySpace, elbow.position);
+            Vector3 actualWristBody = UpperLimbCoordinateFrames.WorldToBodyPosition(bodySpace, wrist.position);
+            Assert.That(Vector3.Distance(pose.elbowPositionBodyM, actualElbowBody), Is.LessThan(0.001f),
+                side + " FK elbow should reproduce the bound rig neutral pose.");
+            Assert.That(Vector3.Distance(pose.wristPositionBodyM, actualWristBody), Is.LessThan(0.001f),
+                side + " FK wrist should reproduce the bound rig neutral pose.");
+        }
     }
 }

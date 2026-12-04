@@ -16,6 +16,16 @@ namespace Neuralife.VirtualHand.UpperLimb
     [DisallowMultipleComponent]
     public sealed class UpperLimbLabPanel : MonoBehaviour
     {
+        const string PoseSnapshotFileName = "upper-limb-pose-v1.json";
+        static readonly string[] HandControlLabels =
+        {
+            "拇指 MCP", "拇指 PIP", "拇指 DIP", "拇指对掌",
+            "食指 MCP", "食指 PIP", "食指 DIP", "食指张合",
+            "中指 MCP", "中指 PIP", "中指 DIP", "中指张合",
+            "无名指 MCP", "无名指 PIP", "无名指 DIP", "无名指张合",
+            "小指 MCP", "小指 PIP", "小指 DIP", "小指张合"
+        };
+
         public BilateralUpperLimbController controller;
         public UpperLimbReplayPlayer replayPlayer;
         public UpperLimbLabDiagnostics diagnostics;
@@ -52,7 +62,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             float height = Mathf.Min(900f, Screen.height - 24f);
             GUILayout.BeginArea(new Rect(12f, 12f, width, height), GUI.skin.box);
             GUILayout.Label("NEURALIFE  /  UPPER LIMB LAB", GUI.skin.box);
-            GUILayout.Label("双侧 7-DOF · FK / IK · 腕手路由 · provenance v1");
+            GUILayout.Label("双侧 7-DOF · FK / IK · 20 通道手指 · 腕手路由 · motion frame v2");
             DrawToolbar();
             GUILayout.Label("ROM: 工程仿真范围，不代表临床正常值或个体处方。骨骼长度来自当前绑定姿态。", GUI.skin.box);
             _scroll = GUILayout.BeginScrollView(_scroll, false, true);
@@ -72,6 +82,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                     DrawReplayControls();
                     break;
             }
+            DrawSpatialTargetControls();
 
             GUILayout.EndScrollView();
             DrawStatus();
@@ -95,11 +106,44 @@ namespace Neuralife.VirtualHand.UpperLimb
             }
             if (GUILayout.Button("复位中立"))
             {
-                controller.TrySetBilateralJointAngles(
-                    UpperLimbJointAngles.Neutral, UpperLimbJointAngles.Neutral, out _, out _);
-                _notice = "两侧关节目标已回到捕获中立位。";
+                _notice = controller.ResetToNeutral()
+                    ? "双侧上肢与手指已请求平滑回到中立开放位。"
+                    : "控制器尚未就绪，无法复位。";
+            }
+            if (GUILayout.Button(controller.MotionPaused ? "继续运动" : "暂停运动"))
+            {
+                if (controller.MotionPaused) controller.ResumeMotion();
+                else controller.PauseMotion();
+                _notice = controller.MotionPaused ? "运动已暂停，当前姿态保持。" : "运动已恢复。";
+            }
+            if (GUILayout.Button("取消当前轨迹"))
+            {
+                controller.CancelMotion();
+                _notice = "当前轨迹已取消，双侧保持在当前姿态。";
             }
             GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("保存完整姿态")) SavePoseSnapshot();
+            if (GUILayout.Button("恢复完整姿态")) RestorePoseSnapshot();
+            if (GUILayout.Button("安全回中立"))
+                _notice = controller.RecoverToNeutral()
+                    ? "已请求受速度与加速度限制的中立恢复轨迹。"
+                    : "控制器尚未就绪，无法启动恢复轨迹。";
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("躯干记录模式：", GUILayout.Width(105f));
+            DrawTrunkModeButton("固定参考", UpperLimbTrunkMode.FixedReference);
+            DrawTrunkModeButton("自由参考", UpperLimbTrunkMode.FreeReference);
+            DrawTrunkModeButton("代偿记录", UpperLimbTrunkMode.CompensationRecord);
+            GUILayout.EndHorizontal();
+        }
+
+        void DrawTrunkModeButton(string label, UpperLimbTrunkMode value)
+        {
+            Color previous = GUI.backgroundColor;
+            if (controller.TrunkMode == value) GUI.backgroundColor = new Color(0.35f, 0.68f, 0.92f);
+            if (GUILayout.Button(label, GUILayout.Height(28f))) controller.SetTrunkMode(value);
+            GUI.backgroundColor = previous;
         }
 
         void DrawModeButton(string label, UpperLimbLabControlMode selected)
@@ -117,6 +161,28 @@ namespace Neuralife.VirtualHand.UpperLimb
             DrawJointSide(SeatedHandSide.Left);
             DrawJointSide(SeatedHandSide.Right);
             GUILayout.EndHorizontal();
+            GUILayout.Label("双手 20 通道独立控制 · 0–1 归一化；拇指对掌与各指张合的 0.5 为中位。", GUI.skin.box);
+            GUILayout.BeginHorizontal();
+            DrawHandControlSide(SeatedHandSide.Left);
+            DrawHandControlSide(SeatedHandSide.Right);
+            GUILayout.EndHorizontal();
+        }
+
+        void DrawHandControlSide(SeatedHandSide side)
+        {
+            bool left = side == SeatedHandSide.Left;
+            GUILayout.BeginVertical(GUI.skin.box, GUILayout.MinWidth(300f));
+            GUILayout.Label(left ? "左手 · 20 个独立控制通道" : "右手 · 20 个独立控制通道", GUI.skin.box);
+            for (int channel = 0; channel < HandControlLabels.Length; channel++)
+            {
+                float current = controller.GetHandControlValue(side, channel);
+                float next = Slider(HandControlLabels[channel], current,
+                    new UpperLimbAngleRange(0f, 1f));
+                if (Mathf.Abs(next - current) > 0.001f &&
+                    controller.TrySetHandControl(side, channel, next))
+                    _notice = (left ? "左" : "右") + "手 " + HandControlLabels[channel] + " 已独立更新；上肢目标未改变。";
+            }
+            GUILayout.EndVertical();
         }
 
         void DrawJointSide(SeatedHandSide side)
@@ -250,6 +316,46 @@ namespace Neuralife.VirtualHand.UpperLimb
             GUILayout.EndVertical();
         }
 
+        void DrawSpatialTargetControls()
+        {
+            GUILayout.BeginVertical(GUI.skin.box);
+            GUILayout.Label("空间目标指向 / 触碰 · 只解位置并保持当前腕向；记录手部末端与目标的距离，不创建抓握或物体所有权。", GUI.skin.box);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("左手到达目标")) ReachSpatialTarget(SeatedHandSide.Left);
+            if (GUILayout.Button("右手到达目标")) ReachSpatialTarget(SeatedHandSide.Right);
+            if (GUILayout.Button("双手同时到达"))
+            {
+                ReachSpatialTarget(SeatedHandSide.Left);
+                ReachSpatialTarget(SeatedHandSide.Right);
+            }
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(SpatialTargetStatus(SeatedHandSide.Left), GUI.skin.box);
+            GUILayout.Label(SpatialTargetStatus(SeatedHandSide.Right), GUI.skin.box);
+            GUILayout.EndHorizontal();
+            GUILayout.EndVertical();
+        }
+
+        void ReachSpatialTarget(SeatedHandSide side)
+        {
+            if (!controller.TryReachSpatialTarget(side, out UpperLimbIkResult result))
+            {
+                _notice = (side == SeatedHandSide.Left ? "左" : "右") + "侧目标不可达：" + controller.LastAdmissionError;
+                return;
+            }
+            _notice = (side == SeatedHandSide.Left ? "左" : "右") + "侧目标已提交 · " + result.status +
+                " · 距目标解算误差 " + result.positionResidualM.ToString("F3") + " m";
+        }
+
+        string SpatialTargetStatus(SeatedHandSide side)
+        {
+            if (!controller.TryGetMotionFrame(side, out UpperLimbMotionFrame frame) || !frame.hasSpatialTarget)
+                return (side == SeatedHandSide.Left ? "左" : "右") + "目标：未配置";
+            return (side == SeatedHandSide.Left ? "左" : "右") + "目标：" +
+                (frame.spatialTargetReached ? "已触碰" : "移动中") + " · 距离 " +
+                frame.spatialTargetDistanceM.ToString("F3") + " m";
+        }
+
         void DrawStatus()
         {
             string left = controller.LeftHandInputAccepted ? "左手路由: 已接收" : "左手路由: 等待/拒绝";
@@ -262,7 +368,56 @@ namespace Neuralife.VirtualHand.UpperLimb
             GUILayout.Label("抓握接线只读取现有物理执行器绑定：" +
                 (physicalGraspPort ? physicalGraspPort.ConnectionStatus : "未配置读接口"), GUI.skin.box);
             GUILayout.Label("物体交接与单侧固定操作等待共享 FreeHandSandbox 依赖验收；本场景不模拟抓握动画。", GUI.skin.box);
+            GUILayout.Label("速度上限 " + controller.maximumJointSpeedDegPerSecond.ToString("F0") +
+                "°/s · 加速度上限 " + controller.maximumJointAccelerationDegPerSecondSquared.ToString("F0") +
+                "°/s² · 躯干模式 " + controller.TrunkMode + "（仅记录参考，不驱动躯干骨骼）", GUI.skin.box);
             GUILayout.Label("来源: " + controller.inputProvenance + " · 不代表设备测量或临床评价。", GUI.skin.box);
+        }
+
+        void SavePoseSnapshot()
+        {
+            try
+            {
+                string path = PoseSnapshotPath();
+                System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path));
+                System.IO.File.WriteAllText(path, JsonUtility.ToJson(controller.CapturePoseSnapshot(), true));
+                _notice = "已保存双侧上肢与手指姿态：" + path;
+            }
+            catch (System.Exception exception)
+            {
+                _notice = "姿态保存失败：" + exception.Message;
+            }
+        }
+
+        void RestorePoseSnapshot()
+        {
+            try
+            {
+                string path = PoseSnapshotPath();
+                if (!System.IO.File.Exists(path))
+                {
+                    _notice = "未找到已保存的完整姿态：" + path;
+                    return;
+                }
+                UpperLimbPoseSnapshot snapshot = JsonUtility.FromJson<UpperLimbPoseSnapshot>(
+                    System.IO.File.ReadAllText(path));
+                if (!controller.TryRestorePoseSnapshot(snapshot, out string error))
+                {
+                    _notice = "姿态恢复失败：" + error;
+                    return;
+                }
+                _notice = "已加载完整姿态；上肢将受运动限幅平滑恢复，手指通道经现有路由更新。";
+            }
+            catch (System.Exception exception)
+            {
+                _notice = "姿态恢复失败：" + exception.Message;
+            }
+        }
+
+        static string PoseSnapshotPath()
+        {
+            return System.IO.Path.Combine(Application.persistentDataPath,
+                "NeuralifeUpperLimb", PoseSnapshotFileName);
         }
 
         void DrawCurrentPoseSummary(SeatedHandSide side)

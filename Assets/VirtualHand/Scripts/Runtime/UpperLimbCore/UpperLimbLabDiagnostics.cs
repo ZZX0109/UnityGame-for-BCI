@@ -41,13 +41,15 @@ namespace Neuralife.VirtualHand.UpperLimb
                 return;
             if (controller.TryGetMotionFrame(SeatedHandSide.Left, out UpperLimbMotionFrame left))
             {
-                Vector3 world = bodyController.bodySpace.TransformPoint(left.solvedWristBodyM);
+                Vector3 world = UpperLimbCoordinateFrames.BodyToWorldPosition(
+                    bodyController.bodySpace, left.solvedWristBodyM);
                 if (leftTargetMarker) leftTargetMarker.position = world;
                 _leftHistory[_historyIndex] = world;
             }
             if (controller.TryGetMotionFrame(SeatedHandSide.Right, out UpperLimbMotionFrame right))
             {
-                Vector3 world = bodyController.bodySpace.TransformPoint(right.solvedWristBodyM);
+                Vector3 world = UpperLimbCoordinateFrames.BodyToWorldPosition(
+                    bodyController.bodySpace, right.solvedWristBodyM);
                 if (rightTargetMarker) rightTargetMarker.position = world;
                 _rightHistory[_historyIndex] = world;
                 _historyIndex = (_historyIndex + 1) % _leftHistory.Length;
@@ -87,7 +89,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             {
                 Transform space = controller.bodySpace ? controller.bodySpace : bodyController.transform;
                 Gizmos.color = new Color(color.r, color.g, color.b, 0.2f);
-                Gizmos.DrawWireSphere(space.TransformPoint(geometry.shoulderPositionBodyM),
+                Gizmos.DrawWireSphere(UpperLimbCoordinateFrames.BodyToWorldPosition(space, geometry.shoulderPositionBodyM),
                     geometry.upperArmLengthM + geometry.forearmLengthM);
             }
         }
