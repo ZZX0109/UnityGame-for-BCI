@@ -1,6 +1,8 @@
 using System.Linq;
 using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.Body;
+using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Interaction.Grasp.Physics;
 using Neuralife.VirtualHand.UpperLimb;
 using NUnit.Framework;
 using UnityEditor;
@@ -161,11 +163,73 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.That(arm.bodyController.leftWrist, Is.Not.Null);
                 Assert.That(arm.bodyController.rightWrist, Is.Not.Null);
                 Assert.That(arm.GetComponentInChildren<HandRigDriver>(), Is.Not.Null);
+                UpperLimbPhysicalGraspPort graspPort = arm.GetComponent<UpperLimbPhysicalGraspPort>();
+                Assert.That(graspPort, Is.Not.Null);
+                Assert.That(graspPort.executor, Is.Null,
+                    "The upper-limb demo must not invent a second physical-grasp authority.");
             }
             finally
             {
                 EditorSceneManager.CloseScene(scene, true);
             }
+        }
+
+        [Test]
+        public void PhysicalGraspPortFailsClosedWhenExistingExecutorIsNotConnected()
+        {
+            var go = new GameObject("UpperLimbPhysicalGraspPortTest");
+            try
+            {
+                UpperLimbPhysicalGraspPort port = go.AddComponent<UpperLimbPhysicalGraspPort>();
+                Vector3 before = go.transform.position;
+
+                Assert.That(port.TryReadBinding(7, out _, out var refusal), Is.False);
+                Assert.That(refusal, Is.EqualTo(UpperLimbPhysicalBindingRefusal.ExecutorNotConfigured));
+                Assert.That(go.transform.position, Is.EqualTo(before));
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void PhysicalGraspPortMapsOnlyTheRequestedAuthoritativeBinding()
+        {
+            var binding = new PhysicalGraspBindingSnapshot
+            {
+                Valid = true,
+                ObjectId = 7,
+                OwnerHand = FingerContactHand.Right,
+                BindingGeneration = 3,
+                LastCommandSequence = 11,
+                LastTransitionSequence = 5,
+                SourceEpoch = 2,
+                SourceRevision = 9,
+                AnchorTimestampS = 12.5d,
+                PalmRelativePositionM = new Vector3(0.01f, 0.02f, 0.03f),
+                PalmRelativeRotationXyzw = Quaternion.identity,
+                DesiredWorldPositionM = new Vector3(0.2f, 0.4f, 0.6f),
+                DesiredWorldRotationXyzw = Quaternion.identity,
+                ActualWorldPositionM = new Vector3(0.21f, 0.4f, 0.6f),
+                ActualWorldRotationXyzw = Quaternion.identity,
+                PositionErrorM = 0.01f,
+                AngularErrorDeg = 0f,
+                SlipM = 0.002f
+            };
+
+            Assert.That(UpperLimbPhysicalGraspPort.TryMapBindingSnapshot(
+                7, binding, out UpperLimbPhysicalBindingSample sample, out var refusal), Is.True);
+            Assert.That(refusal, Is.EqualTo(UpperLimbPhysicalBindingRefusal.None));
+            Assert.That(sample.schemaVersion, Is.EqualTo(1));
+            Assert.That(sample.objectId, Is.EqualTo(7));
+            Assert.That(sample.ownerHand, Is.EqualTo(FingerContactHand.Right));
+            Assert.That(sample.bindingGeneration, Is.EqualTo(3));
+            Assert.That(sample.actualWorldPositionM.x, Is.EqualTo(0.21f).Within(0.0001f));
+
+            Assert.That(UpperLimbPhysicalGraspPort.TryMapBindingSnapshot(
+                8, binding, out _, out refusal), Is.False);
+            Assert.That(refusal, Is.EqualTo(UpperLimbPhysicalBindingRefusal.InvalidBinding));
         }
 
         static bool IsFinite(Vector3 value) =>

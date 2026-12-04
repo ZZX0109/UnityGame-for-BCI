@@ -1,15 +1,15 @@
 [Licensing::Module] Trying to connect to existing licensing client channel...
-[Licensing::IpcConnector] Successfully connected to: "LicenseClient-Ait" at "2026-12-04T03:53:34.9155303Z"
+[Licensing::IpcConnector] Successfully connected to: "LicenseClient-Ait" at "2026-12-04T04:29:30.8871063Z"
 [Licensing::Client] Code 10 while verifying Licensing Client signature (process Id: 38128, path: "D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/Resources/Licensing/Client/Unity.Licensing.Client.exe")
 [Licensing::Module] LicensingClient has failed validation; ignoring
 [Licensing::Client] Handshaking with LicensingClient:
   Version:                 1.16.2+bdef8f5
-  Session Id:              3e5128b1f1ac4d2b92051f8c0104e7ba
+  Session Id:              6d3db1e4afb54eda9e2c1e3aeb34a71b
   Correlation Id:          2aea88e40804c941f661336b3b25c52e
-  External correlation Id: 6857164345619794706
+  External correlation Id: 6712922272601135737
   Machine Id:              m0IoIR187AV0q7A3/drG4OWfZ+M=
-[Licensing::Module] Successfully connected to LicensingClient on channel: "LicenseClient-Ait" (connect: 0.00s, validation: 0.01s, handshake: 0.03s)
-[Licensing::IpcConnector] Successfully connected to: "LicenseClient-Ait-notifications" at "2026-12-04T03:53:34.9609673Z"
+[Licensing::Module] Successfully connected to LicensingClient on channel: "LicenseClient-Ait" (connect: 0.00s, validation: 0.01s, handshake: 0.04s)
+[Licensing::IpcConnector] Successfully connected to: "LicenseClient-Ait-notifications" at "2026-12-04T04:29:30.9345249Z"
 [Licensing::Module] Error: Access token is unavailable; failed to update
 [Licensing::Client] Successfully updated license
 Built from '2022.3/china_unity/release' branch; Version is '2022.3.62f3c1 (1623fc0bbb97) revision 1451004'; Using compiler version '192829333'; Build Type 'Release'
@@ -21,14 +21,14 @@ BatchMode: 1, IsHumanControllingUs: 0, StartBugReporterOnCrash: 0, Is64bit: 1, I
 
 COMMAND LINE ARGUMENTS:
 D:\SoftwareManagement\Unity\2022.3.62f3c1\Editor\Unity.exe
+-batchmode
+-nographics
 -projectPath
 C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261204\codex-upper-limb-core-r1
--batchmode
--quit
 -executeMethod
 Neuralife.VirtualHand.Editor.UpperLimbLabBuilder.BuildWindowsPlayer
 -logFile
-C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261204\codex-upper-limb-core-r1\evidence\upper-limb-player-build.log
+evidence\upper-limb-player-build-lighting.log
 Successfully changed project path to: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261204\codex-upper-limb-core-r1
 C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261204/codex-upper-limb-core-r1
 [UnityMemory] Configuration Parameters - Can be set up in boot.config
@@ -62,17 +62,17 @@ C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261204/codex-upper-limb-core
     "memorysetup-temp-allocator-size-cloud-worker=32768"
     "memorysetup-temp-allocator-size-gi-baking-worker=262144"
     "memorysetup-temp-allocator-size-gfx=262144"
-Player connection [11756]  Target information:
+Player connection [26800]  Target information:
 
-Player connection [11756]  * "[IP] 172.24.192.1 [Port] 55504 [Flags] 2 [Guid] 2427212891 [EditorId] 2427212891 [Version] 1048832 [Id] WindowsEditor(7,AitSM1026C) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor"
+Player connection [26800]  * "[IP] 172.24.192.1 [Port] 55504 [Flags] 2 [Guid] 3353177871 [EditorId] 3353177871 [Version] 1048832 [Id] WindowsEditor(7,AitSM1026C) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor"
 
-Player connection [11756]  * "[IP] 192.168.1.12 [Port] 55504 [Flags] 2 [Guid] 2427212891 [EditorId] 2427212891 [Version] 1048832 [Id] WindowsEditor(7,AitSM1026C) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor"
+Player connection [26800]  * "[IP] 192.168.1.12 [Port] 55504 [Flags] 2 [Guid] 3353177871 [EditorId] 3353177871 [Version] 1048832 [Id] WindowsEditor(7,AitSM1026C) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor"
 
-Player connection [11756] Host joined multi-casting on [225.0.0.222:54997]...
-Player connection [11756] Host joined alternative multi-casting on [225.0.0.222:34997]...
+Player connection [26800] Host joined multi-casting on [225.0.0.222:54997]...
+Player connection [26800] Host joined alternative multi-casting on [225.0.0.222:34997]...
 Input System module state changed to: Initialized.
 [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
-[Package Manager] UpmClient::Connect -- Connected to IPC stream "Upm-69368" after 0.2 seconds.
+[Package Manager] UpmClient::Connect -- Connected to IPC stream "Upm-29324" after 0.2 seconds.
 [Package Manager] Restoring resolved packages state from cache
 [Licensing::Client] Successfully resolved entitlement details
 [Package Manager] Registered 26 packages:
@@ -116,7 +116,7 @@ Input System module state changed to: Initialized.
 [Subsystems] No descriptors matched for  meshings in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json.
 Package Manager log level set to [2]
 [Package Manager] Done registering packages in 0.06 seconds
-Refreshing native plugins compatible for Editor in 21.02 ms, found 6 plugins.
+Refreshing native plugins compatible for Editor in 25.38 ms, found 6 plugins.
 Preloading 0 native plugins for Editor in 0.00 ms.
 Initialize engine version: 2022.3.62f3c1 (1623fc0bbb97)
 [Subsystems] Discovering subsystems at path D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/Resources/UnitySubsystems
@@ -126,19 +126,18 @@ Initialize engine version: 2022.3.62f3c1 (1623fc0bbb97)
 [Subsystems] 1 'inputs' descriptors matched in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json
 [Subsystems] 1 'displays' descriptors matched in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json
 [Subsystems] No descriptors matched for  meshings in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json.
+Forcing GfxDevice: Null
 GfxDevice: creating device client; threaded=0; jobified=0
-Direct3D:
-    Version:  Direct3D 11.0 [level 11.1]
-    Renderer: NVIDIA GeForce RTX 4060 (ID=0x2882)
-    Vendor:   NVIDIA
-    VRAM:     7956 MB
-    Driver:   32.0.16.1088
+NullGfxDevice:
+    Version:  NULL 1.0 [1.0]
+    Renderer: Null Device
+    Vendor:   Unity Technologies
 [Licensing::Client] Successfully resolved entitlement details
 Initialize mono
 Mono path[0] = 'D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/Managed'
 Mono path[1] = 'D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/MonoBleedingEdge/lib/mono/unityjit-win32'
 Mono config path = 'D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/MonoBleedingEdge/etc'
-Using monoOptions --debugger-agent=transport=dt_socket,embedding=1,server=y,suspend=n,address=127.0.0.1:56368
+Using monoOptions --debugger-agent=transport=dt_socket,embedding=1,server=y,suspend=n,address=127.0.0.1:56324
 Using cacheserver namespaces - metadata:defaultmetadata, artifacts:defaultartifacts
 Using cacheserver namespaces - metadata:defaultmetadata, artifacts:defaultartifacts
 ImportWorker Server TCP listen port: 0
@@ -146,257 +145,128 @@ Begin MonoManager ReloadAssembly
 Registering precompiled unity dll's ...
 Register platform support module: D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/PlaybackEngines/WebGLSupport/UnityEditor.WebGL.Extensions.dll
 Register platform support module: D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/PlaybackEngines/WindowsStandaloneSupport/UnityEditor.WindowsStandalone.Extensions.dll
-Registered in 0.007998 seconds.
-- Loaded All Assemblies, in  0.216 seconds
+Registered in 0.007578 seconds.
+- Loaded All Assemblies, in  0.215 seconds
 Native extension for WindowsStandalone target not found
 Native extension for WebGL target not found
 Mono: successfully reloaded assembly
-- Finished resetting the current domain, in  0.132 seconds
-Domain Reload Profiling: 346ms
-	BeginReloadAssembly (71ms)
+- Finished resetting the current domain, in  0.129 seconds
+Domain Reload Profiling: 343ms
+	BeginReloadAssembly (68ms)
 		ExecutionOrderSort (0ms)
 		DisableScriptedObjects (0ms)
 		BackupInstance (0ms)
 		ReleaseScriptingObjects (0ms)
 		CreateAndSetChildDomain (1ms)
-	RebuildCommonClasses (19ms)
+	RebuildCommonClasses (20ms)
 	RebuildNativeTypeToScriptingClass (5ms)
-	initialDomainReloadingComplete (41ms)
-	LoadAllAssembliesAndSetupDomain (77ms)
+	initialDomainReloadingComplete (39ms)
+	LoadAllAssembliesAndSetupDomain (81ms)
 		LoadAssemblies (68ms)
 		RebuildTransferFunctionScriptingTraits (0ms)
-		AnalyzeDomain (76ms)
-			TypeCache.Refresh (74ms)
-				TypeCache.ScanAssembly (66ms)
+		AnalyzeDomain (79ms)
+			TypeCache.Refresh (78ms)
+				TypeCache.ScanAssembly (70ms)
 			ScanForSourceGeneratedMonoScriptInfo (0ms)
 			ResolveRequiredComponents (0ms)
-	FinalizeReload (133ms)
+	FinalizeReload (129ms)
 		ReleaseScriptCaches (0ms)
 		RebuildScriptCaches (0ms)
-		SetupLoadedEditorAssemblies (109ms)
+		SetupLoadedEditorAssemblies (106ms)
 			LogAssemblyErrors (0ms)
-			InitializePlatformSupportModulesInManaged (7ms)
+			InitializePlatformSupportModulesInManaged (6ms)
 			SetLoadedEditorAssemblies (3ms)
 			RefreshPlugins (0ms)
 			BeforeProcessingInitializeOnLoad (1ms)
-			ProcessInitializeOnLoadAttributes (73ms)
-			ProcessInitializeOnLoadMethodAttributes (25ms)
+			ProcessInitializeOnLoadAttributes (71ms)
+			ProcessInitializeOnLoadMethodAttributes (24ms)
 			AfterProcessingInitializeOnLoad (0ms)
 			EditorAssembliesLoaded (0ms)
 		ExecutionOrderSort2 (0ms)
 		AwakeInstancesAfterBackupRestoration (0ms)
 [Licensing::Client] Successfully resolved entitlement details
 Application.AssetDatabase Initial Refresh Start
-[ScriptCompilation] Requested script compilation because: Assetdatabase observed changes in script compilation related files
 Starting: D:\SoftwareManagement\Unity\2022.3.62f3c1\Editor\Data\bee_backend.exe --ipc --defer-dag-verification --dagfile="Library/Bee/1900b0aE.dag" --continue-on-failure --profile="Library/Bee/backend1.traceevents" ScriptAssemblies
 WorkingDir: C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261204/codex-upper-limb-core-r1
 DisplayProgressbar: Compiling Scripts
-ExitCode: 0 Duration: 2s926ms
-[359/651    0s] WriteResponseFile Library/Bee/artifacts/rsp/4747638433968585886.rsp
-[488/651    0s] ILPP-Configuration Library/ilpp-configuration.nevergeneratedoutput
-[603/651    0s] Csc Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Runtime.dll (+2 others)
-Assets\VirtualHand\Scripts\Runtime\Diagnostics\GraspLabGeometry.cs(336,71): warning CS0219: The variable 'bhz' is assigned but its value is never used
-
-Assets\VirtualHand\Scripts\Runtime\Input\HandInputRouter.cs(955,41): warning CS0252: Possible unintended reference comparison; to get a value comparison, cast the left hand side to type 'Object'
-
-Assets\VirtualHand\Scripts\Runtime\Tracking\HandTrackingFrameContract.cs(539,26): warning CS0219: The variable 'path' is assigned but its value is never used
-[604/651    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Neuralife.VirtualHand.Runtime.dll (+pdb)
-Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Runtime.dll, with 122 defines and 193 references
-
-processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
-
-running zzzUnity.Burst.CodeGen.BurstILPostProcessor
-[605/651    0s] Csc Library/Bee/artifacts/1900b0aE.dag/VirtualHand.AvatarMeshRegionBuilder.Editor.dll (+2 others)
-[606/651    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.Runtime.pdb
-[608/651    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.Runtime.dll
-[609/651    0s] Csc Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.ContactGrasp.dll (+2 others)
-[610/651    0s] Csc Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Editor.dll (+2 others)
-[611/651    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/VirtualHand.AvatarMeshRegionBuilder.Editor.dll (+pdb)
-Processing assembly Library/Bee/artifacts/1900b0aE.dag/VirtualHand.AvatarMeshRegionBuilder.Editor.dll, with 119 defines and 220 references
-
-processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
-
-running zzzUnity.Burst.CodeGen.BurstILPostProcessor
-[612/651    0s] CopyFiles Library/ScriptAssemblies/VirtualHand.AvatarMeshRegionBuilder.Editor.pdb
-[613/651    0s] CopyFiles Library/ScriptAssemblies/VirtualHand.AvatarMeshRegionBuilder.Editor.dll
-[614/651    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/VirtualHand.AvatarMeshRegionBuilder.Editor.Tests.dll (+pdb)
-Processing assembly Library/Bee/artifacts/1900b0aE.dag/VirtualHand.AvatarMeshRegionBuilder.Editor.Tests.dll, with 119 defines and 218 references
-
-processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
-
-running zzzUnity.Burst.CodeGen.BurstILPostProcessor
-[617/651    0s] Csc Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.PhysicalGrasp.dll (+2 others)
-Assets\VirtualHand\Experiments\PhysicalGrasp\NeuralifeDemoController.cs(69,14): warning CS0414: The field 'NeuralifeDemoController._manualAuthorizedThisMode' is assigned but its value is never used
-[618/651    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Neuralife.VirtualHand.ContactGrasp.dll (+pdb)
-Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.ContactGrasp.dll, with 121 defines and 193 references
-
-processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
-
-running zzzUnity.Burst.CodeGen.BurstILPostProcessor
-[619/651    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.ContactGrasp.pdb
-[620/651    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.ContactGrasp.dll
-[621/651    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Neuralife.VirtualHand.Editor.dll (+pdb)
-Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Editor.dll, with 119 defines and 219 references
-
-processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
-
-running zzzUnity.Burst.CodeGen.BurstILPostProcessor
-[622/651    0s] Csc Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.ContactGrasp.Editor.dll (+2 others)
-[623/651    0s] Csc Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Editor.Tests.dll (+2 others)
-[624/651    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.Editor.pdb
-[625/651    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.Editor.dll
-[626/651    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Neuralife.VirtualHand.PhysicalGrasp.dll (+pdb)
-Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.PhysicalGrasp.dll, with 121 defines and 194 references
-
-processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
-
-running zzzUnity.Burst.CodeGen.BurstILPostProcessor
-[627/651    0s] Csc Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.PhysicalGrasp.Editor.dll (+2 others)
-[628/651    0s] Csc Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.PlayTests.dll (+2 others)
-[629/651    0s] Csc Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Tests.dll (+2 others)
-[630/651    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.PhysicalGrasp.pdb
-[631/651    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Neuralife.VirtualHand.ContactGrasp.Editor.dll (+pdb)
-Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.ContactGrasp.Editor.dll, with 119 defines and 221 references
-
-processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
-
-running zzzUnity.Burst.CodeGen.BurstILPostProcessor
-[632/651    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.PhysicalGrasp.dll
-[633/651    0s] Csc Library/Bee/artifacts/1900b0aE.dag/Assembly-CSharp-Editor.dll (+2 others)
-[634/651    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.ContactGrasp.Editor.pdb
-[635/651    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.ContactGrasp.Editor.dll
-[636/651    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Neuralife.VirtualHand.Editor.Tests.dll (+pdb)
-Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Editor.Tests.dll, with 119 defines and 219 references
-
-processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
-
-running zzzUnity.Burst.CodeGen.BurstILPostProcessor
-[637/651    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Neuralife.VirtualHand.PhysicalGrasp.Editor.dll (+pdb)
-Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.PhysicalGrasp.Editor.dll, with 119 defines and 223 references
-
-processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
-
-running zzzUnity.Burst.CodeGen.BurstILPostProcessor
-[638/651    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Neuralife.VirtualHand.PlayTests.dll (+pdb)
-Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.PlayTests.dll, with 121 defines and 194 references
-
-processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
-
-running zzzUnity.Burst.CodeGen.BurstILPostProcessor
-[639/651    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Neuralife.VirtualHand.Tests.dll (+pdb)
-Processing assembly Library/Bee/artifacts/1900b0aE.dag/Neuralife.VirtualHand.Tests.dll, with 120 defines and 221 references
-
-processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
-
-running zzzUnity.Burst.CodeGen.BurstILPostProcessor
-[640/651    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.PhysicalGrasp.Editor.pdb
-[641/651    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.Editor.Tests.pdb
-[642/651    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.Editor.Tests.dll
-[643/651    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.PhysicalGrasp.Editor.dll
-[644/651    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.pdb
-[645/651    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll
-[646/651    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.pdb
-[647/651    0s] CopyFiles Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll
-[648/651    0s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Assembly-CSharp-Editor.dll (+pdb)
-Processing assembly Library/Bee/artifacts/1900b0aE.dag/Assembly-CSharp-Editor.dll, with 119 defines and 253 references
-
-processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
-
-running zzzUnity.Burst.CodeGen.BurstILPostProcessor
-[649/651    0s] CopyFiles Library/ScriptAssemblies/Assembly-CSharp-Editor.pdb
-[650/651    0s] CopyFiles Library/ScriptAssemblies/Assembly-CSharp-Editor.dll
-*** Tundra build success (2.89 seconds), 47 items updated, 651 evaluated
-Assets\VirtualHand\Scripts\Runtime\Diagnostics\GraspLabGeometry.cs(336,71): warning CS0219: The variable 'bhz' is assigned but its value is never used
-Assets\VirtualHand\Scripts\Runtime\Input\HandInputRouter.cs(955,41): warning CS0252: Possible unintended reference comparison; to get a value comparison, cast the left hand side to type 'Object'
-Assets\VirtualHand\Scripts\Runtime\Tracking\HandTrackingFrameContract.cs(539,26): warning CS0219: The variable 'path' is assigned but its value is never used
-Assets\VirtualHand\Experiments\PhysicalGrasp\NeuralifeDemoController.cs(69,14): warning CS0414: The field 'NeuralifeDemoController._manualAuthorizedThisMode' is assigned but its value is never used
-AssetDatabase: script compilation time: 3.277975s
+ExitCode: 0 Duration: 0s380ms
+[500/651    0s] ILPP-Configuration Library/ilpp-configuration.nevergeneratedoutput
+*** Tundra build success (0.35 seconds), 1 items updated, 651 evaluated
+AssetDatabase: script compilation time: 0.720792s
 Begin MonoManager ReloadAssembly
-- Loaded All Assemblies, in  0.362 seconds
-Refreshing native plugins compatible for Editor in 22.16 ms, found 6 plugins.
+- Loaded All Assemblies, in  0.323 seconds
+Refreshing native plugins compatible for Editor in 13.32 ms, found 6 plugins.
 Preloading 0 native plugins for Editor in 0.00 ms.
-Start importing Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbLabEvidenceCapture.cs using Guid(124f112e8bc6431baca617215e973512) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
- -> (artifact id: 'dadbcd114fe7a78687b4245255de1139') in 0.007359 seconds
-Start importing Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbLabPanel.cs using Guid(8a90a7ebf3d4405d8936f554c6fc7189) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
- -> (artifact id: 'beb473d1107ccbb2d723be2969966742') in 0.002789 seconds
-Refreshing native plugins compatible for Editor in 10.57 ms, found 6 plugins.
+Refreshing native plugins compatible for Editor in 15.31 ms, found 6 plugins.
 Native extension for WindowsStandalone target not found
 Native extension for WebGL target not found
 Mono: successfully reloaded assembly
-- Finished resetting the current domain, in  1.566 seconds
-Domain Reload Profiling: 1923ms
-	BeginReloadAssembly (110ms)
+- Finished resetting the current domain, in  1.442 seconds
+Domain Reload Profiling: 1761ms
+	BeginReloadAssembly (99ms)
 		ExecutionOrderSort (0ms)
-		DisableScriptedObjects (3ms)
+		DisableScriptedObjects (2ms)
 		BackupInstance (0ms)
 		ReleaseScriptingObjects (0ms)
-		CreateAndSetChildDomain (22ms)
-	RebuildCommonClasses (20ms)
+		CreateAndSetChildDomain (20ms)
+	RebuildCommonClasses (21ms)
 	RebuildNativeTypeToScriptingClass (6ms)
 	initialDomainReloadingComplete (23ms)
-	LoadAllAssembliesAndSetupDomain (198ms)
-		LoadAssemblies (210ms)
+	LoadAllAssembliesAndSetupDomain (170ms)
+		LoadAssemblies (179ms)
 		RebuildTransferFunctionScriptingTraits (0ms)
 		AnalyzeDomain (45ms)
-			TypeCache.Refresh (35ms)
+			TypeCache.Refresh (34ms)
 				TypeCache.ScanAssembly (28ms)
-			ScanForSourceGeneratedMonoScriptInfo (7ms)
+			ScanForSourceGeneratedMonoScriptInfo (8ms)
 			ResolveRequiredComponents (2ms)
-	FinalizeReload (1566ms)
+	FinalizeReload (1442ms)
 		ReleaseScriptCaches (0ms)
 		RebuildScriptCaches (0ms)
-		SetupLoadedEditorAssemblies (1507ms)
+		SetupLoadedEditorAssemblies (1383ms)
 			LogAssemblyErrors (0ms)
-			InitializePlatformSupportModulesInManaged (3ms)
+			InitializePlatformSupportModulesInManaged (4ms)
 			SetLoadedEditorAssemblies (2ms)
 			RefreshPlugins (0ms)
-			BeforeProcessingInitializeOnLoad (34ms)
-			ProcessInitializeOnLoadAttributes (1416ms)
-			ProcessInitializeOnLoadMethodAttributes (42ms)
-			AfterProcessingInitializeOnLoad (9ms)
+			BeforeProcessingInitializeOnLoad (37ms)
+			ProcessInitializeOnLoadAttributes (1280ms)
+			ProcessInitializeOnLoadMethodAttributes (54ms)
+			AfterProcessingInitializeOnLoad (5ms)
 			EditorAssembliesLoaded (0ms)
 		ExecutionOrderSort2 (0ms)
 		AwakeInstancesAfterBackupRestoration (5ms)
-Refreshing native plugins compatible for Editor in 17.09 ms, found 6 plugins.
-Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=0b35a34f1dd806b479752cf026e0e0fd): Total: 6.318 seconds - Initiated by InitialRefreshV2(ForceSynchronousImport)
+Asset Pipeline Refresh (id=1685e25922ac51c4b9cb650fc8519a4d): Total: 3.349 seconds - Initiated by InitialRefreshV2(ForceSynchronousImport)
 	Summary:
-		Imports: total=2 (actual=2, local cache=0, cache server=0)
-		Asset DB Process Time: managed=1 ms, native=932 ms
-		Asset DB Callback time: managed=56 ms, native=23 ms
-		Scripting: domain reloads=1, domain reload time=1999 ms, compile time=3279 ms, other=23 ms
-		Project Asset Count: scripts=2829, non-scripts=540
-		Asset File Changes: new=0, changed=2, moved=0, deleted=0
+		Imports: total=0 (actual=0, local cache=0, cache server=0)
+		Asset DB Process Time: managed=0 ms, native=758 ms
+		Asset DB Callback time: managed=7 ms, native=2 ms
+		Scripting: domain reloads=1, domain reload time=1838 ms, compile time=722 ms, other=20 ms
+		Project Asset Count: scripts=2830, non-scripts=540
+		Asset File Changes: new=0, changed=0, moved=0, deleted=0
 		Scan Filter Count: 0
-	InvokeBeforeRefreshCallbacks: 2.429ms
-	ApplyChangesToAssetFolders: 0.025ms
-	Scan: 136.458ms
-	OnSourceAssetsModified: 1.774ms
-	GetAllGuidsForCategorization: 0.382ms
-	CategorizeAssets: 32.232ms
-	ImportOutOfDateAssets: 1625.316ms (-1680.587ms without children)
-		ImportManagerImport: 12.776ms (2.283ms without children)
-			ImportInProcess: 10.471ms
-			UpdateCategorizedAssets: 0.022ms
-		CompileScripts: 3279.357ms
+	InvokeBeforeRefreshCallbacks: 2.430ms
+	ApplyChangesToAssetFolders: 0.033ms
+	Scan: 100.584ms
+	OnSourceAssetsModified: 0.002ms
+	GetAllGuidsForCategorization: 0.358ms
+	CategorizeAssets: 28.362ms
+	ImportOutOfDateAssets: 1495.666ms (761.129ms without children)
+		CompileScripts: 722.320ms
 		ReloadNativeAssets: 0.004ms
-		UnloadImportedAssets: 11.975ms
-		ReloadImportedAssets: 0.786ms
-		EnsureUptoDateAssetsAreRegisteredWithGuidPM: 0.569ms
+		UnloadImportedAssets: 11.262ms
+		EnsureUptoDateAssetsAreRegisteredWithGuidPM: 0.554ms
 		InitializingProgressBar: 0.001ms
 		PostProcessAllAssetNotificationsAddChangedAssets: 0.001ms
-		OnDemandSchedulerStart: 0.435ms
-	PostProcessAllAssets: 58.362ms
-	Hotreload: 17.796ms
-	GatherAllCurrentPrimaryArtifactRevisions: 0.001ms
-	UnloadStreamsBegin: 0.199ms
-	PersistCurrentRevisions: 0.139ms
-	UnloadStreamsEnd: 0.012ms
-	GenerateScriptTypeHashes: 2.003ms
-	Untracked: 4442.400ms
+		OnDemandSchedulerStart: 0.396ms
+	PostProcessAllAssets: 7.137ms
+	GatherAllCurrentPrimaryArtifactRevisions: 0.000ms
+	UnloadStreamsBegin: 0.287ms
+	PersistCurrentRevisions: 0.070ms
+	UnloadStreamsEnd: 0.011ms
+	GenerateScriptTypeHashes: 1.162ms
+	Untracked: 1713.909ms
 Application.AssetDatabase Initial Refresh End
-Launched and connected shader compiler UnityShaderCompiler.exe after 0.05 seconds
-Scanning for USB devices : 44.578ms
+Scanning for USB devices : 44.297ms
 Initializing Unity extensions:
 [Licensing::Client] Successfully resolved entitlement details
 [MODES] ModeService[none].Initialize
@@ -405,157 +275,131 @@ Initializing Unity extensions:
 [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
 ProgressiveSceneManager::Cancel()
 Unloading 14 Unused Serialized files (Serialized files now loaded: 0)
-Unloading 91 unused Assets / (1.3 MB). Loaded Objects now: 2761.
-Memory consumption went from 117.8 MB to 116.5 MB.
-Total: 4.094400 ms (FindLiveObjects: 0.213300 ms CreateObjectMapping: 0.027700 ms MarkObjects: 3.252400 ms  DeleteObjects: 0.600300 ms)
+Unloading 91 unused Assets / (1.4 MB). Loaded Objects now: 2762.
+Memory consumption went from 116.3 MB to 114.9 MB.
+Total: 4.270300 ms (FindLiveObjects: 0.175600 ms CreateObjectMapping: 0.025200 ms MarkObjects: 3.396500 ms  DeleteObjects: 0.672600 ms)
 
 [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
 Unloading 7 Unused Serialized files (Serialized files now loaded: 0)
-Unloading 518 unused Assets / (81.0 KB). Loaded Objects now: 2761.
-Memory consumption went from 119.5 MB to 119.4 MB.
-Total: 3.694900 ms (FindLiveObjects: 0.100500 ms CreateObjectMapping: 0.029400 ms MarkObjects: 3.217600 ms  DeleteObjects: 0.346900 ms)
+Unloading 518 unused Assets / (77.6 KB). Loaded Objects now: 2762.
+Memory consumption went from 118.0 MB to 117.9 MB.
+Total: 3.106600 ms (FindLiveObjects: 0.109500 ms CreateObjectMapping: 0.030400 ms MarkObjects: 2.737600 ms  DeleteObjects: 0.228600 ms)
 
 Start importing Assets/VirtualHand/Experiments/UpperLimbCore/NeuralifeUpperLimbLab.unity using Guid(988beda355054aa4abcce4319751b743) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
- -> (artifact id: '89011510784665bbfab0dadf0319a108') in 0.001267 seconds
-Refreshing native plugins compatible for Editor in 17.23 ms, found 6 plugins.
+ -> (artifact id: 'fa2f3610f55e107f330cc1fbddf4fbc5') in 0.004294 seconds
+Refreshing native plugins compatible for Editor in 14.86 ms, found 6 plugins.
 Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=9084d1c8c61fe7247b37a1235d2426da): Total: 0.046 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Asset Pipeline Refresh (id=e08f5e8d9887b024caeeecd33d1a3771): Total: 0.008 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
-[UpperLimbLabBuilder] Built Assets/VirtualHand/Experiments/UpperLimbCore/NeuralifeUpperLimbLab.unity | hand drivers=ElenaHand_L mirrored=True, ElenaHand_R mirrored=False | single skeleton writer=FullBodyPoseController | hand controls route=VirtualHandHost/HandInputRouter | replay=software-simulated provenance.
+Asset Pipeline Refresh (id=dac53767a41c7594c99ce3ca509c2768): Total: 0.095 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=fd493469e60fb56419dd6c2a645ec2fe): Total: 0.007 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
+[UpperLimbLabBuilder] Built Assets/VirtualHand/Experiments/UpperLimbCore/NeuralifeUpperLimbLab.unity | hand drivers=ElenaHand_L mirrored=True, ElenaHand_R mirrored=False | single skeleton writer=FullBodyPoseController | hand controls route=VirtualHandHost/HandInputRouter | physical grasp=read-only port; executor intentionally unbound until sandbox gate closes | replay=software-simulated provenance.
 UnityEngine.StackTraceUtility:ExtractStackTrace ()
 UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
 UnityEngine.Logger:Log (UnityEngine.LogType,object)
 UnityEngine.Debug:Log (object)
-Neuralife.VirtualHand.Editor.UpperLimbLabBuilder:Build () (at Assets/VirtualHand/Scripts/Editor/UpperLimbLabBuilder.cs:131)
-Neuralife.VirtualHand.Editor.UpperLimbLabBuilder:BuildWindowsPlayer () (at Assets/VirtualHand/Scripts/Editor/UpperLimbLabBuilder.cs:141)
+Neuralife.VirtualHand.Editor.UpperLimbLabBuilder:Build () (at Assets/VirtualHand/Scripts/Editor/UpperLimbLabBuilder.cs:135)
+Neuralife.VirtualHand.Editor.UpperLimbLabBuilder:BuildWindowsPlayer () (at Assets/VirtualHand/Scripts/Editor/UpperLimbLabBuilder.cs:146)
 
-(Filename: Assets/VirtualHand/Scripts/Editor/UpperLimbLabBuilder.cs Line: 131)
+(Filename: Assets/VirtualHand/Scripts/Editor/UpperLimbLabBuilder.cs Line: 135)
 
 Start importing ProjectSettings/ProjectSettings.asset using Guid(00000000000000004000000000000000) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
- -> (artifact id: 'd88636df6bb83eb16195f2df43609f2c') in 0.005283 seconds
+ -> (artifact id: 'd88636df6bb83eb16195f2df43609f2c') in 0.003440 seconds
 Start importing Assets/XR/Settings/OpenXR Package Settings.asset using Guid(da54d11d6b969ea459be62e5971f8999) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
- -> (artifact id: 'cadafd4f066377f9cdcfd14b66789f1a') in 0.002719 seconds
-Refreshing native plugins compatible for Editor in 16.40 ms, found 6 plugins.
+ -> (artifact id: 'cadafd4f066377f9cdcfd14b66789f1a') in 0.002373 seconds
+Refreshing native plugins compatible for Editor in 13.51 ms, found 6 plugins.
 Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=5fcdc2fcd2b7047429f3ec63334ae321): Total: 0.036 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=9a672aabc65572741973e6f6b1ce61a5): Total: 0.030 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Launched and connected shader compiler UnityShaderCompiler.exe after 0.04 seconds
 Starting: D:\SoftwareManagement\Unity\2022.3.62f3c1\Editor\Data\bee_backend.exe --ipc --defer-dag-verification --dagfile="Library/Bee/1900b0aESkipCompile.dag" --continue-on-failure --profile="Library/Bee/backend1.traceevents" ScriptAssembliesAndTypeDB
 WorkingDir: C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261204/codex-upper-limb-core-r1
-ExitCode: 0 Duration: 0s627ms
-[2/3        0s] BuildPlayerDataGenerator Library/BuildPlayerData/Editor/TypeDb-All.json
-*** Tundra build success (0.60 seconds), 1 items updated, 3 evaluated
-Asset Pipeline Refresh (id=709d2d5969e369145b08fd7bf344b128): Total: 0.010 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
+ExitCode: 0 Duration: 0s63ms
+*** Tundra build success (0.01 seconds), 0 items updated, 3 evaluated
+Asset Pipeline Refresh (id=b9fbdaa330d478148b2cadc92336f064): Total: 0.009 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
 [ScriptCompilation] Requested script compilation because: Recompiling scripts for player build.
 BuildPlayer: start building target 19
 Starting: D:\SoftwareManagement\Unity\2022.3.62f3c1\Editor\Data\bee_backend.exe --ipc --defer-dag-verification --dagfile="Library/Bee/1900b0aP.dag" --continue-on-failure --profile="Library/Bee/backend1.traceevents" ScriptAssembliesAndTypeDB
 WorkingDir: C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261204/codex-upper-limb-core-r1
-ExitCode: 0 Duration: 1s773ms
+ExitCode: 0 Duration: 0s410ms
 [300/455    0s] WriteResponseFile Library/Bee/artifacts/rsp/4747638433968585886.rsp
-[333/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/UnityEngine.TestRunner.pdb
-[360/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/UnityEngine.TestRunner.dll
-[374/455    0s] ILPP-Configuration Library/ilpp-configuration.nevergeneratedoutput
-[397/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.Burst.dll
-[398/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/UnityEngine.XR.LegacyInputHelpers.pdb
-[399/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.Burst.pdb
-[400/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.XR.Management.dll
-[401/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.XR.Management.pdb
-[402/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/UnityEngine.XR.LegacyInputHelpers.dll
-[403/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.XR.CoreUtils.pdb
-[404/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.InputSystem.pdb
-[405/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/glTFast.pdb
-[406/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.XR.OpenXR.Features.MockRuntime.pdb
-[407/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/UnityEngine.UI.pdb
-[408/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.TextMeshPro.pdb
-[409/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.TextMeshPro.dll
-[410/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.Mathematics.pdb
-[411/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.XR.OpenXR.pdb
-[412/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.XR.OpenXR.Features.ConformanceAutomation.pdb
-[413/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/glTFast.dots.pdb
-[414/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.Collections.pdb
-[415/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.XR.OpenXR.Features.RuntimeDebugger.pdb
-[416/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/glTFast.Documentation.Examples.pdb
-[417/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/glTFast.Newtonsoft.pdb
-[418/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/UnityEngine.SpatialTracking.pdb
-[419/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.InputSystem.ForUI.pdb
-[420/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.XR.OpenXR.Features.OculusQuestSupport.pdb
-[421/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/glTFast.Export.pdb
-[422/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.XR.OpenXR.Features.MetaQuestSupport.pdb
-[423/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.InputSystem.dll
-[424/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.InputSystem.ForUI.dll
-[425/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/glTFast.Export.dll
-[426/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/glTFast.dll
-[427/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/UnityEngine.UI.dll
-[428/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.XR.OpenXR.Features.OculusQuestSupport.dll
-[429/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.XR.OpenXR.Features.RuntimeDebugger.dll
-[430/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/glTFast.Newtonsoft.dll
-[431/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/UnityEngine.SpatialTracking.dll
-[432/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.XR.CoreUtils.dll
-[433/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.XR.OpenXR.Features.MetaQuestSupport.dll
-[434/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.XR.OpenXR.Features.MockRuntime.dll
-[435/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.XR.OpenXR.Features.ConformanceAutomation.dll
-[436/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/glTFast.dots.dll
-[437/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/glTFast.Documentation.Examples.dll
-[438/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.XR.OpenXR.dll
-[439/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.Mathematics.dll
-[440/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.Collections.dll
-[441/455    0s] Csc Library/Bee/artifacts/1900b0aP.dag/Neuralife.VirtualHand.Runtime.dll (+2 others)
-Assets\VirtualHand\Scripts\Runtime\Input\HandInputRouter.cs(955,41): warning CS0252: Possible unintended reference comparison; to get a value comparison, cast the left hand side to type 'Object'
-
-Assets\VirtualHand\Scripts\Runtime\Diagnostics\GraspLabGeometry.cs(336,71): warning CS0219: The variable 'bhz' is assigned but its value is never used
-
-Assets\VirtualHand\Scripts\Runtime\Tracking\HandTrackingFrameContract.cs(539,26): warning CS0219: The variable 'path' is assigned but its value is never used
-[442/455    0s] ILPostProcess Library/Bee/artifacts/1900b0aP.dag/post-processed/Neuralife.VirtualHand.Runtime.dll (+pdb)
-Processing assembly Library/Bee/artifacts/1900b0aP.dag/Neuralife.VirtualHand.Runtime.dll, with 111 defines and 173 references
-
-processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
-
-running zzzUnity.Burst.CodeGen.BurstILPostProcessor
-[443/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Neuralife.VirtualHand.Runtime.pdb
-[444/455    0s] Csc Library/Bee/artifacts/1900b0aP.dag/Neuralife.VirtualHand.ContactGrasp.dll (+2 others)
+[373/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/UnityEngine.TestRunner.pdb
+[376/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/UnityEngine.TestRunner.dll
+[377/455    0s] ILPP-Configuration Library/ilpp-configuration.nevergeneratedoutput
+[403/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.XR.OpenXR.Features.ConformanceAutomation.pdb
+[404/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/glTFast.pdb
+[405/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.XR.OpenXR.Features.ConformanceAutomation.dll
+[406/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/glTFast.dll
+[407/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.TextMeshPro.dll
+[408/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.Burst.pdb
+[409/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.InputSystem.ForUI.dll
+[410/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/UnityEngine.SpatialTracking.pdb
+[411/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.XR.CoreUtils.pdb
+[412/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Neuralife.VirtualHand.PhysicalGrasp.pdb
+[413/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/glTFast.Newtonsoft.pdb
+[414/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Neuralife.VirtualHand.PhysicalGrasp.dll
+[415/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.XR.Management.pdb
+[416/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/UnityEngine.UI.pdb
+[417/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/glTFast.Documentation.Examples.pdb
+[418/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.Mathematics.pdb
+[419/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.XR.OpenXR.Features.MockRuntime.pdb
+[420/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.XR.OpenXR.Features.RuntimeDebugger.pdb
+[421/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.XR.OpenXR.Features.MetaQuestSupport.pdb
+[422/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.Collections.pdb
+[423/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.InputSystem.ForUI.pdb
+[424/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/glTFast.Export.dll
+[425/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/UnityEngine.SpatialTracking.dll
+[426/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/glTFast.dots.pdb
+[427/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Neuralife.VirtualHand.Runtime.pdb
+[428/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Neuralife.VirtualHand.ContactGrasp.pdb
+[429/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.XR.OpenXR.pdb
+[430/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.InputSystem.pdb
+[431/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.XR.OpenXR.Features.OculusQuestSupport.pdb
+[432/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/UnityEngine.XR.LegacyInputHelpers.pdb
+[433/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.TextMeshPro.pdb
+[434/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/glTFast.Export.pdb
+[435/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.XR.OpenXR.dll
+[436/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.XR.OpenXR.Features.OculusQuestSupport.dll
+[437/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.XR.CoreUtils.dll
+[438/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/glTFast.dots.dll
+[439/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.Burst.dll
+[440/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.InputSystem.dll
+[441/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/UnityEngine.XR.LegacyInputHelpers.dll
+[442/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/UnityEngine.UI.dll
+[443/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.XR.OpenXR.Features.MetaQuestSupport.dll
+[444/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Neuralife.VirtualHand.ContactGrasp.dll
 [445/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Neuralife.VirtualHand.Runtime.dll
-[446/455    0s] ILPostProcess Library/Bee/artifacts/1900b0aP.dag/post-processed/Neuralife.VirtualHand.ContactGrasp.dll (+pdb)
-Processing assembly Library/Bee/artifacts/1900b0aP.dag/Neuralife.VirtualHand.ContactGrasp.dll, with 110 defines and 173 references
-
-processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
-
-running zzzUnity.Burst.CodeGen.BurstILPostProcessor
-[447/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Neuralife.VirtualHand.ContactGrasp.pdb
-[448/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Neuralife.VirtualHand.ContactGrasp.dll
-[449/455    0s] Csc Library/Bee/artifacts/1900b0aP.dag/Neuralife.VirtualHand.PhysicalGrasp.dll (+2 others)
-Assets\VirtualHand\Experiments\PhysicalGrasp\NeuralifeDemoController.cs(69,14): warning CS0414: The field 'NeuralifeDemoController._manualAuthorizedThisMode' is assigned but its value is never used
-[450/455    0s] ILPostProcess Library/Bee/artifacts/1900b0aP.dag/post-processed/Neuralife.VirtualHand.PhysicalGrasp.dll (+pdb)
-Processing assembly Library/Bee/artifacts/1900b0aP.dag/Neuralife.VirtualHand.PhysicalGrasp.dll, with 110 defines and 174 references
-
-processors: zzzUnity.Burst.CodeGen.BurstILPostProcessor
-
-running zzzUnity.Burst.CodeGen.BurstILPostProcessor
-[451/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Neuralife.VirtualHand.PhysicalGrasp.pdb
-[452/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Neuralife.VirtualHand.PhysicalGrasp.dll
-[454/455    0s] BuildPlayerDataGenerator Library/BuildPlayerData/Player/RuntimeInitializeOnLoads.json (+1 other)
-*** Tundra build success (1.74 seconds), 61 items updated, 455 evaluated
-Assets\VirtualHand\Scripts\Runtime\Input\HandInputRouter.cs(955,41): warning CS0252: Possible unintended reference comparison; to get a value comparison, cast the left hand side to type 'Object'
-Assets\VirtualHand\Scripts\Runtime\Diagnostics\GraspLabGeometry.cs(336,71): warning CS0219: The variable 'bhz' is assigned but its value is never used
-Assets\VirtualHand\Scripts\Runtime\Tracking\HandTrackingFrameContract.cs(539,26): warning CS0219: The variable 'path' is assigned but its value is never used
-Assets\VirtualHand\Experiments\PhysicalGrasp\NeuralifeDemoController.cs(69,14): warning CS0414: The field 'NeuralifeDemoController._manualAuthorizedThisMode' is assigned but its value is never used
+[446/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.XR.OpenXR.Features.RuntimeDebugger.dll
+[447/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/glTFast.Newtonsoft.dll
+[448/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/glTFast.Documentation.Examples.dll
+[449/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.XR.Management.dll
+[450/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.Collections.dll
+[451/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.Mathematics.dll
+[452/455    0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Unity.XR.OpenXR.Features.MockRuntime.dll
+*** Tundra build success (0.38 seconds), 54 items updated, 455 evaluated
 Rebuilding Data files because Assets/VirtualHand/Experiments/UpperLimbCore/NeuralifeUpperLimbLab.unity is dirty (hash)
-Asset Pipeline Refresh (id=8a438d98bde45a54f946c4aa6fe92ab7): Total: 0.014 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=70616fb4656c60549b4e70161f86d4ca): Total: 0.014 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
 Opening scene 'Assets/VirtualHand/Experiments/UpperLimbCore/NeuralifeUpperLimbLab.unity'
 [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
 Unloading 3 Unused Serialized files (Serialized files now loaded: 0)
 Loaded scene 'Assets/VirtualHand/Experiments/UpperLimbCore/NeuralifeUpperLimbLab.unity'
-	Deserialize:            2.017 ms
-	Integration:            130.740 ms
-	Integration of assets:  0.008 ms
-	Thread Wait Time:       0.010 ms
-	Total Operation Time:   132.774 ms
-Unloading 67 unused Assets / (18.7 MB). Loaded Objects now: 3857.
-Memory consumption went from 135.7 MB to 117.0 MB.
-Total: 3.186900 ms (FindLiveObjects: 0.219200 ms CreateObjectMapping: 0.029800 ms MarkObjects: 2.590300 ms  DeleteObjects: 0.347200 ms)
+	Deserialize:            1.776 ms
+	Integration:            129.604 ms
+	Integration of assets:  0.023 ms
+	Thread Wait Time:       0.018 ms
+	Total Operation Time:   131.420 ms
+Unloading 67 unused Assets / (0.8 MB). Loaded Objects now: 3862.
+Memory consumption went from 117.3 MB to 116.5 MB.
+Total: 3.393300 ms (FindLiveObjects: 0.222200 ms CreateObjectMapping: 0.029500 ms MarkObjects: 2.793100 ms  DeleteObjects: 0.348000 ms)
 
-Created GICache directory at C:/Users/Ait/AppData/LocalLow/Unity/Caches/GiCache. Took: 0.044s, timestamps: [15.918 - 15.963]
+Created GICache directory at C:/Users/Ait/AppData/LocalLow/Unity/Caches/GiCache. Took: 0.044s, timestamps: [11.081 - 11.125]
 gi::BakeBackendSwitch: switching bake backend from 3 to 1.
-[00:00:00] Builtin Sky manager started.
-[00:00:00] Finished 1 Bake Ambient Probe job (0.00s execute, 0.00s integrate, 0.01s wallclock)
-[00:00:00] Finished 1 Bake Ambient Probe job (0.00s execute, 0.00s integrate, 0.01s wallclock)
+GfxDevice renderer is null. Unity cannot update the Ambient Probe and Reflection Probes that the SkyManager generates. Run the Editor without the -nographics argument or generate lighting for your scene.
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEditor.BuildPipeline:BuildPlayerInternal (string[],string,string,UnityEditor.BuildTargetGroup,UnityEditor.BuildTarget,int,UnityEditor.BuildOptions,string[])
+UnityEditor.BuildPipeline:BuildPlayer (string[],string,string,UnityEditor.BuildTargetGroup,UnityEditor.BuildTarget,int,UnityEditor.BuildOptions,string[])
+UnityEditor.BuildPipeline:BuildPlayer (UnityEditor.BuildPlayerOptions)
+Neuralife.VirtualHand.Editor.UpperLimbLabBuilder:BuildWindowsPlayer () (at Assets/VirtualHand/Scripts/Editor/UpperLimbLabBuilder.cs:158)
+
+[Assets/VirtualHand/Scripts/Editor/UpperLimbLabBuilder.cs line 158]
+
 
 
 Mono dependencies included in the build
@@ -610,22 +454,22 @@ Dependency assembly - System.ServiceModel.Internals.dll
 Dependency assembly - Unity.XR.OpenXR.Features.RuntimeDebugger.dll
 
 [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
-Unloading 60 Unused Serialized files (Serialized files now loaded: 0)
-Unloading 613 unused Assets / (1.6 MB). Loaded Objects now: 2793.
-Memory consumption went from 145.1 MB to 143.6 MB.
-Total: 4.733800 ms (FindLiveObjects: 0.108400 ms CreateObjectMapping: 0.026500 ms MarkObjects: 3.604300 ms  DeleteObjects: 0.994300 ms)
+Unloading 59 Unused Serialized files (Serialized files now loaded: 0)
+Unloading 613 unused Assets / (1.6 MB). Loaded Objects now: 2787.
+Memory consumption went from 144.6 MB to 143.0 MB.
+Total: 3.740200 ms (FindLiveObjects: 0.107200 ms CreateObjectMapping: 0.028100 ms MarkObjects: 2.848300 ms  DeleteObjects: 0.755900 ms)
 
 [EnlightenBakeManager] m_Clear = false;
 Unloading 0 Unused Serialized files (Serialized files now loaded: 0)
-Unloading 0 unused Assets / (25.1 KB). Loaded Objects now: 2793.
-Memory consumption went from 143.5 MB to 143.4 MB.
-Total: 2.405700 ms (FindLiveObjects: 0.117300 ms CreateObjectMapping: 0.023300 ms MarkObjects: 2.261500 ms  DeleteObjects: 0.003200 ms)
+Unloading 0 unused Assets / (24.7 KB). Loaded Objects now: 2787.
+Memory consumption went from 142.9 MB to 142.9 MB.
+Total: 2.069900 ms (FindLiveObjects: 0.076600 ms CreateObjectMapping: 0.022800 ms MarkObjects: 1.967300 ms  DeleteObjects: 0.002900 ms)
 
 [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
 Unloading 1 Unused Serialized files (Serialized files now loaded: 0)
-Unloading 169 unused Assets / (132.5 MB). Loaded Objects now: 2793.
-Memory consumption went from 272.7 MB to 140.2 MB.
-Total: 15.666400 ms (FindLiveObjects: 0.099300 ms CreateObjectMapping: 0.022600 ms MarkObjects: 2.820600 ms  DeleteObjects: 12.723400 ms)
+Unloading 169 unused Assets / (132.1 MB). Loaded Objects now: 2787.
+Memory consumption went from 271.7 MB to 139.7 MB.
+Total: 15.010300 ms (FindLiveObjects: 0.093400 ms CreateObjectMapping: 0.023000 ms MarkObjects: 2.836800 ms  DeleteObjects: 12.056500 ms)
 
 Compiling shader "Standard" pass "FORWARD" (vp)
     Full variant space:         1328
@@ -634,7 +478,7 @@ Compiling shader "Standard" pass "FORWARD" (vp)
     After scriptable stripping: 32
     Processed in 0.00 seconds
     starting compilation...
-    finished in 0.00 seconds. Local cache hits 32 (0.15s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
+    finished in 0.11 seconds. Local cache hits 32 (3.45s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
     Prepared data for serialisation in 0.00s
 Compiling shader "Standard" pass "FORWARD" (fp)
     Full variant space:         1008
@@ -652,7 +496,7 @@ Compiling shader "Standard" pass "FORWARD_DELTA" (vp)
     After scriptable stripping: 52
     Processed in 0.00 seconds
     starting compilation...
-    finished in 0.01 seconds. Local cache hits 52 (0.15s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
+    finished in 0.00 seconds. Local cache hits 52 (0.11s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
     Prepared data for serialisation in 0.00s
 Compiling shader "Standard" pass "FORWARD_DELTA" (fp)
     Full variant space:         376
@@ -661,7 +505,7 @@ Compiling shader "Standard" pass "FORWARD_DELTA" (fp)
     After scriptable stripping: 52
     Processed in 0.00 seconds
     starting compilation...
-    finished in 0.01 seconds. Local cache hits 52 (0.17s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
+    finished in 0.00 seconds. Local cache hits 52 (0.11s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
     Prepared data for serialisation in 0.00s
 Compiling shader "Standard" pass "ShadowCaster" (vp)
     Full variant space:         8
@@ -670,7 +514,7 @@ Compiling shader "Standard" pass "ShadowCaster" (vp)
     After scriptable stripping: 8
     Processed in 0.00 seconds
     starting compilation...
-    finished in 0.00 seconds. Local cache hits 8 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
+    finished in 0.00 seconds. Local cache hits 8 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
     Prepared data for serialisation in 0.00s
 Compiling shader "Standard" pass "ShadowCaster" (fp)
     Full variant space:         8
@@ -688,7 +532,7 @@ Compiling shader "Standard" pass "DEFERRED" (vp)
     After scriptable stripping: 16
     Processed in 0.00 seconds
     starting compilation...
-    finished in 0.00 seconds. Local cache hits 16 (0.02s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
+    finished in 0.00 seconds. Local cache hits 16 (0.03s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
     Prepared data for serialisation in 0.00s
 Compiling shader "Standard" pass "DEFERRED" (fp)
     Full variant space:         152
@@ -706,7 +550,7 @@ Compiling shader "Standard" pass "FORWARD" (vp)
     After scriptable stripping: 32
     Processed in 0.00 seconds
     starting compilation...
-    finished in 0.00 seconds. Local cache hits 32 (0.06s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
+    finished in 0.00 seconds. Local cache hits 32 (0.08s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
     Prepared data for serialisation in 0.00s
 Compiling shader "Standard" pass "FORWARD" (fp)
     Full variant space:         296
@@ -724,7 +568,7 @@ Compiling shader "Standard" pass "FORWARD_DELTA" (vp)
     After scriptable stripping: 40
     Processed in 0.00 seconds
     starting compilation...
-    finished in 0.00 seconds. Local cache hits 40 (0.08s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
+    finished in 0.00 seconds. Local cache hits 40 (0.11s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
     Prepared data for serialisation in 0.00s
 Compiling shader "Standard" pass "FORWARD_DELTA" (fp)
     Full variant space:         280
@@ -733,7 +577,7 @@ Compiling shader "Standard" pass "FORWARD_DELTA" (fp)
     After scriptable stripping: 40
     Processed in 0.00 seconds
     starting compilation...
-    finished in 0.00 seconds. Local cache hits 40 (0.13s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
+    finished in 0.00 seconds. Local cache hits 40 (0.09s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
     Prepared data for serialisation in 0.00s
 Compiling shader "Standard" pass "ShadowCaster" (vp)
     Full variant space:         4
@@ -742,7 +586,7 @@ Compiling shader "Standard" pass "ShadowCaster" (vp)
     After scriptable stripping: 8
     Processed in 0.00 seconds
     starting compilation...
-    finished in 0.00 seconds. Local cache hits 8 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
+    finished in 0.00 seconds. Local cache hits 8 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
     Prepared data for serialisation in 0.00s
 Compiling shader "Standard" pass "ShadowCaster" (fp)
     Full variant space:         4
@@ -751,7 +595,7 @@ Compiling shader "Standard" pass "ShadowCaster" (fp)
     After scriptable stripping: 8
     Processed in 0.00 seconds
     starting compilation...
-    finished in 0.00 seconds. Local cache hits 8 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
+    finished in 0.00 seconds. Local cache hits 8 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
     Prepared data for serialisation in 0.00s
 Serialized binary data for shader Standard in 0.00s
     d3d11 (total internal programs: 344, unique: 244)
@@ -782,7 +626,7 @@ Compiling shader "glTF/PbrMetallicRoughness" pass "FORWARD" (vp)
     After scriptable stripping: 32
     Processed in 0.00 seconds
     starting compilation...
-    finished in 0.00 seconds. Local cache hits 32 (0.12s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
+    finished in 0.00 seconds. Local cache hits 32 (0.15s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
     Prepared data for serialisation in 0.00s
 Compiling shader "glTF/PbrMetallicRoughness" pass "FORWARD" (fp)
     Full variant space:         1008
@@ -800,7 +644,7 @@ Compiling shader "glTF/PbrMetallicRoughness" pass "FORWARD_DELTA" (vp)
     After scriptable stripping: 52
     Processed in 0.00 seconds
     starting compilation...
-    finished in 0.00 seconds. Local cache hits 52 (0.14s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
+    finished in 0.01 seconds. Local cache hits 52 (0.13s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
     Prepared data for serialisation in 0.00s
 Compiling shader "glTF/PbrMetallicRoughness" pass "FORWARD_DELTA" (fp)
     Full variant space:         376
@@ -809,7 +653,7 @@ Compiling shader "glTF/PbrMetallicRoughness" pass "FORWARD_DELTA" (fp)
     After scriptable stripping: 52
     Processed in 0.00 seconds
     starting compilation...
-    finished in 0.01 seconds. Local cache hits 52 (0.15s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
+    finished in 0.01 seconds. Local cache hits 52 (0.14s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
     Prepared data for serialisation in 0.00s
 Compiling shader "glTF/PbrMetallicRoughness" pass "ShadowCaster" (vp)
     Full variant space:         8
@@ -827,7 +671,7 @@ Compiling shader "glTF/PbrMetallicRoughness" pass "ShadowCaster" (fp)
     After scriptable stripping: 8
     Processed in 0.00 seconds
     starting compilation...
-    finished in 0.00 seconds. Local cache hits 8 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
+    finished in 0.00 seconds. Local cache hits 8 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
     Prepared data for serialisation in 0.00s
 Compiling shader "glTF/PbrMetallicRoughness" pass "DEFERRED" (vp)
     Full variant space:         152
@@ -845,7 +689,7 @@ Compiling shader "glTF/PbrMetallicRoughness" pass "DEFERRED" (fp)
     After scriptable stripping: 16
     Processed in 0.00 seconds
     starting compilation...
-    finished in 0.00 seconds. Local cache hits 16 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
+    finished in 0.00 seconds. Local cache hits 16 (0.02s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
     Prepared data for serialisation in 0.00s
 Compiling shader "glTF/PbrMetallicRoughness" pass "FORWARD" (vp)
     Full variant space:         416
@@ -854,7 +698,7 @@ Compiling shader "glTF/PbrMetallicRoughness" pass "FORWARD" (vp)
     After scriptable stripping: 32
     Processed in 0.00 seconds
     starting compilation...
-    finished in 0.00 seconds. Local cache hits 32 (0.05s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
+    finished in 0.00 seconds. Local cache hits 32 (0.06s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
     Prepared data for serialisation in 0.00s
 Compiling shader "glTF/PbrMetallicRoughness" pass "FORWARD" (fp)
     Full variant space:         296
@@ -863,7 +707,7 @@ Compiling shader "glTF/PbrMetallicRoughness" pass "FORWARD" (fp)
     After scriptable stripping: 16
     Processed in 0.00 seconds
     starting compilation...
-    finished in 0.00 seconds. Local cache hits 16 (0.02s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
+    finished in 0.00 seconds. Local cache hits 16 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
     Prepared data for serialisation in 0.00s
 Compiling shader "glTF/PbrMetallicRoughness" pass "FORWARD_DELTA" (vp)
     Full variant space:         280
@@ -872,7 +716,7 @@ Compiling shader "glTF/PbrMetallicRoughness" pass "FORWARD_DELTA" (vp)
     After scriptable stripping: 40
     Processed in 0.00 seconds
     starting compilation...
-    finished in 0.00 seconds. Local cache hits 40 (0.12s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
+    finished in 0.01 seconds. Local cache hits 40 (0.14s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
     Prepared data for serialisation in 0.00s
 Compiling shader "glTF/PbrMetallicRoughness" pass "FORWARD_DELTA" (fp)
     Full variant space:         280
@@ -881,7 +725,7 @@ Compiling shader "glTF/PbrMetallicRoughness" pass "FORWARD_DELTA" (fp)
     After scriptable stripping: 40
     Processed in 0.00 seconds
     starting compilation...
-    finished in 0.00 seconds. Local cache hits 40 (0.11s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
+    finished in 0.00 seconds. Local cache hits 40 (0.08s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
     Prepared data for serialisation in 0.00s
 Compiling shader "glTF/PbrMetallicRoughness" pass "ShadowCaster" (vp)
     Full variant space:         4
@@ -975,7 +819,7 @@ Compiling shader "Legacy Shaders/Diffuse" pass "FORWARD" (fp)
     After scriptable stripping: 8
     Processed in 0.00 seconds
     starting compilation...
-    finished in 0.00 seconds. Local cache hits 8 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
+    finished in 0.00 seconds. Local cache hits 8 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
     Prepared data for serialisation in 0.00s
 Compiling shader "Legacy Shaders/Diffuse" pass "FORWARD" (vp)
     Full variant space:         20
@@ -1224,24 +1068,6 @@ Compiling shader "Hidden/Internal-ScreenSpaceShadows" pass "" (vp)
     After scriptable stripping: 8
     Processed in 0.00 seconds
     starting compilation...
-    finished in 0.00 seconds. Local cache hits 8 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
-    Prepared data for serialisation in 0.00s
-Compiling shader "Hidden/Internal-ScreenSpaceShadows" pass "" (fp)
-    Full variant space:         4
-    After settings filtering:   4
-    After built-in stripping:   8
-    After scriptable stripping: 8
-    Processed in 0.00 seconds
-    starting compilation...
-    finished in 0.00 seconds. Local cache hits 8 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
-    Prepared data for serialisation in 0.00s
-Compiling shader "Hidden/Internal-ScreenSpaceShadows" pass "" (vp)
-    Full variant space:         4
-    After settings filtering:   4
-    After built-in stripping:   8
-    After scriptable stripping: 8
-    Processed in 0.00 seconds
-    starting compilation...
     finished in 0.00 seconds. Local cache hits 8 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
     Prepared data for serialisation in 0.00s
 Compiling shader "Hidden/Internal-ScreenSpaceShadows" pass "" (fp)
@@ -1279,6 +1105,24 @@ Compiling shader "Hidden/Internal-ScreenSpaceShadows" pass "" (vp)
     Processed in 0.00 seconds
     starting compilation...
     finished in 0.00 seconds. Local cache hits 8 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
+    Prepared data for serialisation in 0.00s
+Compiling shader "Hidden/Internal-ScreenSpaceShadows" pass "" (fp)
+    Full variant space:         4
+    After settings filtering:   4
+    After built-in stripping:   8
+    After scriptable stripping: 8
+    Processed in 0.00 seconds
+    starting compilation...
+    finished in 0.00 seconds. Local cache hits 8 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
+    Prepared data for serialisation in 0.00s
+Compiling shader "Hidden/Internal-ScreenSpaceShadows" pass "" (vp)
+    Full variant space:         4
+    After settings filtering:   4
+    After built-in stripping:   8
+    After scriptable stripping: 8
+    Processed in 0.00 seconds
+    starting compilation...
+    finished in 0.00 seconds. Local cache hits 8 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
     Prepared data for serialisation in 0.00s
 Compiling shader "Hidden/Internal-ScreenSpaceShadows" pass "" (fp)
     Full variant space:         4
@@ -1378,7 +1222,7 @@ Compiling shader "Hidden/Internal-DeferredShading" pass "" (vp)
     After scriptable stripping: 52
     Processed in 0.00 seconds
     starting compilation...
-    finished in 0.01 seconds. Local cache hits 52 (0.14s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
+    finished in 0.01 seconds. Local cache hits 52 (0.15s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
     Prepared data for serialisation in 0.00s
 Compiling shader "Hidden/Internal-DeferredShading" pass "" (fp)
     Full variant space:         94
@@ -1387,7 +1231,7 @@ Compiling shader "Hidden/Internal-DeferredShading" pass "" (fp)
     After scriptable stripping: 52
     Processed in 0.00 seconds
     starting compilation...
-    finished in 0.00 seconds. Local cache hits 52 (0.11s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
+    finished in 0.01 seconds. Local cache hits 52 (0.17s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
     Prepared data for serialisation in 0.00s
 Compiling shader "Hidden/Internal-DeferredShading" pass "" (vp)
     Full variant space:         1
@@ -2070,7 +1914,7 @@ Compiling shader "UI/DefaultETC1" pass "Default" (vp)
     After scriptable stripping: 8
     Processed in 0.00 seconds
     starting compilation...
-    finished in 0.00 seconds. Local cache hits 8 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
+    finished in 0.00 seconds. Local cache hits 8 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
     Prepared data for serialisation in 0.00s
 Compiling shader "UI/DefaultETC1" pass "Default" (fp)
     Full variant space:         4
@@ -2079,7 +1923,7 @@ Compiling shader "UI/DefaultETC1" pass "Default" (fp)
     After scriptable stripping: 8
     Processed in 0.00 seconds
     starting compilation...
-    finished in 0.00 seconds. Local cache hits 8 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
+    finished in 0.00 seconds. Local cache hits 8 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants
     Prepared data for serialisation in 0.00s
 Serialized binary data for shader UI/DefaultETC1 in 0.00s
     d3d11 (total internal programs: 16, unique: 16)
@@ -2695,25 +2539,25 @@ Serialized binary data for shader Hidden/TextCore/Distance Field SSD in 0.00s
 Starting: D:\SoftwareManagement\Unity\2022.3.62f3c1\Editor\Data\bee_backend.exe --ipc --dagfile="Library/Bee/Player51ed2264.dag" --profile="Library/Bee/backend1.traceevents" Player
 WorkingDir: C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261204/codex-upper-limb-core-r1
 DisplayProgressbar: Incremental Player Build
-ExitCode: 0 Duration: 0s168ms
-Refreshing native plugins compatible for Editor in 22.46 ms, found 6 plugins.
+ExitCode: 0 Duration: 0s177ms
+Refreshing native plugins compatible for Editor in 12.83 ms, found 6 plugins.
 Preloading 0 native plugins for Editor in 0.00 ms.
 
 -------------------------------------------------------------------------------
 Build Report
 Uncompressed usage by category (Percentages based on user generated assets only):
-Textures               27.5 mb	 81.7%
-Meshes                 5.0 mb	 14.8%
+Textures               27.3 mb	 81.7%
+Meshes                 5.0 mb	 14.9%
 Animations             649.9 kb	 1.9%
 Sounds                 0.0 kb	 0.0%
 Shaders                166.6 kb	 0.5%
-Other Assets           198.1 kb	 0.6%
+Other Assets           198.2 kb	 0.6%
 Levels                 0.0 kb	 0.0%
-Scripts                130.8 kb	 0.4%
+Scripts                131.0 kb	 0.4%
 Included DLLs          0.0 kb	 0.0%
-File headers           33.1 kb	 0.1%
-Total User Assets      33.6 mb	 100.0%
-Complete build size    102.9 mb
+File headers           33.2 kb	 0.1%
+Total User Assets      33.5 mb	 100.0%
+Complete build size    102.8 mb
 Used Assets and files from the Resources folder, sorted by uncompressed size:
  18.2 mb	 17.7% Assets/VirtualHand/Models/ElenaFF/ElenaHand_R.glb
  2.7 mb	 2.6% Built-in Texture2D: Splash Screen Unity Logo
@@ -2728,7 +2572,6 @@ Used Assets and files from the Resources folder, sorted by uncompressed size:
  682.8 kb	 0.6% Assets/VirtualHand/Models/FullBody/Textures/Shoes.png
  682.8 kb	 0.6% Assets/VirtualHand/Models/FullBody/Textures/Skin.png
  146.5 kb	 0.1% Assets/VirtualHand/Resources/Fonts/NotoSansCJK_Subset.ttf
- 128.2 kb	 0.1% Built-in Cubemap:
  83.6 kb	 0.1% Packages/com.unity.cloud.gltfast/Runtime/Shader/Built-In/glTFPbrMetallicRoughness.shader
  83.5 kb	 0.1% Resources/unity_builtin_extra
  21.0 kb	 0.0% Assets/VirtualHand/Resources/Rig/ElenaFF/ElenaNativeRig_R.asset
@@ -2801,6 +2644,7 @@ Used Assets and files from the Resources folder, sorted by uncompressed size:
  0.2 kb	 0.0% Packages/com.unity.test-framework/UnityEngine.TestRunner/Assertions/UnexpectedLogMessageException.cs
  0.2 kb	 0.0% Packages/com.unity.inputsystem/InputSystem/Plugins/UI/StandaloneInputModuleEditor.cs
  0.2 kb	 0.0% Packages/com.unity.inputsystem/InputSystem/Plugins/UI/InputSystemUIInputModuleEditor.cs
+ 0.2 kb	 0.0% Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbPhysicalGraspPort.cs
  0.2 kb	 0.0% Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbLabEvidenceCapture.cs
  0.2 kb	 0.0% Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs
  0.2 kb	 0.0% Assets/VirtualHand/Scripts/Runtime/Tracking/SyntheticHandFrameProducer.cs
@@ -3901,255 +3745,47 @@ Used Assets and files from the Resources folder, sorted by uncompressed size:
  0.1 kb	 0.0% Packages/com.unity.cloud.gltfast/Runtime/Scripts/Schema/Mesh.cs
 -------------------------------------------------------------------------------
 Unloading 79 Unused Serialized files (Serialized files now loaded: 0)
-Unloading 93 unused Assets / (1.3 MB). Loaded Objects now: 2801.
-Memory consumption went from 120.8 MB to 119.4 MB.
-Total: 4.670900 ms (FindLiveObjects: 0.231700 ms CreateObjectMapping: 0.033300 ms MarkObjects: 3.677800 ms  DeleteObjects: 0.727200 ms)
+Unloading 93 unused Assets / (1.3 MB). Loaded Objects now: 2794.
+Memory consumption went from 120.2 MB to 118.9 MB.
+Total: 3.669700 ms (FindLiveObjects: 0.161800 ms CreateObjectMapping: 0.023700 ms MarkObjects: 2.963000 ms  DeleteObjects: 0.520800 ms)
 
 DisplayProgressNotification: Build Successful
 Build Finished, Result: Success.
-##utp:{"type":"PlayerBuildInfo","version":2,"phase":"Immediate","time":1796356433328,"processId":69368,"steps":[{"description":"Preprocess Player","duration":23},{"description":"Prepare For Build","duration":3},{"description":"ProducePlayerScriptAssemblies","duration":2770},{"description":"Verify Build setup","duration":16},{"description":"Prepare assets for target platform","duration":16},{"description":"Prepare splash screen","duration":1},{"description":"Building scenes","duration":289},{"description":"Build scripts DLLs","duration":1185},{"description":"Build GlobalGameManagers file","duration":76},{"description":"Writing asset files","duration":193},{"description":"Building Resources/unity_builtin_extra","duration":134},{"description":"Write data build dirty tracking information","duration":75},{"description":"Postprocess built player","duration":474}],"duration":5255}
+##utp:{"type":"PlayerBuildInfo","version":2,"phase":"Immediate","time":1796358584215,"processId":29324,"steps":[{"description":"Preprocess Player","duration":26},{"description":"Prepare For Build","duration":3},{"description":"ProducePlayerScriptAssemblies","duration":920},{"description":"Verify Build setup","duration":15},{"description":"Prepare assets for target platform","duration":16},{"description":"Prepare splash screen","duration":1},{"description":"Building scenes","duration":233},{"description":"Build scripts DLLs","duration":948},{"description":"Build GlobalGameManagers file","duration":74},{"description":"Writing asset files","duration":310},{"description":"Building Resources/unity_builtin_extra","duration":138},{"description":"Write data build dirty tracking information","duration":77},{"description":"Postprocess built player","duration":412}],"duration":3173}
 [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
 Unloading 2 Unused Serialized files (Serialized files now loaded: 0)
 Loaded scene 'Temp/__Backupscenes/0.backup'
-	Deserialize:            3.910 ms
-	Integration:            140.322 ms
+	Deserialize:            3.460 ms
+	Integration:            146.079 ms
 	Integration of assets:  0.016 ms
-	Thread Wait Time:       0.013 ms
-	Total Operation Time:   144.261 ms
-Unloading 0 unused Assets / (0 B). Loaded Objects now: 3853.
-Memory consumption went from 118.7 MB to 118.7 MB.
-Total: 3.073300 ms (FindLiveObjects: 0.216400 ms CreateObjectMapping: 0.028900 ms MarkObjects: 2.821700 ms  DeleteObjects: 0.005700 ms)
+	Thread Wait Time:       0.017 ms
+	Total Operation Time:   149.572 ms
+Unloading 0 unused Assets / (0.8 KB). Loaded Objects now: 3852.
+Memory consumption went from 118.2 MB to 118.2 MB.
+Total: 3.102400 ms (FindLiveObjects: 0.227100 ms CreateObjectMapping: 0.031100 ms MarkObjects: 2.838800 ms  DeleteObjects: 0.004800 ms)
 
-[UpperLimbLabBuilder] Built Windows player: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261204\UpperLimbLabBuild-r1\NeuralifeUpperLimbLab.exe | size=107918469 bytes
+[UpperLimbLabBuilder] Built Windows player: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261204\UpperLimbLabBuild-r1\NeuralifeUpperLimbLab.exe | size=107790413 bytes
 UnityEngine.StackTraceUtility:ExtractStackTrace ()
 UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
 UnityEngine.Logger:Log (UnityEngine.LogType,object)
 UnityEngine.Debug:Log (object)
-Neuralife.VirtualHand.Editor.UpperLimbLabBuilder:BuildWindowsPlayer () (at Assets/VirtualHand/Scripts/Editor/UpperLimbLabBuilder.cs:157)
+Neuralife.VirtualHand.Editor.UpperLimbLabBuilder:BuildWindowsPlayer () (at Assets/VirtualHand/Scripts/Editor/UpperLimbLabBuilder.cs:162)
 
-(Filename: Assets/VirtualHand/Scripts/Editor/UpperLimbLabBuilder.cs Line: 157)
+(Filename: Assets/VirtualHand/Scripts/Editor/UpperLimbLabBuilder.cs Line: 162)
 
-Batchmode quit successfully invoked - shutting down!
-Start importing ProjectSettings/ProjectSettings.asset using Guid(00000000000000004000000000000000) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
- -> (artifact id: '6751c620795f1952d3e9292c2ed77ad3') in 0.005370 seconds
-Refreshing native plugins compatible for Editor in 35.34 ms, found 6 plugins.
-Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=8c3009887a0efd945bda6b3f6b0a6efd): Total: 0.085 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-[PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
-Input System module state changed to: ShutdownInProgress.
-Input System polling thread exited.
-Input System module state changed to: Shutdown.
-[Licensing::IpcConnector] LicenseClient-Ait-notifications channel disconnected successfully.
-[Licensing::IpcConnector] LicenseClient-Ait channel disconnected successfully.
-Cleanup mono
-[Performance] WinEditorMain                                                                                                                                :        1 samples, Peak.  4.53 s (1.0x), Avg.  4.53 s, Total. 4.526 s (23.7%)
-[Performance] WinEditorMain.ConfigureCrashHandler                                                                                                          :        1 samples, Peak.  20.1 us (1.0x), Avg.  20.1 us, Total. 20.10 us (0.0%)
-[Performance] WinEditorMain.CurlRequestInitialize                                                                                                          :        1 samples, Peak.   370 us (1.0x), Avg.   370 us, Total. 370.3 us (0.0%)
-[Performance] WinEditorMain.SetupLogFile                                                                                                                   :        1 samples, Peak.   472 us (1.0x), Avg.   472 us, Total. 471.6 us (0.0%)
-[Performance] WinEditorMain.RunNativeTestsIfRequiredAndExit                                                                                                :        1 samples, Peak.   200 ns (1.0x), Avg.   200 ns, Total. 200.0 ns (0.0%)
-[Performance] WinEditorMain.Licensing                                                                                                                      :        1 samples, Peak.  4.46 s (1.0x), Avg.  4.46 s, Total. 4.459 s (23.3%)
-[Performance] WinEditorMain.InitializeCrashHandler                                                                                                         :        1 samples, Peak.  12.4 ms (1.0x), Avg.  12.4 ms, Total. 12.37 ms (0.1%)
-[Performance] WinEditorMain.CreateApplication                                                                                                              :        1 samples, Peak.  97.4 us (1.0x), Avg.  97.4 us, Total. 97.40 us (0.0%)
-[Performance] Application.InitializeProject                                                                                                                :        1 samples, Peak.  7.98 s (1.0x), Avg.  7.98 s, Total. 7.984 s (41.8%)
-[Performance] Application.PackageManager.StartServer                                                                                                       :        1 samples, Peak.  16.3 ms (1.0x), Avg.  16.3 ms, Total. 16.35 ms (0.1%)
-[Performance] Application.AcquireProjectLock                                                                                                               :        1 samples, Peak.  13.9 ms (1.0x), Avg.  13.9 ms, Total. 13.89 ms (0.1%)
-[Performance] Application.InitializeEngineNoGraphics                                                                                                       :        1 samples, Peak.  46.2 ms (1.0x), Avg.  46.2 ms, Total. 46.17 ms (0.2%)
-[Performance] Application.PackageManager.Initialize                                                                                                        :        1 samples, Peak.   210 ms (1.0x), Avg.   210 ms, Total. 210.1 ms (1.1%)
-[Performance] Connecting to Package Manager                                                                                                                :       22 samples, Peak.  70.5 us (18.6x), Avg.  3.80 us, Total. 83.50 us (0.0%)
-[Performance] Application.EngineGraphics.Initialize                                                                                                        :        1 samples, Peak.   152 ms (1.0x), Avg.   152 ms, Total. 152.3 ms (0.8%)
-[Performance] Application.GI.Initialize                                                                                                                    :        1 samples, Peak.  4.07 ms (1.0x), Avg.  4.07 ms, Total. 4.065 ms (0.0%)
-[Performance] Application.LoadAllDefaultResourcesFromEditor                                                                                                :        1 samples, Peak.  1.17 ms (1.0x), Avg.  1.17 ms, Total. 1.168 ms (0.0%)
-[Performance] Application.LoadMonoAssemblies                                                                                                               :        1 samples, Peak.   363 ms (1.0x), Avg.   363 ms, Total. 363.3 ms (1.9%)
-[Performance] RestoreManagedReferences                                                                                                                     :        2 samples, Peak.  21.0 ms (2.0x), Avg.  10.5 ms, Total. 21.01 ms (0.1%)
-[Performance] InitializeOnLoad DrivenRectTransformUndo                                                                                                     :        2 samples, Peak.   266 us (1.1x), Avg.   244 us, Total. 488.6 us (0.0%)
-[Performance] InitializeOnLoad SceneSearch                                                                                                                 :        2 samples, Peak.  85.6 us (1.0x), Avg.  84.2 us, Total. 168.3 us (0.0%)
-[Performance] InitializeOnLoad CloudBuild                                                                                                                  :        2 samples, Peak.  2.60 us (1.0x), Avg.  2.50 us, Total. 5.000 us (0.0%)
-[Performance] InitializeOnLoad NativeFormatImporterUtility                                                                                                 :        2 samples, Peak.  1.80 ms (1.2x), Avg.  1.45 ms, Total. 2.893 ms (0.0%)
-[Performance] InitializeOnLoad SearchService                                                                                                               :        2 samples, Peak.  73.5 us (1.1x), Avg.  69.5 us, Total. 139.0 us (0.0%)
-[Performance] InitializeOnLoad SettingsService                                                                                                             :        2 samples, Peak.  8.10 us (1.4x), Avg.  5.80 us, Total. 11.60 us (0.0%)
-[Performance] InitializeOnLoad WindowLayout                                                                                                                :        2 samples, Peak.   382 us (1.0x), Avg.   367 us, Total. 733.7 us (0.0%)
-[Performance] InitializeOnLoad AssetStoreContext                                                                                                           :        2 samples, Peak.  13.7 ms (1.0x), Avg.  13.3 ms, Total. 26.64 ms (0.1%)
-[Performance] InitializeOnLoad PoolManager                                                                                                                 :        2 samples, Peak.   727 us (1.3x), Avg.   568 us, Total. 1.135 ms (0.0%)
-[Performance] InitializeOnLoad MixerEffectDefinitionReloader                                                                                               :        2 samples, Peak.  2.00 ms (1.4x), Avg.  1.46 ms, Total. 2.917 ms (0.0%)
-[Performance] InitializeOnLoad ProjectSearch                                                                                                               :        2 samples, Peak.  41.6 us (1.1x), Avg.  38.3 us, Total. 76.60 us (0.0%)
-[Performance] InitializeOnLoad UISystemProfilerRenderService                                                                                               :        2 samples, Peak.  6.00 us (1.1x), Avg.  5.50 us, Total. 11.00 us (0.0%)
-[Performance] InitializeOnLoad EditMode                                                                                                                    :        2 samples, Peak.   234 us (1.1x), Avg.   213 us, Total. 425.3 us (0.0%)
-[Performance] InitializeOnLoad UnityConnect                                                                                                                :        2 samples, Peak.  26.2 us (1.1x), Avg.  24.2 us, Total. 48.50 us (0.0%)
-[Performance] InitializeOnLoad ManagedDebugger                                                                                                             :        2 samples, Peak.   310 us (1.1x), Avg.   291 us, Total. 582.5 us (0.0%)
-[Performance] InitializeOnLoad ShortcutIntegration                                                                                                         :        2 samples, Peak.  30.1 us (1.1x), Avg.  27.5 us, Total. 55.10 us (0.0%)
-[Performance] InitializeOnLoad AddComponentWindow                                                                                                          :        2 samples, Peak.  56.5 us (1.0x), Avg.  55.6 us, Total. 111.2 us (0.0%)
-[Performance] InitializeOnLoad ManagedDebuggerWindow                                                                                                       :        2 samples, Peak.  61.1 us (1.0x), Avg.  60.1 us, Total. 120.3 us (0.0%)
-[Performance] InitializeOnLoad CacheServerWindow                                                                                                           :        2 samples, Peak.  5.20 us (1.3x), Avg.  3.95 us, Total. 7.900 us (0.0%)
-[Performance] InitializeOnLoad PlayModeDownload                                                                                                            :        2 samples, Peak.  2.97 ms (1.9x), Avg.  1.53 ms, Total. 3.067 ms (0.0%)
-[Performance] InitializeOnLoad MenuItems                                                                                                                   :        2 samples, Peak.  58.3 us (1.2x), Avg.  49.3 us, Total. 98.60 us (0.0%)
-[Performance] InitializeOnLoad PrefabInstanceChangedListener                                                                                               :        2 samples, Peak.  67.8 us (1.0x), Avg.  65.9 us, Total. 131.9 us (0.0%)
-[Performance] InitializeOnLoad ObjectSelectorSearch                                                                                                        :        2 samples, Peak.  36.0 us (1.3x), Avg.  27.6 us, Total. 55.10 us (0.0%)
-[Performance] InitializeOnLoad EditorMonitor                                                                                                               :        2 samples, Peak.   412 us (1.3x), Avg.   319 us, Total. 638.3 us (0.0%)
-[Performance] InitializeOnLoad RetainedMode                                                                                                                :        2 samples, Peak.  1.23 ms (1.0x), Avg.  1.18 ms, Total. 2.370 ms (0.0%)
-[Performance] InitializeOnLoad EditorShaderLoader                                                                                                          :        2 samples, Peak.   322 us (1.0x), Avg.   321 us, Total. 642.4 us (0.0%)
-[Performance] InitializeOnLoad EditorDelegateRegistration                                                                                                  :        2 samples, Peak.   280 us (1.2x), Avg.   241 us, Total. 482.2 us (0.0%)
-[Performance] InitializeOnLoad UIDocumentHierarchyWatcher                                                                                                  :        2 samples, Peak.  32.4 us (1.0x), Avg.  31.7 us, Total. 63.40 us (0.0%)
-[Performance] InitializeOnLoad LiveReloadTrackerCreator                                                                                                    :        2 samples, Peak.   145 us (1.4x), Avg.   106 us, Total. 211.5 us (0.0%)
-[Performance] InitializeOnLoad UxmlObjectEditorFactories                                                                                                   :        2 samples, Peak.   299 us (1.1x), Avg.   262 us, Total. 524.1 us (0.0%)
-[Performance] InitializeOnLoad UXMLEditorFactories                                                                                                         :        2 samples, Peak.  28.1 ms (1.0x), Avg.  27.6 ms, Total. 55.15 ms (0.3%)
-[Performance] InitializeOnLoad PurchasingService                                                                                                           :        2 samples, Peak.  3.83 ms (1.0x), Avg.  3.73 ms, Total. 7.454 ms (0.0%)
-[Performance] InitializeOnLoad CloudBuildPoller                                                                                                            :        2 samples, Peak.  60.9 us (1.1x), Avg.  57.3 us, Total. 114.7 us (0.0%)
-[Performance] InitializeOnLoad EditorGameServicesAnalytics                                                                                                 :        2 samples, Peak.  1.47 ms (1.5x), Avg.   982 us, Total. 1.964 ms (0.0%)
-[Performance] InitializeOnLoad AnalyticsService                                                                                                            :        2 samples, Peak.  97.9 us (1.1x), Avg.  92.9 us, Total. 185.9 us (0.0%)
-[Performance] InitializeOnLoad BuildService                                                                                                                :        2 samples, Peak.   119 us (1.3x), Avg.  90.5 us, Total. 181.1 us (0.0%)
-[Performance] InitializeOnLoad AdsService                                                                                                                  :        2 samples, Peak.   179 us (1.0x), Avg.   179 us, Total. 357.2 us (0.0%)
-[Performance] InitializeOnLoad UDPService                                                                                                                  :        2 samples, Peak.  65.2 us (1.0x), Avg.  64.4 us, Total. 128.8 us (0.0%)
-[Performance] InitializeOnLoad CrashService                                                                                                                :        2 samples, Peak.  60.9 us (1.0x), Avg.  58.9 us, Total. 117.9 us (0.0%)
-[Performance] InitializeOnLoad ServicesRepository                                                                                                          :        2 samples, Peak.   200 ns (1.0x), Avg.   200 ns, Total. 400.0 ns (0.0%)
-[Performance] InitializeOnLoad SearchWindow                                                                                                                :        2 samples, Peak.  74.2 us (1.1x), Avg.  64.6 us, Total. 129.2 us (0.0%)
-[Performance] InitializeOnLoad CustomIndexers                                                                                                              :        2 samples, Peak.  9.94 ms (1.1x), Avg.  8.74 ms, Total. 17.48 ms (0.1%)
-[Performance] InitializeOnLoad SearchMonitor                                                                                                               :        2 samples, Peak.   550 us (1.0x), Avg.   547 us, Total. 1.093 ms (0.0%)
-[Performance] InitializeOnLoad ParameterControllerEditor                                                                                                   :        2 samples, Peak.   401 us (1.9x), Avg.   208 us, Total. 417.0 us (0.0%)
-[Performance] InitializeOnLoad LayerSettingsWindow                                                                                                         :        2 samples, Peak.  52.0 us (1.9x), Avg.  27.3 us, Total. 54.70 us (0.0%)
-[Performance] InitializeOnLoad PackageManagerHookGUIDConverter.RegisterPackagesEventHandler                                                                :        2 samples, Peak.   420 us (1.8x), Avg.   230 us, Total. 459.3 us (0.0%)
-[Performance] InitializeOnLoad EditorDragAndDrop.RegisterEditorClient                                                                                      :        2 samples, Peak.   146 us (1.2x), Avg.   123 us, Total. 246.5 us (0.0%)
-[Performance] InitializeOnLoad EditorEventCallbacks.InitializeFontAssetResourceChangeCallBacks                                                             :        2 samples, Peak.  1.05 ms (1.2x), Avg.   904 us, Total. 1.808 ms (0.0%)
-[Performance] InitializeOnLoad SceneTemplateService.Init                                                                                                   :        2 samples, Peak.   855 us (1.2x), Avg.   722 us, Total. 1.444 ms (0.0%)
-[Performance] InitializeOnLoad DiagnosticSwitchesConsoleMessage.Init                                                                                       :        2 samples, Peak.  3.89 ms (1.9x), Avg.  2.09 ms, Total. 4.180 ms (0.0%)
-[Performance] InitializeOnLoad MemoryProfilerCompilationGuard.InjectCompileGuard                                                                           :        2 samples, Peak.  88.0 us (1.1x), Avg.  80.1 us, Total. 160.2 us (0.0%)
-[Performance] InitializeOnLoad EditorWindow.Initialize                                                                                                     :        2 samples, Peak.   151 us (1.1x), Avg.   143 us, Total. 285.2 us (0.0%)
-[Performance] InitializeOnLoad AssetPostprocessingInternal.RefreshCustomDependencies                                                                       :        2 samples, Peak.  1.59 ms (1.5x), Avg.  1.09 ms, Total. 2.173 ms (0.0%)
-[Performance] InitializeOnLoad SysrootManager.Initialize                                                                                                   :        2 samples, Peak.  11.0 us (1.2x), Avg.  8.85 us, Total. 17.70 us (0.0%)
-[Performance] InitializeOnLoad PackageManagerWindow.EditorInitializedInSafeMode                                                                            :        2 samples, Peak.  14.0 ms (2.0x), Avg.  7.04 ms, Total. 14.09 ms (0.1%)
-[Performance] InitializeOnLoad ToolShortcutContext.Init                                                                                                    :        2 samples, Peak.   127 us (1.3x), Avg.  94.9 us, Total. 189.7 us (0.0%)
-[Performance] InitializeOnLoad SceneVisibilityManager.Initialize                                                                                           :        2 samples, Peak.  2.49 ms (1.7x), Avg.  1.50 ms, Total. 2.994 ms (0.0%)
-[Performance] InitializeOnLoad ScopedRegistryAddedPopup.SubscribeToRegistriesAdded                                                                         :        2 samples, Peak.  4.20 ms (2.0x), Avg.  2.12 ms, Total. 4.245 ms (0.0%)
-[Performance] AssemblyReloadEvents.afterAssemblyReload: UnityEditor.SceneTemplate.SceneTemplateService.AfterAssemblyReload                                 :        2 samples, Peak.  1.83 ms (1.8x), Avg.   995 us, Total. 1.990 ms (0.0%)
-[Performance] ProcessService.EditorAfterLoadAllAssemblies                                                                                                  :        2 samples, Peak.   203 us (1.2x), Avg.   172 us, Total. 343.2 us (0.0%)
-[Performance] Application.ReadLicenseInfo                                                                                                                  :        1 samples, Peak.  14.3 ms (1.0x), Avg.  14.3 ms, Total. 14.28 ms (0.1%)
-[Performance] Application.InitialRefresh                                                                                                                   :        1 samples, Peak.  6.32 s (1.0x), Avg.  6.32 s, Total. 6.319 s (33.1%)
-[Performance] ShaderImporter.SourceAssetModified                                                                                                           :        5 samples, Peak.  1000 ns (1.3x), Avg.   760 ns, Total. 3.800 us (0.0%)
-[Performance] ShaderIncludeImporter.SourceAssetModified                                                                                                    :        5 samples, Peak.  1.20 us (1.6x), Avg.   760 ns, Total. 3.800 us (0.0%)
-[Performance] Compiling Scripts                                                                                                                            :        1 samples, Peak.  3.28 s (1.0x), Avg.  3.28 s, Total. 3.278 s (17.2%)
-[Performance] AssemblyReloadEvents.beforeAssemblyReload: UnityEditor.SceneTemplate.SceneTemplateService.BeforeAssemblyReload                               :        1 samples, Peak.   355 us (1.0x), Avg.   355 us, Total. 355.1 us (0.0%)
-[Performance] PresetManagerPostProcessor.OnPreprocessAsset                                                                                                 :        6 samples, Peak.   705 us (4.3x), Avg.   166 us, Total. 995.4 us (0.0%)
-[Performance] CancelSplashScreenOnAssetChange.OnPreprocessAsset                                                                                            :        6 samples, Peak.  73.9 us (5.3x), Avg.  13.9 us, Total. 83.40 us (0.0%)
-[Performance] InitializeOnLoad InputSystem                                                                                                                 :        1 samples, Peak.  29.4 ms (1.0x), Avg.  29.4 ms, Total. 29.41 ms (0.2%)
-[Performance] InitializeOnLoad TouchSimulation                                                                                                             :        1 samples, Peak.  96.3 us (1.0x), Avg.  96.3 us, Total. 96.30 us (0.0%)
-[Performance] InitializeOnLoad XRGeneralSettingsPerBuildTarget                                                                                             :        1 samples, Peak.   268 us (1.0x), Avg.   268 us, Total. 268.2 us (0.0%)
-[Performance] InitializeOnLoad XRLegacyUninstaller                                                                                                         :        1 samples, Peak.  5.03 ms (1.0x), Avg.  5.03 ms, Total. 5.028 ms (0.0%)
-[Performance] InitializeOnLoad XRPackageInitializationBootstrap                                                                                            :        1 samples, Peak.  35.4 us (1.0x), Avg.  35.4 us, Total. 35.40 us (0.0%)
-[Performance] InitializeOnLoad XRPackageMetadataStore                                                                                                      :        1 samples, Peak.   235 us (1.0x), Avg.   235 us, Total. 234.7 us (0.0%)
-[Performance] InitializeOnLoad ScriptableSettingsInitializer                                                                                               :        1 samples, Peak.  91.1 us (1.0x), Avg.  91.1 us, Total. 91.10 us (0.0%)
-[Performance] InitializeOnLoad BuildValidator                                                                                                              :        1 samples, Peak.   321 us (1.0x), Avg.   321 us, Total. 321.3 us (0.0%)
-[Performance] InitializeOnLoad BuildHelperUtils                                                                                                            :        1 samples, Peak.  8.00 us (1.0x), Avg.  8.00 us, Total. 8.000 us (0.0%)
-[Performance] InitializeOnLoad BurstLoader                                                                                                                 :        1 samples, Peak.  1.31 s (1.0x), Avg.  1.31 s, Total. 1.307 s (6.8%)
-[Performance] InitializeOnLoad PackageSetupCheck                                                                                                           :        1 samples, Peak.  3.31 ms (1.0x), Avg.  3.31 ms, Total. 3.308 ms (0.0%)
-[Performance] InitializeOnLoad BackgroundWatcher                                                                                                           :        1 samples, Peak.  86.9 us (1.0x), Avg.  86.9 us, Total. 86.90 us (0.0%)
-[Performance] InitializeOnLoad UnityTestProtocolStarter                                                                                                    :        1 samples, Peak.   113 us (1.0x), Avg.   113 us, Total. 113.5 us (0.0%)
-[Performance] InitializeOnLoad TestStarter                                                                                                                 :        1 samples, Peak.   334 us (1.0x), Avg.   334 us, Total. 333.9 us (0.0%)
-[Performance] InitializeOnLoad RerunCallbackInitializer                                                                                                    :        1 samples, Peak.  4.68 ms (1.0x), Avg.  4.68 ms, Total. 4.676 ms (0.0%)
-[Performance] InitializeOnLoad PrefabLayoutRebuilder                                                                                                       :        1 samples, Peak.   518 us (1.0x), Avg.   518 us, Total. 517.9 us (0.0%)
-[Performance] InitializeOnLoad CoreUtilsAnalytics.RegisterEvents                                                                                           :        1 samples, Peak.   312 us (1.0x), Avg.   312 us, Total. 311.5 us (0.0%)
-[Performance] InitializeOnLoad $BurstDirectCallInitializer.Initialize                                                                                      :        2 samples, Peak.  9.09 ms (1.6x), Avg.  5.64 ms, Total. 11.27 ms (0.1%)
-[Performance] InitializeOnLoad OpenXRFeatureSetManager.InitializeOnLoad                                                                                    :        1 samples, Peak.   306 us (1.0x), Avg.   306 us, Total. 305.8 us (0.0%)
-[Performance] InitializeOnLoad OpenXRProjectValidationRulesSetup.OpenXRProjectValidationCheck                                                              :        1 samples, Peak.  15.8 ms (1.0x), Avg.  15.8 ms, Total. 15.80 ms (0.1%)
-[Performance] InitializeOnLoad OpenXRChooseRuntimeLibraries.InitializeOnLoad                                                                               :        1 samples, Peak.  1.07 ms (1.0x), Avg.  1.07 ms, Total. 1.072 ms (0.0%)
-[Performance] InitializeOnLoad OpenXRInput.RegisterFeatureLayouts                                                                                          :        1 samples, Peak.   656 us (1.0x), Avg.   656 us, Total. 656.2 us (0.0%)
-[Performance] InitializeOnLoad TestJobDataHolder.ResumeRunningJobs                                                                                         :        1 samples, Peak.   768 us (1.0x), Avg.   768 us, Total. 767.5 us (0.0%)
-[Performance] InitializeOnLoad AnalyticsReporter.RegisterCallbacks                                                                                         :        1 samples, Peak.   131 us (1.0x), Avg.   131 us, Total. 131.5 us (0.0%)
-[Performance] DidReloadScriptsPackageVersionUtility.OnReloadScripts                                                                                        :        1 samples, Peak.  62.3 us (1.0x), Avg.  62.3 us, Total. 62.30 us (0.0%)
-[Performance] DidReloadScriptsAdvancedDropdownWindow.OnScriptReload                                                                                        :        2 samples, Peak.   196 us (1.2x), Avg.   160 us, Total. 319.8 us (0.0%)
-[Performance] DidReloadScriptsTestRunnerWindow.CompilationCallback                                                                                         :        1 samples, Peak.   102 us (1.0x), Avg.   102 us, Total. 101.7 us (0.0%)
-[Performance] DidReloadScriptsTestListCache.ScriptReloaded                                                                                                 :        1 samples, Peak.  1.09 ms (1.0x), Avg.  1.09 ms, Total. 1.088 ms (0.0%)
-[Performance] DidReloadScriptsOnScriptsReloadHandler.OnScriptsReloaded                                                                                     :        1 samples, Peak.   101 us (1.0x), Avg.   101 us, Total. 101.2 us (0.0%)
-[Performance] AssemblyReloadEvents.afterAssemblyReload: UnityEditor.XR.Management.Metadata.XRPackageMetadataStore.AssemblyReloadEvents_afterAssemblyReload :        1 samples, Peak.  1.47 ms (1.0x), Avg.  1.47 ms, Total. 1.474 ms (0.0%)
-[Performance] AssetDatabase.ImportAssets                                                                                                                   :       12 samples, Peak.  85.5 ms (8.5x), Avg.  10.1 ms, Total. 121.1 ms (0.6%)
-[Performance] VersionControl.Task.Wait                                                                                                                     :        1 samples, Peak.  6.70 us (1.0x), Avg.  6.70 us, Total. 6.700 us (0.0%)
-[Performance] TMPro_TexturePostProcessor.OnPostprocessAllAssets                                                                                            :        8 samples, Peak.   453 us (3.4x), Avg.   134 us, Total. 1.075 ms (0.0%)
-[Performance] BuilderAssetPostprocessor.OnPostprocessAllAssets                                                                                             :        8 samples, Peak.  1.67 ms (3.9x), Avg.   432 us, Total. 3.457 ms (0.0%)
-[Performance] ArtifactBrowserPostProcessor.OnPostprocessAllAssets                                                                                          :        8 samples, Peak.   436 us (3.9x), Avg.   111 us, Total. 885.2 us (0.0%)
-[Performance] AssetEvents.OnPostprocessAllAssets                                                                                                           :       16 samples, Peak.   120 us (4.9x), Avg.  24.5 us, Total. 392.0 us (0.0%)
-[Performance] AudioMixerPostprocessor.OnPostprocessAllAssets                                                                                               :        8 samples, Peak.   189 us (3.9x), Avg.  48.4 us, Total. 387.2 us (0.0%)
-[Performance] StyleCatalogPostProcessor.OnPostprocessAllAssets                                                                                             :        8 samples, Peak.  9.49 ms (4.0x), Avg.  2.38 ms, Total. 19.03 ms (0.1%)
-[Performance] BuildCatalog                                                                                                                                 :        1 samples, Peak.  8.67 ms (1.0x), Avg.  8.67 ms, Total. 8.666 ms (0.0%)
-[Performance] ModelImporterPostProcessor.OnPostprocessAllAssets                                                                                            :        8 samples, Peak.   619 us (3.8x), Avg.   163 us, Total. 1.304 ms (0.0%)
-[Performance] RetainedModeAssetPostprocessor.OnPostprocessAllAssets                                                                                        :        8 samples, Peak.  1.95 ms (3.9x), Avg.   496 us, Total. 3.965 ms (0.0%)
-[Performance] AssetChangedListener.OnPostprocessAllAssets                                                                                                  :        8 samples, Peak.   888 us (2.6x), Avg.   343 us, Total. 2.744 ms (0.0%)
-[Performance] SpeedTreePostProcessor.OnPostprocessAllAssets                                                                                                :        8 samples, Peak.   167 us (3.5x), Avg.  47.9 us, Total. 382.8 us (0.0%)
-[Performance] TextAssetPostProcessor.OnPostprocessAllAssets                                                                                                :        8 samples, Peak.   238 us (3.4x), Avg.  70.2 us, Total. 561.6 us (0.0%)
-[Performance] AssetCallbacks.OnPostprocessAllAssets                                                                                                        :        8 samples, Peak.  18.9 ms (4.0x), Avg.  4.73 ms, Total. 37.84 ms (0.2%)
-[Performance] SyncVS.PostprocessSyncProject                                                                                                                :        4 samples, Peak.  1.82 ms (3.8x), Avg.   476 us, Total. 1.904 ms (0.0%)
-[Performance] Application.ImportPackagesAndSetTemplateWhenCreatingProject                                                                                  :        1 samples, Peak.  8.24 ms (1.0x), Avg.  8.24 ms, Total. 8.240 ms (0.0%)
-[Performance] Application.SyncCurrentColorSpace                                                                                                            :        1 samples, Peak.   109 ms (1.0x), Avg.   109 ms, Total. 109.1 ms (0.6%)
-[Performance] Application.OnUsbDevicesChanged                                                                                                              :        1 samples, Peak.  44.6 ms (1.0x), Avg.  44.6 ms, Total. 44.65 ms (0.2%)
-[Performance] Application.AssetInstanceCacheUpdate                                                                                                         :        1 samples, Peak.   500 ns (1.0x), Avg.   500 ns, Total. 500.0 ns (0.0%)
-[Performance] Application.UnityExtensions.Initialize                                                                                                       :        1 samples, Peak.  2.23 ms (1.0x), Avg.  2.23 ms, Total. 2.231 ms (0.0%)
-[Performance] CodeEditorProjectSync.SyncEditorProject                                                                                                      :        1 samples, Peak.  89.8 us (1.0x), Avg.  89.8 us, Total. 89.80 us (0.0%)
-[Performance] Application.ExecuteStartups                                                                                                                  :        1 samples, Peak.  46.3 ms (1.0x), Avg.  46.3 ms, Total. 46.34 ms (0.2%)
-[Performance] Menu.RegisterMenuInterface                                                                                                                   :       26 samples, Peak.   700 ns (4.0x), Avg.   173 ns, Total. 4.500 us (0.0%)
-[Performance] Gizmo.RebuildRenderers                                                                                                                       :        2 samples, Peak.  45.2 ms (1.6x), Avg.  27.8 ms, Total. 55.52 ms (0.3%)
-[Performance] Gizmo.AddGizmoRenderers                                                                                                                      :      158 samples, Peak.  1.79 ms (68.5x), Avg.  26.1 us, Total. 4.121 ms (0.0%)
-[Performance] Application.editorInitializingProject                                                                                                        :        1 samples, Peak.   370 ms (1.0x), Avg.   370 ms, Total. 370.2 ms (1.9%)
-[Performance] Application.InitializeMenu                                                                                                                   :        1 samples, Peak.  79.6 ms (1.0x), Avg.  79.6 ms, Total. 79.56 ms (0.4%)
-[Performance] Menu.RebuildAll                                                                                                                              :        1 samples, Peak.  79.5 ms (1.0x), Avg.  79.5 ms, Total. 79.54 ms (0.4%)
-[Performance] Menu.BuildRegisteredMenuInterfaces                                                                                                           :        1 samples, Peak.  60.5 ms (1.0x), Avg.  60.5 ms, Total. 60.48 ms (0.3%)
-[Performance] Menu.FilterMenuItem                                                                                                                          :      643 samples, Peak.  25.3 ms (623.0x), Avg.  40.7 us, Total. 26.16 ms (0.1%)
-[Performance] UpdateAllMenus                                                                                                                               :        1 samples, Peak.   455 us (1.0x), Avg.   455 us, Total. 455.1 us (0.0%)
-[Performance] Menu.RebuildOSMainMenu                                                                                                                       :        3 samples, Peak.  37.4 ms (2.0x), Avg.  19.1 ms, Total. 57.17 ms (0.3%)
-[Performance] EditorSceneManager.sceneClosing: UnityEditor.SceneVisibilityManager.EditorSceneManagerOnSceneClosing                                         :        6 samples, Peak.   242 us (5.5x), Avg.  44.0 us, Total. 264.1 us (0.0%)
-[Performance] GUIView.RepaintAll.PlayerLoopController                                                                                                      :        5 samples, Peak.  1.90 us (1.5x), Avg.  1.28 us, Total. 6.400 us (0.0%)
-[Performance] EditorSceneManager.newSceneCreated: UnityEditor.SceneTemplate.SceneTemplateService.OnNewSceneCreated                                         :        4 samples, Peak.   214 us (3.9x), Avg.  55.6 us, Total. 222.4 us (0.0%)
-[Performance] EditorSceneManager.newSceneCreated: UnityEditor.SceneVisibilityManager.EditorSceneManagerOnNewSceneCreated                                   :        4 samples, Peak.   143 us (3.3x), Avg.  43.4 us, Total. 173.4 us (0.0%)
-[Performance] EditorSceneManager.newSceneCreated: UnityEditor.SceneManagement.StageNavigationManager.OnNewSceneCreated                                     :        4 samples, Peak.  35.8 us (3.6x), Avg.  10.1 us, Total. 40.20 us (0.0%)
-[Performance] Application.InvokeFinishedLoadingProject                                                                                                     :        1 samples, Peak.  3.74 ms (1.0x), Avg.  3.74 ms, Total. 3.742 ms (0.0%)
-[Performance] ProcessService.OnProjectLoaded                                                                                                               :        1 samples, Peak.  37.3 us (1.0x), Avg.  37.3 us, Total. 37.30 us (0.0%)
-[Performance] SceneDataContainer.TransformHierarchyChangedSetParentCallback                                                                                :       27 samples, Peak.  8.80 us (7.5x), Avg.  1.17 us, Total. 31.70 us (0.0%)
-[Performance] SceneVisibilityState.IsFlagSetInParents                                                                                                      :       63 samples, Peak.  3.60 us (4.8x), Avg.   748 ns, Total. 47.10 us (0.0%)
-[Performance] BuilderAssetModificationProcessor.OnWillSaveAssets                                                                                           :        4 samples, Peak.   250 us (3.7x), Avg.  68.2 us, Total. 272.7 us (0.0%)
-[Performance] TerrainModificationProcessor.OnWillSaveAssets                                                                                                :        4 samples, Peak.   362 us (4.0x), Avg.  91.5 us, Total. 366.1 us (0.0%)
-[Performance] EditorSceneManager.sceneSaving: UnityEditor.SceneTemplate.SceneTemplateService.OnSceneSaving                                                 :        1 samples, Peak.   254 us (1.0x), Avg.   254 us, Total. 254.0 us (0.0%)
-[Performance] EditorSceneManager.sceneSaving: UnityEditor.SceneVisibilityManager.EditorSceneManagerOnSceneSaving                                           :        1 samples, Peak.  86.2 us (1.0x), Avg.  86.2 us, Total. 86.20 us (0.0%)
-[Performance] BuilderAssetModificationProcessor.OnWillCreateAsset                                                                                          :        1 samples, Peak.   211 us (1.0x), Avg.   211 us, Total. 211.1 us (0.0%)
-[Performance] AssetDatabase.ImportAsset                                                                                                                    :        1 samples, Peak.  46.6 ms (1.0x), Avg.  46.6 ms, Total. 46.56 ms (0.2%)
-[Performance] EditorSceneManager.sceneSaved: UnityEditor.SceneTemplate.SceneTemplateService.OnSceneSaved                                                   :        1 samples, Peak.  11.1 ms (1.0x), Avg.  11.1 ms, Total. 11.05 ms (0.1%)
-[Performance] EditorSceneManager.sceneSaved: UnityEditor.SceneVisibilityManager.EditorSceneManagerOnSceneSaved                                             :        1 samples, Peak.  74.0 us (1.0x), Avg.  74.0 us, Total. 74.00 us (0.0%)
-[Performance] AssetDatabase.Refresh                                                                                                                        :        2 samples, Peak.  10.3 ms (1.1x), Avg.  9.10 ms, Total. 18.19 ms (0.1%)
-[Performance] Inspector.InitOrRebuild                                                                                                                      :        3 samples, Peak.   236 us (1.2x), Avg.   191 us, Total. 573.5 us (0.0%)
-[Performance] GenerateAssemblyTypeInfos                                                                                                                    :        2 samples, Peak.  15.2 ms (1.1x), Avg.  14.2 ms, Total. 28.43 ms (0.1%)
-[Performance] EditorSceneManager.sceneOpened: UnityEditor.SceneTemplate.SceneTemplateService.OnSceneOpened                                                 :        1 samples, Peak.   155 us (1.0x), Avg.   155 us, Total. 155.1 us (0.0%)
-[Performance] EditorSceneManager.sceneOpened: UnityEditor.SceneVisibilityManager.EditorSceneManagerOnSceneOpened                                           :        1 samples, Peak.   218 us (1.0x), Avg.   218 us, Total. 217.6 us (0.0%)
-[Performance] EditorSceneManager.sceneOpened: UnityEditor.SceneManagement.StageNavigationManager.OnSceneOpened                                             :        1 samples, Peak.  29.9 us (1.0x), Avg.  29.9 us, Total. 29.90 us (0.0%)
-[Performance] UnityBuildPostprocessor.OnProcessScene                                                                                                       :        1 samples, Peak.   363 us (1.0x), Avg.   363 us, Total. 363.0 us (0.0%)
-[Performance] EditorApplication.quitting: Unity.Burst.Editor.BurstLoader.OnEditorApplicationQuitting                                                       :        1 samples, Peak.  21.0 us (1.0x), Avg.  21.0 us, Total. 21.00 us (0.0%)
-[Performance] EditorApplication.quitting: callback in UnityEditor.TextCore.Text.EditorEventCallbacks                                                       :        1 samples, Peak.  12.2 ms (1.0x), Avg.  12.2 ms, Total. 12.16 ms (0.1%)
-[Performance] Application.Shutdown.PauseProfilerSession                                                                                                    :        1 samples, Peak.  28.0 us (1.0x), Avg.  28.0 us, Total. 28.00 us (0.0%)
-[Performance] Application.Shutdown.PauseAssetImportWorkers                                                                                                 :        1 samples, Peak.   103 us (1.0x), Avg.   103 us, Total. 102.7 us (0.0%)
-[Performance] Application.Shutdown.SaveAssets                                                                                                              :        1 samples, Peak.  93.0 ms (1.0x), Avg.  93.0 ms, Total. 93.00 ms (0.5%)
-[Performance] Application.Shutdown.CleanupRenderPipeline                                                                                                   :        1 samples, Peak.  3.20 us (1.0x), Avg.  3.20 us, Total. 3.200 us (0.0%)
-[Performance] Application.Shutdown.StopPreloadManager                                                                                                      :        1 samples, Peak.  9.89 ms (1.0x), Avg.  9.89 ms, Total. 9.889 ms (0.1%)
-[Performance] Application.Shutdown.DestroyWorld                                                                                                            :        1 samples, Peak.  1.68 ms (1.0x), Avg.  1.68 ms, Total. 1.680 ms (0.0%)
-[Performance] Application.Shutdown.CleanupAfterLoad                                                                                                        :        1 samples, Peak.   123 ms (1.0x), Avg.   123 ms, Total. 122.7 ms (0.6%)
-[Performance] Application.Shutdown.Progress                                                                                                                :        1 samples, Peak.  8.60 us (1.0x), Avg.  8.60 us, Total. 8.600 us (0.0%)
-[Performance] Application.Shutdown.GICleanupManagers                                                                                                       :        1 samples, Peak.   659 us (1.0x), Avg.   659 us, Total. 659.1 us (0.0%)
-[Performance] Application.Shutdown.MenuCleanupClass                                                                                                        :        1 samples, Peak.   180 us (1.0x), Avg.   180 us, Total. 179.6 us (0.0%)
-[Performance] Application.Shutdown.ADBSaveStateBeforeShutdown                                                                                              :        1 samples, Peak.  9.00 us (1.0x), Avg.  9.00 us, Total. 9.000 us (0.0%)
-[Performance] Application.Shutdown.RemoteShutdown                                                                                                          :        1 samples, Peak.   800 ns (1.0x), Avg.   800 ns, Total. 800.0 ns (0.0%)
-[Performance] Application.Shutdown.CleanupVCProvider                                                                                                       :        1 samples, Peak.  7.50 us (1.0x), Avg.  7.50 us, Total. 7.500 us (0.0%)
-[Performance] Application.Shutdown.InputShutdown                                                                                                           :        1 samples, Peak.   500 ns (1.0x), Avg.   500 ns, Total. 500.0 ns (0.0%)
-[Performance] Application.Shutdown.GizmoManagerDestroy                                                                                                     :        1 samples, Peak.   677 us (1.0x), Avg.   677 us, Total. 676.5 us (0.0%)
-[Performance] Application.Shutdown.ProfilerSession                                                                                                         :        1 samples, Peak.   169 us (1.0x), Avg.   169 us, Total. 169.0 us (0.0%)
-[Performance] Application.Shutdown.ReleaseGfxWindowOnAllGUIViews                                                                                           :        1 samples, Peak.   400 ns (1.0x), Avg.   400 ns, Total. 400.0 ns (0.0%)
-[Performance] Application.Shutdown.CleanupEngine                                                                                                           :        1 samples, Peak.   102 ms (1.0x), Avg.   102 ms, Total. 101.6 ms (0.5%)
-[Performance] Application.Shutdown.CleanupAssetDatabase                                                                                                    :        1 samples, Peak.  6.72 ms (1.0x), Avg.  6.72 ms, Total. 6.723 ms (0.0%)
-[Performance] Application.Shutdown.ScriptCompilationCleanUp                                                                                                :        1 samples, Peak.  28.0 ms (1.0x), Avg.  28.0 ms, Total. 28.02 ms (0.1%)
-[Performance] Application.Shutdown.DestroyJobSystem                                                                                                        :        1 samples, Peak.   101 us (1.0x), Avg.   101 us, Total. 101.1 us (0.0%)
-[Performance] Application.Shutdown.CleanupPersistentManager                                                                                                :        1 samples, Peak.   456 us (1.0x), Avg.   456 us, Total. 455.9 us (0.0%)
-[Performance] Application.Shutdown.CleanupAsyncReadManager                                                                                                 :        1 samples, Peak.   345 us (1.0x), Avg.   345 us, Total. 345.2 us (0.0%)
-[Performance] Application.Shutdown.CleanupProgressBar                                                                                                      :        1 samples, Peak.   400 ns (1.0x), Avg.   400 ns, Total. 400.0 ns (0.0%)
-[Performance] Application.Shutdown.CleanupMono                                                                                                             :        1 samples, Peak.  81.5 ms (1.0x), Avg.  81.5 ms, Total. 81.53 ms (0.4%)
-[Performance] Application.Shutdown.CleanupStdConverters                                                                                                    :        1 samples, Peak.  9.30 us (1.0x), Avg.  9.30 us, Total. 9.300 us (0.0%)
-[Performance] Application.Shutdown.UnloadAllPlatformSupportModuleNativeDlls                                                                                :        1 samples, Peak.   700 ns (1.0x), Avg.   700 ns, Total. 700.0 ns (0.0%)
-[Performance] Application.Shutdown.UnloadAllPlatformSupportNativeLibraries                                                                                 :        1 samples, Peak.   100 ns (1.0x), Avg.   100 ns, Total. 100.0 ns (0.0%)
-[Performance] Application.Shutdown.CleanupAutoDocumentation                                                                                                :        1 samples, Peak.   377 us (1.0x), Avg.   377 us, Total. 376.7 us (0.0%)
-[Performance] Application.Shutdown.ShaderNameManagerDestroy                                                                                                :        1 samples, Peak.  57.0 us (1.0x), Avg.  57.0 us, Total. 57.00 us (0.0%)
-[Performance] Application.Shutdown.CleanupCacheServer                                                                                                      :        1 samples, Peak. 0.0 (-nan(ind)x), Avg. 0.0, Total. 0.0 (0.0%)
-[Performance] Application.Shutdown.Virtualization_Shutdown                                                                                                 :        1 samples, Peak.   500 ns (1.0x), Avg.   500 ns, Total. 500.0 ns (0.0%)
-[Performance] Application.Shutdown.DevConnections                                                                                                          :        1 samples, Peak.   297 us (1.0x), Avg.   297 us, Total. 297.1 us (0.0%)
-Exiting batchmode successfully now!
-Exiting without the bug reporter. Application will terminate with return code 0
+Microsoft Media Foundation video decoding to texture disabled: graphics device is Null, only Direct3D 11 and Direct3D 12 (only on desktop) are supported for hardware-accelerated video decoding.
+[Project] Loading completed in 13.556 seconds
+	Project init time: 				4.698 seconds
+		Template init time: 		0.000 seconds
+		Package Manager init time: 		0.200 seconds
+		Asset Database init time: 		0.166 seconds
+		Global illumination init time: 	0.003 seconds
+		Assemblies load time: 			0.355 seconds
+		Unity extensions init time: 	0.009 seconds
+		Asset Database refresh time: 	0.016 seconds
+	Scene opening time: 			4.034 seconds
+##utp:{"type":"ProjectInfo","version":2,"phase":"Immediate","time":1796358584384,"processId":29324,"projectLoad":13.555917099999999,"projectInit":4.6979941,"templateInit":0.0,"packageManagerInit":0.2001248,"assetDatabaseInit":0.165973,"globalIlluminationInit":0.0029836,"assembliesLoad":0.3547697,"unityExtensionsInit":0.0088944,"assetDatabaseRefresh":0.0160074,"sceneOpening":4.0342683}
+##utp:{"type":"EditorInfo","version":2,"phase":"Immediate","time":1796358584384,"processId":29324,"editorVersion":"2022.3.62f3c1 (1623fc0bbb97)","branch":"2022.3/china_unity/release","buildType":"Release","platform":"Windows"}
+GfxDevice renderer is null. Unity cannot update the Ambient Probe and Reflection Probes that the SkyManager generates. Run the Editor without the -nographics argument or generate lighting for your scene.
+[UnityConnectServicesConfig] config is NOT valid, switching to default
+[Licensing::Client] Successfully resolved entitlement details

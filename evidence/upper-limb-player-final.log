@@ -16,7 +16,7 @@ Direct3D:
     VRAM:     7956 MB
     Driver:   32.0.16.1088
 Begin MonoManager ReloadAssembly
-- Loaded All Assemblies, in  0.097 seconds
+- Loaded All Assemblies, in  0.092 seconds
 - Finished resetting the current domain, in  0.001 seconds
 <RI> Initializing input.
 
@@ -27,11 +27,11 @@ XInput1_3.dll not found. Trying XInput9_1_0.dll instead...
 <RI> Initialized touch support.
 
 [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
-UnloadTime: 1.020000 ms
+UnloadTime: 0.903400 ms
 [HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
 [HandRigDriver] native profile active (69 bones, 21 control bindings).
 [HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
 [HandRigDriver] native profile active (69 bones, 21 control bindings).
-[UpperLimbTraceRecorder] Recording: C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\NeuralifeUpperLimb\upper-limb-v1-20261204T035440784Z.ndjson
+[UpperLimbTraceRecorder] Recording: C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\NeuralifeUpperLimb\upper-limb-v1-20261204T043001237Z.ndjson
 [UpperLimbLabEvidenceCapture] Motion smoke passed: C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\NeuralifeUpperLimb\upper-limb-motion-smoke.json
 [UpperLimbLabEvidenceCapture] Screenshot requested: C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\NeuralifeUpperLimb\upper-limb-lab-runtime.png

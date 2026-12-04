@@ -9,6 +9,7 @@ using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 
 namespace Neuralife.VirtualHand.Editor
@@ -76,6 +77,8 @@ namespace Neuralife.VirtualHand.Editor
             armController.sourceId = "Neuralife.UpperLimbCore.Lab";
             armController.inputProvenance = UpperLimbInputProvenance.Simulated;
             armController.applyNaturalSeatedPoseOnStart = true;
+            UpperLimbPhysicalGraspPort physicalGraspPort =
+                avatar.AddComponent<UpperLimbPhysicalGraspPort>();
             UpperLimbReplayPlayer replayPlayer = avatar.AddComponent<UpperLimbReplayPlayer>();
             replayPlayer.controller = armController;
             replayPlayer.framesJsonl = replay;
@@ -97,7 +100,7 @@ namespace Neuralife.VirtualHand.Editor
             diagnostics.ShowDiagnostics = true;
 
             CreateFloor(sceneRoot.transform);
-            CreateLighting(sceneRoot.transform);
+            CreateLighting(sceneRoot.transform, avatar.transform.position);
             Camera camera = CreateCamera(sceneRoot.transform, avatar.transform);
             UpperLimbLabCamera cameraControl = camera.gameObject.AddComponent<UpperLimbLabCamera>();
             cameraControl.controlledCamera = camera;
@@ -118,6 +121,7 @@ namespace Neuralife.VirtualHand.Editor
             panel.replayPlayer = replayPlayer;
             panel.diagnostics = diagnostics;
             panel.cameraController = cameraControl;
+            panel.physicalGraspPort = physicalGraspPort;
 
             EditorSceneManager.MarkSceneDirty(scene);
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
@@ -132,6 +136,7 @@ namespace Neuralife.VirtualHand.Editor
                       " | hand drivers=" + string.Join(", ", handDrivers) +
                       " | single skeleton writer=FullBodyPoseController" +
                       " | hand controls route=VirtualHandHost/HandInputRouter" +
+                      " | physical grasp=read-only port; executor intentionally unbound until sandbox gate closes" +
                       " | replay=software-simulated provenance.");
         }
 
@@ -184,15 +189,29 @@ namespace Neuralife.VirtualHand.Editor
                 new Color(0.78f, 0.81f, 0.84f), new Color(0.78f, 0.81f, 0.84f));
         }
 
-        static void CreateLighting(Transform parent)
+        static void CreateLighting(Transform parent, Vector3 avatarPosition)
         {
+            RenderSettings.ambientMode = AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.36f, 0.39f, 0.44f);
+            RenderSettings.ambientIntensity = 1f;
+
             GameObject lightRoot = new GameObject("LabKeyLight");
             lightRoot.transform.SetParent(parent, false);
-            lightRoot.transform.rotation = Quaternion.Euler(42f, -28f, 0f);
+            lightRoot.transform.rotation = Quaternion.Euler(32f, -20f, 0f);
             Light light = lightRoot.AddComponent<Light>();
             light.type = LightType.Directional;
-            light.intensity = 1.15f;
-            light.color = new Color(0.91f, 0.95f, 1f);
+            light.intensity = 1.35f;
+            light.color = new Color(0.96f, 0.97f, 1f);
+
+            GameObject fillRoot = new GameObject("LabFrontFillLight");
+            fillRoot.transform.SetParent(parent, false);
+            fillRoot.transform.position = avatarPosition + new Vector3(-0.8f, 1.55f, 1.9f);
+            Light fill = fillRoot.AddComponent<Light>();
+            fill.type = LightType.Point;
+            fill.intensity = 3.4f;
+            fill.range = 5.2f;
+            fill.shadows = LightShadows.None;
+            fill.color = new Color(0.86f, 0.92f, 1f);
         }
 
         static Camera CreateCamera(Transform parent, Transform avatar)

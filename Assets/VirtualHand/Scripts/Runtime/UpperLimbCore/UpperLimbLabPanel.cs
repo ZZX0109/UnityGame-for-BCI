@@ -20,6 +20,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         public UpperLimbReplayPlayer replayPlayer;
         public UpperLimbLabDiagnostics diagnostics;
         public UpperLimbLabCamera cameraController;
+        public UpperLimbPhysicalGraspPort physicalGraspPort;
         public UpperLimbLabControlMode mode = UpperLimbLabControlMode.JointControl;
 
         Vector2 _scroll;
@@ -39,6 +40,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             if (!replayPlayer) replayPlayer = GetComponent<UpperLimbReplayPlayer>();
             if (!diagnostics) diagnostics = GetComponent<UpperLimbLabDiagnostics>();
             if (!cameraController) cameraController = GetComponent<UpperLimbLabCamera>();
+            if (!physicalGraspPort) physicalGraspPort = GetComponent<UpperLimbPhysicalGraspPort>();
         }
 
         void OnGUI()
@@ -257,6 +259,9 @@ namespace Neuralife.VirtualHand.UpperLimb
                 GUILayout.Label(controller.LastAdmissionError, GUI.skin.box);
             if (!string.IsNullOrEmpty(_notice))
                 GUILayout.Label(_notice, GUI.skin.box);
+            GUILayout.Label("抓握接线只读取现有物理执行器绑定：" +
+                (physicalGraspPort ? physicalGraspPort.ConnectionStatus : "未配置读接口"), GUI.skin.box);
+            GUILayout.Label("物体交接与单侧固定操作等待共享 FreeHandSandbox 依赖验收；本场景不模拟抓握动画。", GUI.skin.box);
             GUILayout.Label("来源: " + controller.inputProvenance + " · 不代表设备测量或临床评价。", GUI.skin.box);
         }
 
