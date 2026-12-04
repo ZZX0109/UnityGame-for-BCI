@@ -495,16 +495,16 @@ namespace Neuralife.VirtualHand.UpperLimb
 
         bool ApplyFrame(ReplaySample frame)
         {
+            if (!controller.TrySetJointAngles(frame.side, frame.jointAngles, out _, out bool clamped))
+            {
+                _status = "Replay frame refused by the upper-limb controller.";
+                return false;
+            }
             if (!controller.TrySetReplayMetadata(frame.side, frame.hasOriginalInputMetadata,
                     frame.originalProvenance, frame.originalSourceId,
                     frame.hasConfidence, frame.confidence))
             {
                 _status = "Replay provenance metadata could not be preserved.";
-                return false;
-            }
-            if (!controller.TrySetJointAngles(frame.side, frame.jointAngles, out _, out bool clamped))
-            {
-                _status = "Replay frame refused by the upper-limb controller.";
                 return false;
             }
             if (frame.hasHandControls && !controller.TrySetHandControls(frame.side, frame.handControls20))
