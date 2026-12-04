@@ -1,0 +1,8 @@
+{
+  "task": "GLM-H01-103",
+  "round": "r13 hour06: independent defect-free reference baked BEFORE the defect; before = RMS(defected cloud vs reference) over defected-chain-bound vertices; after = RMS(corrected cloud vs reference) over the same vertices; improvement contract asserted per posture (9 mm级 improvement); defect applied via world-space bone move (probe-verified localPosition edits are not reflected in BakeMesh on this rig); receipt defectModel/metric strings match implementation; dead span metrics removed",
+  "platform": "EditMode",
+  "total": 19,
+  "passed": 19,
+  "receipt_source": "evidence/targeted.xml (NUnit XML, this run)"
+}

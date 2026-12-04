@@ -304,6 +304,39 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void DIAG_CorrectedMeshDiff()
+        {
+            var readback = BuildReadback(_smr);
+            var bones = _smr.bones;
+            Transform pip = FindDeep(_hand.transform, "index_02.R_018");
+            Transform mcp = pip.parent;
+            double[] restLengths = HierarchyRestLengths(bones);
+            int pipSlot = System.Array.IndexOf(bones, pip);
+
+            foreach (var t in _hand.transform.GetComponentsInChildren<Transform>(true))
+                if (t.name.StartsWith("index_02", System.StringComparison.Ordinal))
+                    t.localPosition = t.localPosition * 1.5f;
+
+            var before = BakePosed(_smr);
+            var snapshot = new UnityEngine.Mesh();
+            snapshot.vertices = (Vector3[])before.vertices.Clone();
+            int corrected = readback.CorrectRealStretchOnMesh(
+                snapshot, _smr, bones, restLengths, 1.15);
+            UnityEngine.Debug.Log("[CDIFF] corrected=" + corrected);
+            var b4 = before.vertices; var af = snapshot.vertices;
+            int moved = 0; double maxMove = 0;
+            for (int v = 0; v < af.Length; v++)
+            {
+                double d = (af[v] - b4[v]).magnitude;
+                if (d > 1e-9) moved++;
+                if (d > maxMove) maxMove = d;
+            }
+            UnityEngine.Debug.Log("[CDIFF] moved=" + moved + " maxMove=" + maxMove.ToString("F5"));
+            UnityEngine.Object.DestroyImmediate(before);
+            UnityEngine.Object.DestroyImmediate(snapshot);
+        }
+
+        [Test]
         public void R7_Corrective_ChildBoundVerticesFollowBoneReturn()
         {
             var readback = BuildReadback(_smr);

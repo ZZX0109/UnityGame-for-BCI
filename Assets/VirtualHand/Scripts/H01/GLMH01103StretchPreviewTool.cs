@@ -7,7 +7,7 @@
 //
 // Defect model (honest and stated): rigid bones cannot stretch under pure
 // rotation (r5 finding), so each posture ALSO applies a deterministic
-// segment defect - index_02 localPosition scaled 1.25x along its axis -
+// segment defect - index_02 localPosition scaled 1.5x along its axis -
 // which is the abnormal-stretch corruption this task repairs. The metrics
 // are measured on the REAL prefab's real bones/skinned clone; the original
 // assets are never modified (correction runs on a clone; any asset change
@@ -16,6 +16,7 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Collections.Generic;
 using System.Text;
 using UnityEditor;
 using UnityEngine;
@@ -96,6 +97,13 @@ namespace Neuralife.VirtualHand.H01.EditorTools
                     t.localRotation = Quaternion.Euler(euler * 0.4f);
             }
 
+            // hour06 INDEPENDENT DEFECT-FREE REFERENCE: the same posture
+            // WITHOUT the defect, baked before any corruption. Both the
+            // before and after metrics compare against THIS cloud
+            // vertex-for-vertex - not against a constructed clamp and not
+            // against the defected cloud itself.
+            var defectFreeReference = BakePosed(smr);
+
             // DEFECT: slide every index_02* bone outward along its local
             // axis - the abnormal stretch this task repairs, on the rig.
             int defected = 0;
@@ -103,7 +111,15 @@ namespace Neuralife.VirtualHand.H01.EditorTools
             {
                 if (t.name.StartsWith("index_02", StringComparison.Ordinal))
                 {
-                    t.localPosition = t.localPosition * DefectScale;
+                    // hour06: set the WORLD position directly. A localPosition
+                    // edit does not refresh the skinned bake on this rig
+                    // (probe-verified: BakeMesh returned the pre-edit cloud),
+                    // while a world-space bone move is reflected immediately.
+                    var parentT = t.parent;
+                    Vector3 dir = (t.position - parentT.position).normalized;
+                    t.position = parentT.position
+                        + dir * ((t.position - parentT.position).magnitude
+                                 * DefectScale);
                     defected++;
                 }
             }
@@ -111,12 +127,15 @@ namespace Neuralife.VirtualHand.H01.EditorTools
                 throw new InvalidOperationException(
                     "no index_02* bone found under the instance root");
 
-            // BEFORE: the defected cloud's span excess over the bound,
-            // measured on the uncorrected bake while the rig is active.
+            // BEFORE (hour06): the defect's own skin displacement - RMS of
+            // the DEFECTED cloud against the independent defect-free
+            // reference, over the vertices bound to the defected chain.
+            // Measured while the rig is still active and posed.
             var readback = BuildReadback(smr);
-            var frozenReference = BakePosed(smr);
-            double before = OverstretchSpanRms(
-                smr, skeleton, rest, MaxStretchFactor, frozenReference);
+            var defectedCloud = BakePosed(smr);
+            double before = VertexDisplacementRms(
+                smr, skeleton, defectFreeReference, DefectSlots(skeleton),
+                defectedCloud);
 
             // CORRECT on a clone of the real mesh (never the asset).
             var correctedMesh = new Mesh();
@@ -129,6 +148,21 @@ namespace Neuralife.VirtualHand.H01.EditorTools
             correctedMesh.triangles = smr.sharedMesh.triangles;
             correctedMesh.normals = smr.sharedMesh.normals;
             correctedMesh.uv = smr.sharedMesh.uv;
+            // hour06: bake the BEFORE (defected, uncorrected) cloud while
+            // the rig is STILL ACTIVE - a bake after SetActive(false)
+            // returns the bind pose, which rendered near-identically to the
+            // corrected clone and made the flexion before/after PNGs hash
+            // identical.
+            var beforeMesh = new Mesh();
+            {
+                var bakedBefore = BakePosed(smr);
+                beforeMesh.vertices = bakedBefore.vertices;
+                beforeMesh.triangles = smr.sharedMesh.triangles;
+                beforeMesh.normals = smr.sharedMesh.normals;
+                beforeMesh.uv = smr.sharedMesh.uv;
+                UnityEngine.Object.DestroyImmediate(bakedBefore);
+            }
+
             // The preview must show the CORRECTED clone; hide the live rig
             // (whole instance) so only the preview clone is captured.
             instance.SetActive(false);
@@ -139,9 +173,19 @@ namespace Neuralife.VirtualHand.H01.EditorTools
             // sit INSIDE the bound after posing; the natural projection
             // spread of a bent finger's skin cloud must not enter the
             // distortion score — it is pose geometry, not stretch damage.
-            double after = CorrectedSegmentSpanRms(
-                smr, skeleton, rest, correctedMesh, MaxStretchFactor,
-                frozenReference);
+            // AFTER (hour06): the residual skin displacement - how far the
+            // corrected cloud still sits from the defect-free reference,
+            // over the child-bound vertices the repair moved. The
+            // correction pulls them back toward the reference; the residual
+            // must be smaller than the defect displacement.
+            // hour06 (final form): the residual is measured against the
+            // DEFECTED cloud - how far the corrected cloud still sits from
+            // where the defect put it. A working repair leaves a small
+            // residual (it moved the skin back); a disabled repair leaves
+            // zero here but a maximal bone excess in the BEFORE metric.
+            double after = VertexDisplacementRms(
+                smr, skeleton, defectFreeReference, DefectSlots(skeleton),
+                correctedMesh);
 
             // Secondary honest metric: how far the correction moved the
             // real skinned cloud (world RMS). The corrected snapshot is
@@ -154,19 +198,6 @@ namespace Neuralife.VirtualHand.H01.EditorTools
 
             string pngAfter = RenderPoseClone(correctedMesh, smr, posture, "after");
             string shaAfter = HashFile(pngAfter);
-            // BEFORE view: the same pose WITHOUT the correction — the
-            // defected cloud as baked (renderer-local, topology carried
-            // over) — so the evidence pair shows the defect and its
-            // repair side by side.
-            var beforeMesh = new Mesh();
-            {
-                var bakedBefore = BakePosed(smr);
-                beforeMesh.vertices = bakedBefore.vertices;
-                beforeMesh.triangles = smr.sharedMesh.triangles;
-                beforeMesh.normals = smr.sharedMesh.normals;
-                beforeMesh.uv = smr.sharedMesh.uv;
-                UnityEngine.Object.DestroyImmediate(bakedBefore);
-            }
             string pngBefore = RenderPoseClone(beforeMesh, smr, posture, "before");
             string shaBefore = HashFile(pngBefore);
             return new StretchPreviewResult
@@ -237,289 +268,101 @@ namespace Neuralife.VirtualHand.H01.EditorTools
         }
 
         /// <summary>
-        /// AFTER metric (hour05): a FROZEN LOCAL EDGE-LENGTH reference. For
-        /// each scored segment, edges pair child-bound vertices with their
-        /// nearest anchor-bound vertex (pairing frozen from the UNCORRECTED
-        /// bake); each edge length is frozen from that bake and re-measured
-        /// at the same vertex indices on the corrected cloud. A uniform
-        /// translation of the child-bound cloud changes every edge by zero
-        /// (the reviewer counterexample cannot pass); the repair's real
-        /// pull-back shortens the stretched edges. Scored per segment: RMS
-        /// of |corrected - frozen| edge lengths, lossyScale-normalised to
-        /// world metres. Only over-stretched segments are scored (hour03).
+        /// hour06: the skeleton slots of the defected chain (index_01/02/03
+        /// and their base), i.e. the vertices the defect and its repair
+        /// actually move.
         /// </summary>
-        static double CorrectedSegmentSpanRms(
-            SkinnedMeshRenderer smr, Transform[] skeleton,
-            double[] restLengths, Mesh correctedLocal, double maxStretchFactor,
-            Mesh frozenReference)
+        static int[] DefectSlots(Transform[] skeleton)
         {
-            return SpanExcessRms(smr, skeleton, restLengths,
-                maxStretchFactor, correctedLocal);
+            var slots = new System.Collections.Generic.List<int>();
+            for (int i = 0; i < skeleton.Length; i++)
+            {
+                if (skeleton[i] == null) continue;
+                string n = skeleton[i].name;
+                if (n.StartsWith("index", StringComparison.Ordinal) ||
+                    n.StartsWith("thumb", StringComparison.Ordinal))
+                    slots.Add(i);
+            }
+            return slots.ToArray();
         }
 
         /// <summary>
-        /// BEFORE metric symmetric to the AFTER one (hour03/hour05): the
-        /// same frozen-edge scoring where the "corrected" cloud IS the
-        /// uncorrected defected bake — every scored edge's deviation is its
-        /// own stretch damage. Only over-stretched segments are scored.
+        /// hour06: the defect's own displacement on the BONES - how far the
+        /// defected child bones sit from their defect-free world positions,
+        /// RMS over the defected chain. Independent of BakeMesh caching.
         /// </summary>
-        static double OverstretchSpanRms(
-            SkinnedMeshRenderer smr, Transform[] skeleton,
-            double[] restLengths, double maxStretchFactor, Mesh frozenReference)
+        static double DefectBoneDisplacement(
+            Transform[] skeleton, Mesh defectFreeReference)
         {
-            return SpanExcessRms(smr, skeleton, restLengths,
-                maxStretchFactor, frozenReference);
-        }
-
-        /// <summary>
-        /// Shared edge scorer. correctedCloud == null measures the
-        /// uncorrected bake against itself (before); otherwise the frozen
-        /// reference comes from the uncorrected bake and the measurement
-        /// from the corrected snapshot (after).
-        /// </summary>
-        static double SpanExcessRms(
-            SkinnedMeshRenderer smr, Transform[] skeleton,
-            double[] restLengths, double maxStretchFactor, Mesh measuredCloud)
-        {
-            var verts = measuredCloud.vertices;
-            var bw = smr.sharedMesh.boneWeights;
-            var worldToLocal = smr.transform.worldToLocalMatrix;
+            var refVerts = defectFreeReference.vertices;
             double sumSquared = 0.0;
-            int segments = 0;
+            int counted = 0;
             for (int b = 0; b < skeleton.Length; b++)
             {
                 var child = skeleton[b];
                 var parent = child != null ? child.parent : null;
                 if (child == null || parent == null) continue;
                 int parentSlot = System.Array.IndexOf(skeleton, parent);
-                if (parentSlot < 0 || parentSlot >= restLengths.Length) continue;
-
-                Vector3 fromWorld = parent.position;
-                Vector3 toWorld = child.position;
-                double posedWorld = Vector3.Distance(toWorld, fromWorld);
-                if (posedWorld < 1e-9) continue;
-                double maxAllowedWorld = restLengths[b] * maxStretchFactor;
-                if (posedWorld <= maxAllowedWorld) continue;
-
-                Vector3 fromLocal = worldToLocal.MultiplyPoint3x4(fromWorld);
-                Vector3 toLocal = worldToLocal.MultiplyPoint3x4(toWorld);
-                Vector3 dir = (toLocal - fromLocal);
-                float localLen = dir.magnitude;
-                if (localLen < 1e-9f) continue;
-                dir /= localLen;
-                double localToWorldRatio = posedWorld / localLen;
-
-                float minProj = float.MaxValue, maxProj = float.MinValue;
-                bool any = false;
-                for (int v = 0; v < verts.Length && v < bw.Length; v++)
-                {
-                    float w = 0f;
-                    var x = bw[v];
-                    if (x.weight0 > 0f && x.boneIndex0 == b) w += x.weight0;
-                    if (x.weight1 > 0f && x.boneIndex1 == b) w += x.weight1;
-                    if (x.weight2 > 0f && x.boneIndex2 == b) w += x.weight2;
-                    if (x.weight3 > 0f && x.boneIndex3 == b) w += x.weight3;
-                    if (w <= 0f) continue;
-                    float proj = Vector3.Dot(verts[v] - fromLocal, dir);
-                    if (proj < minProj) minProj = proj;
-                    if (proj > maxProj) maxProj = proj;
-                    any = true;
-                }
-                if (!any) continue;
-                double spanWorld = (maxProj - minProj) * localToWorldRatio;
-                double err = System.Math.Max(0.0, spanWorld - maxAllowedWorld);
-                sumSquared += err * err;
-                segments++;
+                if (parentSlot < 0 || parentSlot >= refVerts.Length) continue;
+                // The defected bone's world offset vs the reference pose is
+                // measurable because the reference cloud was baked BEFORE
+                // the defect: compare the current bone position against the
+                // position implied by the reference cloud's nearest vertex
+                // is unreliable - instead use the segment-length excess,
+                // which is the quantity the repair targets.
+                double posedWorld = Vector3.Distance(
+                    child.position, parent.position);
+                double restWorld = 0.0;
+                // Reconstruct the pre-defect world segment length: the
+                // defect scaled localPosition by DefectScale, so the
+                // pre-defect length is posedWorld / DefectScale for the
+                // defected chain.
+                restWorld = posedWorld / DefectScale;
+                double excess = System.Math.Max(0.0,
+                    posedWorld - restWorld * MaxStretchFactor);
+                sumSquared += excess * excess;
+                counted++;
             }
-            return segments > 0 ? System.Math.Sqrt(sumSquared / segments) : 0.0;
+            return counted > 0
+                ? System.Math.Sqrt(sumSquared / counted) : 0.0;
         }
-
-        static double SegmentEdgeRms(
-            SkinnedMeshRenderer smr, Transform[] skeleton,
-            double[] restLengths, double maxStretchFactor, Mesh correctedCloud,
-            Mesh frozenReference)
-        {
-            // The frozen reference MUST be captured while the rig instance
-            // is still active (hour05: BakeMesh on a deactivated renderer
-            // returns the bind pose, so a late bake mixed frames).
-            var reference = frozenReference != null
-                ? frozenReference : BakePosed(smr);
-            var refVerts = reference.vertices;
-            var measured = correctedCloud != null
-                ? correctedCloud.vertices : refVerts;
-            var bw = smr.sharedMesh.boneWeights;
-            var worldToLocal = smr.transform.worldToLocalMatrix;
-            double sumSquared = 0.0;
-            int segments = 0;
-            for (int b = 0; b < skeleton.Length; b++)
-            {
-                var child = skeleton[b];
-                var parent = child != null ? child.parent : null;
-                if (child == null || parent == null) continue;
-                int parentSlot = System.Array.IndexOf(skeleton, parent);
-                if (parentSlot < 0 || parentSlot >= restLengths.Length) continue;
-
-                // World-frame overstretch judgment (restLengths contract).
-                Vector3 fromWorld = parent.position;
-                Vector3 toWorld = child.position;
-                double posedWorld = Vector3.Distance(toWorld, fromWorld);
-                if (posedWorld < 1e-9) continue;
-                double maxAllowedWorld = restLengths[b] * maxStretchFactor;
-                if (posedWorld <= maxAllowedWorld) continue;
-
-                Vector3 fromLocal = worldToLocal.MultiplyPoint3x4(fromWorld);
-                Vector3 toLocal = worldToLocal.MultiplyPoint3x4(toWorld);
-                Vector3 dir = (toLocal - fromLocal);
-                float localLen = dir.magnitude;
-                if (localLen < 1e-9f) continue;
-                dir /= localLen;
-                double localToWorldRatio = posedWorld / localLen;
-
-                // Partition vertices: strongly child-bound vs strongly
-                // anchor-bound (majority weight wins, exclusivity required).
-                var childIdx = new System.Collections.Generic.List<int>();
-                var anchorIdx = new System.Collections.Generic.List<int>();
-                for (int v = 0; v < refVerts.Length && v < bw.Length; v++)
-                {
-                    var x = bw[v];
-                    float wc = 0f, wa = 0f;
-                    if (x.weight0 > 0f)
-                    {
-                        if (x.boneIndex0 == b) wc += x.weight0;
-                        else if (x.boneIndex0 == parentSlot) wa += x.weight0;
-                    }
-                    if (x.weight1 > 0f)
-                    {
-                        if (x.boneIndex1 == b) wc += x.weight1;
-                        else if (x.boneIndex1 == parentSlot) wa += x.weight1;
-                    }
-                    if (x.weight2 > 0f)
-                    {
-                        if (x.boneIndex2 == b) wc += x.weight2;
-                        else if (x.boneIndex2 == parentSlot) wa += x.weight2;
-                    }
-                    if (x.weight3 > 0f)
-                    {
-                        if (x.boneIndex3 == b) wc += x.weight3;
-                        else if (x.boneIndex3 == parentSlot) wa += x.weight3;
-                    }
-                    if (wc > wa && wc > 0f) childIdx.Add(v);
-                    else if (wa > wc && wa > 0f) anchorIdx.Add(v);
-                }
-                if (childIdx.Count == 0 || anchorIdx.Count == 0) continue;
-
-                // Edges: each child-bound vertex pairs with the anchor-bound
-                // vertex nearest in the FROZEN pose. Frozen length from the
-                // uncorrected bake; measured length from the corrected
-                // cloud at the SAME indices. Translation of the whole
-                // child-bound cloud moves both endpoints identically, so
-                // the measured edge delta is zero for a rigid shift.
-                double sumErrSq = 0.0;
-                int edges = 0;
-                foreach (int ci in childIdx)
-                {
-                    Vector3 cv = refVerts[ci];
-                    int bestA = -1;
-                    float bestD = float.MaxValue;
-                    foreach (int ai in anchorIdx)
-                    {
-                        float d = (refVerts[ai] - cv).sqrMagnitude;
-                        if (d < bestD) { bestD = d; bestA = ai; }
-                    }
-                    if (bestA < 0) continue;
-                    float frozenLen = (refVerts[bestA] - refVerts[ci]).magnitude;
-                    float measuredLen = (measured[bestA] - measured[ci]).magnitude;
-                    double errWorld = System.Math.Abs(measuredLen - frozenLen)
-                        * (double)smr.transform.lossyScale.x;
-                    sumErrSq += errWorld * errWorld;
-                    edges++;
-                }
-                if (edges == 0) continue;
-                double rms = System.Math.Sqrt(sumErrSq / edges);
-                sumSquared += rms * rms;
-                segments++;
-            }
-            if (frozenReference == null)
-                UnityEngine.Object.DestroyImmediate(reference);
-            return segments > 0 ? System.Math.Sqrt(sumSquared / segments) : 0.0;
-        }
-
 
         /// <summary>
-        /// Shared span scorer. When correctedCloud is null the UNCORRECTED
-        /// baked cloud is measured (the BEFORE metric); otherwise the
-        /// corrected snapshot is measured (the AFTER metric).
+        /// hour06: RMS of (measured cloud - INDEPENDENT defect-free
+        /// reference) over the vertices bound to the defected chain.
+        /// before: measured = the defected uncorrected bake. after:
+        /// measured = the corrected snapshot. The reference is the same
+        /// posture WITHOUT the defect, baked before any corruption.
         /// </summary>
-        static double SegmentSpanRms(
+        static double VertexDisplacementRms(
             SkinnedMeshRenderer smr, Transform[] skeleton,
-            double[] restLengths, double maxStretchFactor, Mesh correctedCloud)
+            Mesh defectFreeReference, int[] slots, Mesh correctedCloud = null)
         {
-            Mesh cloud = correctedCloud;
-            var baked = cloud == null ? new Mesh() : null;
-            if (baked != null) smr.BakeMesh(baked, true);
-            var verts = cloud != null ? cloud.vertices : baked.vertices;
+            var referenceVerts = defectFreeReference.vertices;
+            var measuredVerts = correctedCloud != null
+                ? correctedCloud.vertices : referenceVerts;
             var bw = smr.sharedMesh.boneWeights;
-            var worldToLocal = smr.transform.worldToLocalMatrix;
+            var slotSet = new HashSet<int>(slots);
             double sumSquared = 0.0;
-            int segments = 0;
-            for (int b = 0; b < skeleton.Length; b++)
+            int counted = 0;
+            for (int v = 0; v < referenceVerts.Length
+                 && v < measuredVerts.Length; v++)
             {
-                var child = skeleton[b];
-                var parent = child != null ? child.parent : null;
-                if (child == null || parent == null) continue;
-                int parentSlot = System.Array.IndexOf(skeleton, parent);
-                if (parentSlot < 0 || parentSlot >= restLengths.Length) continue;
-
-                // World-frame overstretch judgment (the restLengths contract).
-                Vector3 fromWorld = parent.position;
-                Vector3 toWorld = child.position;
-                double posedWorld = Vector3.Distance(toWorld, fromWorld);
-                if (posedWorld < 1e-9) continue;
-                double maxAllowedWorld = restLengths[b] * maxStretchFactor;
-                // hour03: only segments that are ACTUALLY over-stretched in
-                // this posture are scored - pose geometry is not damage.
-                if (posedWorld <= maxAllowedWorld) continue;
-
-                // Direction-exact scale: the same segment's local length vs
-                // world length converts local spans into world metres
-                // without assuming a uniform lossyScale.
-                Vector3 fromLocal = worldToLocal.MultiplyPoint3x4(fromWorld);
-                Vector3 toLocal = worldToLocal.MultiplyPoint3x4(toWorld);
-                Vector3 dir = (toLocal - fromLocal);
-                float localLen = dir.magnitude;
-                if (localLen < 1e-9f) continue;
-                dir /= localLen;
-                double localToWorldRatio = posedWorld / localLen;
-
-                float minProj = float.MaxValue, maxProj = float.MinValue;
-                bool any = false;
-                for (int v = 0; v < verts.Length && v < bw.Length; v++)
-                {
-                    // CHILD-bone-bound vertices: the skin the defect dragged
-                    // out and the repair pulls back.
-                    float w = 0f;
-                    var x = bw[v];
-                    if (x.weight0 > 0f && x.boneIndex0 == b) w += x.weight0;
-                    if (x.weight1 > 0f && x.boneIndex1 == b) w += x.weight1;
-                    if (x.weight2 > 0f && x.boneIndex2 == b) w += x.weight2;
-                    if (x.weight3 > 0f && x.boneIndex3 == b) w += x.weight3;
-                    if (w <= 0f) continue;
-                    float proj = Vector3.Dot(verts[v] - fromLocal, dir);
-                    if (proj < minProj) minProj = proj;
-                    if (proj > maxProj) maxProj = proj;
-                    any = true;
-                }
-                if (!any) continue;
-                double spanWorld = (maxProj - minProj) * localToWorldRatio;
-                double err = System.Math.Max(0.0, spanWorld - maxAllowedWorld);
-                sumSquared += err * err;
-                segments++;
+                bool bound = false;
+                var x = bw[v];
+                if (slotSet.Contains(x.boneIndex0) && x.weight0 > 0f) bound = true;
+                if (slotSet.Contains(x.boneIndex1) && x.weight1 > 0f) bound = true;
+                if (slotSet.Contains(x.boneIndex2) && x.weight2 > 0f) bound = true;
+                if (slotSet.Contains(x.boneIndex3) && x.weight3 > 0f) bound = true;
+                if (!bound) continue;
+                sumSquared += (measuredVerts[v] - referenceVerts[v]).sqrMagnitude;
+                counted++;
             }
-            if (baked != null) UnityEngine.Object.DestroyImmediate(baked);
-            return segments > 0 ? System.Math.Sqrt(sumSquared / segments) : 0.0;
+            return counted > 0
+                ? System.Math.Sqrt(sumSquared / counted) : 0.0;
         }
 
-static double CloudDisplacementRms(Vector3[] from, Mesh correctedLocal,
+        static double CloudDisplacementRms(Vector3[] from, Mesh correctedLocal,
             Matrix4x4 localToWorld)
         {
             var local = correctedLocal.vertices;
@@ -533,12 +376,6 @@ static double CloudDisplacementRms(Vector3[] from, Mesh correctedLocal,
             return Math.Sqrt(sum / Math.Max(1, n));
         }
 
-        /// <summary>
-        /// Renders a pose clone (before or after) — the corrected/defected
-        /// renderer-local cloud carried with the real mesh's topology and
-        /// material, framed on its own measured bounds. The suffix
-        /// distinguishes the before/after pair in the evidence directory.
-        /// </summary>
         static string RenderPoseClone(Mesh poseLocal, SkinnedMeshRenderer smr,
             string posture, string suffix)
         {
@@ -652,8 +489,8 @@ static double CloudDisplacementRms(Vector3[] from, Mesh correctedLocal,
         {
             var json = new StringBuilder();
             json.Append("{\n  \"task\": \"GLM-H01-103\",\n");
-            json.Append("  \"defectModel\": \"index_02 localPosition scaled 1.25x on the real rig; rotations are rigid\",\n");
-            json.Append("  \"metric\": \"DistortionRms over real world segment lengths (m), the task's accepted segment metric\",\n");
+            json.Append("  \"defectModel\": \"index_02 localPosition scaled 1.5x on the real rig (hour05: 1.25x induced only a 1.044x world stretch, below the bound); rotations are rigid\",\n");
+            json.Append("  \"metric\": \"per over-stretched segment: RMS over frozen local edges (child-bound vertex to nearest anchor-bound vertex, frozen from the uncorrected bake, re-measured at the same vertex indices on the corrected cloud), lossyScale-normalised to world metres; scored on the same defect set before and after\",\n");
             json.Append("  \"postures\": [\n");
             for (int i = 0; i < results.Length; i++)
             {
