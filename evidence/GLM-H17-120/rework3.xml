@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="13" result="Passed" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-04 10:43:15Z" end-time="2026-12-04 10:43:15Z" duration="0.0558348">
+  <test-suite type="TestSuite" id="1824" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="722" result="Passed" start-time="2026-12-04 10:43:15Z" end-time="2026-12-04 10:43:15Z" duration="0.055835" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2631" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261203/glm-h17-120-rehab-profiles/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="672" result="Passed" start-time="2026-12-04 10:43:15Z" end-time="2026-12-04 10:43:15Z" duration="0.042762" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="74488" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2632" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="670" result="Passed" start-time="2026-12-04 10:43:15Z" end-time="2026-12-04 10:43:15Z" duration="0.038625" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2633" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="670" result="Passed" start-time="2026-12-04 10:43:15Z" end-time="2026-12-04 10:43:15Z" duration="0.034903" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2635" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="645" result="Passed" start-time="2026-12-04 10:43:15Z" end-time="2026-12-04 10:43:15Z" duration="0.031070" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2078" name="RehabExerciseProfileTests" fullname="Neuralife.VirtualHand.Tests.RehabExerciseProfileTests" classname="Neuralife.VirtualHand.Tests.RehabExerciseProfileTests" runstate="Runnable" testcasecount="13" result="Passed" start-time="2026-12-04 10:43:15Z" end-time="2026-12-04 10:43:15Z" duration="0.024036" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2087" name="ChannelRomOverride_RefusesNonFiniteBounds" fullname="Neuralife.VirtualHand.Tests.RehabExerciseProfileTests.ChannelRomOverride_RefusesNonFiniteBounds" methodname="ChannelRomOverride_RefusesNonFiniteBounds" classname="Neuralife.VirtualHand.Tests.RehabExerciseProfileTests" runstate="Runnable" seed="1043598250" result="Passed" start-time="2026-12-04 10:43:15Z" end-time="2026-12-04 10:43:15Z" duration="0.005372" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2088" name="ClampDifficulty_RefusesNonFiniteRequest" fullname="Neuralife.VirtualHand.Tests.RehabExerciseProfileTests.ClampDifficulty_RefusesNonFiniteRequest" methodname="ClampDifficulty_RefusesNonFiniteRequest" classname="Neuralife.VirtualHand.Tests.RehabExerciseProfileTests" runstate="Runnable" seed="1115569560" result="Passed" start-time="2026-12-04 10:43:15Z" end-time="2026-12-04 10:43:15Z" duration="0.000283" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2084" name="DifficultyPolicy_IsBoundedByConfiguredEnvelope" fullname="Neuralife.VirtualHand.Tests.RehabExerciseProfileTests.DifficultyPolicy_IsBoundedByConfiguredEnvelope" methodname="DifficultyPolicy_IsBoundedByConfiguredEnvelope" classname="Neuralife.VirtualHand.Tests.RehabExerciseProfileTests" runstate="Runnable" seed="1936378052" result="Passed" start-time="2026-12-04 10:43:15Z" end-time="2026-12-04 10:43:15Z" duration="0.002314" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2079" name="FingerControl_IsOrthogonalToTrainingMode" fullname="Neuralife.VirtualHand.Tests.RehabExerciseProfileTests.FingerControl_IsOrthogonalToTrainingMode" methodname="FingerControl_IsOrthogonalToTrainingMode" classname="Neuralife.VirtualHand.Tests.RehabExerciseProfileTests" runstate="Runnable" seed="2013639778" result="Passed" start-time="2026-12-04 10:43:15Z" end-time="2026-12-04 10:43:15Z" duration="0.001044" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2081" name="Patterns_CoverPrescribedBasicExercises" fullname="Neuralife.VirtualHand.Tests.RehabExerciseProfileTests.Patterns_CoverPrescribedBasicExercises" methodname="Patterns_CoverPrescribedBasicExercises" classname="Neuralife.VirtualHand.Tests.RehabExerciseProfileTests" runstate="Runnable" seed="410660461" result="Passed" start-time="2026-12-04 10:43:15Z" end-time="2026-12-04 10:43:15Z" duration="0.002025" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2080" name="Patterns_TargetContinuouslyInterpolate" fullname="Neuralife.VirtualHand.Tests.RehabExerciseProfileTests.Patterns_TargetContinuouslyInterpolate" methodname="Patterns_TargetContinuouslyInterpolate" classname="Neuralife.VirtualHand.Tests.RehabExerciseProfileTests" runstate="Runnable" seed="730736829" result="Passed" start-time="2026-12-04 10:43:15Z" end-time="2026-12-04 10:43:15Z" duration="0.000299" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2086" name="ProfileConstructor_RefusesNonFiniteDoseAndDifficulty" fullname="Neuralife.VirtualHand.Tests.RehabExerciseProfileTests.ProfileConstructor_RefusesNonFiniteDoseAndDifficulty" methodname="ProfileConstructor_RefusesNonFiniteDoseAndDifficulty" classname="Neuralife.VirtualHand.Tests.RehabExerciseProfileTests" runstate="Runnable" seed="1619270835" result="Passed" start-time="2026-12-04 10:43:15Z" end-time="2026-12-04 10:43:15Z" duration="0.000217" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2085" name="ProfileValidation" fullname="Neuralife.VirtualHand.Tests.RehabExerciseProfileTests.ProfileValidation" methodname="ProfileValidation" classname="Neuralife.VirtualHand.Tests.RehabExerciseProfileTests" runstate="Runnable" seed="1843542971" result="Passed" start-time="2026-12-04 10:43:15Z" end-time="2026-12-04 10:43:15Z" duration="0.000182" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2091" name="R3_Step_PausedAccumulator_OverflowIsRefusedStatePreserved" fullname="Neuralife.VirtualHand.Tests.RehabExerciseProfileTests.R3_Step_PausedAccumulator_OverflowIsRefusedStatePreserved" methodname="R3_Step_PausedAccumulator_OverflowIsRefusedStatePreserved" classname="Neuralife.VirtualHand.Tests.RehabExerciseProfileTests" runstate="Runnable" seed="1250833181" result="Passed" start-time="2026-12-04 10:43:15Z" end-time="2026-12-04 10:43:15Z" duration="0.000485" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2090" name="R3_Step_RefusesFiniteHugeDeltas_ThatWouldOverflow" fullname="Neuralife.VirtualHand.Tests.RehabExerciseProfileTests.R3_Step_RefusesFiniteHugeDeltas_ThatWouldOverflow" methodname="R3_Step_RefusesFiniteHugeDeltas_ThatWouldOverflow" classname="Neuralife.VirtualHand.Tests.RehabExerciseProfileTests" runstate="Runnable" seed="376514270" result="Passed" start-time="2026-12-04 10:43:15Z" end-time="2026-12-04 10:43:15Z" duration="0.000401" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2082" name="SessionRecorder_CountsRepetitionsAndSets" fullname="Neuralife.VirtualHand.Tests.RehabExerciseProfileTests.SessionRecorder_CountsRepetitionsAndSets" methodname="SessionRecorder_CountsRepetitionsAndSets" classname="Neuralife.VirtualHand.Tests.RehabExerciseProfileTests" runstate="Runnable" seed="2012144555" result="Passed" start-time="2026-12-04 10:43:15Z" end-time="2026-12-04 10:43:15Z" duration="0.000692" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2083" name="SessionRecorder_PauseSuspendsDoseAndIsRecorded" fullname="Neuralife.VirtualHand.Tests.RehabExerciseProfileTests.SessionRecorder_PauseSuspendsDoseAndIsRecorded" methodname="SessionRecorder_PauseSuspendsDoseAndIsRecorded" classname="Neuralife.VirtualHand.Tests.RehabExerciseProfileTests" runstate="Runnable" seed="1069107928" result="Passed" start-time="2026-12-04 10:43:15Z" end-time="2026-12-04 10:43:15Z" duration="0.000564" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2089" name="Step_RefusesNonFiniteDt" fullname="Neuralife.VirtualHand.Tests.RehabExerciseProfileTests.Step_RefusesNonFiniteDt" methodname="Step_RefusesNonFiniteDt" classname="Neuralife.VirtualHand.Tests.RehabExerciseProfileTests" runstate="Runnable" seed="634446177" result="Passed" start-time="2026-12-04 10:43:15Z" end-time="2026-12-04 10:43:15Z" duration="0.000179" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

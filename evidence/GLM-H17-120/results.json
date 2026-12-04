@@ -1,0 +1,13 @@
+{
+  "rework3": {
+    "reviewDate": "2026-12-04T20:50+08:00",
+    "review": "evidence/reviews/codex-review-20261204-hour18-all-pending.md row GLM-H17-120",
+    "defectFixed": "RehabSessionRecorder.Step prevalidates every sum it would write (session/paused/active/phase accumulators): two finite float.MaxValue deltas no longer overflow any accumulator to Infinity - the overflowing dt is refused transactionally with the state fully preserved (phase, dose counts, prior elapsed values); a refused step leaves the recorder fully usable for subsequent sane deltas",
+    "testsAdded": [
+      "R3_Step_RefusesFiniteHugeDeltas_ThatWouldOverflow",
+      "R3_Step_PausedAccumulator_OverflowIsRefusedStatePreserved"
+    ],
+    "testRun": "13/13 EditMode (11 prior + 2 new)",
+    "evidence": "evidence/GLM-H17-120/rework3.xml"
+  }
+}

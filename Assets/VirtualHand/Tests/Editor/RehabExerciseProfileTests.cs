@@ -221,5 +221,56 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(recorder.CompletedRepetitions, Is.EqualTo(0));
             Assert.That(recorder.SessionElapsedS, Is.EqualTo(0f).Within(1e-6f));
         }
+
+        // ------------------------------------------------------------------
+        // Rework 3 (hour18 counterexample): two finite float.MaxValue deltas
+        // must not overflow the accumulators to Infinity — the resulting
+        // sums are prevalidated and an overflowing dt is refused with the
+        // state fully preserved.
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void R3_Step_RefusesFiniteHugeDeltas_ThatWouldOverflow()
+        {
+            var recorder = new RehabSessionRecorder(Profile(repetitions: 2), "sOverflow");
+            Assert.That(recorder.Step(float.MaxValue), Is.False,
+                "the first huge delta just opens the closing phase");
+            float sessionAfterFirst = recorder.SessionElapsedS;
+            float activeAfterFirst = recorder.ActiveElapsedS;
+            Assert.That(float.IsInfinity(sessionAfterFirst) || float.IsNaN(sessionAfterFirst), Is.False,
+                "one huge delta stays finite");
+
+            // The SECOND MaxValue overflows every accumulator: refused.
+            Assert.Throws<ArgumentOutOfRangeException>(() => recorder.Step(float.MaxValue),
+                "an overflowing finite dt is refused");
+
+            // State preserved exactly as after the first step.
+            Assert.That(recorder.SessionElapsedS, Is.EqualTo(sessionAfterFirst));
+            Assert.That(recorder.ActiveElapsedS, Is.EqualTo(activeAfterFirst));
+            Assert.That(recorder.CompletedRepetitions, Is.EqualTo(0));
+            Assert.That(recorder.Phase, Is.EqualTo(RehabSessionRecorder.RepetitionPhase.Closing));
+            Assert.That(float.IsInfinity(recorder.SessionElapsedS), Is.False,
+                "no Infinity ever lands in a public accumulator");
+
+            // The recorder keeps working with sane deltas afterwards.
+            Assert.That(recorder.Step(0.1f), Is.False);
+            Assert.That(recorder.SessionElapsedS,
+                Is.EqualTo(sessionAfterFirst + 0.1f).Within(1e-3f));
+        }
+
+        [Test]
+        public void R3_Step_PausedAccumulator_OverflowIsRefusedStatePreserved()
+        {
+            var recorder = new RehabSessionRecorder(Profile(repetitions: 2), "sPaused");
+            recorder.Pause();
+            recorder.Step(float.MaxValue);
+            float pausedAfterFirst = recorder.PausedElapsedS;
+            Assert.That(float.IsInfinity(pausedAfterFirst), Is.False);
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => recorder.Step(float.MaxValue),
+                "the paused accumulator overflow is refused too");
+            Assert.That(recorder.PausedElapsedS, Is.EqualTo(pausedAfterFirst));
+            Assert.That(recorder.SessionElapsedS, Is.EqualTo(pausedAfterFirst));
+        }
     }
 }

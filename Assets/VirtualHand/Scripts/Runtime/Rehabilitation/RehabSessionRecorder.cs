@@ -63,6 +63,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// accounting only advances while the session is not paused. Returns
         /// true exactly once per completed repetition. A non-finite dt is
         /// refused: NaN/Infinity would poison the elapsed/dose accumulators.
+        /// Rework 3 (hour18 counterexample): the RESULTING sums are
+        /// prevalidated too — two finite-but-huge deltas (e.g.
+        /// float.MaxValue twice) overflow a float accumulator to Infinity,
+        /// so each sum this call would write is checked first and an
+        /// overflowing dt is refused with the state fully preserved.
         /// </summary>
         public bool Step(float dt)
         {
@@ -71,6 +76,24 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     "dt must be finite");
             if (dt < 0f)
                 throw new ArgumentOutOfRangeException(nameof(dt), "dt must be non-negative");
+            if (!SumStaysFinite(_sessionElapsedS, dt))
+                throw new ArgumentOutOfRangeException(nameof(dt),
+                    "dt would overflow the session elapsed accumulator; state unchanged");
+            if (_paused)
+            {
+                if (!SumStaysFinite(_pausedElapsedS, dt))
+                    throw new ArgumentOutOfRangeException(nameof(dt),
+                        "dt would overflow the paused elapsed accumulator; state unchanged");
+            }
+            else
+            {
+                if (!SumStaysFinite(_activeElapsedS, dt))
+                    throw new ArgumentOutOfRangeException(nameof(dt),
+                        "dt would overflow the active elapsed accumulator; state unchanged");
+                if (!SumStaysFinite(_phaseElapsedS, dt))
+                    throw new ArgumentOutOfRangeException(nameof(dt),
+                        "dt would overflow the phase elapsed accumulator; state unchanged");
+            }
             _sessionElapsedS += dt;
             if (_paused)
             {
@@ -118,6 +141,12 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     throw new InvalidOperationException("unknown phase " + _phase);
             }
             return false;
+        }
+
+        static bool SumStaysFinite(float accumulator, float dt)
+        {
+            float sum = accumulator + dt;
+            return !float.IsInfinity(sum) && !float.IsNaN(sum);
         }
 
         float HoldSecondsTarget()
