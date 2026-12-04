@@ -101,6 +101,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         bool _motionPaused;
         bool _leftInputFaulted;
         bool _rightInputFaulted;
+        bool _unspecifiedInputFaulted;
         bool _leftHasAssistance;
         bool _rightHasAssistance;
         string _leftAssistanceSourceId = string.Empty;
@@ -887,7 +888,10 @@ namespace Neuralife.VirtualHand.UpperLimb
                 return false;
             }
             if (inputProvenance == provenance)
+            {
+                RecoverInputIfNeeded(SeatedHandSide.Unspecified);
                 return true;
+            }
             UpperLimbInputProvenance previous = inputProvenance;
             bool leftAssistanceChanged = _leftHasAssistance;
             bool rightAssistanceChanged = _rightHasAssistance;
@@ -912,6 +916,8 @@ namespace Neuralife.VirtualHand.UpperLimb
             if (rightAssistanceChanged) EmitAssistanceChanged(SeatedHandSide.Right);
             EmitControlEvent(UpperLimbControlEventKind.ProvenanceChanged, SeatedHandSide.Unspecified,
                 _grant != null, "Input provenance changed from " + previous + " to " + provenance + ".", previous);
+            if (_grant != null)
+                RecoverInputIfNeeded(SeatedHandSide.Unspecified);
             return _grant != null;
         }
 
@@ -951,6 +957,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             if (side == SeatedHandSide.Unspecified || side == SeatedHandSide.Right)
                 SetReplayMetadata(SeatedHandSide.Right, hasOriginalInputMetadata,
                     originalProvenance, originalSourceId, hasConfidence, confidence);
+            RecoverInputIfNeeded(SeatedHandSide.Unspecified);
             return true;
         }
 
@@ -964,6 +971,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             }
             ClearReplayMetadata(SeatedHandSide.Left);
             ClearReplayMetadata(SeatedHandSide.Right);
+            RecoverInputIfNeeded(SeatedHandSide.Unspecified);
             return true;
         }
 
@@ -1760,23 +1768,29 @@ namespace Neuralife.VirtualHand.UpperLimb
 
         void RejectInput(SeatedHandSide side, string reason)
         {
+            if (side != SeatedHandSide.Left && side != SeatedHandSide.Right)
+                side = SeatedHandSide.Unspecified;
             _lastAdmissionError = reason ?? "Input rejected.";
             bool alreadyFaulted = side == SeatedHandSide.Left ? _leftInputFaulted :
-                side == SeatedHandSide.Right ? _rightInputFaulted : false;
+                side == SeatedHandSide.Right ? _rightInputFaulted : _unspecifiedInputFaulted;
             if (side == SeatedHandSide.Left) _leftInputFaulted = true;
             else if (side == SeatedHandSide.Right) _rightInputFaulted = true;
+            else _unspecifiedInputFaulted = true;
             if (!alreadyFaulted)
                 EmitControlEvent(UpperLimbControlEventKind.InputRejected, side, false, _lastAdmissionError);
         }
 
         void RecoverInputIfNeeded(SeatedHandSide side)
         {
+            if (side != SeatedHandSide.Left && side != SeatedHandSide.Right)
+                side = SeatedHandSide.Unspecified;
             bool faulted = side == SeatedHandSide.Left ? _leftInputFaulted :
-                side == SeatedHandSide.Right ? _rightInputFaulted : false;
+                side == SeatedHandSide.Right ? _rightInputFaulted : _unspecifiedInputFaulted;
             if (!faulted) return;
             if (side == SeatedHandSide.Left) _leftInputFaulted = false;
             else if (side == SeatedHandSide.Right) _rightInputFaulted = false;
-            if (!_leftInputFaulted && !_rightInputFaulted)
+            else _unspecifiedInputFaulted = false;
+            if (!_leftInputFaulted && !_rightInputFaulted && !_unspecifiedInputFaulted)
                 _lastAdmissionError = string.Empty;
             EmitControlEvent(UpperLimbControlEventKind.InputRecovered, side, true,
                 "A valid input was accepted after the previous rejection.");

@@ -716,10 +716,21 @@ namespace Neuralife.VirtualHand.Tests
             try
             {
                 BilateralUpperLimbController controller = owner.AddComponent<BilateralUpperLimbController>();
+                var events = new System.Collections.Generic.List<UpperLimbControlEvent>();
+                controller.ControlEventProduced += value => events.Add(value);
                 Assert.That(controller.TrySetInputProvenance(
                     UpperLimbInputProvenance.SensorMeasured), Is.False);
                 Assert.That(controller.TrySetInputProvenance(
                     UpperLimbInputProvenance.DeviceEstimate), Is.False);
+                Assert.That(controller.LastAdmissionError, Is.Not.Empty);
+                Assert.That(controller.TrySetInputProvenance(
+                    UpperLimbInputProvenance.Simulated), Is.True);
+                Assert.That(controller.LastAdmissionError, Is.Empty);
+                Assert.That(events.Count(value => value.eventKind == UpperLimbControlEventKind.InputRejected), Is.EqualTo(1));
+                Assert.That(events.Count(value => value.eventKind == UpperLimbControlEventKind.InputRecovered), Is.EqualTo(1));
+                Assert.That(events.Where(value => value.eventKind == UpperLimbControlEventKind.InputRejected ||
+                    value.eventKind == UpperLimbControlEventKind.InputRecovered)
+                    .All(value => value.side == SeatedHandSide.Unspecified), Is.True);
             }
             finally
             {
