@@ -198,5 +198,89 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(2, perCode["non-finite"]);
             Assert.AreEqual(1, perCode["stale"]);
         }
+
+        // ------------------------------------------------------------------
+        // Rework 3 (backlog review): replayable, recomputable motion payload
+        // recorded independently as raw / derived / assist.
+        // ------------------------------------------------------------------
+
+        static float[] Ramp(float seed) => Enumerable.Range(0, 26).Select(i => seed + i * 0.5f).ToArray();
+
+        [Test]
+        public void R3_RawDerivedAssist_AreRecordedIndependentlyAndReplayedVerbatim()
+        {
+            var rt = new GLMH18101Runtime();
+            rt.Record(1.0, GLMH18101Provenance.Device, GLMH18101Authority.Authoritative,
+                AllValid(), null, GLMH18101ControlClass.Raw, Ramp(0f));
+            rt.AddPayload(GLMH18101ControlClass.Derived, Ramp(1f));
+            rt.AddPayload(GLMH18101ControlClass.Assist, Ramp(2f));
+
+            var rec = rt.Seal();
+            Assert.IsTrue(rec.Frames[0].HasMotionPayload);
+            Assert.AreEqual(3, rec.Frames[0].PayloadClasses.Count);
+
+            // Copy-out: mutating a served payload cannot touch the artefact.
+            var served = rec.Frames[0].Payload(GLMH18101ControlClass.Raw);
+            served[0] = 999f;
+            Assert.AreEqual(0f, rec.Frames[0].Payload(GLMH18101ControlClass.Raw)[0]);
+
+            // Replay serves the SAME values verbatim under replay provenance.
+            var rt2 = new GLMH18101Runtime();
+            int replayed = rt2.ReplayVia(rec, out var served2);
+            Assert.AreEqual(1, replayed);
+            Assert.AreEqual(GLMH18101Provenance.Replay, served2.Source);
+            float[] raw2 = served2.Payload(GLMH18101ControlClass.Raw);
+            float[] derived2 = served2.Payload(GLMH18101ControlClass.Derived);
+            float[] assist2 = served2.Payload(GLMH18101ControlClass.Assist);
+            Assert.AreEqual(rec.Frames[0].Payload(GLMH18101ControlClass.Raw), raw2);
+            Assert.AreEqual(rec.Frames[0].Payload(GLMH18101ControlClass.Derived), derived2);
+            Assert.AreEqual(rec.Frames[0].Payload(GLMH18101ControlClass.Assist), assist2);
+        }
+
+        [Test]
+        public void R3_PayloadIsPartOfTheArtefactIdentity()
+        {
+            var a = new GLMH18101Runtime();
+            a.Record(1.0, GLMH18101Provenance.Device, GLMH18101Authority.Authoritative,
+                AllValid(), null, GLMH18101ControlClass.Raw, Ramp(0f));
+            var b = new GLMH18101Runtime();
+            b.Record(1.0, GLMH18101Provenance.Device, GLMH18101Authority.Authoritative,
+                AllValid(), null, GLMH18101ControlClass.Raw, Ramp(0f));
+            var c = new GLMH18101Runtime();
+            c.Record(1.0, GLMH18101Provenance.Device, GLMH18101Authority.Authoritative,
+                AllValid(), null, GLMH18101ControlClass.Raw, Ramp(9f));
+
+            string da = a.Seal().Digest, db = b.Seal().Digest, dc = c.Seal().Digest;
+            Assert.AreEqual(da, db, "same payload = same digest");
+            Assert.AreNotEqual(da, dc, "a different payload changes the digest");
+        }
+
+        [Test]
+        public void R3_PayloadValidation_TypedAndTransactional()
+        {
+            var rt = new GLMH18101Runtime();
+            Assert.Throws<ArgumentException>(() => rt.Record(1.0,
+                GLMH18101Provenance.Device, GLMH18101Authority.Authoritative,
+                AllValid(), null, GLMH18101ControlClass.Raw, new float[25]),
+                "wrong slot count");
+            var bad = Ramp(0f); bad[3] = float.NaN;
+            Assert.Throws<ArgumentException>(() => rt.Record(1.0,
+                GLMH18101Provenance.Device, GLMH18101Authority.Authoritative,
+                AllValid(), null, GLMH18101ControlClass.Raw, bad),
+                "non-finite control value");
+            Assert.Throws<ArgumentException>(() => rt.Record(1.0,
+                GLMH18101Provenance.Device, GLMH18101Authority.Authoritative,
+                AllValid(), null, (GLMH18101ControlClass)42, Ramp(0f)),
+                "undefined class");
+            Assert.Throws<InvalidOperationException>(() => rt.AddPayload(
+                GLMH18101ControlClass.Raw, Ramp(0f)), "no frame yet");
+            Assert.AreEqual(0, rt.SealableFrameCount, "failed records consumed nothing");
+
+            // A metadata-only frame stays legal (back-compat).
+            rt.Record(1.0, GLMH18101Provenance.Device, GLMH18101Authority.Authoritative, AllValid(), null);
+            Assert.IsFalse(rt.Seal().Frames[0].HasMotionPayload);
+            Assert.Throws<InvalidOperationException>(() => rt.AddPayload(
+                GLMH18101ControlClass.Derived, Ramp(0f)), "sealed: no attach");
+        }
     }
 }

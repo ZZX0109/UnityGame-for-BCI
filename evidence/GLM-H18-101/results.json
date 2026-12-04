@@ -1,0 +1,14 @@
+{
+  "rework3": {
+    "reviewDate": "2026-12-04T20:20+08:00",
+    "review": "evidence/codex-review-backlog-20261204.md row GLM-H18-101",
+    "defectFixed": "recording/replay now carries a RECOMPUTABLE motion payload: 26-slot per-joint control values per frame, recorded under INDEPENDENT classes (Raw = measured, Derived = pipeline-computed, Assist = system-generated) via Record(...) or AddPayload(...); payload is part of the digest identity (same payload = same digest, different payload = different digest); Replay re-serves payloads verbatim under replay provenance so a hand skeleton can be re-driven; validation typed + transactional (slot count, finite values, defined class); metadata-only frames stay legal (back-compat)",
+    "testsAdded": [
+      "R3_RawDerivedAssist_AreRecordedIndependentlyAndReplayedVerbatim",
+      "R3_PayloadIsPartOfTheArtefactIdentity",
+      "R3_PayloadValidation_TypedAndTransactional"
+    ],
+    "testRun": "10/10 EditMode (7 prior + 3 new)",
+    "evidence": "evidence/GLM-H18-101/rework3.xml"
+  }
+}
