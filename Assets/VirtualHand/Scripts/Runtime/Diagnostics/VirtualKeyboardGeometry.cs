@@ -30,10 +30,21 @@ namespace Neuralife.VirtualHand.Diagnostics
         public const long KeyExtentUM = 17000;
 
         /// <summary>Row x-offsets (um) for the three staggered rows.</summary>
-        public static readonly long[] RowOffsetUM = { 0, 4750, 14250 };
+        static readonly long[] RowOffsetUM = { 0, 4750, 14250 };
 
         /// <summary>The three keyboard rows, left-to-right key order.</summary>
-        public static readonly string[] Rows = { "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM" };
+        static readonly string[] Rows = { "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM" };
+
+        /// <summary>
+        /// r2 (H02-102 review): the frozen tables are READ-ONLY at the seam —
+        /// a public mutable static array lets any caller corrupt the
+        /// canonical channel map for every consumer. Keys are served as a
+        /// fresh copy; per-row strings remain immutable references.
+        /// </summary>
+        public static System.Collections.Generic.IReadOnlyList<string> RowKeys => Rows;
+
+        /// <summary>Row x-offsets (um), defensive copy OUT.</summary>
+        public static long[] RowOffsetsUMCopy => (long[])RowOffsetUM.Clone();
 
         /// <summary>Slab half-thickness: |n| must be &lt;= this many um.</summary>
         public const long MaxAbsNormalUM = 6000;

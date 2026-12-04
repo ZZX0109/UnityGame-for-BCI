@@ -57,7 +57,7 @@ namespace Neuralife.VirtualHand
             get
             {
                 var letters = new List<char>(26);
-                foreach (var row in VirtualKeyboardGeometry.Rows)
+                foreach (var row in VirtualKeyboardGeometry.RowKeys)
                 {
                     foreach (var c in row)
                     {
@@ -133,9 +133,9 @@ namespace Neuralife.VirtualHand
 
         private static void FindLetter(char c, out int row, out int col)
         {
-            for (row = 0; row < VirtualKeyboardGeometry.Rows.Length; row++)
+            for (row = 0; row < VirtualKeyboardGeometry.RowKeys.Count; row++)
             {
-                col = VirtualKeyboardGeometry.Rows[row].IndexOf(c);
+                col = VirtualKeyboardGeometry.RowKeys[row].IndexOf(c);
                 if (col >= 0)
                 {
                     return;

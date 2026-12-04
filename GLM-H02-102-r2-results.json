@@ -1,0 +1,11 @@
+{
+  "task": "GLM-H02-102",
+  "round": "r2",
+  "testFilter": "Neuralife.VirtualHand.Tests.TenFingerInputArbiterTests",
+  "platform": "EditMode",
+  "result": "Passed",
+  "passed": 31,
+  "failed": 0,
+  "total": 31,
+  "xml": "evidence/unity-r2.xml"
+}

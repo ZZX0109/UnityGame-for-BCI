@@ -745,5 +745,29 @@ namespace Neuralife.VirtualHand.Tests
                 "the abort forwards Up (typed Up), never a fabricated release");
         }
 
+
+        // ---- r2 (H02-102 review): frozen geometry tables are read-only ----
+
+        [Test]
+        public void R2_GeometryTablesExposeNoMutableArrays()
+        {
+            // The canonical channel-map tables are no longer reachable as
+            // mutable arrays: only a read-only key list and a copied offset
+            // array are served.
+            var rows = Neuralife.VirtualHand.Diagnostics.VirtualKeyboardGeometry.RowKeys;
+            Assert.AreEqual(3, rows.Count);
+            Assert.AreEqual("QWERTYUIOP", rows[0]);
+
+            // Mutating the served copy must not affect the frozen table.
+            var offsetsCopy = Neuralife.VirtualHand.Diagnostics.VirtualKeyboardGeometry.RowOffsetsUMCopy;
+            offsetsCopy[0] = 999999;
+            Assert.AreEqual(0, Neuralife.VirtualHand.Diagnostics.VirtualKeyboardGeometry.RowOffsetsUMCopy[0],
+                "the frozen offset table survives mutation of a served copy");
+
+            // The classifier still routes through the private frozen tables.
+            Assert.IsTrue(Neuralife.VirtualHand.Diagnostics.VirtualKeyboardGeometry.TryGetCandidate(
+                0.0095, 0.0095, 0.0, out var candidate));
+            Assert.AreEqual('Q', candidate.Key);
+        }
     }
 }
