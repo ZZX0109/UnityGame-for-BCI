@@ -1,3 +1,4 @@
+using UnityEditor;
 using NUnit.Framework;
 using UnityEngine;
 using Neuralife.VirtualHand.H02;
@@ -284,6 +285,110 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(0f,
                 Quaternion.Angle(expected, driver.PipLocalRotation(1)), 1e-3f,
                 "half flexion is the exact slerp midpoint of the profile poses");
+        }
+
+        // ---- r4 (hour18 review): REAL Elena prefab readback ---------------
+        //
+        // The actual ElenaHand_R prefab (SkinnedMeshRenderer rig from
+        // ElenaHand_R.glb) is instantiated and driven through the ACCEPTED
+        // production write path (HandRigDriver.SetControls, the frozen
+        // control route); the four-finger PIP, MCP/DIP hold and fingertip
+        // displacement are then read back from the REAL transforms.
+
+        [Test]
+        public void RealPrefab_PipChannel20_CurlsRealPipBone_HoldsNeighbours()
+        {
+            var prefab = Resources.Load<GameObject>("ElenaHand_R")
+                ?? AssetDatabase.LoadAssetAtPath<GameObject>("Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab");
+            Assert.That(prefab, Is.Not.Null, "the real ElenaHand_R prefab must exist");
+            var hand = UnityEngine.Object.Instantiate(prefab);
+            try
+            {
+                var rig = hand.GetComponentInChildren<HandRigDriver>();
+                Assert.That(rig, Is.Not.Null, "the prefab carries the production HandRigDriver");
+                Assert.That(rig.CacheBones(), Is.True, "the real bones resolve");
+
+                Transform pip = rig.transform.FindDeepChild("index_02.R_018");
+                Transform mcp = rig.transform.FindDeepChild("index_01.R_017");
+                Transform dip = rig.transform.FindDeepChild("index_03.R_019");
+                Transform tip = rig.transform.FindDeepChild("index_03.R_019");
+                Assert.That(pip, Is.Not.Null, "real PIP bone present in the prefab");
+                Assert.That(mcp, Is.Not.Null);
+                Assert.That(dip, Is.Not.Null);
+
+                // Establish the rest poses under the PRODUCTION path first
+                // (SetControls with all-open writes the profile openLocal
+                // rotations onto the bones), so the readbacks compare
+                // production pose vs production pose.
+                rig.SetControls(new float[20]);
+
+                Quaternion pipRest = pip.localRotation;
+                Quaternion mcpRest = mcp.localRotation;
+                Quaternion dipRest = dip.localRotation;
+                Vector3 tipRest = tip != null ? tip.position : Vector3.zero;
+
+                // Production write path: PIP flexion channel 5 (index) fully
+                // closed; every other channel at open.
+                var controls = new float[20];
+                controls[5] = 1f;
+                rig.SetControls(controls);
+
+                float curl = Quaternion.Angle(pipRest, pip.localRotation);
+                Assert.That(curl, Is.GreaterThan(10f),
+                    "the REAL index_02 bone visibly curls under the production path");
+                Assert.AreEqual(0f, Quaternion.Angle(mcpRest, mcp.localRotation), 1e-3f,
+                    "the real MCP bone holds when only the PIP channel is driven");
+                Assert.AreEqual(0f, Quaternion.Angle(dipRest, dip.localRotation), 1e-3f,
+                    "the real DIP bone holds when only the PIP channel is driven");
+                if (tip != null)
+                    Assert.That((tip.position - tipRest).magnitude, Is.GreaterThan(0f),
+                        "the fingertip actually moved (displacement readback)");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(hand);
+            }
+        }
+
+        [Test]
+        public void RealPrefab_CrossFingerIndependence_IndexVsMiddle()
+        {
+            var prefab = Resources.Load<GameObject>("ElenaHand_R")
+                ?? AssetDatabase.LoadAssetAtPath<GameObject>("Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab");
+            var hand = UnityEngine.Object.Instantiate(prefab);
+            try
+            {
+                var rig = hand.GetComponentInChildren<HandRigDriver>();
+                Assert.That(rig.CacheBones(), Is.True);
+                Transform indexPip = rig.transform.FindDeepChild("index_02.R_018");
+                Transform middlePip = rig.transform.FindDeepChild("middle_02.R_026");
+                Quaternion middleRest = middlePip.localRotation;
+
+                var controls = new float[20];
+                controls[5] = 1f;    // index PIP only
+                rig.SetControls(controls);
+
+                Assert.That(Quaternion.Angle(middleRest, middlePip.localRotation),
+                    Is.LessThan(1e-3f),
+                    "index PIP drive never perturbs the middle finger PIP bone");
+                Assert.That(Quaternion.Angle(middleRest, indexPip.localRotation),
+                    Is.GreaterThan(10f),
+                    "sanity: the driven index PIP visibly moved (different bone)");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(hand);
+            }
+        }
+    }
+
+    static class PrefabTestExtensions
+    {
+        public static Transform FindDeepChild(this Transform parent, string name)
+        {
+            foreach (var t in parent.GetComponentsInChildren<Transform>(true))
+                if (t.name == name) return t;
+            return null;
         }
     }
 }

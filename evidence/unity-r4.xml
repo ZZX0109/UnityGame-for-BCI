@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="15" result="Passed" total="15" passed="15" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-04 11:01:17Z" end-time="2026-12-04 11:01:17Z" duration="0.0680481">
+  <test-suite type="TestSuite" id="1780" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="685" result="Passed" start-time="2026-12-04 11:01:17Z" end-time="2026-12-04 11:01:17Z" duration="0.068048" total="15" passed="15" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2544" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h02-102/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="625" result="Passed" start-time="2026-12-04 11:01:17Z" end-time="2026-12-04 11:01:17Z" duration="0.058442" total="15" passed="15" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="36472" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2545" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="623" result="Passed" start-time="2026-12-04 11:01:17Z" end-time="2026-12-04 11:01:17Z" duration="0.056525" total="15" passed="15" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2546" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="623" result="Passed" start-time="2026-12-04 11:01:17Z" end-time="2026-12-04 11:01:17Z" duration="0.053057" total="15" passed="15" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2548" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="598" result="Passed" start-time="2026-12-04 11:01:17Z" end-time="2026-12-04 11:01:17Z" duration="0.049278" total="15" passed="15" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2114" name="GLMH02102Tests" fullname="Neuralife.VirtualHand.Tests.GLMH02102Tests" classname="Neuralife.VirtualHand.Tests.GLMH02102Tests" runstate="Runnable" testcasecount="15" result="Passed" start-time="2026-12-04 11:01:17Z" end-time="2026-12-04 11:01:17Z" duration="0.043186" total="15" passed="15" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2121" name="AtomicArray_ExactFourRequired" fullname="Neuralife.VirtualHand.Tests.GLMH02102Tests.AtomicArray_ExactFourRequired" methodname="AtomicArray_ExactFourRequired" classname="Neuralife.VirtualHand.Tests.GLMH02102Tests" runstate="Runnable" seed="830765336" result="Passed" start-time="2026-12-04 11:01:17Z" end-time="2026-12-04 11:01:17Z" duration="0.009524" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2117" name="ChannelLayout_MatchesFrozen20ControlContract" fullname="Neuralife.VirtualHand.Tests.GLMH02102Tests.ChannelLayout_MatchesFrozen20ControlContract" methodname="ChannelLayout_MatchesFrozen20ControlContract" classname="Neuralife.VirtualHand.Tests.GLMH02102Tests" runstate="Runnable" seed="1511356556" result="Passed" start-time="2026-12-04 11:01:17Z" end-time="2026-12-04 11:01:17Z" duration="0.000628" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2120" name="Clamping_NonFiniteToZero_OutOfRangeClamped" fullname="Neuralife.VirtualHand.Tests.GLMH02102Tests.Clamping_NonFiniteToZero_OutOfRangeClamped" methodname="Clamping_NonFiniteToZero_OutOfRangeClamped" classname="Neuralife.VirtualHand.Tests.GLMH02102Tests" runstate="Runnable" seed="1191702892" result="Passed" start-time="2026-12-04 11:01:17Z" end-time="2026-12-04 11:01:17Z" duration="0.000155" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2116" name="Fingers_AreIndependentOfEachOther" fullname="Neuralife.VirtualHand.Tests.GLMH02102Tests.Fingers_AreIndependentOfEachOther" methodname="Fingers_AreIndependentOfEachOther" classname="Neuralife.VirtualHand.Tests.GLMH02102Tests" runstate="Runnable" seed="2084002870" result="Passed" start-time="2026-12-04 11:01:17Z" end-time="2026-12-04 11:01:17Z" duration="0.000094" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2122" name="PipBoneClassification_MatchesNativeControlMapping" fullname="Neuralife.VirtualHand.Tests.GLMH02102Tests.PipBoneClassification_MatchesNativeControlMapping" methodname="PipBoneClassification_MatchesNativeControlMapping" classname="Neuralife.VirtualHand.Tests.GLMH02102Tests" runstate="Runnable" seed="1998339223" result="Passed" start-time="2026-12-04 11:01:17Z" end-time="2026-12-04 11:01:17Z" duration="0.000506" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2124" name="PipDrive_NonPipChannelsPassThroughUnchanged" fullname="Neuralife.VirtualHand.Tests.GLMH02102Tests.PipDrive_NonPipChannelsPassThroughUnchanged" methodname="PipDrive_NonPipChannelsPassThroughUnchanged" classname="Neuralife.VirtualHand.Tests.GLMH02102Tests" runstate="Runnable" seed="1028300197" result="Passed" start-time="2026-12-04 11:01:17Z" end-time="2026-12-04 11:01:17Z" duration="0.001018" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2123" name="PipDrive_RotatesPipBone_KeepsMcpAndDipAtRest" fullname="Neuralife.VirtualHand.Tests.GLMH02102Tests.PipDrive_RotatesPipBone_KeepsMcpAndDipAtRest" methodname="PipDrive_RotatesPipBone_KeepsMcpAndDipAtRest" classname="Neuralife.VirtualHand.Tests.GLMH02102Tests" runstate="Runnable" seed="885631440" result="Passed" start-time="2026-12-04 11:01:17Z" end-time="2026-12-04 11:01:17Z" duration="0.000654" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2115" name="PipFlexion_SetAndRead" fullname="Neuralife.VirtualHand.Tests.GLMH02102Tests.PipFlexion_SetAndRead" methodname="PipFlexion_SetAndRead" classname="Neuralife.VirtualHand.Tests.GLMH02102Tests" runstate="Runnable" seed="820200281" result="Passed" start-time="2026-12-04 11:01:17Z" end-time="2026-12-04 11:01:17Z" duration="0.000095" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2118" name="Project_OverwritesPipChannels_PassesOthersVerbatim" fullname="Neuralife.VirtualHand.Tests.GLMH02102Tests.Project_OverwritesPipChannels_PassesOthersVerbatim" methodname="Project_OverwritesPipChannels_PassesOthersVerbatim" classname="Neuralife.VirtualHand.Tests.GLMH02102Tests" runstate="Runnable" seed="838291060" result="Passed" start-time="2026-12-04 11:01:17Z" end-time="2026-12-04 11:01:17Z" duration="0.000942" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2129" name="RealPrefab_CrossFingerIndependence_IndexVsMiddle" fullname="Neuralife.VirtualHand.Tests.GLMH02102Tests.RealPrefab_CrossFingerIndependence_IndexVsMiddle" methodname="RealPrefab_CrossFingerIndependence_IndexVsMiddle" classname="Neuralife.VirtualHand.Tests.GLMH02102Tests" runstate="Runnable" seed="286061664" result="Passed" start-time="2026-12-04 11:01:17Z" end-time="2026-12-04 11:01:17Z" duration="0.015146" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="2128" name="RealPrefab_PipChannel20_CurlsRealPipBone_HoldsNeighbours" fullname="Neuralife.VirtualHand.Tests.GLMH02102Tests.RealPrefab_PipChannel20_CurlsRealPipBone_HoldsNeighbours" methodname="RealPrefab_PipChannel20_CurlsRealPipBone_HoldsNeighbours" classname="Neuralife.VirtualHand.Tests.GLMH02102Tests" runstate="Runnable" seed="1424614160" result="Passed" start-time="2026-12-04 11:01:17Z" end-time="2026-12-04 11:01:17Z" duration="0.003106" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="2125" name="RigDriver_BindsAllFourPipPhalanxesFromRealProfile" fullname="Neuralife.VirtualHand.Tests.GLMH02102Tests.RigDriver_BindsAllFourPipPhalanxesFromRealProfile" methodname="RigDriver_BindsAllFourPipPhalanxesFromRealProfile" classname="Neuralife.VirtualHand.Tests.GLMH02102Tests" runstate="Runnable" seed="1896666539" result="Passed" start-time="2026-12-04 11:01:17Z" end-time="2026-12-04 11:01:17Z" duration="0.001751" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2126" name="RigDriver_PipDriveOnRealBones_HoldsMcpAndDip" fullname="Neuralife.VirtualHand.Tests.GLMH02102Tests.RigDriver_PipDriveOnRealBones_HoldsMcpAndDip" methodname="RigDriver_PipDriveOnRealBones_HoldsMcpAndDip" classname="Neuralife.VirtualHand.Tests.GLMH02102Tests" runstate="Runnable" seed="1031646279" result="Passed" start-time="2026-12-04 11:01:17Z" end-time="2026-12-04 11:01:17Z" duration="0.001043" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2127" name="RigDriver_SlerpSemantics_MatchProfileOpenClosed" fullname="Neuralife.VirtualHand.Tests.GLMH02102Tests.RigDriver_SlerpSemantics_MatchProfileOpenClosed" methodname="RigDriver_SlerpSemantics_MatchProfileOpenClosed" classname="Neuralife.VirtualHand.Tests.GLMH02102Tests" runstate="Runnable" seed="1879311015" result="Passed" start-time="2026-12-04 11:01:17Z" end-time="2026-12-04 11:01:17Z" duration="0.000716" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2119" name="Snapshot_IsADefensiveCopy" fullname="Neuralife.VirtualHand.Tests.GLMH02102Tests.Snapshot_IsADefensiveCopy" methodname="Snapshot_IsADefensiveCopy" classname="Neuralife.VirtualHand.Tests.GLMH02102Tests" runstate="Runnable" seed="1459686602" result="Passed" start-time="2026-12-04 11:01:17Z" end-time="2026-12-04 11:01:17Z" duration="0.000130" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
