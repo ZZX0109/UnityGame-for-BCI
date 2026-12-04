@@ -97,5 +97,30 @@ namespace Neuralife.VirtualHand.Tests
                 "backend + both version records + consented permission = connected");
             Assert.AreEqual("connected", reason);
         }
+
+        // ---- r2 (review): enum validation, observable provenance, honest probe class ----
+
+        [Test]
+        public void R2_UndefinedBackendCast_Refused()
+        {
+            var rt = new GLMH03101Runtime(clock: () => 1.0);
+            Assert.Throws<ArgumentException>(
+                () => rt.SelectBackend((GLMH03101Backend)42, GLMH03101Provenance.DeviceObserved),
+                "an undefined backend cast is refused");
+            // The defined selections still work and the provenance is observable.
+            rt.SelectBackend(GLMH03101Backend.PicoOpenXR, GLMH03101Provenance.DeviceObserved);
+            Assert.AreEqual(GLMH03101Backend.PicoOpenXR, rt.Backend);
+            Assert.AreEqual(GLMH03101Provenance.DeviceObserved, rt.BackendProvenance,
+                "the selection provenance is observable through the typed surface");
+            Assert.AreEqual(GLMH03101Runtime.ProbeClass, "software-probe",
+                "the probe is honestly labelled software-probe, never device-confirmed");
+        }
+
+        [Test]
+        public void R2_BackendProvenance_ThrowsBeforeSelection()
+        {
+            var rt = new GLMH03101Runtime(clock: () => 1.0);
+            Assert.Throws<InvalidOperationException>(() => _ = rt.BackendProvenance);
+        }
     }
 }

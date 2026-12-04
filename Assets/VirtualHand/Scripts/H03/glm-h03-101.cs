@@ -88,6 +88,12 @@ namespace Neuralife.VirtualHand.H03
         /// re-selecting the same backend is idempotent.</summary>
         public void SelectBackend(GLMH03101Backend backend, string provenance)
         {
+            // r2: undefined enum casts like (GLMH03101Backend)42 are refused —
+            // only the two declared backends are valid selections.
+            if (backend != GLMH03101Backend.PicoOpenXR
+                && backend != GLMH03101Backend.GenericOpenXR)
+                throw new ArgumentException(
+                    "backend must be a defined enum value", nameof(backend));
             if (provenance != GLMH03101Provenance.DeviceObserved
                 && provenance != GLMH03101Provenance.HostDeclared)
                 throw new ArgumentException(
@@ -112,6 +118,31 @@ namespace Neuralife.VirtualHand.H03
                 return _backend;
             }
         }
+
+        /// <summary>
+        /// r2 (review): the typed provenance of the backend selection
+        /// (device-observed | host-declared) is now OBSERVABLE — storing it
+        /// without a read surface left the audit claim unverifiable. Throws
+        /// when no backend has been selected yet.
+        /// </summary>
+        public string BackendProvenance
+        {
+            get
+            {
+                if (!_backendSelected)
+                    throw new InvalidOperationException("no backend selected yet");
+                return _backendProvenance;
+            }
+        }
+
+        /// <summary>
+        /// r2 (review): HONEST PROBE CLASS. This runtime is a SOFTWARE PROBE
+        /// of the subsystem/permission/version connection state — it is NOT
+        /// a PICO device callback, and IsConnected must never be presented
+        /// as device-confirmed state. Consumers visualising the verdict must
+        /// label it with this constant.
+        /// </summary>
+        public const string ProbeClass = "software-probe";
 
         /// <summary>
         /// Declares one SDK/package version record (append-only, audited).
