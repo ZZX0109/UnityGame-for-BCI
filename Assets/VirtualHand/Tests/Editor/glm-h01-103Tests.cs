@@ -34,7 +34,9 @@ namespace Neuralife.VirtualHand.Tests
             // Negative/NaN weights are refused at construction.
             Assert.Throws<ArgumentException>(() => new GLMH01103Weight(2, -0.1));
             Assert.Throws<ArgumentException>(() => new GLMH01103Weight(2, double.NaN));
-            Assert.AreEqual(GLMH01103Provenance.RigFix, rt.Provenance);
+            // r2: validation-only output keeps the pose provenance — no
+            // corrective output exists yet.
+            Assert.AreEqual(GLMH01103Provenance.Pose, rt.Provenance);
         }
 
         [Test]
@@ -56,7 +58,8 @@ namespace Neuralife.VirtualHand.Tests
             {
                 new GLMH01103Weight[] { new GLMH01103Weight(5, 1.0) },
             }), "a wrist-only seam vertex is refused");
-            Assert.AreEqual(GLMH01103Provenance.RigFix, rt.Provenance);
+            Assert.AreEqual(GLMH01103Provenance.Pose, rt.Provenance,
+                "r2: seam validation alone claims no corrective output");
         }
 
         [Test]
@@ -72,6 +75,49 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(new[] { 1 }, offending,
                 "only the edge stretched beyond the declared factor is reported");
             Assert.AreEqual(GLMH01103Provenance.RigFix, rt.Provenance);
+        }
+
+        [Test]
+        public void R2_RepairMeshStretch_ClampsAndFlipsProvenance()
+        {
+            var rt = new GLMH01103Runtime(boneCount: 10, wristBoneIndex: 5, maxStretchFactor: 1.5);
+            double[] rest = { 1.0, 1.0, 1.0 };
+            double[] posed = { 1.2, 2.0, 0.9 };
+            var repaired = rt.RepairMeshStretch(rest, posed);
+            Assert.AreEqual(1.2, repaired[0], 1e-12, "within limit stays");
+            Assert.AreEqual(1.5, repaired[1], 1e-12, "beyond limit clamps to rest*1.5");
+            Assert.AreEqual(0.9, repaired[2], 1e-12);
+            Assert.AreEqual(GLMH01103Provenance.RigFix, rt.Provenance,
+                "an actual repair flips provenance to rig-fix");
+        }
+
+        [Test]
+        public void R2_DistortionMetric_IsDeterministicAndMonotonic()
+        {
+            var rt = new GLMH01103Runtime(boneCount: 10, wristBoneIndex: 5, maxStretchFactor: 1.5);
+            double[] rest = { 1.0, 1.0, 1.0, 1.0 };
+            double clean = rt.DistortionRms(rest, new[] { 1.0, 1.0, 1.0, 1.0 });
+            double slight = rt.DistortionRms(rest, new[] { 1.1, 1.0, 1.0, 1.0 });
+            double worse = rt.DistortionRms(rest, new[] { 2.0, 1.0, 1.0, 1.0 });
+            Assert.AreEqual(0.0, clean, 1e-12, "an undeformed mesh has zero distortion");
+            Assert.Greater(slight, clean);
+            Assert.Greater(worse, slight, "more stretch means a larger metric");
+        }
+
+        [Test]
+        public void R2_SeamValidation_BoundsAndNulls()
+        {
+            var rt = new GLMH01103Runtime(boneCount: 10, wristBoneIndex: 5, maxStretchFactor: 1.5);
+            // null seam entry rejected explicitly.
+            Assert.Throws<ArgumentException>(() => rt.ValidatePalmWristSeam(
+                new GLMH01103Weight[][] { null }));
+            // out-of-rig bone rejected BEFORE the both-sides rule can be fooled.
+            Assert.Throws<ArgumentException>(() => rt.ValidatePalmWristSeam(
+                new GLMH01103Weight[][]
+                {
+                    new GLMH01103Weight[] { new GLMH01103Weight(99, 1.0), new GLMH01103Weight(5, 0.0) },
+                }),
+                "an out-of-rig bone cannot silently satisfy a seam side");
         }
 
         [Test]

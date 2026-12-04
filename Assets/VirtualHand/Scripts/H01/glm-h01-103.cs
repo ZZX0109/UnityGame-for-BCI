@@ -106,7 +106,8 @@ namespace Neuralife.VirtualHand.H01
                     throw new ArgumentException(
                         $"vertex {v} weights sum to {sum:0.####}, not 1 (within {SumTolerance})");
             }
-            _provenance = GLMH01103Provenance.RigFix;
+            // r2 (review): validation alone produces NO corrective output —
+            // the served provenance stays "pose"; only repair paths flip it.
             return vertexWeights;
         }
 
@@ -122,9 +123,17 @@ namespace Neuralife.VirtualHand.H01
                 throw new ArgumentNullException(nameof(seamVertexWeights));
             for (int v = 0; v < seamVertexWeights.Count; v++)
             {
+                // r2 (review): null seam entries are rejected EXPLICITLY.
+                if (seamVertexWeights[v] == null)
+                    throw new ArgumentException($"seam vertex {v} is null");
                 bool palmSide = false, wristSide = false;
                 foreach (var w in seamVertexWeights[v])
                 {
+                    // r2 (review): bone indices are BOUNDED — an
+                    // out-of-rig bone can never silently satisfy one side.
+                    if (w.BoneIndex < 0 || w.BoneIndex >= _boneCount)
+                        throw new ArgumentException(
+                            $"seam vertex {v} references bone {w.BoneIndex} outside the rig of {_boneCount}");
                     if (w.BoneIndex < _wristBoneIndex) palmSide = true;
                     else wristSide = true;
                 }
@@ -132,7 +141,7 @@ namespace Neuralife.VirtualHand.H01
                     throw new ArgumentException(
                         $"seam vertex {v} is driven by {(palmSide ? "only palm-side" : "only wrist-side")} bones — it would tear the seam");
             }
-            _provenance = GLMH01103Provenance.RigFix;
+            // r2 (review): validation alone claims no corrective output.
         }
 
         /// <summary>
@@ -162,6 +171,69 @@ namespace Neuralife.VirtualHand.H01
             if (offending.Count > 0)
                 _provenance = GLMH01103Provenance.RigFix;
             return offending;
+        }
+
+        /// <summary>
+        /// r2 (review): the CORRECTIVE path — every offending edge length is
+        /// clamped to rest * MaxStretchFactor and the clamped lengths are
+        /// returned (fresh array). Flips provenance to "rig-fix" because an
+        /// actual corrective output exists.
+        /// </summary>
+        public double[] RepairMeshStretch(double[] restLengths, double[] posedLengths)
+        {
+            if (restLengths == null || posedLengths == null)
+                throw new ArgumentNullException(restLengths == null ? nameof(restLengths) : nameof(posedLengths));
+            if (restLengths.Length != posedLengths.Length)
+                throw new ArgumentException("rest and posed edge arrays must align");
+            var clamped = new double[posedLengths.Length];
+            bool repaired = false;
+            for (int i = 0; i < posedLengths.Length; i++)
+            {
+                if (double.IsNaN(restLengths[i]) || double.IsInfinity(restLengths[i])
+                    || double.IsNaN(posedLengths[i]) || double.IsInfinity(posedLengths[i])
+                    || restLengths[i] <= 0.0)
+                    throw new ArgumentException(
+                        $"edge {i} lengths must be finite with a positive rest length");
+                double limit = restLengths[i] * _maxStretchFactor;
+                if (posedLengths[i] > limit)
+                {
+                    clamped[i] = limit;
+                    repaired = true;
+                }
+                else
+                {
+                    clamped[i] = posedLengths[i];
+                }
+            }
+            if (repaired) _provenance = GLMH01103Provenance.RigFix;
+            return clamped;
+        }
+
+        /// <summary>
+        /// r2 (review): a deterministic DISTORTION METRIC over a posed mesh
+        /// — the root-mean-square of per-edge stretch factors above rest
+        /// (1.0 = undeformed), giving visual evidence a number instead of a
+        /// bare pass/fail. Refuses non-finite/non-positive inputs.
+        /// </summary>
+        public double DistortionRms(double[] restLengths, double[] posedLengths)
+        {
+            if (restLengths == null || posedLengths == null)
+                throw new ArgumentNullException(restLengths == null ? nameof(restLengths) : nameof(posedLengths));
+            if (restLengths.Length != posedLengths.Length || restLengths.Length == 0)
+                throw new ArgumentException("rest and posed edge arrays must align and be non-empty");
+            double sumSquares = 0.0;
+            for (int i = 0; i < restLengths.Length; i++)
+            {
+                if (double.IsNaN(restLengths[i]) || double.IsInfinity(restLengths[i])
+                    || double.IsNaN(posedLengths[i]) || double.IsInfinity(posedLengths[i])
+                    || restLengths[i] <= 0.0)
+                    throw new ArgumentException(
+                        $"edge {i} lengths must be finite with a positive rest length");
+                double factor = posedLengths[i] / restLengths[i];
+                double delta = factor - 1.0;
+                sumSquares += delta * delta;
+            }
+            return Math.Sqrt(sumSquares / restLengths.Length);
         }
 
         /// <summary>Declared stretch limit (radians-free, plain factor).</summary>

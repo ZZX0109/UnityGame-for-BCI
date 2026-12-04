@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="7" result="Passed" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-04 01:39:23Z" end-time="2026-12-04 01:39:23Z" duration="0.0484891">
+  <test-suite type="TestSuite" id="1192" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="151" result="Passed" start-time="2026-12-04 01:39:23Z" end-time="2026-12-04 01:39:23Z" duration="0.048489" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1371" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/user/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h01-103/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="126" result="Passed" start-time="2026-12-04 01:39:23Z" end-time="2026-12-04 01:39:23Z" duration="0.039674" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="11316" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1372" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="124" result="Passed" start-time="2026-12-04 01:39:23Z" end-time="2026-12-04 01:39:23Z" duration="0.039004" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1373" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="124" result="Passed" start-time="2026-12-04 01:39:23Z" end-time="2026-12-04 01:39:23Z" duration="0.035388" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1375" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="99" result="Passed" start-time="2026-12-04 01:39:23Z" end-time="2026-12-04 01:39:23Z" duration="0.030766" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1280" name="GLMH01103RuntimeTests" fullname="Neuralife.VirtualHand.Tests.GLMH01103RuntimeTests" classname="Neuralife.VirtualHand.Tests.GLMH01103RuntimeTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-04 01:39:23Z" end-time="2026-12-04 01:39:23Z" duration="0.026806" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1287" name="Digest_IsDeterministicAndSensitive" fullname="Neuralife.VirtualHand.Tests.GLMH01103RuntimeTests.Digest_IsDeterministicAndSensitive" methodname="Digest_IsDeterministicAndSensitive" classname="Neuralife.VirtualHand.Tests.GLMH01103RuntimeTests" runstate="Runnable" seed="828488656" result="Passed" start-time="2026-12-04 01:39:23Z" end-time="2026-12-04 01:39:23Z" duration="0.009188" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1285" name="R2_DistortionMetric_IsDeterministicAndMonotonic" fullname="Neuralife.VirtualHand.Tests.GLMH01103RuntimeTests.R2_DistortionMetric_IsDeterministicAndMonotonic" methodname="R2_DistortionMetric_IsDeterministicAndMonotonic" classname="Neuralife.VirtualHand.Tests.GLMH01103RuntimeTests" runstate="Runnable" seed="811415174" result="Passed" start-time="2026-12-04 01:39:23Z" end-time="2026-12-04 01:39:23Z" duration="0.003059" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1284" name="R2_RepairMeshStretch_ClampsAndFlipsProvenance" fullname="Neuralife.VirtualHand.Tests.GLMH01103RuntimeTests.R2_RepairMeshStretch_ClampsAndFlipsProvenance" methodname="R2_RepairMeshStretch_ClampsAndFlipsProvenance" classname="Neuralife.VirtualHand.Tests.GLMH01103RuntimeTests" runstate="Runnable" seed="1238987531" result="Passed" start-time="2026-12-04 01:39:23Z" end-time="2026-12-04 01:39:23Z" duration="0.000336" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1286" name="R2_SeamValidation_BoundsAndNulls" fullname="Neuralife.VirtualHand.Tests.GLMH01103RuntimeTests.R2_SeamValidation_BoundsAndNulls" methodname="R2_SeamValidation_BoundsAndNulls" classname="Neuralife.VirtualHand.Tests.GLMH01103RuntimeTests" runstate="Runnable" seed="828033221" result="Passed" start-time="2026-12-04 01:39:23Z" end-time="2026-12-04 01:39:23Z" duration="0.000986" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1282" name="SeamValidation_RequiresBothSides" fullname="Neuralife.VirtualHand.Tests.GLMH01103RuntimeTests.SeamValidation_RequiresBothSides" methodname="SeamValidation_RequiresBothSides" classname="Neuralife.VirtualHand.Tests.GLMH01103RuntimeTests" runstate="Runnable" seed="1419872936" result="Passed" start-time="2026-12-04 01:39:23Z" end-time="2026-12-04 01:39:23Z" duration="0.000242" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1281" name="SkinningValidation_AcceptsUnitSets_RejectsBadSums" fullname="Neuralife.VirtualHand.Tests.GLMH01103RuntimeTests.SkinningValidation_AcceptsUnitSets_RejectsBadSums" methodname="SkinningValidation_AcceptsUnitSets_RejectsBadSums" classname="Neuralife.VirtualHand.Tests.GLMH01103RuntimeTests" runstate="Runnable" seed="1685023581" result="Passed" start-time="2026-12-04 01:39:23Z" end-time="2026-12-04 01:39:23Z" duration="0.002172" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1283" name="StretchClamp_ReportsOffendingEdgesOnly" fullname="Neuralife.VirtualHand.Tests.GLMH01103RuntimeTests.StretchClamp_ReportsOffendingEdgesOnly" methodname="StretchClamp_ReportsOffendingEdgesOnly" classname="Neuralife.VirtualHand.Tests.GLMH01103RuntimeTests" runstate="Runnable" seed="332104436" result="Passed" start-time="2026-12-04 01:39:23Z" end-time="2026-12-04 01:39:23Z" duration="0.001087" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
