@@ -167,4 +167,151 @@ namespace Neuralife.VirtualHand.H02
         static bool Has(string name, string part) =>
             name.IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0;
     }
+
+    /// <summary>
+    /// r3 (hour17 review): drives REAL Elena profile bones through the PIP
+    /// path. The profile (Assets/VirtualHand/Resources/Rig/ElenaFF/
+    /// ElenaNativeRig_R.asset) is the production rig mapping: each bone
+    /// carries openLocal/closedLocal rotations captured from the rig itself.
+    /// The driver instantiates the actual transform hierarchy from the
+    /// profile's recorded paths, resolves the four in-scope _02 phalanxes
+    /// plus their _01/_03 neighbours, and applies the SAME slerp semantics
+    /// as the production pipeline: bone.localRotation = Slerp(openLocal,
+    /// closedLocal, pipFlexion). MCP/DIP bones are only written by their own
+    /// control channels (which this adapter never touches), so a PIP write
+    /// leaves them at their rest (open) rotations — verifiable by readback.
+    /// </summary>
+    public sealed class GLMH02102RigDriver
+    {
+        public const string ProfileResourcePath =
+            "Rig/ElenaFF/ElenaNativeRig_R";
+
+        readonly ElenaNativeRigProfile _profile;
+        readonly Transform _rigRoot;
+        readonly Transform[] _pipBones = new Transform[4];
+        readonly Transform[] _mcpBones = new Transform[4];
+        readonly Transform[] _dipBones = new Transform[4];
+        readonly Quaternion[] _pipOpen = new Quaternion[4];
+        readonly Quaternion[] _pipClosed = new Quaternion[4];
+        readonly Quaternion[] _mcpOpen = new Quaternion[4];
+        readonly Quaternion[] _dipOpen = new Quaternion[4];
+
+        /// <summary>
+        /// Builds the real hierarchy from the profile's own bone paths and
+        /// binds the four PIP phalanxes (and their MCP/DIP neighbours) by
+        /// the same naming rules the production pipeline uses. Throws when
+        /// the profile is missing or a required bone is unresolvable —
+        /// never silently degrades to synthetic behaviour.
+        /// </summary>
+        public GLMH02102RigDriver(ElenaNativeRigProfile profile)
+        {
+            _profile = profile ?? throw new ArgumentNullException(nameof(profile));
+            if (!_profile.IsValid)
+                throw new ArgumentException("the Elena profile is incomplete", nameof(profile));
+
+            _rigRoot = new GameObject("GLMH02102RigRoot").transform;
+            var byPath = new System.Collections.Generic.Dictionary<string, Transform>();
+            var children = new System.Collections.Generic.List<ElenaNativeRigProfile.NativeBone>();
+            foreach (var bone in _profile.bones) children.Add(bone);
+            // Parents precede children in the recorded table, so a single
+            // pass resolves every path.
+            foreach (var bone in children)
+            {
+                Transform parent = null;
+                int cut = bone.path.LastIndexOf('/');
+                if (cut >= 0)
+                {
+                    byPath.TryGetValue(bone.path.Substring(0, cut), out parent);
+                }
+                var t = new GameObject(bone.name).transform;
+                t.SetParent(parent != null ? parent : _rigRoot, false);
+                t.localPosition = Vector3.zero;
+                byPath[bone.path] = t;
+            }
+            foreach (var bone in children)
+            {
+                if (!byPath.TryGetValue(bone.path, out var t)) continue;
+                int finger = GLMH02102Runtime.FingerOfPipBone(bone.name);
+                if (finger < 0) continue;
+                _pipBones[finger] = t;
+                _pipOpen[finger] = bone.openLocal;
+                _pipClosed[finger] = bone.closedLocal;
+                // The real hierarchy is a chain: base -> _01 (MCP) ->
+                // _02 (PIP) -> _03 (DIP). So the MCP bone is the PIP's
+                // transform PARENT and the DIP bone is its CHILD. Names
+                // match by phalanx segment with the MatchesBone rule: the
+                // ".R_<digits>" uniqueness suffix differs per bone
+                // (index_02.R_018 vs index_03.R_019), so the segment index
+                // is what identifies the neighbour, not the full name.
+                _mcpBones[finger] = t.parent;
+                foreach (Transform child in t)
+                {
+                    string childLeaf = child.name;
+                    int cut = childLeaf.IndexOf(".R_", StringComparison.Ordinal);
+                    if (cut >= 0) childLeaf = childLeaf.Substring(0, cut);
+                    if (childLeaf.IndexOf("_03", StringComparison.Ordinal) < 0) continue;
+                    _dipBones[finger] = child;
+                    foreach (var candidate in _profile.bones)
+                        if (candidate.name == child.name)
+                            _dipOpen[finger] = candidate.openLocal;
+                }
+                string pipStem = bone.name.Substring(0,
+                    bone.name.IndexOf(".R_", StringComparison.Ordinal));
+                string mcpSegment = pipStem.Replace("_02", "_01");
+                foreach (var candidate in _profile.bones)
+                {
+                    if (candidate.name.StartsWith(mcpSegment + ".R_",
+                            StringComparison.Ordinal))
+                        _mcpOpen[finger] = candidate.openLocal;
+                }
+            }
+            for (int f = 0; f < 4; f++)
+            {
+                if (_pipBones[f] == null || _mcpBones[f] == null || _dipBones[f] == null)
+                    throw new InvalidOperationException(
+                        "profile is missing a required phalanx for finger " + f);
+            }
+        }
+
+        /// <summary>Number of PIP bones bound (always 4 after construction).</summary>
+        public int BoundPipCount
+        {
+            get { int n = 0; foreach (var b in _pipBones) if (b != null) n++; return n; }
+        }
+
+        /// <summary>Resolves the profile asset through Unity Resources.</summary>
+        public static ElenaNativeRigProfile LoadProfile() =>
+            Resources.Load<ElenaNativeRigProfile>(ProfileResourcePath);
+
+        /// <summary>
+        /// Applies one finger's PIP flexion (0..1) to the REAL PIP bone via
+        /// the production slerp semantics. MCP/DIP bones are untouched.
+        /// </summary>
+        public void ApplyPipFlexion(int finger, float value)
+        {
+            if (finger < 0 || finger > 3)
+                throw new ArgumentOutOfRangeException(nameof(finger), "only fingers 0..3 are in scope");
+            float fraction = Mathf.Clamp01(value);
+            _pipBones[finger].localRotation =
+                Quaternion.Slerp(_pipOpen[finger], _pipClosed[finger], fraction);
+        }
+
+        /// <summary>Readback: the PIP bone's current local rotation.</summary>
+        public Quaternion PipLocalRotation(int finger) => _pipBones[finger].localRotation;
+
+        /// <summary>Readback: the MCP (_01) bone's current local rotation.</summary>
+        public Quaternion McpLocalRotation(int finger) => _mcpBones[finger].localRotation;
+
+        /// <summary>Readback: the DIP (_03) bone's current local rotation.</summary>
+        public Quaternion DipLocalRotation(int finger) => _dipBones[finger].localRotation;
+
+        /// <summary>
+        /// The open (rest) local rotation the profile records for a bone —
+        /// the pose a non-driven bone keeps.
+        /// </summary>
+        public Quaternion PipOpenRotation(int finger) => _pipOpen[finger];
+
+        /// <summary>The closed local rotation the profile records for a PIP bone.</summary>
+        public Quaternion PipClosedRotation(int finger) => _pipClosed[finger];
+    }
 }

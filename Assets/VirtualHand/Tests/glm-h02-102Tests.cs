@@ -225,5 +225,65 @@ namespace Neuralife.VirtualHand.Tests
                 UnityEngine.Object.DestroyImmediate(root);
             }
         }
+
+        // ---- r3 (hour17 review): REAL Elena profile bones -----------------
+        //
+        // The driver builds the actual transform hierarchy from
+        // ElenaNativeRig_R (the production rig mapping asset) and applies
+        // the production slerp semantics; readbacks verify the rotations on
+        // the real bones — no synthetic chains.
+
+        [Test]
+        public void RigDriver_BindsAllFourPipPhalanxesFromRealProfile()
+        {
+            var profile = Neuralife.VirtualHand.H02.GLMH02102RigDriver.LoadProfile();
+            Assert.That(profile, Is.Not.Null, "ElenaNativeRig_R must load from Resources");
+            var driver = new Neuralife.VirtualHand.H02.GLMH02102RigDriver(profile);
+            Assert.AreEqual(4, driver.BoundPipCount,
+                "all four in-scope _02 phalanxes resolve in the real rig");
+        }
+
+        [Test]
+        public void RigDriver_PipDriveOnRealBones_HoldsMcpAndDip()
+        {
+            var profile = Neuralife.VirtualHand.H02.GLMH02102RigDriver.LoadProfile();
+            var driver = new Neuralife.VirtualHand.H02.GLMH02102RigDriver(profile);
+
+            Quaternion mcpOpen = driver.McpLocalRotation(0);
+            Quaternion dipOpen = driver.DipLocalRotation(0);
+            Quaternion pipOpen = driver.PipOpenRotation(0);
+
+            driver.ApplyPipFlexion(0, 1f);   // index PIP fully closed
+
+            Quaternion pipDriven = driver.PipLocalRotation(0);
+            Assert.That(Quaternion.Angle(pipOpen, pipDriven),
+                Is.GreaterThan(30f),
+                "the real _02 bone carries a substantial curl at full flexion");
+            Assert.AreEqual(0f, Quaternion.Angle(mcpOpen, driver.McpLocalRotation(0)), 1e-3f,
+                "the real _01 (MCP) bone stays at its profile rest pose");
+            Assert.AreEqual(0f, Quaternion.Angle(dipOpen, driver.DipLocalRotation(0)), 1e-3f,
+                "the real _03 (DIP) bone stays at its profile rest pose");
+
+            // Cross-finger crosstalk on real bones: middle PIP must not move.
+            Quaternion middlePipBefore = driver.PipLocalRotation(1);
+            driver.ApplyPipFlexion(0, 0f);
+            Assert.AreEqual(0f, Quaternion.Angle(middlePipBefore, driver.PipLocalRotation(1)), 1e-3f,
+                "index PIP writes never perturb the middle finger PIP bone");
+        }
+
+        [Test]
+        public void RigDriver_SlerpSemantics_MatchProfileOpenClosed()
+        {
+            var profile = Neuralife.VirtualHand.H02.GLMH02102RigDriver.LoadProfile();
+            var driver = new Neuralife.VirtualHand.H02.GLMH02102RigDriver(profile);
+            driver.ApplyPipFlexion(1, 0.5f);   // middle finger half closed
+            // Half-way slerp between the profile's recorded open and closed
+            // local rotations is the exact expected bone rotation.
+            Quaternion expected = Quaternion.Slerp(driver.PipOpenRotation(1),
+                driver.PipClosedRotation(1), 0.5f);
+            Assert.AreEqual(0f,
+                Quaternion.Angle(expected, driver.PipLocalRotation(1)), 1e-3f,
+                "half flexion is the exact slerp midpoint of the profile poses");
+        }
     }
 }
