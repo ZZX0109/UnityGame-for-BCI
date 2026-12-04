@@ -455,8 +455,28 @@ namespace Neuralife.VirtualHand.Editor
         public static void BuildWindowsPlayer()
         {
             Build();
-            string outputDirectory = Path.GetFullPath(Path.Combine(
-                Application.dataPath, "..", "..", "UpperLimbLabBuild-r1"));
+            BuildWindowsPlayerFromSavedSceneInternal();
+        }
+
+        [MenuItem("VirtualHand/Upper Limb/Build Windows Lab Player From Saved Scene")]
+        public static void BuildWindowsPlayerFromSavedScene()
+        {
+            string scenePath = Path.GetFullPath(ScenePath);
+            if (!File.Exists(scenePath))
+                throw new FileNotFoundException(
+                    "Saved UpperLimbLab scene was not found: " + ScenePath, scenePath);
+
+            BuildWindowsPlayerFromSavedSceneInternal();
+        }
+
+        static void BuildWindowsPlayerFromSavedSceneInternal()
+        {
+            string configuredOutputDirectory =
+                Environment.GetEnvironmentVariable("NEURALIFE_UPPER_LIMB_BUILD_DIR");
+            string outputDirectory = Path.GetFullPath(
+                string.IsNullOrWhiteSpace(configuredOutputDirectory)
+                    ? Path.Combine(Application.dataPath, "..", "..", "UpperLimbLabBuild-r1")
+                    : configuredOutputDirectory);
             Directory.CreateDirectory(outputDirectory);
             string outputPath = Path.Combine(outputDirectory, "NeuralifeUpperLimbLab.exe");
             BuildPlayerOptions options = new BuildPlayerOptions
