@@ -1,0 +1,27 @@
+{
+  "schemaVersion": "neuralife.upper-limb-test-run/1.0.0",
+  "capturedAt": "2026-12-05T00:11:38+08:00",
+  "sourceCommit": "422bee6",
+  "unityVersion": "2022.3.62f3c1",
+  "suite": "Neuralife.VirtualHand.Tests.UpperLimbCoreTests",
+  "testPlatform": "EditMode",
+  "result": "Passed",
+  "total": 35,
+  "passed": 35,
+  "failed": 0,
+  "inconclusive": 0,
+  "skipped": 0,
+  "durationSeconds": 0.1791887,
+  "regressions": {
+    "Neuralife.VirtualHand.Tests.UpperLimbCoreTests.BilateralJointInputRejectsAndTracksBothSidesWhenControllerIsNotReady": "Passed",
+    "Neuralife.VirtualHand.Tests.UpperLimbCoreTests.SoftwareAdapterRefusesMeasuredSensorProvenanceClaims": "Passed"
+  },
+  "resultXml": {
+    "path": "upper-limb-core-tests.xml",
+    "sha256": "cee2595f7f67775a08ab4c686d4991d9efdb1180adec68e1bcca531489e4aca2"
+  },
+  "unityLog": {
+    "path": "C:\\Users\\Ait\\AppData\\Local\\Temp\\upper-limb-core-r49-tests.log",
+    "sha256": "a567b45bf640f57f7882bd3ef90081851bcfba07da137adc2109160a3aa9bb05"
+  }
+}
