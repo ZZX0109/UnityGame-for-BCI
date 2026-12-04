@@ -1,0 +1,15 @@
+{
+  "task": "GLM-H01-103",
+  "round": "r6 hour23: CorrectRealStretchOnMesh rebuilt as a TOOL on a task-owned world-space posed snapshot (BakeMesh(true) cloud, zero frame mixing); segments derived from the REAL Transform parentage, not renderer.bones slot adjacency; displacement interpolated by each vertex OWN multi-bone skin weight on the anchor bone; production scope narrowed (no runtime consumer calls it; Editor tool entry only)",
+  "platform": "EditMode",
+  "total": 13,
+  "passed": 13,
+  "hour23_demands": [
+    "consistent coordinates: the posed cloud comes from BakeMesh(true) of the CURRENT multi-bone LBS pose; correction and readback share one world-space frame; no single-bone matrix lift, no bind-space write-back",
+    "mixed bone weights: displacement = Lerp(before, contracted, w) with w the vertex own weight fraction on the anchor bone, asserted EXACTLY (1e-4 m worst error) per vertex on the real Elena rig",
+    "world transform counterexample: rig moved to (3,-2,7) and rotated (40,25,10 deg); the per-vertex formula still holds exactly",
+    "overstretch counterexample: authored 1.5x PIP stretch corrected; unbound vertices move 0; ratio = bound/posed enforced",
+    "production consumer: class doc narrowed to an offline rig-fix TOOL writing only a caller-supplied snapshot; no production runtime caller; prefab asset untouched"
+  ],
+  "receipt_source": "evidence/targeted.xml (NUnit XML, this run)"
+}

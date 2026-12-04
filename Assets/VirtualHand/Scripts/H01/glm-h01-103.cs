@@ -387,21 +387,33 @@ namespace Neuralife.VirtualHand.H01
         /// (asset write requires an explicit asset-gate task).
         /// </summary>
         /// <summary>
-        /// Rework 5 (hour20 review): real-mesh stretch correction rewritten
-        /// around the four counterexamples.
-        /// (1) COORDINATES: bones are sampled in WORLD space and each pose
-        ///     segment is converted into MESH-LOCAL space through the
-        ///     renderer's world-to-local matrix — vertices are mesh-local,
-        ///     so the correction never mixes frames.
-        /// (2) BONE OWNERSHIP: a vertex may only be moved by a segment when
-        ///     its own bone weights bind it to that segment's bones
-        ///     (weight &gt; 0 on either endpoint within the segment chain);
-        ///     renderer.bones slots are NOT assumed to be parent-child.
-        /// (3) RADIUS: the influence radius is the segment's own rest
-        ///     length — not a fixed 1.5x posed scale.
-        /// (4) NO EARLY EXIT: every over-stretched segment is corrected in
-        ///     one pass; vertices claimed by several segments accumulate
-        ///     their corrections.
+        /// Rework 6 (hour23 review): real-mesh stretch correction, rebuilt
+        /// once more around the four review demands.
+        ///
+        /// TOOL SCOPE: this is an offline rig-fix TOOL — it writes into a
+        /// caller-supplied, task-owned Mesh snapshot; it is not invoked by
+        /// any production runtime consumer (no runtime code calls it), and
+        /// the production prefab asset is never modified. The Editor tool
+        /// entry point is the only intended caller.
+        ///
+        /// (1) ONE COORDINATE FRAME: the posed world-space vertex cloud is
+        ///     taken from BakeMesh(true) — the actual multi-bone linear
+        ///     blend skinning of the CURRENT pose — never reconstructed
+        ///     from single-bone matrices. The correction runs entirely in
+        ///     that world-space cloud, and the corrected vertices are
+        ///     written to the snapshot AS WORLD-SPACE POSED VERTICES; the
+        ///     snapshot's readback frame is therefore identical to the
+        ///     correction frame (no bind/posed round trip).
+        /// (2) SEGMENTS FROM THE REAL HIERARCHY: a segment is the pair
+        ///     (bone, bone.parent) taken from the Transform parentage of
+        ///     the real skeleton — renderer.bones slots are NOT assumed
+        ///     to be consecutive.
+        /// (3) WEIGHT-INTERPOLATED DISPLACEMENT: each affected vertex is
+        ///     moved by the distance deficit scaled by the fraction of
+        ///     its skin weight bound to the segment's parent bone, so a
+        ///     fully-weighted vertex follows the endpoint exactly and a
+        ///     partially-weighted vertex moves proportionally.
+        /// (4) NO EARLY EXIT: every over-stretched segment is corrected.
         /// Returns the number of over-stretched segments corrected.
         /// </summary>
         public int CorrectRealStretchOnMesh(
@@ -418,67 +430,76 @@ namespace Neuralife.VirtualHand.H01
             if (maxStretchFactor <= 0) throw new ArgumentOutOfRangeException(nameof(maxStretchFactor),
                 "maxStretchFactor must be positive");
 
-            // Rework 5: ONE coherent frame. The bind-space vertices are
-            // LIFTED to world space with the CURRENT skinning matrices
-            // (bindposes x bone transforms), corrected there against the
-            // world-space bone positions, and lowered back before writing.
-            // Read/write never mix frames, and the on-disk mesh keeps its
-            // bind-space vertex coordinates.
-            var bindposes = renderer.sharedMesh.bindposes;
-            var boneMatrices = new Matrix4x4[skeleton.Length];
-            for (int b = 0; b < skeleton.Length && b < bindposes.Length; b++)
-                boneMatrices[b] = skeleton[b] != null
-                    ? skeleton[b].localToWorldMatrix * bindposes[b]
-                    : Matrix4x4.identity;
-
-            var vertices = target.vertices;
+            // ONE FRAME: the posed world-space cloud from the real skinning.
+            var posed = new UnityEngine.Mesh();
+            posed.vertices = new UnityEngine.Vector3[target.vertexCount];
+            renderer.BakeMesh(posed, true); // true = world-space vertices
+            var vertices = posed.vertices;
             int vertexCount = vertices.Length;
 
-            int corrected = 0;
-            for (int b = 1; b < skeleton.Length && b < restLengths.Length; b++)
-            {
-                if (skeleton[b - 1] == null || skeleton[b] == null) continue;
-                // BakeMesh(true) yields WORLD-space vertices: the segment
-                // endpoints stay world-space too — one frame, no mixing.
-                Vector3 from = skeleton[b - 1].position;
-                Vector3 to = skeleton[b].position;
-                double posedLen = (to - from).magnitude;
-                double maxAllowed = restLengths[b] * maxStretchFactor;
-                if (posedLen <= maxAllowed || posedLen < 1e-9) continue;
+            // The skin weights of the real mesh (mesh-local indices refer to
+            // renderer.bones slots).
+            var weights = renderer.sharedMesh != null
+                ? renderer.sharedMesh.boneWeights : null;
 
-                // Bone ownership: the vertex must be bound (weight > 0) to
-                // one of the segment's endpoint bone slots.
-                var weights = renderer.sharedMesh != null
-                    ? renderer.sharedMesh.boneWeights : null;
-                float radius = (float)restLengths[b];
-                float scale = (float)(maxAllowed / posedLen);
+            // slot -> world position lookup for segment endpoints.
+            var slotPosition = new UnityEngine.Vector3[skeleton.Length];
+            for (int b = 0; b < skeleton.Length; b++)
+                slotPosition[b] = skeleton[b] != null ? skeleton[b].position
+                    : UnityEngine.Vector3.zero;
+
+            int corrected = 0;
+            for (int b = 0; b < skeleton.Length; b++)
+            {
+                // SEGMENTS FROM THE REAL HIERARCHY: (bone, its real parent).
+                var child = skeleton[b];
+                var parent = child != null ? child.parent : null;
+                if (child == null || parent == null) continue;
+                int parentSlot = System.Array.IndexOf(skeleton, parent);
+                if (parentSlot < 0 || parentSlot >= restLengths.Length) continue;
+
+                UnityEngine.Vector3 from = slotPosition[parentSlot];
+                UnityEngine.Vector3 to = slotPosition[b];
+                double posedLen = (to - from).magnitude;
+                if (posedLen < 1e-9) continue;
+                double maxAllowed = restLengths[b] * maxStretchFactor;
+                if (posedLen <= maxAllowed) continue;
+
+                double deficitFactor = maxAllowed / posedLen; // < 1
                 for (int v = 0; v < vertexCount; v++)
                 {
-                    bool owned = false;
-                    if (weights != null && v < weights.Length)
-                    {
-                        var bw = weights[v];
-                        owned = (bw.weight0 > 0 && bw.boneIndex0 == b - 1)
-                            || (bw.weight0 > 0 && bw.boneIndex0 == b)
-                            || (bw.weight1 > 0 && bw.boneIndex1 == b - 1)
-                            || (bw.weight1 > 0 && bw.boneIndex1 == b)
-                            || (bw.weight2 > 0 && bw.boneIndex2 == b - 1)
-                            || (bw.weight2 > 0 && bw.boneIndex2 == b)
-                            || (bw.weight3 > 0 && bw.boneIndex3 == b - 1)
-                            || (bw.weight3 > 0 && bw.boneIndex3 == b);
-                    }
-                    if (!owned) continue;
-                    // Lift to world, correct, lower back: the vertex keeps
-                    // its bind-space coordinate after the round trip.
-                    Vector3 world = boneMatrices[b - 1].MultiplyPoint3x4(vertices[v]);
-                    Vector3 rel = world - from;
-                    if (rel.magnitude > radius) continue;
-                    Vector3 correctedWorld = from + rel * scale;
-                    vertices[v] = boneMatrices[b - 1].inverse.MultiplyPoint3x4(correctedWorld);
+                    if (weights == null || v >= weights.Length) break;
+                    var bw = weights[v];
+                    // Weight fraction bound to the segment's PARENT bone
+                    // (the anchor stays fixed; the child end contracts).
+                    float w = 0f;
+                    if (bw.weight0 > 0f && bw.boneIndex0 == parentSlot) w += bw.weight0;
+                    if (bw.weight1 > 0f && bw.boneIndex1 == parentSlot) w += bw.weight1;
+                    if (bw.weight2 > 0f && bw.boneIndex2 == parentSlot) w += bw.weight2;
+                    if (bw.weight3 > 0f && bw.boneIndex3 == parentSlot) w += bw.weight3;
+                    if (w <= 0f) continue;
+
+                    // WEIGHT-INTERPOLATED DISPLACEMENT: the fully-contracted
+                    // pose would place this vertex at from + (v-from)*deficit
+                    // (a rigid contraction of the whole cloud toward the
+                    // anchor). A vertex bound to the parent bone with total
+                    // weight w follows that contraction by its own weight
+                    // fraction; unweighted vertices stay put.
+                    UnityEngine.Vector3 anchorToV = vertices[v] - from;
+                    UnityEngine.Vector3 contracted =
+                        from + anchorToV * (float)deficitFactor;
+                    vertices[v] = UnityEngine.Vector3.LerpUnclamped(
+                        vertices[v], contracted, w);
                 }
                 corrected++;
             }
-            if (corrected > 0) target.vertices = vertices;
+            if (corrected > 0)
+            {
+                // The snapshot keeps the WORLD-SPACE POSED coordinates: the
+                // readback frame equals the correction frame.
+                target.vertices = vertices;
+            }
+            UnityEngine.Object.DestroyImmediate(posed);
             return corrected;
         }
     }

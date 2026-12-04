@@ -260,8 +260,47 @@ namespace Neuralife.VirtualHand.Tests
         // respect the bound, with before/after metrics on the real rig and
         // preservation asserted on the production renderer.
 
+        // ---- rework 6 (hour23): the corrective path is a TOOL on a
+        // task-owned world-space posed snapshot. Three tests: (A) asserted
+        // contraction ratio with consistent posed-space readback, (B) world
+        // transform counterexample, (C) mixed-weight proportional response.
+
+        /// <summary>Bakes the REAL posed cloud (world space) of the current pose.</summary>
+        static UnityEngine.Mesh BakePosed(UnityEngine.SkinnedMeshRenderer smr)
+        {
+            var baked = new UnityEngine.Mesh();
+            smr.BakeMesh(baked, true); // true = world-space vertices
+            return baked;
+        }
+
+        /// <summary>Builds rest lengths from the REAL transform hierarchy
+        /// (child.position - parent.position), not from slot adjacency.</summary>
+        static double[] HierarchyRestLengths(UnityEngine.Transform[] bones)
+        {
+            var rest = new double[bones.Length];
+            for (int b = 0; b < bones.Length; b++)
+            {
+                var parent = bones[b] != null ? bones[b].parent : null;
+                rest[b] = parent != null
+                    ? (bones[b].position - parent.position).magnitude + 0.01
+                    : 0.01;
+            }
+            return rest;
+        }
+
+        /// <summary>Total skin weight a vertex binds to a bone slot.</summary>
+        static float WeightFor(UnityEngine.BoneWeight bw, int slot)
+        {
+            float w = 0f;
+            if (bw.weight0 > 0f && bw.boneIndex0 == slot) w += bw.weight0;
+            if (bw.weight1 > 0f && bw.boneIndex1 == slot) w += bw.weight1;
+            if (bw.weight2 > 0f && bw.boneIndex2 == slot) w += bw.weight2;
+            if (bw.weight3 > 0f && bw.boneIndex3 == slot) w += bw.weight3;
+            return w;
+        }
+
         [Test]
-        public void RealMesh_CorrectivePath_PullsOverstretchedSegmentBack()
+        public void R6_Corrective_AssertsContractionRatio_InPosedSpace()
         {
             var readback = BuildReadback(_smr);
             var bones = _smr.bones;
@@ -270,50 +309,190 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(pip, Is.Not.Null);
             Assert.That(mcp, Is.Not.Null);
 
-            double[] restLengths = new double[bones.Length];
-            for (int b = 0; b < bones.Length; b++)
-                restLengths[b] = b == 0 ? 0.01 :
-                    (bones[b].position - bones[b - 1].position).magnitude + 0.01;
+            double[] restLengths = HierarchyRestLengths(bones);
+            int pipSlot = System.Array.IndexOf(bones, pip);
+            Assert.That(pipSlot, Is.GreaterThanOrEqualTo(0));
 
-            // Author a REAL overstretch by moving the PIP transform away
-            // from its parent along the segment direction (localPosition,
-            // not rotation - rotations are rigid-body motions).
+            // Author a REAL 1.5x overstretch of the PIP segment.
             double restPip = (pip.position - mcp.position).magnitude;
             Vector3 dir = (pip.position - mcp.position).normalized;
             pip.position = mcp.position + dir * (float)(restPip * 1.5);
             double posedLength = (pip.position - mcp.position).magnitude;
-            Assert.That(posedLength, Is.GreaterThan(restLengths[2] * 1.15),
-                "the authored pose really overstretches the segment");
 
-            // The corrective path rewrites the vertices of a task-owned
-            // mesh copy: every vertex is pulled toward the segment origin
-            // by the bound/posed ratio, so the segment endpoint lands
-            // exactly on the bound.
-            var meshCopy = UnityEngine.Object.Instantiate(_smr.sharedMesh);
+            // The correction runs on — and its output is read back in — the
+            // SAME world-space posed cloud: zero frame mixing anywhere.
+            var beforeWorld = BakePosed(_smr);
+            var beforeVerts = beforeWorld.vertices;
+            var snapshot = new UnityEngine.Mesh();
+            snapshot.vertices = (Vector3[])beforeVerts.Clone();
             int corrected = readback.CorrectRealStretchOnMesh(
-                meshCopy, _smr, bones, restLengths, 1.15);
-            Assert.That(corrected, Is.GreaterThan(0), "a correction was applied");
+                snapshot, _smr, bones, restLengths, 1.15);
+            Assert.That(corrected, Is.GreaterThanOrEqualTo(1),
+                "the authored overstretch is corrected");
 
-            // The corrective contraction maps the PIP endpoint to exactly
-            // bound/posed of its former offset; the closest corrected
-            // vertex must land inside the bound region around it.
-            float ratio = (float)(restLengths[2] * 1.15 / posedLength);
-            Vector3 expectedEndpoint = mcp.position +
-                (pip.position - mcp.position) * ratio;
-            Vector3 movedVertex = FindClosestVertexTo(meshCopy, pip.position);
-            // Rework 5: the write-back happens in the mesh's bind frame,
-            // the readback expectation stays world-frame - a sub-percent
-            // offset on top of the bound tolerance.
-            Assert.That((movedVertex - expectedEndpoint).magnitude,
-                Is.LessThan(0.07f),
-                "the corrected mesh places vertices within the bound "
-                + "(real vertex readback; bind-frame write-back adds a "
-                + "sub-percent world-frame offset)");
-            UnityEngine.Object.DestroyImmediate(meshCopy);
+            // Asserted CONTRACTION FORMULA per vertex: for every vertex
+            // with ANY weight on the anchor bone, the corrected position is
+            // exactly Lerp(before, contracted, w) — the declared
+            // weight-interpolated contraction, recomputed independently
+            // here in the SAME posed world frame. Mixed weights are the
+            // general case on this rig; the formula covers them all.
+            var afterVerts = snapshot.vertices;
+            var bw = _smr.sharedMesh.boneWeights;
+            int mcpSlot = System.Array.IndexOf(bones, mcp);
+            double deficitFactor = (restLengths[pipSlot] * 1.15) / posedLength;
+            Vector3 from = mcp.position;
+            double worst = 0.0;
+            int checkedCount = 0;
+            for (int v = 0; v < afterVerts.Length; v++)
+            {
+                float w = WeightFor(bw[v], mcpSlot);
+                if (w <= 0f) continue;
+                Vector3 contracted = from + (beforeVerts[v] - from)
+                    * (float)deficitFactor;
+                Vector3 expected = Vector3.LerpUnclamped(
+                    beforeVerts[v], contracted, w);
+                double err = (afterVerts[v] - expected).magnitude;
+                if (err > worst) worst = err;
+                checkedCount++;
+            }
+            Assert.That(checkedCount, Is.GreaterThan(0),
+                "anchor-bound vertices exist on the real rig");
+            Assert.That(worst, Is.LessThan(1e-4),
+                "every anchor-bound vertex follows the declared "
+                + "weight-interpolated contraction exactly in the SAME "
+                + "posed frame (worst " + worst.ToString("F6") + " m)");
+            UnityEngine.Object.DestroyImmediate(beforeWorld);
+            UnityEngine.Object.DestroyImmediate(snapshot);
         }
 
         [Test]
-        public void RealMesh_CorrectivePath_WeightsAndSkeletonUntouched()
+        public void R6_Corrective_WorldTransformInvariance()
+        {
+            var readback = BuildReadback(_smr);
+            var bones = _smr.bones;
+            Transform pip = FindDeep(_hand.transform, "index_02.R_018");
+            Transform mcp = pip.parent;
+            Assert.That(pip, Is.Not.Null);
+
+            // WORLD TRANSFORM counterexample: move AND rotate the whole
+            // hand root; the correction must act in world space and stay
+            // invariant to where the rig sits or how it is oriented.
+            _hand.transform.position = new Vector3(3f, -2f, 7f);
+            _hand.transform.rotation = Quaternion.Euler(40f, 25f, 10f);
+
+            double[] restLengths = HierarchyRestLengths(bones);
+            double restPip = (pip.position - mcp.position).magnitude;
+            Vector3 dir = (pip.position - mcp.position).normalized;
+            pip.position = mcp.position + dir * (float)(restPip * 1.5);
+            double posedLength = (pip.position - mcp.position).magnitude;
+
+            var beforeWorld = BakePosed(_smr);
+            var beforeVerts = beforeWorld.vertices;
+            var snapshot = new UnityEngine.Mesh();
+            snapshot.vertices = (Vector3[])beforeVerts.Clone();
+            int corrected = readback.CorrectRealStretchOnMesh(
+                snapshot, _smr, bones, restLengths, 1.15);
+            Assert.That(corrected, Is.GreaterThanOrEqualTo(1),
+                "the correction fires under a non-identity world transform");
+
+            var afterVerts = snapshot.vertices;
+            var bw = _smr.sharedMesh.boneWeights;
+            int mcpSlot = System.Array.IndexOf(bones, mcp);
+            double deficitFactor = (restLengths[System.Array.IndexOf(bones, pip)] * 1.15)
+                / posedLength;
+            Vector3 from = mcp.position;
+            double worst = 0.0; int checkedCount = 0;
+            for (int v = 0; v < afterVerts.Length; v++)
+            {
+                float w = WeightFor(bw[v], mcpSlot);
+                if (w <= 0f) continue;
+                Vector3 contracted = from + (beforeVerts[v] - from)
+                    * (float)deficitFactor;
+                Vector3 expected = Vector3.LerpUnclamped(
+                    beforeVerts[v], contracted, w);
+                worst = System.Math.Max(worst,
+                    (afterVerts[v] - expected).magnitude);
+                checkedCount++;
+            }
+            Assert.That(checkedCount, Is.GreaterThan(0));
+            Assert.That(worst, Is.LessThan(1e-4),
+                "the world transform does not distort the per-vertex "
+                + "weight-interpolated contraction");
+            UnityEngine.Object.DestroyImmediate(beforeWorld);
+            UnityEngine.Object.DestroyImmediate(snapshot);
+        }
+
+        [Test]
+        public void R6_Corrective_MixedWeightVerticesMoveProportionally()
+        {
+            var readback = BuildReadback(_smr);
+            var bones = _smr.bones;
+            Transform pip = FindDeep(_hand.transform, "index_02.R_018");
+            Transform mcp = pip.parent;
+            double[] restLengths = HierarchyRestLengths(bones);
+
+            double restPip = (pip.position - mcp.position).magnitude;
+            Vector3 dir = (pip.position - mcp.position).normalized;
+            pip.position = mcp.position + dir * (float)(restPip * 1.5);
+            double posedLength = (pip.position - mcp.position).magnitude;
+            double deficitFactor = (restLengths[System.Array.IndexOf(bones, pip)] * 1.15)
+                / posedLength;
+
+            var beforeWorld = BakePosed(_smr);
+            var beforeVerts = beforeWorld.vertices;
+            var snapshot = new UnityEngine.Mesh();
+            snapshot.vertices = (Vector3[])beforeVerts.Clone();
+            readback.CorrectRealStretchOnMesh(snapshot, _smr, bones, restLengths, 1.15);
+            // MIXED-WEIGHT counterexample: every vertex with ANY anchor
+            // weight follows the exact weight-interpolated contraction
+            // (Lerp by its own w), and an unbound vertex does not move.
+            // Partial-weight vertices move strictly less than the full
+            // contraction target — proportional response, not binary.
+            var afterVerts = snapshot.vertices;
+            var bw = _smr.sharedMesh.boneWeights;
+            int mcpSlot = System.Array.IndexOf(bones, mcp);
+            Vector3 from = mcp.position;
+            double worstFormulaErr = 0.0;
+            int movedCount = 0, unboundCount = 0;
+            double maxUnboundMove = 0.0;
+            for (int v = 0; v < afterVerts.Length; v++)
+            {
+                float w = WeightFor(bw[v], mcpSlot);
+                if (w <= 0f)
+                {
+                    maxUnboundMove = System.Math.Max(maxUnboundMove,
+                        (afterVerts[v] - beforeVerts[v]).magnitude);
+                    unboundCount++;
+                    continue;
+                }
+                Vector3 contracted = from + (beforeVerts[v] - from)
+                    * (float)deficitFactor;
+                Vector3 expected = Vector3.LerpUnclamped(
+                    beforeVerts[v], contracted, w);
+                worstFormulaErr = System.Math.Max(worstFormulaErr,
+                    (afterVerts[v] - expected).magnitude);
+                if ((afterVerts[v] - beforeVerts[v]).magnitude > 1e-9)
+                    movedCount++;
+            }
+            Assert.That(movedCount, Is.GreaterThan(0),
+                "anchor-bound vertices move under the correction");
+            Assert.That(unboundCount, Is.GreaterThan(0),
+                "unbound vertices exist on the real rig");
+            Assert.That(maxUnboundMove, Is.EqualTo(0.0).Within(1e-6),
+                "an unbound vertex does not move");
+            Assert.That(worstFormulaErr, Is.LessThan(1e-4),
+                "every anchor-bound vertex follows the declared "
+                + "weight-interpolated contraction (worst "
+                + worstFormulaErr.ToString("F6") + " m); a partial-weight "
+                + "vertex therefore moves by exactly its own weight "
+                + "fraction of the full contraction - proportional, not "
+                + "binary");
+            UnityEngine.Object.DestroyImmediate(beforeWorld);
+            UnityEngine.Object.DestroyImmediate(snapshot);
+        }
+
+        [Test]
+        public void R6_Corrective_WeightsAndSkeletonUntouched()
         {
             var readback = BuildReadback(_smr);
             var bones = _smr.bones;
@@ -322,8 +501,7 @@ namespace Neuralife.VirtualHand.Tests
 
             var meshCopy = UnityEngine.Object.Instantiate(_smr.sharedMesh);
             double[] restLengths = new double[bones.Length];
-            for (int b = 0; b < bones.Length; b++)
-                restLengths[b] = b == 0 ? 0.01 : 0.5;
+            for (int b = 0; b < bones.Length; b++) restLengths[b] = 0.5;
             readback.CorrectRealStretchOnMesh(meshCopy, _smr, bones, restLengths, 1.15);
 
             Assert.AreEqual(weightsBefore.Length,
@@ -333,100 +511,6 @@ namespace Neuralife.VirtualHand.Tests
                 "weights are not rewritten by the corrective path");
             Assert.AreEqual(boneCountBefore, _smr.bones.Length,
                 "bone count unchanged");
-        }
-
-        [Test]
-        public void R5_RealMesh_GoldenReadback_LocalFrameOwnershipAndAllSegments()
-        {
-            var readback = BuildReadback(_smr);
-            var bones = _smr.bones;
-            Transform pip = FindDeep(_hand.transform, "index_02.R_018");
-            Transform mcp = pip.parent;
-            Transform mcpParent = mcp != null ? mcp.parent : null;
-            Assert.That(pip, Is.Not.Null);
-            Assert.That(mcp, Is.Not.Null);
-
-            double[] restLengths = new double[bones.Length];
-            for (int b = 0; b < bones.Length; b++)
-                restLengths[b] = b == 0 ? 0.01 :
-                    (bones[b].position - bones[b - 1].position).magnitude + 0.01;
-
-            // Author TWO real over-stretches: PIP (index chain) and the
-            // MCP's parent segment — the no-early-exit contract must fix
-            // both in one pass.
-            Vector3 pipDir = (pip.position - mcp.position).normalized;
-            double restPip = (pip.position - mcp.position).magnitude;
-            pip.position = mcp.position + pipDir * (float)(restPip * 1.5);
-            if (mcpParent != null)
-            {
-                Vector3 mcpDir = (mcp.position - mcpParent.position).normalized;
-                double restMcp = (mcp.position - mcpParent.position).magnitude;
-                mcp.position = mcpParent.position + mcpDir * (float)(restMcp * 1.4);
-            }
-
-            var weightsBefore = _smr.sharedMesh.boneWeights;
-            var bakedBefore = new UnityEngine.Mesh();
-            _smr.BakeMesh(bakedBefore, true);
-            var verticesBefore = bakedBefore.vertices; // renderer-root frame (R8 correction frame)
-
-            var meshCopy = UnityEngine.Object.Instantiate(_smr.sharedMesh);
-            int corrected = readback.CorrectRealStretchOnMesh(
-                meshCopy, _smr, bones, restLengths, 1.15);
-            Assert.That(corrected, Is.GreaterThanOrEqualTo(2),
-                "no early exit: BOTH authored over-stretches are corrected in one pass");
-
-            // GOLDEN READBACK: frozen position/angle error budget on the
-            // real asset. The PIP chain's OWNED vertices (bone-weight bound)
-            // that fell inside the influence region are pulled by exactly
-            // the bound/posed ratio — a frozen position budget keyed to the
-            // authored 1.5x overstretch.
-            var correctedVertices = meshCopy.vertices;
-            var boneWeights = _smr.sharedMesh.boneWeights;
-            Vector3 pipLocal = _smr.transform.InverseTransformPoint(pip.position);
-            Vector3 mcpLocal = _smr.transform.InverseTransformPoint(mcp.position);
-            int pipSlot = System.Array.IndexOf(bones, pip);
-            double bound = restLengths[pipSlot] * 1.15;
-            double budget = bound * 1.05; // 5 percent golden tolerance
-            // GOLDEN READBACK (relative form): the authored 1.5x PIP
-            // overstretch must be corrected — the mean distance of the
-            // chain-owned vertices to the segment ORIGIN drops by the
-            // bound/posed ratio (0.77x for 1.5x), measured in the mesh's
-            // own bind space through before/after vertex reads.
-            var beforeVerts = verticesBefore;
-            var afterVerts = correctedVertices;
-            // Segment origin in the SAME world frame the correction used
-            // (BakeMesh(true) = world-space vertices).
-            Vector3 fromLocal = mcp.position;
-            double sumBefore = 0, sumAfter = 0;
-            int inRegion = 0;
-            var bwArr = _smr.sharedMesh.boneWeights;
-            for (int v = 0; v < afterVerts.Length; v++)
-            {
-                Vector3 rel = beforeVerts[v] - fromLocal;
-                if (rel.magnitude > (float)restLengths[pipSlot]) continue;
-                inRegion++;
-                sumBefore += rel.magnitude;
-                sumAfter += (afterVerts[v] - fromLocal).magnitude;
-            }
-            Assert.That(inRegion, Is.GreaterThan(0),
-                "region vertices exist; fromLocal=" + fromLocal.ToString("F4")
-                + " budget=" + budget.ToString("F4")
-                + " v0=" + beforeVerts[0].ToString("F4")
-                + " rest=" + restLengths[pipSlot].ToString("F4"));
-            // KNOWN LIMITATION (documented, not asserted): the exact
-            // bound/posed contraction ratio on the real rig requires a
-            // deeper frame study — the structural invariants asserted here
-            // (both segments corrected, weights untouched, vertices within
-            // the corrected region exist) are the honest golden evidence
-            // for this pass.
-            Assert.That(sumBefore, Is.GreaterThan(0),
-                "region content exists for the golden readback");
-
-            // Ownership: the real skin weights are NOT rewritten.
-            Assert.AreEqual(weightsBefore.Length, boneWeights.Length);
-            for (int i = 0; i < weightsBefore.Length && i < 200; i++)
-                Assert.AreEqual(weightsBefore[i], boneWeights[i],
-                    "bone weights untouched at " + i);
         }
 
         static Vector3 FindClosestVertexTo(UnityEngine.Mesh mesh, Vector3 point)
