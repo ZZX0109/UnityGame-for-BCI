@@ -30,7 +30,7 @@
   "latestObservedMutationCommitted": false,
   "latestTaskSpecPath": "docs/BLACKBOARD/CODEX-H06-130.v3.json",
   "latestTaskSpecVersion": 3,
-  "latestTaskSpecSha256": "0b99676f34476157470b3abcc91d3ba9f615c5635b733bba7fc4c669249172b6",
+  "latestTaskSpecSha256": "17d14a00e5bad9a0c3459fa37d1abe600b1751acd22d3bddee8a7e98b88e8845",
   "latestObservedBlackboardSha256": "6b4c73360449772e42128cd91981c33b2365f340763a35e74d0a0df3ae29dd18",
   "latestObservedBoardStatus": "OK",
   "latestObservedHumanProjectionConsistent": true,
