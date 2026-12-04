@@ -97,6 +97,100 @@ namespace Neuralife.VirtualHand.UpperLimb
                 smoke.leftHasMeasuredInput = leftHasFrame && leftFrame.hasMeasuredInput;
                 smoke.rightHasMeasuredInput = rightHasFrame && rightFrame.hasMeasuredInput;
 
+                smoke.leftWristQuaternionTargetAccepted = TryIssueWristQuaternionTarget(
+                    controller, SeatedHandSide.Left, 15f, 18f, -10f,
+                    out UpperLimbJointAngles leftQuaternionTarget,
+                    out Quaternion leftQuaternionStartRotation,
+                    out Quaternion leftQuaternionRequestedRotation,
+                    out UpperLimbWristOrientationMapResult leftQuaternionMap,
+                    out UpperLimbIkResult leftQuaternionResult);
+                smoke.rightWristQuaternionTargetAccepted = TryIssueWristQuaternionTarget(
+                    controller, SeatedHandSide.Right, -15f, -18f, 10f,
+                    out UpperLimbJointAngles rightQuaternionTarget,
+                    out Quaternion rightQuaternionStartRotation,
+                    out Quaternion rightQuaternionRequestedRotation,
+                    out UpperLimbWristOrientationMapResult rightQuaternionMap,
+                    out UpperLimbIkResult rightQuaternionResult);
+                smoke.wristQuaternionTargetsAccepted =
+                    smoke.leftWristQuaternionTargetAccepted &&
+                    smoke.rightWristQuaternionTargetAccepted;
+                smoke.leftWristQuaternionRequestedRotationBody = leftQuaternionRequestedRotation;
+                smoke.rightWristQuaternionRequestedRotationBody = rightQuaternionRequestedRotation;
+                smoke.leftWristQuaternionRequestedAngles = leftQuaternionTarget;
+                smoke.rightWristQuaternionRequestedAngles = rightQuaternionTarget;
+                smoke.leftWristQuaternionSolvedAngles = leftQuaternionResult.jointAngles;
+                smoke.rightWristQuaternionSolvedAngles = rightQuaternionResult.jointAngles;
+                smoke.leftWristQuaternionIkStatus = leftQuaternionResult.status;
+                smoke.rightWristQuaternionIkStatus = rightQuaternionResult.status;
+                smoke.leftWristQuaternionIkResidualDeg = leftQuaternionResult.orientationResidualDeg;
+                smoke.rightWristQuaternionIkResidualDeg = rightQuaternionResult.orientationResidualDeg;
+                smoke.leftWristQuaternionIkPositionResidualM = leftQuaternionResult.positionResidualM;
+                smoke.rightWristQuaternionIkPositionResidualM = rightQuaternionResult.positionResidualM;
+                smoke.leftWristQuaternionMapStatus = leftQuaternionMap.status;
+                smoke.rightWristQuaternionMapStatus = rightQuaternionMap.status;
+                smoke.leftWristQuaternionMapResidualDeg = leftQuaternionMap.orientationResidualDeg;
+                smoke.rightWristQuaternionMapResidualDeg = rightQuaternionMap.orientationResidualDeg;
+                smoke.leftWristQuaternionMappedAngles = leftQuaternionMap.jointAngles;
+                smoke.rightWristQuaternionMappedAngles = rightQuaternionMap.jointAngles;
+                smoke.leftWristQuaternionInputDeltaDeg = Quaternion.Angle(
+                    leftQuaternionStartRotation, leftQuaternionRequestedRotation);
+                smoke.rightWristQuaternionInputDeltaDeg = Quaternion.Angle(
+                    rightQuaternionStartRotation, rightQuaternionRequestedRotation);
+
+                float quaternionTargetDeadline = Time.realtimeSinceStartup + 4f;
+                bool leftQuaternionSettled = false;
+                bool rightQuaternionSettled = false;
+                while (smoke.wristQuaternionTargetsAccepted &&
+                       Time.realtimeSinceStartup < quaternionTargetDeadline)
+                {
+                    leftHasFrame = controller.TryGetMotionFrame(SeatedHandSide.Left, out leftFrame);
+                    rightHasFrame = controller.TryGetMotionFrame(SeatedHandSide.Right, out rightFrame);
+                    leftQuaternionSettled = leftHasFrame &&
+                        IsMotionSettled(leftFrame, leftQuaternionResult.jointAngles);
+                    rightQuaternionSettled = rightHasFrame &&
+                        IsMotionSettled(rightFrame, rightQuaternionResult.jointAngles);
+                    if (leftQuaternionSettled && rightQuaternionSettled)
+                        break;
+                    yield return null;
+                }
+                leftQuaternionSettled = leftQuaternionSettled ||
+                    leftHasFrame && IsMotionSettled(leftFrame, leftQuaternionResult.jointAngles);
+                rightQuaternionSettled = rightQuaternionSettled ||
+                    rightHasFrame && IsMotionSettled(rightFrame, rightQuaternionResult.jointAngles);
+                smoke.leftWristQuaternionFinalAngles = leftHasFrame
+                    ? leftFrame.jointAngles : default;
+                smoke.rightWristQuaternionFinalAngles = rightHasFrame
+                    ? rightFrame.jointAngles : default;
+                smoke.leftWristQuaternionExecutionResidualDeg = leftHasFrame && leftFrame.hasPose
+                    ? Quaternion.Angle(leftQuaternionRequestedRotation, leftFrame.wristRotationBody)
+                    : -1f;
+                smoke.rightWristQuaternionExecutionResidualDeg = rightHasFrame && rightFrame.hasPose
+                    ? Quaternion.Angle(rightQuaternionRequestedRotation, rightFrame.wristRotationBody)
+                    : -1f;
+                smoke.leftWristQuaternionTargetReached = smoke.leftWristQuaternionTargetAccepted &&
+                    leftQuaternionSettled;
+                smoke.rightWristQuaternionTargetReached = smoke.rightWristQuaternionTargetAccepted &&
+                    rightQuaternionSettled;
+                smoke.wristQuaternionTargetsReached =
+                    smoke.leftWristQuaternionTargetReached &&
+                    smoke.rightWristQuaternionTargetReached;
+                smoke.wristQuaternionResultsConverged = leftQuaternionMap.IsConverged &&
+                    rightQuaternionMap.IsConverged && leftQuaternionResult.IsConverged &&
+                    rightQuaternionResult.IsConverged &&
+                    smoke.leftWristQuaternionInputDeltaDeg >= 10f &&
+                    smoke.rightWristQuaternionInputDeltaDeg >= 10f &&
+                    smoke.leftWristQuaternionIkResidualDeg <= 4f &&
+                    smoke.rightWristQuaternionIkResidualDeg <= 4f;
+                smoke.wristQuaternionOutputMatchesIkResult = smoke.wristQuaternionTargetsReached &&
+                    smoke.leftWristQuaternionFinalAngles.ApproximatelyEquals(
+                        leftQuaternionResult.jointAngles, 0.75f) &&
+                    smoke.rightWristQuaternionFinalAngles.ApproximatelyEquals(
+                        rightQuaternionResult.jointAngles, 0.75f) &&
+                    smoke.leftWristQuaternionExecutionResidualDeg >= 0f &&
+                    smoke.rightWristQuaternionExecutionResidualDeg >= 0f &&
+                    smoke.leftWristQuaternionExecutionResidualDeg <= 4.5f &&
+                    smoke.rightWristQuaternionExecutionResidualDeg <= 4.5f;
+
                 smoke.motionFramesAreV2 = leftHasFrame && rightHasFrame &&
                     leftFrame.schemaVersion == 2 && rightFrame.schemaVersion == 2 &&
                     leftFrame.recordType == "upper_limb_motion_frame" &&
@@ -220,6 +314,8 @@ namespace Neuralife.VirtualHand.UpperLimb
 
                 smoke.passed = smoke.targetsAccepted && smoke.leftHandInputAccepted &&
                     smoke.rightHandInputAccepted && smoke.leftReachedTarget && smoke.rightReachedTarget &&
+                    smoke.wristQuaternionTargetsAccepted && smoke.wristQuaternionTargetsReached &&
+                    smoke.wristQuaternionResultsConverged && smoke.wristQuaternionOutputMatchesIkResult &&
                     smoke.leftProvenance == UpperLimbInputProvenance.Simulated &&
                     smoke.rightProvenance == UpperLimbInputProvenance.Simulated &&
                     !smoke.leftHasMeasuredInput && !smoke.rightHasMeasuredInput &&
@@ -445,6 +541,59 @@ namespace Neuralife.VirtualHand.UpperLimb
             range.maxDeg
         };
 
+        static bool TryIssueWristQuaternionTarget(
+            BilateralUpperLimbController controller, SeatedHandSide side,
+            float pronationDeltaDeg, float flexionDeltaDeg, float deviationDeltaDeg,
+            out UpperLimbJointAngles requestedAngles,
+            out Quaternion startingRotationBody,
+            out Quaternion requestedRotationBody,
+            out UpperLimbWristOrientationMapResult orientationMap,
+            out UpperLimbIkResult result)
+        {
+            requestedAngles = default;
+            startingRotationBody = Quaternion.identity;
+            requestedRotationBody = Quaternion.identity;
+            orientationMap = default;
+            result = default;
+            if (!controller || !controller.bodyController || !controller.bodySpace ||
+                !controller.bodyController.TryGetUpperLimbGeometry(side,
+                    out UpperLimbArmGeometry geometry))
+                return false;
+
+            UpperLimbJointAngles current = side == SeatedHandSide.Left
+                ? controller.LeftCurrent : controller.RightCurrent;
+            if (!UpperLimbKinematics.TryForward(geometry, current, controller.romProfile,
+                    out UpperLimbKinematicPose currentPose, out bool currentWasClamped) ||
+                currentWasClamped)
+                return false;
+
+            requestedAngles = current;
+            requestedAngles.forearmPronationDeg += pronationDeltaDeg;
+            requestedAngles.wristFlexionDeg += flexionDeltaDeg;
+            requestedAngles.wristDeviationDeg += deviationDeltaDeg;
+            if (!UpperLimbKinematics.TryForward(geometry, requestedAngles, controller.romProfile,
+                    out UpperLimbKinematicPose requestedPose, out bool requestedWasClamped) ||
+                requestedWasClamped)
+                return false;
+
+            startingRotationBody = currentPose.wristRotationBody;
+            requestedRotationBody = requestedPose.wristRotationBody;
+            orientationMap = UpperLimbKinematics.DecomposeWristOrientation(
+                geometry, controller.romProfile, current, requestedRotationBody);
+            UpperLimbTargetReferenceFrame referenceFrame = controller.GetTargetReferenceFrame();
+            if (!referenceFrame.IsFinite)
+                return false;
+
+            Vector3 targetWorldM = UpperLimbCoordinateFrames.BodyToWorldPosition(
+                controller.bodySpace, requestedPose.wristPositionBodyM);
+            Quaternion targetWorldRotation = UpperLimbCoordinateFrames.BodyToWorldRotation(
+                controller.bodySpace, requestedRotationBody);
+            Vector3 targetReferenceM = referenceFrame.ToReferencePosition(targetWorldM);
+            Quaternion targetReferenceRotation = referenceFrame.ToReferenceRotation(targetWorldRotation);
+            return controller.TrySetWristTarget(side, targetReferenceM,
+                targetReferenceRotation, out result);
+        }
+
         static bool IsNonPenetratingCollision(UpperLimbCollisionStatus status) =>
             status == UpperLimbCollisionStatus.Clear || status == UpperLimbCollisionStatus.Contact;
 
@@ -520,6 +669,38 @@ namespace Neuralife.VirtualHand.UpperLimb
             public UpperLimbInputProvenance rightProvenance;
             public bool leftHasMeasuredInput;
             public bool rightHasMeasuredInput;
+            public bool leftWristQuaternionTargetAccepted;
+            public bool rightWristQuaternionTargetAccepted;
+            public bool wristQuaternionTargetsAccepted;
+            public bool leftWristQuaternionTargetReached;
+            public bool rightWristQuaternionTargetReached;
+            public bool wristQuaternionTargetsReached;
+            public bool wristQuaternionResultsConverged;
+            public bool wristQuaternionOutputMatchesIkResult;
+            public float leftWristQuaternionInputDeltaDeg;
+            public float rightWristQuaternionInputDeltaDeg;
+            public float leftWristQuaternionIkResidualDeg;
+            public float rightWristQuaternionIkResidualDeg;
+            public float leftWristQuaternionIkPositionResidualM;
+            public float rightWristQuaternionIkPositionResidualM;
+            public UpperLimbWristOrientationMapStatus leftWristQuaternionMapStatus;
+            public UpperLimbWristOrientationMapStatus rightWristQuaternionMapStatus;
+            public float leftWristQuaternionMapResidualDeg;
+            public float rightWristQuaternionMapResidualDeg;
+            public UpperLimbJointAngles leftWristQuaternionMappedAngles;
+            public UpperLimbJointAngles rightWristQuaternionMappedAngles;
+            public float leftWristQuaternionExecutionResidualDeg;
+            public float rightWristQuaternionExecutionResidualDeg;
+            public Quaternion leftWristQuaternionRequestedRotationBody;
+            public Quaternion rightWristQuaternionRequestedRotationBody;
+            public UpperLimbJointAngles leftWristQuaternionRequestedAngles;
+            public UpperLimbJointAngles rightWristQuaternionRequestedAngles;
+            public UpperLimbJointAngles leftWristQuaternionSolvedAngles;
+            public UpperLimbJointAngles rightWristQuaternionSolvedAngles;
+            public UpperLimbJointAngles leftWristQuaternionFinalAngles;
+            public UpperLimbJointAngles rightWristQuaternionFinalAngles;
+            public UpperLimbIkStatus leftWristQuaternionIkStatus;
+            public UpperLimbIkStatus rightWristQuaternionIkStatus;
             public bool motionFramesAreV2;
             public bool bodyWorldGeometryRecorded;
             public bool handChannelsRecorded;

@@ -693,7 +693,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             return bodyController && handHost && bodySpace && trackingOrigin;
         }
 
-        UpperLimbTargetReferenceFrame GetTargetReferenceFrame()
+        internal UpperLimbTargetReferenceFrame GetTargetReferenceFrame()
         {
             if (trunkMode == UpperLimbTrunkMode.FixedReference && _hasTrunkReferenceFrame)
                 return _trunkReferenceFrame;

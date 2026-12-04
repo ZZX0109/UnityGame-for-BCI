@@ -136,6 +136,56 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(invalidGeometry.IsValid, Is.False);
         }
 
+        [TestCase(SeatedHandSide.Left)]
+        [TestCase(SeatedHandSide.Right)]
+        public void WristQuaternionInverseSolveKeepsCurrentElbowBranch(
+            SeatedHandSide side)
+        {
+            float sideSign = side == SeatedHandSide.Right ? 1f : -1f;
+            UpperLimbArmGeometry geometry = UpperLimbArmGeometry.CreateLaboratoryDefault(
+                side, new Vector3(sideSign * 0.24f, 0.94f, 0.02f), 0.30f, 0.26f);
+            geometry.neutralForearmRotationBody = Quaternion.Euler(9f, -17f, 6f);
+            geometry.neutralHandRelativeRotation = Quaternion.Euler(-8f, 13f, 11f);
+            geometry.forearmLongAxisLocal = new Vector3(0.12f, -0.98f, 0.08f).normalized;
+            geometry.wristFlexionAxisLocal = new Vector3(-0.97f, 0.14f, 0.18f).normalized;
+            geometry.wristDeviationAxisLocal = new Vector3(0.16f, 0.20f, sideSign * 0.96f).normalized;
+
+            UpperLimbJointAngles initial = new UpperLimbJointAngles
+            {
+                shoulderFlexionDeg = side == SeatedHandSide.Left ? 55f : 40f,
+                shoulderAbductionDeg = side == SeatedHandSide.Left ? 18f : 8f,
+                shoulderRotationDeg = side == SeatedHandSide.Left ? -10f : 10f,
+                elbowFlexionDeg = side == SeatedHandSide.Left ? 68f : 78f,
+                forearmPronationDeg = side == SeatedHandSide.Left ? 12f : -12f,
+                wristFlexionDeg = side == SeatedHandSide.Left ? 12f : 8f,
+                wristDeviationDeg = side == SeatedHandSide.Left ? -8f : 8f
+            };
+            UpperLimbJointAngles targetAngles = initial;
+            targetAngles.forearmPronationDeg += side == SeatedHandSide.Left ? 15f : -15f;
+            targetAngles.wristFlexionDeg += side == SeatedHandSide.Left ? 18f : -18f;
+            targetAngles.wristDeviationDeg += side == SeatedHandSide.Left ? -10f : 10f;
+            Assert.That(UpperLimbKinematics.TryForward(geometry, targetAngles,
+                UpperLimbRomProfile.LabDefault, out UpperLimbKinematicPose targetPose,
+                out _), Is.True);
+
+            UpperLimbWristOrientationMapResult mapped =
+                UpperLimbKinematics.DecomposeWristOrientation(
+                    geometry, UpperLimbRomProfile.LabDefault, initial,
+                    targetPose.wristRotationBody);
+            UpperLimbIkResult solved = UpperLimbKinematics.SolveInverse(
+                geometry, UpperLimbRomProfile.LabDefault, mapped.jointAngles,
+                targetPose.wristPositionBodyM, targetPose.wristRotationBody,
+                UpperLimbIkOptions.Default);
+
+            Assert.That(mapped.IsConverged, Is.True);
+            Assert.That(solved.IsConverged, Is.True);
+            Assert.That(solved.positionResidualM, Is.LessThan(0.01f));
+            Assert.That(solved.orientationResidualDeg, Is.LessThan(4f));
+            Assert.That(solved.elbowPoleResidualM, Is.LessThan(0.01f));
+            Assert.That(Quaternion.Angle(
+                targetPose.wristRotationBody, solved.pose.wristRotationBody), Is.LessThan(0.1f));
+        }
+
         [Test]
         public void InverseKinematicsConvergesToReachableSevenChannelPose()
         {

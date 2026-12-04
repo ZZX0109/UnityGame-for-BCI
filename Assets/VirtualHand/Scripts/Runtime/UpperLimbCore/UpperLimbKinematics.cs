@@ -832,10 +832,16 @@ namespace Neuralife.VirtualHand.UpperLimb
                 return invalid;
 
             Vector3 previousElbow = initialPose.elbowPositionBodyM;
+            Vector3 elbowPoleForSolve = geometry.stableElbowPoleBody;
+            Vector3 targetReachAxis = requestedWristBodyM - geometry.shoulderPositionBodyM;
+            Vector3 previousElbowRadial = Vector3.ProjectOnPlane(
+                previousElbow - geometry.shoulderPositionBodyM, targetReachAxis);
+            if (IsFinite(previousElbowRadial) && previousElbowRadial.sqrMagnitude > 0.000001f)
+                elbowPoleForSolve = previousElbowRadial.normalized;
             if (!SeatedArmSolver.TrySolve(
                     geometry.shoulderPositionBodyM, requestedWristBodyM,
                     geometry.upperArmLengthM, geometry.forearmLengthM,
-                    geometry.side, geometry.stableElbowPoleBody,
+                    geometry.side, elbowPoleForSolve,
                     previousElbow, true, out SeatedArmSolver.Solution reach))
                 return invalid;
 
