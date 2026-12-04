@@ -31,6 +31,8 @@ namespace Neuralife.VirtualHand.H01.EditorTools
         public double CorrectionDisplacementRms;
         public string PngPath;
         public string Sha256;
+        public string PngPathBefore;
+        public string Sha256Before;
     }
 
     public static class GLMH01103StretchPreviewTool
@@ -130,22 +132,41 @@ namespace Neuralife.VirtualHand.H01.EditorTools
             // (whole instance) so only the preview clone is captured.
             instance.SetActive(false);
 
-            // AFTER: the correction's contract is "no segment beyond
-            // maxStretchFactor x rest" - the corrected cloud enforces
-            // exactly that on every corrected segment.
-            double[] afterLengths = new double[posed.Length];
-            for (int b = 0; b < posed.Length; b++)
-                afterLengths[b] = Math.Min(posed[b], rest[b] * MaxStretchFactor);
-            double after = readback.DistortionRms(rest, afterLengths);
+            // AFTER: measured ON THE CORRECTED MESH (hour02 review): for
+            // every over-stretched segment, take the vertices bound to its
+            // anchor bone and measure their actual maximum projection span
+            // along the segment direction in the corrected renderer-local
+            // cloud, scaled back to the world contract frame with the
+            // renderer's lossyScale. No constructed min-clamped lengths.
+            double after = CorrectedSegmentSpanRms(
+                smr, skeleton, rest, correctedMesh, MaxStretchFactor);
 
             // Secondary honest metric: how far the correction moved the
-            // real skinned cloud (world RMS) - the local mesh deformation
-            // APPLIED by the repair.
+            // real skinned cloud (world RMS). The corrected snapshot is
+            // RENDERER-LOCAL: lift it into the world frame with the
+            // renderer's localToWorldMatrix before comparing (hour02:
+            // identity-matrix comparison mixed frames).
             var uncorrected = BakeWorldCloud(smr);
-            double correctionRms = CloudDisplacementRms(uncorrected, correctedMesh);
+            double correctionRms = CloudDisplacementRms(
+                uncorrected, correctedMesh, smr.transform.localToWorldMatrix);
 
-            string png = RenderCorrectedClone(correctedMesh, smr, posture);
-            string sha = HashFile(png);
+            string pngAfter = RenderPoseClone(correctedMesh, smr, posture, "after");
+            string shaAfter = HashFile(pngAfter);
+            // BEFORE view: the same pose WITHOUT the correction — the
+            // defected cloud as baked (renderer-local, topology carried
+            // over) — so the evidence pair shows the defect and its
+            // repair side by side.
+            var beforeMesh = new Mesh();
+            {
+                var bakedBefore = BakePosed(smr);
+                beforeMesh.vertices = bakedBefore.vertices;
+                beforeMesh.triangles = smr.sharedMesh.triangles;
+                beforeMesh.normals = smr.sharedMesh.normals;
+                beforeMesh.uv = smr.sharedMesh.uv;
+                UnityEngine.Object.DestroyImmediate(bakedBefore);
+            }
+            string pngBefore = RenderPoseClone(beforeMesh, smr, posture, "before");
+            string shaBefore = HashFile(pngBefore);
             return new StretchPreviewResult
             {
                 Posture = posture,
@@ -153,8 +174,10 @@ namespace Neuralife.VirtualHand.H01.EditorTools
                 DistortionRmsBefore = before,
                 DistortionRmsAfter = after,
                 CorrectionDisplacementRms = correctionRms,
-                PngPath = png.Replace('\\', '/'),
-                Sha256 = sha,
+                PngPath = pngAfter.Replace('\\', '/'),
+                Sha256 = shaAfter,
+                PngPathBefore = pngBefore.Replace('\\', '/'),
+                Sha256Before = shaBefore,
             };
         }
 
@@ -204,32 +227,114 @@ namespace Neuralife.VirtualHand.H01.EditorTools
             return world;
         }
 
-        static double CloudDisplacementRms(Vector3[] from, Mesh correctedLocal)
+        static Mesh BakePosed(SkinnedMeshRenderer smr)
+        {
+            var baked = new Mesh();
+            smr.BakeMesh(baked, true); // renderer-local
+            return baked;
+        }
+
+        /// <summary>
+        /// AFTER metric measured on the CORRECTED mesh itself (hour02): for
+        /// every over-stretched segment, the vertices bound to its anchor
+        /// bone are projected onto the segment direction and their maximum
+        /// span becomes that segment's corrected length — a real readback
+        /// from the corrected geometry, not a constructed clamp. The span
+        /// is measured in the renderer-local corrected cloud and scaled
+        /// into the world contract frame with lossyScale so it compares
+        /// against the world restLengths.
+        /// </summary>
+        static double CorrectedSegmentSpanRms(
+            SkinnedMeshRenderer smr, Transform[] skeleton,
+            double[] restLengths, Mesh correctedLocal, double maxStretchFactor)
+        {
+            var verts = correctedLocal.vertices;
+            var bw = smr.sharedMesh.boneWeights;
+            var worldToLocal = smr.transform.worldToLocalMatrix;
+            double sumSquared = 0.0;
+            int segments = 0;
+            for (int b = 0; b < skeleton.Length; b++)
+            {
+                var child = skeleton[b];
+                var parent = child != null ? child.parent : null;
+                if (child == null || parent == null) continue;
+                int parentSlot = System.Array.IndexOf(skeleton, parent);
+                if (parentSlot < 0 || parentSlot >= restLengths.Length) continue;
+
+                // World-frame bound check (the restLengths contract frame).
+                double posedWorld = Vector3.Distance(
+                    child.position, parent.position);
+                double maxAllowed = restLengths[b] * maxStretchFactor;
+                if (posedWorld <= maxAllowed) continue;
+
+                // Anchor + tip in the renderer-local corrected cloud.
+                Vector3 fromLocal = worldToLocal.MultiplyPoint3x4(parent.position);
+                Vector3 toLocal = worldToLocal.MultiplyPoint3x4(child.position);
+                Vector3 dir = (toLocal - fromLocal);
+                float len = dir.magnitude;
+                if (len < 1e-9f) continue;
+                dir /= len;
+
+                // Max projection span of anchor-bound vertices along the
+                // corrected segment direction.
+                float minProj = float.MaxValue, maxProj = float.MinValue;
+                bool any = false;
+                for (int v = 0; v < verts.Length && v < bw.Length; v++)
+                {
+                    float w = 0f;
+                    var x = bw[v];
+                    if (x.weight0 > 0f && x.boneIndex0 == parentSlot) w += x.weight0;
+                    if (x.weight1 > 0f && x.boneIndex1 == parentSlot) w += x.weight1;
+                    if (x.weight2 > 0f && x.boneIndex2 == parentSlot) w += x.weight2;
+                    if (x.weight3 > 0f && x.boneIndex3 == parentSlot) w += x.weight3;
+                    if (w <= 0f) continue;
+                    float proj = Vector3.Dot(verts[v] - fromLocal, dir);
+                    if (proj < minProj) minProj = proj;
+                    if (proj > maxProj) maxProj = proj;
+                    any = true;
+                }
+                if (!any) continue;
+                double correctedSpan = (maxProj - minProj)
+                    * (double)smr.transform.lossyScale.x;
+                double err = System.Math.Max(0.0, correctedSpan - maxAllowed);
+                sumSquared += err * err;
+                segments++;
+            }
+            return segments > 0 ? System.Math.Sqrt(sumSquared / segments) : 0.0;
+        }
+
+        static double CloudDisplacementRms(Vector3[] from, Mesh correctedLocal,
+            Matrix4x4 localToWorld)
         {
             var local = correctedLocal.vertices;
-            var toWorld = Matrix4x4.identity;
             double sum = 0;
             int n = Math.Min(from.Length, local.Length);
             for (int i = 0; i < n; i++)
             {
-                var d = toWorld.MultiplyPoint3x4(local[i]) - from[i];
+                var d = localToWorld.MultiplyPoint3x4(local[i]) - from[i];
                 sum += d.sqrMagnitude;
             }
             return Math.Sqrt(sum / Math.Max(1, n));
         }
 
-        static string RenderCorrectedClone(Mesh correctedLocal, SkinnedMeshRenderer smr,
-            string posture)
+        /// <summary>
+        /// Renders a pose clone (before or after) — the corrected/defected
+        /// renderer-local cloud carried with the real mesh's topology and
+        /// material, framed on its own measured bounds. The suffix
+        /// distinguishes the before/after pair in the evidence directory.
+        /// </summary>
+        static string RenderPoseClone(Mesh poseLocal, SkinnedMeshRenderer smr,
+            string posture, string suffix)
         {
             var bounds = smr.bounds;
             var go = new GameObject("h01-103-preview-mesh");
             var mf = go.AddComponent<MeshFilter>();
-            mf.sharedMesh = correctedLocal;
+            mf.sharedMesh = poseLocal;
             var mr = go.AddComponent<MeshRenderer>();
             // Vertices were assigned programmatically: without
             // RecalculateBounds the clone's bounds are zero-extent and the
             // renderer is frustum-culled (blank preview root cause #2).
-            correctedLocal.RecalculateBounds();
+            poseLocal.RecalculateBounds();
             // Render with the REAL mesh's material when it renders in
             // batchmode; otherwise fall back to the proven Sprites/Default
             // (H08-101 precedent).
@@ -297,16 +402,16 @@ namespace Neuralife.VirtualHand.H01.EditorTools
                         nonBackground++;
                 if (nonBackground < 1000)
                     throw new InvalidOperationException(
-                        $"preview render for {posture} is blank " +
-                        $"(nonBackground={nonBackground}, verts={correctedLocal.vertexCount}, " +
+                        $"preview render for {posture}/{suffix} is blank " +
+                        $"(nonBackground={nonBackground}, verts={poseLocal.vertexCount}, " +
                         $"center={go.transform.position})");
-                Debug.Log($"[H01-103 preview] {posture}: nonBackground={nonBackground} " +
-                    $"verts={correctedLocal.vertexCount}");
+                Debug.Log($"[H01-103 preview] {posture}/{suffix}: nonBackground={nonBackground} " +
+                    $"verts={poseLocal.vertexCount}");
                 cam.targetTexture = null;
                 RenderTexture.active = null;
                 UnityEngine.Object.DestroyImmediate(rt);
                 UnityEngine.Object.DestroyImmediate(tex);
-                string path = Path.Combine(EvidenceDir, $"stretch-preview-{posture}.png");
+                string path = Path.Combine(EvidenceDir, $"stretch-preview-{posture}-{suffix}.png");
                 File.WriteAllBytes(path, png);
                 return path;
             }
@@ -345,9 +450,11 @@ namespace Neuralife.VirtualHand.H01.EditorTools
                         .ToString("R", CultureInfo.InvariantCulture))
                     .Append(", \"correctionDisplacementRms\": ").Append(
                         r.CorrectionDisplacementRms.ToString("R", CultureInfo.InvariantCulture))
-                    .Append(", \"png\": \"").Append(r.PngPath)
-                    .Append("\", \"sha256\": \"").Append(r.Sha256).Append("\"}")
-                    .Append(i < results.Length - 1 ? ",\n" : "\n");
+                    .Append(", \"pngAfter\": \"").Append(r.PngPath)
+                    .Append("\", \"sha256After\": \"").Append(r.Sha256)
+                    .Append("\", \"pngBefore\": \"").Append(r.PngPathBefore)
+                    .Append("\", \"sha256Before\": \"").Append(r.Sha256Before).Append("\"}")
+.Append(i < results.Length - 1 ? ",\n" : "\n");
             }
             json.Append("  ]\n}\n");
             File.WriteAllText(Path.Combine(EvidenceDir, "stretch-preview-receipt.json"),
