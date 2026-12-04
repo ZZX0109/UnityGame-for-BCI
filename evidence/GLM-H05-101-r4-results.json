@@ -1,0 +1,30 @@
+{
+  "task": "GLM-H05-101",
+  "round": "r4 real-Elena drive/readback with golden tolerance table",
+  "platform": "EditMode + PlayMode",
+  "editmode": {
+    "total": 9,
+    "passed": 9
+  },
+  "playmode": {
+    "total": 2,
+    "passed": 2,
+    "cases": [
+      {
+        "name": "RealElena_RetargetDeltaIsVisibleOnTheBone",
+        "result": "Passed"
+      },
+      {
+        "name": "RealElena_RetargetWritesAndReadsBackWithinGoldenTolerance",
+        "result": "Passed"
+      }
+    ]
+  },
+  "golden_table_deg": {
+    "hand.R_02": 0.05,
+    "middle_01": 0.05,
+    "index_01": 0.05,
+    "thumb_base.R_03": 0.05
+  },
+  "receipt_source": "evidence/targeted.xml + evidence/real-elenapm.xml (NUnit XML, this run)"
+}
