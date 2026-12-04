@@ -1,4 +1,6 @@
 using System;
+using System.Globalization;
+using System.Text;
 using System.Threading;
 using UnityEngine;
 
@@ -21,6 +23,12 @@ namespace Neuralife.VirtualHand.Control.Synergy
             public float[] Assistance;
             public float Authority;
             public double ReceivedAt;
+            // Model-frame stream bookkeeping (H15-102). ModelEpoch 0 = the
+            // sample came from the legacy MANUAL TrySubmit path, which has
+            // no epoch/sequence of its own.
+            public long ModelEpoch;
+            public long ModelSequence;
+            public double ModelTimestamp = double.NegativeInfinity;
         }
 
         internal HandSynergyInputProvider(HandSynergyBasis basis)
@@ -46,6 +54,108 @@ namespace Neuralife.VirtualHand.Control.Synergy
             sample.Authority = result.Authority;
             sample.Sequence = sequence;
             sample.ReceivedAt = Time.realtimeSinceStartupAsDouble;
+            return true;
+        }
+
+        /// <summary>
+        /// FNV-1a 64 identity fingerprint of the frozen basis the provider
+        /// decodes against. A model frame must declare the SAME basis id.
+        /// This is a version tag computed over the basis JSON (mean,
+        /// components, scales, fit metadata), not a security boundary: the
+        /// check prevents feeding latents through a basis the model was not
+        /// built against.
+        /// </summary>
+        internal static string BasisFingerprint(HandSynergyBasis basis)
+        {
+            if (basis == null)
+                return string.Empty;
+            ulong hash = 14695981039346656037UL;
+            foreach (byte b in Encoding.UTF8.GetBytes(basis.ToJson()))
+            {
+                hash ^= b;
+                hash *= 1099511628211UL;
+            }
+            return hash.ToString("x16", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
+        /// Validate and submit one versioned model frame (H15-102). The
+        /// frame is checked for side, source identity/category, basis
+        /// identity, latent rank/finiteness and per-side epoch/sequence/
+        /// timestamp ordering BEFORE the existing decoder runs; any refusal
+        /// leaves the last accepted pose untouched, and a valid frame from
+        /// a NEW source epoch replaces the pose of the dead epoch. The
+        /// runtime freshness gate stays the existing SampleLifetime one.
+        /// Router consumption is unchanged.
+        /// </summary>
+        internal bool TrySubmitModelFrame(LowDimensionalIntentFrame frame,
+            out HandSynergyDecodeResult result, out IntentFrameRefusal refusal)
+        {
+            result = null;
+            var sample = frame != null ? ForSide(frame.Side) : null;
+            if (sample == null)
+            {
+                refusal = frame == null
+                    ? IntentFrameRefusal.NullFrame
+                    : IntentFrameRefusal.UnknownSide;
+                return false;
+            }
+            if (_decoder.Basis == null)
+            {
+                refusal = IntentFrameRefusal.BasisNotConfigured;
+                return false;
+            }
+            refusal = frame.Validate(_decoder.Basis.Rank);
+            if (refusal != IntentFrameRefusal.None)
+                return false;
+            if (!string.Equals(frame.BasisId, BasisFingerprint(_decoder.Basis), StringComparison.Ordinal))
+            {
+                refusal = IntentFrameRefusal.BasisMismatch;
+                return false;
+            }
+            if (sample.ModelEpoch == frame.Epoch)
+            {
+                // Same stream: per-side ordering must hold.
+                if (frame.Sequence <= sample.ModelSequence)
+                {
+                    refusal = IntentFrameRefusal.SequenceStale;
+                    return false;
+                }
+                if (frame.TimestampS < sample.ModelTimestamp)
+                {
+                    refusal = IntentFrameRefusal.TimestampNonMonotonic;
+                    return false;
+                }
+            }
+            try
+            {
+                result = _decoder.Decode(frame.UserLatent, frame.AssistanceLatent,
+                    frame.AssistanceAuthority);
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                // Projection overflow (huge-but-finite latents): typed
+                // refusal, last accepted pose untouched.
+                result = null;
+                refusal = IntentFrameRefusal.DecodeOverflow;
+                return false;
+            }
+
+            // Accepted: atomically replace the stored pose (an epoch switch
+            // here is what "clears" the dead epoch's pose - the new frame's
+            // decode with a fresh ReceivedAt takes over).
+            sample.Controls = (float[])result.FinalOutput.Clone();
+            sample.Inference = (float[])result.UserOnly.Clone();
+            sample.Assistance = (float[])result.AssistanceCommand.Clone();
+            sample.Authority = result.Authority;
+            // sample.Sequence stays owned by the legacy MANUAL TrySubmit
+            // stream; the frame stream has its own ModelSequence, so the
+            // accepted path is untouched by frame submissions.
+            sample.ReceivedAt = Time.realtimeSinceStartupAsDouble;
+            sample.ModelEpoch = frame.Epoch;
+            sample.ModelSequence = frame.Sequence;
+            sample.ModelTimestamp = frame.TimestampS;
+            refusal = IntentFrameRefusal.None;
             return true;
         }
 

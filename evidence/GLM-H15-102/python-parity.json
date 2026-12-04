@@ -1,0 +1,8 @@
+{
+  "fixture": "GLM-H15-102",
+  "reference": "research/virtual_hand/synergy_decoder.py (BCI-Game ref-clones, ACCEPTED H15 contract)",
+  "cases": 4,
+  "tolerance": 1e-06,
+  "parity": true,
+  "failures": []
+}

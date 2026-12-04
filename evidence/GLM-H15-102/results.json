@@ -1,0 +1,62 @@
+{
+  "task": "GLM-H15-102",
+  "title": "Versioned model intent frames into the existing HandSynergyInputProvider (DS-H15-023 provider onboarding)",
+  "date": "2026-12-04",
+  "runner": "glm-5.3-flash (ZCode GLM-01 run)",
+  "baseline": "agent/glm-h15-102-model-intent@a0fb647 (spec v4 workdir VH72-dev-20261204/glm-h15-102-model-intent, clean)",
+  "specVersion": 4,
+  "dependenciesVerified": {
+    "GLM-H15-101": "ACCEPTED v5",
+    "DS-H15-023": "ACCEPTED v26",
+    "CODEX-H15-003": "ACCEPTED v5"
+  },
+  "deliverables": {
+    "added": [
+      "Assets/VirtualHand/Scripts/Runtime/Control/Synergy/LowDimensionalIntentFrame.cs (value + self-validation + typed IntentFrameRefusal vocabulary)",
+      "Assets/VirtualHand/Tests/Editor/LowDimensionalIntentFrameTests.cs (19 EditMode tests + frozen synthetic fixture export)",
+      "evidence/GLM-H15-102/check_parity.py (Python reference parity consumer)",
+      "evidence/GLM-H15-102/csharp-fixtures.json (C#-exported frozen fixtures)",
+      "evidence/GLM-H15-102/python-parity.json (parity verdict)"
+    ],
+    "modified": [
+      "Assets/VirtualHand/Scripts/Runtime/Control/Synergy/HandSynergyInputProvider.cs ONLY: TrySubmitModelFrame + BasisFingerprint (FNV-1a over basis JSON); legacy TrySubmit/Clear/GetPose/TryGetSeparatedLanes untouched"
+    ],
+    "preserved": [
+      "HandInputRouter, VirtualHandHost, HandRigDriver, 20-channel contract, accepted MANUAL coefficient path, provenance separation - zero edits (spec preserve list)"
+    ]
+  },
+  "design": {
+    "frame": "side + source id/model version/source category + basis id + per-side epoch/sequence/monotonic timestamp + user latent + separate assistance latent + authority",
+    "validation": "self-validation (identity, bookkeeping, rank, finiteness, frozen authority range) then provider-state checks (basis fingerprint match, same-epoch sequence/timestamp ordering); any refusal leaves the last accepted pose untouched; a valid frame from a NEW epoch replaces the dead epoch pose",
+    "decode": "existing HandSynergyDecoder via the existing provider; Router consumption unchanged; runtime freshness stays the existing SampleLifetime gate",
+    "provenance": "every declared source category (Synthetic/Replay/ModelPrediction) is non-measured; decode result lanes (user_only/assistance/final/counterfactual) stay separated"
+  },
+  "testRun": {
+    "command": "Unity 2022.3.62f3c1 -batchmode -runTests -testPlatform EditMode -testFilter Neuralife.VirtualHand.Tests.LowDimensionalIntentFrameTests|Neuralife.VirtualHand.Tests.LowDimensionalIntentHandPoseProviderTests",
+    "exitCode": 0,
+    "total": 19,
+    "passed": 19,
+    "failed": 0,
+    "artifacts": [
+      "evidence/GLM-H15-102/targeted.xml",
+      "evidence/GLM-H15-102/targeted.log"
+    ]
+  },
+  "pythonParity": {
+    "reference": "research/virtual_hand/synergy_decoder.py (ACCEPTED H15 frozen contract, ref-clones/BCI-Game)",
+    "command": "python -I -B check_parity.py",
+    "exitCode": 0,
+    "cases": 4,
+    "lanes": 4,
+    "tolerance": 1e-06,
+    "verdict": "evidence/GLM-H15-102/python-parity.json: parity=true, zero mismatches"
+  },
+  "metrics": {
+    "controlsFiniteAndBounded": "asserted per accepted frame (20/20 finite within [0,1])",
+    "zeroAssistanceEqualsUserOnly": "bit-exact asserted",
+    "invalidFrameNoActivation": "asserted (null pose, IsActive false)",
+    "noMeasuredProvenance": "by construction: frame source categories are Synthetic/Replay/ModelPrediction only"
+  },
+  "userCapability": "No new user-operable capability in the playable app: this wires an offline/synthetic model-prediction intake into the already-accepted intent provider so an approved upstream model can submit versioned latent frames through the existing Router route; nothing user-facing changes until a real model source is configured.",
+  "scopeHonesty": "Test-only + provider-intake scope; no shared runtime files touched; no device/clinical claims; synthetic fixtures only."
+}

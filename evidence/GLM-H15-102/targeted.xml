@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="19" result="Passed" total="19" passed="19" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-04 15:09:05Z" end-time="2026-12-04 15:09:05Z" duration="0.0645327">
+  <test-suite type="TestSuite" id="1831" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="728" result="Passed" start-time="2026-12-04 15:09:05Z" end-time="2026-12-04 15:09:05Z" duration="0.064533" total="19" passed="19" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2645" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261204/glm-h15-102-model-intent/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="678" result="Passed" start-time="2026-12-04 15:09:05Z" end-time="2026-12-04 15:09:05Z" duration="0.050820" total="19" passed="19" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="57500" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2646" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="676" result="Passed" start-time="2026-12-04 15:09:05Z" end-time="2026-12-04 15:09:05Z" duration="0.046262" total="19" passed="19" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2647" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="676" result="Passed" start-time="2026-12-04 15:09:05Z" end-time="2026-12-04 15:09:05Z" duration="0.042038" total="19" passed="19" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2649" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="651" result="Passed" start-time="2026-12-04 15:09:05Z" end-time="2026-12-04 15:09:05Z" duration="0.037965" total="19" passed="19" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2085" name="LowDimensionalIntentFrameTests" fullname="Neuralife.VirtualHand.Tests.LowDimensionalIntentFrameTests" classname="Neuralife.VirtualHand.Tests.LowDimensionalIntentFrameTests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-12-04 15:09:05Z" end-time="2026-12-04 15:09:05Z" duration="0.016305" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2093" name="AuthorityOutsideFrozenRange_IsRefusedNotClamped" fullname="Neuralife.VirtualHand.Tests.LowDimensionalIntentFrameTests.AuthorityOutsideFrozenRange_IsRefusedNotClamped" methodname="AuthorityOutsideFrozenRange_IsRefusedNotClamped" classname="Neuralife.VirtualHand.Tests.LowDimensionalIntentFrameTests" runstate="Runnable" seed="1805695894" result="Passed" start-time="2026-12-04 15:09:05Z" end-time="2026-12-04 15:09:05Z" duration="0.008121" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2087" name="MissingSourceIdentity_IsRefused" fullname="Neuralife.VirtualHand.Tests.LowDimensionalIntentFrameTests.MissingSourceIdentity_IsRefused" methodname="MissingSourceIdentity_IsRefused" classname="Neuralife.VirtualHand.Tests.LowDimensionalIntentFrameTests" runstate="Runnable" seed="725599687" result="Passed" start-time="2026-12-04 15:09:05Z" end-time="2026-12-04 15:09:05Z" duration="0.000161" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2092" name="NonFiniteLatentValues_AreRefused" fullname="Neuralife.VirtualHand.Tests.LowDimensionalIntentFrameTests.NonFiniteLatentValues_AreRefused" methodname="NonFiniteLatentValues_AreRefused" classname="Neuralife.VirtualHand.Tests.LowDimensionalIntentFrameTests" runstate="Runnable" seed="2144067543" result="Passed" start-time="2026-12-04 15:09:05Z" end-time="2026-12-04 15:09:05Z" duration="0.000096" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2090" name="NonFiniteOrNegativeTimestamp_IsRefused" fullname="Neuralife.VirtualHand.Tests.LowDimensionalIntentFrameTests.NonFiniteOrNegativeTimestamp_IsRefused" methodname="NonFiniteOrNegativeTimestamp_IsRefused" classname="Neuralife.VirtualHand.Tests.LowDimensionalIntentFrameTests" runstate="Runnable" seed="93077698" result="Passed" start-time="2026-12-04 15:09:05Z" end-time="2026-12-04 15:09:05Z" duration="0.000065" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2089" name="NonPositiveStreamBookkeeping_IsRefused" fullname="Neuralife.VirtualHand.Tests.LowDimensionalIntentFrameTests.NonPositiveStreamBookkeeping_IsRefused" methodname="NonPositiveStreamBookkeeping_IsRefused" classname="Neuralife.VirtualHand.Tests.LowDimensionalIntentFrameTests" runstate="Runnable" seed="1758875700" result="Passed" start-time="2026-12-04 15:09:05Z" end-time="2026-12-04 15:09:05Z" duration="0.000059" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2088" name="UndeclaredSourceCategory_IsRefused" fullname="Neuralife.VirtualHand.Tests.LowDimensionalIntentFrameTests.UndeclaredSourceCategory_IsRefused" methodname="UndeclaredSourceCategory_IsRefused" classname="Neuralife.VirtualHand.Tests.LowDimensionalIntentFrameTests" runstate="Runnable" seed="1958066301" result="Passed" start-time="2026-12-04 15:09:05Z" end-time="2026-12-04 15:09:05Z" duration="0.000066" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2091" name="UserLatent_IsRequired_AndRankBounded" fullname="Neuralife.VirtualHand.Tests.LowDimensionalIntentFrameTests.UserLatent_IsRequired_AndRankBounded" methodname="UserLatent_IsRequired_AndRankBounded" classname="Neuralife.VirtualHand.Tests.LowDimensionalIntentFrameTests" runstate="Runnable" seed="988792940" result="Passed" start-time="2026-12-04 15:09:05Z" end-time="2026-12-04 15:09:05Z" duration="0.000100" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2086" name="ValidFrame_PassesSelfValidation" fullname="Neuralife.VirtualHand.Tests.LowDimensionalIntentFrameTests.ValidFrame_PassesSelfValidation" methodname="ValidFrame_PassesSelfValidation" classname="Neuralife.VirtualHand.Tests.LowDimensionalIntentFrameTests" runstate="Runnable" seed="77949453" result="Passed" start-time="2026-12-04 15:09:05Z" end-time="2026-12-04 15:09:05Z" duration="0.000069" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="2094" name="LowDimensionalIntentHandPoseProviderTests" fullname="Neuralife.VirtualHand.Tests.LowDimensionalIntentHandPoseProviderTests" classname="Neuralife.VirtualHand.Tests.LowDimensionalIntentHandPoseProviderTests" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-04 15:09:05Z" end-time="2026-12-04 15:09:05Z" duration="0.014400" total="11" passed="11" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2097" name="AssistedFrame_LanesStaySeparated" fullname="Neuralife.VirtualHand.Tests.LowDimensionalIntentHandPoseProviderTests.AssistedFrame_LanesStaySeparated" methodname="AssistedFrame_LanesStaySeparated" classname="Neuralife.VirtualHand.Tests.LowDimensionalIntentHandPoseProviderTests" runstate="Runnable" seed="2096627337" result="Passed" start-time="2026-12-04 15:09:05Z" end-time="2026-12-04 15:09:05Z" duration="0.004409" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2101" name="BasisMismatch_Refused_PoseUntouched" fullname="Neuralife.VirtualHand.Tests.LowDimensionalIntentHandPoseProviderTests.BasisMismatch_Refused_PoseUntouched" methodname="BasisMismatch_Refused_PoseUntouched" classname="Neuralife.VirtualHand.Tests.LowDimensionalIntentHandPoseProviderTests" runstate="Runnable" seed="1251703708" result="Passed" start-time="2026-12-04 15:09:05Z" end-time="2026-12-04 15:09:05Z" duration="0.000331" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2103" name="BilateralSides_StayIndependent" fullname="Neuralife.VirtualHand.Tests.LowDimensionalIntentHandPoseProviderTests.BilateralSides_StayIndependent" methodname="BilateralSides_StayIndependent" classname="Neuralife.VirtualHand.Tests.LowDimensionalIntentHandPoseProviderTests" runstate="Runnable" seed="1122933278" result="Passed" start-time="2026-12-04 15:09:05Z" end-time="2026-12-04 15:09:05Z" duration="0.001082" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2104" name="LegacyManualPath_UnaffectedByFrameStream" fullname="Neuralife.VirtualHand.Tests.LowDimensionalIntentHandPoseProviderTests.LegacyManualPath_UnaffectedByFrameStream" methodname="LegacyManualPath_UnaffectedByFrameStream" classname="Neuralife.VirtualHand.Tests.LowDimensionalIntentHandPoseProviderTests" runstate="Runnable" seed="2043201260" result="Passed" start-time="2026-12-04 15:09:05Z" end-time="2026-12-04 15:09:05Z" duration="0.000334" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2102" name="MalformedFrames_NeverCreateAGhostPose" fullname="Neuralife.VirtualHand.Tests.LowDimensionalIntentHandPoseProviderTests.MalformedFrames_NeverCreateAGhostPose" methodname="MalformedFrames_NeverCreateAGhostPose" classname="Neuralife.VirtualHand.Tests.LowDimensionalIntentHandPoseProviderTests" runstate="Runnable" seed="1361379226" result="Passed" start-time="2026-12-04 15:09:05Z" end-time="2026-12-04 15:09:05Z" duration="0.000362" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2100" name="NewEpoch_ReplacesDeadEpochPose_EvenWithLowerSequence" fullname="Neuralife.VirtualHand.Tests.LowDimensionalIntentHandPoseProviderTests.NewEpoch_ReplacesDeadEpochPose_EvenWithLowerSequence" methodname="NewEpoch_ReplacesDeadEpochPose_EvenWithLowerSequence" classname="Neuralife.VirtualHand.Tests.LowDimensionalIntentHandPoseProviderTests" runstate="Runnable" seed="943416778" result="Passed" start-time="2026-12-04 15:09:05Z" end-time="2026-12-04 15:09:05Z" duration="0.000165" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2105" name="ParityFixtures_ExportedForPythonReference" fullname="Neuralife.VirtualHand.Tests.LowDimensionalIntentHandPoseProviderTests.ParityFixtures_ExportedForPythonReference" methodname="ParityFixtures_ExportedForPythonReference" classname="Neuralife.VirtualHand.Tests.LowDimensionalIntentHandPoseProviderTests" runstate="Runnable" seed="2048984839" result="Passed" start-time="2026-12-04 15:09:05Z" end-time="2026-12-04 15:09:05Z" duration="0.004047" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2098" name="StaleSequence_Refused_LastPoseUntouched" fullname="Neuralife.VirtualHand.Tests.LowDimensionalIntentHandPoseProviderTests.StaleSequence_Refused_LastPoseUntouched" methodname="StaleSequence_Refused_LastPoseUntouched" classname="Neuralife.VirtualHand.Tests.LowDimensionalIntentHandPoseProviderTests" runstate="Runnable" seed="888956387" result="Passed" start-time="2026-12-04 15:09:05Z" end-time="2026-12-04 15:09:05Z" duration="0.000256" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2099" name="TimestampRewind_Refused" fullname="Neuralife.VirtualHand.Tests.LowDimensionalIntentHandPoseProviderTests.TimestampRewind_Refused" methodname="TimestampRewind_Refused" classname="Neuralife.VirtualHand.Tests.LowDimensionalIntentHandPoseProviderTests" runstate="Runnable" seed="416429672" result="Passed" start-time="2026-12-04 15:09:05Z" end-time="2026-12-04 15:09:05Z" duration="0.000151" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2095" name="ValidFrame_Accepted_GetPoseIsFinalOutput_WithinFrozenBounds" fullname="Neuralife.VirtualHand.Tests.LowDimensionalIntentHandPoseProviderTests.ValidFrame_Accepted_GetPoseIsFinalOutput_WithinFrozenBounds" methodname="ValidFrame_Accepted_GetPoseIsFinalOutput_WithinFrozenBounds" classname="Neuralife.VirtualHand.Tests.LowDimensionalIntentHandPoseProviderTests" runstate="Runnable" seed="2075387901" result="Passed" start-time="2026-12-04 15:09:05Z" end-time="2026-12-04 15:09:05Z" duration="0.001817" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2096" name="ZeroAssistance_FinalOutputEqualsUserOnlyBitExact" fullname="Neuralife.VirtualHand.Tests.LowDimensionalIntentHandPoseProviderTests.ZeroAssistance_FinalOutputEqualsUserOnlyBitExact" methodname="ZeroAssistance_FinalOutputEqualsUserOnlyBitExact" classname="Neuralife.VirtualHand.Tests.LowDimensionalIntentHandPoseProviderTests" runstate="Runnable" seed="811834511" result="Passed" start-time="2026-12-04 15:09:05Z" end-time="2026-12-04 15:09:05Z" duration="0.000239" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
