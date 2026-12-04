@@ -295,14 +295,151 @@ namespace Neuralife.VirtualHand.Tests
             var p = Provider();
             Assert.IsTrue(Submit(p, Frame(3, new float[] { 0.5f, 0f }, null, 0f), out _, out _));
             // The legacy MANUAL coefficient path keeps its own sequence
-            // stream: sequence 1 is valid even though frames reached seq 3.
-            // Its user vector is a latent (<= rank), same as the frame path.
-            Assert.IsTrue(p.TrySubmit(SeatedHandSide.Left, 1, new float[] { 0.3f, 0.1f }, null, 0f,
+            // stream: after frames advanced the shared revision space, a
+            // manual submit must still be accepted when it is AHEAD of the
+            // shared counter (its user vector is a latent, <= rank).
+            Assert.IsTrue(p.TrySubmit(SeatedHandSide.Left, 100, new float[] { 0.3f, 0.1f }, null, 0f,
                 out var legacyResult));
             CollectionAssert.AreEqual(legacyResult.FinalOutput, p.GetPose(SeatedHandSide.Left));
             // And the frame stream continues on its own epoch bookkeeping.
             Assert.IsTrue(Submit(p, Frame(4, new float[] { 0.6f, 0f }, null, 0f), out var after, out _));
             CollectionAssert.AreEqual(after.FinalOutput, p.GetPose(SeatedHandSide.Left));
+        }
+
+        [Test]
+        public void OlderEpochReplay_IsRefused()
+        {
+            var p = Provider();
+            Assert.IsTrue(Submit(p, Frame(1, new float[] { 0.5f, 0f }, null, 0f, epoch: 2, ts: 0.5),
+                out var newer, out _));
+            var before = p.GetPose(SeatedHandSide.Left);
+            // Replay an epoch OLDER than the accepted one - must be refused
+            // as a typed miss with the pose untouched.
+            Assert.IsFalse(Submit(p, Frame(9, new float[] { 0.9f, 0f }, null, 0f, epoch: 1, ts: 0.9),
+                out _, out var refusal));
+            Assert.AreEqual(IntentFrameRefusal.EpochStale, refusal);
+            CollectionAssert.AreEqual(before, p.GetPose(SeatedHandSide.Left));
+            // A strictly newer epoch is still accepted.
+            Assert.IsTrue(Submit(p, Frame(1, new float[] { 0.2f, 0f }, null, 0f, epoch: 3, ts: 0.6),
+                out var newest, out _));
+            CollectionAssert.AreEqual(newest.FinalOutput, p.GetPose(SeatedHandSide.Left));
+        }
+
+        [Test]
+        public void SecondFrame_AdvancesRouterRevision_LanesRefresh()
+        {
+            // r2 (hour23): the REAL Router integration counterexample - two
+            // frames of one model stream with DIFFERENT latents must refresh
+            // the Router lanes (revision gate) and keep them separated.
+            var fixture = new RouterFixture();
+            try
+            {
+                Assert.IsTrue(fixture.Router.IntentSource.TrySubmitModelFrame(
+                    fixture.Frame(1, 0.5, new float[] { 0.5f, 0f }, null, 0f),
+                    out var first, out var refusal));
+                Assert.AreEqual(IntentFrameRefusal.None, refusal);
+                Assert.IsTrue(fixture.Router.RouteInputForTesting(0.02f, 1));
+                Assert.IsTrue(fixture.Host.TryGetAuthorizedInputSnapshot(SeatedHandSide.Left,
+                    out var snap1));
+                var inference1 = Array.Find(snap1.Lanes, x =>
+                    x.Source == AuthorizedHandInputSource.Inference);
+                Assert.That(inference1.Active, Is.True);
+                Assert.That(inference1.AcceptedFrames, Is.EqualTo(1));
+                CollectionAssert.AreEqual(first.UserOnly, inference1.Controls20);
+
+                // SECOND frame, different intent, same model stream.
+                Assert.IsTrue(fixture.Router.IntentSource.TrySubmitModelFrame(
+                    fixture.Frame(2, 0.6, new float[] { 0.1f, 0.2f }, null, 0f),
+                    out var second, out _));
+                CollectionAssert.AreNotEqual(first.UserOnly, second.UserOnly,
+                    "the two fixtures must decode to different user poses");
+                Assert.IsTrue(fixture.Router.RouteInputForTesting(0.02f, 2));
+                fixture.Host.TryGetAuthorizedInputSnapshot(SeatedHandSide.Left, out var snap2);
+                var inference2 = Array.Find(snap2.Lanes, x =>
+                    x.Source == AuthorizedHandInputSource.Inference);
+                Assert.That(inference2.Revision, Is.GreaterThan(inference1.Revision),
+                    "the second frame must publish as a NEW router revision");
+                Assert.That(inference2.AcceptedFrames, Is.EqualTo(2));
+                CollectionAssert.AreEqual(second.UserOnly, inference2.Controls20,
+                    "the router must carry the SECOND frame's controls");
+                var final2 = Array.Find(snap2.Lanes, x =>
+                    x.Source == AuthorizedHandInputSource.FinalOutput);
+                CollectionAssert.AreEqual(second.FinalOutput, final2.Controls20);
+
+                // And an old-epoch replay through the same router is refused:
+                // advance to epoch 2 first, then replay epoch 1.
+                Assert.IsTrue(fixture.Router.IntentSource.TrySubmitModelFrame(
+                    fixture.Frame(1, 0.7, new float[] { 0.3f, 0f }, null, 0f, epoch: 2),
+                    out var epochTwo, out _));
+                Assert.IsFalse(fixture.Router.IntentSource.TrySubmitModelFrame(
+                    fixture.Frame(9, 0.9, new float[] { 0.9f, 0.9f }, null, 0f, epoch: 1),
+                    out _, out var replayRefusal));
+                Assert.AreEqual(IntentFrameRefusal.EpochStale, replayRefusal);
+                CollectionAssert.AreEqual(epochTwo.FinalOutput, fixture.Router.IntentSource.GetPose(SeatedHandSide.Left),
+                    "the refused replay must not replace the epoch-2 pose");
+            }
+            finally
+            {
+                fixture.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// Minimal real production seam: actual Elena rig + Router + Host,
+        /// intent configured through the authored Host.ConfigureIntent
+        /// route (Resources basis), frames submitted through the provider
+        /// the Router itself consumes.
+        /// </summary>
+        sealed class RouterFixture : IDisposable
+        {
+            const string PrefabFolder = "Assets/VirtualHand/Prefabs/ElenaFF/";
+
+            public readonly GameObject Root = new GameObject("h15-102 router fixture");
+            public readonly HandInputRouter Router;
+            public readonly VirtualHandHost Host;
+
+            public RouterFixture()
+            {
+                try
+                {
+                    var asset = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
+                        PrefabFolder + "ElenaHand_L.prefab");
+                    Assert.That(asset, Is.Not.Null);
+                    var instance = (GameObject)UnityEditor.PrefabUtility.InstantiatePrefab(asset, Root.transform);
+                    var driver = instance.GetComponentInChildren<HandRigDriver>(true);
+                    Assert.That(driver, Is.Not.Null);
+                    Assert.That(driver.CacheBones(), Is.True,
+                        "the production seam must exercise the actual Elena rig");
+                    Router = Root.AddComponent<HandInputRouter>();
+                    Host = Root.AddComponent<VirtualHandHost>();
+                    // In EditMode AddComponent does not invoke Awake; bind the
+                    // authored scene reference explicitly (same as the
+                    // authorized-ingress tests do).
+                    Host.inputRouter = Router;
+                    var basis = Resources.Load<TextAsset>("Control/H15SyntheticBasis");
+                    Assert.That(basis, Is.Not.Null);
+                    Host.ConfigureIntent(basis);
+                    Assert.That(Router.IntentSource, Is.Not.Null);
+                }
+                catch
+                {
+                    Dispose();
+                    throw;
+                }
+            }
+
+            public LowDimensionalIntentFrame Frame(long seq, double ts, float[] user,
+                float[] assist, float authority, long epoch = 1) =>
+                new LowDimensionalIntentFrame(SeatedHandSide.Left,
+                    IntentSourceCategory.Synthetic, "DS-H15-023", "1",
+                    HandSynergyInputProvider.BasisFingerprint(Router.IntentSource.Basis),
+                    epoch, seq, ts, user, assist, authority);
+
+            public void Dispose()
+            {
+                if (Root)
+                    UnityEngine.Object.DestroyImmediate(Root);
+            }
         }
 
         [Test]

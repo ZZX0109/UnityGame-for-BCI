@@ -58,5 +58,21 @@
     "noMeasuredProvenance": "by construction: frame source categories are Synthetic/Replay/ModelPrediction only"
   },
   "userCapability": "No new user-operable capability in the playable app: this wires an offline/synthetic model-prediction intake into the already-accepted intent provider so an approved upstream model can submit versioned latent frames through the existing Router route; nothing user-facing changes until a real model source is configured.",
-  "scopeHonesty": "Test-only + provider-intake scope; no shared runtime files touched; no device/clinical claims; synthetic fixtures only."
+  "scopeHonesty": "Test-only + provider-intake scope; no shared runtime files touched; no device/clinical claims; synthetic fixtures only.",
+  "rework2": {
+    "reviewDate": "2026-12-04T23:12+08:00",
+    "review": "hour23 codex-review-20261204-hour23.md: (1) TrySubmitModelFrame writes sample.ModelSequence but TryGetSeparatedLanes returns the legacy sample.Sequence, so Router CaptureIntentLanes revision gate sees no change and the second frame of one model stream never refreshes the Router lanes; (2) epoch ordering only checked when epochs are EQUAL, so after accepting epoch 2 an old epoch-1 replay is accepted; (3) tests only check provider pose, missing a real two-frame Host/Router counterexample",
+    "delivered": {
+      "sharedRevision": "the frame path now advances the SAME sample.Sequence the Router gate reads (next free slot in the shared revision space); legacy MANUAL TrySubmit keeps its own monotonic bookkeeping but shares the counter namespace, so a manual submit must now be ahead of the shared counter (test updated)",
+      "epochStale": "new typed EpochStale refusal: after any accepted epoch N on a side, a frame with epoch < N is refused without touching the pose; the first frame on a side may use any positive epoch; strictly newer epochs remain accepted",
+      "routerIntegration": "new SecondFrame_AdvancesRouterRevision_LanesRefresh: real Elena rig + Router + Host.ConfigureIntent(Resources basis) - frame 1 accepted, routed, lanes carry userOnly; frame 2 (different intent, same stream) publishes as a NEW router revision with AcceptedFrames=2 and carries the SECOND frame userOnly/FinalOutput; epoch-2 accept then epoch-1 replay refused EpochStale with pose untouched"
+    },
+    "testsAdded": [
+      "OlderEpochReplay_IsRefused",
+      "SecondFrame_AdvancesRouterRevision_LanesRefresh"
+    ],
+    "testRun": "EditMode -testFilter LowDimensionalIntentFrameTests|LowDimensionalIntentHandPoseProviderTests: 21/21 passed, Unity exit 0 (19 prior + 2 new)",
+    "parityRecheck": "python check_parity.py re-run after the fix: PARITY OK 4 cases x 4 lanes within 1e-6 (decode algorithm untouched)",
+    "evidence": "evidence/GLM-H15-102/rework2.xml"
+  }
 }

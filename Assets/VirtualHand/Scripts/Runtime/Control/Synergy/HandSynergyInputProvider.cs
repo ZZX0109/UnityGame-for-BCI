@@ -40,6 +40,9 @@ namespace Neuralife.VirtualHand.Control.Synergy
         public string SourceCategory => "inferred";
         public bool IsActive => GetPose(SeatedHandSide.Left) != null || GetPose(SeatedHandSide.Right) != null;
 
+        /// <summary>The frozen basis this provider decodes against (null until configured).</summary>
+        internal HandSynergyBasis Basis => _decoder.Basis;
+
         internal bool TrySubmit(SeatedHandSide side, long sequence, float[] user, float[] assist,
                                 float authority, out HandSynergyDecodeResult result)
         {
@@ -113,6 +116,14 @@ namespace Neuralife.VirtualHand.Control.Synergy
                 refusal = IntentFrameRefusal.BasisMismatch;
                 return false;
             }
+            if (sample.ModelEpoch != 0 && frame.Epoch < sample.ModelEpoch)
+            {
+                // Replay of an already-retired epoch: only strictly newer
+                // epochs may replace (same-epoch ordering is checked below;
+                // a FIRST frame on a side may use any positive epoch).
+                refusal = IntentFrameRefusal.EpochStale;
+                return false;
+            }
             if (sample.ModelEpoch == frame.Epoch)
             {
                 // Same stream: per-side ordering must hold.
@@ -148,9 +159,13 @@ namespace Neuralife.VirtualHand.Control.Synergy
             sample.Inference = (float[])result.UserOnly.Clone();
             sample.Assistance = (float[])result.AssistanceCommand.Clone();
             sample.Authority = result.Authority;
-            // sample.Sequence stays owned by the legacy MANUAL TrySubmit
-            // stream; the frame stream has its own ModelSequence, so the
-            // accepted path is untouched by frame submissions.
+            // r2 (hour23): the frame path MUST advance the same Sequence the
+            // Router's CaptureIntentLanes revision gate reads via
+            // TryGetSeparatedLanes - a second frame of one model stream must
+            // publish as a NEW revision or the Router keeps the stale lanes.
+            // The legacy MANUAL stream keeps its own monotonic bookkeeping,
+            // so take the next free slot in the shared revision space.
+            sample.Sequence = Math.Max(sample.Sequence, 0L) + 1L;
             sample.ReceivedAt = Time.realtimeSinceStartupAsDouble;
             sample.ModelEpoch = frame.Epoch;
             sample.ModelSequence = frame.Sequence;

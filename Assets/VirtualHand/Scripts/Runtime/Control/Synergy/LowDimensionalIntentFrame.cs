@@ -57,6 +57,10 @@ namespace Neuralife.VirtualHand.Control.Synergy
         /// <summary>Sequence is not ahead of the last accepted frame of the same side epoch.</summary>
         SequenceStale,
 
+        /// <summary>The frame replays an epoch older than the one already
+        /// accepted on this side: only strictly newer epochs may replace.</summary>
+        EpochStale,
+
         /// <summary>TimestampS is not finite (or negative).</summary>
         TimestampInvalid,
 
