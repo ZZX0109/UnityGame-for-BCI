@@ -966,6 +966,48 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void TraceWriterFailureDoesNotEscapeControlEventCallback()
+        {
+            var owner = new GameObject("UpperLimbTraceWriterFailureTest");
+            try
+            {
+                BilateralUpperLimbController controller = owner.AddComponent<BilateralUpperLimbController>();
+                UpperLimbTraceRecorder recorder = owner.AddComponent<UpperLimbTraceRecorder>();
+                recorder.controller = controller;
+                recorder.recordOnStart = false;
+                const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                FieldInfo writerField = typeof(UpperLimbTraceRecorder).GetField("_writer", flags);
+                MethodInfo writeEvent = typeof(UpperLimbTraceRecorder).GetMethod("WriteControlEvent", flags);
+                Assert.That(writerField, Is.Not.Null);
+                Assert.That(writeEvent, Is.Not.Null);
+
+                var disposedWriter = new StreamWriter(new MemoryStream());
+                disposedWriter.Dispose();
+                writerField.SetValue(recorder, disposedWriter);
+                var handler = (System.Action<UpperLimbControlEvent>)System.Delegate.CreateDelegate(
+                    typeof(System.Action<UpperLimbControlEvent>), recorder, writeEvent);
+                controller.ControlEventProduced += handler;
+
+                UnityEngine.TestTools.LogAssert.Expect(LogType.Error,
+                    new System.Text.RegularExpressions.Regex(
+                        "\\[UpperLimbTraceRecorder\\] Recording stopped after control event write failed: .+"));
+                Assert.DoesNotThrow(() =>
+                {
+                    bool accepted = controller.TrySetWristTarget(
+                        SeatedHandSide.Left, Vector3.zero, Quaternion.identity, out _);
+                    Assert.That(accepted, Is.False);
+                });
+                Assert.That(recorder.IsRecording, Is.False);
+                Assert.That(recorder.LastError, Does.Contain("control event write failed"));
+                Assert.That(controller.LastAdmissionError, Does.Contain("not ready"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+            }
+        }
+
+        [Test]
         public void PoseSnapshotCopiesBothHandsAndFrameUsesExplicitV2CollisionState()
         {
             GameObject owner = new GameObject("UpperLimbSnapshotContractTest");
