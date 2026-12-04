@@ -53,8 +53,10 @@ namespace Neuralife.VirtualHand.Tests
             foreach (var p in parsed.postures)
             {
                 Assert.That(p.posture, Is.Not.Empty);
-                Assert.That(p.png, Is.Not.Empty);
-                Assert.That(p.sha256.Length, Is.EqualTo(64));
+                Assert.That(p.pngAfter, Is.Not.Empty);
+                Assert.That(p.pngBefore, Is.Not.Empty);
+                Assert.That(p.sha256After.Length, Is.EqualTo(64));
+                Assert.That(p.sha256Before.Length, Is.EqualTo(64));
                 Assert.That(p.distortionRmsAfter, Is.LessThan(p.distortionRmsBefore));
             }
         }
@@ -70,8 +72,10 @@ namespace Neuralife.VirtualHand.Tests
             public double distortionRmsBefore;
             public double distortionRmsAfter;
             public double correctionDisplacementRms;
-            public string png;
-            public string sha256;
+            public string pngAfter;
+            public string sha256After;
+            public string pngBefore;
+            public string sha256Before;
         }
     }
 }

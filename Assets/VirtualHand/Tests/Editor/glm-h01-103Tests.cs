@@ -304,6 +304,69 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void DIAG_FlexionSpanBreakdown()
+        {
+            var readback = BuildReadback(_smr);
+            var bones = _smr.bones;
+            Transform pip = FindDeep(_hand.transform, "index_02.R_018");
+            Transform mcp = pip.parent;
+            double[] restLengths = HierarchyRestLengths(bones);
+            int pipSlot = System.Array.IndexOf(bones, pip);
+            int mcpSlot = System.Array.IndexOf(bones, mcp);
+
+            // Flexion posture (45 deg on the index chain) + the 1.25x defect
+            foreach (var t in _hand.transform.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name.StartsWith("index_01", System.StringComparison.Ordinal))
+                    t.localRotation = Quaternion.Euler(45f, 0f, 0f);
+                else if (t.name.StartsWith("index_02", System.StringComparison.Ordinal))
+                    t.localRotation = Quaternion.Euler(27f, 0f, 0f);
+            }
+            double restPip = (pip.position - mcp.position).magnitude;
+            Vector3 dir = (pip.position - mcp.position).normalized;
+            pip.position = mcp.position + dir * (float)(restPip * 1.25);
+
+            var before = BakePosed(_smr);
+            var snapshot = new UnityEngine.Mesh();
+            snapshot.vertices = (Vector3[])before.vertices.Clone();
+            int corrected = readback.CorrectRealStretchOnMesh(
+                snapshot, _smr, bones, restLengths, 1.15);
+
+            var b4 = before.vertices; var af = snapshot.vertices;
+            var bw = _smr.sharedMesh.boneWeights;
+            Vector3 from = _smr.transform.worldToLocalMatrix.MultiplyPoint3x4(mcp.position);
+            Vector3 to = _smr.transform.worldToLocalMatrix.MultiplyPoint3x4(pip.position);
+            Vector3 segDir = (to - from).normalized;
+            float len = (to - from).magnitude;
+            // span of ALL anchor-bound vertices (w>0 on mcp) before vs after
+            float minB = float.MaxValue, maxB = float.MinValue;
+            float minA = float.MaxValue, maxA = float.MinValue;
+            int nBound = 0; float wSum = 0f; float wMin = 1f, wMax = 0f;
+            for (int v = 0; v < b4.Length; v++)
+            {
+                float w = WeightFor(bw[v], mcpSlot);
+                if (w <= 0f) continue;
+                nBound++; wSum += w; if (w < wMin) wMin = w; if (w > wMax) wMax = w;
+                float pb = Vector3.Dot(b4[v] - from, segDir);
+                float pa = Vector3.Dot(af[v] - from, segDir);
+                if (pb < minB) minB = pb; if (pb > maxB) maxB = pb;
+                if (pa < minA) minA = pa; if (pa > maxA) maxA = pa;
+            }
+            UnityEngine.Debug.Log("[SPAN] posedLocalLen=" + len.ToString("F4")
+                + " worldRest=" + restLengths[pipSlot].ToString("F4")
+                + " boundVerts=" + nBound
+                + " wMin=" + wMin.ToString("F3") + " wMax=" + wMax.ToString("F3")
+                + " wAvg=" + (wSum / nBound).ToString("F3"));
+            UnityEngine.Debug.Log("[SPAN] spanBefore=" + (maxB - minB).ToString("F4")
+                + " spanAfter=" + (maxA - minA).ToString("F4")
+                + " spanBeforeWorld=" + ((maxB - minB) * _smr.transform.lossyScale.x).ToString("F4")
+                + " bound=" + (restLengths[pipSlot] * 1.15).ToString("F4"));
+            UnityEngine.Debug.Log("[SPAN] lossyScale=" + _smr.transform.lossyScale.x.ToString("F4"));
+            UnityEngine.Object.DestroyImmediate(before);
+            UnityEngine.Object.DestroyImmediate(snapshot);
+        }
+
+        [Test]
         public void R7_Corrective_AssertsWeightInterpolatedContraction_InRendererLocalFrame()
         {
             var readback = BuildReadback(_smr);

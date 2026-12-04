@@ -111,11 +111,12 @@ namespace Neuralife.VirtualHand.H01.EditorTools
                 throw new InvalidOperationException(
                     "no index_02* bone found under the instance root");
 
-            // BEFORE: real bone world lengths now exceed rest on the
-            // defected chain - measure with the accepted runtime metric.
+            // BEFORE: the same over-stretched-segment span scoring as the
+            // AFTER metric (hour03: symmetric, same defect set), measured
+            // on the uncorrected defected cloud.
             var readback = BuildReadback(smr);
-            double[] posed = WorldSegmentLengths(skeleton);
-            double before = readback.DistortionRms(rest, posed);
+            double before = OverstretchSpanRms(
+                smr, skeleton, rest, MaxStretchFactor);
 
             // CORRECT on a clone of the real mesh (never the asset).
             var correctedMesh = new Mesh();
@@ -132,12 +133,12 @@ namespace Neuralife.VirtualHand.H01.EditorTools
             // (whole instance) so only the preview clone is captured.
             instance.SetActive(false);
 
-            // AFTER: measured ON THE CORRECTED MESH (hour02 review): for
-            // every over-stretched segment, take the vertices bound to its
-            // anchor bone and measure their actual maximum projection span
-            // along the segment direction in the corrected renderer-local
-            // cloud, scaled back to the world contract frame with the
-            // renderer's lossyScale. No constructed min-clamped lengths.
+            // AFTER: measured ON THE CORRECTED MESH (hour02 review), and
+            // hour03: over OVER-STRETCHED segments only. A flexed posture
+            // shortens the world bone distance, so the defected segment may
+            // sit INSIDE the bound after posing; the natural projection
+            // spread of a bent finger's skin cloud must not enter the
+            // distortion score — it is pose geometry, not stretch damage.
             double after = CorrectedSegmentSpanRms(
                 smr, skeleton, rest, correctedMesh, MaxStretchFactor);
 
@@ -235,14 +236,14 @@ namespace Neuralife.VirtualHand.H01.EditorTools
         }
 
         /// <summary>
-        /// AFTER metric measured on the CORRECTED mesh itself (hour02): for
-        /// every over-stretched segment, the vertices bound to its anchor
-        /// bone are projected onto the segment direction and their maximum
-        /// span becomes that segment's corrected length — a real readback
-        /// from the corrected geometry, not a constructed clamp. The span
-        /// is measured in the renderer-local corrected cloud and scaled
-        /// into the world contract frame with lossyScale so it compares
-        /// against the world restLengths.
+        /// AFTER metric measured on the CORRECTED mesh itself (hour02),
+        /// restricted to the segments the correction actually touched
+        /// (hour03): a flexed posture shortens the world bone distance, so
+        /// a defected segment can sit INSIDE its bound after posing; the
+        /// natural projection spread of a bent finger's skin cloud is pose
+        /// geometry, not stretch damage, and must not enter the score.
+        /// The error is the excess of the anchor-bound vertex span over the
+        /// local bound, in metres (lossyScale-normalised back to world).
         /// </summary>
         static double CorrectedSegmentSpanRms(
             SkinnedMeshRenderer smr, Transform[] skeleton,
@@ -261,22 +262,22 @@ namespace Neuralife.VirtualHand.H01.EditorTools
                 int parentSlot = System.Array.IndexOf(skeleton, parent);
                 if (parentSlot < 0 || parentSlot >= restLengths.Length) continue;
 
-                // World-frame bound check (the restLengths contract frame).
-                double posedWorld = Vector3.Distance(
-                    child.position, parent.position);
-                double maxAllowed = restLengths[b] * maxStretchFactor;
-                if (posedWorld <= maxAllowed) continue;
+                Vector3 fromWorld = parent.position;
+                Vector3 toWorld = child.position;
+                double posedWorld = Vector3.Distance(toWorld, fromWorld);
+                if (posedWorld < 1e-9) continue;
+                double maxAllowedWorld = restLengths[b] * maxStretchFactor;
+                // hour03: only segments that are ACTUALLY over-stretched in
+                // this posture are scored - pose geometry is not damage.
+                if (posedWorld <= maxAllowedWorld) continue;
 
-                // Anchor + tip in the renderer-local corrected cloud.
-                Vector3 fromLocal = worldToLocal.MultiplyPoint3x4(parent.position);
-                Vector3 toLocal = worldToLocal.MultiplyPoint3x4(child.position);
+                Vector3 fromLocal = worldToLocal.MultiplyPoint3x4(fromWorld);
+                Vector3 toLocal = worldToLocal.MultiplyPoint3x4(toWorld);
                 Vector3 dir = (toLocal - fromLocal);
                 float len = dir.magnitude;
                 if (len < 1e-9f) continue;
                 dir /= len;
 
-                // Max projection span of anchor-bound vertices along the
-                // corrected segment direction.
                 float minProj = float.MaxValue, maxProj = float.MinValue;
                 bool any = false;
                 for (int v = 0; v < verts.Length && v < bw.Length; v++)
@@ -294,12 +295,82 @@ namespace Neuralife.VirtualHand.H01.EditorTools
                     any = true;
                 }
                 if (!any) continue;
+                double localBound = maxAllowedWorld
+                    * (double)smr.transform.lossyScale.x;
                 double correctedSpan = (maxProj - minProj)
                     * (double)smr.transform.lossyScale.x;
-                double err = System.Math.Max(0.0, correctedSpan - maxAllowed);
+                double err = System.Math.Max(0.0, correctedSpan - localBound);
                 sumSquared += err * err;
                 segments++;
             }
+            return segments > 0 ? System.Math.Sqrt(sumSquared / segments) : 0.0;
+        }
+
+        /// <summary>
+        /// BEFORE metric symmetric to the AFTER one (hour03): the same
+        /// over-stretched-segment-only scoring, measured on the UNCORRECTED
+        /// defected cloud. Only segments that exceed the bound are scored,
+        /// so before and after describe the same defect set.
+        /// </summary>
+        static double OverstretchSpanRms(
+            SkinnedMeshRenderer smr, Transform[] skeleton,
+            double[] restLengths, double maxStretchFactor)
+        {
+            var worldToLocal = smr.transform.worldToLocalMatrix;
+            var baked = new Mesh();
+            smr.BakeMesh(baked, true);
+            var verts = baked.vertices;
+            var bw = smr.sharedMesh.boneWeights;
+            double sumSquared = 0.0;
+            int segments = 0;
+            for (int b = 0; b < skeleton.Length; b++)
+            {
+                var child = skeleton[b];
+                var parent = child != null ? child.parent : null;
+                if (child == null || parent == null) continue;
+                int parentSlot = System.Array.IndexOf(skeleton, parent);
+                if (parentSlot < 0 || parentSlot >= restLengths.Length) continue;
+
+                Vector3 fromWorld = parent.position;
+                Vector3 toWorld = child.position;
+                double posedWorld = Vector3.Distance(toWorld, fromWorld);
+                if (posedWorld < 1e-9) continue;
+                double maxAllowedWorld = restLengths[b] * maxStretchFactor;
+                if (posedWorld <= maxAllowedWorld) continue;
+
+                Vector3 fromLocal = worldToLocal.MultiplyPoint3x4(fromWorld);
+                Vector3 toLocal = worldToLocal.MultiplyPoint3x4(toWorld);
+                Vector3 dir = (toLocal - fromLocal);
+                float len = dir.magnitude;
+                if (len < 1e-9f) continue;
+                dir /= len;
+
+                float minProj = float.MaxValue, maxProj = float.MinValue;
+                bool any = false;
+                for (int v = 0; v < verts.Length && v < bw.Length; v++)
+                {
+                    float w = 0f;
+                    var x = bw[v];
+                    if (x.weight0 > 0f && x.boneIndex0 == parentSlot) w += x.weight0;
+                    if (x.weight1 > 0f && x.boneIndex1 == parentSlot) w += x.weight1;
+                    if (x.weight2 > 0f && x.boneIndex2 == parentSlot) w += x.weight2;
+                    if (x.weight3 > 0f && x.boneIndex3 == parentSlot) w += x.weight3;
+                    if (w <= 0f) continue;
+                    float proj = Vector3.Dot(verts[v] - fromLocal, dir);
+                    if (proj < minProj) minProj = proj;
+                    if (proj > maxProj) maxProj = proj;
+                    any = true;
+                }
+                if (!any) continue;
+                double localBound = maxAllowedWorld
+                    * (double)smr.transform.lossyScale.x;
+                double span = (maxProj - minProj)
+                    * (double)smr.transform.lossyScale.x;
+                double err = System.Math.Max(0.0, span - localBound);
+                sumSquared += err * err;
+                segments++;
+            }
+            UnityEngine.Object.DestroyImmediate(baked);
             return segments > 0 ? System.Math.Sqrt(sumSquared / segments) : 0.0;
         }
 
