@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Passed" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-04 11:04:40Z" end-time="2026-12-04 11:04:42Z" duration="2.6470339">
+  <test-suite type="TestSuite" id="1195" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="153" result="Passed" start-time="2026-12-04 11:04:40Z" end-time="2026-12-04 11:04:42Z" duration="2.647034" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1377" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h01-103/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="128" result="Passed" start-time="2026-12-04 11:04:40Z" end-time="2026-12-04 11:04:42Z" duration="2.638376" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="66432" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1378" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="126" result="Passed" start-time="2026-12-04 11:04:40Z" end-time="2026-12-04 11:04:42Z" duration="2.637759" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1379" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="126" result="Passed" start-time="2026-12-04 11:04:40Z" end-time="2026-12-04 11:04:42Z" duration="2.634255" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1381" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="101" result="Passed" start-time="2026-12-04 11:04:40Z" end-time="2026-12-04 11:04:42Z" duration="2.630700" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1291" name="GLMH01103RealSkinReadbackTests" fullname="Neuralife.VirtualHand.Tests.GLMH01103RealSkinReadbackTests" classname="Neuralife.VirtualHand.Tests.GLMH01103RealSkinReadbackTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-04 11:04:40Z" end-time="2026-12-04 11:04:42Z" duration="2.626717" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1293" name="RealSkin_StretchRepair_PreservesWeightsAndSkeleton" fullname="Neuralife.VirtualHand.Tests.GLMH01103RealSkinReadbackTests.RealSkin_StretchRepair_PreservesWeightsAndSkeleton" methodname="RealSkin_StretchRepair_PreservesWeightsAndSkeleton" classname="Neuralife.VirtualHand.Tests.GLMH01103RealSkinReadbackTests" runstate="Runnable" seed="706834744" result="Passed" start-time="2026-12-04 11:04:40Z" end-time="2026-12-04 11:04:41Z" duration="1.262700" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1292" name="RealSkin_WeightsConvertAndValidate" fullname="Neuralife.VirtualHand.Tests.GLMH01103RealSkinReadbackTests.RealSkin_WeightsConvertAndValidate" methodname="RealSkin_WeightsConvertAndValidate" classname="Neuralife.VirtualHand.Tests.GLMH01103RealSkinReadbackTests" runstate="Runnable" seed="193843947" result="Passed" start-time="2026-12-04 11:04:41Z" end-time="2026-12-04 11:04:42Z" duration="1.356047" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

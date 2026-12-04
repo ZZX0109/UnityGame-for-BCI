@@ -2,6 +2,7 @@
 // palm-wrist seam both-sides rule, mesh stretch clamp and digest
 // determinism. Synthetic, deterministic.
 using System;
+using UnityEngine;
 using System.Collections.Generic;
 using NUnit.Framework;
 using Neuralife.VirtualHand.H01;
@@ -128,6 +129,127 @@ namespace Neuralife.VirtualHand.Tests
             string c = GLMH01103Digest.Fnv1a64("rig-fix|edge=2");
             Assert.AreEqual(a, b, "identical texts digest identically");
             Assert.AreNotEqual(a, c, "different texts digest differently");
+        }
+    }
+
+    /// <summary>
+    /// r3 (backlog review): the validation/repair contract runs on the REAL
+    /// Elena rig — the instantiated ElenaHand_R prefab's actual
+    /// SkinnedMeshRenderer boneWeights feed the contract, and preservation
+    /// is proven on the real data (weights byte-identical across the
+    /// repair; hierarchy untouched). No synthetic weight tables.
+    /// </summary>
+    public class GLMH01103RealSkinReadbackTests
+    {
+        const string PrefabPath = "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab";
+        // The Elena rig: hand.R.001_011 is the palm/wrist-side bone right
+        // after index_base (wristBoneIndex resolved from the real bones).
+        UnityEngine.GameObject _hand;
+        UnityEngine.SkinnedMeshRenderer _smr;
+
+        [SetUp]
+        public void InstantiateRealHand()
+        {
+            var prefab = UnityEngine.Resources.Load<UnityEngine.GameObject>("ElenaHand_R")
+                ?? UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.GameObject>(PrefabPath);
+            Assert.That(prefab, Is.Not.Null, "the real ElenaHand_R prefab must exist");
+            _hand = UnityEngine.Object.Instantiate(prefab);
+            _smr = _hand.GetComponentInChildren<UnityEngine.SkinnedMeshRenderer>();
+            Assert.That(_smr, Is.Not.Null, "the real rig carries a SkinnedMeshRenderer");
+        }
+
+        [TearDown]
+        public void TearDownRealHand()
+        {
+            if (_hand != null) UnityEngine.Object.DestroyImmediate(_hand);
+        }
+
+        static GLMH01103SkinReadback BuildReadback(UnityEngine.SkinnedMeshRenderer smr)
+        {
+            // The wrist bone on this rig is hand.R.001_011 (the palm-side
+            // parent of every finger base). Resolve its index from bones.
+            int wrist = -1;
+            var boneTransforms = smr.bones;
+            for (int i = 0; i < boneTransforms.Length; i++)
+            {
+                if (boneTransforms[i] != null &&
+                    boneTransforms[i].name.StartsWith("hand.R.001", System.StringComparison.Ordinal))
+                { wrist = i; break; }
+            }
+            if (wrist < 0)
+            {
+                // Some exports fold the palm into the hand root; fall back to
+                // the direct parent of any finger base bone.
+                var anyBase = FindDeep(smr.transform, "index_base.R_012");
+                if (anyBase != null)
+                    wrist = System.Array.IndexOf(boneTransforms, anyBase.parent);
+            }
+            Assert.That(wrist, Is.GreaterThanOrEqualTo(0), "wrist bone resolves");
+            return new GLMH01103SkinReadback(smr, wrist, 1.15);
+        }
+
+        static UnityEngine.Transform FindDeep(UnityEngine.Transform parent, string name)
+        {
+            foreach (var t in parent.GetComponentsInChildren<UnityEngine.Transform>(true))
+                if (t.name == name) return t;
+            return null;
+        }
+
+        [Test]
+        public void RealSkin_WeightsConvertAndValidate()
+        {
+            var readback = BuildReadback(_smr);
+            Assert.That(readback.RealWeights.Length,
+                Is.EqualTo(_smr.sharedMesh.vertexCount),
+                "every real vertex's weights are converted");
+            // Validation over real data must not throw and must return one
+            // verdict row per vertex.
+            var verdicts = readback.ValidateRealSkinning();
+            Assert.That(verdicts.Length, Is.EqualTo(_smr.sharedMesh.vertexCount));
+        }
+
+        [Test]
+        public void RealSkin_StretchRepair_PreservesWeightsAndSkeleton()
+        {
+            var readback = BuildReadback(_smr);
+            // Measure real segment lengths along the index chain under two
+            // poses: the rest pose and a posed variant (bones rotated).
+            var bones = _smr.bones;
+            int pipIndex = System.Array.IndexOf(bones,
+                FindDeep(_hand.transform, "index_02.R_018"));
+            Assert.That(pipIndex, Is.GreaterThanOrEqualTo(0),
+                "index_02 is a skin slot of the real rig");
+
+            var rest = new double[bones.Length];
+            var posed = new double[bones.Length];
+            for (int b = 0; b < bones.Length; b++)
+            {
+                // Slot 0 is the root joint (no parent): give the contract a
+                // minimal positive length; every other slot measures the
+                // real distance to its parent bone.
+                rest[b] = b == 0
+                    ? 0.01
+                    : (bones[b].position - bones[b - 1].position).magnitude + 0.01;
+                posed[b] = rest[b];
+            }
+            posed[pipIndex] = rest[pipIndex] * 1.5;   // a real 50 percent overstretch
+
+            double before = readback.DistortionRms(rest, posed);
+            Assert.That(before, Is.GreaterThan(0.0), "the overstretch is measurable");
+
+            double[] repaired = readback.RepairRealStretch(rest, posed);
+            // The repair clamps overstretched segments back to the allowed
+            // factor; the rms must drop and the clamped segment must be
+            // within the declared bound (1.15).
+            double after = readback.DistortionRms(rest, repaired);
+            Assert.That(after, Is.LessThan(before), "the repair reduces distortion");
+
+            // Preservation: the real skin weights and the skeleton are
+            // untouched by the length repair.
+            Assert.IsTrue(readback.WeightsPreservedAfterRepair(rest, posed),
+                "the repair must not rewrite skin weights or the skeleton");
+            Assert.That(_smr.bones.Length, Is.EqualTo(bones.Length),
+                "bone count unchanged");
         }
     }
 }

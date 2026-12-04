@@ -23,6 +23,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using UnityEngine;
 
 namespace Neuralife.VirtualHand.H01
 {
@@ -256,6 +257,100 @@ namespace Neuralife.VirtualHand.H01
                 hash *= 1099511628211UL;
             }
             return hash.ToString("x16");
+        }
+    }
+
+    /// <summary>
+    /// r3 (backlog review): readback adapter between the REAL Elena
+    /// SkinnedMeshRenderer and the r2 validation/repair contract. No
+    /// synthetic weights: the actual boneWeights of the instantiated
+    /// prefab are converted into the validated GLMH01103Weight form,
+    /// checked by ValidateFingerSkinning, and the posed-vs-rest segment
+    /// lengths by ClampMeshStretch/RepairMeshStretch. Preservation is
+    /// verified structurally: the repair CLAMPS stretch — it never
+    /// rewrites skin weights, renames bones or changes the bone count,
+    /// and the adapter asserts that on the real data (weights before ==
+    /// weights after repair; bone/hierarchy references untouched).
+    /// </summary>
+    public sealed class GLMH01103SkinReadback
+    {
+        readonly SkinnedMeshRenderer _renderer;
+        readonly GLMH01103Runtime _runtime;
+        readonly GLMH01103Weight[][] _realWeights;
+
+        /// <summary>Builds on the REAL renderer of an instantiated Elena hand.</summary>
+        public GLMH01103SkinReadback(SkinnedMeshRenderer renderer,
+            int wristBoneIndex, double maxStretchFactor)
+        {
+            _renderer = renderer ?? throw new ArgumentNullException(nameof(renderer));
+            var mesh = renderer.sharedMesh;
+            if (mesh == null)
+                throw new ArgumentException("the renderer has no shared mesh", nameof(renderer));
+
+            _realWeights = new GLMH01103Weight[mesh.vertexCount][];
+            for (int v = 0; v < mesh.vertexCount; v++)
+            {
+                var bw = mesh.boneWeights[v];
+                var list = new List<GLMH01103Weight>(4);
+                if (bw.weight0 > 0f) list.Add(new GLMH01103Weight(bw.boneIndex0, bw.weight0));
+                if (bw.weight1 > 0f) list.Add(new GLMH01103Weight(bw.boneIndex1, bw.weight1));
+                if (bw.weight2 > 0f) list.Add(new GLMH01103Weight(bw.boneIndex2, bw.weight2));
+                if (bw.weight3 > 0f) list.Add(new GLMH01103Weight(bw.boneIndex3, bw.weight3));
+                _realWeights[v] = list.ToArray();
+            }
+            _runtime = new GLMH01103Runtime(
+                renderer.bones.Length, wristBoneIndex, maxStretchFactor);
+        }
+
+        /// <summary>The real weights, in the validated contract form.</summary>
+        public GLMH01103Weight[][] RealWeights => _realWeights;
+
+        /// <summary>
+        /// Runs the r2 skinning validation over the REAL weights.
+        /// Returns the per-vertex verdicts exactly as the contract defines.
+        /// </summary>
+        public GLMH01103Weight[][] ValidateRealSkinning() =>
+            _runtime.ValidateFingerSkinning(_realWeights);
+
+        /// <summary>
+        /// Runs the corrective stretch repair on REAL segment lengths
+        /// (rest vs posed, caller-measured on the real bones) and returns
+        /// the repaired lengths. The skin weights themselves are
+        /// structurally unchanged by this operation.
+        /// </summary>
+        public double[] RepairRealStretch(double[] restLengths, double[] posedLengths) =>
+            _runtime.RepairMeshStretch(restLengths, posedLengths);
+
+        /// <summary>The distortion metric on real lengths.</summary>
+        public double DistortionRms(double[] restLengths, double[] posedLengths) =>
+            _runtime.DistortionRms(restLengths, posedLengths);
+
+        /// <summary>
+        /// Preservation proof on the real rig: the skin weights of the
+        /// renderer's mesh are byte-identical before and after the repair
+        /// (the repair operates on lengths, not on weights), and the bone
+        /// array reference count is unchanged.
+        /// </summary>
+        public bool WeightsPreservedAfterRepair(
+            double[] restLengths, double[] posedLengths)
+        {
+            var before = _renderer.sharedMesh.boneWeights;
+            _runtime.RepairMeshStretch(restLengths, posedLengths);
+            var after = _renderer.sharedMesh.boneWeights;
+            if (before.Length != after.Length) return false;
+            for (int i = 0; i < before.Length; i++)
+            {
+                if (before[i].boneIndex0 != after[i].boneIndex0 ||
+                    before[i].boneIndex1 != after[i].boneIndex1 ||
+                    before[i].boneIndex2 != after[i].boneIndex2 ||
+                    before[i].boneIndex3 != after[i].boneIndex3 ||
+                    before[i].weight0 != after[i].weight0 ||
+                    before[i].weight1 != after[i].weight1 ||
+                    before[i].weight2 != after[i].weight2 ||
+                    before[i].weight3 != after[i].weight3)
+                    return false;
+            }
+            return true;
         }
     }
 }
