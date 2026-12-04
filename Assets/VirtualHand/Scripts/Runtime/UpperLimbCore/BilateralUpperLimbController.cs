@@ -101,6 +101,8 @@ namespace Neuralife.VirtualHand.UpperLimb
         Vector3 _rightIkReferenceTarget;
         Quaternion _leftIkRotation = Quaternion.identity;
         Quaternion _rightIkRotation = Quaternion.identity;
+        UpperLimbIkResult _leftIkResult;
+        UpperLimbIkResult _rightIkResult;
         Quaternion _leftIkReferenceRotation = Quaternion.identity;
         Quaternion _rightIkReferenceRotation = Quaternion.identity;
         UpperLimbIkStatus _leftIkStatus;
@@ -226,6 +228,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 _leftLimitMask = requestedLimitMask | acceptedActiveLimits;
                 _leftReady = true;
                 _leftHasIkTarget = false;
+                _leftIkResult = default;
                 _leftIkStatus = UpperLimbIkStatus.InvalidInput;
             }
             else
@@ -234,6 +237,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 _rightLimitMask = requestedLimitMask | acceptedActiveLimits;
                 _rightReady = true;
                 _rightHasIkTarget = false;
+                _rightIkResult = default;
                 _rightIkStatus = UpperLimbIkStatus.InvalidInput;
             }
             RecoverInputIfNeeded(side);
@@ -261,6 +265,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             _rightLimitMask = romProfile.GetLimitMask(right) | romProfile.GetActiveLimitMask(acceptedRight);
             _leftReady = _rightReady = true;
             _leftHasIkTarget = _rightHasIkTarget = false;
+            _leftIkResult = _rightIkResult = default;
             _leftIkStatus = _rightIkStatus = UpperLimbIkStatus.InvalidInput;
             RecoverInputIfNeeded(SeatedHandSide.Left);
             RecoverInputIfNeeded(SeatedHandSide.Right);
@@ -312,6 +317,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 _leftIkReferenceRotation = targetRotationBody.normalized;
                 _leftIkTarget = targetCurrentBodyM;
                 _leftReachableIkTarget = result.reachableWristBodyM;
+                _leftIkResult = result;
                 _leftLimitMask = romProfile.GetActiveLimitMask(result.jointAngles);
                 _leftIkRotation = targetCurrentBodyRotation;
                 _leftIkStatus = result.status;
@@ -323,6 +329,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 _rightIkReferenceRotation = targetRotationBody.normalized;
                 _rightIkTarget = targetCurrentBodyM;
                 _rightReachableIkTarget = result.reachableWristBodyM;
+                _rightIkResult = result;
                 _rightLimitMask = romProfile.GetActiveLimitMask(result.jointAngles);
                 _rightIkRotation = targetCurrentBodyRotation;
                 _rightIkStatus = result.status;
@@ -467,6 +474,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             _leftVelocity = _rightVelocity = default;
             _leftAcceleration = _rightAcceleration = default;
             _leftHasIkTarget = _rightHasIkTarget = false;
+            _leftIkResult = _rightIkResult = default;
             _leftReady = _rightReady = true;
             EmitControlEvent(UpperLimbControlEventKind.MotionCancelled, SeatedHandSide.Unspecified,
                 true, "Pending bilateral trajectories were cancelled; the current pose is held.");
@@ -537,6 +545,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             _rightLimitMask = romProfile.GetLimitMask(snapshot.rightTarget);
             _leftReady = _rightReady = true;
             _leftHasIkTarget = _rightHasIkTarget = false;
+            _leftIkResult = _rightIkResult = default;
             leftControls20 = (float[])snapshot.leftHandControls20.Clone();
             rightControls20 = (float[])snapshot.rightHandControls20.Clone();
             SetTrunkMode(snapshot.trunkMode);
@@ -702,6 +711,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 _leftIkTarget = targetBody;
                 _leftIkRotation = targetRotationBody;
                 _leftReachableIkTarget = result.reachableWristBodyM;
+                _leftIkResult = result;
                 _leftLimitMask = romProfile.GetActiveLimitMask(result.jointAngles);
                 _leftIkStatus = result.status;
             }
@@ -711,6 +721,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 _rightIkTarget = targetBody;
                 _rightIkRotation = targetRotationBody;
                 _rightReachableIkTarget = result.reachableWristBodyM;
+                _rightIkResult = result;
                 _rightLimitMask = romProfile.GetActiveLimitMask(result.jointAngles);
                 _rightIkStatus = result.status;
             }
@@ -856,6 +867,14 @@ namespace Neuralife.VirtualHand.UpperLimb
             Quaternion requestedRotation = side == SeatedHandSide.Left
                 ? (_leftHasIkTarget ? _leftIkRotation : pose.wristRotationBody)
                 : (_rightHasIkTarget ? _rightIkRotation : pose.wristRotationBody);
+            bool hasIkSolverMetrics = side == SeatedHandSide.Left
+                ? _leftHasIkTarget : _rightHasIkTarget;
+            UpperLimbIkResult ikResult = side == SeatedHandSide.Left
+                ? _leftIkResult : _rightIkResult;
+            Quaternion reachableRotation = hasIkSolverMetrics
+                ? ikResult.pose.wristRotationBody : pose.wristRotationBody;
+            Vector3 ikElbowPoleReference = hasIkSolverMetrics
+                ? ikResult.analyticReach.ElbowPositionMeters : Vector3.zero;
             UpperLimbJointAngles velocity = side == SeatedHandSide.Left ? _leftVelocity : _rightVelocity;
             UpperLimbJointAngles acceleration = side == SeatedHandSide.Left ? _leftAcceleration : _rightAcceleration;
             UpperLimbJointAngles userAngles = side == SeatedHandSide.Left ? leftTarget : rightTarget;
@@ -869,6 +888,14 @@ namespace Neuralife.VirtualHand.UpperLimb
             Vector3 elbowBody = UpperLimbCoordinateFrames.WorldToBodyPosition(bodySpace, elbowWorld);
             Vector3 wristBody = UpperLimbCoordinateFrames.WorldToBodyPosition(bodySpace, solvedWristWorld);
             Vector3 handBody = UpperLimbCoordinateFrames.WorldToBodyPosition(bodySpace, handWorld);
+            UpperLimbKinematicPose executedPose = pose;
+            executedPose.shoulderPositionBodyM = shoulderBody;
+            executedPose.elbowPositionBodyM = elbowBody;
+            executedPose.wristPositionBodyM = wristBody;
+            float elbowPoleResidual = 0f;
+            bool hasElbowPoleResidual = hasIkSolverMetrics &&
+                UpperLimbKinematics.TryGetElbowPoleResidual(
+                    executedPose, ikResult.analyticReach, out elbowPoleResidual);
             Quaternion shoulderBodyRotation = UpperLimbCoordinateFrames.WorldToBodyRotation(bodySpace, shoulderWorldRotation);
             Quaternion elbowBodyRotation = UpperLimbCoordinateFrames.WorldToBodyRotation(bodySpace, elbowWorldRotation);
             Quaternion wristBodyRotation = UpperLimbCoordinateFrames.WorldToBodyRotation(bodySpace, wristWorldRotation);
@@ -878,6 +905,8 @@ namespace Neuralife.VirtualHand.UpperLimb
             Vector3 reachableWorld = UpperLimbCoordinateFrames.BodyToWorldPosition(bodySpace, reachableWrist);
             Vector3 requestedWorld = UpperLimbCoordinateFrames.BodyToWorldPosition(bodySpace, requestedWrist);
             Quaternion requestedWorldRotation = UpperLimbCoordinateFrames.BodyToWorldRotation(bodySpace, requestedRotation);
+            Quaternion reachableWorldRotation = UpperLimbCoordinateFrames.BodyToWorldRotation(
+                bodySpace, reachableRotation);
             UpperLimbTargetReferenceFrame targetReferenceFrame = GetTargetReferenceFrame();
             Vector3 requestedWristReference = targetReferenceFrame.ToReferencePosition(requestedWorld);
             UpperLimbKinematicPose bodyPose = pose;
@@ -951,16 +980,25 @@ namespace Neuralife.VirtualHand.UpperLimb
                 reachableWristBodyM = reachableWrist,
                 solvedWristBodyM = bodyPose.wristPositionBodyM,
                 requestedWristRotationBody = requestedRotation,
-                reachableWristRotationBody = requestedRotation,
+                reachableWristRotationBody = reachableRotation,
                 solvedWristRotationBody = bodyPose.wristRotationBody,
                 requestedWristWorldM = requestedWorld,
                 reachableWristWorldM = reachableWorld,
                 solvedWristWorldM = solvedWristWorld,
                 requestedWristRotationWorld = requestedWorldRotation,
-                reachableWristRotationWorld = requestedWorldRotation,
+                reachableWristRotationWorld = reachableWorldRotation,
                 solvedWristRotationWorld = wristWorldRotation,
                 positionResidualM = Vector3.Distance(requestedWrist, bodyPose.wristPositionBodyM),
                 orientationResidualDeg = Quaternion.Angle(requestedRotation, bodyPose.wristRotationBody),
+                hasIkSolverMetrics = hasIkSolverMetrics,
+                ikSolverPositionResidualM = hasIkSolverMetrics ? ikResult.positionResidualM : 0f,
+                ikSolverOrientationResidualDeg = hasIkSolverMetrics
+                    ? ikResult.orientationResidualDeg : 0f,
+                ikSolverElbowPoleResidualM = hasIkSolverMetrics
+                    ? ikResult.elbowPoleResidualM : 0f,
+                ikSolverElbowPoleReferenceBodyM = ikElbowPoleReference,
+                hasElbowPoleResidual = hasElbowPoleResidual,
+                elbowPoleResidualM = hasElbowPoleResidual ? elbowPoleResidual : 0f,
                 hasSpatialTarget = hasSpatialTarget,
                 spatialTargetReached = hasSpatialTarget && spatialTargetDistance <= Mathf.Max(0f, spatialTargetContactRadiusM),
                 spatialTargetId = spatialTarget ? spatialTarget.name : string.Empty,

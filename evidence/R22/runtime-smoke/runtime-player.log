@@ -1,0 +1,10 @@
+Excerpt from the final player run; local absolute paths omitted.
+
+Initialize engine version: 2022.3.62f3c1 (1623fc0bbb97)
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[UpperLimbTraceRecorder] Recording: NeuralifeUpperLimb/upper-limb-v2-20261204T085150569Z.ndjson
+[UpperLimbLabEvidenceCapture] Motion smoke passed: NeuralifeUpperLimb/upper-limb-motion-smoke.json
+[UpperLimbLabEvidenceCapture] Screenshot requested: NeuralifeUpperLimb/upper-limb-lab-runtime.png

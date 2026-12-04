@@ -1,0 +1,30 @@
+# R22 upper-limb runtime validation
+
+## Repair
+
+The motion smoke previously stopped when the palm entered the 5 cm target radius. That could capture a moving arm and compare its current elbow against an IK branch for the final target. It now waits for both arms to enter the target radius and for all seven joint outputs to settle within 0.75 degrees of the returned IK joint angles with joint speeds no greater than 1 degree per second.
+
+The v2 `elbowPoleResidualM` is now computed from the bound rig's measured shoulder and elbow transforms. `ikSolverElbowPoleResidualM` remains the residual of the solver's returned pose, so the two values describe separate points in the pipeline.
+
+## Player build and smoke
+
+- Unity 2022.3.62f3c1 Windows x64 player build succeeded; output size 107,967,045 bytes. See `player-build.log`.
+- Runtime smoke passed with bilateral simulated input accepted, v2 body/world geometry and hand channels recorded, collision proxy evaluated without penetration, and independent hand-only input accepted.
+- Both spatial goals were reached and both joint trajectories settled. The final trace has 38 frames per side; max joint speed is 0 degrees/second. Maximum joint target error is 0.0002 degrees on the left and 0 degrees on the right.
+- Final palm-to-target distance: left 0.02647 m, right 0.01061 m.
+- Left solver/executed elbow-pole residual: 0.00648 m / 0.00648 m. Right: 0.06425 m / 0.06425 m.
+- Left solver/output position residual: 0.00676 m / 0.00676 m; orientation residual 1.20 degrees. Right position residual: 0.01747 m; orientation residual: 18.64 degrees.
+
+The right IK result is `BestEffort` with the wrist-flexion ROM bit set (`jointLimitMask=32`, wrist flexion at 70 degrees). Its higher elbow-pole and orientation residuals are solver limitations for this target, not an execution-versus-solver mismatch. The smoke pass records functional routing, target contact, settling, telemetry, and collision checks; it does not assert clinical accuracy or that every IK target converges.
+
+## EditMode results
+
+- Three focused upper-limb tests passed before the final capture/telemetry follow-up: `InverseKinematicsPreservesExistingElbowPoleBranch`, `PoseSnapshotCopiesBothHandsAndFrameUsesExplicitV2CollisionState`, and `CapturedUpperLimbSmokeTraceCanBeLoadedForReplay`.
+- A subsequent full EditMode run reported 729 passed and 1 failed. The failure log points to `JointLayoutBridgeTests.RuntimeIngress_AsymmetricSample_DrivesLiveRetargeter` constructing `XRHandsPoseProvider` with `new`, which emits Unity's prohibited-MonoBehaviour-construction error. These focused tests were not rerun after the final follow-up; the final verification for that patch is the successful Windows build and runtime smoke above.
+
+## Artifacts
+
+- `upper-limb-motion-smoke.json`: machine-readable smoke result.
+- `upper-limb-v2-20261204T085150569Z.ndjson`: final settled v2 trace.
+- `upper-limb-lab-runtime.png`: rendered lab, avatar, controls, and status.
+- `runtime-player.log`: relevant player startup, rig, trace, and smoke lines; local absolute paths are omitted.

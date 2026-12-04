@@ -116,6 +116,21 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(solved.positionResidualM, Is.LessThan(0.025f));
             Assert.That(solved.orientationResidualDeg, Is.LessThan(8f));
             Assert.That(solved.elbowPoleResidualM, Is.LessThan(0.025f));
+            Assert.That(UpperLimbKinematics.TryGetElbowPoleResidual(
+                solved.pose, solved.analyticReach, out float measuredPoleResidual), Is.True);
+            Assert.That(measuredPoleResidual, Is.EqualTo(solved.elbowPoleResidualM).Within(0.0001f));
+
+            Vector3 reachAxis = (solved.analyticReach.SolvedWristPositionMeters -
+                solved.pose.shoulderPositionBodyM).normalized;
+            Vector3 poleRadial = Vector3.ProjectOnPlane(
+                solved.analyticReach.ElbowPositionMeters - solved.pose.shoulderPositionBodyM,
+                reachAxis).normalized;
+            Vector3 poleTangent = Vector3.Cross(reachAxis, poleRadial).normalized;
+            UpperLimbKinematicPose offsetPose = solved.pose;
+            offsetPose.elbowPositionBodyM += poleTangent * 0.05f;
+            Assert.That(UpperLimbKinematics.TryGetElbowPoleResidual(
+                offsetPose, solved.analyticReach, out measuredPoleResidual), Is.True);
+            Assert.That(measuredPoleResidual, Is.EqualTo(0.05f).Within(0.001f));
 
             Vector3 axis = (solved.reachableWristBodyM - geometry.shoulderPositionBodyM).normalized;
             Vector3 expectedRadial = Vector3.ProjectOnPlane(
@@ -644,13 +659,30 @@ namespace Neuralife.VirtualHand.Tests
                     recordType = "upper_limb_motion_frame",
                     schemaVersion = 2,
                     collisionStatus = UpperLimbCollisionStatus.NotEvaluated,
-                    targetReferenceFramePositionWorldM = new Vector3(0.1f, 0.2f, 0.3f)
+                    targetReferenceFramePositionWorldM = new Vector3(0.1f, 0.2f, 0.3f),
+                    hasIkSolverMetrics = true,
+                    ikSolverPositionResidualM = 0.012f,
+                    ikSolverOrientationResidualDeg = 1.2f,
+                    ikSolverElbowPoleResidualM = 0.003f,
+                    ikSolverElbowPoleReferenceBodyM = new Vector3(0.2f, 0.6f, 0.1f),
+                    hasElbowPoleResidual = true,
+                    elbowPoleResidualM = 0.004f
                 };
                 string json = JsonUtility.ToJson(frame);
                 Assert.That(json, Does.Contain("\"schemaVersion\":2"));
                 Assert.That(json, Does.Contain("\"collisionStatus\":0"));
                 Assert.That(json, Does.Contain("targetReferenceFramePositionWorldM"));
                 Assert.That(json, Does.Contain("upper_limb_motion_frame"));
+                Assert.That(json, Does.Contain("ikSolverElbowPoleReferenceBodyM"));
+                Assert.That(json, Does.Contain("elbowPoleResidualM"));
+
+                UpperLimbMotionFrame decoded = JsonUtility.FromJson<UpperLimbMotionFrame>(json);
+                Assert.That(decoded.hasIkSolverMetrics, Is.True);
+                Assert.That(decoded.ikSolverPositionResidualM, Is.EqualTo(0.012f).Within(0.0001f));
+                Assert.That(decoded.ikSolverOrientationResidualDeg, Is.EqualTo(1.2f).Within(0.0001f));
+                Assert.That(decoded.ikSolverElbowPoleResidualM, Is.EqualTo(0.003f).Within(0.0001f));
+                Assert.That(decoded.hasElbowPoleResidual, Is.True);
+                Assert.That(decoded.elbowPoleResidualM, Is.EqualTo(0.004f).Within(0.0001f));
             }
             finally
             {

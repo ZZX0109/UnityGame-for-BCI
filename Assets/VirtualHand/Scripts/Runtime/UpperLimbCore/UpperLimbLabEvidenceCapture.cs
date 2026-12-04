@@ -95,24 +95,54 @@ namespace Neuralife.VirtualHand.UpperLimb
                     rightFrame.finalHandControls20 != null && rightFrame.finalHandControls20.Length == 20;
 
                 bool leftGoalCommand = controller.TryReachSpatialTarget(
-                    SeatedHandSide.Left, out _);
+                    SeatedHandSide.Left, out UpperLimbIkResult leftGoalResult);
                 bool rightGoalCommand = controller.TryReachSpatialTarget(
-                    SeatedHandSide.Right, out _);
+                    SeatedHandSide.Right, out UpperLimbIkResult rightGoalResult);
                 float goalDeadline = Time.realtimeSinceStartup + 4f;
+                bool leftGoalSettled = false;
+                bool rightGoalSettled = false;
                 while (leftGoalCommand && rightGoalCommand && Time.realtimeSinceStartup < goalDeadline)
                 {
                     leftHasFrame = controller.TryGetMotionFrame(SeatedHandSide.Left, out leftFrame);
                     rightHasFrame = controller.TryGetMotionFrame(SeatedHandSide.Right, out rightFrame);
+                    leftGoalSettled = leftHasFrame && IsMotionSettled(leftFrame, leftGoalResult.jointAngles);
+                    rightGoalSettled = rightHasFrame && IsMotionSettled(rightFrame, rightGoalResult.jointAngles);
                     if (leftHasFrame && rightHasFrame && leftFrame.spatialTargetReached &&
-                        rightFrame.spatialTargetReached)
+                        rightFrame.spatialTargetReached && leftGoalSettled && rightGoalSettled)
                         break;
                     yield return null;
                 }
+                leftGoalSettled = leftGoalSettled ||
+                    leftHasFrame && IsMotionSettled(leftFrame, leftGoalResult.jointAngles);
+                rightGoalSettled = rightGoalSettled ||
+                    rightHasFrame && IsMotionSettled(rightFrame, rightGoalResult.jointAngles);
                 smoke.spatialTargetsConfigured = leftHasFrame && rightHasFrame &&
                     leftFrame.hasSpatialTarget && rightFrame.hasSpatialTarget;
                 smoke.spatialGoalsReached = leftGoalCommand && rightGoalCommand &&
                     leftHasFrame && rightHasFrame && leftFrame.spatialTargetReached &&
                     rightFrame.spatialTargetReached;
+                smoke.leftSpatialGoalSettled = leftGoalSettled;
+                smoke.rightSpatialGoalSettled = rightGoalSettled;
+                smoke.spatialGoalsSettled = leftGoalSettled && rightGoalSettled;
+                smoke.ikResidualsRecorded = leftHasFrame && rightHasFrame &&
+                    leftFrame.hasIkSolverMetrics && rightFrame.hasIkSolverMetrics &&
+                    leftFrame.hasElbowPoleResidual && rightFrame.hasElbowPoleResidual &&
+                    IsFinite(leftFrame.ikSolverPositionResidualM) &&
+                    IsFinite(rightFrame.ikSolverPositionResidualM) &&
+                    IsFinite(leftFrame.ikSolverOrientationResidualDeg) &&
+                    IsFinite(rightFrame.ikSolverOrientationResidualDeg) &&
+                    IsFinite(leftFrame.ikSolverElbowPoleResidualM) &&
+                    IsFinite(rightFrame.ikSolverElbowPoleResidualM) &&
+                    IsFinite(leftFrame.elbowPoleResidualM) &&
+                    IsFinite(rightFrame.elbowPoleResidualM);
+                smoke.leftIkSolverElbowPoleResidualM = leftHasFrame
+                    ? leftFrame.ikSolverElbowPoleResidualM : -1f;
+                smoke.rightIkSolverElbowPoleResidualM = rightHasFrame
+                    ? rightFrame.ikSolverElbowPoleResidualM : -1f;
+                smoke.leftExecutedElbowPoleResidualM = leftHasFrame
+                    ? leftFrame.elbowPoleResidualM : -1f;
+                smoke.rightExecutedElbowPoleResidualM = rightHasFrame
+                    ? rightFrame.elbowPoleResidualM : -1f;
                 smoke.leftCollisionStatus = leftHasFrame
                     ? leftFrame.collisionStatus : UpperLimbCollisionStatus.NotEvaluated;
                 smoke.rightCollisionStatus = rightHasFrame
@@ -179,7 +209,9 @@ namespace Neuralife.VirtualHand.UpperLimb
                     !smoke.leftHasMeasuredInput && !smoke.rightHasMeasuredInput &&
                     smoke.motionFramesAreV2 && smoke.bodyWorldGeometryRecorded &&
                     smoke.handChannelsRecorded && smoke.spatialTargetsConfigured &&
-                    smoke.spatialGoalsReached && smoke.collisionProxyEvaluated &&
+                    smoke.spatialGoalsReached && smoke.spatialGoalsSettled &&
+                    smoke.ikResidualsRecorded &&
+                    smoke.collisionProxyEvaluated &&
                     smoke.collisionProxyNonPenetrating && smoke.handOnlyInputIndependent;
                 WriteSmokeResult(smoke);
                 UpperLimbTraceRecorder recorder = FindObjectOfType<UpperLimbTraceRecorder>();
@@ -214,6 +246,21 @@ namespace Neuralife.VirtualHand.UpperLimb
             !float.IsNaN(value.y) && !float.IsInfinity(value.y) &&
             !float.IsNaN(value.z) && !float.IsInfinity(value.z);
 
+        static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+
+        static bool IsMotionSettled(UpperLimbMotionFrame frame, UpperLimbJointAngles target)
+        {
+            if (!frame.hasPose || !frame.jointAngles.ApproximatelyEquals(target, 0.75f))
+                return false;
+            for (int dof = 0; dof < 7; dof++)
+            {
+                float speed = frame.jointVelocityDegS.Get(dof);
+                if (!IsFinite(speed) || Mathf.Abs(speed) > 1f)
+                    return false;
+            }
+            return true;
+        }
+
         static void WriteSmokeResult(LabMotionSmokeResult result)
         {
             string folder = Path.Combine(Application.persistentDataPath, "NeuralifeUpperLimb");
@@ -244,6 +291,14 @@ namespace Neuralife.VirtualHand.UpperLimb
             public bool handChannelsRecorded;
             public bool spatialTargetsConfigured;
             public bool spatialGoalsReached;
+            public bool leftSpatialGoalSettled;
+            public bool rightSpatialGoalSettled;
+            public bool spatialGoalsSettled;
+            public bool ikResidualsRecorded;
+            public float leftIkSolverElbowPoleResidualM;
+            public float rightIkSolverElbowPoleResidualM;
+            public float leftExecutedElbowPoleResidualM;
+            public float rightExecutedElbowPoleResidualM;
             public bool collisionProxyEvaluated;
             public bool collisionProxyNonPenetrating;
             public UpperLimbCollisionStatus leftCollisionStatus;

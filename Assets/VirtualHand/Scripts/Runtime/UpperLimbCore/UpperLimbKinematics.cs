@@ -489,6 +489,13 @@ namespace Neuralife.VirtualHand.UpperLimb
         public Quaternion solvedWristRotationWorld;
         public float positionResidualM;
         public float orientationResidualDeg;
+        public bool hasIkSolverMetrics;
+        public float ikSolverPositionResidualM;
+        public float ikSolverOrientationResidualDeg;
+        public float ikSolverElbowPoleResidualM;
+        public Vector3 ikSolverElbowPoleReferenceBodyM;
+        public bool hasElbowPoleResidual;
+        public float elbowPoleResidualM;
         public bool hasSpatialTarget;
         public bool spatialTargetReached;
         public string spatialTargetId;
@@ -824,10 +831,10 @@ namespace Neuralife.VirtualHand.UpperLimb
             SeatedArmSolver.Solution reach, UpperLimbIkOptions options, double[,] jacobian)
         {
             float stepDeg = options.finiteDifferenceDeg;
-            bool hasElbowPole = TryCreateElbowPoleReference(geometry, reach,
+            bool hasElbowPole = TryCreateElbowPoleReference(geometry.shoulderPositionBodyM, reach,
                 out Vector3 poleAxis, out Vector3 poleRadialAxis,
                 out Vector3 poleTangentAxis, out _);
-            GetElbowPoleCoordinates(basePose, geometry, poleAxis, poleRadialAxis,
+            GetElbowPoleCoordinates(basePose, geometry.shoulderPositionBodyM, poleAxis, poleRadialAxis,
                 poleTangentAxis, out float baseRadial, out float baseTangent);
             for (int dof = 0; dof < DofCount; dof++)
             {
@@ -859,7 +866,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 jacobian[5, dof] = rotationDelta.z * options.orientationWeightM / deltaRad;
                 if (hasElbowPole)
                 {
-                    GetElbowPoleCoordinates(pose, geometry, poleAxis, poleRadialAxis,
+                    GetElbowPoleCoordinates(pose, geometry.shoulderPositionBodyM, poleAxis, poleRadialAxis,
                         poleTangentAxis, out float radial, out float tangent);
                     jacobian[6, dof] = (radial - baseRadial) * ElbowPoleConstraintWeight / deltaRad;
                     jacobian[7, dof] = (tangent - baseTangent) * ElbowPoleConstraintWeight / deltaRad;
@@ -889,12 +896,12 @@ namespace Neuralife.VirtualHand.UpperLimb
             orientationErrorDeg = rotation.magnitude * Mathf.Rad2Deg;
             elbowPoleResidualM = 0f;
 
-            if (!TryCreateElbowPoleReference(geometry, reach,
+            if (!TryCreateElbowPoleReference(geometry.shoulderPositionBodyM, reach,
                     out Vector3 poleAxis, out Vector3 poleRadialAxis,
                     out Vector3 poleTangentAxis, out float targetRadius))
                 return;
 
-            GetElbowPoleCoordinates(pose, geometry, poleAxis, poleRadialAxis,
+            GetElbowPoleCoordinates(pose, geometry.shoulderPositionBodyM, poleAxis, poleRadialAxis,
                 poleTangentAxis, out float radial, out float tangent);
             float radialError = targetRadius - radial;
             float tangentError = -tangent;
@@ -903,8 +910,30 @@ namespace Neuralife.VirtualHand.UpperLimb
             elbowPoleResidualM = Mathf.Sqrt(radialError * radialError + tangentError * tangentError);
         }
 
+        /// <summary>
+        /// Measures the current pose's elbow-pole error against the analytic reach branch.
+        /// This is distinct from the residual measured at the IK solver's returned target pose.
+        /// </summary>
+        public static bool TryGetElbowPoleResidual(
+            UpperLimbKinematicPose pose, SeatedArmSolver.Solution reach,
+            out float residualM)
+        {
+            residualM = 0f;
+            if (!IsFinite(pose.shoulderPositionBodyM) || !IsFinite(pose.elbowPositionBodyM) ||
+                !TryCreateElbowPoleReference(pose.shoulderPositionBodyM,
+                    reach, out Vector3 poleAxis, out Vector3 poleRadialAxis,
+                    out Vector3 poleTangentAxis, out float targetRadius))
+                return false;
+
+            GetElbowPoleCoordinates(pose, pose.shoulderPositionBodyM,
+                poleAxis, poleRadialAxis, poleTangentAxis, out float radial, out float tangent);
+            float radialError = targetRadius - radial;
+            residualM = Mathf.Sqrt(radialError * radialError + tangent * tangent);
+            return IsFinite(residualM);
+        }
+
         static bool TryCreateElbowPoleReference(
-            UpperLimbArmGeometry geometry, SeatedArmSolver.Solution reach,
+            Vector3 shoulderPositionBodyM, SeatedArmSolver.Solution reach,
             out Vector3 axis, out Vector3 radialAxis, out Vector3 tangentAxis,
             out float targetRadius)
         {
@@ -912,14 +941,14 @@ namespace Neuralife.VirtualHand.UpperLimb
             radialAxis = Vector3.zero;
             tangentAxis = Vector3.zero;
             targetRadius = 0f;
-            Vector3 reachAxis = reach.SolvedWristPositionMeters - geometry.shoulderPositionBodyM;
+            Vector3 reachAxis = reach.SolvedWristPositionMeters - shoulderPositionBodyM;
             float reachDistance = reachAxis.magnitude;
             if (!IsFinite(reachDistance) || reachDistance <= 0.0001f)
                 return false;
 
             axis = reachAxis / reachDistance;
             Vector3 targetRadial = Vector3.ProjectOnPlane(
-                reach.ElbowPositionMeters - geometry.shoulderPositionBodyM, axis);
+                reach.ElbowPositionMeters - shoulderPositionBodyM, axis);
             if (!IsFinite(targetRadial) || targetRadial.sqrMagnitude <= 0.000001f)
                 return false;
 
@@ -931,7 +960,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         }
 
         static void GetElbowPoleCoordinates(
-            UpperLimbKinematicPose pose, UpperLimbArmGeometry geometry,
+            UpperLimbKinematicPose pose, Vector3 shoulderPositionBodyM,
             Vector3 axis, Vector3 radialAxis, Vector3 tangentAxis,
             out float radial, out float tangent)
         {
@@ -942,7 +971,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 return;
 
             Vector3 currentRadial = Vector3.ProjectOnPlane(
-                pose.elbowPositionBodyM - geometry.shoulderPositionBodyM, axis);
+                pose.elbowPositionBodyM - shoulderPositionBodyM, axis);
             radial = Vector3.Dot(currentRadial, radialAxis);
             tangent = Vector3.Dot(currentRadial, tangentAxis);
         }
