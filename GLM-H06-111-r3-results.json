@@ -1,0 +1,16 @@
+{
+  "task": "GLM-H06-111",
+  "round": "r3",
+  "command": "Unity.exe -batchmode -runTests -testPlatform EditMode -testFilter Neuralife.VirtualHand.Tests.AnatomicalWristMotionMapperTests -testResults .../glm-h06-111-r3.xml",
+  "version": "Unity 2022.3.62f3c1",
+  "started_utc": "2026-12-04 13:33:37Z",
+  "finished_utc": "2026-12-04 13:33:37Z",
+  "exit_code": 0,
+  "tests_total": 13,
+  "tests_passed": 13,
+  "tests_failed": 0,
+  "outcome": "passed",
+  "result": "Passed",
+  "platform": "EditMode",
+  "xml": "evidence/unity-h06-111-r3.xml"
+}

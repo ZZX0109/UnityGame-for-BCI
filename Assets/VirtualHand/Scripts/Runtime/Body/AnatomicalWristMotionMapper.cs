@@ -217,8 +217,17 @@ namespace Neuralife.VirtualHand.H06
                 RadialUlnarRad = ruFinal,
                 ResidualRad = 0,
             });
+            // r3 (hour21): the residual is compared in the SAME
+            // post-neutral-removal frame as rel - ComposeCommand returns
+            // NeutralLocal * (PS*FE*RU), so removing NeutralLocal from the
+            // recomposed rotation before comparing keeps the residual a
+            // pure property of the channel reconstruction. A non-identity
+            // neutral now round-trips with a near-zero residual instead of
+            // an artificial offset.
+            Quaternion recomposedRel =
+                Quaternion.Inverse(_calibration.NeutralLocal) * recomposed;
             pose.ResidualRad = Math.Acos(Math.Clamp(
-                Math.Abs(Quaternion.Dot(recomposed, rel)), -1.0, 1.0)) * 2.0;
+                Math.Abs(Quaternion.Dot(recomposedRel, rel)), -1.0, 1.0)) * 2.0;
             return pose;
         }
 
@@ -276,7 +285,10 @@ namespace Neuralife.VirtualHand.H06
             float dot = Vector3.Dot(calibration.TwistAxis, calibration.FlexionAxis);
             if (Math.Abs(dot) > 1e-3f) return false;
             if (float.IsNaN(dot)) return false;
-            // Full finite check on the neutral quaternion (all four slots).
+            // Full finite + UNIT check on the neutral quaternion (all four
+            // slots finite; magnitude ~1). r3 (hour21): a zero or nonunit
+            // neutral quaternion would collapse the inverse() in
+            // DecomposePose and must be refused.
             if (float.IsNaN(calibration.NeutralLocal.x) ||
                 float.IsNaN(calibration.NeutralLocal.y) ||
                 float.IsNaN(calibration.NeutralLocal.z) ||
@@ -285,6 +297,9 @@ namespace Neuralife.VirtualHand.H06
                 float.IsInfinity(calibration.NeutralLocal.y) ||
                 float.IsInfinity(calibration.NeutralLocal.z) ||
                 float.IsInfinity(calibration.NeutralLocal.w)) return false;
+            float nMag = Quaternion.Dot(calibration.NeutralLocal,
+                calibration.NeutralLocal);
+            if (nMag < 0.99f || nMag > 1.01f) return false;
             return true;
         }
 

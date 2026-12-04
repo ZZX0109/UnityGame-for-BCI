@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="13" result="Passed" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-04 13:33:37Z" end-time="2026-12-04 13:33:37Z" duration="0.0564733">
+  <test-suite type="TestSuite" id="1824" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="722" result="Passed" start-time="2026-12-04 13:33:37Z" end-time="2026-12-04 13:33:37Z" duration="0.056473" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2631" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261203/glm-h06-110/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="672" result="Passed" start-time="2026-12-04 13:33:37Z" end-time="2026-12-04 13:33:37Z" duration="0.046920" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="72908" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2632" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="670" result="Passed" start-time="2026-12-04 13:33:37Z" end-time="2026-12-04 13:33:37Z" duration="0.046310" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2633" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="670" result="Passed" start-time="2026-12-04 13:33:37Z" end-time="2026-12-04 13:33:37Z" duration="0.043790" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2635" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="645" result="Passed" start-time="2026-12-04 13:33:37Z" end-time="2026-12-04 13:33:37Z" duration="0.039768" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1920" name="AnatomicalWristMotionMapperTests" fullname="Neuralife.VirtualHand.Tests.AnatomicalWristMotionMapperTests" classname="Neuralife.VirtualHand.Tests.AnatomicalWristMotionMapperTests" runstate="Runnable" testcasecount="13" result="Passed" start-time="2026-12-04 13:33:37Z" end-time="2026-12-04 13:33:37Z" duration="0.033281" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1925" name="CalibrationValidation_RejectsBadAxes" fullname="Neuralife.VirtualHand.Tests.AnatomicalWristMotionMapperTests.CalibrationValidation_RejectsBadAxes" methodname="CalibrationValidation_RejectsBadAxes" classname="Neuralife.VirtualHand.Tests.AnatomicalWristMotionMapperTests" runstate="Runnable" seed="712264640" result="Passed" start-time="2026-12-04 13:33:37Z" end-time="2026-12-04 13:33:37Z" duration="0.006796" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1923" name="ComposeThenDecompose_RoundTrips" fullname="Neuralife.VirtualHand.Tests.AnatomicalWristMotionMapperTests.ComposeThenDecompose_RoundTrips" methodname="ComposeThenDecompose_RoundTrips" classname="Neuralife.VirtualHand.Tests.AnatomicalWristMotionMapperTests" runstate="Runnable" seed="1674743519" result="Passed" start-time="2026-12-04 13:33:37Z" end-time="2026-12-04 13:33:37Z" duration="0.008991" asserts="0">
+                <properties />
+                <output><![CDATA[[H06-111] roundtrip PS=0.350000 FE=-0.400000 RU=0.150000 residual=0.000000
+]]></output>
+              </test-case>
+              <test-case id="1921" name="NeutralPose_DecomposesToZeroChannels" fullname="Neuralife.VirtualHand.Tests.AnatomicalWristMotionMapperTests.NeutralPose_DecomposesToZeroChannels" methodname="NeutralPose_DecomposesToZeroChannels" classname="Neuralife.VirtualHand.Tests.AnatomicalWristMotionMapperTests" runstate="Runnable" seed="2119971590" result="Passed" start-time="2026-12-04 13:33:37Z" end-time="2026-12-04 13:33:37Z" duration="0.000785" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1929" name="NonFiniteNeutral_IsRefused" fullname="Neuralife.VirtualHand.Tests.AnatomicalWristMotionMapperTests.NonFiniteNeutral_IsRefused" methodname="NonFiniteNeutral_IsRefused" classname="Neuralife.VirtualHand.Tests.AnatomicalWristMotionMapperTests" runstate="Runnable" seed="1794800809" result="Passed" start-time="2026-12-04 13:33:37Z" end-time="2026-12-04 13:33:37Z" duration="0.000154" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1930" name="NonIdentityNeutral_ResidualStaysNearZero" fullname="Neuralife.VirtualHand.Tests.AnatomicalWristMotionMapperTests.NonIdentityNeutral_ResidualStaysNearZero" methodname="NonIdentityNeutral_ResidualStaysNearZero" classname="Neuralife.VirtualHand.Tests.AnatomicalWristMotionMapperTests" runstate="Runnable" seed="1213630079" result="Passed" start-time="2026-12-04 13:33:37Z" end-time="2026-12-04 13:33:37Z" duration="0.001730" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1933" name="NonIdentityNeutral_RoundTripsWithCalibratedFrame" fullname="Neuralife.VirtualHand.Tests.AnatomicalWristMotionMapperTests.NonIdentityNeutral_RoundTripsWithCalibratedFrame" methodname="NonIdentityNeutral_RoundTripsWithCalibratedFrame" classname="Neuralife.VirtualHand.Tests.AnatomicalWristMotionMapperTests" runstate="Runnable" seed="221810666" result="Passed" start-time="2026-12-04 13:33:37Z" end-time="2026-12-04 13:33:37Z" duration="0.001653" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1928" name="NonorthogonalAxes_AreRefusedByConstructor" fullname="Neuralife.VirtualHand.Tests.AnatomicalWristMotionMapperTests.NonorthogonalAxes_AreRefusedByConstructor" methodname="NonorthogonalAxes_AreRefusedByConstructor" classname="Neuralife.VirtualHand.Tests.AnatomicalWristMotionMapperTests" runstate="Runnable" seed="177196772" result="Passed" start-time="2026-12-04 13:33:37Z" end-time="2026-12-04 13:33:37Z" duration="0.000687" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1932" name="NonUnitNeutralQuaternion_IsRefused" fullname="Neuralife.VirtualHand.Tests.AnatomicalWristMotionMapperTests.NonUnitNeutralQuaternion_IsRefused" methodname="NonUnitNeutralQuaternion_IsRefused" classname="Neuralife.VirtualHand.Tests.AnatomicalWristMotionMapperTests" runstate="Runnable" seed="528533042" result="Passed" start-time="2026-12-04 13:33:37Z" end-time="2026-12-04 13:33:37Z" duration="0.000154" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1922" name="PurePsTwist_DecomposesToPsChannelOnly" fullname="Neuralife.VirtualHand.Tests.AnatomicalWristMotionMapperTests.PurePsTwist_DecomposesToPsChannelOnly" methodname="PurePsTwist_DecomposesToPsChannelOnly" classname="Neuralife.VirtualHand.Tests.AnatomicalWristMotionMapperTests" runstate="Runnable" seed="1021427386" result="Passed" start-time="2026-12-04 13:33:37Z" end-time="2026-12-04 13:33:37Z" duration="0.000328" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1927" name="ResetNeutral_RestoresIdentityCalibration" fullname="Neuralife.VirtualHand.Tests.AnatomicalWristMotionMapperTests.ResetNeutral_RestoresIdentityCalibration" methodname="ResetNeutral_RestoresIdentityCalibration" classname="Neuralife.VirtualHand.Tests.AnatomicalWristMotionMapperTests" runstate="Runnable" seed="1005396623" result="Passed" start-time="2026-12-04 13:33:37Z" end-time="2026-12-04 13:33:37Z" duration="0.001051" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1924" name="RomViolation_IsRefused" fullname="Neuralife.VirtualHand.Tests.AnatomicalWristMotionMapperTests.RomViolation_IsRefused" methodname="RomViolation_IsRefused" classname="Neuralife.VirtualHand.Tests.AnatomicalWristMotionMapperTests" runstate="Runnable" seed="754306029" result="Passed" start-time="2026-12-04 13:33:37Z" end-time="2026-12-04 13:33:37Z" duration="0.000217" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1926" name="SoftwareReferenceProvenance_IsExplicitNotSilent" fullname="Neuralife.VirtualHand.Tests.AnatomicalWristMotionMapperTests.SoftwareReferenceProvenance_IsExplicitNotSilent" methodname="SoftwareReferenceProvenance_IsExplicitNotSilent" classname="Neuralife.VirtualHand.Tests.AnatomicalWristMotionMapperTests" runstate="Runnable" seed="1141129586" result="Passed" start-time="2026-12-04 13:33:37Z" end-time="2026-12-04 13:33:37Z" duration="0.000510" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1931" name="ZeroNeutralQuaternion_IsRefused" fullname="Neuralife.VirtualHand.Tests.AnatomicalWristMotionMapperTests.ZeroNeutralQuaternion_IsRefused" methodname="ZeroNeutralQuaternion_IsRefused" classname="Neuralife.VirtualHand.Tests.AnatomicalWristMotionMapperTests" runstate="Runnable" seed="262187282" result="Passed" start-time="2026-12-04 13:33:37Z" end-time="2026-12-04 13:33:37Z" duration="0.000178" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

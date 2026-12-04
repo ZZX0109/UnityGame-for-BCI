@@ -155,6 +155,57 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void NonIdentityNeutral_ResidualStaysNearZero()
+        {
+            // r3 (hour21): the residual must be computed in the
+            // post-neutral-removal frame, so a non-identity neutral
+            // round-trip has a near-ZERO residual (r2 reported an
+            // artificial offset from the calibration itself).
+            var cal = Cal();
+            cal.NeutralLocal = Quaternion.Euler(15f, 25f, 5f);
+            var mapper = new AnatomicalWristMotionMapper(cal,
+                AnatomicalWristMotionMapper.ProvenanceBone);
+            var composed = mapper.ComposeCommand(new AnatomicalWristPose
+            {
+                PronationSupinationRad = 0.2,
+                FlexionExtensionRad = -0.3,
+                RadialUlnarRad = 0.1,
+            });
+            var decomposed = mapper.DecomposePose(composed);
+            Assert.That(decomposed.ResidualRad, Is.LessThan(1e-3),
+                "a non-identity neutral must not manufacture residual");
+        }
+
+        [Test]
+        public void ZeroNeutralQuaternion_IsRefused()
+        {
+            var cal = Cal();
+            cal.NeutralLocal = Quaternion.identity;
+            cal.NeutralLocal = new Quaternion(0f, 0f, 0f, 0f);
+            Assert.IsFalse(
+                AnatomicalWristMotionMapper.ValidateCalibration(cal),
+                "an all-zero neutral quaternion collapses inverse() and is refused");
+            Assert.Throws<ArgumentException>(
+                () => new AnatomicalWristMotionMapper(cal,
+                    AnatomicalWristMotionMapper.ProvenanceBone),
+                "the constructor refuses a zero neutral quaternion");
+        }
+
+        [Test]
+        public void NonUnitNeutralQuaternion_IsRefused()
+        {
+            var cal = Cal();
+            cal.NeutralLocal = new Quaternion(0f, 0f, 0f, 2f); // magnitude 2
+            Assert.IsFalse(
+                AnatomicalWristMotionMapper.ValidateCalibration(cal),
+                "a non-unit neutral quaternion is refused");
+            cal.NeutralLocal = new Quaternion(0f, 0f, 0f, 0.5f); // magnitude 0.5
+            Assert.IsFalse(
+                AnatomicalWristMotionMapper.ValidateCalibration(cal),
+                "a sub-unit neutral quaternion is refused");
+        }
+
+        [Test]
         public void NonIdentityNeutral_RoundTripsWithCalibratedFrame()
         {
             // A calibrated neutral away from identity: ComposeCommand must
