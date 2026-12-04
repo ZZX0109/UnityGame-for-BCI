@@ -48,7 +48,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             }
             try
             {
-                string directory = Path.Combine(Application.persistentDataPath, folderName);
+                string directory = UpperLimbLabEvidenceCapture.ResolveEvidenceDirectory(folderName);
                 Directory.CreateDirectory(directory);
                 string fileName = "upper-limb-v2-" + DateTime.UtcNow.ToString("yyyyMMddTHHmmssfffZ") + ".ndjson";
                 _filePath = Path.Combine(directory, fileName);

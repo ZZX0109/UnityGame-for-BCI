@@ -16,6 +16,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         const string CaptureFlag = "-upper-limb-screenshot";
         const string MotionSmokeFlag = "-upper-limb-motion-smoke";
         const string CollisionGuardSmokeFlag = "-upper-limb-collision-guard-smoke";
+        const string EvidenceDirectoryVariable = "NEURALIFE_UPPER_LIMB_EVIDENCE_DIR";
 
         public bool captureOnCommandLine = true;
 
@@ -239,7 +240,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 yield return new WaitForSecondsRealtime(0.5f);
                 yield return new WaitForEndOfFrame();
 
-                string folder = Path.Combine(Application.persistentDataPath, "NeuralifeUpperLimb");
+                string folder = ResolveEvidenceDirectory("NeuralifeUpperLimb");
                 Directory.CreateDirectory(folder);
                 string path = Path.Combine(folder, "upper-limb-lab-runtime.png");
                 ScreenCapture.CaptureScreenshot(path);
@@ -449,7 +450,7 @@ namespace Neuralife.VirtualHand.UpperLimb
 
         static void WriteCollisionGuardSmoke(LabCollisionGuardSmokeResult result)
         {
-            string folder = Path.Combine(Application.persistentDataPath, "NeuralifeUpperLimb");
+            string folder = ResolveEvidenceDirectory("NeuralifeUpperLimb");
             Directory.CreateDirectory(folder);
             string path = Path.Combine(folder, "upper-limb-collision-guard-smoke.json");
             File.WriteAllText(path, JsonUtility.ToJson(result, true));
@@ -488,12 +489,20 @@ namespace Neuralife.VirtualHand.UpperLimb
 
         static void WriteSmokeResult(LabMotionSmokeResult result)
         {
-            string folder = Path.Combine(Application.persistentDataPath, "NeuralifeUpperLimb");
+            string folder = ResolveEvidenceDirectory("NeuralifeUpperLimb");
             Directory.CreateDirectory(folder);
             string path = Path.Combine(folder, "upper-limb-motion-smoke.json");
             File.WriteAllText(path, JsonUtility.ToJson(result, true));
             Debug.Log("[UpperLimbLabEvidenceCapture] Motion smoke " +
                       (result.passed ? "passed" : "failed") + ": " + path);
+        }
+
+        internal static string ResolveEvidenceDirectory(string defaultSubdirectory)
+        {
+            string configured = Environment.GetEnvironmentVariable(EvidenceDirectoryVariable);
+            return string.IsNullOrWhiteSpace(configured)
+                ? Path.Combine(Application.persistentDataPath, defaultSubdirectory)
+                : Path.GetFullPath(configured);
         }
 
         [Serializable]

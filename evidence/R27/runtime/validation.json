@@ -1,0 +1,81 @@
+{
+  "schemaVersion": "neuralife.upper-limb-r27-runtime-validation/1.0.0",
+  "capturedAtUtc": "2026-12-04T12:30:54.5455075Z",
+  "sourceHeadAtBuild": "b239a0aad183323440a4945badc3fba715bc9d8d",
+  "workingTreeCodePaths": [
+    "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbLabEvidenceCapture.cs",
+    "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbTraceRecorder.cs"
+  ],
+  "unityVersion": "2022.3.62f3c1",
+  "scene": "Assets/VirtualHand/Experiments/UpperLimbCore/NeuralifeUpperLimbLab.unity",
+  "build": {
+    "result": "Succeeded",
+    "target": "StandaloneWindows64",
+    "summaryBytes": 107975797,
+    "outputDirectory": "C:\\Users\\Ait\\AppData\\Local\\Temp\\NeuralifeUpperLimb-R27-20261204"
+  },
+  "editMode": {
+    "upperLimbCore": {
+      "result": "Passed",
+      "passed": 26,
+      "failed": 0
+    },
+    "wristQuaternionDecomposition": {
+      "result": "Passed",
+      "passed": 3,
+      "failed": 0
+    }
+  },
+  "runtime": {
+    "launchFlags": [
+      "-upper-limb-motion-smoke",
+      "-upper-limb-screenshot"
+    ],
+    "evidenceDirectory": "evidence/R27/runtime",
+    "smokePassed": true,
+    "bothHandInputsAccepted": true,
+    "bothJointTargetsReached": true,
+    "bothSpatialGoalsReachedAndSettled": true,
+    "v2GeometryAndHandChannelsRecorded": true,
+    "simulatedProvenanceNoMeasuredInput": true,
+    "collisionProxyEvaluatedAndNonPenetrating": true,
+    "handOnlyInputIndependent": true,
+    "screenshot": {
+      "path": "evidence/R27/runtime/upper-limb-lab-runtime.png",
+      "width": 1280,
+      "height": 800,
+      "bytes": 96031
+    },
+    "trace": {
+      "path": "evidence/R27/runtime/upper-limb-v2-20261204T122506057Z.ndjson",
+      "records": 78,
+      "motionFrames": 76,
+      "leftFrames": 38,
+      "rightFrames": 38,
+      "invalidOrPenetratingFrames": 0
+    },
+    "targets": {
+      "left": {
+        "targetId": "LeftSpatialTouchGoal",
+        "ikStatus": "Converged",
+        "positionResidualM": 0.008243993856012821,
+        "orientationResidualDeg": 1.406643271446228,
+        "wristFlexionDeg": -60.49479293823242
+      },
+      "right": {
+        "targetId": "RightSpatialTouchGoal",
+        "ikStatus": "BestEffort",
+        "positionResidualM": 0.023783676326274872,
+        "orientationResidualDeg": 26.773582458496094,
+        "wristFlexionDeg": 70.0,
+        "romMaximumDeg": 70
+      }
+    }
+  },
+  "existingUserData": {
+    "persistentSmokeJsonUnchanged": true,
+    "persistentScreenshotUnchanged": true,
+    "latestPersistentTraceUnchanged": true,
+    "allPreserved": true
+  }
+}
