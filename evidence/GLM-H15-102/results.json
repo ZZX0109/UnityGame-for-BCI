@@ -74,5 +74,22 @@
     "testRun": "EditMode -testFilter LowDimensionalIntentFrameTests|LowDimensionalIntentHandPoseProviderTests: 21/21 passed, Unity exit 0 (19 prior + 2 new)",
     "parityRecheck": "python check_parity.py re-run after the fix: PARITY OK 4 cases x 4 lanes within 1e-6 (decode algorithm untouched)",
     "evidence": "evidence/GLM-H15-102/rework2.xml"
+  },
+  "rework3": {
+    "reviewDate": "2026-12-05T00:05+08:00",
+    "review": "hour00 codex-review-20261205-hour00.md: the r2 frame path incremented sample.Sequence while legacy TrySubmit gates on sequence > sample.Sequence - counterexample manual 100 -> model frame -> manual 101 rejected; demanded separate manual ordering watermark + shared Router revision, and both interleavings through the Router with distinct outputs and monotonically increasing published revisions",
+    "delivered": {
+      "separatedWatermarks": "Sample now carries TWO counters: Sequence (legacy MANUAL ordering watermark, touched only by TrySubmit, gates sequence > Sequence) and PublishedRevision (shared Router revision, incremented by EVERY accepted submission, returned by TryGetSeparatedLanes). Frames never touch Sequence; manual submits never leave gaps in PublishedRevision monotonicity",
+      "interleavingTests": "ManualModelManual_Interleaving_KeepsManualWatermarkClean: the exact hour00 counterexample (manual 100 -> frame -> manual 101) now passes; BothInterleavings_ThroughRouter_PublishMonotonicRevisions: real Elena rig + Router + Host.ConfigureIntent, manual->model->manual AND model->manual->model each publish a strictly increasing Router revision with distinct inference controls",
+      "r2FixesRetained": "second-frame Router revision refresh (AcceptedFrames=2) and typed EpochStale replay refusal both still asserted"
+    },
+    "testsAdded": [
+      "LegacyManualPath_UnaffectedByFrameStream (rewritten)",
+      "ManualModelManual_Interleaving_KeepsManualWatermarkClean",
+      "BothInterleavings_ThroughRouter_PublishMonotonicRevisions"
+    ],
+    "testRun": "EditMode -testFilter LowDimensionalIntentFrameTests|LowDimensionalIntentHandPoseProviderTests: 23/23 passed, Unity exit 0 (21 prior-adjusted + 2 new; one rewritten)",
+    "parityRecheck": "python check_parity.py re-run: PARITY OK 4 cases x 4 lanes within 1e-6 (decode algorithm untouched)",
+    "evidence": "evidence/GLM-H15-102/rework3.xml"
   }
 }

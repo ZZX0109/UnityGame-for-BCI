@@ -294,16 +294,32 @@ namespace Neuralife.VirtualHand.Tests
         {
             var p = Provider();
             Assert.IsTrue(Submit(p, Frame(3, new float[] { 0.5f, 0f }, null, 0f), out _, out _));
-            // The legacy MANUAL coefficient path keeps its own sequence
-            // stream: after frames advanced the shared revision space, a
-            // manual submit must still be accepted when it is AHEAD of the
-            // shared counter (its user vector is a latent, <= rank).
-            Assert.IsTrue(p.TrySubmit(SeatedHandSide.Left, 100, new float[] { 0.3f, 0.1f }, null, 0f,
+            // The frame path never touches the legacy MANUAL ordering
+            // watermark: the next valid manual sequence (1, below the frame
+            // counter) is still accepted.
+            Assert.IsTrue(p.TrySubmit(SeatedHandSide.Left, 1, new float[] { 0.3f, 0.1f }, null, 0f,
                 out var legacyResult));
             CollectionAssert.AreEqual(legacyResult.FinalOutput, p.GetPose(SeatedHandSide.Left));
             // And the frame stream continues on its own epoch bookkeeping.
             Assert.IsTrue(Submit(p, Frame(4, new float[] { 0.6f, 0f }, null, 0f), out var after, out _));
             CollectionAssert.AreEqual(after.FinalOutput, p.GetPose(SeatedHandSide.Left));
+        }
+
+        [Test]
+        public void ManualModelManual_Interleaving_KeepsManualWatermarkClean()
+        {
+            // r3 (hour00) exact counterexample: manual 100 accepted, then a
+            // model frame, then the NEXT valid manual sequence 101 must
+            // still be accepted (the r2 shared counter rejected it).
+            var p = Provider();
+            Assert.IsTrue(p.TrySubmit(SeatedHandSide.Left, 100,
+                new float[] { 0.3f, 0f }, null, 0f, out var manual1));
+            Assert.IsTrue(Submit(p, Frame(1, new float[] { 0.5f, 0f }, null, 0f),
+                out var frame1, out _));
+            Assert.IsTrue(p.TrySubmit(SeatedHandSide.Left, 101,
+                new float[] { 0.4f, 0f }, null, 0f, out var manual2));
+            CollectionAssert.AreEqual(manual2.FinalOutput, p.GetPose(SeatedHandSide.Left));
+            CollectionAssert.AreNotEqual(manual1.FinalOutput, manual2.FinalOutput);
         }
 
         [Test]
@@ -326,6 +342,62 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void BothInterleavings_ThroughRouter_PublishMonotonicRevisions()
+        {
+            // r3 (hour00): both stream interleavings must route through the
+            // REAL Router with distinct outputs and monotonically increasing
+            // published revisions - neither stream may starve the other.
+            var fixture = new RouterFixture();
+            try
+            {
+                long revision = 0;
+                float[] previous = null;
+
+                // manual -> model -> manual
+                Assert.IsTrue(fixture.Host.TrySubmitIntent(SeatedHandSide.Left, 1,
+                    new float[] { 0.30f, 0f }, null, 0f, out _));
+                revision = fixture.RouteAndAssertRevisionAbove(revision);
+                previous = fixture.LastInferenceControls();
+
+                Assert.IsTrue(fixture.Router.IntentSource.TrySubmitModelFrame(
+                    fixture.Frame(1, 0.1, new float[] { 0.50f, 0f }, null, 0f),
+                    out _, out _));
+                revision = fixture.RouteAndAssertRevisionAbove(revision);
+                var modelControls = fixture.LastInferenceControls();
+                CollectionAssert.AreNotEqual(previous, modelControls);
+                previous = modelControls;
+
+                Assert.IsTrue(fixture.Host.TrySubmitIntent(SeatedHandSide.Left, 2,
+                    new float[] { 0.36f, 0f }, null, 0f, out _),
+                    "the next valid manual sequence must be accepted after a frame");
+                revision = fixture.RouteAndAssertRevisionAbove(revision);
+                CollectionAssert.AreNotEqual(previous, fixture.LastInferenceControls());
+
+                // model -> manual -> model
+                Assert.IsTrue(fixture.Router.IntentSource.TrySubmitModelFrame(
+                    fixture.Frame(2, 0.2, new float[] { 0.20f, 0f }, null, 0f),
+                    out _, out _));
+                revision = fixture.RouteAndAssertRevisionAbove(revision);
+                previous = fixture.LastInferenceControls();
+
+                Assert.IsTrue(fixture.Host.TrySubmitIntent(SeatedHandSide.Left, 3,
+                    new float[] { 0.42f, 0f }, null, 0f, out _));
+                revision = fixture.RouteAndAssertRevisionAbove(revision);
+                CollectionAssert.AreNotEqual(previous, fixture.LastInferenceControls());
+
+                Assert.IsTrue(fixture.Router.IntentSource.TrySubmitModelFrame(
+                    fixture.Frame(3, 0.3, new float[] { 0.60f, 0f }, null, 0f),
+                    out _, out _));
+                revision = fixture.RouteAndAssertRevisionAbove(revision);
+                CollectionAssert.AreNotEqual(previous, fixture.LastInferenceControls());
+            }
+            finally
+            {
+                fixture.Dispose();
+            }
+        }
+
+         [Test]
         public void SecondFrame_AdvancesRouterRevision_LanesRefresh()
         {
             // r2 (hour23): the REAL Router integration counterexample - two
@@ -434,6 +506,33 @@ namespace Neuralife.VirtualHand.Tests
                     IntentSourceCategory.Synthetic, "DS-H15-023", "1",
                     HandSynergyInputProvider.BasisFingerprint(Router.IntentSource.Basis),
                     epoch, seq, ts, user, assist, authority);
+
+            /// <summary>Route one tick and assert the published inference
+            /// revision moved past <paramref name="previous"/>.</summary>
+            public long RouteAndAssertRevisionAbove(long previous)
+            {
+                Assert.IsTrue(Router.RouteInputForTesting(0.02f, ++_tick),
+                    "the router must accept the routing tick");
+                Assert.IsTrue(Host.TryGetAuthorizedInputSnapshot(SeatedHandSide.Left,
+                    out var snapshot));
+                var inference = Array.Find(snapshot.Lanes,
+                    x => x.Source == AuthorizedHandInputSource.Inference);
+                Assert.That(inference.Active, Is.True, "the inference lane must stay active");
+                Assert.That(inference.Revision, Is.GreaterThan(previous),
+                    "every accepted submission must publish a NEW router revision");
+                return inference.Revision;
+            }
+
+            public float[] LastInferenceControls()
+            {
+                Assert.IsTrue(Host.TryGetAuthorizedInputSnapshot(SeatedHandSide.Left,
+                    out var snapshot));
+                var inference = Array.Find(snapshot.Lanes,
+                    x => x.Source == AuthorizedHandInputSource.Inference);
+                return inference.Controls20;
+            }
+
+            long _tick;
 
             public void Dispose()
             {

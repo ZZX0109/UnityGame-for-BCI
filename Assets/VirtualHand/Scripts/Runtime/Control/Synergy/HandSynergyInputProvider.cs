@@ -17,7 +17,16 @@ namespace Neuralife.VirtualHand.Control.Synergy
 
         sealed class Sample
         {
+            // Legacy MANUAL ordering watermark: TrySubmit accepts only
+            // strictly increasing sequences against THIS field. Frames never
+            // touch it (r3/hour00: a shared counter rejected the next valid
+            // manual sequence after a frame).
             public long Sequence;
+            // Shared Router revision: advanced by EVERY accepted submission
+            // (manual or frame), read by TryGetSeparatedLanes so the Router
+            // CaptureIntentLanes gate publishes each change as a new
+            // revision regardless of which stream produced it.
+            public long PublishedRevision;
             public float[] Controls;
             public float[] Inference;
             public float[] Assistance;
@@ -56,6 +65,7 @@ namespace Neuralife.VirtualHand.Control.Synergy
             sample.Assistance = (float[])result.AssistanceCommand.Clone();
             sample.Authority = result.Authority;
             sample.Sequence = sequence;
+            sample.PublishedRevision++;
             sample.ReceivedAt = Time.realtimeSinceStartupAsDouble;
             return true;
         }
@@ -159,13 +169,12 @@ namespace Neuralife.VirtualHand.Control.Synergy
             sample.Inference = (float[])result.UserOnly.Clone();
             sample.Assistance = (float[])result.AssistanceCommand.Clone();
             sample.Authority = result.Authority;
-            // r2 (hour23): the frame path MUST advance the same Sequence the
-            // Router's CaptureIntentLanes revision gate reads via
-            // TryGetSeparatedLanes - a second frame of one model stream must
-            // publish as a NEW revision or the Router keeps the stale lanes.
-            // The legacy MANUAL stream keeps its own monotonic bookkeeping,
-            // so take the next free slot in the shared revision space.
-            sample.Sequence = Math.Max(sample.Sequence, 0L) + 1L;
+            // r3 (hour00): the frame path advances ONLY the shared
+            // PublishedRevision the Router's CaptureIntentLanes gate reads;
+            // the legacy MANUAL ordering watermark (sample.Sequence) is
+            // untouched, so the next valid manual sequence is still accepted
+            // after any number of frames.
+            sample.PublishedRevision++;
             sample.ReceivedAt = Time.realtimeSinceStartupAsDouble;
             sample.ModelEpoch = frame.Epoch;
             sample.ModelSequence = frame.Sequence;
@@ -213,7 +222,7 @@ namespace Neuralife.VirtualHand.Control.Synergy
             if (sample == null || sample.Controls == null ||
                 Time.realtimeSinceStartupAsDouble - sample.ReceivedAt > SampleLifetime)
                 return false;
-            revision = sample.Sequence;
+            revision = sample.PublishedRevision;
             timestampS = sample.ReceivedAt;
             inference = sample.Inference;
             assistance = sample.Assistance;
