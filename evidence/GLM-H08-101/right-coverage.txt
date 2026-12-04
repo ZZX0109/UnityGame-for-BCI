@@ -1,0 +1,7 @@
+hand=right classifiedVertices=12899
+palm=2318
+thumb=tip:1105 middle_phalanx:339 proximal_phalanx:423 
+index=proximal_phalanx:464 tip:1276 middle_phalanx:378 
+middle=proximal_phalanx:485 tip:1360 middle_phalanx:339 
+ring=proximal_phalanx:534 tip:1326 middle_phalanx:346 
+little=proximal_phalanx:597 tip:1251 middle_phalanx:358 

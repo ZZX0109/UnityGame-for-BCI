@@ -1,0 +1,57 @@
+{
+  "task": "GLM-H08-101",
+  "title": "Elena skin contact regions — real-skin-weight classification + deterministic sidecar (rework 2 per v3 spec)",
+  "date": "2026-12-04",
+  "runner": "glm-5.3-flash (ZCode GLM-02 run)",
+  "baseline": "agent/glm-h08-101-contact-regions@a0fb647 (spec v3 workdir VH72-dev-20261204/glm-h08-101-contact-regions, clean)",
+  "deliverables": {
+    "modified": [
+      "Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs (region classification + SkinRegionMap + JSON export appended; existing sampling surface untouched)"
+    ],
+    "tests": [
+      "Assets/VirtualHand/Tests/Editor/ElenaSkinContactRegionTests.cs (synthetic five-chain rig)",
+      "Assets/VirtualHand/Tests/Editor/ElenaSkinContactRegionExportTests.cs (REAL Elena prefab export gate)"
+    ],
+    "sidecars": [
+      "evidence/GLM-H08-101/left-region-map.json",
+      "evidence/GLM-H08-101/right-region-map.json",
+      "evidence/GLM-H08-101/coverage.md"
+    ]
+  },
+  "design": {
+    "classification": "per-vertex dominant skin weight resolves the REAL deform chain (thumb_01..03/index_../middle_../ring_../pinky_..) and the palm reference bone; vocabulary tip / middle_phalanx / proximal_phalanx / palm; foreign (arm/wrist) bones excluded",
+    "determinism": "region assignment is a pure function of the mesh bone weights; sidecar JSON uses sorted region keys + ascending sorted vertex indices -> repeated generation is byte-identical (test-gated)",
+    "export": "ExportRegionMapJson emits hand/source/fingers[{finger,regions{}}]/palm with per-region ascending index arrays"
+  },
+  "testRun": {
+    "command": "Unity 2022.3.62f3c1 -batchmode -runTests -testPlatform EditMode -testFilter ElenaSkinContactRegionTests + ElenaSkinContactRegionExportTests",
+    "result": "Passed",
+    "total": 5,
+    "passed": 5,
+    "failed": 0,
+    "artifacts": [
+      "evidence/GLM-H08-101/full.xml",
+      "evidence/GLM-H08-101/full.log",
+      "evidence/GLM-H08-101/export3.xml"
+    ]
+  },
+  "realData": {
+    "source": "ElenaHand_L/R.glb skin weights via ElenaFF prefabs",
+    "classifiedVerticesPerHand": 12899,
+    "note": "left and right classify the same count by symmetric construction"
+  },
+  "honestScope": [
+    "pad/side are NOT weight-derived; the exported vocabulary is tip / middle_phalanx / proximal_phalanx / palm (geometry-driven pad/side on a baked-pose snapshot is future work)",
+    "the prior 312b843 collision-proxy artifact in the old worktree is a different task artifact and is not part of this delivery"
+  ],
+  "rework3": {
+    "reviewDate": "2026-12-04T13:14+08:00",
+    "gapClosed": "sidecar upgraded from index-only lists to FULL per-candidate records: vertex index, baked-pose world point (metres) + world normal, mesh GUID (AssetDatabase GUID of ElenaHand_L/R.glb), dominant-bone path, weight confidence (0..1), status=classified",
+    "newApi": [
+      "TryBuildRegionCandidates (one BakeMesh snapshot for all candidates)",
+      "ExportCandidatesJson (deterministic: region-sorted, vertex-ascending, invariant-culture round-trip floats)"
+    ],
+    "determinism": "byte-identical repeat export test-gated on the REAL prefab",
+    "honestScope": "pad/side remain future work (not weight-derived); declared in coverage.md"
+  }
+}
