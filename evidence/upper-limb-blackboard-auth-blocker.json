@@ -28,9 +28,9 @@
     "machine": false
   },
   "latestObservedMutationCommitted": false,
-  "latestTaskSpecPath": "docs/BLACKBOARD/CODEX-H06-130.v3.json",
-  "latestTaskSpecVersion": 3,
-  "latestTaskSpecSha256": "228eecb67c81693f74a919faff4b4157202175887390c6105de09fbc3d950419",
+  "latestTaskSpecPath": "docs/BLACKBOARD/CODEX-H06-130.v4.json",
+  "latestTaskSpecVersion": 4,
+  "latestTaskSpecSha256": "4b8af294f518c51cac3d8e6d10ddaa16aff466f966fe3194ac2df3cbb7d59abc",
   "latestObservedBlackboardSha256": "97c516005f9fd27b95fd6f3fc974c4713f1d07a56f0e4b034356c47d1d727d98",
   "latestObservedBoardStatus": "OK",
   "latestObservedHumanProjectionConsistent": true,
