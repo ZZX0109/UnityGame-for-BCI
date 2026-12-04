@@ -42,6 +42,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         float _sharedHeight = 0.48f;
         float _sharedForward = 0.48f;
         float _handSeparation = 0.36f;
+        bool _bimanualIndependentTargets;
         bool _targetsInitialized;
         bool _panelCollapsed = true;
         string _notice = "";
@@ -243,6 +244,28 @@ namespace Neuralife.VirtualHand.UpperLimb
             bool left = side == SeatedHandSide.Left;
             ref Vector3 target = ref (left ? ref _leftTarget : ref _rightTarget);
             ref Quaternion rotation = ref (left ? ref _leftRotation : ref _rightRotation);
+            Vector3 previousTarget = target;
+            Quaternion previousRotation = rotation;
+            bool changed = DrawEndEffectorTargetEditor(side);
+            if (!changed) return;
+            if (controller.TrySetWristTarget(side, target, rotation, out UpperLimbIkResult result))
+            {
+                _notice = (left ? "左" : "右") + "IK: " + result.status +
+                          " · 位置残差 " + result.positionResidualM.ToString("F3") + " m · 朝向残差 " +
+                          result.orientationResidualDeg.ToString("F1") + "° · 肘部方向残差 " +
+                          result.elbowPoleResidualM.ToString("F3") + " m";
+                return;
+            }
+            target = previousTarget;
+            rotation = previousRotation;
+            _notice = (left ? "左" : "右") + "腕目标未通过 IK，已恢复到上次接受值。";
+        }
+
+        bool DrawEndEffectorTargetEditor(SeatedHandSide side)
+        {
+            bool left = side == SeatedHandSide.Left;
+            ref Vector3 target = ref (left ? ref _leftTarget : ref _rightTarget);
+            ref Quaternion rotation = ref (left ? ref _leftRotation : ref _rightRotation);
             bool changed = false;
             GUILayout.BeginVertical(GUI.skin.box, GUILayout.MinWidth(300f));
             GUILayout.Label(left ? "左腕末端目标 (m)" : "右腕末端目标 (m)", GUI.skin.box);
@@ -260,66 +283,112 @@ namespace Neuralife.VirtualHand.UpperLimb
                 rotation = Quaternion.Euler(pitch, yaw, roll);
                 changed = true;
             }
-            if (changed && controller.TrySetWristTarget(side, target, rotation, out UpperLimbIkResult result))
-                _notice = (left ? "左" : "右") + "IK: " + result.status +
-                          " · 位置残差 " + result.positionResidualM.ToString("F3") + " m · 朝向残差 " +
-                          result.orientationResidualDeg.ToString("F1") + "° · 肘部方向残差 " +
-                          result.elbowPoleResidualM.ToString("F3") + " m";
             GUILayout.EndVertical();
+            return changed;
         }
 
         void DrawBimanualControls()
         {
-            GUILayout.Label("双手可同时到达不同目标；下列联动参数可共同搬运，也可用关节模式设置非对称动作。", GUI.skin.box);
-            float previousHeight = _sharedHeight;
-            float previousForward = _sharedForward;
-            float previousHandSeparation = _handSeparation;
-            bool changed = false;
-            GUILayout.BeginVertical(GUI.skin.box);
-            changed |= EditScalar("共同高度 (m)", ref _sharedHeight, 0.15f, 1.15f);
-            changed |= EditScalar("共同前伸 (m)", ref _sharedForward, -0.10f, 0.80f);
-            changed |= EditScalar("双手间距 (m)", ref _handSeparation, 0.08f, 0.95f);
+            GUILayout.Label("双侧协调支持共同搬运和左右独立目标；独立目标会在两侧都通过 IK 后一起提交。", GUI.skin.box);
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("共同前伸"))
-            {
-                _sharedHeight = 0.50f;
-                _sharedForward = 0.50f;
-                changed = true;
-            }
-            if (GUILayout.Button("镜像到肩宽"))
-            {
-                _handSeparation = 0.36f;
-                changed = true;
-            }
+            DrawBimanualTargetModeButton("共同搬运", !_bimanualIndependentTargets, false);
+            DrawBimanualTargetModeButton("左右独立目标", _bimanualIndependentTargets, true);
             GUILayout.EndHorizontal();
-            GUILayout.EndVertical();
 
-            if (changed)
+            if (_bimanualIndependentTargets)
             {
-                float half = _handSeparation * 0.5f;
-                Vector3 nextLeftTarget = new Vector3(-half, _sharedHeight, _sharedForward);
-                Vector3 nextRightTarget = new Vector3(half, _sharedHeight, _sharedForward);
-                bool accepted = controller.TrySetBilateralWristTargets(
-                    nextLeftTarget, _leftRotation, nextRightTarget, _rightRotation,
-                    out _, out _);
-                if (accepted)
+                Vector3 previousLeftTarget = _leftTarget;
+                Vector3 previousRightTarget = _rightTarget;
+                Quaternion previousLeftRotation = _leftRotation;
+                Quaternion previousRightRotation = _rightRotation;
+                GUILayout.BeginHorizontal();
+                bool leftChanged = DrawEndEffectorTargetEditor(SeatedHandSide.Left);
+                bool rightChanged = DrawEndEffectorTargetEditor(SeatedHandSide.Right);
+                GUILayout.EndHorizontal();
+                if (leftChanged || rightChanged)
                 {
-                    _leftTarget = nextLeftTarget;
-                    _rightTarget = nextRightTarget;
-                    _notice = "双侧目标已同步提交；左右关节状态仍分别保留。";
+                    bool accepted = controller.TrySetBilateralWristTargets(
+                        _leftTarget, _leftRotation, _rightTarget, _rightRotation,
+                        out UpperLimbIkResult leftResult, out UpperLimbIkResult rightResult);
+                    if (accepted)
+                    {
+                        _notice = "左右独立目标已一起提交：" + leftResult.status + " / " + rightResult.status +
+                                  "；位置残差 " + leftResult.positionResidualM.ToString("F3") + "/" +
+                                  rightResult.positionResidualM.ToString("F3") + " m，朝向残差 " +
+                                  leftResult.orientationResidualDeg.ToString("F1") + "/" +
+                                  rightResult.orientationResidualDeg.ToString("F1") + "°。";
+                    }
+                    else
+                    {
+                        _leftTarget = previousLeftTarget;
+                        _rightTarget = previousRightTarget;
+                        _leftRotation = previousLeftRotation;
+                        _rightRotation = previousRightRotation;
+                        _notice = "至少一侧目标未通过 IK，双侧目标均恢复到上次接受值。";
+                    }
                 }
-                else
+            }
+            else
+            {
+                float previousHeight = _sharedHeight;
+                float previousForward = _sharedForward;
+                float previousHandSeparation = _handSeparation;
+                bool changed = false;
+                GUILayout.BeginVertical(GUI.skin.box);
+                changed |= EditScalar("共同高度 (m)", ref _sharedHeight, 0.15f, 1.15f);
+                changed |= EditScalar("共同前伸 (m)", ref _sharedForward, -0.10f, 0.80f);
+                changed |= EditScalar("双手间距 (m)", ref _handSeparation, 0.08f, 0.95f);
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("共同前伸"))
                 {
-                    _sharedHeight = previousHeight;
-                    _sharedForward = previousForward;
-                    _handSeparation = previousHandSeparation;
-                    _notice = "至少一侧目标未通过求解，双侧目标与联动参数均保持不变。";
+                    _sharedHeight = 0.50f;
+                    _sharedForward = 0.50f;
+                    changed = true;
+                }
+                if (GUILayout.Button("镜像到肩宽"))
+                {
+                    _handSeparation = 0.36f;
+                    changed = true;
+                }
+                GUILayout.EndHorizontal();
+                GUILayout.EndVertical();
+
+                if (changed)
+                {
+                    float half = _handSeparation * 0.5f;
+                    Vector3 nextLeftTarget = new Vector3(-half, _sharedHeight, _sharedForward);
+                    Vector3 nextRightTarget = new Vector3(half, _sharedHeight, _sharedForward);
+                    bool accepted = controller.TrySetBilateralWristTargets(
+                        nextLeftTarget, _leftRotation, nextRightTarget, _rightRotation,
+                        out _, out _);
+                    if (accepted)
+                    {
+                        _leftTarget = nextLeftTarget;
+                        _rightTarget = nextRightTarget;
+                        _notice = "双侧目标已同步提交；左右关节状态仍分别保留。";
+                    }
+                    else
+                    {
+                        _sharedHeight = previousHeight;
+                        _sharedForward = previousForward;
+                        _handSeparation = previousHandSeparation;
+                        _notice = "至少一侧目标未通过求解，双侧目标与联动参数均保持不变。";
+                    }
                 }
             }
             GUILayout.BeginHorizontal();
             DrawCurrentPoseSummary(SeatedHandSide.Left);
             DrawCurrentPoseSummary(SeatedHandSide.Right);
             GUILayout.EndHorizontal();
+        }
+
+        void DrawBimanualTargetModeButton(string label, bool selected, bool independentTargets)
+        {
+            Color previous = GUI.backgroundColor;
+            if (selected) GUI.backgroundColor = new Color(0.35f, 0.68f, 0.92f);
+            if (GUILayout.Button(label, GUILayout.Height(28f)))
+                _bimanualIndependentTargets = independentTargets;
+            GUI.backgroundColor = previous;
         }
 
         void DrawReplayControls()
