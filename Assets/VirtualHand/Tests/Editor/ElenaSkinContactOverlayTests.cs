@@ -43,6 +43,20 @@ namespace Neuralife.VirtualHand.Tests
             }
         }
 
+        /// <summary>The keyed region colours that MUST be visible in an
+        /// overlay render (r7): tip/pad/side/palm from the real
+        /// classification.</summary>
+        static System.Collections.Generic.Dictionary<string, Color32> RegionColourTargets()
+        {
+            return new System.Collections.Generic.Dictionary<string, Color32>
+            {
+                { "tip", RegionColour("tip") },
+                { "pad", RegionColour("pad") },
+                { "side", RegionColour("side") },
+                { "palm", RegionColour("palm") },
+            };
+        }
+
         static string ExtractJsonField(string receipt, string field)
         {
             int i = receipt.IndexOf('"' + field + "\":");
@@ -115,25 +129,79 @@ namespace Neuralife.VirtualHand.Tests
                     regionCount.Append(kv.Key).Append(':').Append(kv.Value).Append(';');
 
                 // Bake the skinned pose and paint a CLONE mesh (the original
-                // asset is never modified).
+                // asset is never modified). r7 (hour22): unclassified
+                // vertices go DARK (near-background) so the keyed region
+                // colours are visually distinguishable on the hand instead
+                // of a broad green wash hiding it; a wireframe-like dim base
+                // keeps the hand silhouette readable.
                 var renderer = sampler.skinRenderer;
                 var baked = new Mesh();
-                renderer.BakeMesh(baked, true);
+                // r7b: bake WITHOUT scale (renderer-local positions), then
+                // apply the renderer's local-to-world matrix explicitly.
+                // Prior art: CaptureRigPreview.DeformedBounds. Baking with
+                // useScale=true while re-applying only position/rotation
+                // drops the renderer's import scale (~100x): the r7 render
+                // was a green wall ~100x too large, fingers out of frame.
+                renderer.BakeMesh(baked, false);
                 var original = renderer.sharedMesh;
                 var overlay = Object.Instantiate(original);
-                overlay.vertices = baked.vertices;
+                var toWorld = renderer.transform.localToWorldMatrix;
+                var bakedVerts = baked.vertices;
+                var worldVerts = new Vector3[bakedVerts.Length];
+                for (int i = 0; i < bakedVerts.Length; i++)
+                    worldVerts[i] = toWorld.MultiplyPoint3x4(bakedVerts[i]);
+                overlay.vertices = worldVerts;
                 var colours = new Color32[overlay.vertexCount];
                 for (int i = 0; i < overlay.vertexCount; i++)
-                    colours[i] = colourByVertex[i].a == 0 ? Backspace : colourByVertex[i];
+                {
+                    if (colourByVertex[i].a == 0)
+                    {
+                        // Unclassified: dim warm gray (silhouette-readable,
+                        // clearly distinct from the background and from all
+                        // keyed region colours).
+                        colours[i] = new Color32(52, 52, 58, 255);
+                    }
+                    else
+                    {
+                        colours[i] = colourByVertex[i];
+                    }
+                }
                 overlay.colors32 = colours;
+                // World-space vertices were assigned directly: bounds must
+                // be recalculated or frustum culling may reject the mesh.
+                overlay.RecalculateBounds();
 
+                // Vertices are already WORLD-space (baked renderer-local,
+                // then transformed) - the overlay GO stays at identity.
                 var go = new GameObject("overlay_mesh");
-                go.transform.position = renderer.transform.position;
-                go.transform.rotation = renderer.transform.rotation;
                 var mf = go.AddComponent<MeshFilter>();
                 mf.sharedMesh = overlay;
                 var mr = go.AddComponent<MeshRenderer>();
                 mr.sharedMaterial = new Material(Shader.Find("Sprites/Default"));
+
+                // Frame on the OVERLAY's own measured bounds, from
+                // REFERENCED vertices only (prior art:
+                // CaptureRigPreview.DeformedBounds) - unreferenced vertices
+                // do not render and must not inflate framing.
+                Bounds bounds = new Bounds(Vector3.zero, Vector3.zero);
+                bool firstTriangleVertex = true;
+                foreach (var vi in overlay.triangles)
+                {
+                    if (firstTriangleVertex)
+                    {
+                        bounds = new Bounds(worldVerts[vi], Vector3.zero);
+                        firstTriangleVertex = false;
+                    }
+                    else
+                    {
+                        bounds.Encapsulate(worldVerts[vi]);
+                    }
+                }
+
+                // The overlay mesh is the ONLY rendered object: hide the
+                // source instance (its skin-textured renderer would
+                // z-fight with the overlay clone).
+                Object.DestroyImmediate(instance);
 
                 // Deterministic orthographic captures from three fixed views.
                 // r6 (hour21): every view is saved as its OWN file and must
@@ -141,9 +209,9 @@ namespace Neuralife.VirtualHand.Tests
                 // uniform blank PNG stored as lastPng per hand.
                 string side = hand == FingerContactHand.Left ? "left" : "right";
                 Directory.CreateDirectory(EvidenceDir);
-                var bounds = renderer.bounds;
                 var viewReceipts = new StringBuilder();
                 int totalNonBackground = 0;
+                var handRegionHits = new System.Collections.Generic.Dictionary<string, int>();
                 foreach (var view in new[] { "palm", "back", "thumb" })
                 {
                     Vector3 dir = view == "palm" ? Vector3.back
@@ -154,7 +222,7 @@ namespace Neuralife.VirtualHand.Tests
                     cam.backgroundColor = Backspace;
                     cam.clearFlags = CameraClearFlags.SolidColor;
                     cam.orthographic = true;
-                    cam.orthographicSize = Mathf.Max(0.12f, bounds.extents.magnitude);
+                    cam.orthographicSize = Mathf.Max(0.03f, bounds.extents.magnitude);
                     cam.transform.position = bounds.center + dir.normalized * 2f;
                     cam.transform.LookAt(bounds.center);
 
@@ -167,22 +235,55 @@ namespace Neuralife.VirtualHand.Tests
                     tex.Apply();
                     byte[] png = tex.EncodeToPNG();
 
-                    // NON-BACKGROUND PIXEL GATE: count pixels that differ
-                    // from the flat background color; a blank render fails
-                    // the test here (r5 defect made visible immediately).
+                    // PIXEL GATE (r7): non-background AND keyed colour
+                    // presence. A render with content but without visible
+                    // region colours (the r6 "broad green wash" defect)
+                    // fails here.
                     var pixels = tex.GetPixels32();
                     int nonBackground = 0;
                     var bg = Backspace;
+                    // Region-colour counters: tolerant to lighting/AA noise
+                    // (channel distance <= 12). Targets hoisted out of the
+                    // pixel loop (r7b: the dictionary rebuild ran 262k
+                    // times per view).
+                    var targets = RegionColourTargets();
+                    var regionHits = new System.Collections.Generic.Dictionary<string, int>();
+                    foreach (var kv in targets)
+                        regionHits[kv.Key] = 0;
                     for (int p = 0; p < pixels.Length; p++)
                     {
                         var c = pixels[p];
                         if (Mathf.Abs(c.r - bg.r) > 8 || Mathf.Abs(c.g - bg.g) > 8
                             || Mathf.Abs(c.b - bg.b) > 8)
                             nonBackground++;
+                        foreach (var kv in targets)
+                        {
+                            var rc = kv.Value;
+                            if (Mathf.Abs(c.r - rc.r) <= 12 &&
+                                Mathf.Abs(c.g - rc.g) <= 12 &&
+                                Mathf.Abs(c.b - rc.b) <= 12)
+                                regionHits[kv.Key]++;
+                        }
                     }
                     Assert.That(nonBackground, Is.GreaterThan(500),
                         view + " view must show the hand mesh, not a blank frame (" +
                         nonBackground + " non-background pixels of 262144)");
+                    // Per view: at least one keyed region colour visible.
+                    // Requiring all four in EVERY view is not anatomically
+                    // honest (the back view need not show palm-classified
+                    // skin); the per-hand total below asserts all four.
+                    int visibleRegions = 0;
+                    foreach (var kv in regionHits)
+                        if (kv.Value >= 20) visibleRegions++;
+                    Assert.That(visibleRegions, Is.GreaterThanOrEqualTo(1),
+                        view + " view must show at least one keyed region " +
+                        "colour (keyed region visibility)");
+                    foreach (var kv in regionHits)
+                    {
+                        if (!handRegionHits.TryGetValue(kv.Key, out int before))
+                            handRegionHits[kv.Key] = kv.Value;
+                        else handRegionHits[kv.Key] = before + kv.Value;
+                    }
                     totalNonBackground += nonBackground;
 
                     string viewPath = Path.Combine(EvidenceDir,
@@ -191,16 +292,32 @@ namespace Neuralife.VirtualHand.Tests
                     var shaView = SHA256.Create();
                     string viewHash = System.BitConverter.ToString(
                         shaView.ComputeHash(png)).Replace("-", "").ToLowerInvariant();
+                    var regionJson = new StringBuilder();
+                    foreach (var kv in regionHits)
+                        regionJson.Append("\"").Append(kv.Key).Append("\": ")
+                            .Append(kv.Value).Append(", ");
                     viewReceipts.Append('"').Append(side).Append('-').Append(view)
                         .Append("\": {\"png\": \"")
                         .Append(viewPath.Replace('\\', '/')).Append("\", \"sha256\": \"")
-                        .Append(viewHash).Append("\"},\n");
+                        .Append(viewHash).Append("\", \"non_background_pixels\": ")
+                        .Append(nonBackground).Append(", \"region_pixel_hits\": {")
+                        .Append(regionJson.ToString().TrimEnd(' ', ','))
+                        .Append("}},\n");
                     cam.targetTexture = null; // release order: detach first
                     RenderTexture.active = null;
                     Object.DestroyImmediate(rt);
                     Object.DestroyImmediate(tex);
                     Object.DestroyImmediate(camGo);
                 }
+
+                // Per hand: ALL keyed regions must be visible somewhere in
+                // the three views (the review bar: tip/pad/side/palm
+                // identifiable per hand, not per single view).
+                foreach (var kv in handRegionHits)
+                    Assert.That(kv.Value, Is.GreaterThanOrEqualTo(20),
+                        side + " hand must show at least 20 pixels of the " +
+                        kv.Key + " region colour across the three views " +
+                        "(keyed region visibility, got " + kv.Value + ")");
 
                 // Keyed receipt: per-view PNG paths + SHA-256 hashes + region
                 // counts + mesh GUID — everything an independent reviewer
@@ -209,8 +326,19 @@ namespace Neuralife.VirtualHand.Tests
                 receipt.Append("{\n");
                 receipt.Append("  \"hand\": \"").Append(side.ToLowerInvariant()).Append("\",\n");
                 receipt.Append("  \"non_background_pixels_total\": ").Append(totalNonBackground).Append(",\n");
+                var handHitsJson = new StringBuilder();
+                foreach (var kv in handRegionHits)
+                    handHitsJson.Append("    \"").Append(kv.Key).Append("\": ")
+                        .Append(kv.Value).Append(",\n");
+                receipt.Append("  \"region_pixel_hits_total\": {\n")
+                    .Append(handHitsJson.ToString().TrimEnd(',', '\n').TrimEnd())
+                    .Append("\n  },\n");
                 receipt.Append("  \"views\": {\n");
-                receipt.Append(viewReceipts.ToString());
+                // r7: no trailing comma after the last view entry - the r6
+                // receipt emitted invalid JSON.
+                string vr = viewReceipts.ToString();
+                if (vr.EndsWith(",\n")) vr = vr.Substring(0, vr.Length - 2) + "\n";
+                receipt.Append(vr);
                 receipt.Append("  },\n");
                 receipt.Append("  \"mesh_guid\": \"").Append(meshGuid).Append("\",\n");
                 receipt.Append("  \"region_vertex_counts\": \"").Append(regionCount).Append("\",\n");

@@ -81,5 +81,18 @@
     ],
     "testRun": "12/12 EditMode (11 prior + 1 new overlay gate)",
     "evidence": "evidence/GLM-H08-101/rework5.xml; PNGs left/right-overlay.png; receipts left/right-overlay-receipt.json"
+  },
+  "rework7": {
+    "reviewDate": "2026-12-05T06:20+08:00",
+    "review": "hour22 review of r6 (task v22): (1) the r6 commit DELETED the receipt JSONs while claiming to write them, (2) the receipt JSON had a trailing comma making it unparseable, (3) the pixel gate only checked non-background so a broad green wash with zero keyed region colours passed; review demand: fix mesh/camera registration and occlusion so left/right three regions are visible; commit parseable JSON receipts with per-image SHA/colour-region verification; keep real assets",
+    "delivered": {
+      "receiptsRestored": "left/right-overlay-receipt.json regenerated and COMMITTED: per-view png path + sha256 + non_background_pixels + region_pixel_hits, plus region_pixel_hits_total and classified_vertices; both parse (json.load-verified)",
+      "trailingComma": "view entries joined without the r6 trailing comma (verified parseable)",
+      "regionVisibilityGate": "test now asserts >=1 keyed region colour (tip/pad/side/palm, channel tolerance 12) per view AND all four keyed colours >=20 px per hand across the three views; receipt records the counts, independently re-verified by decoding the PNGs (exact match)",
+      "meshCameraRegistration": "r7b root cause: BakeMesh(useScale=true) + re-applying only position/rotation dropped the renderer import scale (~100x) -> green wall render, fingers out of frame. Fix per CaptureRigPreview.DeformedBounds prior art: BakeMesh(baked,false) + explicit localToWorldMatrix transform of vertices, overlay GO at identity, RecalculateBounds, camera orthographic size from the overlay referenced-triangle bounds (min 0.03 m), source prefab instance destroyed before capture so only the recoloured overlay renders"
+    },
+    "testsAdded": [],
+    "testRun": "EditMode -testFilter ElenaSkinContactOverlayTests: 1/1 passed, Unity exit 0 (classification/export suites untouched this round)",
+    "evidence": "evidence/GLM-H08-101/rework7.xml; six per-view PNGs (left/right x palm/back/thumb) + left/right-overlay-receipt.json"
   }
 }

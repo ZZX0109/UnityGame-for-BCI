@@ -1,0 +1,18 @@
+{
+  "hand": "right",
+  "non_background_pixels_total": 57187,
+  "region_pixel_hits_total": {
+    "tip": 1565,
+    "pad": 1006,
+    "side": 1547,
+    "palm": 7234
+  },
+  "views": {
+"right-palm": {"png": "evidence/GLM-H08-101/right-overlay-palm.png", "sha256": "da8e5072ca11a738abdd61411e98c40e4182765193d30712050a6143d4c79742", "non_background_pixels": 13772, "region_pixel_hits": {"tip": 407, "pad": 213, "side": 399, "palm": 1636}},
+"right-back": {"png": "evidence/GLM-H08-101/right-overlay-back.png", "sha256": "f38c25aa55a01464e37dd3f9a2559d6668b2f09198e77b31aa37211d37994b0c", "non_background_pixels": 13751, "region_pixel_hits": {"tip": 419, "pad": 223, "side": 416, "palm": 1637}},
+"right-thumb": {"png": "evidence/GLM-H08-101/right-overlay-thumb.png", "sha256": "aa0183a6ead5285c154f407975f772d51d806a0283716bb35b2a41518c56bdda", "non_background_pixels": 29664, "region_pixel_hits": {"tip": 739, "pad": 570, "side": 732, "palm": 3961}}
+  },
+  "mesh_guid": "d408a0916afd87c4ab831e603864d54e",
+  "region_vertex_counts": "distal_phalanx:1286;middle_phalanx:1760;pad:911;palm:2318;proximal_phalanx:2503;side:1472;tip:2649;",
+  "classified_vertices": 12899
+}
