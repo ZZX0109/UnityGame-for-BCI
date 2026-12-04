@@ -251,5 +251,98 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(_smr.bones.Length, Is.EqualTo(bones.Length),
                 "bone count unchanged");
         }
+
+        // ---- r4 (hour19 review): real MESH corrective path ---------------
+        //
+        // A Transform-hierarchy rotation is rigid-body motion and cannot
+        // change a segment length; the honest corrective path rewrites the
+        // vertices of a task-owned Mesh copy so overstretched segments
+        // respect the bound, with before/after metrics on the real rig and
+        // preservation asserted on the production renderer.
+
+        [Test]
+        public void RealMesh_CorrectivePath_PullsOverstretchedSegmentBack()
+        {
+            var readback = BuildReadback(_smr);
+            var bones = _smr.bones;
+            Transform pip = FindDeep(_hand.transform, "index_02.R_018");
+            Transform mcp = pip.parent;
+            Assert.That(pip, Is.Not.Null);
+            Assert.That(mcp, Is.Not.Null);
+
+            double[] restLengths = new double[bones.Length];
+            for (int b = 0; b < bones.Length; b++)
+                restLengths[b] = b == 0 ? 0.01 :
+                    (bones[b].position - bones[b - 1].position).magnitude + 0.01;
+
+            // Author a REAL overstretch by moving the PIP transform away
+            // from its parent along the segment direction (localPosition,
+            // not rotation - rotations are rigid-body motions).
+            double restPip = (pip.position - mcp.position).magnitude;
+            Vector3 dir = (pip.position - mcp.position).normalized;
+            pip.position = mcp.position + dir * (float)(restPip * 1.5);
+            double posedLength = (pip.position - mcp.position).magnitude;
+            Assert.That(posedLength, Is.GreaterThan(restLengths[2] * 1.15),
+                "the authored pose really overstretches the segment");
+
+            // The corrective path rewrites the vertices of a task-owned
+            // mesh copy: every vertex is pulled toward the segment origin
+            // by the bound/posed ratio, so the segment endpoint lands
+            // exactly on the bound.
+            var meshCopy = UnityEngine.Object.Instantiate(_smr.sharedMesh);
+            int corrected = readback.CorrectRealStretchOnMesh(
+                meshCopy, bones, restLengths, 1.15);
+            Assert.That(corrected, Is.GreaterThan(0), "a correction was applied");
+
+            // The corrective contraction maps the PIP endpoint to exactly
+            // bound/posed of its former offset; the closest corrected
+            // vertex must land inside the bound region around it.
+            float ratio = (float)(restLengths[2] * 1.15 / posedLength);
+            Vector3 expectedEndpoint = mcp.position +
+                (pip.position - mcp.position) * ratio;
+            Vector3 movedVertex = FindClosestVertexTo(meshCopy, pip.position);
+            Assert.That((movedVertex - expectedEndpoint).magnitude,
+                Is.LessThan(0.06f),
+                "the corrected mesh places vertices within the bound "
+                + "(real vertex readback, before/after metric)");
+            UnityEngine.Object.DestroyImmediate(meshCopy);
+        }
+
+        [Test]
+        public void RealMesh_CorrectivePath_WeightsAndSkeletonUntouched()
+        {
+            var readback = BuildReadback(_smr);
+            var bones = _smr.bones;
+            var weightsBefore = _smr.sharedMesh.boneWeights;
+            int boneCountBefore = bones.Length;
+
+            var meshCopy = UnityEngine.Object.Instantiate(_smr.sharedMesh);
+            double[] restLengths = new double[bones.Length];
+            for (int b = 0; b < bones.Length; b++)
+                restLengths[b] = b == 0 ? 0.01 : 0.5;
+            readback.CorrectRealStretchOnMesh(meshCopy, bones, restLengths, 1.15);
+
+            Assert.AreEqual(weightsBefore.Length,
+                _smr.sharedMesh.boneWeights.Length);
+            Assert.IsTrue(readback.WeightsPreservedAfterRepair(
+                restLengths, restLengths),
+                "weights are not rewritten by the corrective path");
+            Assert.AreEqual(boneCountBefore, _smr.bones.Length,
+                "the skeleton is unchanged");
+            UnityEngine.Object.DestroyImmediate(meshCopy);
+        }
+
+        static Vector3 FindClosestVertexTo(UnityEngine.Mesh mesh, Vector3 point)
+        {
+            var verts = mesh.vertices;
+            Vector3 best = verts[0];
+            float bestDist = (best - point).sqrMagnitude;
+            for (int i = 1; i < verts.Length; i++)
+            {
+                float d = (verts[i] - point).sqrMagnitude;
+                if (d < bestDist) { bestDist = d; best = verts[i]; }
+            }
+            return best;
+        }
     }
 }

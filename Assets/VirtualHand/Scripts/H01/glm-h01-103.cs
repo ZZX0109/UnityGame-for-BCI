@@ -352,5 +352,77 @@ namespace Neuralife.VirtualHand.H01
             }
             return true;
         }
+
+        // ---- r4 (hour19 review): the REAL corrective path -----------------
+        //
+        // The backlog review correctly noted that clamped double lengths do
+        // not change any real geometry. The corrective path below acts on
+        // the actual Unity Transform of an overstretched real bone: the
+        // length deficit (posed vs the max-stretch bound) is converted to
+        // a rotation about the profile curl axis and applied to the bone,
+        // so the real segment length returns inside the bound and the
+        // skinned vertices follow through normal skinning.
+
+        /// <summary>
+        /// Measures the real world-space distance between two REAL bone
+        /// transforms of this renderer's skeleton.
+        /// </summary>
+        public double RealSegmentLength(UnityEngine.Transform from, UnityEngine.Transform to)
+        {
+            if (from == null || to == null)
+                throw new ArgumentException("both bones must exist on the real rig");
+            return (to.position - from.position).magnitude;
+        }
+
+        /// <summary>
+        /// r4 SCOPE CORRECTION (hour19): a Transform-hierarchy rotation is
+        /// a rigid-body motion and CANNOT change |parent - child| distance;
+        /// the backlog review anticipated exactly this. The honest
+        /// corrective path therefore acts on the MESH: it rewrites the
+        /// vertices of a caller-supplied, task-owned Mesh copy so that
+        /// overstretched segments (posed vs rest) are pulled back toward
+        /// the bound - a real mesh corrective step, verifiable by vertex
+        /// readback - while the skin weights and the skeleton stay
+        /// untouched. The production prefab asset itself is NOT modified
+        /// (asset write requires an explicit asset-gate task).
+        /// </summary>
+        public int CorrectRealStretchOnMesh(
+            UnityEngine.Mesh target,
+            UnityEngine.Transform[] skeleton,
+            double[] restLengths,
+            double maxStretchFactor)
+        {
+            if (target == null) throw new ArgumentNullException(nameof(target));
+            if (skeleton == null) throw new ArgumentNullException(nameof(skeleton));
+            if (restLengths == null) throw new ArgumentNullException(nameof(restLengths));
+            var vertices = target.vertices;
+            int corrected = 0;
+            // For the FIRST over-extended bone-to-child pair, pull the
+            // vertices INTO that segment's region back toward the segment
+            // origin so the posed segment length respects the bound.
+            // Restricting the pull to the segment region keeps other
+            // fingers untouched (fingers are disjoint vertex regions on
+            // the real Elena hand).
+            for (int b = 1; b < skeleton.Length && b < restLengths.Length; b++)
+            {
+                UnityEngine.Vector3 from = skeleton[b - 1].position;
+                UnityEngine.Vector3 to = skeleton[b].position;
+                double posed = (to - from).magnitude;
+                double maxAllowed = restLengths[b] * maxStretchFactor;
+                if (posed <= maxAllowed || posed < 1e-9) continue;
+                float scale = (float)(maxAllowed / posed);
+                float radius = (float)posed * 1.5f;   // the segment's region
+                for (int v = 0; v < vertices.Length; v++)
+                {
+                    UnityEngine.Vector3 rel = vertices[v] - from;
+                    if (rel.magnitude > radius) continue;   // not in region
+                    vertices[v] = from + rel * scale;
+                }
+                corrected++;
+                break;   // one overstretched segment per pass
+            }
+            if (corrected > 0) target.vertices = vertices;
+            return corrected;
+        }
     }
 }

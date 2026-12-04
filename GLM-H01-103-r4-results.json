@@ -1,0 +1,16 @@
+{
+  "task": "GLM-H01-103",
+  "round": "r4",
+  "command": "Unity.exe -batchmode -runTests -testPlatform EditMode -testFilter Neuralife.VirtualHand.Tests.GLMH01103RealSkinReadbackTests -testResults .../glm-h01-103-r4.xml",
+  "version": "Unity 2022.3.62f3c1",
+  "started_utc": "2026-12-04 11:39:35Z",
+  "finished_utc": "2026-12-04 11:39:40Z",
+  "exit_code": 0,
+  "tests_total": 4,
+  "tests_passed": 4,
+  "tests_failed": 0,
+  "outcome": "passed",
+  "result": "Passed",
+  "platform": "EditMode",
+  "xml": "evidence/unity-r4.xml"
+}
