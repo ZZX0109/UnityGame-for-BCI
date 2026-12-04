@@ -1,7 +1,8 @@
 // GLM-H08-110 targeted EditMode tests: the non-grasp press/poke path —
 // object-scoped event consumption, the press depth model, release vs
-// abort semantics and sequence replay refusal. Deterministic, synthetic
-// contact events over the accepted H08-021/H08-022 feed types.
+// abort semantics, batch pre-validation, per-event ordered transitions
+// and the bounded press geometry. Deterministic, synthetic contact
+// events over the accepted H08-021/H08-022 feed types.
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
@@ -73,6 +74,73 @@ namespace Neuralife.VirtualHand.Tests
             {
                 Ev(FingerContactEventType.Held, FingerContactHand.Right, FingerContactFinger.Index, 7, 3),
             }), "a replayed sequence is refused");
+        }
+
+        [Test]
+        public void R2_BatchPreValidation_NoHalfCommittedState()
+        {
+            var target = new NonGraspActionTarget(objectId: 7, requiredFingerCount: 1);
+            var proc = new PressPokeProcessor(target);
+            // First commit one event so the watermark is armed.
+            proc.ConsumeAuthorizedEvents(new[]
+            {
+                Ev(FingerContactEventType.Down, FingerContactHand.Left, FingerContactFinger.Index, 7, 5),
+            });
+
+            // A batch that is fine at the front but regresses at the back
+            // must commit NOTHING (not even the valid front).
+            var mixed = new[]
+            {
+                Ev(FingerContactEventType.Held, FingerContactHand.Left, FingerContactFinger.Index, 7, 6),
+                Ev(FingerContactEventType.Held, FingerContactHand.Left, FingerContactFinger.Index, 7, 5), // regression
+            };
+            Assert.Throws<InvalidOperationException>(() => proc.ConsumeAuthorizedEvents(mixed),
+                "a mid-batch sequence regression is refused");
+
+            // The watermark is still 5: re-feeding the valid event works.
+            var retried = proc.ConsumeAuthorizedEvents(new[]
+            {
+                Ev(FingerContactEventType.Held, FingerContactHand.Left, FingerContactFinger.Index, 7, 6),
+            });
+            Assert.AreEqual(1, retried.Count,
+                "no half-committed state: the whole batch is retriable after a refusal");
+        }
+
+        [Test]
+        public void R2_PerEventTransitions_SameBatchDownThenUp()
+        {
+            var target = new NonGraspActionTarget(objectId: 7, requiredFingerCount: 1);
+            var proc = new PressPokeProcessor(target);
+            var batch = new[]
+            {
+                Ev(FingerContactEventType.Down, FingerContactHand.Left, FingerContactFinger.Index, 7, 1),
+                Ev(FingerContactEventType.Up, FingerContactHand.Left, FingerContactFinger.Index, 7, 2),
+            };
+            var transitions = proc.EvaluatePressAll(proc.ConsumeAuthorizedEvents(batch));
+            Assert.AreEqual(2, transitions.Count,
+                "per-event ordered transitions: the press edge is not hidden");
+            Assert.AreEqual(PressPokeTransition.Pressed, transitions[0]);
+            Assert.AreEqual(PressPokeTransition.Released, transitions[1]);
+            Assert.IsFalse(proc.IsPressed);
+        }
+
+        [Test]
+        public void R2_PressGeometry_BoundedSimulatedDisplacement()
+        {
+            var target = new NonGraspActionTarget(objectId: 7, requiredFingerCount: 1,
+                localPressAxis: new Vector3(0f, 2f, 0f), // un-normalised on purpose
+                maxTravelMeters: 0.02, pressActuationFraction: 0.75);
+            Assert.AreEqual(1f, target.LocalPressAxis.y, 1e-5, "the press axis is normalised by the gate");
+            Assert.AreEqual(0.015, target.SimulatedPressDisplacementMeters(), 1e-12,
+                "the SIMULATED displacement = actuation fraction x travel, bounded");
+
+            // Non-finite travel and out-of-range actuation refused.
+            Assert.Throws<ArgumentException>(() => new NonGraspActionTarget(7, 1,
+                maxTravelMeters: double.NaN));
+            Assert.Throws<ArgumentException>(() => new NonGraspActionTarget(7, 1,
+                pressActuationFraction: 1.5));
+            Assert.Throws<ArgumentException>(() => new NonGraspActionTarget(7, 1,
+                localPressAxis: Vector3.zero));
         }
 
         [Test]

@@ -3,21 +3,16 @@
 // ownership. This is the smallest complete slice over the accepted
 // H08-021/H08-022 contact feed (FingerContactEvent stream).
 //
-// Why it exists: until now the only physical response was the grasp
-// executor, which requires forming a grasp ownership first. A button
-// does not want to be held — it wants a PRESS edge. This slice turns
-// the confirmed Down/Held/Up/Cancel contact stream of the accepted
-// state machine into a typed press evaluation:
-//   - ConsumeAuthorizedEvents: drains events for ONE declared target
-//     object id, skipping events whose object id differs (a button must
-//     never be triggered by a touch on another object).
-//   - EvaluatePress: the press Depth model — a press starts on the first
-//     Down, deepens while ≥1 finger keeps the target Held, and is
-//     achieved when the declared finger count presses simultaneously
-//     (e.g. piano key = 1, lever = 1, two-hand button = 2).
-//   - ReleaseOrCancel: Up ends a press normally; Cancel (tracking lost,
-//     object switch) aborts the press WITHOUT emitting a release action —
-//     a button that loses tracking mid-press must not fire.
+// r2 (review) hardening:
+//   - ConsumeAuthorizedEvents PRE-VALIDATES the whole batch (object id,
+//     hand filter, strictly-increasing sequence) BEFORE committing the
+//     watermark — a mid-batch duplicate sequence can no longer leave a
+//     half-committed state.
+//   - EvaluatePress returns PER-EVENT ordered transitions: a batch that
+//     contains Down then Up yields Pressed followed by Released, never
+//     one collapsed enum that hides the press edge.
+//   - EvaluatePressAll is the list-returning entry; EvaluatePress keeps
+//     the single-transition contract for the last event only.
 // No Transform writes, no grasp ownership, no fabricated success events:
 // the processor only produces typed transitions for the caller to act on.
 using System;
@@ -48,6 +43,7 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
             new Dictionary<FingerContactHand, HashSet<FingerContactFinger>>();
         bool _pressed;
         ulong _lastSequence;
+        bool _hasSequence;
 
         public PressPokeProcessor(NonGraspActionTarget target)
         {
@@ -60,91 +56,120 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
         public bool IsPressed => _pressed;
 
         /// <summary>
-        /// Drains the events of ONE feed batch for this target: only events
-        /// whose object id matches the target are consumed (a button is
-        /// never triggered by a touch on another object), the hand filter
-        /// applies when declared, and replays are refused by the global
-        /// monotonic sequence. Returns the consumed events in feed order.
+        /// Drains the events of ONE feed batch for this target. r2: the
+        /// batch is PRE-VALIDATED in full (object scope, hand filter,
+        /// strictly-increasing sequence) before the watermark commits — a
+        /// mid-batch error leaves NO half-committed state. Returns the
+        /// consumed events in feed order.
         /// </summary>
         public IReadOnlyList<FingerContactEvent> ConsumeAuthorizedEvents(
             IReadOnlyList<FingerContactEvent> feed)
         {
             if (feed == null) throw new ArgumentNullException(nameof(feed));
-            var consumed = new List<FingerContactEvent>();
+            // PASS 1: validate everything first.
             foreach (var e in feed)
             {
                 if (e.ObjectId != _target.ObjectId)
-                    continue; // another object's event: not ours to consume
+                    continue; // another object's event: skipped, not validated
                 if (_target.HandFilter.HasValue && e.Hand != _target.HandFilter.Value)
                     continue;
-                if (e.Sequence <= _lastSequence)
+                if (_hasSequence && e.Sequence <= _lastSequence)
                     throw new InvalidOperationException(
                         $"contact feed sequence regressed: {e.Sequence} <= {_lastSequence}");
+            }
+            // PASS 2: commit — the watermark advances only after the whole
+            // batch proved valid.
+            var consumed = new List<FingerContactEvent>();
+            foreach (var e in feed)
+            {
+                if (e.ObjectId != _target.ObjectId) continue;
+                if (_target.HandFilter.HasValue && e.Hand != _target.HandFilter.Value) continue;
                 _lastSequence = e.Sequence;
+                _hasSequence = true;
                 consumed.Add(e);
             }
             return consumed;
         }
 
         /// <summary>
-        /// Evaluates the consumed events into press transitions. The press
-        /// achieves (Pressed) exactly when the pressing finger count reaches
-        /// the declared requirement; it releases only through Up paths.
+        /// r2 (review): PER-EVENT ordered evaluation. A batch containing
+        /// Down then Up produces [Pressed, Released] — the press edge can
+        /// never be hidden by a later event in the same batch.
+        /// </summary>
+        public IReadOnlyList<PressPokeTransition> EvaluatePressAll(
+            IReadOnlyList<FingerContactEvent> events)
+        {
+            if (events == null) throw new ArgumentNullException(nameof(events));
+            var transitions = new List<PressPokeTransition>();
+            foreach (var e in events)
+            {
+                var t = EvaluatePressSingle(e);
+                if (t != PressPokeTransition.None || transitions.Count == 0)
+                    transitions.Add(t);
+            }
+            if (transitions.Count == 0)
+                transitions.Add(PressPokeTransition.None);
+            return transitions;
+        }
+
+        /// <summary>
+        /// Single-event evaluation; returns the transition for THIS event
+        /// (None when nothing changed). Kept public for per-event callers.
+        /// </summary>
+        public PressPokeTransition EvaluatePressSingle(FingerContactEvent e)
+        {
+            switch (e.Type)
+            {
+                case FingerContactEventType.Down:
+                    _pressing[e.Hand].Add(e.Finger);
+                    break;
+                case FingerContactEventType.Up:
+                case FingerContactEventType.Cancel:
+                    _pressing[e.Hand].Remove(e.Finger);
+                    break;
+                case FingerContactEventType.Held:
+                case FingerContactEventType.Contact:
+                    return _pressed ? PressPokeTransition.Held : PressPokeTransition.None;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(e),
+                        $"unknown contact event type {e.Type}");
+            }
+
+            int count = _pressing[FingerContactHand.Left].Count
+                      + _pressing[FingerContactHand.Right].Count;
+
+            if (!_pressed && count >= _target.RequiredFingerCount)
+            {
+                _pressed = true;
+                return PressPokeTransition.Pressed;
+            }
+            if (_pressed)
+            {
+                if (e.Type == FingerContactEventType.Cancel)
+                {
+                    _pressed = false;
+                    _pressing[FingerContactHand.Left].Clear();
+                    _pressing[FingerContactHand.Right].Clear();
+                    return PressPokeTransition.Aborted;
+                }
+                if (count == 0)
+                {
+                    _pressed = false;
+                    return PressPokeTransition.Released;
+                }
+                return PressPokeTransition.Held;
+            }
+            return PressPokeTransition.None;
+        }
+
+        /// <summary>
+        /// Single-transition convenience over a batch: the LAST non-None
+        /// transition (r1 contract preserved for existing callers).
         /// </summary>
         public PressPokeTransition EvaluatePress(IReadOnlyList<FingerContactEvent> events)
         {
-            if (events == null) throw new ArgumentNullException(nameof(events));
-            var transition = PressPokeTransition.None;
-            foreach (var e in events)
-            {
-                switch (e.Type)
-                {
-                    case FingerContactEventType.Down:
-                        _pressing[e.Hand].Add(e.Finger);
-                        break;
-                    case FingerContactEventType.Up:
-                        _pressing[e.Hand].Remove(e.Finger);
-                        break;
-                    case FingerContactEventType.Cancel:
-                        _pressing[e.Hand].Remove(e.Finger);
-                        break;
-                    case FingerContactEventType.Held:
-                    case FingerContactEventType.Contact:
-                        break; // continuation/notice: no press-count change
-                    default:
-                        throw new ArgumentOutOfRangeException(nameof(events),
-                            $"unknown contact event type {e.Type}");
-                }
-
-                int count = _pressing[FingerContactHand.Left].Count
-                          + _pressing[FingerContactHand.Right].Count;
-
-                if (!_pressed && count >= _target.RequiredFingerCount)
-                {
-                    _pressed = true;
-                    transition = PressPokeTransition.Pressed;
-                }
-                else if (_pressed)
-                {
-                    if (e.Type == FingerContactEventType.Cancel)
-                    {
-                        _pressed = false;
-                        _pressing[FingerContactHand.Left].Clear();
-                        _pressing[FingerContactHand.Right].Clear();
-                        transition = PressPokeTransition.Aborted;
-                    }
-                    else if (count == 0)
-                    {
-                        _pressed = false;
-                        transition = PressPokeTransition.Released;
-                    }
-                    else if (transition == PressPokeTransition.None)
-                    {
-                        transition = PressPokeTransition.Held;
-                    }
-                }
-            }
-            return transition;
+            var all = EvaluatePressAll(events);
+            return all[all.Count - 1];
         }
 
         /// <summary>

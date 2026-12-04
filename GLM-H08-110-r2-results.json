@@ -1,0 +1,11 @@
+{
+  "task": "GLM-H08-110",
+  "round": "r2",
+  "testFilter": "Neuralife.VirtualHand.Tests.PressPokeProcessorTests",
+  "platform": "EditMode",
+  "result": "Passed",
+  "passed": 7,
+  "failed": 0,
+  "total": 7,
+  "xml": "evidence/unity-r2.xml"
+}
