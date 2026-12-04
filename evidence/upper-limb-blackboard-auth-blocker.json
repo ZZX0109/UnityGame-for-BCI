@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "neuralife.blackboard-registration-blocker/1.0.0",
+  "capturedAt": "2026-12-04",
+  "attemptedOperation": "codex-h06-130-register-20261204-v1",
+  "taskId": "CODEX-H06-130",
+  "taskSpecPath": "docs/BLACKBOARD/CODEX-H06-130.v1.json",
+  "taskSpecSha256": "fcb90df80932e8c3ba17442d51e0bef291514b5a3a3aaea45e3271f9f351ee6b",
+  "blackboardPath": "C:\\Users\\Ait\\Desktop\\Neuralife\\ops\\virtual-hand-dev\\blackboard.md",
+  "blackboardVersionAtPreflight": 2225,
+  "blackboardVersionAfterAttempt": 2225,
+  "taskRegistered": false,
+  "operationApplied": false,
+  "cliError": "missing role token environment variable: NEURALIFE_CODEX_TOKEN",
+  "credentialPresence": {
+    "process": false,
+    "userProfile": false,
+    "machine": false
+  },
+  "mutationCommitted": false,
+  "nextAction": "Re-run the same add-task operation after the approved secret adapter supplies NEURALIFE_CODEX_TOKEN to the Codex process; then transition the task TODO -> IN_PROGRESS -> REVIEW_PENDING."
+}

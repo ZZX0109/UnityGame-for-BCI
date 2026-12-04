@@ -1,0 +1,201 @@
+{
+  "id": "CODEX-H06-130",
+  "title": "Bilateral upper-limb core and lab",
+  "h_module": "H06",
+  "phase": "P1-BILATERAL-UPPER-LIMB-FOUNDATION",
+  "owner": "codex",
+  "spec_version": 1,
+  "priority": "P0",
+  "problem": "The approved Virtual Hand baseline had no unified bilateral seven-channel upper-limb control, end-effector IK, replayable motion record, or runnable UpperLimbLab. Object pickup, handover, and one-hand fixation must remain attached to the existing physical interaction authority.",
+  "current_code": "Baseline a0fb6473cadd44de2255b57c502783893540dea2 contains SeatedArmSolver, FullBodyPoseController, Elena left/right hand rigs, VirtualHandHost, HandInputRouter, and the physical-grasp executor. The upper-limb task layer is newly committed on the isolated codex/upper-limb-core-r1 branch; the shared FreeHandSandbox prerequisite remains BLOCKED.",
+  "dependencies": [
+    "Baseline SeatedArmSolver reach clamp and pole continuity",
+    "Baseline FullBodyPoseController and calibrated bilateral arm transforms",
+    "Existing Elena hand rigs, VirtualHandHost, HandInputRouter, and 20-channel hand frame contract",
+    "Existing PhysicalGraspExecutor as the only object binding and physics authority",
+    "FreeHandSandbox acceptance is required before claiming physical grasp, handover, or fixed-object tasks"
+  ],
+  "workdir": "C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261204/codex-upper-limb-core-r1",
+  "git_baseline": "Unity subrepo baseline a0fb6473cadd44de2255b57c502783893540dea2; final local commits 45ad50a and 98e7e450d3f255efc16a4bb0e49c24934efaf426 on codex/upper-limb-core-r1",
+  "targets": {
+    "files": [
+      "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbKinematics.cs",
+      "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs",
+      "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbReplayPlayer.cs",
+      "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbTraceRecorder.cs",
+      "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbPhysicalGraspPort.cs",
+      "Assets/VirtualHand/Scripts/Runtime/Body/FullBodyPoseController.cs",
+      "Assets/VirtualHand/Scripts/Editor/UpperLimbLabBuilder.cs",
+      "Assets/VirtualHand/Experiments/UpperLimbCore/NeuralifeUpperLimbLab.unity",
+      "Assets/VirtualHand/Tests/UpperLimbCoreTests.cs",
+      "docs/UPPER_LIMB_CORE.md",
+      "evidence/upper-limb-object-task-blocker.json"
+    ],
+    "classes": [
+      "UpperLimbKinematics",
+      "BilateralUpperLimbController",
+      "UpperLimbReplayPlayer",
+      "UpperLimbTraceRecorder",
+      "UpperLimbPhysicalGraspPort",
+      "UpperLimbLabPanel",
+      "UpperLimbLabBuilder"
+    ],
+    "functions": [
+      "forward kinematics and bounded damped-least-squares wrist IK",
+      "independent left/right joint and wrist targets through VirtualHandHost/HandInputRouter",
+      "single-writer pose application through FullBodyPoseController",
+      "read-only PhysicalGraspExecutor binding snapshot adapter"
+    ]
+  },
+  "change_plan": {
+    "add": [
+      "bilateral seven-channel joint state, ROM profile, FK/IK, speed limiting, provenance and versioned replay",
+      "four-mode lab scene: joint control, wrist IK, bimanual coordination and replay",
+      "single-writer pose integration with the existing calibrated avatar and Elena hand rigs",
+      "read-only adapter and status panel for the existing physical-grasp binding",
+      "reproducible FreeHandSandbox blocker capture with dependency state and hashes"
+    ],
+    "modify": [
+      "FullBodyPoseController only to expose calibrated arm geometry and apply the single accepted upper-limb pose",
+      "lab builder and panel only for the task-owned scene, diagnostic view, lighting and blocker state"
+    ],
+    "preserve": [
+      "existing Host/Router/HandRigDriver route and hand data contract",
+      "existing SeatedArmSolver reach and elbow-pole behavior",
+      "existing contact FSM, BimanualGraspCoordinator, PhysicalGraspExecutor, and object authority",
+      "main workspace dirty changes, formal project branches, and all existing physical-grasp scenes"
+    ]
+  },
+  "algorithm": {
+    "method": "Seven anatomical channels per arm (three shoulder, elbow flexion, forearm pronation/supination, two wrist channels); calibrated segment geometry; ROM-clamped FK; bounded damped-least-squares IK with existing SeatedArmSolver reach clamp and elbow continuity; independent side smoothing and source lineage.",
+    "rationale": "A shared kinematic/control path supports unpreset bilateral reach and replay while retaining fixed segment lengths and the existing single skeleton writer. Object ownership and physics remain in the accepted shared grasp chain."
+  },
+  "io": {
+    "inputs": [
+      "left/right joint angles in degrees or wrist target pose in body-space metres and quaternion",
+      "source lane PRESET, SIMULATED, or REPLAY, source id, monotonic per-side timestamp, epoch and revision",
+      "existing physical executor binding snapshot for read-only task observation"
+    ],
+    "outputs": [
+      "left/right joint angles, shoulder/elbow/wrist pose and 20-channel hand frame through Host/Router",
+      "requested and solved wrist pose, residual, clamp status, timestamp and provenance",
+      "read-only physical binding data: object id, authoritative owner, target/actual world pose, slip and binding generation"
+    ]
+  },
+  "data_contract": {
+    "coordinates": [
+      "body-space relative to the calibrated pelvis transform",
+      "tracking-origin input pose through the existing Host/Router frame",
+      "physical binding snapshots remain in Unity world space and are not converted into authority"
+    ],
+    "units": ["metres", "degrees", "seconds", "quaternion xyzw"],
+    "provenance": [
+      "PRESET, SIMULATED, and REPLAY only in the software adapter",
+      "REPLAY preserves original source in separate metadata",
+      "DEVICE_ESTIMATE and SENSOR_MEASURED are refused absent a qualified device source"
+    ],
+    "permissions": [
+      "software simulation only",
+      "read-only PhysicalGraspExecutor access",
+      "no human or clinical experiments"
+    ]
+  },
+  "steps": [
+    "Audit and reuse the approved baseline solver, avatar rig, Host and Router.",
+    "Implement bilateral geometry capture, seven-channel FK/IK, ROM and continuous updates.",
+    "Build the four-mode scene with traces, replay and diagnostic controls.",
+    "Add a read-only adapter to existing physical binding snapshots; refuse when executor or binding is absent.",
+    "Capture the current FreeHandSandbox dependency blocker and leave physical-object task claims gated.",
+    "Run targeted EditMode tests, build the scene and Windows player, execute the two-target runtime smoke, commit locally, and submit for independent review."
+  ],
+  "edge_cases": [
+    "unreachable wrist targets are reach-clamped and report residual",
+    "ROM violation is clamped while segment lengths stay fixed",
+    "left and right targets remain independent and timestamps monotonic",
+    "invalid replay frames and unauthorized sensor provenance are refused",
+    "missing/disabled physical executor and missing binding fail closed",
+    "snapshot object-id mismatch or non-finite pose/metrics are rejected",
+    "handover and fixed-object actions remain blocked while FreeHandSandbox dependencies are unmet"
+  ],
+  "experiments": [
+    "Unity EditMode UpperLimbCoreTests: 8 passed, 0 failed",
+    "Windows player runtime smoke: both sides admitted through Host, reached different targets, SIMULATED provenance, measured=false",
+    "Read-only port maps an authoritative snapshot for the matching object id and refuses an unconfigured executor",
+    "Visual runtime screenshot confirms bilateral avatar movement and explicit object-task gate"
+  ],
+  "tests": {
+    "unit": [
+      "segment lengths and ROM clamp",
+      "reachable IK convergence and unreachable target handling",
+      "replay schema and per-side frame validation",
+      "provenance refusal",
+      "scene binding and single writer",
+      "physical binding mapping, requested object-id isolation, and missing executor refusal"
+    ],
+    "integration": [
+      "Unity 2022.3.62f3c1 scene build",
+      "Windows standalone build",
+      "standalone motion smoke through both authorized Host inputs"
+    ],
+    "visual": [
+      "runtime screenshot of visible bilateral arm pose, control panel, and gated object interaction status"
+    ]
+  },
+  "metrics": [
+    "8/8 targeted EditMode tests",
+    "left and right target reached within the smoke tolerance",
+    "left/right Host admissions accepted and provenance SIMULATED",
+    "hasMeasuredInput=false on both sides",
+    "zero direct HandRigDriver writes by upper-limb controller",
+    "zero object transform, ownership, contact FSM, or executor writes by the binding port",
+    "blocker JSON records the exact Blackboard version, task/spec hashes and unmet dependency states"
+  ],
+  "reproduce_commands": [
+    "Unity.exe -batchmode -nographics -projectPath <workdir> -executeMethod Neuralife.VirtualHand.Editor.UpperLimbLabBuilder.Build",
+    "Unity.exe -batchmode -nographics -projectPath <workdir> -runTests -testPlatform EditMode -testFilter Neuralife.VirtualHand.Tests.UpperLimbCoreTests -testResults evidence/upper-limb-tests.xml",
+    "Unity.exe -batchmode -nographics -projectPath <workdir> -executeMethod Neuralife.VirtualHand.Editor.UpperLimbLabBuilder.BuildWindowsPlayer",
+    "NeuralifeUpperLimbLab.exe -upper-limb-motion-smoke -upper-limb-screenshot",
+    "python Tools/capture_upper_limb_object_gate.py --blackboard <blackboard.md> --spec <EXT-FREE-HAND-SANDBOX.v5.json> --output evidence/upper-limb-object-task-blocker.json"
+  ],
+  "artifacts": [
+    "Assets/VirtualHand/Experiments/UpperLimbCore/NeuralifeUpperLimbLab.unity",
+    "evidence/upper-limb-tests.xml",
+    "evidence/upper-limb-motion-smoke.json",
+    "evidence/upper-limb-lab-runtime.png",
+    "evidence/upper-limb-object-task-blocker.json",
+    "evidence/upper-limb-player-build.log",
+    "evidence/upper-limb-player-final.log",
+    "docs/UPPER_LIMB_CORE.md"
+  ],
+  "deliverables": [
+    "local branch codex/upper-limb-core-r1 with commits 45ad50a and 98e7e45",
+    "runnable bilateral upper-limb lab and Windows player outside the repository",
+    "single-writer integration, provenance-aware recording/replay, and read-only physical-grasp binding port",
+    "test, visual, runtime-smoke and current shared-sandbox blocker evidence",
+    "independent review remains pending; object pickup/handover/fixation are not claimed"
+  ],
+  "acceptance": [
+    "The lab permits unpreset left/right seven-channel joint input, wrist IK, asymmetric bilateral coordination, and replay through one shared controller.",
+    "Existing avatar geometry and Elena hands are used; arm bones have a single FullBodyPoseController writer and hand frames route through VirtualHandHost/HandInputRouter.",
+    "Targeted EditMode suite passes 8/8; the built standalone two-target smoke passes with explicit simulated provenance and no measured-input claim.",
+    "A read-only port returns only matching valid PhysicalGraspExecutor binding snapshots and fails closed when no executor/binding is present.",
+    "Shared FreeHandSandbox remains BLOCKED with machine-readable unmet dependencies; no physical grasp, handover, clinical or sensor outcome is declared accepted."
+  ],
+  "downstream_dependencies": [
+    "EXT-FREE-HAND-SANDBOX acceptance for physical pickup, transport, handover, and one-hand fixation/other-hand manipulation",
+    "Independent Codex review of this exact local commit"
+  ],
+  "rollback": [
+    "Revert commits 98e7e45 then 45ad50a in the isolated subrepository only; preserve the main dirty workspace and all parent-repository Blackboard changes."
+  ],
+  "forbidden_scope": [
+    "no duplicate GraspCoordinator, contact state machine, object-owner ledger, or physical executor",
+    "no direct HandRigDriver writes or object transform writes",
+    "no device, human, or clinical claims or experiments",
+    "no push, merge, main-worktree overwrite, dependency install, or Unity version change"
+  ],
+  "authorization": {
+    "source": "User direct request on 2026-12-04 to develop the attached bilateral upper-limb task and the follow-up request to repair; project AGENTS.md permits authorized isolated manual tasks while the formal cycle remains SAFE_STOP.",
+    "scope": "isolated subrepository worktree and local commits only; no push/merge or human/device work"
+  }
+}

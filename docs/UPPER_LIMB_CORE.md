@@ -38,3 +38,7 @@ Use patient-specific limits only after a qualified clinician has assessed the pe
 - The 107.9 MB Windows player built successfully and ran the explicit `-upper-limb-motion-smoke -upper-limb-screenshot` check. Both sides were accepted by Host, reached different targets, retained `SIMULATED` provenance, and reported `hasMeasuredInput=false`.
 - The test result XML, player smoke JSON, runtime screenshot, and Unity logs are saved in `evidence/upper-limb-tests.xml`, `evidence/upper-limb-motion-smoke.json`, `evidence/upper-limb-lab-runtime.png`, `evidence/upper-limb-tests.log`, `evidence/upper-limb-scene-build.log`, `evidence/upper-limb-player-build.log`, and `evidence/upper-limb-player-final.log`.
 - The screenshot and smoke JSON are produced under `Application.persistentDataPath/NeuralifeUpperLimb` only when those command-line flags are supplied. Without either flag the helper remains inert.
+
+## Blackboard handoff
+
+The prepared H06 task specification is `docs/BLACKBOARD/CODEX-H06-130.v1.json`. The controlled `blackboardctl.py add-task` operation was attempted but refused before mutation because the current Codex process has no `NEURALIFE_CODEX_TOKEN`; the task remains unregistered. `evidence/upper-limb-blackboard-auth-blocker.json` records the exact failure without storing a credential. After the approved secret adapter supplies that environment variable, register the same spec with `codex-h06-130-register-20261204-v1`, then transition the new task to `IN_PROGRESS` and `REVIEW_PENDING`. The formal automation cycle remains `SAFE_STOP`.
