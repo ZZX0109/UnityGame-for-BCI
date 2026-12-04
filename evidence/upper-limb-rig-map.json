@@ -1,6 +1,6 @@
 {
     "schemaVersion": "neuralife.upper-limb-rig-map/1.0.0",
-    "generatedAtUtc": "2026-12-04T05:36:17.2158494Z",
+    "generatedAtUtc": "2026-12-04T06:26:15.7364044Z",
     "prefabAssetPath": "Assets/VirtualHand/Prefabs/FirstPersonFullBody.prefab",
     "bodyFrame": "pelvis/bodySpace translation+rotation only; +Y up, +X wearer-right, +Z forward; positions metres; imported scale ignored",
     "skeletonWriter": "FullBodyPoseController",
@@ -19,6 +19,15 @@
         "x": 101.65155792236328,
         "y": 101.65155029296875,
         "z": 101.65155029296875
+    },
+    "trunkCollisionProxy": {
+        "model": "metric-segment-capsules-v1",
+        "lowerLandmarkPath": "BodyRoot/Skeleton/AvatarRoot_1m70/Human.rig/Root/pelvis",
+        "upperLandmarkPath": "BodyRoot/Skeleton/AvatarRoot_1m70/Human.rig/Root/pelvis/spine_01/spine_02/spine_03",
+        "upperArmRadiusM": 0.03999999910593033,
+        "forearmRadiusM": 0.03200000151991844,
+        "trunkRadiusM": 0.14000000059604646,
+        "usePhysicsAuthority": false
     },
     "upperLimbDofMap": [
         "upper-arm: shoulder flexion/abduction/axial rotation",

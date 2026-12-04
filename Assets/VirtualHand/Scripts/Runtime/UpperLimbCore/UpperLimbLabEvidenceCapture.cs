@@ -113,6 +113,23 @@ namespace Neuralife.VirtualHand.UpperLimb
                 smoke.spatialGoalsReached = leftGoalCommand && rightGoalCommand &&
                     leftHasFrame && rightHasFrame && leftFrame.spatialTargetReached &&
                     rightFrame.spatialTargetReached;
+                smoke.leftCollisionStatus = leftHasFrame
+                    ? leftFrame.collisionStatus : UpperLimbCollisionStatus.NotEvaluated;
+                smoke.rightCollisionStatus = rightHasFrame
+                    ? rightFrame.collisionStatus : UpperLimbCollisionStatus.NotEvaluated;
+                smoke.leftCollisionMinimumClearanceM = leftHasFrame
+                    ? leftFrame.collisionMinimumClearanceM : -1f;
+                smoke.rightCollisionMinimumClearanceM = rightHasFrame
+                    ? rightFrame.collisionMinimumClearanceM : -1f;
+                smoke.collisionProxyEvaluated = leftHasFrame && rightHasFrame &&
+                    leftFrame.hasCollisionEvaluation && rightFrame.hasCollisionEvaluation &&
+                    leftFrame.collisionEvaluationModel == UpperLimbCollisionEvaluator.ModelId &&
+                    rightFrame.collisionEvaluationModel == UpperLimbCollisionEvaluator.ModelId;
+                smoke.collisionProxyNonPenetrating = smoke.collisionProxyEvaluated &&
+                    leftFrame.collisionStatus != UpperLimbCollisionStatus.Penetration &&
+                    rightFrame.collisionStatus != UpperLimbCollisionStatus.Penetration &&
+                    leftFrame.collisionStatus != UpperLimbCollisionStatus.InvalidSample &&
+                    rightFrame.collisionStatus != UpperLimbCollisionStatus.InvalidSample;
 
                 bool wasPausedBeforeHandCheck = controller.MotionPaused;
                 controller.PauseMotion();
@@ -162,7 +179,8 @@ namespace Neuralife.VirtualHand.UpperLimb
                     !smoke.leftHasMeasuredInput && !smoke.rightHasMeasuredInput &&
                     smoke.motionFramesAreV2 && smoke.bodyWorldGeometryRecorded &&
                     smoke.handChannelsRecorded && smoke.spatialTargetsConfigured &&
-                    smoke.spatialGoalsReached && smoke.handOnlyInputIndependent;
+                    smoke.spatialGoalsReached && smoke.collisionProxyEvaluated &&
+                    smoke.collisionProxyNonPenetrating && smoke.handOnlyInputIndependent;
                 WriteSmokeResult(smoke);
                 UpperLimbTraceRecorder recorder = FindObjectOfType<UpperLimbTraceRecorder>();
                 if (recorder)
@@ -226,6 +244,12 @@ namespace Neuralife.VirtualHand.UpperLimb
             public bool handChannelsRecorded;
             public bool spatialTargetsConfigured;
             public bool spatialGoalsReached;
+            public bool collisionProxyEvaluated;
+            public bool collisionProxyNonPenetrating;
+            public UpperLimbCollisionStatus leftCollisionStatus;
+            public UpperLimbCollisionStatus rightCollisionStatus;
+            public float leftCollisionMinimumClearanceM;
+            public float rightCollisionMinimumClearanceM;
             public bool handOnlyInputAccepted;
             public bool handOnlyInputIndependent;
         }

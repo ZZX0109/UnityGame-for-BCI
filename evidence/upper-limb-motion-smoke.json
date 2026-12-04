@@ -16,6 +16,12 @@
     "handChannelsRecorded": true,
     "spatialTargetsConfigured": true,
     "spatialGoalsReached": true,
+    "collisionProxyEvaluated": true,
+    "collisionProxyNonPenetrating": true,
+    "leftCollisionStatus": 1,
+    "rightCollisionStatus": 1,
+    "leftCollisionMinimumClearanceM": 0.09191737323999405,
+    "rightCollisionMinimumClearanceM": 0.05549188703298569,
     "handOnlyInputAccepted": true,
     "handOnlyInputIndependent": true
 }

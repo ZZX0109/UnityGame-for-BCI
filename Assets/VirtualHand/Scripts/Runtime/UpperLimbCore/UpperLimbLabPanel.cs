@@ -370,7 +370,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             GUILayout.Label("物体交接与单侧固定操作等待共享 FreeHandSandbox 依赖验收；本场景不模拟抓握动画。", GUI.skin.box);
             GUILayout.Label("速度上限 " + controller.maximumJointSpeedDegPerSecond.ToString("F0") +
                 "°/s · 加速度上限 " + controller.maximumJointAccelerationDegPerSecondSquared.ToString("F0") +
-                "°/s² · 躯干模式 " + controller.TrunkMode + "（仅记录参考，不驱动躯干骨骼）", GUI.skin.box);
+                "°/s² · 躯干模式 " + controller.TrunkMode + "（选择IK目标参考并记录躯干位姿，不驱动躯干骨骼）", GUI.skin.box);
             GUILayout.Label("来源: " + controller.inputProvenance + " · 不代表设备测量或临床评价。", GUI.skin.box);
         }
 

@@ -88,6 +88,78 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void CollisionProxyReportsClearanceAndTrunkPenetrationWithoutPhysicsAuthority()
+        {
+            UpperLimbKinematicPose left = new UpperLimbKinematicPose
+            {
+                shoulderPositionBodyM = new Vector3(-0.32f, 0.90f, 0f),
+                elbowPositionBodyM = new Vector3(-0.32f, 0.55f, 0f),
+                wristPositionBodyM = new Vector3(-0.32f, 0.20f, 0f)
+            };
+            UpperLimbKinematicPose right = new UpperLimbKinematicPose
+            {
+                shoulderPositionBodyM = new Vector3(0.32f, 0.90f, 0f),
+                elbowPositionBodyM = new Vector3(0.32f, 0.55f, 0f),
+                wristPositionBodyM = new Vector3(0.32f, 0.20f, 0f)
+            };
+            UpperLimbCollisionEvaluation clear = UpperLimbCollisionEvaluator.Evaluate(
+                left, 0.03f, 0.025f, Vector3.zero, new Vector3(0f, 1.1f, 0f),
+                0.12f, right, true);
+            Assert.That(clear.status, Is.EqualTo(UpperLimbCollisionStatus.Clear));
+            Assert.That(clear.IsEvaluated, Is.True);
+            Assert.That(clear.evaluatedTrunk, Is.True);
+            Assert.That(clear.evaluatedOppositeArm, Is.True);
+            Assert.That(clear.minimumClearanceM, Is.GreaterThan(0.1f));
+
+            left.shoulderPositionBodyM.x = 0.02f;
+            left.elbowPositionBodyM.x = 0.02f;
+            left.wristPositionBodyM.x = 0.02f;
+            UpperLimbCollisionEvaluation penetration = UpperLimbCollisionEvaluator.Evaluate(
+                left, 0.03f, 0.025f, Vector3.zero, new Vector3(0f, 1.1f, 0f),
+                0.12f, right, true);
+            Assert.That(penetration.status, Is.EqualTo(UpperLimbCollisionStatus.Penetration));
+            Assert.That(penetration.minimumClearanceM, Is.LessThan(-0.1f));
+
+            UpperLimbCollisionEvaluation invalid = UpperLimbCollisionEvaluator.Evaluate(
+                left, 0.03f, 0.025f, Vector3.zero, Vector3.zero, 0.12f, right, true);
+            Assert.That(invalid.status, Is.EqualTo(UpperLimbCollisionStatus.InvalidSample));
+        }
+
+        [Test]
+        public void FixedAndFreeTargetReferenceFramesFollowDifferentTrunkMotionPolicies()
+        {
+            var fixedReference = new UpperLimbTargetReferenceFrame
+            {
+                positionWorldM = new Vector3(-0.2f, 0.1f, 0.3f),
+                rotationWorld = Quaternion.Euler(0f, 12f, 0f)
+            };
+            var movedBodyReference = new UpperLimbTargetReferenceFrame
+            {
+                positionWorldM = new Vector3(0.25f, 0.25f, -0.15f),
+                rotationWorld = Quaternion.Euler(0f, 68f, 0f)
+            };
+            Vector3 targetInReferenceM = new Vector3(0.32f, 0.74f, 0.21f);
+            Quaternion rotationInReference = Quaternion.Euler(28f, -9f, 14f);
+
+            Vector3 fixedWorldTarget = fixedReference.ToWorldPosition(targetInReferenceM);
+            Quaternion fixedWorldRotation = fixedReference.ToWorldRotation(rotationInReference);
+            Vector3 compensatedBodyTarget = movedBodyReference.ToReferencePosition(fixedWorldTarget);
+            Quaternion compensatedBodyRotation = movedBodyReference.ToReferenceRotation(fixedWorldRotation);
+            Vector3 worldTargetAfterTrunkMotion = movedBodyReference.ToWorldPosition(compensatedBodyTarget);
+            Quaternion worldRotationAfterTrunkMotion =
+                movedBodyReference.ToWorldRotation(compensatedBodyRotation);
+
+            Assert.That(fixedReference.IsFinite, Is.True);
+            Assert.That(Vector3.Distance(worldTargetAfterTrunkMotion, fixedWorldTarget), Is.LessThan(0.0001f));
+            Assert.That(Quaternion.Angle(worldRotationAfterTrunkMotion, fixedWorldRotation), Is.LessThan(0.01f));
+
+            Vector3 freeWorldTarget = movedBodyReference.ToWorldPosition(targetInReferenceM);
+            Assert.That(Vector3.Distance(freeWorldTarget, fixedWorldTarget), Is.GreaterThan(0.1f));
+            Assert.That(Vector3.Distance(
+                movedBodyReference.ToReferencePosition(freeWorldTarget), targetInReferenceM), Is.LessThan(0.0001f));
+        }
+
+        [Test]
         public void InverseKinematicsUsesExistingReachSolverForUnreachableTargets()
         {
             UpperLimbArmGeometry geometry = UpperLimbArmGeometry.CreateLaboratoryDefault(
@@ -410,11 +482,13 @@ namespace Neuralife.VirtualHand.Tests
                 {
                     recordType = "upper_limb_motion_frame",
                     schemaVersion = 2,
-                    collisionStatus = UpperLimbCollisionStatus.NotEvaluated
+                    collisionStatus = UpperLimbCollisionStatus.NotEvaluated,
+                    targetReferenceFramePositionWorldM = new Vector3(0.1f, 0.2f, 0.3f)
                 };
                 string json = JsonUtility.ToJson(frame);
                 Assert.That(json, Does.Contain("\"schemaVersion\":2"));
                 Assert.That(json, Does.Contain("\"collisionStatus\":0"));
+                Assert.That(json, Does.Contain("targetReferenceFramePositionWorldM"));
                 Assert.That(json, Does.Contain("upper_limb_motion_frame"));
             }
             finally

@@ -38,6 +38,16 @@ namespace Neuralife.VirtualHand.UpperLimb
         };
         [Min(0f)] public float spatialTargetContactRadiusM = 0.05f;
 
+        [Header("Geometric collision monitor (not a physics authority)")]
+        [Tooltip("Lower and upper torso landmarks used by the metric capsule proxy.")]
+        public Transform trunkCollisionLower;
+        public Transform trunkCollisionUpper;
+        [Min(0.001f)] public float upperArmCollisionRadiusM = 0.04f;
+        [Min(0.001f)] public float forearmCollisionRadiusM = 0.032f;
+        [Min(0.001f)] public float trunkCollisionRadiusM = 0.14f;
+        [Min(0f)] public float collisionContactMarginM = 0.005f;
+        [Min(0f)] public float collisionPenetrationToleranceM = 0.005f;
+
         [Header("Control profile")]
         public UpperLimbRomProfile romProfile = UpperLimbRomProfile.LabDefault;
         public UpperLimbIkOptions ikOptions = UpperLimbIkOptions.Default;
@@ -87,8 +97,12 @@ namespace Neuralife.VirtualHand.UpperLimb
         Vector3 _rightIkTarget;
         Vector3 _leftReachableIkTarget;
         Vector3 _rightReachableIkTarget;
+        Vector3 _leftIkReferenceTarget;
+        Vector3 _rightIkReferenceTarget;
         Quaternion _leftIkRotation = Quaternion.identity;
         Quaternion _rightIkRotation = Quaternion.identity;
+        Quaternion _leftIkReferenceRotation = Quaternion.identity;
+        Quaternion _rightIkReferenceRotation = Quaternion.identity;
         UpperLimbIkStatus _leftIkStatus;
         UpperLimbIkStatus _rightIkStatus;
         UpperLimbInputProvenance _replayOriginalProvenance = UpperLimbInputProvenance.Unknown;
@@ -96,6 +110,8 @@ namespace Neuralife.VirtualHand.UpperLimb
         string _lastAdmissionError = string.Empty;
         Vector3 _trunkReferencePositionWorld;
         Quaternion _trunkReferenceRotationWorld = Quaternion.identity;
+        UpperLimbTargetReferenceFrame _trunkReferenceFrame;
+        bool _hasTrunkReferenceFrame;
         Transform _leftHandRoot;
         Transform _rightHandRoot;
 
@@ -118,14 +134,16 @@ namespace Neuralife.VirtualHand.UpperLimb
             ResolveReferences();
             if (applyNaturalSeatedPoseOnStart && bodyController)
                 bodyController.ApplyPose(FullBodyPoseController.PoseNaturalSeated);
-            RefreshSpatialTargets();
             EnsureHandControlArrays();
             ResolveHandRoots();
             if (bodySpace)
             {
                 _trunkReferencePositionWorld = bodySpace.position;
                 _trunkReferenceRotationWorld = bodySpace.rotation;
+                _trunkReferenceFrame = UpperLimbTargetReferenceFrame.FromTransform(bodySpace);
+                _hasTrunkReferenceFrame = _trunkReferenceFrame.IsFinite;
             }
+            RefreshSpatialTargets();
             _leftCurrent = romProfile.Clamp(leftTarget, out _);
             _rightCurrent = romProfile.Clamp(rightTarget, out _);
             _leftReady = _rightReady = true;
@@ -152,6 +170,11 @@ namespace Neuralife.VirtualHand.UpperLimb
             float dt = Time.deltaTime;
             if (!(dt > 0f) || float.IsNaN(dt) || float.IsInfinity(dt))
                 return;
+
+            if (_leftHasIkTarget)
+                RefreshActiveIkTarget(SeatedHandSide.Left);
+            if (_rightHasIkTarget)
+                RefreshActiveIkTarget(SeatedHandSide.Right);
 
             if (_motionPaused)
             {
@@ -245,8 +268,10 @@ namespace Neuralife.VirtualHand.UpperLimb
         }
 
         /// <summary>
-        /// Solves a target in body-space metres. The requested pose and the
-        /// reachable target remain available separately in the returned record.
+        /// Solves a target in the selected trunk-reference frame, in metres.
+        /// FixedReference anchors that frame at startup; other modes use the
+        /// current bodySpace. The returned values distinguish requested and
+        /// reachable targets in the current body frame.
         /// </summary>
         public bool TrySetWristTarget(
             SeatedHandSide side, Vector3 targetBodyM, Quaternion targetRotationBody,
@@ -257,9 +282,22 @@ namespace Neuralife.VirtualHand.UpperLimb
                 return false;
             if (!bodyController.TryGetUpperLimbGeometry(side, out UpperLimbArmGeometry geometry))
                 return false;
+            UpperLimbTargetReferenceFrame referenceFrame = GetTargetReferenceFrame();
+            if (!referenceFrame.IsFinite)
+            {
+                RejectInput(side, "The selected trunk target-reference frame is invalid.");
+                return false;
+            }
+            Vector3 targetWorld = referenceFrame.ToWorldPosition(targetBodyM);
+            Quaternion targetWorldRotation = referenceFrame.ToWorldRotation(targetRotationBody.normalized);
+            Vector3 targetCurrentBodyM = UpperLimbCoordinateFrames.WorldToBodyPosition(
+                bodySpace, targetWorld);
+            Quaternion targetCurrentBodyRotation = UpperLimbCoordinateFrames.WorldToBodyRotation(
+                bodySpace, targetWorldRotation);
             UpperLimbJointAngles initial = side == SeatedHandSide.Left ? _leftCurrent : _rightCurrent;
             result = UpperLimbKinematics.SolveInverse(
-                geometry, romProfile, initial, targetBodyM, targetRotationBody, ikOptions);
+                geometry, romProfile, initial, targetCurrentBodyM,
+                targetCurrentBodyRotation, ikOptions);
             if (!result.IsValid)
             {
                 RejectInput(side, "Wrist target could not be solved from the current rig geometry.");
@@ -270,19 +308,23 @@ namespace Neuralife.VirtualHand.UpperLimb
             if (side == SeatedHandSide.Left)
             {
                 _leftHasIkTarget = true;
-                _leftIkTarget = targetBodyM;
+                _leftIkReferenceTarget = targetBodyM;
+                _leftIkReferenceRotation = targetRotationBody.normalized;
+                _leftIkTarget = targetCurrentBodyM;
                 _leftReachableIkTarget = result.reachableWristBodyM;
                 _leftLimitMask = romProfile.GetActiveLimitMask(result.jointAngles);
-                _leftIkRotation = targetRotationBody.normalized;
+                _leftIkRotation = targetCurrentBodyRotation;
                 _leftIkStatus = result.status;
             }
             else
             {
                 _rightHasIkTarget = true;
-                _rightIkTarget = targetBodyM;
+                _rightIkReferenceTarget = targetBodyM;
+                _rightIkReferenceRotation = targetRotationBody.normalized;
+                _rightIkTarget = targetCurrentBodyM;
                 _rightReachableIkTarget = result.reachableWristBodyM;
                 _rightLimitMask = romProfile.GetActiveLimitMask(result.jointAngles);
-                _rightIkRotation = targetRotationBody.normalized;
+                _rightIkRotation = targetCurrentBodyRotation;
                 _rightIkStatus = result.status;
             }
             return true;
@@ -298,7 +340,13 @@ namespace Neuralife.VirtualHand.UpperLimb
                 RejectInput(side, "No spatial target is configured for this side.");
                 return false;
             }
-            Vector3 targetBody = UpperLimbCoordinateFrames.WorldToBodyPosition(bodySpace, target.position);
+            UpperLimbTargetReferenceFrame referenceFrame = GetTargetReferenceFrame();
+            if (!referenceFrame.IsFinite)
+            {
+                RejectInput(side, "The selected trunk target-reference frame is invalid.");
+                return false;
+            }
+            Vector3 targetBody = referenceFrame.ToReferencePosition(target.position);
             Transform wrist = side == SeatedHandSide.Left ? bodyController.leftWrist :
                 side == SeatedHandSide.Right ? bodyController.rightWrist : null;
             if (!wrist)
@@ -306,8 +354,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 RejectInput(side, "The selected side has no bound wrist transform.");
                 return false;
             }
-            Quaternion targetRotationBody = UpperLimbCoordinateFrames.WorldToBodyRotation(
-                bodySpace, wrist.rotation);
+            Quaternion targetRotationBody = referenceFrame.ToReferenceRotation(wrist.rotation);
             return TrySetWristTarget(side, targetBody, targetRotationBody, out result);
         }
 
@@ -330,10 +377,11 @@ namespace Neuralife.VirtualHand.UpperLimb
                 !UpperLimbKinematics.TryForward(geometry, goal, romProfile,
                     out UpperLimbKinematicPose pose, out _))
                 return false;
-            target.position = UpperLimbCoordinateFrames.BodyToWorldPosition(
-                bodySpace, pose.wristPositionBodyM);
-            target.rotation = UpperLimbCoordinateFrames.BodyToWorldRotation(
-                bodySpace, pose.wristRotationBody);
+            UpperLimbTargetReferenceFrame referenceFrame = GetTargetReferenceFrame();
+            if (!referenceFrame.IsFinite)
+                return false;
+            target.position = referenceFrame.ToWorldPosition(pose.wristPositionBodyM);
+            target.rotation = referenceFrame.ToWorldRotation(pose.wristRotationBody);
             return true;
         }
 
@@ -503,9 +551,33 @@ namespace Neuralife.VirtualHand.UpperLimb
             if (!Enum.IsDefined(typeof(UpperLimbTrunkMode), mode))
                 return false;
             if (trunkMode == mode) return true;
+
+            UpperLimbTargetReferenceFrame previousReference = GetTargetReferenceFrame();
+            Vector3 leftWorldTarget = _leftHasIkTarget && previousReference.IsFinite
+                ? previousReference.ToWorldPosition(_leftIkReferenceTarget) : Vector3.zero;
+            Quaternion leftWorldRotation = _leftHasIkTarget && previousReference.IsFinite
+                ? previousReference.ToWorldRotation(_leftIkReferenceRotation) : Quaternion.identity;
+            Vector3 rightWorldTarget = _rightHasIkTarget && previousReference.IsFinite
+                ? previousReference.ToWorldPosition(_rightIkReferenceTarget) : Vector3.zero;
+            Quaternion rightWorldRotation = _rightHasIkTarget && previousReference.IsFinite
+                ? previousReference.ToWorldRotation(_rightIkReferenceRotation) : Quaternion.identity;
+
             trunkMode = mode;
+            UpperLimbTargetReferenceFrame nextReference = GetTargetReferenceFrame();
+            if (_leftHasIkTarget && nextReference.IsFinite)
+            {
+                _leftIkReferenceTarget = nextReference.ToReferencePosition(leftWorldTarget);
+                _leftIkReferenceRotation = nextReference.ToReferenceRotation(leftWorldRotation);
+                RefreshActiveIkTarget(SeatedHandSide.Left);
+            }
+            if (_rightHasIkTarget && nextReference.IsFinite)
+            {
+                _rightIkReferenceTarget = nextReference.ToReferencePosition(rightWorldTarget);
+                _rightIkReferenceRotation = nextReference.ToReferenceRotation(rightWorldRotation);
+                RefreshActiveIkTarget(SeatedHandSide.Right);
+            }
             EmitControlEvent(UpperLimbControlEventKind.TrunkModeChanged, SeatedHandSide.Unspecified,
-                true, "Trunk reference/record mode changed; this controller does not write trunk bones.");
+                true, "Trunk target-reference mode changed; torso bones remain outside this controller's write scope.");
             return true;
         }
 
@@ -575,6 +647,76 @@ namespace Neuralife.VirtualHand.UpperLimb
             return bodyController && handHost && bodySpace && trackingOrigin;
         }
 
+        UpperLimbTargetReferenceFrame GetTargetReferenceFrame()
+        {
+            if (trunkMode == UpperLimbTrunkMode.FixedReference && _hasTrunkReferenceFrame)
+                return _trunkReferenceFrame;
+            return UpperLimbTargetReferenceFrame.FromTransform(bodySpace);
+        }
+
+        bool RefreshActiveIkTarget(SeatedHandSide side)
+        {
+            bool isLeft = side == SeatedHandSide.Left;
+            bool isActive = isLeft ? _leftHasIkTarget : _rightHasIkTarget;
+            if (!isActive || !bodyController || !bodySpace)
+                return true;
+            if (side != SeatedHandSide.Left && side != SeatedHandSide.Right ||
+                !bodyController.TryGetUpperLimbGeometry(side, out UpperLimbArmGeometry geometry))
+            {
+                RejectInput(side, "The active wrist target lost its arm geometry.");
+                return false;
+            }
+
+            UpperLimbTargetReferenceFrame referenceFrame = GetTargetReferenceFrame();
+            if (!referenceFrame.IsFinite)
+            {
+                RejectInput(side, "The active wrist target has an invalid reference frame.");
+                return false;
+            }
+            Vector3 referenceTarget = isLeft ? _leftIkReferenceTarget : _rightIkReferenceTarget;
+            Quaternion referenceRotation = isLeft ? _leftIkReferenceRotation : _rightIkReferenceRotation;
+            Vector3 targetWorld = referenceFrame.ToWorldPosition(referenceTarget);
+            Quaternion targetWorldRotation = referenceFrame.ToWorldRotation(referenceRotation);
+            Vector3 targetBody = UpperLimbCoordinateFrames.WorldToBodyPosition(bodySpace, targetWorld);
+            Quaternion targetRotationBody = UpperLimbCoordinateFrames.WorldToBodyRotation(
+                bodySpace, targetWorldRotation);
+            Vector3 previousTarget = isLeft ? _leftIkTarget : _rightIkTarget;
+            Quaternion previousRotation = isLeft ? _leftIkRotation : _rightIkRotation;
+            bool frameUnchanged = Vector3.Distance(previousTarget, targetBody) < 0.00001f &&
+                Quaternion.Angle(previousRotation, targetRotationBody) < 0.01f;
+            if (frameUnchanged)
+                return true;
+
+            UpperLimbJointAngles current = isLeft ? _leftCurrent : _rightCurrent;
+            UpperLimbIkResult result = UpperLimbKinematics.SolveInverse(
+                geometry, romProfile, current, targetBody, targetRotationBody, ikOptions);
+            if (!result.IsValid)
+            {
+                RejectInput(side, "The active wrist target could not be re-solved after a trunk-reference change.");
+                return false;
+            }
+
+            if (isLeft)
+            {
+                leftTarget = result.jointAngles;
+                _leftIkTarget = targetBody;
+                _leftIkRotation = targetRotationBody;
+                _leftReachableIkTarget = result.reachableWristBodyM;
+                _leftLimitMask = romProfile.GetActiveLimitMask(result.jointAngles);
+                _leftIkStatus = result.status;
+            }
+            else
+            {
+                rightTarget = result.jointAngles;
+                _rightIkTarget = targetBody;
+                _rightIkRotation = targetRotationBody;
+                _rightReachableIkTarget = result.reachableWristBodyM;
+                _rightLimitMask = romProfile.GetActiveLimitMask(result.jointAngles);
+                _rightIkStatus = result.status;
+            }
+            return true;
+        }
+
         bool EnsureGrant() => _grant != null || TryAcquireGrant();
 
         bool TryAcquireGrant()
@@ -638,6 +780,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 RejectInput(side, side + " arm geometry or joint state is invalid.");
                 return;
             }
+            UpperLimbCollisionEvaluation collision = EvaluateCollision(side, pose);
 
             Transform upperBone = side == SeatedHandSide.Left
                 ? bodyController.leftUpperArm : bodyController.rightUpperArm;
@@ -735,6 +878,8 @@ namespace Neuralife.VirtualHand.UpperLimb
             Vector3 reachableWorld = UpperLimbCoordinateFrames.BodyToWorldPosition(bodySpace, reachableWrist);
             Vector3 requestedWorld = UpperLimbCoordinateFrames.BodyToWorldPosition(bodySpace, requestedWrist);
             Quaternion requestedWorldRotation = UpperLimbCoordinateFrames.BodyToWorldRotation(bodySpace, requestedRotation);
+            UpperLimbTargetReferenceFrame targetReferenceFrame = GetTargetReferenceFrame();
+            Vector3 requestedWristReference = targetReferenceFrame.ToReferencePosition(requestedWorld);
             UpperLimbKinematicPose bodyPose = pose;
 
             frame = new UpperLimbMotionFrame
@@ -775,10 +920,16 @@ namespace Neuralife.VirtualHand.UpperLimb
                 continuityRmsDegS = RootMeanSquare(velocity),
                 maximumJointAccelerationDegS2 = MaximumAbsolute(acceleration),
                 jointLimitMask = limitMask,
-                collisionStatus = UpperLimbCollisionStatus.NotEvaluated,
+                collisionStatus = collision.status,
+                hasCollisionEvaluation = collision.IsEvaluated,
+                collisionEvaluationModel = collision.IsEvaluated
+                    ? UpperLimbCollisionEvaluator.ModelId : string.Empty,
+                collisionMinimumClearanceM = collision.minimumClearanceM,
                 trunkMode = trunkMode,
                 trunkDisplacementWorldM = trunkDisplacement,
                 trunkRotationFromReferenceWorld = trunkRotation,
+                targetReferenceFramePositionWorldM = targetReferenceFrame.positionWorldM,
+                targetReferenceFrameRotationWorld = targetReferenceFrame.rotationWorld,
                 shoulderPositionBodyM = shoulderBody,
                 elbowPositionBodyM = elbowBody,
                 wristPositionBodyM = wristBody,
@@ -795,7 +946,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 elbowRotationWorld = elbowWorldRotation,
                 wristRotationWorld = wristWorldRotation,
                 handRotationWorld = handWorldRotation,
-                requestedWristReferenceBodyM = requestedWrist,
+                requestedWristReferenceBodyM = requestedWristReference,
                 requestedWristBodyM = requestedWrist,
                 reachableWristBodyM = reachableWrist,
                 solvedWristBodyM = bodyPose.wristPositionBodyM,
@@ -819,6 +970,32 @@ namespace Neuralife.VirtualHand.UpperLimb
                 finalHandControls20 = handControls
             };
             MotionFrameProduced?.Invoke(frame);
+        }
+
+        UpperLimbCollisionEvaluation EvaluateCollision(
+            SeatedHandSide side, UpperLimbKinematicPose pose)
+        {
+            if (!trunkCollisionLower || !trunkCollisionUpper || !bodySpace)
+                return UpperLimbCollisionEvaluation.NotEvaluated;
+
+            SeatedHandSide otherSide = side == SeatedHandSide.Left
+                ? SeatedHandSide.Right : SeatedHandSide.Left;
+            UpperLimbKinematicPose otherPose = default;
+            bool hasOtherArm = bodyController.TryGetUpperLimbGeometry(
+                    otherSide, out UpperLimbArmGeometry otherGeometry) &&
+                UpperLimbKinematics.TryForward(otherGeometry,
+                    otherSide == SeatedHandSide.Left ? _leftCurrent : _rightCurrent,
+                    romProfile, out otherPose, out _);
+
+            Vector3 trunkStartBodyM = UpperLimbCoordinateFrames.WorldToBodyPosition(
+                bodySpace, trunkCollisionLower.position);
+            Vector3 trunkEndBodyM = UpperLimbCoordinateFrames.WorldToBodyPosition(
+                bodySpace, trunkCollisionUpper.position);
+            return UpperLimbCollisionEvaluator.Evaluate(
+                pose, upperArmCollisionRadiusM, forearmCollisionRadiusM,
+                trunkStartBodyM, trunkEndBodyM, trunkCollisionRadiusM,
+                otherPose, hasOtherArm,
+                collisionContactMarginM, collisionPenetrationToleranceM);
         }
 
         static UpperLimbJointAngles StepMotion(

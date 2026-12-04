@@ -61,6 +61,9 @@ namespace Neuralife.VirtualHand.Editor
                 throw new InvalidOperationException("The full-body prefab is missing the existing bilateral arm rig mapping.");
 
             poseController.ApplyPose(FullBodyPoseController.PoseNaturalSeated);
+            Transform trunkUpper = FindUniqueBone(avatar.transform, "spine_03");
+            if (!trunkUpper)
+                throw new InvalidOperationException("The bound avatar is missing the spine_03 trunk collision landmark.");
 
             HandInputRouter router = avatar.GetComponent<HandInputRouter>();
             if (!router) router = avatar.AddComponent<HandInputRouter>();
@@ -74,6 +77,8 @@ namespace Neuralife.VirtualHand.Editor
             armController.handHost = host;
             armController.trackingOrigin = coordinateRoot.transform;
             armController.bodySpace = poseController.bodySpace;
+            armController.trunkCollisionLower = poseController.bodySpace;
+            armController.trunkCollisionUpper = trunkUpper;
             GameObject leftTouchGoal = CreateMarker("LeftSpatialTouchGoal", new Color(0.20f, 0.92f, 0.55f), 0.075f);
             leftTouchGoal.transform.SetParent(sceneRoot.transform, true);
             GameObject rightTouchGoal = CreateMarker("RightSpatialTouchGoal", new Color(0.82f, 0.38f, 0.96f), 0.075f);
@@ -138,7 +143,7 @@ namespace Neuralife.VirtualHand.Editor
                 throw new InvalidOperationException("Could not save the UpperLimbLab scene.");
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            WriteRigMap(avatar, poseController);
+            WriteRigMap(avatar, poseController, armController);
 
             string[] handDrivers = avatar.GetComponentsInChildren<HandRigDriver>(true)
                 .Select(driver => driver.name + " mirrored=" + driver.IsMirrored)
@@ -151,7 +156,9 @@ namespace Neuralife.VirtualHand.Editor
                       " | replay=software-simulated provenance.");
         }
 
-        static void WriteRigMap(GameObject avatar, FullBodyPoseController poseController)
+        static void WriteRigMap(
+            GameObject avatar, FullBodyPoseController poseController,
+            BilateralUpperLimbController armController)
         {
             var artifact = new RigMapArtifact
             {
@@ -163,6 +170,16 @@ namespace Neuralife.VirtualHand.Editor
                 bodySpaceWorldPositionM = poseController.bodySpace.position,
                 bodySpaceWorldRotation = poseController.bodySpace.rotation,
                 bodySpaceLossyScale = poseController.bodySpace.lossyScale,
+                trunkCollisionProxy = new RigCollisionProxyMap
+                {
+                    model = UpperLimbCollisionEvaluator.ModelId,
+                    lowerLandmarkPath = TransformPath(avatar.transform, armController.trunkCollisionLower),
+                    upperLandmarkPath = TransformPath(avatar.transform, armController.trunkCollisionUpper),
+                    upperArmRadiusM = armController.upperArmCollisionRadiusM,
+                    forearmRadiusM = armController.forearmCollisionRadiusM,
+                    trunkRadiusM = armController.trunkCollisionRadiusM,
+                    usePhysicsAuthority = false
+                },
                 upperLimbDofMap = new[]
                 {
                     "upper-arm: shoulder flexion/abduction/axial rotation",
@@ -295,6 +312,16 @@ namespace Neuralife.VirtualHand.Editor
             return string.Join("/", names);
         }
 
+        static Transform FindUniqueBone(Transform root, string boneName)
+        {
+            Transform[] matches = root.GetComponentsInChildren<Transform>(true)
+                .Where(candidate => candidate.name == boneName).ToArray();
+            if (matches.Length != 1)
+                throw new InvalidOperationException("Expected exactly one " + boneName +
+                    " trunk landmark under " + root.name + "; found " + matches.Length + ".");
+            return matches[0];
+        }
+
         static float[] FlattenMatrix(Matrix4x4 matrix)
         {
             var values = new float[16];
@@ -316,11 +343,24 @@ namespace Neuralife.VirtualHand.Editor
             public Vector3 bodySpaceWorldPositionM;
             public Quaternion bodySpaceWorldRotation;
             public Vector3 bodySpaceLossyScale;
+            public RigCollisionProxyMap trunkCollisionProxy;
             public string[] upperLimbDofMap;
             public bool hasIndependentClavicleOrScapulaBones;
             public List<string> clavicleBonePaths = new List<string>();
             public List<string> scapulaBonePaths = new List<string>();
             public List<RigArmMap> arms = new List<RigArmMap>();
+        }
+
+        [Serializable]
+        sealed class RigCollisionProxyMap
+        {
+            public string model;
+            public string lowerLandmarkPath;
+            public string upperLandmarkPath;
+            public float upperArmRadiusM;
+            public float forearmRadiusM;
+            public float trunkRadiusM;
+            public bool usePhysicsAuthority;
         }
 
         [Serializable]

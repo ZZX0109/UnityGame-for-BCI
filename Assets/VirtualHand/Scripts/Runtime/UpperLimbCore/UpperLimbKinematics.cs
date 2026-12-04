@@ -361,6 +361,56 @@ namespace Neuralife.VirtualHand.UpperLimb
             bodySpace ? Quaternion.Inverse(bodySpace.rotation) * rotationWorld : rotationWorld;
     }
 
+    /// <summary>
+    /// A rigid, scale-independent world pose used to anchor wrist IK targets.
+    /// Fixed-reference targets use the startup torso pose; free and compensation
+    /// targets use the current torso pose.
+    /// </summary>
+    [Serializable]
+    public struct UpperLimbTargetReferenceFrame
+    {
+        public Vector3 positionWorldM;
+        public Quaternion rotationWorld;
+
+        public bool IsFinite => IsFiniteVector(positionWorldM) && IsFiniteQuaternion(rotationWorld);
+
+        public Vector3 ToWorldPosition(Vector3 positionReferenceM) =>
+            positionWorldM + rotationWorld * positionReferenceM;
+
+        public Vector3 ToReferencePosition(Vector3 positionWorldM) =>
+            Quaternion.Inverse(rotationWorld) * (positionWorldM - this.positionWorldM);
+
+        public Quaternion ToWorldRotation(Quaternion rotationReference) =>
+            rotationWorld * rotationReference;
+
+        public Quaternion ToReferenceRotation(Quaternion rotationWorldValue) =>
+            Quaternion.Inverse(rotationWorld) * rotationWorldValue;
+
+        public static UpperLimbTargetReferenceFrame FromTransform(Transform transform) =>
+            transform
+                ? new UpperLimbTargetReferenceFrame
+                {
+                    positionWorldM = transform.position,
+                    rotationWorld = transform.rotation
+                }
+                : new UpperLimbTargetReferenceFrame
+                {
+                    positionWorldM = Vector3.zero,
+                    rotationWorld = Quaternion.identity
+                };
+
+        static bool IsFiniteVector(Vector3 value) =>
+            IsFiniteComponent(value.x) && IsFiniteComponent(value.y) && IsFiniteComponent(value.z);
+
+        static bool IsFiniteQuaternion(Quaternion value) =>
+            IsFiniteComponent(value.x) && IsFiniteComponent(value.y) &&
+            IsFiniteComponent(value.z) && IsFiniteComponent(value.w) &&
+            value.x * value.x + value.y * value.y +
+            value.z * value.z + value.w * value.w > 0.000001f;
+
+        static bool IsFiniteComponent(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+    }
+
     /// <summary>Versioned upper-limb record; additive to and independent of the public hand-frame contract.</summary>
     [Serializable]
     public struct UpperLimbMotionFrame
@@ -400,9 +450,14 @@ namespace Neuralife.VirtualHand.UpperLimb
         public float maximumJointAccelerationDegS2;
         public UpperLimbJointLimitMask jointLimitMask;
         public UpperLimbCollisionStatus collisionStatus;
+        public bool hasCollisionEvaluation;
+        public string collisionEvaluationModel;
+        public float collisionMinimumClearanceM;
         public UpperLimbTrunkMode trunkMode;
         public Vector3 trunkDisplacementWorldM;
         public Quaternion trunkRotationFromReferenceWorld;
+        public Vector3 targetReferenceFramePositionWorldM;
+        public Quaternion targetReferenceFrameRotationWorld;
         public Vector3 shoulderPositionBodyM;
         public Vector3 elbowPositionBodyM;
         public Vector3 wristPositionBodyM;
