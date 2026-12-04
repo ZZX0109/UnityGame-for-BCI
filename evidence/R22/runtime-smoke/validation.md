@@ -24,9 +24,15 @@ The right IK result is `BestEffort` with the wrist-flexion ROM bit set (`jointLi
 
 ## Elbow-pole weight follow-up
 
-A follow-up runtime trial set `ElbowPoleConstraintWeight` to 1.0 so the analytic elbow branch has the same scale as the metric wrist-position task. Unity 2022.3.62f3c1 rebuilt the Windows player successfully (reported build output size 107,967,045 bytes); the fresh settled runtime smoke passed. Artifacts are `pole-weight-1.0-build.log`, `pole-weight-1.0-smoke.json`, `pole-weight-1.0-trace.ndjson`, and `pole-weight-1.0-runtime.png`.
+A follow-up runtime trial used an elbow-pole weight of 1.0 so the analytic elbow branch has the same scale as the metric wrist-position task. Unity 2022.3.62f3c1 rebuilt the Windows player successfully (reported build output size 107,967,045 bytes); the fresh settled runtime smoke passed. The weight is now exposed as the serializable `UpperLimbIkOptions.elbowPoleWeight` setting (default 1.0, supported range 0–2). Artifacts are `pole-weight-1.0-build.log`, `pole-weight-1.0-smoke.json`, `pole-weight-1.0-trace.ndjson`, and `pole-weight-1.0-runtime.png`.
 
 Against the preceding settled 0.5-weight run, left/right solver and executed pole residuals improved from 6.48/64.25 mm to 2.45/24.51 mm. The right wrist position residual increased from 17.47 to 23.80 mm and orientation residual from 18.64° to 26.77°. Wrist flexion remains at its 70° upper ROM limit (`jointLimitMask=32`), so the right IK remains `BestEffort`. The new run still reached both touch goals (26.04 mm left, 4.13 mm right), settled with zero joint speed, and recorded nonpenetrating collision proxies. The smoke validates the runtime path and reach task; it does not establish that every position-orientation-branch combination is feasible or clinically accurate. No EditMode suite was rerun for this weight-only follow-up.
+
+## Serializable weight verification
+
+After exposing the weight through the serializable controller option, Unity 2022.3.62f3c1 rebuilt the Windows player successfully at 107,831,501 bytes. The fresh player smoke passed and the bilateral spatial goals settled. The final left/right solver and executed pole residuals were 2.478/2.479 mm and 24.372/24.372 mm. Left wrist position/orientation residuals were 8.23 mm/1.41°; right residuals were 23.73 mm/26.58°. The right wrist remains at the 70° flexion limit (`jointLimitMask=32`) and correctly reports `BestEffort`. Palm-to-goal distances were 26.01 mm left and 4.20 mm right. Both collision proxies were nonpenetrating and the independent hand-only input check passed.
+
+The configurable setting preserves the branch-alignment improvement while retaining a measurable wrist pose trade-off. The runtime smoke verifies this build and configuration; it does not establish clinical accuracy or feasibility for all combined position, orientation, and elbow-branch objectives. No EditMode suite was rerun for this serialization change. See `weight-config-build.log`, `configurable-pole-weight-20261204T0931-smoke.json`, `configurable-pole-weight-20261204T0931-trace.ndjson`, and `configurable-pole-weight-20261204T0931-runtime.png`.
 
 ## Artifacts
 

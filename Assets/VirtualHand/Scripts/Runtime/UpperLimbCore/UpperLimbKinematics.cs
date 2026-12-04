@@ -552,6 +552,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         public UpperLimbJointAngles jointAngles;
     }
 
+    [Serializable]
     public struct UpperLimbIkOptions
     {
         public int maxIterations;
@@ -559,6 +560,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         public float maximumStepDeg;
         public float finiteDifferenceDeg;
         public float orientationWeightM;
+        public float elbowPoleWeight;
         public float positionToleranceM;
         public float orientationToleranceDeg;
 
@@ -569,6 +571,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             maximumStepDeg = 8f,
             finiteDifferenceDeg = 0.25f,
             orientationWeightM = 0.12f,
+            elbowPoleWeight = 1f,
             positionToleranceM = 0.01f,
             orientationToleranceDeg = 4f
         };
@@ -578,6 +581,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             IsFinite(maximumStepDeg) && maximumStepDeg > 0f && maximumStepDeg <= 45f &&
             IsFinite(finiteDifferenceDeg) && finiteDifferenceDeg > 0.001f && finiteDifferenceDeg <= 5f &&
             IsFinite(orientationWeightM) && orientationWeightM > 0f && orientationWeightM <= 2f &&
+            IsFinite(elbowPoleWeight) && elbowPoleWeight >= 0f && elbowPoleWeight <= 2f &&
             IsFinite(positionToleranceM) && positionToleranceM > 0f && positionToleranceM <= 0.2f &&
             IsFinite(orientationToleranceDeg) && orientationToleranceDeg > 0f && orientationToleranceDeg <= 45f;
 
@@ -612,10 +616,6 @@ namespace Neuralife.VirtualHand.UpperLimb
         const int PoseTaskDimension = 6;
         const int ElbowPoleTaskDimension = 2;
         const int TaskDimension = PoseTaskDimension + ElbowPoleTaskDimension;
-        // Give branch preservation comparable scale to the metric wrist-position task.
-        // A soft 0.5 weight allowed limited wrist orientation to pull the elbow far
-        // from the analytic reach branch on asymmetric right-side targets.
-        const float ElbowPoleConstraintWeight = 1f;
 
         public static bool TryForward(
             UpperLimbArmGeometry geometry, UpperLimbJointAngles joints,
@@ -675,11 +675,14 @@ namespace Neuralife.VirtualHand.UpperLimb
             for (; iterations < options.maxIterations; iterations++)
             {
                 BuildError(geometry, reach, currentPose, solveTarget, requestedWristRotationBody,
-                    options.orientationWeightM, out double[] error, out float positionErrorM,
+                    options.orientationWeightM, options.elbowPoleWeight,
+                    out double[] error, out float positionErrorM,
                     out float orientationErrorDeg, out float elbowPoleResidualM);
+                bool elbowPoleSatisfied = options.elbowPoleWeight <= 0f ||
+                                          elbowPoleResidualM <= options.positionToleranceM;
                 if (positionErrorM <= options.positionToleranceM &&
                     orientationErrorDeg <= options.orientationToleranceDeg &&
-                    elbowPoleResidualM <= options.positionToleranceM)
+                    elbowPoleSatisfied)
                     break;
 
                 var jacobian = new double[TaskDimension, DofCount];
@@ -739,7 +742,8 @@ namespace Neuralife.VirtualHand.UpperLimb
                         continue;
 
                     BuildError(geometry, reach, candidatePose, solveTarget, requestedWristRotationBody,
-                        options.orientationWeightM, out double[] candidateError,
+                        options.orientationWeightM, options.elbowPoleWeight,
+                        out double[] candidateError,
                         out _, out _, out _);
                     float candidateNorm = ErrorNorm(candidateError);
                     if (candidateNorm + 0.0000001f < bestNorm)
@@ -765,11 +769,14 @@ namespace Neuralife.VirtualHand.UpperLimb
             }
 
             BuildError(geometry, reach, currentPose, solveTarget, requestedWristRotationBody,
-                options.orientationWeightM, out _, out float finalPositionError,
+                options.orientationWeightM, options.elbowPoleWeight,
+                out _, out float finalPositionError,
                 out float finalOrientationError, out float finalElbowPoleResidual);
+            bool finalElbowPoleSatisfied = options.elbowPoleWeight <= 0f ||
+                                           finalElbowPoleResidual <= options.positionToleranceM;
             bool converged = finalPositionError <= options.positionToleranceM &&
                              finalOrientationError <= options.orientationToleranceDeg &&
-                             finalElbowPoleResidual <= options.positionToleranceM;
+                             finalElbowPoleSatisfied;
             UpperLimbIkStatus status = reach.ReachStatus != SeatedArmReachStatus.Reachable
                 ? UpperLimbIkStatus.PositionClamped
                 : converged ? UpperLimbIkStatus.Converged : UpperLimbIkStatus.BestEffort;
@@ -870,8 +877,8 @@ namespace Neuralife.VirtualHand.UpperLimb
                 {
                     GetElbowPoleCoordinates(pose, geometry.shoulderPositionBodyM, poleAxis, poleRadialAxis,
                         poleTangentAxis, out float radial, out float tangent);
-                    jacobian[6, dof] = (radial - baseRadial) * ElbowPoleConstraintWeight / deltaRad;
-                    jacobian[7, dof] = (tangent - baseTangent) * ElbowPoleConstraintWeight / deltaRad;
+                    jacobian[6, dof] = (radial - baseRadial) * options.elbowPoleWeight / deltaRad;
+                    jacobian[7, dof] = (tangent - baseTangent) * options.elbowPoleWeight / deltaRad;
                 }
             }
             return true;
@@ -880,7 +887,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         static void BuildError(
             UpperLimbArmGeometry geometry, SeatedArmSolver.Solution reach,
             UpperLimbKinematicPose pose, Vector3 targetPosition, Quaternion targetRotation,
-            float orientationWeightM, out double[] error,
+            float orientationWeightM, float elbowPoleWeight, out double[] error,
             out float positionErrorM, out float orientationErrorDeg,
             out float elbowPoleResidualM)
         {
@@ -907,8 +914,8 @@ namespace Neuralife.VirtualHand.UpperLimb
                 poleTangentAxis, out float radial, out float tangent);
             float radialError = targetRadius - radial;
             float tangentError = -tangent;
-            error[6] = radialError * ElbowPoleConstraintWeight;
-            error[7] = tangentError * ElbowPoleConstraintWeight;
+            error[6] = radialError * elbowPoleWeight;
+            error[7] = tangentError * elbowPoleWeight;
             elbowPoleResidualM = Mathf.Sqrt(radialError * radialError + tangentError * tangentError);
         }
 

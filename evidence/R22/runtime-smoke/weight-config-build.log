@@ -1,0 +1,7 @@
+Unity 2022.3.62f3c1 | Windows player | batch mode
+Result: Success (exit code 0)
+Output size: 107,831,501 bytes
+Refresh: batch-mode project compile refreshed the stale Editor runtime assembly before this build.
+Smoke: passed=true; bilateral spatial goals reached and settled; hand-only input independent; collision proxies nonpenetrating.
+Metrics: left/right solver pole residual 2.478/24.372 mm; right IK BestEffort at wrist-flexion ROM limit.
+Artifacts: configurable-pole-weight-20261204T0931-smoke.json, configurable-pole-weight-20261204T0931-trace.ndjson, configurable-pole-weight-20261204T0931-runtime.png
