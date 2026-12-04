@@ -434,5 +434,94 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(manual.Controls20, Is.EqualTo(fingers),
                 "finger channels still intact after refuse-then-accept");
         }
+
+        // ---- r5 (codex-review-20261204-hour15-recheck): no bypass lanes ----
+
+        [UnityTest]
+        public IEnumerator R5_RefusedManualSubmit_FingerCacheKeepsLastAccepted()
+        {
+            yield return LoadHub();
+            var controller = UnityEngine.Object.FindAnyObjectByType<NeuralifeDemoController>();
+            Assert.That(controller.EnterMode(NeuralifeDemoController.DemoMode.JointControl), Is.True);
+
+            var fingers = Enumerable.Repeat(0.55f, 20).ToArray();
+            fingers[2] = 0.8f;
+            Assert.That(controller.SubmitManual(NeuralifeDemoController.DemoHand.Left, fingers), Is.True);
+            Assert.That(controller.SubmitWrist(NeuralifeDemoController.DemoHand.Left,
+                new Vector3(0.015f, 0.0f, 0.0f), Quaternion.Euler(0f, 25f, 0f)), Is.True);
+
+            // A manual submit the ROUTER must refuse (non-finite controls):
+            // the accepted finger cache and the accepted wrist must both
+            // survive exactly as they were.
+            var poisoned = Enumerable.Repeat(float.NaN, 20).ToArray();
+            Assert.That(controller.SubmitManual(NeuralifeDemoController.DemoHand.Left, poisoned), Is.False,
+                "non-finite controls are refused");
+            yield return null;   // let the held-stream run with the caches
+            yield return null;
+
+            controller.TryGetSnapshot(SeatedHandSide.Left, out var left);
+            var manual = left.Lanes.First(l => l.Source == AuthorizedHandInputSource.Manual);
+            Assert.That(manual.Controls20, Is.EqualTo(fingers),
+                "refused manual submit leaves the accepted 20 channels unchanged");
+            Assert.That(manual.HasWrist, Is.True);
+            Assert.That(Quaternion.Angle(manual.WristRotationXyzw, Quaternion.Euler(0f, 25f, 0f)),
+                Is.LessThan(1e-3f), "accepted wrist survives the refused manual submit");
+        }
+
+        [UnityTest]
+        public IEnumerator R5_RestoreClearsWrist_HeldStreamDoesNotResurrectIt()
+        {
+            yield return LoadHub();
+            var controller = UnityEngine.Object.FindAnyObjectByType<NeuralifeDemoController>();
+            Assert.That(controller.EnterMode(NeuralifeDemoController.DemoMode.JointControl), Is.True);
+
+            // Snapshot: fingers F1, NO wrist on the left side.
+            var saved = Enumerable.Repeat(0.65f, 20).ToArray();
+            saved[1] = 0.15f;
+            Assert.That(controller.SubmitManual(NeuralifeDemoController.DemoHand.Left, saved), Is.True);
+            Assert.That(controller.SavePose(), Is.True);
+
+            // Post-save: set an accepted wrist and different fingers.
+            Assert.That(controller.SubmitWrist(NeuralifeDemoController.DemoHand.Left,
+                new Vector3(0.04f, 0.0f, 0.0f), Quaternion.Euler(0f, 50f, 0f)), Is.True);
+            var postSave = Enumerable.Repeat(0.2f, 20).ToArray();
+            Assert.That(controller.SubmitManual(NeuralifeDemoController.DemoHand.Left, postSave), Is.True);
+
+            // Restore commits per side; the no-wrist side clears the wrist.
+            Assert.That(controller.RestorePose(), Is.True);
+            yield return null;
+            yield return null;
+            yield return null;   // several held-stream frames after the clear
+
+            controller.TryGetSnapshot(SeatedHandSide.Left, out var left);
+            var manual = left.Lanes.First(l => l.Source == AuthorizedHandInputSource.Manual);
+            Assert.That(manual.HasWrist, Is.False,
+                "the cleared wrist must stay cleared across held-stream frames");
+            Assert.That(manual.Controls20, Is.EqualTo(saved),
+                "restored fingers persist across held-stream frames");
+        }
+
+        [UnityTest]
+        public IEnumerator R5_HeldStreamCarriesOnlyTheAcceptedWrist()
+        {
+            yield return LoadHub();
+            var controller = UnityEngine.Object.FindAnyObjectByType<NeuralifeDemoController>();
+            Assert.That(controller.EnterMode(NeuralifeDemoController.DemoMode.JointControl), Is.True);
+
+            Assert.That(controller.SubmitWrist(NeuralifeDemoController.DemoHand.Left,
+                new Vector3(0.02f, 0.005f, 0.0f), Quaternion.Euler(10f, 35f, 5f)), Is.True);
+            // Several held-stream frames with NO explicit submit and NO UI
+            // action: the streamed pose must stay exactly the accepted one.
+            for (int i = 0; i < 5; i++)
+                yield return null;
+
+            controller.TryGetSnapshot(SeatedHandSide.Left, out var left);
+            var manual = left.Lanes.First(l => l.Source == AuthorizedHandInputSource.Manual);
+            Assert.That(manual.HasWrist, Is.True);
+            Assert.That(manual.WristPositionM, Is.EqualTo(new Vector3(0.02f, 0.005f, 0.0f)).Within(1e-4f),
+                "held-stream carries the accepted wrist position");
+            Assert.That(Quaternion.Angle(manual.WristRotationXyzw, Quaternion.Euler(10f, 35f, 5f)),
+                Is.LessThan(1e-3f), "held-stream carries the accepted wrist rotation");
+        }
     }
 }

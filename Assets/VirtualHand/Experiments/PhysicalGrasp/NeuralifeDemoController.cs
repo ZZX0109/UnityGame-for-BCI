@@ -69,6 +69,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         readonly Quaternion[] _wristRotations =
             { Quaternion.identity, Quaternion.identity };
         readonly bool[] _wristSetPerSide = new bool[2];
+        // r5 (hour15-recheck): the sliders edit a DRAFT, never the accepted
+        // cache — StreamHeldPose re-submits the cache every frame, so a
+        // slider drag without Apply must not surface in the authorized path.
+        // Only SubmitWrist's accept branch writes the cache.
+        readonly Vector3[] _draftWristPositions = new Vector3[2];
+        readonly Quaternion[] _draftWristRotations =
+            { Quaternion.identity, Quaternion.identity };
         int _lastSubmitFrame = -1;
         int _heldFrames;
         bool _manualAuthorizedThisMode;
@@ -278,6 +285,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // GLM-H06-110: per-side wrist state, both sides cleared.
             _wristSetPerSide[0] = false;
             _wristSetPerSide[1] = false;
+            // r5: the drafts are operator intent — give them the same clean
+            // slate so the sliders do not replay the previous mode's values
+            // into the next mode's Apply.
+            _draftWristPositions[0] = Vector3.zero;
+            _draftWristPositions[1] = Vector3.zero;
+            _draftWristRotations[0] = Quaternion.identity;
+            _draftWristRotations[1] = Quaternion.identity;
             Array.Copy(OpenControls(), _leftControls, 20);
             Array.Copy(OpenControls(), _rightControls, 20);
 
@@ -368,13 +382,23 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 return false;
             var side = hand == DemoHand.Left ? SeatedHandSide.Left : SeatedHandSide.Right;
             var controls = (float[])controls20.Clone();
-            _lastSubmitFrame = Time.frameCount;
-            if (hand == DemoHand.Left) Array.Copy(controls, _leftControls, 20);
-            else Array.Copy(controls, _rightControls, 20);
             _revision++;
             var frame = new AuthorizedHandInputFrame(side, AuthorizedHandInputSource.Manual,
                 ManualSourceId, _epoch, _revision, StampFor(_revision), controls);
-            return _host.TrySubmitAuthorizedInput(_grant, in frame, out var decision) && decision.Accepted;
+            // r5: same commit-after-accept discipline as SubmitWrist — the
+            // finger caches feed StreamHeldPose, so a refused manual submit
+            // must not leave unauthorized controls cached either.
+            bool accepted = _host.TrySubmitAuthorizedInput(_grant, in frame, out var decision)
+                && decision.Accepted;
+            if (!accepted)
+            {
+                _revision--;
+                return false;
+            }
+            _lastSubmitFrame = Time.frameCount;
+            if (hand == DemoHand.Left) Array.Copy(controls, _leftControls, 20);
+            else Array.Copy(controls, _rightControls, 20);
+            return true;
         }
 
         /// <summary>
@@ -605,32 +629,34 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 // GLM-H06-110: per-side wrist editing (was one shared set of
                 // sliders feeding both hands). Rework adds the three rotation
                 // axes and a neutral reset per side.
+                // r5 (hour15-recheck): sliders edit the DRAFT; the label and
+                // the held stream reflect the ACCEPTED cache, which only
+                // SubmitWrist's accept branch writes.
                 int slot = hand == DemoHand.Left ? 0 : 1;
                 GUILayout.Label(hand + " wrist (m, side-specific" +
                                 (_wristSetPerSide[slot] ? ", set)" : ", unset)"));
-                _wristPositions[slot] = new Vector3(
-                    GUILayout.HorizontalSlider(_wristPositions[slot].x, -0.2f, 0.2f, GUILayout.Width(200f)),
-                    GUILayout.HorizontalSlider(_wristPositions[slot].y, -0.2f, 0.2f, GUILayout.Width(200f)),
-                    GUILayout.HorizontalSlider(_wristPositions[slot].z, -0.2f, 0.2f, GUILayout.Width(200f)));
-                Vector3 euler = _wristRotations[slot].eulerAngles;
-                _wristRotations[slot] = Quaternion.Euler(
+                _draftWristPositions[slot] = new Vector3(
+                    GUILayout.HorizontalSlider(_draftWristPositions[slot].x, -0.2f, 0.2f, GUILayout.Width(200f)),
+                    GUILayout.HorizontalSlider(_draftWristPositions[slot].y, -0.2f, 0.2f, GUILayout.Width(200f)),
+                    GUILayout.HorizontalSlider(_draftWristPositions[slot].z, -0.2f, 0.2f, GUILayout.Width(200f)));
+                Vector3 euler = _draftWristRotations[slot].eulerAngles;
+                _draftWristRotations[slot] = Quaternion.Euler(
                     GUILayout.HorizontalSlider(NormalizeAngle(euler.x), 0f, 360f, GUILayout.Width(200f)),
                     GUILayout.HorizontalSlider(NormalizeAngle(euler.y), 0f, 360f, GUILayout.Width(200f)),
                     GUILayout.HorizontalSlider(NormalizeAngle(euler.z), 0f, 360f, GUILayout.Width(200f)));
                 if (GUILayout.Button("Apply " + hand + " wrist pose"))
-                    SubmitWrist(hand, _wristPositions[slot], _wristRotations[slot]);
+                    SubmitWrist(hand, _draftWristPositions[slot], _draftWristRotations[slot]);
                 if (GUILayout.Button("Reset " + hand + " wrist to neutral"))
                 {
-                    _wristPositions[slot] = Vector3.zero;
-                    _wristRotations[slot] = Quaternion.identity;
-                    _wristSetPerSide[slot] = true;
                     // r3 (hour11 review): a wrist reset must clear ONLY the
                     // wrist channels - the fingers keep their current
-                    // values. Submitting an open-pose finger frame here
-                    // wiped all 20 controls (wrist/finger decoupling
-                    // violation). SubmitWrist re-uses the CURRENT finger
-                    // controls on the same authorized frame.
-                    SubmitWrist(hand, _wristPositions[slot], _wristRotations[slot]);
+                    // values (SubmitWrist re-uses the CURRENT finger
+                    // controls on the same authorized frame).
+                    // r5: the draft moves to neutral and the submit decides;
+                    // the accepted cache changes only if the host accepts.
+                    _draftWristPositions[slot] = Vector3.zero;
+                    _draftWristRotations[slot] = Quaternion.identity;
+                    SubmitWrist(hand, Vector3.zero, Quaternion.identity);
                 }
             }
             if (GUILayout.Button("Natural / open pose"))
@@ -739,18 +765,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             if (!_savedPose || _savedLeft == null || _savedRight == null)
                 return false;
+            // r5 (hour15-recheck): no cache prewrites — every per-side
+            // submit changes the accepted caches only when it succeeds
+            // (inside SubmitManual / SubmitWrist / RestoreWristFor).
             bool fingers = SubmitManual(DemoHand.Left, _savedLeft) &
                            SubmitManual(DemoHand.Right, _savedRight);
-            // GLM-H06-110: wrist is restored per side, only for sides that
-            // had a wrist set when saved; a side without wrist stays
-            // finger-only (its previous wrist target is cleared on restore).
-            _wristSetPerSide[0] = _savedWristSetPerSide[0];
-            _wristSetPerSide[1] = _savedWristSetPerSide[1];
-            for (int slot = 0; slot < 2; slot++)
-            {
-                _wristPositions[slot] = _savedWristPositions[slot];
-                _wristRotations[slot] = _savedWristRotations[slot];
-            }
             bool leftOk = RestoreWristFor(DemoHand.Left);
             bool rightOk = RestoreWristFor(DemoHand.Right);
             return fingers && leftOk && rightOk;
@@ -772,7 +791,17 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // the wrist target on the SAME authorized frame that carries the
             // RESTORED finger values - OpenControls() here overwrote the
             // just-restored 20 finger channels with an open pose.
-            return SubmitManualPreservingFingers(hand);
+            // r5: on success the controller's own wrist cache is cleared too,
+            // so the next held-stream frame cannot resurrect the cleared
+            // target; on refusal the cache keeps the last accepted pose.
+            bool ok = SubmitManualPreservingFingers(hand);
+            if (ok)
+            {
+                _wristSetPerSide[slot] = false;
+                _wristPositions[slot] = Vector3.zero;
+                _wristRotations[slot] = Quaternion.identity;
+            }
+            return ok;
         }
 
         /// <summary>
@@ -786,12 +815,20 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 return false;
             var side = hand == DemoHand.Left ? SeatedHandSide.Left : SeatedHandSide.Right;
             var controls = (float[])(hand == DemoHand.Left ? _leftControls : _rightControls).Clone();
-            _lastSubmitFrame = Time.frameCount;
             _revision++;
             var frame = new AuthorizedHandInputFrame(side, AuthorizedHandInputSource.Manual,
                 ManualSourceId, _epoch, _revision, StampFor(_revision), controls,
                 hasWrist: false);
-            return _host.TrySubmitAuthorizedInput(_grant, in frame, out var decision) && decision.Accepted;
+            // r5: commit-after-accept, matching SubmitWrist/SubmitManual.
+            bool accepted = _host.TrySubmitAuthorizedInput(_grant, in frame, out var decision)
+                && decision.Accepted;
+            if (!accepted)
+            {
+                _revision--;
+                return false;
+            }
+            _lastSubmitFrame = Time.frameCount;
+            return true;
         }
 }
 }
