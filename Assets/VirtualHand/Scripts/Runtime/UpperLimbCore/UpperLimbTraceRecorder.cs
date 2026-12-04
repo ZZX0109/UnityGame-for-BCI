@@ -70,6 +70,20 @@ namespace Neuralife.VirtualHand.UpperLimb
             catch (Exception exception)
             {
                 error = "Could not open trace file: " + exception.Message;
+                StreamWriter partialWriter = _writer;
+                _writer = null;
+                Unsubscribe();
+                if (partialWriter != null)
+                {
+                    try
+                    {
+                        partialWriter.Dispose();
+                    }
+                    catch (Exception disposeException)
+                    {
+                        error += " | Could not close partial trace: " + disposeException.Message;
+                    }
+                }
                 _lastError = error;
                 return false;
             }
