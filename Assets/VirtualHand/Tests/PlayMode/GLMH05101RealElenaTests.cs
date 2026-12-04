@@ -58,10 +58,15 @@ namespace Neuralife.VirtualHand.PlayTests
 
         static Transform FindBone(Transform root, string path, string segment)
         {
-            // Exact-path resolution first, then the glTFast numeric-suffix
-            // rule implemented by ElenaNativeRigProfile.MatchesBone.
-            var t = root.Find(path);
-            if (t != null) return t;
+            // Exact-path resolution first (an empty path must NOT be passed
+            // to Transform.Find: it resolves to the root itself), then the
+            // glTFast numeric-suffix rule implemented by
+            // ElenaNativeRigProfile.MatchesBone.
+            if (!string.IsNullOrEmpty(path))
+            {
+                var t = root.Find(path);
+                if (t != null) return t;
+            }
             foreach (Transform bone in root.GetComponentsInChildren<Transform>(true))
                 if (ElenaNativeRigProfile.MatchesBone(bone.name, segment))
                     return bone;
@@ -320,6 +325,209 @@ namespace Neuralife.VirtualHand.PlayTests
                 double transformDrift = AngleDeg(middleBone.localRotation, middleBefore);
                 Assert.That(transformDrift, Is.LessThan(1e-3),
                     "the real middle bone must not move when only the index is retargeted");
+                yield return null;
+            }
+            finally { UnityEngine.Object.Destroy(instance); }
+        }
+        // ---- r6 (hour22): production-consumer mapping checks. The
+        // HandRigDriver prefab component (CacheBones -> SetControls ->
+        // ApplyNative) is the REAL mapping consumer; these tests drive it
+        // and never write bone Transforms from the test.
+
+        const int IndexMcpControl = 4; // finger-major layout: index MCP flex
+
+        static HandRigDriver ProductionDriver(GameObject instance)
+        {
+            var driver = instance.GetComponentInChildren<HandRigDriver>(true);
+            Assert.That(driver, Is.Not.Null,
+                "the Elena prefab carries the production HandRigDriver");
+            return driver;
+        }
+
+        static ElenaNativeRigProfile ProfileRowReader() =>
+            UnityEditor.AssetDatabase.LoadAssetAtPath<ElenaNativeRigProfile>(RigAssetPath);
+
+        (Transform bone, ElenaNativeRigProfile.NativeBone row) ResolveRow(
+            GameObject instance, ElenaNativeRigProfile profile, string segment)
+        {
+            Transform bone = FindBone(instance.transform, "", segment);
+            Assert.That(bone, Is.Not.Null, segment + " resolves on the instance");
+            for (int i = 0; i < profile.bones.Length; i++)
+                if (ElenaNativeRigProfile.MatchesBone(profile.bones[i].name, segment))
+                    return (bone, profile.bones[i]);
+            Assert.Fail("profile row for " + segment + " not found");
+            return (null, null);
+        }
+
+        /// <summary>
+        /// Per-side production check: the prefab's own HandRigDriver resolves
+        /// THIS side's hierarchy through the profile paths, and driving the
+        /// index MCP control lands the index bone on the profile's declared
+        /// closedLocal while the middle bone stays at its baseline. This is
+        /// the asset-path/bone-mapping verification for EACH side.
+        /// </summary>
+        IEnumerator ProductionPathIndexFlexionImpl(string prefabPath)
+        {
+            var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+            Assert.That(prefab, Is.Not.Null);
+            var profile = ProfileRowReader();
+            Assert.That(profile.IsValid, Is.True);
+
+            var instance = UnityEngine.Object.Instantiate(prefab);
+            try
+            {
+                var driver = ProductionDriver(instance);
+
+                // Baseline: the production open pose.
+                float[] open = (float[])profile.openControls.Clone();
+                driver.SetControls(open);
+                var (index, indexRow) = ResolveRow(instance, profile, "index_01");
+                var (middle, middleRow) = ResolveRow(instance, profile, "middle_01");
+                Quaternion indexOpen = index.localRotation;
+                Quaternion middleBaseline = middle.localRotation;
+
+                // Drive ONLY the index MCP flexion control through the driver.
+                float[] drive = (float[])open.Clone();
+                drive[IndexMcpControl] = 1f;
+                driver.SetControls(drive);
+
+                // The driven index bone must land on the profile's declared
+                // closedLocal (open * inv(open) * closed == closed at weight 1).
+                double indexReach = AngleDeg(index.localRotation, indexRow.closedLocal);
+                Assert.That(indexReach, Is.LessThanOrEqualTo(GoldenToleranceDeg),
+                    prefabPath + " production SetControls must land index_01 on the "
+                    + "profile closedLocal (" + indexReach.ToString("F4") + " deg off)");
+                // Sanity: that really is a large flexion, not a no-op.
+                Assert.That(AngleDeg(indexOpen, indexRow.closedLocal), Is.GreaterThan(5.0),
+                    "the profile open->closed delta for index_01 is a real rotation");
+
+                // The middle bone must hold its own baseline (spread applied,
+                // but no flexion delta) — the mapping did not leak.
+                double middleDrift = AngleDeg(middle.localRotation, middleBaseline);
+                Assert.That(middleDrift, Is.LessThanOrEqualTo(GoldenToleranceDeg),
+                    prefabPath + " middle_01 must not move under an index control "
+                    + "(" + middleDrift.ToString("F4") + " deg drift)");
+                Assert.That(AngleDeg(middle.localRotation, middleRow.closedLocal),
+                    Is.GreaterThan(5.0),
+                    "the middle row's own closed pose is distinct from the index drive");
+                yield return null;
+            }
+            finally { UnityEngine.Object.Destroy(instance); }
+        }
+
+        [UnityTest]
+        public IEnumerator HandRigDriver_ProductionPath_IndexFlexionReachesClosedLocal_L()
+        {
+            yield return ProductionPathIndexFlexionImpl(PrefabL);
+        }
+
+        [UnityTest]
+        public IEnumerator HandRigDriver_ProductionPath_IndexFlexionReachesClosedLocal_R()
+        {
+            yield return ProductionPathIndexFlexionImpl(PrefabR);
+        }
+
+        /// <summary>
+        /// r6 (hour22): WRONG-BINDING INJECTION through the real consumer.
+        /// A tampered profile copy binds the index_01 row's path to the
+        /// middle bone's path; the driver's CacheBones resolves that path
+        /// into its bone cache and SetControls then writes the index
+        /// flexion into the MIDDLE bone — through CacheNativeBones and
+        /// ApplyNative, the production path, with zero test-side Transform
+        /// writes. The golden-style gate (driven bone lands on the row's
+        /// declared closed target) detects the wrong binding on the
+        /// affected bones.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator HandRigDriver_WrongBindingInjection_MiddleFollowsIndexControl()
+        {
+            var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(PrefabL);
+            var profile = ProfileRowReader();
+            var instance = UnityEngine.Object.Instantiate(prefab);
+            try
+            {
+                var driver = ProductionDriver(instance);
+
+                // Tamper: the index_01 row's path now points at the middle
+                // bone — a wrong BINDING in the mapping table itself.
+                var tampered = UnityEngine.Object.Instantiate(profile);
+                string middlePath = null, indexPath = null;
+                foreach (var b in tampered.bones)
+                {
+                    if (ElenaNativeRigProfile.MatchesBone(b.name, "index_01"))
+                        indexPath = b.path;
+                    if (ElenaNativeRigProfile.MatchesBone(b.name, "middle_01"))
+                        middlePath = b.path;
+                }
+                Assert.That(indexPath, Is.Not.Null);
+                Assert.That(middlePath, Is.Not.Null);
+                Assert.That(indexPath, Is.Not.EqualTo(middlePath),
+                    "the two rows are distinct before the injection");
+                // THE INJECTION: the index row's path now points at the
+                // middle bone, and the middle row is REMOVED. (Keeping both
+                // rows would let the middle row overwrite the injected write
+                // every frame — the driver applies rows in array order, so a
+                // wrong binding in production is only visible if the
+                // hijacked bone is not also claimed by its own row.)
+                var narrowed = new System.Collections.Generic.List<
+                    ElenaNativeRigProfile.NativeBone>();
+                foreach (var b in tampered.bones)
+                {
+                    if (ElenaNativeRigProfile.MatchesBone(b.name, "middle_01"))
+                        continue; // drop the row that owns the middle bone
+                    if (ElenaNativeRigProfile.MatchesBone(b.name, "index_01"))
+                        b.path = middlePath; // hijack it onto the middle bone
+                    narrowed.Add(b);
+                }
+                tampered.bones = narrowed.ToArray();
+                // Keep the binding table resolvable: bindings that pointed at
+                // the deleted middle row are dropped (nothing owns that bone
+                // any more), bindings that pointed at the index row's old
+                // path are repointed to the hijacked row.
+                var keptBindings = new System.Collections.Generic.List<
+                    ElenaNativeRigProfile.ControlBinding>();
+                foreach (var binding in tampered.bindings)
+                {
+                    if (binding.bonePath == middlePath) continue; // dropped row
+                    if (binding.bonePath == indexPath) binding.bonePath = middlePath;
+                    keptBindings.Add(binding);
+                }
+                tampered.bindings = keptBindings.ToArray();
+
+                // Rebind through the production consumer.
+                driver.nativeProfile = tampered;
+                Assert.That(driver.CacheBones(), Is.True,
+                    "the tampered profile still resolves (all rows exist)");
+
+                float[] open = (float[])tampered.openControls.Clone();
+                driver.SetControls(open);
+                var (index, indexRow) = ResolveRow(instance, tampered, "index_01");
+                Transform middle = FindBone(instance.transform, "", "middle_01");
+                Assert.That(middle, Is.Not.Null,
+                    "the middle bone still exists on the instance");
+                Quaternion indexBaseline = index.localRotation;
+
+                float[] drive = (float[])open.Clone();
+                drive[IndexMcpControl] = 1f;
+                driver.SetControls(drive);
+
+                // THE INJECTED SEMANTICS: ApplyNative drives the row cache
+                // built from the tampered profile. The index ROW carries the
+                // index open/closed pair but resolves to the middle
+                // Transform — so the index flexion control writes the index
+                // closed pose into the MIDDLE bone through CacheNativeBones
+                // and ApplyNative, with zero test-side Transform writes.
+                double injectedErr = AngleDeg(middle.localRotation, indexRow.closedLocal);
+                Assert.That(injectedErr, Is.LessThanOrEqualTo(GoldenToleranceDeg),
+                    "through the production path the middle bone follows the "
+                    + "index control under the injected binding ("
+                    + injectedErr.ToString("F4") + " deg off)");
+                double indexDrift = AngleDeg(index.localRotation, indexBaseline);
+                Assert.That(indexDrift, Is.LessThanOrEqualTo(GoldenToleranceDeg),
+                    "the index bone stays at its baseline under the injected binding");
+                Assert.That(AngleDeg(indexBaseline, indexRow.closedLocal),
+                    Is.GreaterThan(5.0),
+                    "the injected binding really moved a different bone, not a no-op");
                 yield return null;
             }
             finally { UnityEngine.Object.Destroy(instance); }
