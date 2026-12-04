@@ -5,6 +5,7 @@
         "Neuralife.VirtualHand.Runtime",
         "Neuralife.VirtualHand.ContactGrasp",
         "Neuralife.VirtualHand.PhysicalGrasp",
+        "Neuralife.VirtualHand.Editor",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "Unity.InputSystem"

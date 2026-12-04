@@ -13,14 +13,25 @@ namespace Neuralife.VirtualHand.Editor
         [MenuItem("Neuralife/VirtualHand/Build First Person Hands")]
         public static void Build()
         {
+            BuildToPath(PrefabPath, includeWristCuffs: false);
+        }
+
+        /// <summary>
+        /// Builds the first-person hand prefab into <paramref name="prefabPath"/>.
+        /// Wrist cuffs are omitted by default so regeneration never restores
+        /// garment nodes a cleaned prefab removed; pass true only for the
+        /// legacy diagnostic preview.
+        /// </summary>
+        public static void BuildToPath(string prefabPath, bool includeWristCuffs)
+        {
             var root = new GameObject("FirstPersonHands");
             try
             {
                 var pair = root.AddComponent<ControllerHandPair>();
                 var pointer = root.AddComponent<ControllerIndexPointer>();
                 pointer.handPair = pair;
-                BuildHand(root.transform, true, out pair.leftWrist, out pair.leftHand, out pointer.leftIndexAnatomy);
-                BuildHand(root.transform, false, out pair.rightWrist, out pair.rightHand, out pointer.rightIndexAnatomy);
+                BuildHand(root.transform, true, out pair.leftWrist, out pair.leftHand, out pointer.leftIndexAnatomy, includeWristCuffs);
+                BuildHand(root.transform, false, out pair.rightWrist, out pair.rightHand, out pointer.rightIndexAnatomy, includeWristCuffs);
 
                 var appearance = root.AddComponent<HandAppearanceController>();
                 appearance.blueShader = AssetDatabase.LoadAssetAtPath<Shader>(
@@ -30,7 +41,7 @@ namespace Neuralife.VirtualHand.Editor
                 pair.inputRouter = router;
                 root.AddComponent<VirtualHandHost>().inputRouter = router;
 
-                PrefabUtility.SaveAsPrefabAsset(root, PrefabPath, out bool saved);
+                PrefabUtility.SaveAsPrefabAsset(root, prefabPath, out bool saved);
                 if (!saved) throw new InvalidOperationException("Could not save first-person hand prefab.");
             }
             finally { UnityEngine.Object.DestroyImmediate(root); }
@@ -62,7 +73,7 @@ namespace Neuralife.VirtualHand.Editor
         }
 
         static void BuildHand(Transform parent, bool left, out FirstPersonWrist wrist, out HandRigDriver driver,
-            out ControllerIndexPointer.IndexAnatomy anatomy)
+            out ControllerIndexPointer.IndexAnatomy anatomy, bool includeWristCuffs)
         {
             var mount = new GameObject(left ? "Left wrist" : "Right wrist");
             mount.transform.SetParent(parent, false);
@@ -87,7 +98,8 @@ namespace Neuralife.VirtualHand.Editor
             anatomy = new ControllerIndexPointer.IndexAnatomy {
                 baseJoint = Bone("index_03"), tip = Bone("index_03.R_end")
             };
-            FirstPersonWristCuffBuilder.Build(visual.transform, pivot, Bone("middle_01"), Bone("index_01"), Bone("pinky_01"), left);
+            if (includeWristCuffs)
+                FirstPersonWristCuffBuilder.Build(visual.transform, pivot, Bone("middle_01"), Bone("index_01"), Bone("pinky_01"), left);
         }
     }
 }
