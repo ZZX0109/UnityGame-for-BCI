@@ -139,8 +139,11 @@ namespace Neuralife.VirtualHand.UpperLimb
                     UpperLimbLabEvidenceCapture.EvidenceDirectoryVariable);
                 bool usesExplicitEvidenceDirectory = !string.IsNullOrWhiteSpace(
                     configuredEvidenceDirectory);
+                string traceSubdirectory = recorder &&
+                    !string.IsNullOrWhiteSpace(recorder.folderName)
+                        ? recorder.folderName : recordedTraceFolder;
                 string traceDirectory = Path.GetFullPath(
-                    UpperLimbLabEvidenceCapture.ResolveEvidenceDirectory(recordedTraceFolder));
+                    UpperLimbLabEvidenceCapture.ResolveEvidenceDirectory(traceSubdirectory));
                 if (!usesExplicitEvidenceDirectory && !IsChildPath(persistentRoot, traceDirectory))
                 {
                     error = "The recorded-trace folder must stay inside persistentDataPath.";
