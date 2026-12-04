@@ -39,8 +39,12 @@ namespace Neuralife.VirtualHand.H05
         public const string DataContract = "neuralife.virtual-hand.joint-frame/1.0.0";
         const float UnitTolerance = 1e-4f;
 
-        /// <summary>Joint ids of this skeleton (declared at construction).</summary>
-        public int[] JointIds { get; }
+        /// <summary>
+        /// Joint ids of this skeleton (declared at construction); a
+        /// DEFENSIVE COPY is served so callers cannot reshape the rig.
+        /// </summary>
+        public int[] JointIds => (int[])_jointIds.Clone();
+        readonly int[] _jointIds;
 
         /// <summary>Parent joint index per joint index (-1 = none/root), declared.</summary>
         readonly int[] _parentIndex;
@@ -60,7 +64,7 @@ namespace Neuralife.VirtualHand.H05
         {
             if (skeleton == null || skeleton.Count == 0)
                 throw new ArgumentException("the skeleton must declare at least one joint");
-            JointIds = new int[skeleton.Count];
+            _jointIds = new int[skeleton.Count];
             _parentIndex = new int[skeleton.Count];
             _bindLocal = new Quaternion[skeleton.Count];
             _axisCompensation = new Quaternion[skeleton.Count];
@@ -75,12 +79,19 @@ namespace Neuralife.VirtualHand.H05
                 if (parentIndex >= i)
                     throw new ArgumentException(
                         "parents must be declared BEFORE children (index order)");
-                JointIds[i] = jointId;
+                _jointIds[i] = jointId;
                 _parentIndex[i] = parentIndex;
                 _bindLocal[i] = Quaternion.identity;
                 _axisCompensation[i] = Quaternion.identity;
                 _local[i] = Quaternion.identity;
             }
+            // r2 (review): duplicate ids would make IndexOf silently select
+            // the FIRST match - duplicates are refused at construction.
+            var seen = new HashSet<int>();
+            foreach (int id in _jointIds)
+                if (!seen.Add(id))
+                    throw new ArgumentException(
+                        $"duplicate joint id {id}: IndexOf could never disambiguate");
         }
 
         static Quaternion RequireUnit(Quaternion q, string name)

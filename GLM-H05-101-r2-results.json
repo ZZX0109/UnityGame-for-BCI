@@ -1,0 +1,11 @@
+{
+  "task": "GLM-H05-101",
+  "round": "r2",
+  "testFilter": "Neuralife.VirtualHand.Tests.GLMH05101RuntimeTests",
+  "platform": "EditMode",
+  "result": "Passed",
+  "passed": 6,
+  "failed": 0,
+  "total": 6,
+  "xml": "evidence/unity-r2.xml"
+}

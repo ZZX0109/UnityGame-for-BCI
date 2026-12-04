@@ -21,6 +21,23 @@ namespace Neuralife.VirtualHand.Tests
             Quaternion.AngleAxis(degrees, axis);
 
         [Test]
+        public void R2_JointIdsAreCopied_DuplicatesRefused()
+        {
+            var rt = NewSkeleton();
+            // The served id list is a copy: reshaping it cannot corrupt the rig.
+            var ids = rt.JointIds;
+            Assert.AreEqual(2, ids.Length);
+            ids[0] = 999;
+            Assert.AreEqual(1, rt.JointIds[0],
+                "mutating a served copy must not reshape the skeleton");
+
+            // Duplicate ids would make IndexOf silently select the first.
+            Assert.Throws<ArgumentException>(
+                () => new GLMH05101Runtime(new[] { (1, -1), (2, 0), (2, 0) }),
+                "duplicate joint ids are refused at construction");
+        }
+
+        [Test]
         public void BindPoseDeclaration_IsServedAsIs()
         {
             var rt = NewSkeleton();
