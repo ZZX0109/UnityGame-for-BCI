@@ -1,0 +1,11 @@
+{
+  "task": "GLM-H01-103",
+  "defectModel": "index_02 localPosition scaled 1.25x on the real rig; rotations are rigid",
+  "metric": "DistortionRms over real world segment lengths (m), the task's accepted segment metric",
+  "postures": [
+    {"posture": "rest", "correctedSegments": 1, "distortionRmsBefore": 0.030096651240105472, "distortionRmsAfter": 0.01805787796541956, "correctionDisplacementRms": 1.1031634388432687, "png": "evidence/GLM-H01-103/stretch-preview-rest.png", "sha256": "c1e54b4539a5753de6593286fdb07f3b1bf8f9af638378c9187b5a23dc5df327"},
+    {"posture": "flexion", "correctedSegments": 1, "distortionRmsBefore": 0.030096527401785748, "distortionRmsAfter": 0.018057877963500758, "correctionDisplacementRms": 1.0593730348485102, "png": "evidence/GLM-H01-103/stretch-preview-flexion.png", "sha256": "bed3709ad3201619d12bd0f33d4aa7d3ac882894e9bf9f1f1e48ac5f4477fbc9"},
+    {"posture": "opposition", "correctedSegments": 1, "distortionRmsBefore": 0.030096615856895884, "distortionRmsAfter": 0.018057877963483793, "correctionDisplacementRms": 1.0914569544141282, "png": "evidence/GLM-H01-103/stretch-preview-opposition.png", "sha256": "e7fb3c06a656390c7a5fb7a30f804fac49da9899b7596f53f7ebbb60180c0b28"},
+    {"posture": "grasp", "correctedSegments": 1, "distortionRmsBefore": 0.030096598165830778, "distortionRmsAfter": 0.018057877963415403, "correctionDisplacementRms": 1.0386856662399451, "png": "evidence/GLM-H01-103/stretch-preview-grasp.png", "sha256": "88b56a26787266806c64a113c2f58c8afd764fb183ade039a0286e6742773ad2"}
+  ]
+}

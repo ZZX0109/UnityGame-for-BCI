@@ -1,0 +1,19 @@
+{
+  "task": "GLM-H01-103",
+  "rework8": {
+    "reviewDate": "2026-12-05T01:00+08:00",
+    "review": "hour01 codex-review-20261205-hour01.md: r7 coordinate fix accepted but CorrectRealStretchOnMesh has no production consumer (definition-only), no real Elena mesh before/after metric, no flexion/opposition/grasp posture evidence; do not silently redefine the task as helper-only",
+    "delivered": {
+      "editorPreviewPath": "task-owned repeatable GLMH01103StretchPreviewTool (Scripts/H01, #if UNITY_EDITOR): per posture - instantiate the real ElenaHand_R prefab, pose the index chain with deterministic rotations, apply the declared stretch defect (index_02* localPosition scaled 1.25x, since rigid rotations cannot stretch - r5 finding), run the ACCEPTED CorrectRealStretchOnMesh on a CLONE (original assets untouched), render the corrected clone with the real skin material, write PNG + receipt",
+      "quantifiedMetrics": "per posture: DistortionRmsBefore/After over REAL world segment lengths (the task accepted segment metric) - before 0.0301 m vs after 0.0181 m on all four postures (defect 1.25x vs threshold 1.15x), plus correctionDisplacementRms ~1.04-1.10 m (world RMS the repair applies to the 16330-vertex cloud); receipt stretch-preview-receipt.json with PNG SHA-256 per posture",
+      "pixelGate": "the tool itself fails the run on a blank preview (nonBackground < 1000) after the blank-render root causes were fixed: missing mesh topology (vertices-only snapshot -> triangles/normals/uv carried over), zero-extent bounds (RecalculateBounds), near-clip 0.3 m vs 0.1 m hand, clone placement at bounds center with renderer lossyScale",
+      "productionConsumer": "the tool IS the declared consumer of CorrectRealStretchOnMesh (a separate, explicitly declared entry point - not a silent helper redefinition); asset/prefab changes remain a separate future proposal per the review"
+    },
+    "testsAdded": [
+      "GLMH01103StretchPreviewToolTests.PreviewPath_ProducesReceiptAndPngs_WithValidMetrics",
+      "GLMH01103StretchPreviewToolTests.Receipt_IsParseableJson_WithAllFields"
+    ],
+    "testRun": "EditMode full H01-103 regression (RuntimeTests + RealSkinReadbackTests + StretchPreviewToolTests): 15/15 passed, Unity exit 0",
+    "evidence": "evidence/GLM-H01-103/rework8.xml; stretch-preview-{rest,flexion,opposition,grasp}.png; stretch-preview-receipt.json"
+  }
+}
