@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "neuralife.upper-limb-validation/1.0.0",
+  "capturedAtUtc": "2026-12-04T13:47:45.07287Z",
+  "implementationCommit": "7bc97f12031debf8ac32d9aab5f7a5ce4472d799",
+  "priorReplayResumeCommit": "109392e7edb46120b39f4bc77bf70ba26717458b",
+  "change": "Preserve original input provenance per side through v2 replay; represent unavailable source metadata and confidence explicitly; validate any supplied confidence in [0,1].",
+  "validation": {
+    "status": "NOT_RUN",
+    "testFilter": "Neuralife.VirtualHand.Tests.UpperLimbCoreTests.ReplayPlayerAppliesRecordedV2ControlsAndResumesAfterPauseThroughSceneHost",
+    "additionalCoverage": [
+      "ReplayPlayerLoadsRecordedV2TraceWithHandChannelsAndSkipsControlEvents",
+      "PoseSnapshotCopiesBothHandsAndFrameUsesExplicitV2CollisionState"
+    ],
+    "unityVersion": "2022.3.62f3c1",
+    "unityExitCode": 0,
+    "resultXml": "evidence/R34/test-results/upper-limb-replay-provenance.xml",
+    "resultXmlProduced": false,
+    "logFile": "evidence/R34/test-results/upper-limb-replay-provenance.log",
+    "reason": "Unity batch startup reported Licensing Client: Access token is unavailable; failed to update. No test XML was produced. Exit code 0 is not counted as a pass.",
+    "sourceDiffCheck": "PASS"
+  },
+  "currentBlackboard": {
+    "version": 2476,
+    "sha256": "1a718fa576aa7977917994c3996d220d829445eeb83d62434dfdefa66c03ca94",
+    "status": "OK",
+    "strictAuth": "PROVISIONED",
+    "credentialPresence": {
+      "process": false,
+      "user": false,
+      "machine": false
+    },
+    "freeHandSandbox": "BLOCKED",
+    "unmetDependencyCount": 10
+  },
+  "mutationScope": "Local worktree only; no Blackboard task state or external workspace was changed.",
+  "provenanceSchemaCommit": "0c86a25caa2ca9b9bb9f74a4f53147adb6f32566",
+  "followupCommit": "7bc97f12031debf8ac32d9aab5f7a5ce4472d799"
+}
