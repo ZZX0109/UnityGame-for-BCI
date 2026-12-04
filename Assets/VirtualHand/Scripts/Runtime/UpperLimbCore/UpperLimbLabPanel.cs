@@ -271,6 +271,9 @@ namespace Neuralife.VirtualHand.UpperLimb
         void DrawBimanualControls()
         {
             GUILayout.Label("双手可同时到达不同目标；下列联动参数可共同搬运，也可用关节模式设置非对称动作。", GUI.skin.box);
+            float previousHeight = _sharedHeight;
+            float previousForward = _sharedForward;
+            float previousHandSeparation = _handSeparation;
             bool changed = false;
             GUILayout.BeginVertical(GUI.skin.box);
             changed |= EditScalar("共同高度 (m)", ref _sharedHeight, 0.15f, 1.15f);
@@ -294,11 +297,24 @@ namespace Neuralife.VirtualHand.UpperLimb
             if (changed)
             {
                 float half = _handSeparation * 0.5f;
-                _leftTarget = new Vector3(-half, _sharedHeight, _sharedForward);
-                _rightTarget = new Vector3(half, _sharedHeight, _sharedForward);
-                controller.TrySetWristTarget(SeatedHandSide.Left, _leftTarget, _leftRotation, out _);
-                controller.TrySetWristTarget(SeatedHandSide.Right, _rightTarget, _rightRotation, out _);
-                _notice = "双侧目标已同步提交；左右关节状态仍分别保留。";
+                Vector3 nextLeftTarget = new Vector3(-half, _sharedHeight, _sharedForward);
+                Vector3 nextRightTarget = new Vector3(half, _sharedHeight, _sharedForward);
+                bool accepted = controller.TrySetBilateralWristTargets(
+                    nextLeftTarget, _leftRotation, nextRightTarget, _rightRotation,
+                    out _, out _);
+                if (accepted)
+                {
+                    _leftTarget = nextLeftTarget;
+                    _rightTarget = nextRightTarget;
+                    _notice = "双侧目标已同步提交；左右关节状态仍分别保留。";
+                }
+                else
+                {
+                    _sharedHeight = previousHeight;
+                    _sharedForward = previousForward;
+                    _handSeparation = previousHandSeparation;
+                    _notice = "至少一侧目标未通过求解，双侧目标与联动参数均保持不变。";
+                }
             }
             GUILayout.BeginHorizontal();
             DrawCurrentPoseSummary(SeatedHandSide.Left);

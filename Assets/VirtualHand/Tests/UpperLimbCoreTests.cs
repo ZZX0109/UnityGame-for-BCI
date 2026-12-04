@@ -685,6 +685,92 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void BilateralWristTargetsCommitTogetherOrKeepBothPreviousTargets()
+        {
+            SceneAsset sceneAsset = AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath);
+            Assert.That(sceneAsset, Is.Not.Null);
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
+            try
+            {
+                BilateralUpperLimbController controller = scene.GetRootGameObjects()
+                    .SelectMany(root => root.GetComponentsInChildren<BilateralUpperLimbController>(true))
+                    .SingleOrDefault();
+                Assert.That(controller, Is.Not.Null);
+                UpperLimbMotionFrame initialLeftFrame = CaptureControllerMotionFrame(
+                    controller, SeatedHandSide.Left);
+                Assert.That(initialLeftFrame.hasEndEffectorTarget, Is.False);
+                Assert.That(controller.IsReady, Is.True);
+                Assert.That(controller.bodyController.TryGetUpperLimbGeometry(
+                    SeatedHandSide.Left, out UpperLimbArmGeometry leftGeometry), Is.True);
+                Assert.That(controller.bodyController.TryGetUpperLimbGeometry(
+                    SeatedHandSide.Right, out UpperLimbArmGeometry rightGeometry), Is.True);
+                Assert.That(UpperLimbKinematics.TryForward(leftGeometry,
+                    controller.LeftCurrent, controller.romProfile,
+                    out UpperLimbKinematicPose leftPose, out _), Is.True);
+                Assert.That(UpperLimbKinematics.TryForward(rightGeometry,
+                    controller.RightCurrent, controller.romProfile,
+                    out UpperLimbKinematicPose rightPose, out _), Is.True);
+
+                UpperLimbJointAngles initialLeftTarget = controller.leftTarget;
+                UpperLimbJointAngles initialRightTarget = controller.rightTarget;
+                bool rejected = controller.TrySetBilateralWristTargets(
+                    leftPose.wristPositionBodyM, leftPose.wristRotationBody,
+                    rightPose.wristPositionBodyM, new Quaternion(0f, 0f, 0f, 0f),
+                    out UpperLimbIkResult leftRejectedResult, out _);
+                Assert.That(rejected, Is.False);
+                Assert.That(leftRejectedResult.IsValid, Is.True,
+                    "the left solve succeeds before the right-side invalid rotation is rejected");
+                Assert.That(controller.leftTarget.ApproximatelyEquals(initialLeftTarget, 0.001f), Is.True);
+                Assert.That(controller.rightTarget.ApproximatelyEquals(initialRightTarget, 0.001f), Is.True);
+                Assert.That(CaptureControllerMotionFrame(controller, SeatedHandSide.Left)
+                    .hasEndEffectorTarget, Is.False);
+                Assert.That(CaptureControllerMotionFrame(controller, SeatedHandSide.Right)
+                    .hasEndEffectorTarget, Is.False);
+
+                bool accepted = controller.TrySetBilateralWristTargets(
+                    leftPose.wristPositionBodyM, leftPose.wristRotationBody,
+                    rightPose.wristPositionBodyM, rightPose.wristRotationBody,
+                    out UpperLimbIkResult leftResult, out UpperLimbIkResult rightResult);
+                Assert.That(accepted, Is.True);
+                Assert.That(leftResult.IsValid, Is.True);
+                Assert.That(rightResult.IsValid, Is.True);
+                Assert.That(controller.leftTarget.ApproximatelyEquals(leftResult.jointAngles, 0.001f), Is.True);
+                Assert.That(controller.rightTarget.ApproximatelyEquals(rightResult.jointAngles, 0.001f), Is.True);
+                UpperLimbMotionFrame committedLeftFrame = CaptureControllerMotionFrame(
+                    controller, SeatedHandSide.Left);
+                UpperLimbMotionFrame committedRightFrame = CaptureControllerMotionFrame(
+                    controller, SeatedHandSide.Right);
+                Assert.That(committedLeftFrame.hasEndEffectorTarget, Is.True);
+                Assert.That(committedRightFrame.hasEndEffectorTarget, Is.True);
+
+                UpperLimbJointAngles committedLeftTarget = controller.leftTarget;
+                UpperLimbJointAngles committedRightTarget = controller.rightTarget;
+                rejected = controller.TrySetBilateralWristTargets(
+                    leftPose.wristPositionBodyM + Vector3.up * 0.02f, leftPose.wristRotationBody,
+                    rightPose.wristPositionBodyM, new Quaternion(0f, 0f, 0f, 0f),
+                    out leftRejectedResult, out _);
+                Assert.That(rejected, Is.False);
+                Assert.That(leftRejectedResult.IsValid, Is.True);
+                Assert.That(controller.leftTarget.ApproximatelyEquals(committedLeftTarget, 0.001f), Is.True);
+                Assert.That(controller.rightTarget.ApproximatelyEquals(committedRightTarget, 0.001f), Is.True);
+                UpperLimbMotionFrame leftAfterSecondReject = CaptureControllerMotionFrame(
+                    controller, SeatedHandSide.Left);
+                UpperLimbMotionFrame rightAfterSecondReject = CaptureControllerMotionFrame(
+                    controller, SeatedHandSide.Right);
+                Assert.That(leftAfterSecondReject.hasEndEffectorTarget, Is.True);
+                Assert.That(rightAfterSecondReject.hasEndEffectorTarget, Is.True);
+                Assert.That(leftAfterSecondReject.requestedWristReferenceBodyM,
+                    Is.EqualTo(committedLeftFrame.requestedWristReferenceBodyM));
+                Assert.That(rightAfterSecondReject.requestedWristReferenceBodyM,
+                    Is.EqualTo(committedRightFrame.requestedWristReferenceBodyM));
+            }
+            finally
+            {
+                EditorSceneManager.CloseScene(scene, true);
+            }
+        }
+
+        [Test]
         public void PhysicalGraspPortFailsClosedWhenExistingExecutorIsNotConnected()
         {
             var go = new GameObject("UpperLimbPhysicalGraspPortTest");

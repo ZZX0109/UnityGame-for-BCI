@@ -1,11 +1,11 @@
 {
   "schemaVersion": "neuralife.upper-limb-object-gate/1.0.0",
-  "capturedAtUtc": "2026-12-04T14:03:57.650429+00:00",
+  "capturedAtUtc": "2026-12-04T14:29:05.113627+00:00",
   "result": "BLOCKED",
   "authority": {
     "blackboardPath": "C:\\Users\\Ait\\Desktop\\Neuralife\\ops\\virtual-hand-dev\\blackboard.md",
-    "blackboardVersion": 2481,
-    "blackboardSha256": "c110b3984b9cb13c9f955c1edf14dfb21e07e551e4745be7079a48c6a0dbb3ff",
+    "blackboardVersion": 2495,
+    "blackboardSha256": "bf8ae87fee23388b83db39eb0705e35b81939b04d676b139c9eb543bdcec069e",
     "taskId": "EXT-FREE-HAND-SANDBOX",
     "taskState": "BLOCKED",
     "taskVersion": 5,
@@ -49,10 +49,10 @@
     {
       "id": "GLM-H06-111",
       "required": "GLM-H06-111 ACCEPTED",
-      "state": "REVIEW_PENDING",
-      "taskVersion": 10,
+      "state": "ACCEPTED",
+      "taskVersion": 11,
       "specVersion": 1,
-      "satisfied": false
+      "satisfied": true
     },
     {
       "id": "GLM-H06-120",
@@ -105,8 +105,8 @@
     {
       "id": "GLM-H10-110",
       "required": "GLM-H10-110 ACCEPTED",
-      "state": "REVIEW_PENDING",
-      "taskVersion": 17,
+      "state": "REWORK",
+      "taskVersion": 18,
       "specVersion": 2,
       "satisfied": false
     },
@@ -120,7 +120,6 @@
   "unmetDependencyIds": [
     "CODEX-R19-INTEGRATION-001",
     "EXT-R19-STAGE2-INHAND",
-    "GLM-H06-111",
     "CODEX-H06-120",
     "GLM-H05-102",
     "CODEX-H02-110",
