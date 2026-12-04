@@ -43,7 +43,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         float _sharedForward = 0.48f;
         float _handSeparation = 0.36f;
         bool _targetsInitialized;
-        bool _panelCollapsed;
+        bool _panelCollapsed = true;
         string _notice = "";
 
         void Start()
