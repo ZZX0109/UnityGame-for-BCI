@@ -42,6 +42,10 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 if (channels[i] < 0 || channels[i] >= 20)
                     throw new ArgumentOutOfRangeException(nameof(channels),
                         "channels must be inside the frozen 0..19 control index");
+                if (float.IsNaN(open[i]) || float.IsInfinity(open[i])
+                    || float.IsNaN(closed[i]) || float.IsInfinity(closed[i]))
+                    throw new ArgumentOutOfRangeException(nameof(open),
+                        "targets are finite normalized 0..1 commands");
                 if (open[i] < 0f || open[i] > 1f || closed[i] < 0f || closed[i] > 1f)
                     throw new ArgumentOutOfRangeException(nameof(open),
                         "targets are normalized 0..1 commands");

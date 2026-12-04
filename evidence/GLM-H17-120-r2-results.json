@@ -1,0 +1,56 @@
+{
+  "task": "GLM-H17-120",
+  "round": "r2 finiteness/range gates",
+  "suite": "Neuralife.VirtualHand.Tests.RehabExerciseProfileTests",
+  "platform": "EditMode",
+  "total": 11,
+  "passed": 11,
+  "failed": 0,
+  "cases": [
+    {
+      "name": "ChannelRomOverride_RefusesNonFiniteBounds",
+      "result": "Passed"
+    },
+    {
+      "name": "ClampDifficulty_RefusesNonFiniteRequest",
+      "result": "Passed"
+    },
+    {
+      "name": "DifficultyPolicy_IsBoundedByConfiguredEnvelope",
+      "result": "Passed"
+    },
+    {
+      "name": "FingerControl_IsOrthogonalToTrainingMode",
+      "result": "Passed"
+    },
+    {
+      "name": "Patterns_CoverPrescribedBasicExercises",
+      "result": "Passed"
+    },
+    {
+      "name": "Patterns_TargetContinuouslyInterpolate",
+      "result": "Passed"
+    },
+    {
+      "name": "ProfileConstructor_RefusesNonFiniteDoseAndDifficulty",
+      "result": "Passed"
+    },
+    {
+      "name": "ProfileValidation",
+      "result": "Passed"
+    },
+    {
+      "name": "SessionRecorder_CountsRepetitionsAndSets",
+      "result": "Passed"
+    },
+    {
+      "name": "SessionRecorder_PauseSuspendsDoseAndIsRecorded",
+      "result": "Passed"
+    },
+    {
+      "name": "Step_RefusesNonFiniteDt",
+      "result": "Passed"
+    }
+  ],
+  "receipt_source": "evidence/targeted.xml (NUnit XML, this run)"
+}

@@ -61,10 +61,14 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// <summary>
         /// Advances the session by <paramref name="dt"/> seconds. Dose
         /// accounting only advances while the session is not paused. Returns
-        /// true exactly once per completed repetition.
+        /// true exactly once per completed repetition. A non-finite dt is
+        /// refused: NaN/Infinity would poison the elapsed/dose accumulators.
         /// </summary>
         public bool Step(float dt)
         {
+            if (float.IsNaN(dt) || float.IsInfinity(dt))
+                throw new ArgumentOutOfRangeException(nameof(dt),
+                    "dt must be finite");
             if (dt < 0f)
                 throw new ArgumentOutOfRangeException(nameof(dt), "dt must be non-negative");
             _sessionElapsedS += dt;
@@ -127,9 +131,9 @@ namespace Neuralife.VirtualHand.Rehabilitation
         }
 
         /// <summary>
-        /// Applies a difficulty-policy decision. The request is clamped to
-        /// the profile's configured envelope; ROM and assistance authority
-        /// are never touched.
+        /// Applies a difficulty-policy decision. The request must be finite
+        /// and is clamped to the profile's configured envelope; ROM and
+        /// assistance authority are never touched.
         /// </summary>
         public void ApplyDifficultyPolicy(float requested)
         {

@@ -85,6 +85,15 @@ namespace Neuralife.VirtualHand.Rehabilitation
             if (repetitions <= 0)
                 throw new ArgumentOutOfRangeException(nameof(repetitions),
                     "dose must prescribe at least one repetition");
+            // r2 (review): NaN/Infinity poison dose state — every float
+            // input is checked for finiteness before any range comparison
+            // (NaN fails all range checks and would silently construct).
+            if (!Finite(holdSeconds) || !Finite(restSeconds))
+                throw new ArgumentOutOfRangeException(nameof(holdSeconds),
+                    "hold/rest must be finite");
+            if (!Finite(cadencePerMinute) || !Finite(difficultyMin) || !Finite(difficultyMax))
+                throw new ArgumentOutOfRangeException(nameof(cadencePerMinute),
+                    "cadence and difficulty envelope must be finite");
             if (holdSeconds < 0f || restSeconds < 0f)
                 throw new ArgumentOutOfRangeException(nameof(holdSeconds),
                     "hold/rest must be non-negative");
@@ -119,6 +128,9 @@ namespace Neuralife.VirtualHand.Rehabilitation
             if (channel < 0 || channel >= 20)
                 throw new ArgumentOutOfRangeException(nameof(channel),
                     "channel must be inside the frozen 0..19 control index");
+            if (!Finite(min) || !Finite(max))
+                throw new ArgumentOutOfRangeException(nameof(max),
+                    "channel ROM override bounds must be finite");
             if (max < min)
                 throw new ArgumentOutOfRangeException(nameof(max),
                     "channel ROM override must satisfy min <= max");
@@ -128,14 +140,20 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
         /// <summary>
         /// Clamps a policy request into this profile's configured envelope.
-        /// Difficulty adaptation may never exceed the configured maximum.
+        /// A non-finite request is refused rather than silently clamped:
+        /// NaN fails every comparison and would poison the dose state.
         /// </summary>
         public float ClampDifficulty(float requested)
         {
+            if (!Finite(requested))
+                throw new ArgumentOutOfRangeException(nameof(requested),
+                    "difficulty request must be finite");
             float value = requested;
             if (value < DifficultyMin) value = DifficultyMin;
             if (value > DifficultyMax) value = DifficultyMax;
             return value;
         }
+
+        static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
     }
 }

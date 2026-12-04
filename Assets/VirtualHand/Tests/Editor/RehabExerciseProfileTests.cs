@@ -158,5 +158,68 @@ namespace Neuralife.VirtualHand.Tests
                 RehabTrainingMode.Active, FingerControlProfileKind.Independent,
                 5, 1f, 1f, 10f, 1f, 0.5f), "difficulty max must not undercut min");
         }
+
+        // ------------------------------------------------------------------
+        // r2 (review): finiteness gates — NaN/Infinity must be refused,
+        // never silently poision dose state
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void ProfileConstructor_RefusesNonFiniteDoseAndDifficulty()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => new RehabExerciseProfile(
+                "id", "name", HandExercisePattern.FullFist(), RehabSide.Left,
+                RehabTrainingMode.Active, FingerControlProfileKind.Independent,
+                5, float.NaN, 1f, 10f, 0f, 1f), "NaN hold is refused");
+            Assert.Throws<ArgumentOutOfRangeException>(() => new RehabExerciseProfile(
+                "id", "name", HandExercisePattern.FullFist(), RehabSide.Left,
+                RehabTrainingMode.Active, FingerControlProfileKind.Independent,
+                5, 1f, float.PositiveInfinity, 10f, 0f, 1f), "infinite rest is refused");
+            Assert.Throws<ArgumentOutOfRangeException>(() => new RehabExerciseProfile(
+                "id", "name", HandExercisePattern.FullFist(), RehabSide.Left,
+                RehabTrainingMode.Active, FingerControlProfileKind.Independent,
+                5, 1f, 1f, float.NaN, 0f, 1f), "NaN cadence is refused");
+            Assert.Throws<ArgumentOutOfRangeException>(() => new RehabExerciseProfile(
+                "id", "name", HandExercisePattern.FullFist(), RehabSide.Left,
+                RehabTrainingMode.Active, FingerControlProfileKind.Independent,
+                5, 1f, 1f, 10f, float.NaN, 1f), "NaN difficulty min is refused");
+        }
+
+        [Test]
+        public void ChannelRomOverride_RefusesNonFiniteBounds()
+        {
+            var profile = Profile();
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => profile.WithChannelRom(3, float.NaN, 1f),
+                "NaN ROM override min is refused");
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => profile.WithChannelRom(3, 0f, float.PositiveInfinity),
+                "infinite ROM override max is refused");
+        }
+
+        [Test]
+        public void ClampDifficulty_RefusesNonFiniteRequest()
+        {
+            var profile = Profile(difficultyMin: 0.2f, difficultyMax: 0.8f);
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => profile.ClampDifficulty(float.NaN),
+                "NaN difficulty request must be refused, not clamped");
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => profile.ClampDifficulty(float.PositiveInfinity),
+                "infinite difficulty request must be refused, not clamped");
+        }
+
+        [Test]
+        public void Step_RefusesNonFiniteDt()
+        {
+            var recorder = new RehabSessionRecorder(Profile(repetitions: 2), "sNaN");
+            Assert.Throws<ArgumentOutOfRangeException>(() => recorder.Step(float.NaN),
+                "NaN dt must be refused");
+            Assert.Throws<ArgumentOutOfRangeException>(() => recorder.Step(float.PositiveInfinity),
+                "infinite dt must be refused");
+            // Dose state untouched by the refused steps.
+            Assert.That(recorder.CompletedRepetitions, Is.EqualTo(0));
+            Assert.That(recorder.SessionElapsedS, Is.EqualTo(0f).Within(1e-6f));
+        }
     }
 }
