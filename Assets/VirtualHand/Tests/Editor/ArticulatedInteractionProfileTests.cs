@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
 using Neuralife.VirtualHand.H10;
+using Neuralife.VirtualHand.Interaction.Grasp.Physics;
 
 namespace Neuralife.VirtualHand.Tests
 {
@@ -248,25 +249,136 @@ namespace Neuralife.VirtualHand.Tests
             }
         }
 
-        [Test]
-        public void GripEffortProxy_IsBoundedAndTraceable()
+        // ---- r4 (hour20): the proxy consumes the accepted PhysicalGraspBody
+        // quantities or reports typed UNAVAILABLE; equal commanded positions
+        // under different physical contact must not read as equal effort.
+
+        static PhysicalGraspBody GraspBody(float staticFriction)
         {
-            var drawer = GLMH10110SampleProfiles.Drawer();
-            var pull = drawer.Axes[0]; // slider 0..0.25
-            Assert.AreEqual(0.0, GLMH10110GripEffortProxy.SimulatedGripEffort(pull, 0.0), 1e-9,
-                "rest pose yields zero effort");
-            Assert.AreEqual(1.0, GLMH10110GripEffortProxy.SimulatedGripEffort(pull, 0.25), 1e-9,
-                "full travel yields effort 1");
-            Assert.AreEqual(0.5, GLMH10110GripEffortProxy.SimulatedGripEffort(pull, 0.125), 1e-9,
-                "mid travel yields effort 0.5");
-            Assert.AreEqual(0.0, GLMH10110GripEffortProxy.SimulatedGripEffort(pull, double.NaN),
-                "NaN commands floor to 0, never NaN");
-            Assert.AreEqual(0.0, GLMH10110GripEffortProxy.SimulatedGripEffort(pull, double.PositiveInfinity),
-                "infinite commands floor to 0");
-            // Slip proxy is the complement of effort: rest (weak grip) slips,
-            // full travel holds.
-            Assert.AreEqual(1.0, GLMH10110GripEffortProxy.SimulatedSlipProxy(pull, 0.0), 1e-9);
-            Assert.AreEqual(0.0, GLMH10110GripEffortProxy.SimulatedSlipProxy(pull, 0.25), 1e-9);
+            var go = new GameObject("grasp-body");
+            var body = go.AddComponent<PhysicalGraspBody>();
+            body.maxForceN = 80f;
+            body.maxTorqueNm = 12f;
+            body.maxSlipM = 0.08f;
+            body.staticFriction = staticFriction;
+            return body;
+        }
+
+        [Test]
+        public void GripEffortProxy_IsBoundedAndTraceableToPhysicalInputs()
+        {
+            var pull = GLMH10110SampleProfiles.Drawer().Axes[0]; // slider 0..0.25
+            var body = GraspBody(0.8f);
+            try
+            {
+                var mid = GLMH10110GripEffortProxy.TrySimulatedGripEffort(
+                    pull, 0.125, body, 3, out double effort, out string reason);
+                Assert.AreEqual(GLMH10110GripEffortProxy.ProxyAvailability.Available, mid);
+                Assert.IsNull(reason, "an available result carries no refusal reason");
+                // Traceable math: fraction 0.5 x contact factor 3/3 x
+                // friction factor 0.5 + 0.5*0.8 — the declared body values.
+                Assert.AreEqual(0.5 * (0.5 + 0.5 * body.StaticFriction), effort, 1e-9,
+                    "effort is the declared product of position, contact and friction");
+
+                GLMH10110GripEffortProxy.TrySimulatedGripEffort(
+                    pull, 0.0, body, 3, out double rest, out _);
+                Assert.AreEqual(0.0, rest, 1e-9, "rest pose yields zero effort");
+                GLMH10110GripEffortProxy.TrySimulatedGripEffort(
+                    pull, 99.0, body, 3, out double beyond, out _);
+                Assert.AreEqual(0.5 + 0.5 * body.StaticFriction, beyond, 1e-9,
+                    "commands past declared travel saturate at the friction gate");
+                Assert.That(beyond, Is.LessThanOrEqualTo(1.0),
+                    "the effort stays inside the bounded 0..1 band");
+
+                GLMH10110GripEffortProxy.TrySimulatedSlipProxy(
+                    pull, 0.125, body, 3, out double slip, out _);
+                Assert.AreEqual(1.0 - effort, slip, 1e-9,
+                    "the slip proxy is the complement of grip effort");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(body.gameObject); }
+        }
+
+        [Test]
+        public void GripEffortProxy_SameCommandDifferentContactIsNotEqualEffort()
+        {
+            // hour20: equal commanded position but different physical contact
+            // cannot be reported as equal measured effort.
+            var pull = GLMH10110SampleProfiles.Drawer().Axes[0];
+            var strong = GraspBody(0.8f); // three-finger precision grasp
+            var weak = GraspBody(0.2f);  // single-contact fingertip pinch
+            try
+            {
+                Assert.AreEqual(GLMH10110GripEffortProxy.ProxyAvailability.Available,
+                    GLMH10110GripEffortProxy.TrySimulatedGripEffort(
+                        pull, 0.125, strong, 3, out double strongEffort, out _));
+                Assert.AreEqual(GLMH10110GripEffortProxy.ProxyAvailability.Available,
+                    GLMH10110GripEffortProxy.TrySimulatedGripEffort(
+                        pull, 0.125, weak, 1, out double weakEffort, out _));
+                Assert.AreNotEqual(strongEffort, weakEffort,
+                    "the same command under different contact must not read equal");
+                Assert.Greater(strongEffort, weakEffort,
+                    "more contacts and friction hold harder, in that direction");
+                Assert.AreEqual(0.5 * (0.5 + 0.5 * strong.StaticFriction),
+                    strongEffort, 1e-9);
+                Assert.AreEqual(0.5 * (1.0 / 3.0) * (0.5 + 0.5 * weak.StaticFriction),
+                    weakEffort, 1e-9);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(strong.gameObject);
+                UnityEngine.Object.DestroyImmediate(weak.gameObject);
+            }
+        }
+
+        [Test]
+        public void GripEffortProxy_TypedUnavailableWhenPhysicalInputsMissing()
+        {
+            var pull = GLMH10110SampleProfiles.Drawer().Axes[0];
+            var body = GraspBody(0.8f);
+            try
+            {
+                Assert.AreEqual(GLMH10110GripEffortProxy.ProxyAvailability.Unavailable,
+                    GLMH10110GripEffortProxy.TrySimulatedGripEffort(
+                        pull, 0.1, null, 2, out _, out string bodyReason),
+                    "a missing physical body is UNAVAILABLE, never a fabricated number");
+                Assert.AreEqual("physical-body-missing", bodyReason);
+
+                Assert.AreEqual(GLMH10110GripEffortProxy.ProxyAvailability.Unavailable,
+                    GLMH10110GripEffortProxy.TrySimulatedGripEffort(
+                        pull, 0.1, body, 0, out _, out string contactReason),
+                    "zero observed contacts is UNAVAILABLE");
+                Assert.AreEqual("no-contacts", contactReason);
+
+                var stuck = new InteractionAxisConstraint
+                {
+                    Name = "stuck", Kind = GLMH10110AxisKind.Slider,
+                    LocalAxis = Vector3.right, LimitMin = 0.2, LimitMax = 0.2,
+                };
+                Assert.AreEqual(GLMH10110GripEffortProxy.ProxyAvailability.Unavailable,
+                    GLMH10110GripEffortProxy.TrySimulatedGripEffort(
+                        stuck, 0.2, body, 2, out _, out string spanReason),
+                    "a zero-travel axis is UNAVAILABLE");
+                Assert.AreEqual("axis-span-invalid", spanReason);
+
+                Assert.AreEqual(GLMH10110GripEffortProxy.ProxyAvailability.Unavailable,
+                    GLMH10110GripEffortProxy.TrySimulatedGripEffort(
+                        pull, double.NaN, body, 2, out _, out string nanReason),
+                    "a non-finite command is UNAVAILABLE, not clamped");
+                Assert.AreEqual("commanded-non-finite", nanReason);
+
+                Assert.AreEqual(GLMH10110GripEffortProxy.ProxyAvailability.Unavailable,
+                    GLMH10110GripEffortProxy.TrySimulatedGripEffort(
+                        null, 0.1, body, 2, out _, out string axisReason));
+                Assert.AreEqual("axis-missing", axisReason);
+
+                // The slip proxy shares the same typed availability contract.
+                Assert.AreEqual(GLMH10110GripEffortProxy.ProxyAvailability.Unavailable,
+                    GLMH10110GripEffortProxy.TrySimulatedSlipProxy(
+                        pull, 0.1, null, 2, out double slip, out _));
+                Assert.AreEqual(0.0, slip,
+                    "an unavailable slip result carries no number");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(body.gameObject); }
         }
     }
 }

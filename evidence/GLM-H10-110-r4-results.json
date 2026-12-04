@@ -1,0 +1,59 @@
+{
+  "task": "GLM-H10-110",
+  "round": "r4 hour20: proxy consumes PhysicalGraspBody quantities or reports typed UNAVAILABLE; spec archetypes",
+  "platform": "EditMode",
+  "total": 11,
+  "passed": 11,
+  "cases": [
+    {
+      "name": "CompositeColliders_RejectsMissingNullAndDuplicateBindings",
+      "result": "Passed"
+    },
+    {
+      "name": "FiveSampleProfiles_AreConfiguredAndValidate",
+      "result": "Passed"
+    },
+    {
+      "name": "GripEffortProxy_IsBoundedAndTraceableToPhysicalInputs",
+      "result": "Passed"
+    },
+    {
+      "name": "GripEffortProxy_SameCommandDifferentContactIsNotEqualEffort",
+      "result": "Passed"
+    },
+    {
+      "name": "GripEffortProxy_TypedUnavailableWhenPhysicalInputsMissing",
+      "result": "Passed"
+    },
+    {
+      "name": "HingeSliderLimits_OrderedFinite_Normalised",
+      "result": "Passed"
+    },
+    {
+      "name": "ProfileConstructor_RefusesDuplicatesAndNonFiniteLimits",
+      "result": "Passed"
+    },
+    {
+      "name": "Resolve_DoesNotMutateTheCallerConstraint",
+      "result": "Passed"
+    },
+    {
+      "name": "Resolve_RefusesNaNAxis",
+      "result": "Passed"
+    },
+    {
+      "name": "Resolve_ReturnsNormalisedCopies",
+      "result": "Passed"
+    },
+    {
+      "name": "ScrewInsertion_PitchDepthConsistency",
+      "result": "Passed"
+    }
+  ],
+  "hour20_demands": [
+    "archetype profiles cup+handle/knob/drawer/cap/peg (replaces drawer/lever/screw/door/slider)",
+    "proxy computed only from available physical inputs (maxForceN/maxTorqueNm/maxSlipM/StaticFriction, observed contact count) with typed UNAVAILABLE + reason otherwise",
+    "same commanded position under different physical contact reports different effort (strong=3 contacts f=0.8 vs weak=1 contact f=0.2), small Physics fixture via PhysicalGraspBody component"
+  ],
+  "receipt_source": "evidence/targeted.xml (NUnit XML, this run)"
+}

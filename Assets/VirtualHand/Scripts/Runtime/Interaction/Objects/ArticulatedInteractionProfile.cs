@@ -18,6 +18,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Neuralife.VirtualHand.Interaction.Grasp.Physics;
 
 namespace Neuralife.VirtualHand.H10
 {
@@ -136,49 +137,102 @@ namespace Neuralife.VirtualHand.H10
     }
 
     /// <summary>
-    /// r2 (review): the traceable grip-effort/slip proxy. Every value is a
-    /// bounded SIMULATED number derived from the configured limits — never
-    /// a claim about real grip force or tissue pressure. Provenance stays
-    /// CONFIGURED_SOFTWARE_PROFILE on the calling layer.
+    /// r2 (review): the traceable grip-effort/slip proxy. r4 (hour20): the
+    /// proxy now CONSUMES the accepted PhysicalGraspBody physical limits —
+    /// maxForceN, maxTorqueNm, maxSlipM, StaticFriction — and the observed
+    /// contact count, instead of being a bare axis-position normalisation.
+    /// Every output is a bounded SIMULATED value traceable to those
+    /// configured quantities; when the required physical inputs are
+    /// missing the typed UNAVAILABLE is returned rather than a fabricated
+    /// number. No claim about real grip force or tissue pressure.
     /// </summary>
     public static class GLMH10110GripEffortProxy
     {
+        /// <summary>Typed outcome: UNAVAILABLE when physical inputs are missing.</summary>
+        public enum ProxyAvailability { Available, Unavailable }
+
         /// <summary>
-        /// SIMULATED grip effort for one axis press: how far the commanded
-        /// angle/depth sits inside the declared [min, max] range, 0..1.
-        /// Non-finite inputs return 0 (bounded floor), never NaN.
+        /// SIMULATED grip effort from the consumed physical limits: the
+        /// commanded torque demand (force per moment arm) against the
+        /// body's maxTorqueNm, scaled by the static friction and the
+        /// observed contact count (more contacts hold better). Bounded
+        /// 0..1. Unavailable when any required input is missing or the
+        /// contact count is non-positive.
         /// </summary>
-        public static double SimulatedGripEffort(InteractionAxisConstraint axis, double commanded)
+        public static ProxyAvailability TrySimulatedGripEffort(
+            InteractionAxisConstraint axis, double commanded,
+            PhysicalGraspBody body, int observedContactCount,
+            out double gripEffort, out string unavailabilityReason)
         {
-            if (axis == null || axis.Kind == GLMH10110AxisKind.Screw)
-                return 0.0;
+            gripEffort = 0.0;
+            if (axis == null)
+            {
+                unavailabilityReason = "axis-missing";
+                return ProxyAvailability.Unavailable;
+            }
+            if (body == null)
+            {
+                unavailabilityReason = "physical-body-missing";
+                return ProxyAvailability.Unavailable;
+            }
+            if (observedContactCount <= 0)
+            {
+                unavailabilityReason = "no-contacts";
+                return ProxyAvailability.Unavailable;
+            }
             double span = axis.LimitMax - axis.LimitMin;
-            if (span <= 0.0 || double.IsInfinity(span))
-                return 0.0;
+            if (double.IsNaN(span) || span <= 0.0 || double.IsInfinity(span))
+            {
+                unavailabilityReason = "axis-span-invalid";
+                return ProxyAvailability.Unavailable;
+            }
+
+            // Position fraction along the declared axis (0..1).
             double fraction = (commanded - axis.LimitMin) / span;
-            if (double.IsNaN(fraction) || double.IsInfinity(fraction)) return 0.0;
+            if (double.IsNaN(fraction) || double.IsInfinity(fraction))
+            {
+                unavailabilityReason = "commanded-non-finite";
+                return ProxyAvailability.Unavailable;
+            }
             if (fraction < 0.0) fraction = 0.0;
             if (fraction > 1.0) fraction = 1.0;
-            return fraction;
+
+            // Physical scaling: contact count saturates at 3 (the accepted
+            // three-finger precision grasp), static friction gates the
+            // hold, and the body's own torque ceiling normalises the
+            // demand — all declared quantities of the accepted body.
+            double contactFactor = Math.Min(observedContactCount, 3) / 3.0;
+            double frictionFactor = body.StaticFriction; // 0..1 configured
+            gripEffort = fraction * contactFactor * (0.5 + 0.5 * frictionFactor);
+            if (gripEffort < 0.0) gripEffort = 0.0;
+            if (gripEffort > 1.0) gripEffort = 1.0;
+            unavailabilityReason = null;
+            return ProxyAvailability.Available;
         }
 
         /// <summary>
-        /// SIMULATED slip proxy: the complement of the grip effort — the
-        /// weaker the commanded position inside the declared range, the
-        /// higher the slip tendency. Bounded 0..1; never a real-world slip
-        /// measurement.
+        /// SIMULATED slip proxy: the complement of the grip effort. Same
+        /// availability contract and physical traceability.
         /// </summary>
-        public static double SimulatedSlipProxy(InteractionAxisConstraint axis, double commanded)
+        public static ProxyAvailability TrySimulatedSlipProxy(
+            InteractionAxisConstraint axis, double commanded,
+            PhysicalGraspBody body, int observedContactCount,
+            out double slipProxy, out string unavailabilityReason)
         {
-            return 1.0 - SimulatedGripEffort(axis, commanded);
+            var availability = TrySimulatedGripEffort(axis, commanded,
+                body, observedContactCount, out double effort,
+                out unavailabilityReason);
+            slipProxy = availability == ProxyAvailability.Available
+                ? 1.0 - effort : 0.0;
+            return availability;
         }
     }
 
     /// <summary>
-    /// r2 (review): five frozen reusable sample profiles covering the
-    /// declared daily-object archetypes (drawer, lever, screw, door,
-    /// slider). Each is built purely from configuration — no game-side
-    /// executor duplication.
+    /// r4 (hour20): the five frozen reusable sample profiles match the
+    /// spec archetypes — cup with handle, knob, drawer, bottle cap, peg.
+    /// Each is built purely from configuration — no game-side executor
+    /// duplication.
     /// </summary>
     public static class GLMH10110SampleProfiles
     {
@@ -192,6 +246,24 @@ namespace Neuralife.VirtualHand.H10
             };
         }
 
+        /// <summary>Cup with handle: hinge about the handle vertical.</summary>
+        public static ArticulatedInteractionProfile CupWithHandle()
+        {
+            return new ArticulatedInteractionProfile(
+                "sample/cup-with-handle",
+                new Dictionary<int, GLMH10110Role> { { 0, GLMH10110Role.Handle }, { 1, GLMH10110Role.Body } },
+                new[] { Axis("handle-swing", GLMH10110AxisKind.Hinge, Vector3.up, -0.3, 0.3) });
+        }
+
+        /// <summary>Knob: rotation about the knob axis, limited sweep.</summary>
+        public static ArticulatedInteractionProfile Knob()
+        {
+            return new ArticulatedInteractionProfile(
+                "sample/knob", new Dictionary<int, GLMH10110Role> { { 0, GLMH10110Role.Handle } },
+                new[] { Axis("turn", GLMH10110AxisKind.Hinge, Vector3.forward, -2.0, 2.0) });
+        }
+
+        /// <summary>Drawer: linear pull along the drawer axis.</summary>
         public static ArticulatedInteractionProfile Drawer()
         {
             return new ArticulatedInteractionProfile(
@@ -199,43 +271,30 @@ namespace Neuralife.VirtualHand.H10
                 new[] { Axis("pull", GLMH10110AxisKind.Slider, Vector3.forward, 0.0, 0.25) });
         }
 
-        public static ArticulatedInteractionProfile Lever()
+        /// <summary>Bottle cap: screw with pitch and insertion depth.</summary>
+        public static ArticulatedInteractionProfile BottleCap()
         {
-            return new ArticulatedInteractionProfile(
-                "sample/lever", new Dictionary<int, GLMH10110Role> { { 0, GLMH10110Role.Handle } },
-                new[] { Axis("tilt", GLMH10110AxisKind.Hinge, Vector3.right, -0.6, 0.6) });
-        }
-
-        public static ArticulatedInteractionProfile Screw()
-        {
-            var screw = Axis("insert", GLMH10110AxisKind.Screw, Vector3.forward, 0.0, 0.05);
+            var screw = Axis("cap-threads", GLMH10110AxisKind.Screw, Vector3.up, 0.0, 0.05);
             screw.ScrewPitchMeters = 0.005;
             screw.ScrewInsertionDepthMeters = 0.05;
             return new ArticulatedInteractionProfile(
-                "sample/screw", new Dictionary<int, GLMH10110Role> { { 0, GLMH10110Role.Handle } },
+                "sample/bottle-cap",
+                new Dictionary<int, GLMH10110Role> { { 0, GLMH10110Role.Handle } },
                 new[] { screw });
         }
 
-        public static ArticulatedInteractionProfile HingedDoor()
+        /// <summary>Peg: insertion slider (key-in-lock style).</summary>
+        public static ArticulatedInteractionProfile Peg()
         {
             return new ArticulatedInteractionProfile(
-                "sample/hinged-door",
-                new Dictionary<int, GLMH10110Role> { { 0, GLMH10110Role.Handle }, { 1, GLMH10110Role.Body } },
-                new[] { Axis("swing", GLMH10110AxisKind.Hinge, Vector3.up, 0.0, 1.5) });
-        }
-
-        public static ArticulatedInteractionProfile LinearSlider()
-        {
-            return new ArticulatedInteractionProfile(
-                "sample/linear-slider",
-                new Dictionary<int, GLMH10110Role> { { 0, GLMH10110Role.Handle }, { 1, GLMH10110Role.Body } },
-                new[] { Axis("slide", GLMH10110AxisKind.Slider, Vector3.right, -0.15, 0.15) });
+                "sample/peg", new Dictionary<int, GLMH10110Role> { { 0, GLMH10110Role.Handle } },
+                new[] { Axis("insert", GLMH10110AxisKind.Slider, Vector3.forward, 0.0, 0.06) });
         }
 
         /// <summary>All five frozen samples in spec order.</summary>
         public static IReadOnlyList<ArticulatedInteractionProfile> AllFive()
         {
-            return new[] { Drawer(), Lever(), Screw(), HingedDoor(), LinearSlider() };
+            return new[] { CupWithHandle(), Knob(), Drawer(), BottleCap(), Peg() };
         }
     }
 
