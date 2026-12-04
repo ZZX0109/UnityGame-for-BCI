@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "neuralife.upper-limb-validation/1.0.0",
+  "capturedAtUtc": "2026-12-04T13:21:03.2367348Z",
+  "implementationCommit": "109392e7edb46120b39f4bc77bf70ba26717458b",
+  "change": "Replay resumes from its paused timestamp and next frame instead of restarting from frame zero.",
+  "validation": {
+    "testName": "ReplayPlayerAppliesRecordedV2ControlsAndResumesAfterPauseThroughSceneHost",
+    "status": "NOT_RUN",
+    "command": "Unity EditMode -testFilter Neuralife.VirtualHand.Tests.UpperLimbCoreTests.ReplayPlayerAppliesRecordedV2ControlsAndResumesAfterPauseThroughSceneHost",
+    "resultFile": "evidence/R33/test-results/upper-limb-replay-resume.xml",
+    "logFile": "evidence/R33/test-results/upper-limb-replay-resume.log",
+    "unityExitCode": 0,
+    "reason": "Unity batch startup reported that the Licensing Client had no Access Token. No test result XML was produced. Exit code 0 is not treated as a pass."
+  },
+  "scope": "No avatar, scene, hand-routing, or object-grasp authority changed."
+}
