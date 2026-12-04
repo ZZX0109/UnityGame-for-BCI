@@ -108,7 +108,7 @@ namespace Neuralife.VirtualHand.Tests
 
             var tip = FingertipIdentity.Right(FingertipIdentity.Kind.Index);
             Assert.IsTrue(_ingress.IsHeld(tip), "a deep tip opens an episode");
-            Assert.AreEqual("J", _ingress.Text, "the accepted ingress typed the letter");
+            Assert.AreEqual("j", _ingress.Text, "R8 final text: the letter lands lowercase without the Shift latch");
 
             // Hysteresis: inside the dead band the hold stays.
             var f2 = Frame(SeatedHandSide.Right, 10.1);
@@ -240,7 +240,7 @@ namespace Neuralife.VirtualHand.Tests
             }
             Assert.IsTrue(_ingress.SubmitFrame(fr));
 
-            Assert.AreEqual(" AZWS KMUI", _ingress.Text,
+            Assert.AreEqual(" azws kmui", _ingress.Text,
                 "thumbs typed their spaces by identity; the eight letter tips typed letters");
         }
 
@@ -311,7 +311,7 @@ namespace Neuralife.VirtualHand.Tests
             var f = Frame(SeatedHandSide.Right, 80.0);
             SetTip(ref f, FingertipIdentity.Kind.Index, Above('X', -0.005f));
             Assert.IsTrue(_ingress.SubmitFrame(f));
-            Assert.AreEqual("X", _ingress.Text, "X types as a letter, not Backspace");
+            Assert.AreEqual("x", _ingress.Text, "R8 final text: X types lowercase (not a function key)");
             var up = Frame(SeatedHandSide.Right, 80.1);
             SetTip(ref up, FingertipIdentity.Kind.Index, Above('X', +0.010f));
             Assert.IsTrue(_ingress.SubmitFrame(up));
@@ -319,7 +319,7 @@ namespace Neuralife.VirtualHand.Tests
             var f2 = Frame(SeatedHandSide.Right, 80.2);
             SetTip(ref f2, FingertipIdentity.Kind.Index, Above('C', -0.005f));
             Assert.IsTrue(_ingress.SubmitFrame(f2));
-            Assert.AreEqual("XC", _ingress.Text, "C types as a letter, not Enter");
+            Assert.AreEqual("xc", _ingress.Text, "R8 final text: X/C type lowercase letters");
             var up2 = Frame(SeatedHandSide.Right, 80.3);
             SetTip(ref up2, FingertipIdentity.Kind.Index, Above('C', +0.010f));
             Assert.IsTrue(_ingress.SubmitFrame(up2));
@@ -327,7 +327,7 @@ namespace Neuralife.VirtualHand.Tests
             var f3 = Frame(SeatedHandSide.Right, 80.4);
             SetTip(ref f3, FingertipIdentity.Kind.Index, Above('V', -0.005f));
             Assert.IsTrue(_ingress.SubmitFrame(f3));
-            Assert.AreEqual("XCV", _ingress.Text, "V types as a letter, not Shift");
+            Assert.AreEqual("xcv", _ingress.Text, "R8 final text: X/C/V all type lowercase letters");
             Assert.AreEqual(3, _ingress.LetterIngress.ConfirmedCount);
         }
 
@@ -402,6 +402,8 @@ namespace Neuralife.VirtualHand.Tests
                 "Shift hold + chord + Backspace: three runtime confirmations");
             Assert.AreEqual("", _ingress.FunctionKeys.Text,
                 "the Backspace deleted the seeded chord character");
+            Assert.AreEqual("", _ingress.Text,
+                "R8: the PUBLIC final text is coherent - the chord J is gone after Backspace");
 
             var f2 = FrameWith(SeatedHandSide.Right, 10.2,
                 FingertipIdentity.Kind.Index, FnSlot(0, +0.020f),
@@ -426,7 +428,7 @@ namespace Neuralife.VirtualHand.Tests
             var letter = FrameWith(SeatedHandSide.Right, 10.1,
                 FingertipIdentity.Kind.Index, Above('L', -0.005f));
             Assert.IsTrue(_ingress.SubmitFrame(letter));
-            Assert.AreEqual("L", _ingress.Text, "the letter still typed through the letter ingress");
+            Assert.AreEqual("L", _ingress.Text, "R8: the PUBLIC final text shows the SHIFTED character");
 
             // The ledger separates original intent from the final char.
             var events = _ingress.FunctionKeys.Events;
@@ -442,6 +444,42 @@ namespace Neuralife.VirtualHand.Tests
                 FingertipIdentity.Kind.Middle, FnSlot(2, +0.020f));
             Assert.IsTrue(_ingress.SubmitFrame(up));
             Assert.IsFalse(_ingress.FunctionKeys.IsShiftHeld);
+        }
+
+        [Test]
+        public void R8_PublicFinalText_ReflectsShiftAndBackspace_Coherently()
+        {
+            // Shift slot hold + chord L: public text gains the shifted 'L'.
+            var shift = FrameWith(SeatedHandSide.Right, 10.0,
+                FingertipIdentity.Kind.Middle, FnSlot(2, -0.005f),
+                FingertipIdentity.Kind.Middle, FnSlot(2, -0.005f));
+            Assert.IsTrue(_ingress.SubmitFrame(shift));
+            var letter = FrameWith(SeatedHandSide.Right, 10.1,
+                FingertipIdentity.Kind.Pinky, Above('L', -0.005f),
+                FingertipIdentity.Kind.Middle, FnSlot(2, -0.005f));
+            Assert.IsTrue(_ingress.SubmitFrame(letter));
+            Assert.AreEqual("L", _ingress.Text, "shifted final char in the public text");
+
+            var letterUp = FrameWith(SeatedHandSide.Right, 10.2,
+                FingertipIdentity.Kind.Pinky, Above('L', +0.020f),
+                FingertipIdentity.Kind.Middle, FnSlot(2, -0.005f));
+            Assert.IsTrue(_ingress.SubmitFrame(letterUp));
+
+            // Backspace slot: the public text shortens - one coherent view.
+            var bs = FrameWith(SeatedHandSide.Right, 10.3,
+                FingertipIdentity.Kind.Index, FnSlot(0, -0.005f),
+                FingertipIdentity.Kind.Middle, FnSlot(2, -0.005f));
+            Assert.IsTrue(_ingress.SubmitFrame(bs));
+            Assert.AreEqual("", _ingress.Text, "the deletion reached the PUBLIC final text");
+
+            // Release the Shift, then a lowercase letter afterwards.
+            var shiftUp = FrameWith(SeatedHandSide.Right, 10.4,
+                FingertipIdentity.Kind.Middle, FnSlot(2, +0.020f));
+            Assert.IsTrue(_ingress.SubmitFrame(shiftUp));
+            var low = FrameWith(SeatedHandSide.Right, 10.5,
+                FingertipIdentity.Kind.Pinky, Above('K', -0.005f));
+            Assert.IsTrue(_ingress.SubmitFrame(low));
+            Assert.AreEqual("k", _ingress.Text, "post-release letters type lowercase");
         }
 
         [Test]

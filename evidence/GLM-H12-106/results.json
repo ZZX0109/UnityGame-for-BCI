@@ -103,5 +103,15 @@
     ],
     "testRun": "30/30 EditMode (FingertipFrameIngressTests 16 + FingertipKeyboardIngressTests 14)",
     "evidence": "evidence/GLM-H12-106/rework7.xml"
+  },
+  "rework8": {
+    "reviewDate": "2026-12-05T03:50+08:00",
+    "review": "task v24: dual text buffers are incoherent - one coherent final text demanded",
+    "defectFixed": "FingertipFrameIngress now exposes ONE coherent final-text view: finalText builder reconciles every accepted consumer path - letters append their chord-final character on successful ingress Down (ApplyChord: shifted when the latch is held, lowercase otherwise), thumb spaces append on the accepted HandleThumbDown, Backspace slot truncates one character (the same deletion the runtime ledger recorded). The public Text no longer reads letterIngress alone; legacy tests re-baselined to the final-text semantics (lowercase without the latch) and a new end-to-end test pins Shift->L / Backspace / post-release lowercase through the PUBLIC text",
+    "testsAdded": [
+      "R8_PublicFinalText_ReflectsShiftAndBackspace_Coherently"
+    ],
+    "testRun": "31/31 EditMode (30 prior re-baselined + 1 new)",
+    "evidence": "evidence/GLM-H12-106/rework7.xml"
   }
 }

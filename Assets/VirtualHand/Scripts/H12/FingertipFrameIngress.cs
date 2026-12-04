@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 using UnityEngine;
 using Neuralife.VirtualHand.Tracking;
 using Neuralife.VirtualHand.Diagnostics;
@@ -205,7 +206,13 @@ namespace Neuralife.VirtualHand
         /// <summary>Injected for tests: replaces the monotonic episode base.</summary>
         internal void SetEpisodeBaseForTest(long baseId) { nextEpisodeBase = baseId; }
 
-        public string Text { get { return letterIngress.Text; } }
+        // Rework 8: the ONE coherent final-text view. Every accepted
+        // consumer path (letter ingress, thumb space, chord finals,
+        // Backspace deletions) reconciles into this builder, so the public
+        // Text reflects Shift and Backspace effects without a dual ledger.
+        private readonly StringBuilder finalText = new StringBuilder();
+
+        public string Text { get { return finalText.ToString(); } }
 
         public string CurrentEpochId { get { return currentEpochId; } }
 
@@ -349,6 +356,7 @@ namespace Neuralife.VirtualHand
                 {
                     liveEpisode[channel] = episodeId;
                     liveIsSpace[channel] = true;
+                    finalText.Append(' '); // Rework 8: the space lands in the ONE final-text view
                 }
                 return;
             }
@@ -374,6 +382,15 @@ namespace Neuralife.VirtualHand
                     liveEpisode[channel] = episodeId;
                     liveIsSpace[channel] = false;
                     liveFunctionActor[channel] = channel;
+                    // Rework 8: keep the ONE final-text view coherent.
+                    if (fn.Value == FunctionKey.Space)
+                    {
+                        finalText.Append(' ');
+                    }
+                    else if (fn.Value == FunctionKey.Backspace && finalText.Length > 0)
+                    {
+                        finalText.Length -= 1; // the same deletion the runtime ledger recorded
+                    }
                 }
                 return; // on-slot presses never fall through to the letter seam
             }
@@ -403,6 +420,9 @@ namespace Neuralife.VirtualHand
                     // records original-key/final-char in its own ledger.
                     functionKeys.TypeChord(episodeId + 1000000, candidate.Key, channel, ConsumerClock());
                 }
+                // Rework 8: the final-text view records the letter's FINAL
+                // character (chord-shifted when the latch is held).
+                finalText.Append(functionKeys.ApplyChord(candidate.Key));
             }
         }
 
