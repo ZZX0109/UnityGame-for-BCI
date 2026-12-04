@@ -107,6 +107,83 @@ namespace Neuralife.VirtualHand
 
         private readonly KeyboardContactIngress letterIngress = new KeyboardContactIngress();
 
+        /// <summary>
+        /// Rework 7: the ACCEPTED H12-103 function-key layer (Space via the
+        /// buffer is unchanged; Backspace/Enter/Shift + long-press
+        /// auto-repeat and Shift chords live here). The bridge is the
+        /// production consumer: fingertip presses on the DEDICATED
+        /// function-key slots (board-local, right of the letter field)
+        /// route into this runtime; every letter press stays with the
+        /// accepted letter ingress.
+        /// </summary>
+        private readonly GLMH12103Runtime functionKeys = new GLMH12103Runtime();
+
+        /// <summary>The actor channel (0..9) a live FUNCTION-KEY episode occupies; -1 = none.</summary>
+        private readonly int[] liveFunctionActor = Fill(-1, 10);
+
+        /// <summary>
+        /// Dedicated function-key slots, board-local metres: a horizontal
+        /// strip RIGHT of the letter field (u beyond the 10-letter rows),
+        /// three slots keyed Backspace / Enter / Shift on the three letter
+        /// rows. The u origin is the letter field's right edge
+        /// (RowOffsetUM[0] + 10 * PitchUM) plus a one-key margin.
+        /// </summary>
+        public const double FunctionKeyMarginUM = VirtualKeyboardGeometry.PitchUM;      // one-key gap
+        public const double FunctionKeySlotUM = VirtualKeyboardGeometry.KeyExtentUM;    // slot = key size
+
+        /// <summary>The right edge of the letter field, board-local um (double domain).</summary>
+        public static double LetterFieldRightUM
+        {
+            get
+            {
+                return VirtualKeyboardGeometry.RowOffsetUM[0]
+                    + VirtualKeyboardGeometry.PitchUM * VirtualKeyboardGeometry.Rows[0].Length;
+            }
+        }
+
+        /// <summary>
+        /// Resolves a board-local point (metres, (u, v, n) order) to the
+        /// function key occupying that slot, or null when the point is on
+        /// no function-key slot. Same slab contract as the letters
+        /// (|n| &lt;= MaxAbsNormalUM).
+        /// </summary>
+        public static FunctionKey? FunctionKeyAt(Vector3 boardLocal)
+        {
+            double u = boardLocal.x * 1e6;
+            double v = boardLocal.z * 1e6;
+            double n = boardLocal.y * 1e6;
+            if (Math.Abs(n) > VirtualKeyboardGeometry.MaxAbsNormalUM)
+                return null;
+
+            double left = LetterFieldRightUM + FunctionKeyMarginUM;
+            if (u < left || u >= left + FunctionKeySlotUM)
+                return null;
+
+            if (v < 0)
+                return null;
+            long row = (long)(v / VirtualKeyboardGeometry.PitchUM);
+            if (row >= 3)
+                return null;
+            if (v >= row * VirtualKeyboardGeometry.PitchUM + VirtualKeyboardGeometry.KeyExtentUM)
+                return null; // horizontal gap band between rows
+
+            switch (row)
+            {
+                case 0: return FunctionKey.Backspace;
+                case 1: return FunctionKey.Enter;
+                default: return FunctionKey.Shift;
+            }
+        }
+
+        /// <summary>Accepted function-key runtime (for scene wiring and audit).</summary>
+        public GLMH12103Runtime FunctionKeys { get { return functionKeys; } }
+
+        /// <summary>Drives the long-press/auto-repeat clock of the accepted function-key layer.</summary>
+        public int TickFunctionKeys(double nowSeconds)
+        {
+            return functionKeys.Tick(nowSeconds);
+        }
+
         /// <summary>Live episode state per dense fingertip channel (0..9).</summary>
         private readonly long[] liveEpisode = Fill(long.MinValue, 10);
 
@@ -284,6 +361,23 @@ namespace Neuralife.VirtualHand
             // inside it — the segmentation depth and the seam probe are the
             // same coordinate, never two truths.
             var local = board.InverseTransformPoint(world);
+
+            // Rework 7: a press on a DEDICATED function-key slot routes to
+            // the ACCEPTED H12-103 runtime as a production consumer — the
+            // letters never change meaning, the slots are extra targets.
+            FunctionKey? fn = FunctionKeyAt(local);
+            if (fn.HasValue)
+            {
+                double stamp = ConsumerClock();
+                if (functionKeys.Down(episodeId, fn.Value, channel, stamp))
+                {
+                    liveEpisode[channel] = episodeId;
+                    liveIsSpace[channel] = false;
+                    liveFunctionActor[channel] = channel;
+                }
+                return; // on-slot presses never fall through to the letter seam
+            }
+
             if (!VirtualKeyboardGeometry.TryGetCandidate(local.x, local.z, local.y, out var candidate))
             {
                 return; // off-board or outside the slab: no episode, no drift
@@ -298,6 +392,17 @@ namespace Neuralife.VirtualHand
             {
                 liveEpisode[channel] = episodeId;
                 liveIsSpace[channel] = false;
+                // Rework 7 ledger: while the Shift latch is held (via a
+                // Shift slot), the letter press is ALSO recorded by the
+                // accepted H12-103 runtime as a chord — the original-key/
+                // final-char separation without hijacking the letter.
+                if (functionKeys.IsShiftHeld)
+                {
+                    // The chord rides a SEPARATE episode id (the letter
+                    // episode belongs to the letter ledger); the runtime
+                    // records original-key/final-char in its own ledger.
+                    functionKeys.TypeChord(episodeId + 1000000, candidate.Key, channel, ConsumerClock());
+                }
             }
         }
 
@@ -308,6 +413,17 @@ namespace Neuralife.VirtualHand
             episodeStamp[channel] = double.NaN;
             var isSpace = liveIsSpace[channel];
             liveIsSpace[channel] = false;
+            if (liveFunctionActor[channel] >= 0)
+            {
+                // Rework 7: a FUNCTION-KEY episode releases through the
+                // accepted H12-103 runtime on the same actor channel.
+                int actor = liveFunctionActor[channel];
+                liveFunctionActor[channel] = -1;
+                FunctionKey? key = GuessFunctionKeyFor(episodeId);
+                if (key.HasValue)
+                    functionKeys.Up(episodeId, key.Value, actor, timestamp);
+                return;
+            }
             if (isSpace)
             {
                 letterIngress.HandleThumbUp(episodeId, channel);
@@ -326,6 +442,16 @@ namespace Neuralife.VirtualHand
             liveEpisode[channel] = long.MinValue;
             episodeStamp[channel] = double.NaN;
             liveIsSpace[channel] = false;
+            if (liveFunctionActor[channel] >= 0)
+            {
+                // Rework 7: a lost FUNCTION-KEY hold is a typed cancel on
+                // the accepted runtime (releases Shift latch / repeats).
+                int actor = liveFunctionActor[channel];
+                liveFunctionActor[channel] = -1;
+                functionKeys.Cancel(actor, CancelReason.TrackingLoss, stamp >= 0 ? stamp : 0);
+                bridgeCancelledCount++;
+                return;
+            }
             if (isSpace)
             {
                 letterIngress.HandleThumbUp(episodeId, channel);
@@ -338,6 +464,27 @@ namespace Neuralife.VirtualHand
             // epoch switches across all ten actors) — one counter, all
             // consumer paths.
             bridgeCancelledCount++;
+        }
+
+        /// <summary>
+        /// Rework 7: recovers WHICH function key a live episode holds by
+        /// scanning the runtime's held state (a bridge-held episode is
+        /// always routed through one of the ten actor channels).
+        /// </summary>
+        private FunctionKey? GuessFunctionKeyFor(long episodeId)
+        {
+            // The runtime keeps one live episode per actor channel; the
+            // bridge channel IS the runtime actor channel, and the held
+            // key is recoverable from the live events (last Down of that
+            // actor with that episode).
+            var snapshot = functionKeys.Events;
+            for (int i = snapshot.Count - 1; i >= 0; i--)
+            {
+                var e = snapshot[i];
+                if (e.EpisodeId == episodeId && e.Kind == FunctionKeyEventKind.Down)
+                    return e.Key;
+            }
+            return null;
         }
 
         /// <summary>Clears bridge counters (not the accepted consumers' state).</summary>
@@ -393,6 +540,13 @@ namespace Neuralife.VirtualHand
         private static long[] Fill(long value, int n)
         {
             var a = new long[n];
+            for (int i = 0; i < n; i++) a[i] = value;
+            return a;
+        }
+
+        private static int[] Fill(int value, int n)
+        {
+            var a = new int[n];
             for (int i = 0; i < n; i++) a[i] = value;
             return a;
         }

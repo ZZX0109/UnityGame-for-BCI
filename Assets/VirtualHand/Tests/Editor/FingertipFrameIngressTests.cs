@@ -38,6 +38,29 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         /// <summary>A minimal valid frame: provenance declared, 27 slots, all valid.</summary>
+        /// <summary>
+        /// R7: a frame must carry ALL ten tips valid (invalidity is contact
+        /// loss for live holds) - the operated tip at the given world point,
+        /// the other nine parked safely above the exit plane.
+        /// </summary>
+        private static HandTrackingFrame FrameWith(SeatedHandSide side, double timestamp,
+            FingertipIdentity.Kind opKind, Vector3 world,
+            FingertipIdentity.Kind? pinnedKind = null, Vector3 pinnedWorld = default)
+        {
+            var f = Frame(side, timestamp);
+            for (int k = 0; k < 5; k++)
+            {
+                var kind = (FingertipIdentity.Kind)k;
+                if (kind == opKind)
+                    SetTip(ref f, kind, world);
+                else if (pinnedKind.HasValue && kind == pinnedKind.Value)
+                    SetTip(ref f, kind, pinnedWorld); // R7: a held slot stays HELD
+                else
+                    SetTip(ref f, kind, new Vector3(0f, 0.05f, -0.05f)); // safe hover
+            }
+            return f;
+        }
+
         private static HandTrackingFrame Frame(SeatedHandSide side, double timestamp)
         {
             return new HandTrackingFrame
@@ -323,6 +346,141 @@ namespace Neuralife.VirtualHand.Tests
             now = 95.5; // inside the window
             Assert.IsTrue(_ingress.SubmitFrame(f), "the same frame is consumable while fresh");
             Assert.IsTrue(_ingress.IsHeld(FingertipIdentity.Right(FingertipIdentity.Kind.Index)));
+        }
+
+        // ------------------------------------------------------------------
+        // Rework 7 (hour review v21): the accepted H12-103 layer is
+        // integrated as a PRODUCTION CONSUMER — dedicated function-key
+        // slots right of the letter field route to GLMH12103Runtime
+        // (Backspace/Enter/Shift + repeat), while every letter press stays
+        // with the accepted letter ingress.
+        // ------------------------------------------------------------------
+
+        /// <summary>Board-local point (m) on a function-key slot: 0=Backspace, 1=Enter, 2=Shift.</summary>
+        private static Vector3 FnSlot(int row, float height, int offsetSlots = 0)
+        {
+            double uUM = FingertipFrameIngress.LetterFieldRightUM
+                + FingertipFrameIngress.FunctionKeyMarginUM
+                + offsetSlots * FingertipFrameIngress.FunctionKeySlotUM;
+            // Slot centre in metres: + half a slot (u) / half a pitch (v).
+            double uM = uUM * 1e-6 + 0.0085;
+            double vM = row * 0.019 + 0.0095;
+            return new Vector3((float)uM, height, (float)vM);
+        }
+
+        [Test]
+        public void R7_FunctionKeySlot_RoutesToTheAcceptedRuntime()
+        {
+            // Seed one character INTO THE RUNTIME LEDGER via a Shift chord
+            // (Shift slot hold + letter press), then delete it via the
+            // Backspace slot — all through the accepted H12-103 runtime.
+            var shift = FrameWith(SeatedHandSide.Right, 9.8,
+                FingertipIdentity.Kind.Middle, FnSlot(2, -0.005f),
+                FingertipIdentity.Kind.Middle, FnSlot(2, -0.005f));
+            Assert.IsTrue(_ingress.SubmitFrame(shift));
+
+            var letter = FrameWith(SeatedHandSide.Right, 9.85,
+                FingertipIdentity.Kind.Pinky, Above('J', -0.005f),
+                FingertipIdentity.Kind.Middle, FnSlot(2, -0.005f));
+            Assert.IsTrue(_ingress.SubmitFrame(letter));
+            Assert.AreEqual("J", _ingress.FunctionKeys.Text,
+                "the chord landed in the runtime ledger");
+
+            var letterUp = FrameWith(SeatedHandSide.Right, 9.87,
+                FingertipIdentity.Kind.Pinky, Above('J', +0.020f),
+                FingertipIdentity.Kind.Middle, FnSlot(2, -0.005f));
+            Assert.IsTrue(_ingress.SubmitFrame(letterUp));
+
+            var f = FrameWith(SeatedHandSide.Right, 10.0,
+                FingertipIdentity.Kind.Index, FnSlot(0, -0.005f),
+                FingertipIdentity.Kind.Middle, FnSlot(2, -0.005f)); // Backspace slot
+            Assert.IsTrue(_ingress.SubmitFrame(f));
+
+            var tip = FingertipIdentity.Right(FingertipIdentity.Kind.Index);
+            Assert.IsTrue(_ingress.IsHeld(tip), "the slot press opens an episode");
+            Assert.AreEqual(3, _ingress.FunctionKeys.ConfirmedCount,
+                "Shift hold + chord + Backspace: three runtime confirmations");
+            Assert.AreEqual("", _ingress.FunctionKeys.Text,
+                "the Backspace deleted the seeded chord character");
+
+            var f2 = FrameWith(SeatedHandSide.Right, 10.2,
+                FingertipIdentity.Kind.Index, FnSlot(0, +0.020f),
+                FingertipIdentity.Kind.Middle, FnSlot(2, -0.005f));
+            Assert.IsTrue(_ingress.SubmitFrame(f2));
+            Assert.IsFalse(_ingress.IsHeld(tip), "the release closed the function-key episode");
+        }
+
+        [Test]
+        public void R7_ShiftThenLetter_ChordsThroughTheTwoConsumers()
+        {
+            // Hold SHIFT on its slot (right middle-finger row).
+            var shift = FrameWith(SeatedHandSide.Right, 10.0,
+                FingertipIdentity.Kind.Middle, FnSlot(2, -0.005f));
+            Assert.IsTrue(_ingress.SubmitFrame(shift));
+            Assert.IsTrue(_ingress.FunctionKeys.IsShiftHeld, "the slot held the Shift latch");
+            Assert.IsTrue(_ingress.IsHeld(FingertipIdentity.Right(FingertipIdentity.Kind.Middle)),
+                "the Shift episode stays open while the tip is on the slot");
+
+            // Another fingertip presses L on the letter field: the chord
+            // must surface the SHIFTED character through the ledger.
+            var letter = FrameWith(SeatedHandSide.Right, 10.1,
+                FingertipIdentity.Kind.Index, Above('L', -0.005f));
+            Assert.IsTrue(_ingress.SubmitFrame(letter));
+            Assert.AreEqual("L", _ingress.Text, "the letter still typed through the letter ingress");
+
+            // The ledger separates original intent from the final char.
+            var events = _ingress.FunctionKeys.Events;
+            Assert.Greater(events.Count, 0);
+            bool chordSeen = false;
+            foreach (var e in events)
+                if (e.OriginalKey == 'L' && e.Character == 'L')
+                    chordSeen = true;
+            Assert.IsTrue(chordSeen, "the event ledger carries original-key/final-char separately");
+
+            // Release the Shift: the latch drops, letters return to lowercase.
+            var up = FrameWith(SeatedHandSide.Right, 10.3,
+                FingertipIdentity.Kind.Middle, FnSlot(2, +0.020f));
+            Assert.IsTrue(_ingress.SubmitFrame(up));
+            Assert.IsFalse(_ingress.FunctionKeys.IsShiftHeld);
+        }
+
+        [Test]
+        public void R7_FunctionKeysTick_DrivesLongPressRepeat_ThroughTheBridge()
+        {
+            // Press Enter on its slot (an action key, no buffer dependency).
+            var f = FrameWith(SeatedHandSide.Right, 10.0,
+                FingertipIdentity.Kind.Index, FnSlot(1, -0.005f)); // Enter slot
+            Assert.IsTrue(_ingress.SubmitFrame(f));
+            Assert.AreEqual(1, _ingress.FunctionKeys.EnterConfirmedCount,
+                "the accepted runtime confirmed the Enter action");
+
+            // The hold survives between the frames; the repeat clock is
+            // drivable through the bridge (a one-shot long-press for Enter).
+            var hold = FrameWith(SeatedHandSide.Right, 10.05,
+                FingertipIdentity.Kind.Index, FnSlot(1, -0.004f));
+            Assert.IsTrue(_ingress.SubmitFrame(hold));
+            _ingress.FunctionKeys.HoldSeconds = 0.1;
+            Assert.AreEqual(1, _ingress.TickFunctionKeys(10.2),
+                "the bridge drives the accepted runtime's repeat clock");
+            Assert.AreEqual(0, _ingress.TickFunctionKeys(10.25), "one-shot: no auto-repeat for Enter");
+        }
+
+        [Test]
+        public void R7_FunctionKeyGeometry_RejectsLetterFieldAndGap()
+        {
+            // A letter-field point is NOT a function key.
+            Vector2 c = KeyboardLab.KeyCenterMeters('A');
+            Assert.IsNull(FingertipFrameIngress.FunctionKeyAt(new Vector3(c.x, 0f, c.y)));
+            // The gap band between the letter field and the slots is no key.
+            double edge = FingertipFrameIngress.LetterFieldRightUM + 0.5e-6;
+            Assert.IsNull(FingertipFrameIngress.FunctionKeyAt(
+                new Vector3((float)(edge * 1e-6), 0f, 0.0095f)));
+            // Above the slab is refused by the shared n-contract.
+            Assert.IsNull(FingertipFrameIngress.FunctionKeyAt(
+                new Vector3((float)((FingertipFrameIngress.LetterFieldRightUM + 1e-6) * 1e-6), 0.01f, 0.0095f)));
+            // The slot centre IS a key: row 1 = Enter.
+            var k = FingertipFrameIngress.FunctionKeyAt(FnSlot(1, 0f));
+            Assert.IsTrue(k.HasValue && k.Value == FunctionKey.Enter);
         }
     }
 }

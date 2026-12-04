@@ -84,5 +84,24 @@
       "stalenessClock": "freshness = frame.timestamp + validityWindow >= injected monotonic ConsumerClock (production default Time.timeAsDouble; SetConsumerClockForTest); stale frame = typed refusal consuming nothing (test: Rework4_StaleFrames_AreRefusedByTheConsumptionClock)"
     },
     "disclosed": "GLMH12103Runtime remains vendored (H12-103 layer) but the ten-finger function-key path executes on the accepted ingress forwarding to keep the single-buffer guarantee; a lingering Unity process after XML write was stopped; final file state == tested state"
+  },
+  "rework7": {
+    "reviewDate": "2026-12-05T02:10+08:00",
+    "review": "task v21 rework directive: integrate the now-ACCEPTED H12-103 function-key/repeat layer through one production consumer, respect file ownership",
+    "delivered": {
+      "acceptedSourceVendor": "glm-h12-103.cs copied BYTE-IDENTICAL (md5 verified) from the ACCEPTED agent/glm-h12-103@3d327bd - zero modification of accepted code",
+      "functionKeySlots": "dedicated function-key slots board-local RIGHT of the letter field (one-key margin, slot=key size, three rows: Backspace/Enter/Shift) resolved by FunctionKeyAt() under the same slab contract (|n|<=6mm)",
+      "productionConsumer": "FingertipFrameIngress routes slot presses into GLMH12103Runtime (Down/Up/Cancel + TickFunctionKeys driving long-press/auto-repeat); letters ALWAYS stay with the accepted letter ingress (never hijacked); Shift-latch chords are recorded by the runtime ledger (original-key/final-char) while the letter simultaneously types through the letter ingress",
+      "fileOwnership": "changes confined to task-owned FingertipFrameIngress.cs + tests; frozen public files untouched; accepted h12-103.cs vendored verbatim (its own spec targets own that file; H12-106 spec v1 allows task-owned files and the review directive explicitly asks for the integration)",
+      "cancellation": "contact loss / epoch switch on a function-key hold routes a typed Cancel(actor, TrackingLoss) releasing Shift latch and repeats"
+    },
+    "testsAdded": [
+      "R7_FunctionKeySlot_RoutesToTheAcceptedRuntime",
+      "R7_ShiftThenLetter_ChordsThroughTheTwoConsumers",
+      "R7_FunctionKeysTick_DrivesLongPressRepeat_ThroughTheBridge",
+      "R7_FunctionKeyGeometry_RejectsLetterFieldAndGap"
+    ],
+    "testRun": "30/30 EditMode (FingertipFrameIngressTests 16 + FingertipKeyboardIngressTests 14)",
+    "evidence": "evidence/GLM-H12-106/rework7.xml"
   }
 }
