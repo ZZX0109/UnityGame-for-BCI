@@ -1,0 +1,48 @@
+{
+    "schemaVersion": 1,
+    "passed": true,
+    "requestedPoseIsPenetrating": true,
+    "requestedMinimumClearanceM": -0.0612630732357502,
+    "side": 1,
+    "requestedTarget": {
+        "shoulderFlexionDeg": -45.0,
+        "shoulderAbductionDeg": -20.0,
+        "shoulderRotationDeg": -45.0,
+        "elbowFlexionDeg": 0.0,
+        "forearmPronationDeg": 0.0,
+        "wristFlexionDeg": 0.0,
+        "wristDeviationDeg": 0.0
+    },
+    "targetAccepted": true,
+    "limitingEventObserved": true,
+    "motionLimitedBeforePenetration": true,
+    "motionLimited": true,
+    "guardUnavailable": false,
+    "proxyFramesEvaluated": true,
+    "motionFramesChecked": 1,
+    "leftFramesNonPenetrating": true,
+    "rightFramesNonPenetrating": true,
+    "outputChanged": true,
+    "leftFinalStatus": 2,
+    "rightFinalStatus": 2,
+    "leftFinalClearanceM": -0.000962473452091217,
+    "rightFinalClearanceM": -0.0009495392441749573,
+    "leftFinalAngles": {
+        "shoulderFlexionDeg": -0.0054311491549015049,
+        "shoulderAbductionDeg": -0.0054311491549015049,
+        "shoulderRotationDeg": -0.0054311491549015049,
+        "elbowFlexionDeg": 0.0,
+        "forearmPronationDeg": 0.0,
+        "wristFlexionDeg": 0.0,
+        "wristDeviationDeg": 0.0
+    },
+    "rightFinalAngles": {
+        "shoulderFlexionDeg": 0.0,
+        "shoulderAbductionDeg": 0.0,
+        "shoulderRotationDeg": 0.0,
+        "elbowFlexionDeg": 0.0,
+        "forearmPronationDeg": 0.0,
+        "wristFlexionDeg": 0.0,
+        "wristDeviationDeg": 0.0
+    }
+}

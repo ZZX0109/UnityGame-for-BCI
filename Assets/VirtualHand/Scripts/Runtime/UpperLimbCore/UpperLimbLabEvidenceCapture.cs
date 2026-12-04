@@ -15,6 +15,7 @@ namespace Neuralife.VirtualHand.UpperLimb
     {
         const string CaptureFlag = "-upper-limb-screenshot";
         const string MotionSmokeFlag = "-upper-limb-motion-smoke";
+        const string CollisionGuardSmokeFlag = "-upper-limb-collision-guard-smoke";
 
         public bool captureOnCommandLine = true;
 
@@ -22,7 +23,8 @@ namespace Neuralife.VirtualHand.UpperLimb
         {
             bool capture = captureOnCommandLine && HasFlag(CaptureFlag);
             bool motionSmoke = captureOnCommandLine && HasFlag(MotionSmokeFlag);
-            if (Application.isBatchMode || (!capture && !motionSmoke))
+            bool collisionGuardSmoke = captureOnCommandLine && HasFlag(CollisionGuardSmokeFlag);
+            if (Application.isBatchMode || (!capture && !motionSmoke && !collisionGuardSmoke))
                 yield break;
 
             BilateralUpperLimbController controller = FindObjectOfType<BilateralUpperLimbController>();
@@ -31,6 +33,19 @@ namespace Neuralife.VirtualHand.UpperLimb
                    (!controller.IsReady || !controller.LeftHandInputAccepted || !controller.RightHandInputAccepted) &&
                    Time.realtimeSinceStartup < readyDeadline)
                 yield return null;
+
+            if (collisionGuardSmoke)
+            {
+                if (controller && controller.IsReady)
+                    yield return RunCollisionGuardSmoke(controller);
+                else
+                    WriteCollisionGuardSmoke(new LabCollisionGuardSmokeResult
+                    {
+                        schemaVersion = 1,
+                        guardUnavailable = true
+                    });
+                yield break;
+            }
 
             LabMotionSmokeResult smoke = new LabMotionSmokeResult
             {
@@ -232,6 +247,216 @@ namespace Neuralife.VirtualHand.UpperLimb
             }
         }
 
+        IEnumerator RunCollisionGuardSmoke(BilateralUpperLimbController controller)
+        {
+            LabCollisionGuardSmokeResult result = new LabCollisionGuardSmokeResult
+            {
+                schemaVersion = 1,
+                leftFramesNonPenetrating = true,
+                rightFramesNonPenetrating = true,
+                proxyFramesEvaluated = true
+            };
+
+            if (!TryFindPenetratingTarget(controller, out result.side,
+                    out result.requestedTarget, out result.requestedMinimumClearanceM))
+            {
+                result.guardUnavailable = controller.CollisionGuardUnavailable;
+                WriteCollisionGuardSmoke(result);
+                yield break;
+            }
+            result.requestedPoseIsPenetrating = true;
+
+            UpperLimbJointAngles initialLeft = controller.LeftCurrent;
+            UpperLimbJointAngles initialRight = controller.RightCurrent;
+            bool hasInitialLeft = controller.TryGetMotionFrame(
+                SeatedHandSide.Left, out UpperLimbMotionFrame initialLeftFrame);
+            bool hasInitialRight = controller.TryGetMotionFrame(
+                SeatedHandSide.Right, out UpperLimbMotionFrame initialRightFrame);
+            long lastLeftRevision = hasInitialLeft ? initialLeftFrame.revision : -1;
+            long lastRightRevision = hasInitialRight ? initialRightFrame.revision : -1;
+
+            result.targetAccepted = controller.TrySetJointAngles(result.side,
+                result.requestedTarget, out _, out _);
+            if (!result.targetAccepted)
+            {
+                result.guardUnavailable = controller.CollisionGuardUnavailable;
+                WriteCollisionGuardSmoke(result);
+                yield break;
+            }
+
+            bool leftLimitEvent = false;
+            bool rightLimitEvent = false;
+            Action<UpperLimbControlEvent> onControlEvent = controlEvent =>
+            {
+                if (controlEvent.eventKind != UpperLimbControlEventKind.CollisionMotionLimited)
+                    return;
+                if (controlEvent.side == SeatedHandSide.Left) leftLimitEvent = true;
+                if (controlEvent.side == SeatedHandSide.Right) rightLimitEvent = true;
+            };
+            controller.ControlEventProduced += onControlEvent;
+
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while (Time.realtimeSinceStartup < deadline)
+            {
+                bool hasLeft = controller.TryGetMotionFrame(
+                    SeatedHandSide.Left, out UpperLimbMotionFrame leftFrame);
+                bool hasRight = controller.TryGetMotionFrame(
+                    SeatedHandSide.Right, out UpperLimbMotionFrame rightFrame);
+                bool newLeftFrame = hasLeft && leftFrame.revision != lastLeftRevision;
+                bool newRightFrame = hasRight && rightFrame.revision != lastRightRevision;
+                if (newLeftFrame || newRightFrame)
+                {
+                    if (newLeftFrame) lastLeftRevision = leftFrame.revision;
+                    if (newRightFrame) lastRightRevision = rightFrame.revision;
+                    result.motionFramesChecked++;
+                    result.proxyFramesEvaluated &= hasLeft && hasRight &&
+                        leftFrame.hasCollisionEvaluation && rightFrame.hasCollisionEvaluation &&
+                        leftFrame.collisionEvaluationModel == UpperLimbCollisionEvaluator.ModelId &&
+                        rightFrame.collisionEvaluationModel == UpperLimbCollisionEvaluator.ModelId;
+                    result.leftFramesNonPenetrating &= hasLeft &&
+                        IsNonPenetratingCollision(leftFrame.collisionStatus);
+                    result.rightFramesNonPenetrating &= hasRight &&
+                        IsNonPenetratingCollision(rightFrame.collisionStatus);
+                    result.leftFinalStatus = hasLeft ? leftFrame.collisionStatus :
+                        UpperLimbCollisionStatus.NotEvaluated;
+                    result.rightFinalStatus = hasRight ? rightFrame.collisionStatus :
+                        UpperLimbCollisionStatus.NotEvaluated;
+                    result.leftFinalClearanceM = hasLeft ? leftFrame.collisionMinimumClearanceM : -1f;
+                    result.rightFinalClearanceM = hasRight ? rightFrame.collisionMinimumClearanceM : -1f;
+                    result.leftFinalAngles = controller.LeftCurrent;
+                    result.rightFinalAngles = controller.RightCurrent;
+
+                    bool limitingEvent = result.side == SeatedHandSide.Left
+                        ? leftLimitEvent : rightLimitEvent;
+                    bool noPenetration = result.leftFramesNonPenetrating &&
+                        result.rightFramesNonPenetrating;
+                    if (limitingEvent && controller.CollisionMotionLimited &&
+                        !controller.CollisionGuardUnavailable && noPenetration)
+                    {
+                        result.motionLimitedBeforePenetration = true;
+                        break;
+                    }
+                }
+                yield return null;
+            }
+
+            controller.ControlEventProduced -= onControlEvent;
+            result.limitingEventObserved = result.side == SeatedHandSide.Left
+                ? leftLimitEvent : rightLimitEvent;
+            result.motionLimited = controller.CollisionMotionLimited;
+            result.guardUnavailable |= controller.CollisionGuardUnavailable;
+            result.leftFinalAngles = controller.LeftCurrent;
+            result.rightFinalAngles = controller.RightCurrent;
+            result.outputChanged = !initialLeft.ApproximatelyEquals(result.leftFinalAngles, 0.001f) ||
+                !initialRight.ApproximatelyEquals(result.rightFinalAngles, 0.001f);
+            result.passed = result.requestedPoseIsPenetrating && result.targetAccepted &&
+                result.limitingEventObserved && result.motionLimitedBeforePenetration &&
+                result.motionLimited && !result.guardUnavailable && result.proxyFramesEvaluated &&
+                result.motionFramesChecked > 0 && result.leftFramesNonPenetrating &&
+                result.rightFramesNonPenetrating && result.outputChanged;
+            WriteCollisionGuardSmoke(result);
+
+            UpperLimbTraceRecorder recorder = FindObjectOfType<UpperLimbTraceRecorder>();
+            if (recorder) recorder.StopRecording();
+        }
+
+        static bool TryFindPenetratingTarget(
+            BilateralUpperLimbController controller, out SeatedHandSide side,
+            out UpperLimbJointAngles target, out float minimumClearanceM)
+        {
+            side = SeatedHandSide.Left;
+            target = default;
+            minimumClearanceM = -1f;
+            if (!controller.bodyController || !controller.bodySpace ||
+                !controller.trunkCollisionLower || !controller.trunkCollisionUpper ||
+                !controller.bodyController.TryGetUpperLimbGeometry(
+                    SeatedHandSide.Left, out UpperLimbArmGeometry leftGeometry) ||
+                !controller.bodyController.TryGetUpperLimbGeometry(
+                    SeatedHandSide.Right, out UpperLimbArmGeometry rightGeometry))
+                return false;
+
+            UpperLimbJointAngles leftStart = controller.LeftCurrent;
+            UpperLimbJointAngles rightStart = controller.RightCurrent;
+            if (!UpperLimbKinematics.TryForward(leftGeometry, leftStart, controller.romProfile,
+                    out UpperLimbKinematicPose leftStartPose, out _) ||
+                !UpperLimbKinematics.TryForward(rightGeometry, rightStart, controller.romProfile,
+                    out UpperLimbKinematicPose rightStartPose, out _))
+                return false;
+
+            Vector3 trunkStartBodyM = UpperLimbCoordinateFrames.WorldToBodyPosition(
+                controller.bodySpace, controller.trunkCollisionLower.position);
+            Vector3 trunkEndBodyM = UpperLimbCoordinateFrames.WorldToBodyPosition(
+                controller.bodySpace, controller.trunkCollisionUpper.position);
+            float[] flexion = CollisionCandidateSamples(controller.romProfile.shoulderFlexion);
+            float[] abduction = CollisionCandidateSamples(controller.romProfile.shoulderAbduction);
+            float[] rotation = CollisionCandidateSamples(controller.romProfile.shoulderRotation);
+            float[] elbow = CollisionCandidateSamples(controller.romProfile.elbowFlexion);
+
+            for (int sideIndex = 0; sideIndex < 2; sideIndex++)
+            {
+                SeatedHandSide candidateSide = sideIndex == 0
+                    ? SeatedHandSide.Left : SeatedHandSide.Right;
+                UpperLimbArmGeometry candidateGeometry = candidateSide == SeatedHandSide.Left
+                    ? leftGeometry : rightGeometry;
+                UpperLimbJointAngles start = candidateSide == SeatedHandSide.Left
+                    ? leftStart : rightStart;
+                UpperLimbKinematicPose oppositePose = candidateSide == SeatedHandSide.Left
+                    ? rightStartPose : leftStartPose;
+                for (int f = 0; f < flexion.Length; f++)
+                for (int a = 0; a < abduction.Length; a++)
+                for (int r = 0; r < rotation.Length; r++)
+                for (int e = 0; e < elbow.Length; e++)
+                {
+                    UpperLimbJointAngles candidate = start;
+                    candidate.shoulderFlexionDeg = flexion[f];
+                    candidate.shoulderAbductionDeg = abduction[a];
+                    candidate.shoulderRotationDeg = rotation[r];
+                    candidate.elbowFlexionDeg = elbow[e];
+                    if (candidate.ApproximatelyEquals(start, 0.01f) ||
+                        !UpperLimbKinematics.TryForward(candidateGeometry, candidate,
+                            controller.romProfile, out UpperLimbKinematicPose candidatePose, out _))
+                        continue;
+
+                    UpperLimbCollisionEvaluation evaluation = UpperLimbCollisionEvaluator.Evaluate(
+                        candidatePose, controller.upperArmCollisionRadiusM,
+                        controller.forearmCollisionRadiusM, trunkStartBodyM, trunkEndBodyM,
+                        controller.trunkCollisionRadiusM, oppositePose, true,
+                        controller.collisionContactMarginM,
+                        controller.collisionPenetrationToleranceM);
+                    if (evaluation.status != UpperLimbCollisionStatus.Penetration)
+                        continue;
+
+                    side = candidateSide;
+                    target = candidate;
+                    minimumClearanceM = evaluation.minimumClearanceM;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        static float[] CollisionCandidateSamples(UpperLimbAngleRange range) => new[]
+        {
+            range.minDeg,
+            Mathf.Lerp(range.minDeg, range.maxDeg, 0.25f),
+            Mathf.Lerp(range.minDeg, range.maxDeg, 0.5f),
+            Mathf.Lerp(range.minDeg, range.maxDeg, 0.75f),
+            range.maxDeg
+        };
+
+        static bool IsNonPenetratingCollision(UpperLimbCollisionStatus status) =>
+            status == UpperLimbCollisionStatus.Clear || status == UpperLimbCollisionStatus.Contact;
+
+        static void WriteCollisionGuardSmoke(LabCollisionGuardSmokeResult result)
+        {
+            string folder = Path.Combine(Application.persistentDataPath, "NeuralifeUpperLimb");
+            Directory.CreateDirectory(folder);
+            string path = Path.Combine(folder, "upper-limb-collision-guard-smoke.json");
+            File.WriteAllText(path, JsonUtility.ToJson(result, true));
+            Debug.Log("[UpperLimbLabEvidenceCapture] Collision guard smoke " +
+                      (result.passed ? "passed" : "failed") + ": " + path);
+        }
+
         static bool HasFlag(string flag)
         {
             string[] args = Environment.GetCommandLineArgs();
@@ -307,6 +532,33 @@ namespace Neuralife.VirtualHand.UpperLimb
             public float rightCollisionMinimumClearanceM;
             public bool handOnlyInputAccepted;
             public bool handOnlyInputIndependent;
+        }
+
+        [Serializable]
+        struct LabCollisionGuardSmokeResult
+        {
+            public int schemaVersion;
+            public bool passed;
+            public bool requestedPoseIsPenetrating;
+            public float requestedMinimumClearanceM;
+            public SeatedHandSide side;
+            public UpperLimbJointAngles requestedTarget;
+            public bool targetAccepted;
+            public bool limitingEventObserved;
+            public bool motionLimitedBeforePenetration;
+            public bool motionLimited;
+            public bool guardUnavailable;
+            public bool proxyFramesEvaluated;
+            public int motionFramesChecked;
+            public bool leftFramesNonPenetrating;
+            public bool rightFramesNonPenetrating;
+            public bool outputChanged;
+            public UpperLimbCollisionStatus leftFinalStatus;
+            public UpperLimbCollisionStatus rightFinalStatus;
+            public float leftFinalClearanceM;
+            public float rightFinalClearanceM;
+            public UpperLimbJointAngles leftFinalAngles;
+            public UpperLimbJointAngles rightFinalAngles;
         }
     }
 }
