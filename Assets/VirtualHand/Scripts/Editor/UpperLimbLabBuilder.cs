@@ -22,7 +22,7 @@ namespace Neuralife.VirtualHand.Editor
         const string ReplayPath = "Assets/VirtualHand/Experiments/UpperLimbCore/UpperLimbReplayDemo.jsonl.txt";
         const string ScenePath = "Assets/VirtualHand/Experiments/UpperLimbCore/NeuralifeUpperLimbLab.unity";
         const string MaterialFolder = "Assets/VirtualHand/Experiments/UpperLimbCore/Materials";
-        const string RigMapPath = "evidence/upper-limb-rig-map-v2.json";
+        const string RigMapPath = "evidence/R51/upper-limb-rig-map.json";
 
         [MenuItem("VirtualHand/Upper Limb/Build Upper Limb Lab")]
         public static void Build()
@@ -85,6 +85,9 @@ namespace Neuralife.VirtualHand.Editor
                 !poseController.leftElbow || !poseController.rightElbow ||
                 !poseController.leftWrist || !poseController.rightWrist)
                 throw new InvalidOperationException("The full-body prefab is missing the existing bilateral arm rig mapping.");
+
+            poseController.leftClavicle = FindDirectClavicleParent(poseController.leftUpperArm, "clavicle_l");
+            poseController.rightClavicle = FindDirectClavicleParent(poseController.rightUpperArm, "clavicle_r");
 
             poseController.ApplyPose(FullBodyPoseController.PoseNaturalSeated);
             Transform trunkUpper = FindUniqueBone(avatar.transform, "spine_03");
@@ -183,7 +186,7 @@ namespace Neuralife.VirtualHand.Editor
                       " | replay=software-simulated provenance.");
         }
 
-        [MenuItem("VirtualHand/Upper Limb/Export Rig Map v2 (Bind Pose)")]
+        [MenuItem("VirtualHand/Upper Limb/Export Rig Map v3 (Bind Pose)")]
         public static void ExportRigMapOnly()
         {
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
@@ -204,6 +207,9 @@ namespace Neuralife.VirtualHand.Editor
                     !poseController.leftElbow || !poseController.rightElbow ||
                     !poseController.leftWrist || !poseController.rightWrist)
                     throw new InvalidOperationException("The full-body prefab is missing the existing bilateral arm rig mapping.");
+
+                poseController.leftClavicle = FindDirectClavicleParent(poseController.leftUpperArm, "clavicle_l");
+                poseController.rightClavicle = FindDirectClavicleParent(poseController.rightUpperArm, "clavicle_r");
 
                 poseController.ApplyPose(FullBodyPoseController.PoseNaturalSeated);
                 var armController = avatar.AddComponent<BilateralUpperLimbController>();
@@ -227,7 +233,7 @@ namespace Neuralife.VirtualHand.Editor
         {
             var artifact = new RigMapArtifact
             {
-                schemaVersion = "neuralife.upper-limb-rig-map/2.0.0",
+                schemaVersion = "neuralife.upper-limb-rig-map/3.0.0",
                 generatedAtUtc = DateTime.UtcNow.ToString("o"),
                 prefabAssetPath = PrefabPath,
                 poseCapture = "PoseNaturalSeated for runtime geometry; local rest transforms are reconstructed from skinned-mesh bind poses",
@@ -251,6 +257,8 @@ namespace Neuralife.VirtualHand.Editor
                     "upper-arm: shoulder flexion/abduction/axial rotation",
                     "elbow/forearm: elbow flexion and forearm pronation/supination",
                     "wrist: wrist flexion/extension and radial/ulnar deviation",
+                    "clavicle: protraction/retraction, elevation/depression and axial rotation; driven only when a real clavicle bone is bound",
+                    "scapula: no independent scapula bone was found; no scapula articulation is claimed",
                     "hand root: follows wrist; 20 normalized finger controls route through VirtualHandHost/HandInputRouter"
                 }
             };
@@ -266,9 +274,15 @@ namespace Neuralife.VirtualHand.Editor
             }
             artifact.hasIndependentClavicleOrScapulaBones =
                 artifact.clavicleBonePaths.Count > 0 || artifact.scapulaBonePaths.Count > 0;
-            artifact.clavicleArticulationStatus = artifact.clavicleBonePaths.Count > 0
-                ? "clavicle bones are mapped; the current controller does not actuate them; scapula bone count=" + artifact.scapulaBonePaths.Count
-                : "no independent clavicle bone was found; scapula bone count=" + artifact.scapulaBonePaths.Count + "; no shoulder-girdle articulation is claimed";
+            bool leftClavicleSupported = poseController.TryGetUpperLimbGeometry(
+                SeatedHandSide.Left, out UpperLimbArmGeometry leftGeometry) &&
+                leftGeometry.supportsClavicleArticulation;
+            bool rightClavicleSupported = poseController.TryGetUpperLimbGeometry(
+                SeatedHandSide.Right, out UpperLimbArmGeometry rightGeometry) &&
+                rightGeometry.supportsClavicleArticulation;
+            artifact.clavicleArticulationStatus = leftClavicleSupported && rightClavicleSupported
+                ? "bilateral real clavicle bones are actuated by FullBodyPoseController through three ROM-clamped channels; no independent scapula articulation is present"
+                : "bilateral clavicle articulation is unavailable; left=" + leftClavicleSupported + ", right=" + rightClavicleSupported + "; scapula bone count=" + artifact.scapulaBonePaths.Count;
 
             Dictionary<Transform, Matrix4x4> bindPoseWorldMatrices =
                 CaptureBindPoseWorldMatrices(avatar, out HashSet<Transform> inconsistentBindPoseBones);
@@ -304,11 +318,17 @@ namespace Neuralife.VirtualHand.Editor
                 shoulderPositionBodyM = UpperLimbCoordinateFrames.WorldToBodyPosition(space, upper.position),
                 upperArmLengthM = Vector3.Distance(upper.position, elbow.position),
                 forearmLengthM = Vector3.Distance(elbow.position, wrist.position),
-                clavicleOrScapulaArticulation = false,
+                supportsClavicleArticulation = false,
                 bones = new List<RigBoneMap>()
             };
             if (entry.geometryCaptured)
             {
+                entry.supportsClavicleArticulation = geometry.supportsClavicleArticulation;
+                entry.claviclePivotPositionBodyM = geometry.claviclePivotPositionBodyM;
+                entry.neutralClavicleRotationBody = geometry.neutralClavicleRotationBody;
+                entry.clavicleProtractionAxisBody = geometry.clavicleProtractionAxisBody;
+                entry.clavicleElevationAxisBody = geometry.clavicleElevationAxisBody;
+                entry.clavicleAxialRotationAxisBody = geometry.clavicleAxialRotationAxisBody;
                 entry.shoulderFlexionAxisBody = geometry.shoulderFlexionAxisBody;
                 entry.upperArmSegmentVectorLocalM = geometry.upperArmSegmentVectorLocalM;
                 entry.forearmSegmentVectorLocalM = geometry.forearmSegmentVectorLocalM;
@@ -322,7 +342,7 @@ namespace Neuralife.VirtualHand.Editor
 
             if (upper.parent && upper.parent.name.ToLowerInvariant().Contains("clav"))
                 entry.bones.Add(CaptureBone(
-                    "clavicle", "shoulder-girdle reference; not actuated by the current controller",
+                    "clavicle", "protraction/retraction, elevation/depression and axial rotation; sole writer FullBodyPoseController",
                     avatar.transform, upper.parent, upper, avatar,
                     bindPoseWorldMatrices, inconsistentBindPoseBones));
             entry.bones.Add(CaptureBone("upper_arm", "shoulder flexion/abduction/rotation",
@@ -412,6 +432,7 @@ namespace Neuralife.VirtualHand.Editor
                     });
                 }
             }
+
             map.bindPoseMappingCount = map.bindPoseMappings.Count;
             map.isSkinnedBone = map.bindPoseMappingCount > 0;
             map.bindPoseMappingsConsistent &= map.bindPoseMappingCount > 0;
@@ -438,6 +459,13 @@ namespace Neuralife.VirtualHand.Editor
                 map.localAxisForward = localRest.rotation * Vector3.forward;
             }
             return map;
+        }
+
+        static Transform FindDirectClavicleParent(Transform upperArm, string expectedName)
+        {
+            return upperArm && upperArm.parent &&
+                   string.Equals(upperArm.parent.name, expectedName, StringComparison.OrdinalIgnoreCase)
+                ? upperArm.parent : null;
         }
 
         static bool TryResolveRestWorldMatrix(
@@ -605,8 +633,13 @@ namespace Neuralife.VirtualHand.Editor
             public float forearmLengthM;
             public Vector3 upperArmSegmentVectorLocalM;
             public Vector3 forearmSegmentVectorLocalM;
-            public bool clavicleOrScapulaArticulation;
+            public bool supportsClavicleArticulation;
             public string clavicleBonePath;
+            public Vector3 claviclePivotPositionBodyM;
+            public Quaternion neutralClavicleRotationBody;
+            public Vector3 clavicleProtractionAxisBody;
+            public Vector3 clavicleElevationAxisBody;
+            public Vector3 clavicleAxialRotationAxisBody;
             public Vector3 shoulderFlexionAxisBody;
             public Vector3 shoulderAbductionAxisBody;
             public Vector3 shoulderRotationAxisBody;

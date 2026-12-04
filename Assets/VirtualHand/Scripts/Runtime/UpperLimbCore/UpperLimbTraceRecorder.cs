@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Neuralife.VirtualHand.UpperLimb
 {
-    /// <summary>Writes v2 motion frames and control events as UTF-8 JSONL under persistentDataPath.</summary>
+    /// <summary>Writes v3 motion frames and control events as UTF-8 JSONL under persistentDataPath.</summary>
     [AddComponentMenu("Neuralife/Virtual Hand/Upper Limb/Trace Recorder")]
     [DisallowMultipleComponent]
     public sealed class UpperLimbTraceRecorder : MonoBehaviour
@@ -55,7 +55,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             {
                 string directory = UpperLimbLabEvidenceCapture.ResolveEvidenceDirectory(folderName);
                 Directory.CreateDirectory(directory);
-                string fileName = "upper-limb-v2-" + DateTime.UtcNow.ToString("yyyyMMddTHHmmssfffZ") +
+                string fileName = "upper-limb-v3-" + DateTime.UtcNow.ToString("yyyyMMddTHHmmssfffZ") +
                     "-" + Guid.NewGuid().ToString("N") + ".ndjson.partial";
                 _filePath = Path.Combine(directory, fileName);
                 _writer = new StreamWriter(_filePath, false, new UTF8Encoding(false));

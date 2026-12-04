@@ -10,8 +10,8 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_MAP = ROOT / "evidence" / "upper-limb-rig-map-v2.json"
-DEFAULT_EXPORT_LOG = ROOT / "evidence" / "upper-limb-rig-map-v2-export.log"
+DEFAULT_MAP = ROOT / "evidence" / "R51" / "upper-limb-rig-map.json"
+DEFAULT_EXPORT_LOG = ROOT / "evidence" / "R51" / "rig-map-export.log"
 
 
 def require(condition: bool, message: str) -> None:
@@ -42,8 +42,12 @@ def validate(map_path: Path, export_log_path: Path) -> dict[str, object]:
     require("Exiting batchmode successfully now!" in log_text,
             "Unity batch export did not finish successfully")
     rig_map = json.loads(raw)
-    require(rig_map.get("schemaVersion") == "neuralife.upper-limb-rig-map/2.0.0",
+    map_schema = rig_map.get("schemaVersion")
+    require(map_schema in (
+        "neuralife.upper-limb-rig-map/2.0.0",
+        "neuralife.upper-limb-rig-map/3.0.0"),
             "Unexpected rig-map schema")
+    has_clavicle_articulation = map_schema == "neuralife.upper-limb-rig-map/3.0.0"
     require("PoseNaturalSeated" in rig_map.get("poseCapture", ""),
             "Runtime geometry capture pose is not identified")
     require(rig_map.get("skeletonWriter") == "FullBodyPoseController",
@@ -98,8 +102,21 @@ def validate(map_path: Path, export_log_path: Path) -> dict[str, object]:
             require(len(bone.get("bindPoseWorldMatrixRowMajor", [])) == 16,
                     f"Missing bind-pose matrix for {side_name} {bone.get('name')}")
 
-        require(side.get("clavicleOrScapulaArticulation") is False,
-                f"Clavicle articulation is incorrectly claimed for {side_name}")
+        if has_clavicle_articulation:
+            require(side.get("supportsClavicleArticulation") is True,
+                    f"Bound clavicle articulation is missing for {side_name}")
+            require(finite_vector(side.get("claviclePivotPositionBodyM", {}), ("x", "y", "z"))
+                    and valid_quaternion(side.get("neutralClavicleRotationBody", {})),
+                    f"Invalid clavicle pivot or neutral rotation for {side_name}")
+            for axis_key in ("clavicleProtractionAxisBody", "clavicleElevationAxisBody",
+                             "clavicleAxialRotationAxisBody"):
+                axis = side.get(axis_key, {})
+                require(finite_vector(axis, ("x", "y", "z"))
+                        and sum(float(axis[key]) ** 2 for key in ("x", "y", "z")) > 1e-6,
+                        f"Invalid {axis_key} for {side_name}")
+        else:
+            require(side.get("clavicleOrScapulaArticulation") is False,
+                    f"Clavicle articulation is incorrectly claimed for {side_name}")
         side_results.append({
             "side": side_name,
             "clavicle_bind_pose_mapped": True,
@@ -107,11 +124,11 @@ def validate(map_path: Path, export_log_path: Path) -> dict[str, object]:
             "hand_control_root_is_non_skinned": True,
             "hand_skinned_bones": len(hand_bones),
             "hand_bind_poses_consistent": True,
-            "shoulder_girdle_articulation_claimed": False,
+            "shoulder_girdle_articulation_claimed": has_clavicle_articulation,
         })
 
     return {
-        "schemaVersion": "neuralife.upper-limb-rig-map-validation/1.0.0",
+        "schemaVersion": "neuralife.upper-limb-rig-map-validation/2.0.0",
         "rigMap": str(map_path.relative_to(ROOT)).replace("\\", "/"),
         "rigMapSha256": hashlib.sha256(raw).hexdigest(),
         "unityExportLog": str(export_log_path.relative_to(ROOT)).replace("\\", "/"),
@@ -119,14 +136,19 @@ def validate(map_path: Path, export_log_path: Path) -> dict[str, object]:
         "unityBatchExport": "PASS",
         "result": "PASS",
         "sourceAsset": rig_map["prefabAssetPath"],
+        "rigMapSchemaVersion": map_schema,
         "scapulaBoneCount": len(rig_map.get("scapulaBonePaths", [])),
         "clavicleArticulationStatus": rig_map.get("clavicleArticulationStatus", ""),
         "sides": side_results,
-        "limitations": [
-            "Clavicle bones are mapped but not actuated by the current 7-DOF controller.",
+        "limitations": ([
+            "The three clavicle channels are software simulation controls with engineering ROM ranges, not clinical measurements.",
             "No scapula bones or scapula articulation are present in this asset map.",
             "The map is an asset and software audit, not clinical or human measurement evidence.",
-        ],
+        ] if has_clavicle_articulation else [
+            "Clavicle bones are mapped but not actuated by the historical 7-DOF controller.",
+            "No scapula bones or scapula articulation are present in this asset map.",
+            "The map is an asset and software audit, not clinical or human measurement evidence.",
+        ]),
     }
 
 

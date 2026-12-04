@@ -192,7 +192,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                     smoke.rightWristQuaternionExecutionResidualDeg <= 4.5f;
 
                 smoke.motionFramesAreV2 = leftHasFrame && rightHasFrame &&
-                    leftFrame.schemaVersion == 2 && rightFrame.schemaVersion == 2 &&
+                    leftFrame.schemaVersion == 3 && rightFrame.schemaVersion == 3 &&
                     leftFrame.recordType == "upper_limb_motion_frame" &&
                     rightFrame.recordType == "upper_limb_motion_frame";
                 smoke.bodyWorldGeometryRecorded = smoke.motionFramesAreV2 &&
@@ -627,7 +627,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         {
             if (!frame.hasPose || !frame.jointAngles.ApproximatelyEquals(target, 0.75f))
                 return false;
-            for (int dof = 0; dof < 7; dof++)
+            for (int dof = 0; dof < 10; dof++)
             {
                 float speed = frame.jointVelocityDegS.Get(dof);
                 if (!IsFinite(speed) || Mathf.Abs(speed) > 1f)

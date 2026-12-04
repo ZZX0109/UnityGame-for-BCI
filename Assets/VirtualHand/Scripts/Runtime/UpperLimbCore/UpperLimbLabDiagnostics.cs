@@ -89,9 +89,30 @@ namespace Neuralife.VirtualHand.UpperLimb
             {
                 Transform space = controller.bodySpace ? controller.bodySpace : bodyController.transform;
                 Gizmos.color = new Color(color.r, color.g, color.b, 0.2f);
-                Gizmos.DrawWireSphere(UpperLimbCoordinateFrames.BodyToWorldPosition(space, geometry.shoulderPositionBodyM),
-                    geometry.upperArmLengthM + geometry.forearmLengthM);
+                Gizmos.DrawWireSphere(upper.position, geometry.upperArmLengthM + geometry.forearmLengthM);
+                if (geometry.supportsClavicleArticulation)
+                {
+                    Vector3 pivotWorld = UpperLimbCoordinateFrames.BodyToWorldPosition(
+                        space, geometry.claviclePivotPositionBodyM);
+                    Gizmos.color = color;
+                    Gizmos.DrawLine(pivotWorld, upper.position);
+                    Gizmos.DrawSphere(pivotWorld, 0.012f);
+                    DrawBodyAxis(space, pivotWorld, geometry.clavicleProtractionAxisBody,
+                        new Color(0.95f, 0.25f, 0.75f), 0.075f);
+                    DrawBodyAxis(space, pivotWorld, geometry.clavicleElevationAxisBody,
+                        new Color(0.98f, 0.80f, 0.18f), 0.075f);
+                    DrawBodyAxis(space, pivotWorld, geometry.clavicleAxialRotationAxisBody,
+                        new Color(0.75f, 0.95f, 0.35f), 0.075f);
+                }
             }
+        }
+
+        static void DrawBodyAxis(Transform bodySpace, Vector3 originWorld,
+            Vector3 directionBody, Color color, float length)
+        {
+            Gizmos.color = color;
+            Vector3 directionWorld = bodySpace.rotation * directionBody.normalized;
+            Gizmos.DrawLine(originWorld, originWorld + directionWorld * length);
         }
 
         static void DrawAxes(Transform joint, float length)

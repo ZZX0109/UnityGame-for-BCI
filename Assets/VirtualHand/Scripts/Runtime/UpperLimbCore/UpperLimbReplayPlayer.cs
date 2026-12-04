@@ -8,7 +8,7 @@ using UnityEngine;
 namespace Neuralife.VirtualHand.UpperLimb
 {
     /// <summary>
-    /// Replays version-1 joint command JSONL or version-2 motion traces through
+    /// Replays version-1/2 joint command JSONL or version-2/3 motion traces through
     /// the same authorized controller path used by live software input.
     /// </summary>
     [AddComponentMenu("Neuralife/Virtual Hand/Upper Limb/Replay Player")]
@@ -161,10 +161,10 @@ namespace Neuralife.VirtualHand.UpperLimb
                 }
 
                 string[] files = Directory.GetFiles(
-                    traceDirectory, "upper-limb-v2-*.ndjson", SearchOption.TopDirectoryOnly);
+                    traceDirectory, "upper-limb-v*-*.ndjson", SearchOption.TopDirectoryOnly);
                 if (files.Length == 0)
                 {
-                    error = "No completed upper-limb v2 trace was found in " + traceDirectory;
+                    error = "No completed upper-limb motion trace was found in " + traceDirectory;
                     ResetLoadState(error);
                     return false;
                 }
@@ -197,7 +197,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                     candidateErrors.Add(Path.GetFileName(path) + ": " + candidateError);
                 }
 
-                error = "No readable completed upper-limb v2 trace was found in " + traceDirectory +
+                error = "No readable completed upper-limb motion trace was found in " + traceDirectory +
                         ". " + string.Join(" | ", candidateErrors.ToArray());
                 ResetLoadState(error);
                 return false;
@@ -210,7 +210,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             }
         }
 
-        /// <summary>Parses a v1 command stream or a mixed v2 trace/event JSONL stream.</summary>
+        /// <summary>Parses v1 command streams and mixed v2/v3 trace/event JSONL streams.</summary>
         public bool TryLoadJsonl(string jsonl, out string error) =>
             TryLoadJsonl(jsonl, "provided JSONL", out error);
 
@@ -307,7 +307,9 @@ namespace Neuralife.VirtualHand.UpperLimb
             sequence = 0;
             error = string.Empty;
             UpperLimbReplayCommandFrame frame = JsonUtility.FromJson<UpperLimbReplayCommandFrame>(line);
-            if (frame.schemaVersion != 1 || frame.provenance != UpperLimbInputProvenance.Replay ||
+            if ((frame.schemaVersion != 1 && frame.schemaVersion != 2) ||
+                (frame.schemaVersion == 1 && HasClavicleInput(frame.jointAngles)) ||
+                frame.provenance != UpperLimbInputProvenance.Replay ||
                 frame.originalProvenance == UpperLimbInputProvenance.Unknown ||
                 !Enum.IsDefined(typeof(UpperLimbInputProvenance), frame.originalProvenance) ||
                 string.IsNullOrWhiteSpace(frame.sourceId) ||
@@ -316,7 +318,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 !frame.jointAngles.IsFinite ||
                 (frame.hasConfidence && !IsValidConfidence(frame.confidence)))
             {
-                error = "The line does not satisfy the version-1 replay frame contract.";
+                error = "The line does not satisfy the version-1/2 replay frame contract.";
                 return false;
             }
 
@@ -340,7 +342,11 @@ namespace Neuralife.VirtualHand.UpperLimb
             sample = default;
             error = string.Empty;
             UpperLimbMotionFrame frame = JsonUtility.FromJson<UpperLimbMotionFrame>(line);
-            if (frame.recordType != "upper_limb_motion_frame" || frame.schemaVersion != 2 ||
+            if (frame.recordType != "upper_limb_motion_frame" ||
+                (frame.schemaVersion != 2 && frame.schemaVersion != 3) ||
+                (frame.schemaVersion == 2 && (HasClavicleInput(frame.userInputAngles) ||
+                    HasClavicleInput(frame.assistanceAngles) ||
+                    HasClavicleInput(frame.finalOutputAngles) || HasClavicleInput(frame.jointAngles))) ||
                 !frame.hasPose || !frame.isValid ||
                 (frame.side != SeatedHandSide.Left && frame.side != SeatedHandSide.Right) ||
                 !IsFiniteNonNegative(frame.timestampS) || !frame.userInputAngles.IsFinite ||
@@ -351,7 +357,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 !Enum.IsDefined(typeof(UpperLimbInputProvenance), frame.provenance) ||
                 (frame.hasConfidence && !IsValidConfidence(frame.confidence)))
             {
-                error = "The line does not satisfy the version-2 motion-frame contract.";
+                error = "The line does not satisfy the version-2/3 motion-frame contract.";
                 return false;
             }
 
@@ -375,7 +381,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                  !Enum.IsDefined(typeof(UpperLimbInputProvenance), originalProvenance) ||
                  string.IsNullOrWhiteSpace(originalSourceId)))
             {
-                error = "The version-2 motion frame has incomplete original input provenance.";
+                error = "The version-2/3 motion frame has incomplete original input provenance.";
                 return false;
             }
             if (!hasOriginalInputMetadata)
@@ -413,6 +419,11 @@ namespace Neuralife.VirtualHand.UpperLimb
                     return false;
             return true;
         }
+
+        static bool HasClavicleInput(UpperLimbJointAngles angles) =>
+            Mathf.Abs(angles.clavicleProtractionDeg) > 0.0001f ||
+            Mathf.Abs(angles.clavicleElevationDeg) > 0.0001f ||
+            Mathf.Abs(angles.clavicleAxialRotationDeg) > 0.0001f;
 
         static bool IsFiniteNonNegative(double value) =>
             !double.IsNaN(value) && !double.IsInfinity(value) && value >= 0d;

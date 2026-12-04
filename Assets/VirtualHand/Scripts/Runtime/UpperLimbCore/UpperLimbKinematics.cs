@@ -73,7 +73,10 @@ namespace Neuralife.VirtualHand.UpperLimb
         ElbowFlexion = 1 << 3,
         ForearmPronation = 1 << 4,
         WristFlexion = 1 << 5,
-        WristDeviation = 1 << 6
+        WristDeviation = 1 << 6,
+        ClavicleProtraction = 1 << 7,
+        ClavicleElevation = 1 << 8,
+        ClavicleAxialRotation = 1 << 9
     }
 
     /// <summary>Inclusive angular interval in degrees.</summary>
@@ -96,13 +99,14 @@ namespace Neuralife.VirtualHand.UpperLimb
     }
 
     /// <summary>
-    /// ROM limits for the seven anatomical channels. LabDefault is an
+    /// ROM limits for seven arm and three clavicle channels. LabDefault is an
     /// engineering simulation envelope and must not be presented as a
     /// clinical reference or patient-specific prescription.
     /// </summary>
     [Serializable]
     public struct UpperLimbRomProfile
     {
+        public int schemaVersion;
         public UpperLimbAngleRange shoulderFlexion;
         public UpperLimbAngleRange shoulderAbduction;
         public UpperLimbAngleRange shoulderRotation;
@@ -110,16 +114,24 @@ namespace Neuralife.VirtualHand.UpperLimb
         public UpperLimbAngleRange forearmPronation;
         public UpperLimbAngleRange wristFlexion;
         public UpperLimbAngleRange wristDeviation;
+        public UpperLimbAngleRange clavicleProtraction;
+        public UpperLimbAngleRange clavicleElevation;
+        public UpperLimbAngleRange clavicleAxialRotation;
 
         public static UpperLimbRomProfile LabDefault => new UpperLimbRomProfile
         {
+            schemaVersion = 2,
             shoulderFlexion = new UpperLimbAngleRange(-45f, 150f),
             shoulderAbduction = new UpperLimbAngleRange(-20f, 130f),
             shoulderRotation = new UpperLimbAngleRange(-90f, 90f),
             elbowFlexion = new UpperLimbAngleRange(0f, 145f),
             forearmPronation = new UpperLimbAngleRange(-90f, 90f),
             wristFlexion = new UpperLimbAngleRange(-70f, 70f),
-            wristDeviation = new UpperLimbAngleRange(-35f, 35f)
+            wristDeviation = new UpperLimbAngleRange(-35f, 35f),
+            // Engineering-only simulation envelope; these are not clinical ROM limits.
+            clavicleProtraction = new UpperLimbAngleRange(-25f, 25f),
+            clavicleElevation = new UpperLimbAngleRange(-10f, 20f),
+            clavicleAxialRotation = new UpperLimbAngleRange(-10f, 40f)
         };
 
         /// <summary>
@@ -129,18 +141,38 @@ namespace Neuralife.VirtualHand.UpperLimb
         /// </summary>
         public static UpperLimbRomProfile FeedingTaskReference => new UpperLimbRomProfile
         {
+            schemaVersion = 2,
             shoulderFlexion = new UpperLimbAngleRange(5f, 45f),
             shoulderAbduction = new UpperLimbAngleRange(5f, 35f),
             shoulderRotation = new UpperLimbAngleRange(5f, 25f),
             elbowFlexion = new UpperLimbAngleRange(70f, 130f),
             forearmPronation = new UpperLimbAngleRange(-60f, 40f),
             wristFlexion = new UpperLimbAngleRange(-25f, 10f),
-            wristDeviation = new UpperLimbAngleRange(-20f, 5f)
+            wristDeviation = new UpperLimbAngleRange(-20f, 5f),
+            // The feeding-task source does not define girdle channels.
+            clavicleProtraction = new UpperLimbAngleRange(0f, 0f),
+            clavicleElevation = new UpperLimbAngleRange(0f, 0f),
+            clavicleAxialRotation = new UpperLimbAngleRange(0f, 0f)
         };
+
+        /// <summary>Upgrades serialized seven-channel profiles without changing their original limits.</summary>
+        public UpperLimbRomProfile UpgradeLegacy()
+        {
+            if (schemaVersion >= 2)
+                return this;
+            UpperLimbRomProfile defaults = LabDefault;
+            clavicleProtraction = defaults.clavicleProtraction;
+            clavicleElevation = defaults.clavicleElevation;
+            clavicleAxialRotation = defaults.clavicleAxialRotation;
+            schemaVersion = 2;
+            return this;
+        }
 
         public bool IsValid => shoulderFlexion.IsValid && shoulderAbduction.IsValid &&
             shoulderRotation.IsValid && elbowFlexion.IsValid && forearmPronation.IsValid &&
-            wristFlexion.IsValid && wristDeviation.IsValid;
+            wristFlexion.IsValid && wristDeviation.IsValid &&
+            clavicleProtraction.IsValid && clavicleElevation.IsValid &&
+            clavicleAxialRotation.IsValid;
 
         public UpperLimbJointAngles Clamp(UpperLimbJointAngles value, out bool wasClamped)
         {
@@ -152,6 +184,9 @@ namespace Neuralife.VirtualHand.UpperLimb
             result.forearmPronationDeg = forearmPronation.Clamp(value.forearmPronationDeg);
             result.wristFlexionDeg = wristFlexion.Clamp(value.wristFlexionDeg);
             result.wristDeviationDeg = wristDeviation.Clamp(value.wristDeviationDeg);
+            result.clavicleProtractionDeg = clavicleProtraction.Clamp(value.clavicleProtractionDeg);
+            result.clavicleElevationDeg = clavicleElevation.Clamp(value.clavicleElevationDeg);
+            result.clavicleAxialRotationDeg = clavicleAxialRotation.Clamp(value.clavicleAxialRotationDeg);
             wasClamped = !value.ApproximatelyEquals(result, 0.0001f);
             return result;
         }
@@ -166,6 +201,9 @@ namespace Neuralife.VirtualHand.UpperLimb
             if (!forearmPronation.IsValid || !Within(value.forearmPronationDeg, forearmPronation)) mask |= UpperLimbJointLimitMask.ForearmPronation;
             if (!wristFlexion.IsValid || !Within(value.wristFlexionDeg, wristFlexion)) mask |= UpperLimbJointLimitMask.WristFlexion;
             if (!wristDeviation.IsValid || !Within(value.wristDeviationDeg, wristDeviation)) mask |= UpperLimbJointLimitMask.WristDeviation;
+            if (!clavicleProtraction.IsValid || !Within(value.clavicleProtractionDeg, clavicleProtraction)) mask |= UpperLimbJointLimitMask.ClavicleProtraction;
+            if (!clavicleElevation.IsValid || !Within(value.clavicleElevationDeg, clavicleElevation)) mask |= UpperLimbJointLimitMask.ClavicleElevation;
+            if (!clavicleAxialRotation.IsValid || !Within(value.clavicleAxialRotationDeg, clavicleAxialRotation)) mask |= UpperLimbJointLimitMask.ClavicleAxialRotation;
             return mask;
         }
 
@@ -179,6 +217,9 @@ namespace Neuralife.VirtualHand.UpperLimb
             if (AtLimit(value.forearmPronationDeg, forearmPronation, toleranceDeg)) mask |= UpperLimbJointLimitMask.ForearmPronation;
             if (AtLimit(value.wristFlexionDeg, wristFlexion, toleranceDeg)) mask |= UpperLimbJointLimitMask.WristFlexion;
             if (AtLimit(value.wristDeviationDeg, wristDeviation, toleranceDeg)) mask |= UpperLimbJointLimitMask.WristDeviation;
+            if (AtLimit(value.clavicleProtractionDeg, clavicleProtraction, toleranceDeg)) mask |= UpperLimbJointLimitMask.ClavicleProtraction;
+            if (AtLimit(value.clavicleElevationDeg, clavicleElevation, toleranceDeg)) mask |= UpperLimbJointLimitMask.ClavicleElevation;
+            if (AtLimit(value.clavicleAxialRotationDeg, clavicleAxialRotation, toleranceDeg)) mask |= UpperLimbJointLimitMask.ClavicleAxialRotation;
             return mask;
         }
 
@@ -192,7 +233,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             value >= range.maxDeg - Mathf.Max(0f, toleranceDeg);
     }
 
-    /// <summary>Seven joint channels for one side, in degrees.</summary>
+    /// <summary>Seven arm channels and three real clavicle channels for one side, in degrees.</summary>
     [Serializable]
     public struct UpperLimbJointAngles
     {
@@ -203,13 +244,17 @@ namespace Neuralife.VirtualHand.UpperLimb
         public float forearmPronationDeg;
         public float wristFlexionDeg;
         public float wristDeviationDeg;
+        public float clavicleProtractionDeg;
+        public float clavicleElevationDeg;
+        public float clavicleAxialRotationDeg;
 
         public static UpperLimbJointAngles Neutral => default;
 
         public bool IsFinite => IsFiniteValue(shoulderFlexionDeg) && IsFiniteValue(shoulderAbductionDeg) &&
             IsFiniteValue(shoulderRotationDeg) && IsFiniteValue(elbowFlexionDeg) &&
             IsFiniteValue(forearmPronationDeg) && IsFiniteValue(wristFlexionDeg) &&
-            IsFiniteValue(wristDeviationDeg);
+            IsFiniteValue(wristDeviationDeg) && IsFiniteValue(clavicleProtractionDeg) &&
+            IsFiniteValue(clavicleElevationDeg) && IsFiniteValue(clavicleAxialRotationDeg);
 
         public float Get(int index)
         {
@@ -222,6 +267,9 @@ namespace Neuralife.VirtualHand.UpperLimb
                 case 4: return forearmPronationDeg;
                 case 5: return wristFlexionDeg;
                 case 6: return wristDeviationDeg;
+                case 7: return clavicleProtractionDeg;
+                case 8: return clavicleElevationDeg;
+                case 9: return clavicleAxialRotationDeg;
                 default: throw new ArgumentOutOfRangeException(nameof(index));
             }
         }
@@ -238,6 +286,9 @@ namespace Neuralife.VirtualHand.UpperLimb
                 case 4: result.forearmPronationDeg = value; break;
                 case 5: result.wristFlexionDeg = value; break;
                 case 6: result.wristDeviationDeg = value; break;
+                case 7: result.clavicleProtractionDeg = value; break;
+                case 8: result.clavicleElevationDeg = value; break;
+                case 9: result.clavicleAxialRotationDeg = value; break;
                 default: throw new ArgumentOutOfRangeException(nameof(index));
             }
             return result;
@@ -245,7 +296,7 @@ namespace Neuralife.VirtualHand.UpperLimb
 
         public bool ApproximatelyEquals(UpperLimbJointAngles other, float toleranceDeg)
         {
-            for (int i = 0; i < 7; i++)
+            for (int i = 0; i < 10; i++)
                 if (Mathf.Abs(Get(i) - other.Get(i)) > toleranceDeg)
                     return false;
             return true;
@@ -286,7 +337,7 @@ namespace Neuralife.VirtualHand.UpperLimb
 
             acceptedUserTarget = romProfile.Clamp(userTarget, out bool userWasClamped);
             UpperLimbJointAngles requestedTarget = acceptedUserTarget;
-            for (int i = 0; i < 7; i++)
+            for (int i = 0; i < 10; i++)
             {
                 float value = acceptedUserTarget.Get(i) +
                     assistanceDelta.Get(i) * assistanceStrength;
@@ -299,7 +350,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             }
 
             acceptedTarget = romProfile.Clamp(requestedTarget, out bool assistanceWasClamped);
-            for (int i = 0; i < 7; i++)
+            for (int i = 0; i < 10; i++)
                 appliedAssistance = appliedAssistance.With(i,
                     acceptedTarget.Get(i) - acceptedUserTarget.Get(i));
             limitMask = romProfile.GetLimitMask(userTarget) |
@@ -326,6 +377,12 @@ namespace Neuralife.VirtualHand.UpperLimb
     {
         public SeatedHandSide side;
         public Vector3 shoulderPositionBodyM;
+        public bool supportsClavicleArticulation;
+        public Vector3 claviclePivotPositionBodyM;
+        public Quaternion neutralClavicleRotationBody;
+        public Vector3 clavicleProtractionAxisBody;
+        public Vector3 clavicleElevationAxisBody;
+        public Vector3 clavicleAxialRotationAxisBody;
         public float upperArmLengthM;
         public float forearmLengthM;
         public Vector3 neutralUpperDirectionBody;
@@ -357,6 +414,10 @@ namespace Neuralife.VirtualHand.UpperLimb
             IsDirection(shoulderAbductionAxisBody) && IsDirection(shoulderRotationAxisBody) &&
             IsDirection(elbowFlexionAxisBody) && IsDirection(forearmLongAxisLocal) &&
             IsDirection(wristFlexionAxisLocal) && IsDirection(wristDeviationAxisLocal) &&
+            (!supportsClavicleArticulation ||
+                (IsFinite(claviclePivotPositionBodyM) && IsRotation(neutralClavicleRotationBody) &&
+                 IsDirection(clavicleProtractionAxisBody) && IsDirection(clavicleElevationAxisBody) &&
+                 IsDirection(clavicleAxialRotationAxisBody))) &&
             IsFinite(stableElbowPoleBody);
 
         public static UpperLimbArmGeometry CreateLaboratoryDefault(
@@ -400,6 +461,7 @@ namespace Neuralife.VirtualHand.UpperLimb
     public struct UpperLimbKinematicPose
     {
         public Vector3 shoulderPositionBodyM;
+        public Quaternion clavicleRotationBody;
         public Vector3 elbowPositionBodyM;
         public Vector3 wristPositionBodyM;
         public Quaternion upperArmRotationBody;
@@ -597,7 +659,7 @@ namespace Neuralife.VirtualHand.UpperLimb
     [Serializable]
     public sealed class UpperLimbPoseSnapshot
     {
-        public int schemaVersion = 1;
+        public int schemaVersion = 2;
         public string recordType = "upper_limb_pose_snapshot";
         public string savedAtUtc;
         public UpperLimbJointAngles leftTarget;
@@ -698,7 +760,7 @@ namespace Neuralife.VirtualHand.UpperLimb
     }
 
     /// <summary>
-    /// Continuous seven-channel FK/IK. The existing SeatedArmSolver remains
+    /// Continuous ten-channel FK with seven-channel arm IK. The existing SeatedArmSolver remains
     /// the reachability and elbow-pole authority; this solver adds joint limits,
     /// wrist orientation, and cross-frame continuity around that same geometry.
     /// </summary>
@@ -716,12 +778,14 @@ namespace Neuralife.VirtualHand.UpperLimb
         {
             pose = default;
             wasClamped = false;
-            if (!geometry.IsValid || !rom.IsValid || !joints.IsFinite)
+            if (!geometry.IsValid || !rom.IsValid || !joints.IsFinite ||
+                (!geometry.supportsClavicleArticulation && HasClavicleMotion(joints)))
                 return false;
 
             joints = rom.Clamp(joints, out wasClamped);
             pose = ForwardUnchecked(geometry, joints);
-            return IsFinite(pose.elbowPositionBodyM) && IsFinite(pose.wristPositionBodyM) &&
+            return IsFinite(pose.shoulderPositionBodyM) && IsFinite(pose.elbowPositionBodyM) && IsFinite(pose.wristPositionBodyM) &&
+                   IsRotation(pose.clavicleRotationBody) &&
                    IsRotation(pose.upperArmRotationBody) && IsRotation(pose.forearmRotationBody) &&
                    IsRotation(pose.wristRotationBody);
         }
@@ -742,6 +806,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 orientationResidualDeg = float.PositiveInfinity
             };
             if (!geometry.IsValid || !rom.IsValid || !initial.IsFinite ||
+                (!geometry.supportsClavicleArticulation && HasClavicleMotion(initial)) ||
                 !IsRotation(requestedWristRotationBody))
                 return invalid;
 
@@ -893,6 +958,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             };
 
             if (!geometry.IsValid || !rom.IsValid || !initial.IsFinite ||
+                (!geometry.supportsClavicleArticulation && HasClavicleMotion(initial)) ||
                 !IsFinite(requestedWristBodyM) || !IsRotation(requestedWristRotationBody) ||
                 !options.IsValid)
                 return invalid;
@@ -905,13 +971,14 @@ namespace Neuralife.VirtualHand.UpperLimb
 
             Vector3 previousElbow = initialPose.elbowPositionBodyM;
             Vector3 elbowPoleForSolve = geometry.stableElbowPoleBody;
-            Vector3 targetReachAxis = requestedWristBodyM - geometry.shoulderPositionBodyM;
+            Vector3 ikShoulderPosition = initialPose.shoulderPositionBodyM;
+            Vector3 targetReachAxis = requestedWristBodyM - ikShoulderPosition;
             Vector3 previousElbowRadial = Vector3.ProjectOnPlane(
-                previousElbow - geometry.shoulderPositionBodyM, targetReachAxis);
+                previousElbow - ikShoulderPosition, targetReachAxis);
             if (IsFinite(previousElbowRadial) && previousElbowRadial.sqrMagnitude > 0.000001f)
                 elbowPoleForSolve = previousElbowRadial.normalized;
             if (!SeatedArmSolver.TrySolve(
-                    geometry.shoulderPositionBodyM, requestedWristBodyM,
+                    ikShoulderPosition, requestedWristBodyM,
                     geometry.upperArmLengthM, geometry.forearmLengthM,
                     geometry.side, elbowPoleForSolve,
                     previousElbow, true, out SeatedArmSolver.Solution reach))
@@ -1051,6 +1118,25 @@ namespace Neuralife.VirtualHand.UpperLimb
             UpperLimbArmGeometry geometry, UpperLimbJointAngles joints)
         {
             float sideSign = geometry.side == SeatedHandSide.Right ? 1f : -1f;
+            Quaternion clavicleDelta = Quaternion.identity;
+            Vector3 shoulderPosition = geometry.shoulderPositionBodyM;
+            Quaternion clavicleRotation = Quaternion.identity;
+            if (geometry.supportsClavicleArticulation)
+            {
+                Quaternion protraction = Quaternion.AngleAxis(
+                    joints.clavicleProtractionDeg,
+                    geometry.clavicleProtractionAxisBody.normalized);
+                Quaternion elevation = Quaternion.AngleAxis(
+                    joints.clavicleElevationDeg,
+                    geometry.clavicleElevationAxisBody.normalized);
+                Quaternion clavicleAxialRotation = Quaternion.AngleAxis(
+                    joints.clavicleAxialRotationDeg,
+                    geometry.clavicleAxialRotationAxisBody.normalized);
+                clavicleDelta = (clavicleAxialRotation * elevation * protraction).normalized;
+                shoulderPosition = geometry.claviclePivotPositionBodyM +
+                    clavicleDelta * (geometry.shoulderPositionBodyM - geometry.claviclePivotPositionBodyM);
+                clavicleRotation = clavicleDelta * geometry.neutralClavicleRotationBody.normalized;
+            }
             Quaternion abduction = Quaternion.AngleAxis(
                 joints.shoulderAbductionDeg, geometry.shoulderAbductionAxisBody.normalized);
             Quaternion flexion = Quaternion.AngleAxis(
@@ -1061,11 +1147,11 @@ namespace Neuralife.VirtualHand.UpperLimb
 
             Quaternion elbowRotation = Quaternion.AngleAxis(
                 joints.elbowFlexionDeg, geometry.elbowFlexionAxisBody.normalized);
-            Quaternion upperRotation = shoulderRotation * geometry.neutralUpperRotationBody.normalized;
-            Quaternion forearmRotation = shoulderRotation * elbowRotation *
+            Quaternion upperRotation = clavicleDelta * shoulderRotation * geometry.neutralUpperRotationBody.normalized;
+            Quaternion forearmRotation = clavicleDelta * shoulderRotation * elbowRotation *
                 geometry.neutralForearmRotationBody.normalized * Quaternion.AngleAxis(
                     joints.forearmPronationDeg * sideSign, geometry.forearmLongAxisLocal.normalized);
-            Vector3 elbow = geometry.shoulderPositionBodyM +
+            Vector3 elbow = shoulderPosition +
                 upperRotation * geometry.upperArmSegmentVectorLocalM;
             Vector3 wrist = elbow + forearmRotation * geometry.forearmSegmentVectorLocalM;
             Quaternion wristRotation = forearmRotation * geometry.neutralHandRelativeRotation.normalized *
@@ -1076,7 +1162,8 @@ namespace Neuralife.VirtualHand.UpperLimb
 
             return new UpperLimbKinematicPose
             {
-                shoulderPositionBodyM = geometry.shoulderPositionBodyM,
+                shoulderPositionBodyM = shoulderPosition,
+                clavicleRotationBody = clavicleRotation,
                 elbowPositionBodyM = elbow,
                 wristPositionBodyM = wrist,
                 upperArmRotationBody = upperRotation.normalized,
@@ -1091,10 +1178,10 @@ namespace Neuralife.VirtualHand.UpperLimb
             SeatedArmSolver.Solution reach, UpperLimbIkOptions options, double[,] jacobian)
         {
             float stepDeg = options.finiteDifferenceDeg;
-            bool hasElbowPole = TryCreateElbowPoleReference(geometry.shoulderPositionBodyM, reach,
+            bool hasElbowPole = TryCreateElbowPoleReference(basePose.shoulderPositionBodyM, reach,
                 out Vector3 poleAxis, out Vector3 poleRadialAxis,
                 out Vector3 poleTangentAxis, out _);
-            GetElbowPoleCoordinates(basePose, geometry.shoulderPositionBodyM, poleAxis, poleRadialAxis,
+            GetElbowPoleCoordinates(basePose, basePose.shoulderPositionBodyM, poleAxis, poleRadialAxis,
                 poleTangentAxis, out float baseRadial, out float baseTangent);
             for (int dof = 0; dof < DofCount; dof++)
             {
@@ -1126,7 +1213,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 jacobian[5, dof] = rotationDelta.z * options.orientationWeightM / deltaRad;
                 if (hasElbowPole)
                 {
-                    GetElbowPoleCoordinates(pose, geometry.shoulderPositionBodyM, poleAxis, poleRadialAxis,
+                    GetElbowPoleCoordinates(pose, basePose.shoulderPositionBodyM, poleAxis, poleRadialAxis,
                         poleTangentAxis, out float radial, out float tangent);
                     jacobian[6, dof] = (radial - baseRadial) * options.elbowPoleWeight / deltaRad;
                     jacobian[7, dof] = (tangent - baseTangent) * options.elbowPoleWeight / deltaRad;
@@ -1156,12 +1243,12 @@ namespace Neuralife.VirtualHand.UpperLimb
             orientationErrorDeg = rotation.magnitude * Mathf.Rad2Deg;
             elbowPoleResidualM = 0f;
 
-            if (!TryCreateElbowPoleReference(geometry.shoulderPositionBodyM, reach,
+            if (!TryCreateElbowPoleReference(pose.shoulderPositionBodyM, reach,
                     out Vector3 poleAxis, out Vector3 poleRadialAxis,
                     out Vector3 poleTangentAxis, out float targetRadius))
                 return;
 
-            GetElbowPoleCoordinates(pose, geometry.shoulderPositionBodyM, poleAxis, poleRadialAxis,
+            GetElbowPoleCoordinates(pose, pose.shoulderPositionBodyM, poleAxis, poleRadialAxis,
                 poleTangentAxis, out float radial, out float tangent);
             float radialError = targetRadius - radial;
             float tangentError = -tangent;
@@ -1316,6 +1403,10 @@ namespace Neuralife.VirtualHand.UpperLimb
             value.x * value.x + value.y * value.y + value.z * value.z + value.w * value.w > 0.000001f;
 
         static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+        static bool HasClavicleMotion(UpperLimbJointAngles joints) =>
+            Mathf.Abs(joints.clavicleProtractionDeg) > 0.0001f ||
+            Mathf.Abs(joints.clavicleElevationDeg) > 0.0001f ||
+            Mathf.Abs(joints.clavicleAxialRotationDeg) > 0.0001f;
     }
 
     /// <summary>
@@ -1344,7 +1435,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             UpperLimbJointAngles result = current;
             float maxSpeed = maximumSpeedDegPerSecond;
             float maxAcceleration = maximumAccelerationDegPerSecondSquared;
-            for (int dof = 0; dof < 7; dof++)
+            for (int dof = 0; dof < 10; dof++)
             {
                 float before = current.Get(dof);
                 float previousVelocity = velocity.Get(dof);

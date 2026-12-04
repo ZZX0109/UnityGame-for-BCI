@@ -16,7 +16,8 @@ namespace Neuralife.VirtualHand.UpperLimb
     [DisallowMultipleComponent]
     public sealed class UpperLimbLabPanel : MonoBehaviour
     {
-        const string PoseSnapshotFileName = "upper-limb-pose-v1.json";
+        const string PoseSnapshotFileName = "upper-limb-pose-v2.json";
+        const string LegacyPoseSnapshotFileName = "upper-limb-pose-v1.json";
         static readonly string[] HandControlLabels =
         {
             "拇指 MCP", "拇指 PIP", "拇指 DIP", "拇指对掌",
@@ -81,7 +82,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             if (GUILayout.Button("收起面板", GUILayout.Width(96f)))
                 _panelCollapsed = true;
             GUILayout.EndHorizontal();
-            GUILayout.Label("双侧 7-DOF · FK / IK · 20 通道手指 · 腕手路由 · motion frame v2");
+            GUILayout.Label("双侧 10 通道（手臂 7 + 锁骨 3）· FK / 7-DOF IK · 20 通道手指 · motion frame v3");
             DrawToolbar();
             GUILayout.Label("ROM: 工程仿真范围，不代表临床正常值或个体处方。骨骼长度来自当前绑定姿态。", GUI.skin.box);
             _scroll = GUILayout.BeginScrollView(_scroll, false, true);
@@ -180,6 +181,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             DrawJointSide(SeatedHandSide.Left);
             DrawJointSide(SeatedHandSide.Right);
             GUILayout.EndHorizontal();
+            GUILayout.Label("双侧各 7 个上肢关节与 3 个锁骨通道；模型无独立肩胛骨。锁骨范围为工程仿真值，不代表临床 ROM。", GUI.skin.box);
             GUILayout.Label("双手 20 通道独立控制 · 0–1 归一化；拇指对掌与各指张合的 0.5 为中位。", GUI.skin.box);
             GUILayout.BeginHorizontal();
             DrawHandControlSide(SeatedHandSide.Left);
@@ -209,11 +211,22 @@ namespace Neuralife.VirtualHand.UpperLimb
             bool left = side == SeatedHandSide.Left;
             UpperLimbJointAngles target = left ? controller.leftTarget : controller.rightTarget;
             UpperLimbRomProfile profile = controller.romProfile;
+            bool supportsClavicle = controller.bodyController &&
+                controller.bodyController.TryGetUpperLimbGeometry(side, out UpperLimbArmGeometry geometry) &&
+                geometry.supportsClavicleArticulation;
             bool changed = false;
             GUILayout.BeginVertical(GUI.skin.box, GUILayout.MinWidth(300f));
             GUILayout.Label(left ? "左上肢 · 独立关节控制" : "右上肢 · 独立关节控制", GUI.skin.box);
-            for (int dof = 0; dof < 7; dof++)
+            for (int dof = 0; dof < 10; dof++)
             {
+                if (dof >= 7 && !supportsClavicle)
+                {
+                    GUILayout.BeginHorizontal();
+                    GUILayout.Label(GetDofLabel(dof));
+                    GUILayout.Label("当前模型未绑定独立锁骨", GUILayout.Width(190f));
+                    GUILayout.EndHorizontal();
+                    continue;
+                }
                 UpperLimbAngleRange range = GetRange(profile, dof);
                 float value = Slider(GetDofLabel(dof), target.Get(dof), range);
                 if (Mathf.Abs(value - target.Get(dof)) > 0.001f)
@@ -439,7 +452,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 if (GUILayout.Button("停止")) replayPlayer.Stop();
                 GUILayout.EndHorizontal();
             }
-            GUILayout.Label("支持 v1 关节命令与 v2 录制轨迹；v2 可回放腕手通道，控制仍经过 Host/Router。", GUI.skin.box);
+            GUILayout.Label("支持 v1/v2 关节命令与 v2/v3 录制轨迹；v3 含锁骨通道，腕手回放仍经过 Host/Router。", GUI.skin.box);
             GUILayout.EndVertical();
         }
 
@@ -527,8 +540,14 @@ namespace Neuralife.VirtualHand.UpperLimb
                 string path = PoseSnapshotPath();
                 if (!System.IO.File.Exists(path))
                 {
-                    _notice = "未找到已保存的完整姿态：" + path;
-                    return;
+                    string legacyPath = System.IO.Path.Combine(Application.persistentDataPath,
+                        "NeuralifeUpperLimb", LegacyPoseSnapshotFileName);
+                    if (!System.IO.File.Exists(legacyPath))
+                    {
+                        _notice = "未找到已保存的完整姿态：" + path;
+                        return;
+                    }
+                    path = legacyPath;
                 }
                 UpperLimbPoseSnapshot snapshot = JsonUtility.FromJson<UpperLimbPoseSnapshot>(
                     System.IO.File.ReadAllText(path));
@@ -562,6 +581,8 @@ namespace Neuralife.VirtualHand.UpperLimb
             GUILayout.Label("肘/前臂旋/腕屈/偏 " + angles.elbowFlexionDeg.ToString("F0") + " / " +
                 angles.forearmPronationDeg.ToString("F0") + " / " + angles.wristFlexionDeg.ToString("F0") + " / " +
                 angles.wristDeviationDeg.ToString("F0"));
+            GUILayout.Label("锁骨前伸/上提/轴向旋转 " + angles.clavicleProtractionDeg.ToString("F0") + " / " +
+                angles.clavicleElevationDeg.ToString("F0") + " / " + angles.clavicleAxialRotationDeg.ToString("F0"));
             GUILayout.EndVertical();
         }
 
@@ -624,7 +645,10 @@ namespace Neuralife.VirtualHand.UpperLimb
                 case 3: return profile.elbowFlexion;
                 case 4: return profile.forearmPronation;
                 case 5: return profile.wristFlexion;
-                default: return profile.wristDeviation;
+                case 6: return profile.wristDeviation;
+                case 7: return profile.clavicleProtraction;
+                case 8: return profile.clavicleElevation;
+                default: return profile.clavicleAxialRotation;
             }
         }
 
@@ -638,7 +662,10 @@ namespace Neuralife.VirtualHand.UpperLimb
                 case 3: return "肘屈伸";
                 case 4: return "前臂旋前";
                 case 5: return "腕屈伸";
-                default: return "腕桡尺偏";
+                case 6: return "腕桡尺偏";
+                case 7: return "锁骨前伸/后缩";
+                case 8: return "锁骨上提/下压";
+                default: return "锁骨轴向旋转";
             }
         }
 

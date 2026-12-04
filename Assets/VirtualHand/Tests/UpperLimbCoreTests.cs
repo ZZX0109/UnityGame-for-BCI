@@ -55,6 +55,98 @@ namespace Neuralife.VirtualHand.Tests
 
         [TestCase(SeatedHandSide.Left)]
         [TestCase(SeatedHandSide.Right)]
+        public void ClavicleChannelsMoveTheShoulderBilaterallyWithoutChangingArmLengths(
+            SeatedHandSide side)
+        {
+            float sideSign = side == SeatedHandSide.Right ? 1f : -1f;
+            UpperLimbArmGeometry geometry = UpperLimbArmGeometry.CreateLaboratoryDefault(
+                side, new Vector3(sideSign * 0.20f, 0.40f, 0f), 0.30f, 0.27f);
+            geometry.supportsClavicleArticulation = true;
+            geometry.claviclePivotPositionBodyM = new Vector3(sideSign * 0.15f, 0.40f, 0f);
+            geometry.neutralClavicleRotationBody = Quaternion.identity;
+            geometry.clavicleProtractionAxisBody = Vector3.down * sideSign;
+            geometry.clavicleElevationAxisBody = Vector3.forward * sideSign;
+            geometry.clavicleAxialRotationAxisBody = Vector3.right * sideSign;
+
+            Assert.That(UpperLimbKinematics.TryForward(geometry, UpperLimbJointAngles.Neutral,
+                UpperLimbRomProfile.LabDefault, out UpperLimbKinematicPose neutral, out _), Is.True);
+            UpperLimbJointAngles requested = new UpperLimbJointAngles
+            {
+                shoulderFlexionDeg = 15f,
+                elbowFlexionDeg = 35f,
+                clavicleProtractionDeg = 18f,
+                clavicleElevationDeg = 12f,
+                clavicleAxialRotationDeg = 20f
+            };
+            Assert.That(UpperLimbKinematics.TryForward(geometry, requested,
+                UpperLimbRomProfile.LabDefault, out UpperLimbKinematicPose moved, out _), Is.True);
+
+            Assert.That(moved.shoulderPositionBodyM.z, Is.GreaterThan(neutral.shoulderPositionBodyM.z));
+            Assert.That(moved.shoulderPositionBodyM.y, Is.GreaterThan(neutral.shoulderPositionBodyM.y));
+            Assert.That(Vector3.Distance(moved.shoulderPositionBodyM, moved.elbowPositionBodyM),
+                Is.EqualTo(geometry.upperArmLengthM).Within(0.0001f));
+            Assert.That(Vector3.Distance(moved.elbowPositionBodyM, moved.wristPositionBodyM),
+                Is.EqualTo(geometry.forearmLengthM).Within(0.0001f));
+            Assert.That(Quaternion.Angle(neutral.clavicleRotationBody, moved.clavicleRotationBody),
+                Is.GreaterThan(1f));
+
+            UpperLimbIkResult ik = UpperLimbKinematics.SolveInverse(
+                geometry, UpperLimbRomProfile.LabDefault, requested,
+                moved.wristPositionBodyM, moved.wristRotationBody, UpperLimbIkOptions.Default);
+            Assert.That(ik.IsValid, Is.True);
+            Assert.That(ik.jointAngles.clavicleProtractionDeg,
+                Is.EqualTo(requested.clavicleProtractionDeg).Within(0.001f));
+            Assert.That(ik.jointAngles.clavicleElevationDeg,
+                Is.EqualTo(requested.clavicleElevationDeg).Within(0.001f));
+            Assert.That(ik.jointAngles.clavicleAxialRotationDeg,
+                Is.EqualTo(requested.clavicleAxialRotationDeg).Within(0.001f));
+        }
+
+        [Test]
+        public void UnsupportedRigRejectsNonzeroClavicleAndLegacyRomUpgradesAdditively()
+        {
+            UpperLimbArmGeometry geometry = UpperLimbArmGeometry.CreateLaboratoryDefault(
+                SeatedHandSide.Right, new Vector3(0.2f, 0.4f, 0f));
+            UpperLimbJointAngles requested = new UpperLimbJointAngles
+            {
+                clavicleProtractionDeg = 10f
+            };
+            Assert.That(UpperLimbKinematics.TryForward(geometry, requested,
+                UpperLimbRomProfile.LabDefault, out _, out _), Is.False);
+            Assert.That(UpperLimbKinematics.SolveInverse(geometry,
+                UpperLimbRomProfile.FeedingTaskReference, requested,
+                new Vector3(0.2f, 0.1f, 0.2f), Quaternion.identity,
+                UpperLimbIkOptions.Default).IsValid, Is.False);
+
+            UpperLimbRomProfile legacy = new UpperLimbRomProfile
+            {
+                shoulderFlexion = new UpperLimbAngleRange(-40f, 120f),
+                shoulderAbduction = new UpperLimbAngleRange(-15f, 100f),
+                shoulderRotation = new UpperLimbAngleRange(-80f, 80f),
+                elbowFlexion = new UpperLimbAngleRange(0f, 140f),
+                forearmPronation = new UpperLimbAngleRange(-80f, 80f),
+                wristFlexion = new UpperLimbAngleRange(-60f, 60f),
+                wristDeviation = new UpperLimbAngleRange(-30f, 30f)
+            };
+            UpperLimbRomProfile upgraded = legacy.UpgradeLegacy();
+            Assert.That(upgraded.schemaVersion, Is.EqualTo(2));
+            Assert.That(upgraded.shoulderFlexion.minDeg, Is.EqualTo(-40f));
+            Assert.That(upgraded.wristDeviation.maxDeg, Is.EqualTo(30f));
+            Assert.That(upgraded.clavicleProtraction.IsValid, Is.True);
+            Assert.That(upgraded.clavicleElevation.IsValid, Is.True);
+            Assert.That(upgraded.clavicleAxialRotation.IsValid, Is.True);
+
+            UpperLimbJointAngles target = UpperLimbJointAngles.Neutral.With(7, 15f);
+            UpperLimbJointAngles velocity = UpperLimbJointAngles.Neutral;
+            UpperLimbJointAngles next = UpperLimbMotionPlanner.Step(
+                UpperLimbJointAngles.Neutral, target, ref velocity, out _,
+                60f, 120f, 0.1f);
+            Assert.That(next.clavicleProtractionDeg, Is.GreaterThan(0f));
+            Assert.That(velocity.clavicleProtractionDeg, Is.GreaterThan(0f));
+        }
+
+        [TestCase(SeatedHandSide.Left)]
+        [TestCase(SeatedHandSide.Right)]
         public void WristQuaternionDecompositionRecoversCalibratedAnatomicalChannels(
             SeatedHandSide side)
         {
@@ -453,14 +545,87 @@ namespace Neuralife.VirtualHand.Tests
                 var invalidConfidence = left;
                 invalidConfidence.confidence = 1.01f;
                 Assert.That(player.TryLoadJsonl(JsonUtility.ToJson(invalidConfidence), out error), Is.False);
-                Assert.That(error, Does.Contain("version-2 motion-frame contract"));
+                Assert.That(error, Does.Contain("motion-frame contract"));
 
                 var missingAssistSource = left;
                 missingAssistSource.hasAssistance = true;
                 missingAssistSource.assistanceAngles = new UpperLimbJointAngles { elbowFlexionDeg = 5f };
                 missingAssistSource.assistanceSourceId = string.Empty;
                 Assert.That(player.TryLoadJsonl(JsonUtility.ToJson(missingAssistSource), out error), Is.False);
-                Assert.That(error, Does.Contain("version-2 motion-frame contract"));
+                Assert.That(error, Does.Contain("motion-frame contract"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+            }
+        }
+
+        [Test]
+        public void ReplayPlayerLoadsV3TraceWithClavicleChannels()
+        {
+            var frame = new UpperLimbMotionFrame
+            {
+                recordType = "upper_limb_motion_frame",
+                schemaVersion = 3,
+                side = SeatedHandSide.Left,
+                epoch = 1,
+                revision = 1,
+                timestampS = 0.1d,
+                provenance = UpperLimbInputProvenance.Simulated,
+                originalProvenance = UpperLimbInputProvenance.Simulated,
+                sourceId = "UpperLimbV3ReplayTest",
+                hasPose = true,
+                isValid = true,
+                userInputAngles = new UpperLimbJointAngles
+                {
+                    clavicleProtractionDeg = 12f,
+                    clavicleElevationDeg = 8f,
+                    clavicleAxialRotationDeg = 14f
+                },
+                finalHandControls20 = new float[20]
+            };
+            GameObject owner = new GameObject("UpperLimbV3ReplayTest");
+            try
+            {
+                UpperLimbReplayPlayer player = owner.AddComponent<UpperLimbReplayPlayer>();
+                Assert.That(player.TryLoadJsonl(JsonUtility.ToJson(frame), out string error), Is.True, error);
+                Assert.That(player.FrameCount, Is.EqualTo(1));
+                Assert.That(player.HandControlFrameCount, Is.EqualTo(1));
+
+                frame.schemaVersion = 2;
+                Assert.That(player.TryLoadJsonl(JsonUtility.ToJson(frame), out error), Is.False);
+                Assert.That(error, Does.Contain("version-2/3 motion-frame contract"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+            }
+        }
+
+        [Test]
+        public void ReplayPlayerRequiresV2CommandSchemaForClavicleChannels()
+        {
+            var command = new UpperLimbReplayCommandFrame
+            {
+                schemaVersion = 2,
+                side = SeatedHandSide.Left,
+                sequence = 1,
+                timestampS = 0.1d,
+                provenance = UpperLimbInputProvenance.Replay,
+                originalProvenance = UpperLimbInputProvenance.Simulated,
+                sourceId = "UpperLimbV2CommandTest",
+                jointAngles = new UpperLimbJointAngles { clavicleElevationDeg = 8f }
+            };
+            GameObject owner = new GameObject("UpperLimbV2CommandTest");
+            try
+            {
+                UpperLimbReplayPlayer player = owner.AddComponent<UpperLimbReplayPlayer>();
+                Assert.That(player.TryLoadJsonl(JsonUtility.ToJson(command), out string error), Is.True, error);
+                Assert.That(player.FrameCount, Is.EqualTo(1));
+
+                command.schemaVersion = 1;
+                Assert.That(player.TryLoadJsonl(JsonUtility.ToJson(command), out error), Is.False);
+                Assert.That(error, Does.Contain("version-1/2 replay frame contract"));
             }
             finally
             {
@@ -1239,7 +1404,7 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.That(System.IO.File.Exists(completedPath), Is.True);
                 Assert.That(System.IO.File.Exists(activePath), Is.False);
                 Assert.That(System.IO.Directory.GetFiles(testDirectory,
-                    "upper-limb-v2-*.ndjson").Length, Is.EqualTo(1));
+                    "upper-limb-v3-*.ndjson").Length, Is.EqualTo(1));
             }
             finally
             {
@@ -1252,7 +1417,7 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
-        public void PoseSnapshotCopiesBothHandsAndFrameUsesExplicitV2CollisionState()
+        public void PoseSnapshotCopiesBothHandsAndFrameUsesExplicitV3CollisionState()
         {
             GameObject owner = new GameObject("UpperLimbSnapshotContractTest");
             try
@@ -1260,7 +1425,7 @@ namespace Neuralife.VirtualHand.Tests
                 BilateralUpperLimbController controller = owner.AddComponent<BilateralUpperLimbController>();
                 Assert.That(controller.TrySetHandControl(SeatedHandSide.Left, 4, 0.44f), Is.True);
                 UpperLimbPoseSnapshot snapshot = controller.CapturePoseSnapshot();
-                Assert.That(snapshot.schemaVersion, Is.EqualTo(1));
+                Assert.That(snapshot.schemaVersion, Is.EqualTo(2));
                 Assert.That(snapshot.leftHandControls20.Length, Is.EqualTo(20));
                 Assert.That(snapshot.rightHandControls20.Length, Is.EqualTo(20));
                 snapshot.leftHandControls20[4] = 0f;
@@ -1269,7 +1434,7 @@ namespace Neuralife.VirtualHand.Tests
                 var frame = new UpperLimbMotionFrame
                 {
                     recordType = "upper_limb_motion_frame",
-                    schemaVersion = 2,
+                    schemaVersion = 3,
                     collisionStatus = UpperLimbCollisionStatus.NotEvaluated,
                     targetReferenceFramePositionWorldM = new Vector3(0.1f, 0.2f, 0.3f),
                     hasIkSolverMetrics = true,
@@ -1281,7 +1446,7 @@ namespace Neuralife.VirtualHand.Tests
                     elbowPoleResidualM = 0.004f
                 };
                 string json = JsonUtility.ToJson(frame);
-                Assert.That(json, Does.Contain("\"schemaVersion\":2"));
+                Assert.That(json, Does.Contain("\"schemaVersion\":3"));
                 Assert.That(json, Does.Contain("\"collisionStatus\":0"));
                 Assert.That(json, Does.Contain("targetReferenceFramePositionWorldM"));
                 Assert.That(json, Does.Contain("upper_limb_motion_frame"));

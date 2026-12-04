@@ -168,6 +168,16 @@ namespace Neuralife.VirtualHand.UpperLimb
         public event Action<UpperLimbMotionFrame> MotionFrameProduced;
         public event Action<UpperLimbControlEvent> ControlEventProduced;
 
+        void Awake()
+        {
+            romProfile = romProfile.UpgradeLegacy();
+        }
+
+        void OnValidate()
+        {
+            romProfile = romProfile.UpgradeLegacy();
+        }
+
         void Start()
         {
             ResolveReferences();
@@ -283,6 +293,12 @@ namespace Neuralife.VirtualHand.UpperLimb
                 RejectInput(side, "Upper-limb controller is not ready to accept joint input.");
                 return false;
             }
+            if ((HasClavicleInput(userTarget) || HasClavicleInput(assistanceDelta)) &&
+                !SupportsClavicleArticulation(side))
+            {
+                RejectInput(side, "Clavicle input was rejected because this avatar has no bound clavicle bone.");
+                return false;
+            }
             if (!UpperLimbAssistanceMixer.TryCompose(
                     romProfile, userTarget, assistanceDelta, assistanceStrength,
                     out UpperLimbJointAngles acceptedUserTarget,
@@ -337,6 +353,20 @@ namespace Neuralife.VirtualHand.UpperLimb
                 const string reason = "Bilateral joint input was rejected because the controller is not ready.";
                 RejectInput(SeatedHandSide.Left, reason);
                 RejectInput(SeatedHandSide.Right, reason);
+                return false;
+            }
+            bool leftClavicleUnsupported =
+                (HasClavicleInput(leftUserTarget) || HasClavicleInput(leftAssistanceDelta)) &&
+                !SupportsClavicleArticulation(SeatedHandSide.Left);
+            bool rightClavicleUnsupported =
+                (HasClavicleInput(rightUserTarget) || HasClavicleInput(rightAssistanceDelta)) &&
+                !SupportsClavicleArticulation(SeatedHandSide.Right);
+            if (leftClavicleUnsupported || rightClavicleUnsupported)
+            {
+                if (leftClavicleUnsupported)
+                    RejectInput(SeatedHandSide.Left, "Clavicle input was rejected because this avatar has no bound clavicle bone.");
+                if (rightClavicleUnsupported)
+                    RejectInput(SeatedHandSide.Right, "Clavicle input was rejected because this avatar has no bound clavicle bone.");
                 return false;
             }
 
@@ -808,13 +838,22 @@ namespace Neuralife.VirtualHand.UpperLimb
                 error = "Upper-limb controller is not ready.";
                 return false;
             }
-            if (snapshot == null || snapshot.schemaVersion != 1 ||
+            if (snapshot == null || (snapshot.schemaVersion != 1 && snapshot.schemaVersion != 2) ||
+                (snapshot.schemaVersion == 1 &&
+                 (HasClavicleInput(snapshot.leftTarget) || HasClavicleInput(snapshot.rightTarget))) ||
                 !snapshot.leftTarget.IsFinite || !snapshot.rightTarget.IsFinite ||
                 !IsValidControls(snapshot.leftHandControls20) ||
                 !IsValidControls(snapshot.rightHandControls20) ||
                 !Enum.IsDefined(typeof(UpperLimbTrunkMode), snapshot.trunkMode))
             {
                 error = "Pose snapshot schema or values are invalid; no state was changed.";
+                return false;
+            }
+
+            if ((HasClavicleInput(snapshot.leftTarget) && !SupportsClavicleArticulation(SeatedHandSide.Left)) ||
+                (HasClavicleInput(snapshot.rightTarget) && !SupportsClavicleArticulation(SeatedHandSide.Right)))
+            {
+                error = "Pose snapshot requests clavicle motion that is unsupported by the bound avatar; no state was changed.";
                 return false;
             }
 
@@ -1319,12 +1358,12 @@ namespace Neuralife.VirtualHand.UpperLimb
             frame = new UpperLimbMotionFrame
             {
                 recordType = "upper_limb_motion_frame",
-                schemaVersion = 2,
+                schemaVersion = 3,
                 bodyFrame = "pelvis_bodySpace(+Y-up,+X-wearer-right,+Z-forward)",
                 spatialFrame = "UnityWorld(+Y-up,+Z-forward)",
                 positionUnit = "m",
                 angleUnit = "deg",
-                jointIdentitySchema = "shoulder_flexion,shoulder_abduction,shoulder_rotation,elbow_flexion,forearm_pronation,wrist_flexion,wrist_deviation",
+                jointIdentitySchema = "shoulder_flexion,shoulder_abduction,shoulder_rotation,elbow_flexion,forearm_pronation,wrist_flexion,wrist_deviation,clavicle_protraction,clavicle_elevation,clavicle_axial_rotation",
                 side = side,
                 epoch = epoch,
                 revision = revision,
@@ -1601,7 +1640,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         static UpperLimbJointAngles ScaleAngles(UpperLimbJointAngles angles, float scale)
         {
             UpperLimbJointAngles result = default;
-            for (int dof = 0; dof < 7; dof++)
+            for (int dof = 0; dof < 10; dof++)
                 result = result.With(dof, angles.Get(dof) * scale);
             return result;
         }
@@ -1715,7 +1754,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             UpperLimbJointAngles start, UpperLimbJointAngles end, float fraction)
         {
             UpperLimbJointAngles result = default;
-            for (int dof = 0; dof < 7; dof++)
+            for (int dof = 0; dof < 10; dof++)
                 result = result.With(dof, Mathf.LerpUnclamped(
                     start.Get(dof), end.Get(dof), fraction));
             return result;
@@ -1725,7 +1764,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             UpperLimbJointAngles first, UpperLimbJointAngles second)
         {
             float maximum = 0f;
-            for (int dof = 0; dof < 7; dof++)
+            for (int dof = 0; dof < 10; dof++)
                 maximum = Mathf.Max(maximum, Mathf.Abs(second.Get(dof) - first.Get(dof)));
             return maximum;
         }
@@ -1758,6 +1797,15 @@ namespace Neuralife.VirtualHand.UpperLimb
             if (!IsValidControls(leftControls20)) leftControls20 = CreateNeutralHandControls20();
             if (!IsValidControls(rightControls20)) rightControls20 = CreateNeutralHandControls20();
         }
+
+        bool SupportsClavicleArticulation(SeatedHandSide side) =>
+            bodyController && bodyController.TryGetUpperLimbGeometry(side, out UpperLimbArmGeometry geometry) &&
+            geometry.supportsClavicleArticulation;
+
+        static bool HasClavicleInput(UpperLimbJointAngles angles) =>
+            Mathf.Abs(angles.clavicleProtractionDeg) > 0.0001f ||
+            Mathf.Abs(angles.clavicleElevationDeg) > 0.0001f ||
+            Mathf.Abs(angles.clavicleAxialRotationDeg) > 0.0001f;
 
         static float[] CreateNeutralHandControls20()
         {
@@ -1825,14 +1873,14 @@ namespace Neuralife.VirtualHand.UpperLimb
         static float RootMeanSquare(UpperLimbJointAngles value)
         {
             float sum = 0f;
-            for (int i = 0; i < 7; i++) sum += value.Get(i) * value.Get(i);
-            return Mathf.Sqrt(sum / 7f);
+            for (int i = 0; i < 10; i++) sum += value.Get(i) * value.Get(i);
+            return Mathf.Sqrt(sum / 10f);
         }
 
         static float MaximumAbsolute(UpperLimbJointAngles value)
         {
             float maximum = 0f;
-            for (int i = 0; i < 7; i++) maximum = Mathf.Max(maximum, Mathf.Abs(value.Get(i)));
+            for (int i = 0; i < 10; i++) maximum = Mathf.Max(maximum, Mathf.Abs(value.Get(i)));
             return maximum;
         }
 

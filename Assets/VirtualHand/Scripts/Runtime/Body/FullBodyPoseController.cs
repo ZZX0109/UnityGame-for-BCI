@@ -44,6 +44,9 @@ namespace Neuralife.VirtualHand.Body
         [Tooltip("Optional upper arm transforms rotated so the bone aims along the solved shoulder-to-elbow direction.")]
         public Transform leftUpperArm;
         public Transform rightUpperArm;
+        [Tooltip("Optional real clavicle bones. If omitted, a directly-parenting clavicle_l/clavicle_r bone is resolved from the bound upper arm.")]
+        public Transform leftClavicle;
+        public Transform rightClavicle;
 
         [Header("Solver")]
         [Tooltip("Body-space direction that keeps the elbow bend hemisphere stable.")]
@@ -55,8 +58,8 @@ namespace Neuralife.VirtualHand.Body
 
         sealed class ArmRest
         {
-            public Transform upper, elbow;
-            public Quaternion upperLocal, elbowLocal;
+            public Transform upper, elbow, clavicle;
+            public Quaternion upperLocal, elbowLocal, clavicleLocal;
         }
 
         readonly ArmRest _leftRest = new ArmRest();
@@ -115,6 +118,8 @@ namespace Neuralife.VirtualHand.Body
             if (_currentPoseName != resolved)
                 _hasLeftPreviousElbow = _hasRightPreviousElbow = false;
             _leftContinuousControlActive = _rightContinuousControlActive = false;
+            RestoreClavicleToAuthoredRest(SeatedHandSide.Left);
+            RestoreClavicleToAuthoredRest(SeatedHandSide.Right);
             _hasLeftGeometry = _hasRightGeometry = false;
             _currentPoseName = resolved;
             SolveCurrentPose();
@@ -137,7 +142,7 @@ namespace Neuralife.VirtualHand.Body
         }
 
         /// <summary>
-        /// Returns the calibrated seven-DOF geometry for one bound skeletal arm.
+        /// Returns the calibrated arm geometry for one bound skeletal arm.
         /// Measurements are captured from the current rig pose and kept fixed
         /// until a named pose is applied or the caller explicitly recaptures.
         /// </summary>
@@ -157,6 +162,7 @@ namespace Neuralife.VirtualHand.Body
             Transform upper = side == SeatedHandSide.Left ? leftUpperArm : rightUpperArm;
             Transform elbow = side == SeatedHandSide.Left ? leftElbow : rightElbow;
             Transform wrist = side == SeatedHandSide.Left ? leftWrist : rightWrist;
+            Transform clavicle = ResolveClavicleTransform(side, upper);
             Transform space = bodySpace != null ? bodySpace : transform;
             if (!upper || !elbow || !wrist || !elbow.IsChildOf(upper) || !wrist.IsChildOf(elbow))
                 return false;
@@ -185,10 +191,23 @@ namespace Neuralife.VirtualHand.Body
             Quaternion neutralUpperRotation = bodyRotationInverse * upper.rotation;
             Quaternion neutralForearmRotation = bodyRotationInverse * elbow.rotation;
             Quaternion neutralHandRotation = bodyRotationInverse * wrist.rotation;
+            bool supportsClavicleArticulation = clavicle && upper.parent == clavicle;
+            if (supportsClavicleArticulation)
+                CaptureClavicleAuthoredRest(side, clavicle);
             geometry = new UpperLimbArmGeometry
             {
                 side = side,
                 shoulderPositionBodyM = UpperLimbCoordinateFrames.WorldToBodyPosition(space, upper.position),
+                supportsClavicleArticulation = supportsClavicleArticulation,
+                claviclePivotPositionBodyM = supportsClavicleArticulation
+                    ? UpperLimbCoordinateFrames.WorldToBodyPosition(space, clavicle.position)
+                    : Vector3.zero,
+                neutralClavicleRotationBody = supportsClavicleArticulation
+                    ? bodyRotationInverse * clavicle.rotation
+                    : Quaternion.identity,
+                clavicleProtractionAxisBody = Vector3.down * sideSign,
+                clavicleElevationAxisBody = Vector3.forward * sideSign,
+                clavicleAxialRotationAxisBody = Vector3.right * sideSign,
                 upperArmLengthM = upperLength,
                 forearmLengthM = forearmLength,
                 neutralUpperDirectionBody = neutralUpperDirection,
@@ -227,7 +246,7 @@ namespace Neuralife.VirtualHand.Body
         }
 
         /// <summary>
-        /// Applies one side's seven joint angles through this controller, which
+        /// Applies one side's ten joint angles through this controller, which
         /// remains the sole writer of the bound upper-arm, forearm and wrist
         /// bones. Bone positions and scales are never altered.
         /// </summary>
@@ -246,6 +265,13 @@ namespace Neuralife.VirtualHand.Body
             Transform elbow = side == SeatedHandSide.Left ? leftElbow : rightElbow;
             Transform wrist = side == SeatedHandSide.Left ? leftWrist : rightWrist;
             Transform space = bodySpace != null ? bodySpace : transform;
+            if (geometry.supportsClavicleArticulation)
+            {
+                Transform clavicle = ResolveClavicleTransform(side, upper);
+                if (!clavicle || upper.parent != clavicle)
+                    return false;
+                clavicle.rotation = space.rotation * pose.clavicleRotationBody;
+            }
             upper.rotation = space.rotation * pose.upperArmRotationBody;
             elbow.rotation = space.rotation * pose.forearmRotationBody;
             wrist.rotation = space.rotation * pose.wristRotationBody;
@@ -302,7 +328,7 @@ namespace Neuralife.VirtualHand.Body
             return true;
         }
 
-        /// <summary>Returns the last continuous seven-DOF state accepted for one side.</summary>
+        /// <summary>Returns the last continuous joint state accepted for one side.</summary>
         public bool TryGetUpperLimbJointAngles(SeatedHandSide side, out UpperLimbJointAngles angles)
         {
             angles = default;
@@ -324,14 +350,55 @@ namespace Neuralife.VirtualHand.Body
         {
             if (side == SeatedHandSide.Left)
             {
+                RestoreClavicleToAuthoredRest(side);
                 _hasLeftGeometry = false;
                 _leftContinuousControlActive = false;
             }
             else if (side == SeatedHandSide.Right)
             {
+                RestoreClavicleToAuthoredRest(side);
                 _hasRightGeometry = false;
                 _rightContinuousControlActive = false;
             }
+        }
+
+        Transform ResolveClavicleTransform(SeatedHandSide side, Transform upper)
+        {
+            Transform configured = side == SeatedHandSide.Left ? leftClavicle : rightClavicle;
+            if (configured)
+                return upper && upper.parent == configured ? configured : null;
+            if (!upper || !upper.parent)
+                return null;
+
+            string expectedName = side == SeatedHandSide.Left ? "clavicle_l" : "clavicle_r";
+            if (!string.Equals(upper.parent.name, expectedName, StringComparison.OrdinalIgnoreCase))
+                return null;
+            if (side == SeatedHandSide.Left) leftClavicle = upper.parent;
+            else rightClavicle = upper.parent;
+            return upper.parent;
+        }
+
+        void RestoreClavicleToAuthoredRest(SeatedHandSide side)
+        {
+            Transform upper = side == SeatedHandSide.Left ? leftUpperArm : rightUpperArm;
+            Transform clavicle = ResolveClavicleTransform(side, upper);
+            if (!clavicle)
+                return;
+
+            CaptureClavicleAuthoredRest(side, clavicle);
+            ArmRest rest = side == SeatedHandSide.Left ? _leftRest : _rightRest;
+            clavicle.localRotation = rest.clavicleLocal;
+        }
+
+        void CaptureClavicleAuthoredRest(SeatedHandSide side, Transform clavicle)
+        {
+            if (!clavicle)
+                return;
+            ArmRest rest = side == SeatedHandSide.Left ? _leftRest : _rightRest;
+            if (rest.clavicle == clavicle)
+                return;
+            rest.clavicle = clavicle;
+            rest.clavicleLocal = clavicle.localRotation;
         }
 
         /// <summary>Body-space shoulder position for one arm, from the presentation-default calibration.</summary>
