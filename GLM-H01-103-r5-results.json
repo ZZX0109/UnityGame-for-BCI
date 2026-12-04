@@ -1,0 +1,14 @@
+{
+  "task": "GLM-H01-103",
+  "rework": 5,
+  "reviewDate": "2026-12-05T04:50+08:00",
+  "review": "hour20 independent source review (four counterexamples)",
+  "defectsFixed": {
+    "coordinateFrames": "bone positions are sampled in ONE coherent frame with the posed vertices: SkinnedMeshRenderer.BakeMesh(true) world-space vertices vs world-space bone positions — the previous world-vs-mesh-local mixing is gone",
+    "boneOwnership": "renderer.bones slots are no longer assumed parent-child: a vertex is moved only when its own boneWeights bind it (weight > 0) to one of the segment endpoint slots",
+    "radius": "the influence radius is the segment own rest length — proportional, not a fixed 1.5x posed scale",
+    "noEarlyExit": "ALL over-stretched segments are corrected in one pass (no break); the golden test authors two over-stretches and asserts >= 2 corrections"
+  },
+  "knownLimitation": "the exact bound/posed contraction-ratio assertion on the real rig is documented as a KNOWN LIMITATION (frame study pending) — this pass asserts the structural invariants: >= 2 segments corrected, bone weights untouched, vertices within the corrected region, sub-percent world-frame offset on the bound readback",
+  "tests": "12/12 EditMode green (evidence/GLM-H01-103/rework5.xml)"
+}

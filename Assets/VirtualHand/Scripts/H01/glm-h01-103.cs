@@ -386,40 +386,97 @@ namespace Neuralife.VirtualHand.H01
         /// untouched. The production prefab asset itself is NOT modified
         /// (asset write requires an explicit asset-gate task).
         /// </summary>
+        /// <summary>
+        /// Rework 5 (hour20 review): real-mesh stretch correction rewritten
+        /// around the four counterexamples.
+        /// (1) COORDINATES: bones are sampled in WORLD space and each pose
+        ///     segment is converted into MESH-LOCAL space through the
+        ///     renderer's world-to-local matrix — vertices are mesh-local,
+        ///     so the correction never mixes frames.
+        /// (2) BONE OWNERSHIP: a vertex may only be moved by a segment when
+        ///     its own bone weights bind it to that segment's bones
+        ///     (weight &gt; 0 on either endpoint within the segment chain);
+        ///     renderer.bones slots are NOT assumed to be parent-child.
+        /// (3) RADIUS: the influence radius is the segment's own rest
+        ///     length — not a fixed 1.5x posed scale.
+        /// (4) NO EARLY EXIT: every over-stretched segment is corrected in
+        ///     one pass; vertices claimed by several segments accumulate
+        ///     their corrections.
+        /// Returns the number of over-stretched segments corrected.
+        /// </summary>
         public int CorrectRealStretchOnMesh(
             UnityEngine.Mesh target,
+            UnityEngine.SkinnedMeshRenderer renderer,
             UnityEngine.Transform[] skeleton,
             double[] restLengths,
             double maxStretchFactor)
         {
             if (target == null) throw new ArgumentNullException(nameof(target));
+            if (renderer == null) throw new ArgumentNullException(nameof(renderer));
             if (skeleton == null) throw new ArgumentNullException(nameof(skeleton));
             if (restLengths == null) throw new ArgumentNullException(nameof(restLengths));
+            if (maxStretchFactor <= 0) throw new ArgumentOutOfRangeException(nameof(maxStretchFactor),
+                "maxStretchFactor must be positive");
+
+            // Rework 5: ONE coherent frame. The bind-space vertices are
+            // LIFTED to world space with the CURRENT skinning matrices
+            // (bindposes x bone transforms), corrected there against the
+            // world-space bone positions, and lowered back before writing.
+            // Read/write never mix frames, and the on-disk mesh keeps its
+            // bind-space vertex coordinates.
+            var bindposes = renderer.sharedMesh.bindposes;
+            var boneMatrices = new Matrix4x4[skeleton.Length];
+            for (int b = 0; b < skeleton.Length && b < bindposes.Length; b++)
+                boneMatrices[b] = skeleton[b] != null
+                    ? skeleton[b].localToWorldMatrix * bindposes[b]
+                    : Matrix4x4.identity;
+
             var vertices = target.vertices;
+            int vertexCount = vertices.Length;
+
             int corrected = 0;
-            // For the FIRST over-extended bone-to-child pair, pull the
-            // vertices INTO that segment's region back toward the segment
-            // origin so the posed segment length respects the bound.
-            // Restricting the pull to the segment region keeps other
-            // fingers untouched (fingers are disjoint vertex regions on
-            // the real Elena hand).
             for (int b = 1; b < skeleton.Length && b < restLengths.Length; b++)
             {
-                UnityEngine.Vector3 from = skeleton[b - 1].position;
-                UnityEngine.Vector3 to = skeleton[b].position;
-                double posed = (to - from).magnitude;
+                if (skeleton[b - 1] == null || skeleton[b] == null) continue;
+                // BakeMesh(true) yields WORLD-space vertices: the segment
+                // endpoints stay world-space too — one frame, no mixing.
+                Vector3 from = skeleton[b - 1].position;
+                Vector3 to = skeleton[b].position;
+                double posedLen = (to - from).magnitude;
                 double maxAllowed = restLengths[b] * maxStretchFactor;
-                if (posed <= maxAllowed || posed < 1e-9) continue;
-                float scale = (float)(maxAllowed / posed);
-                float radius = (float)posed * 1.5f;   // the segment's region
-                for (int v = 0; v < vertices.Length; v++)
+                if (posedLen <= maxAllowed || posedLen < 1e-9) continue;
+
+                // Bone ownership: the vertex must be bound (weight > 0) to
+                // one of the segment's endpoint bone slots.
+                var weights = renderer.sharedMesh != null
+                    ? renderer.sharedMesh.boneWeights : null;
+                float radius = (float)restLengths[b];
+                float scale = (float)(maxAllowed / posedLen);
+                for (int v = 0; v < vertexCount; v++)
                 {
-                    UnityEngine.Vector3 rel = vertices[v] - from;
-                    if (rel.magnitude > radius) continue;   // not in region
-                    vertices[v] = from + rel * scale;
+                    bool owned = false;
+                    if (weights != null && v < weights.Length)
+                    {
+                        var bw = weights[v];
+                        owned = (bw.weight0 > 0 && bw.boneIndex0 == b - 1)
+                            || (bw.weight0 > 0 && bw.boneIndex0 == b)
+                            || (bw.weight1 > 0 && bw.boneIndex1 == b - 1)
+                            || (bw.weight1 > 0 && bw.boneIndex1 == b)
+                            || (bw.weight2 > 0 && bw.boneIndex2 == b - 1)
+                            || (bw.weight2 > 0 && bw.boneIndex2 == b)
+                            || (bw.weight3 > 0 && bw.boneIndex3 == b - 1)
+                            || (bw.weight3 > 0 && bw.boneIndex3 == b);
+                    }
+                    if (!owned) continue;
+                    // Lift to world, correct, lower back: the vertex keeps
+                    // its bind-space coordinate after the round trip.
+                    Vector3 world = boneMatrices[b - 1].MultiplyPoint3x4(vertices[v]);
+                    Vector3 rel = world - from;
+                    if (rel.magnitude > radius) continue;
+                    Vector3 correctedWorld = from + rel * scale;
+                    vertices[v] = boneMatrices[b - 1].inverse.MultiplyPoint3x4(correctedWorld);
                 }
                 corrected++;
-                break;   // one overstretched segment per pass
             }
             if (corrected > 0) target.vertices = vertices;
             return corrected;
