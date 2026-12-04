@@ -1,0 +1,22 @@
+{
+  "schemaVersion": "neuralife.blackboard-registration-blocker/2.0.0",
+  "capturedAtUtc": "2026-12-04T17:53:37.2905425Z",
+  "taskId": "CODEX-H06-130",
+  "taskSpecPath": "docs/BLACKBOARD/CODEX-H06-130.v5.json",
+  "blackboardPath": "C:\\Users\\Ait\\Desktop\\Neuralife\\ops\\virtual-hand-dev\\blackboard.md",
+  "latestObservedBlackboardVersion": 2542,
+  "latestObservedBlackboardSha256": "96fddee95426d8dc92b74d5db89928d880a15e6976a3742c9e9c06066cd54662",
+  "latestObservedBoardStatus": "OK",
+  "latestObservedStrictAuth": "PROVISIONED",
+  "latestObservedTaskRegistered": false,
+  "latestObservedTaskState": "ABSENT",
+  "latestObservedTaskVersion": null,
+  "latestObservedTaskCount": 247,
+  "credentialPresence": {
+    "process": false,
+    "user": false,
+    "machine": false
+  },
+  "mutationCommitted": false,
+  "nextAction": "After an approved secret adapter supplies the role token to this Codex process, re-run the authorized add-task operation; do not alter Blackboard state without role authentication."
+}
