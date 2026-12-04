@@ -338,6 +338,7 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   controller: {fileID: 1314069519}
   replayPlayer: {fileID: 1314069518}
+    traceRecorder: {fileID: 1314069514}
   diagnostics: {fileID: 1314069517}
   cameraController: {fileID: 1281802022}
   physicalGraspPort: {fileID: 1314069513}

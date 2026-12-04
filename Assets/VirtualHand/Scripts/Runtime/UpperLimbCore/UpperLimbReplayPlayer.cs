@@ -1,33 +1,60 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using Neuralife.VirtualHand;
 using UnityEngine;
 
 namespace Neuralife.VirtualHand.UpperLimb
 {
-    /// <summary>Replays version-1 upper-limb JSONL frames through the same input adapter as live controls.</summary>
+    /// <summary>
+    /// Replays version-1 joint command JSONL or version-2 motion traces through
+    /// the same authorized controller path used by live software input.
+    /// </summary>
     [AddComponentMenu("Neuralife/Virtual Hand/Upper Limb/Replay Player")]
     [DisallowMultipleComponent]
     public sealed class UpperLimbReplayPlayer : MonoBehaviour
     {
+        [Serializable]
+        struct ReplayRecordHeader
+        {
+            public string recordType;
+            public int schemaVersion;
+        }
+
+        struct ReplaySample
+        {
+            public SeatedHandSide side;
+            public double timestampS;
+            public UpperLimbInputProvenance originalProvenance;
+            public string originalSourceId;
+            public UpperLimbJointAngles jointAngles;
+            public float[] handControls20;
+            public bool hasHandControls;
+        }
+
         public BilateralUpperLimbController controller;
         public TextAsset framesJsonl;
+        public string recordedTraceFolder = "NeuralifeUpperLimb";
         public bool loop;
         public bool playOnStart;
 
-        readonly List<UpperLimbReplayCommandFrame> _frames = new List<UpperLimbReplayCommandFrame>();
+        readonly List<ReplaySample> _frames = new List<ReplaySample>();
         int _nextFrame;
+        int _handControlFrameCount;
         float _playStartedAt;
         double _sourceStartedAt;
         bool _isLoaded;
         bool _isPlaying;
         string _status = "No replay loaded.";
+        string _loadedSource = string.Empty;
 
         public bool IsPlaying => _isPlaying;
         public int FrameCount => _frames.Count;
+        public int HandControlFrameCount => _handControlFrameCount;
         public int NextFrameIndex => _nextFrame;
         public string Status => _status;
+        public string LoadedSource => _loadedSource;
 
         void Start()
         {
@@ -44,7 +71,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             int guard = 0;
             while (_nextFrame < _frames.Count && guard++ < _frames.Count)
             {
-                UpperLimbReplayCommandFrame next = _frames[_nextFrame];
+                ReplaySample next = _frames[_nextFrame];
                 if (elapsed + 0.0001f < next.timestampS - _sourceStartedAt)
                     break;
                 if (!ApplyFrame(next))
@@ -73,17 +100,89 @@ namespace Neuralife.VirtualHand.UpperLimb
 
         public bool TryLoad(out string error)
         {
-            error = string.Empty;
-            _frames.Clear();
-            _isLoaded = false;
             if (!framesJsonl)
             {
                 error = "No JSONL replay asset is assigned.";
+                ResetLoadState(error);
+                return false;
+            }
+            return TryLoadJsonl(framesJsonl.text, framesJsonl.name, out error);
+        }
+
+        /// <summary>Loads a completed recorder file from persistentDataPath/NeuralifeUpperLimb.</summary>
+        public bool TryLoadLatestRecordedTrace(out string error)
+        {
+            if (!controller) controller = GetComponent<BilateralUpperLimbController>();
+            UpperLimbTraceRecorder recorder = GetComponent<UpperLimbTraceRecorder>();
+            if (!recorder && controller) recorder = controller.GetComponent<UpperLimbTraceRecorder>();
+            if (recorder && recorder.IsRecording)
+            {
+                error = "Stop the active trace recorder before loading its latest file.";
                 _status = error;
                 return false;
             }
 
-            string[] lines = framesJsonl.text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            try
+            {
+                string persistentRoot = Path.GetFullPath(Application.persistentDataPath);
+                string traceDirectory = Path.GetFullPath(Path.Combine(persistentRoot, recordedTraceFolder));
+                if (!IsChildPath(persistentRoot, traceDirectory))
+                {
+                    error = "The recorded-trace folder must stay inside persistentDataPath.";
+                    ResetLoadState(error);
+                    return false;
+                }
+                if (!Directory.Exists(traceDirectory))
+                {
+                    error = "No upper-limb trace folder exists yet: " + traceDirectory;
+                    ResetLoadState(error);
+                    return false;
+                }
+
+                string[] files = Directory.GetFiles(
+                    traceDirectory, "upper-limb-v2-*.ndjson", SearchOption.TopDirectoryOnly);
+                if (files.Length == 0)
+                {
+                    error = "No completed upper-limb v2 trace was found in " + traceDirectory;
+                    ResetLoadState(error);
+                    return false;
+                }
+                Array.Sort(files, (left, right) =>
+                {
+                    int timeOrder = File.GetLastWriteTimeUtc(right).CompareTo(File.GetLastWriteTimeUtc(left));
+                    return timeOrder != 0 ? timeOrder : string.CompareOrdinal(left, right);
+                });
+                string path = files[0];
+                return TryLoadJsonl(File.ReadAllText(path), path, out error);
+            }
+            catch (Exception exception)
+            {
+                error = "Could not read the latest recorded trace: " + exception.Message;
+                ResetLoadState(error);
+                return false;
+            }
+        }
+
+        /// <summary>Parses a v1 command stream or a mixed v2 trace/event JSONL stream.</summary>
+        public bool TryLoadJsonl(string jsonl, out string error) =>
+            TryLoadJsonl(jsonl, "provided JSONL", out error);
+
+        bool TryLoadJsonl(string jsonl, string source, out string error)
+        {
+            error = string.Empty;
+            _isPlaying = false;
+            _frames.Clear();
+            _handControlFrameCount = 0;
+            _isLoaded = false;
+            _loadedSource = string.Empty;
+            if (string.IsNullOrWhiteSpace(jsonl))
+            {
+                error = "Replay JSONL is empty.";
+                ResetLoadState(error);
+                return false;
+            }
+
+            string[] lines = jsonl.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
             double lastLeft = double.NegativeInfinity;
             double lastRight = double.NegativeInfinity;
             long lastLeftSequence = 0;
@@ -93,71 +192,174 @@ namespace Neuralife.VirtualHand.UpperLimb
                 string line = lines[i].Trim();
                 if (line.Length == 0)
                     continue;
-                UpperLimbReplayCommandFrame frame;
+
                 try
                 {
-                    frame = JsonUtility.FromJson<UpperLimbReplayCommandFrame>(line);
+                    ReplayRecordHeader header = JsonUtility.FromJson<ReplayRecordHeader>(line);
+                    if (header.recordType == "upper_limb_control_event")
+                        continue;
+
+                    ReplaySample sample;
+                    if (header.recordType == "upper_limb_motion_frame")
+                    {
+                        if (!TryParseMotionFrame(line, out sample, out error))
+                            return FailLine(i, error, out error);
+                        _handControlFrameCount++;
+                    }
+                    else
+                    {
+                        if (!TryParseCommandFrame(line, out sample, out long sequence, out error))
+                            return FailLine(i, error, out error);
+                        ref long lastSequence = ref (sample.side == SeatedHandSide.Left
+                            ? ref lastLeftSequence : ref lastRightSequence);
+                        if (sequence <= lastSequence)
+                            return FailLine(i, "Replay sequence numbers must strictly increase per side.", out error);
+                        lastSequence = sequence;
+                    }
+
+                    ref double last = ref (sample.side == SeatedHandSide.Left
+                        ? ref lastLeft : ref lastRight);
+                    if (sample.timestampS <= last)
+                        return FailLine(i, "Replay timestamps must strictly increase per side.", out error);
+                    last = sample.timestampS;
+                    _frames.Add(sample);
                 }
                 catch (Exception exception)
                 {
-                    error = "Line " + (i + 1).ToString(CultureInfo.InvariantCulture) +
-                            " is invalid JSON: " + exception.Message;
-                    _status = error;
-                    _frames.Clear();
-                    return false;
+                    return FailLine(i, "Invalid JSON: " + exception.Message, out error);
                 }
-
-                if (frame.schemaVersion != 1 ||
-                    frame.provenance != UpperLimbInputProvenance.Replay ||
-                    frame.originalProvenance == UpperLimbInputProvenance.Unknown ||
-                    string.IsNullOrWhiteSpace(frame.sourceId) ||
-                    (frame.side != SeatedHandSide.Left && frame.side != SeatedHandSide.Right) ||
-                    frame.sequence <= 0 ||
-                    double.IsNaN(frame.timestampS) || double.IsInfinity(frame.timestampS) ||
-                    frame.timestampS < 0d || !frame.jointAngles.IsFinite)
-                {
-                    error = "Line " + (i + 1).ToString(CultureInfo.InvariantCulture) +
-                            " does not satisfy the version-1 replay frame contract.";
-                    _status = error;
-                    _frames.Clear();
-                    return false;
-                }
-
-                ref double last = ref (frame.side == SeatedHandSide.Left ? ref lastLeft : ref lastRight);
-                ref long lastSequence = ref (frame.side == SeatedHandSide.Left
-                    ? ref lastLeftSequence : ref lastRightSequence);
-                if (frame.timestampS <= last)
-                {
-                    error = "Replay timestamps must strictly increase per side; line " +
-                            (i + 1).ToString(CultureInfo.InvariantCulture) + " is out of order.";
-                    _status = error;
-                    _frames.Clear();
-                    return false;
-                }
-                if (frame.sequence <= lastSequence)
-                {
-                    error = "Replay sequence numbers must strictly increase per side; line " +
-                            (i + 1).ToString(CultureInfo.InvariantCulture) + " is out of order.";
-                    _status = error;
-                    _frames.Clear();
-                    return false;
-                }
-                last = frame.timestampS;
-                lastSequence = frame.sequence;
-                _frames.Add(frame);
             }
 
             if (_frames.Count == 0)
             {
-                error = "Replay asset contains no frames.";
-                _status = error;
+                error = "Replay JSONL contains no supported motion frames.";
+                ResetLoadState(error);
                 return false;
             }
-            _frames.Sort((a, b) => a.timestampS.CompareTo(b.timestampS));
+            _frames.Sort((left, right) =>
+            {
+                int timeOrder = left.timestampS.CompareTo(right.timestampS);
+                return timeOrder != 0 ? timeOrder : left.side.CompareTo(right.side);
+            });
             _sourceStartedAt = _frames[0].timestampS;
             _isLoaded = true;
-            _status = "Loaded " + _frames.Count.ToString(CultureInfo.InvariantCulture) + " replay frames.";
+            _loadedSource = source ?? string.Empty;
+            _status = "Loaded " + _frames.Count.ToString(CultureInfo.InvariantCulture) +
+                      " replay frames; " + _handControlFrameCount.ToString(CultureInfo.InvariantCulture) +
+                      " include recorded hand channels.";
             return true;
+        }
+
+        static bool TryParseCommandFrame(
+            string line, out ReplaySample sample, out long sequence, out string error)
+        {
+            sample = default;
+            sequence = 0;
+            error = string.Empty;
+            UpperLimbReplayCommandFrame frame = JsonUtility.FromJson<UpperLimbReplayCommandFrame>(line);
+            if (frame.schemaVersion != 1 || frame.provenance != UpperLimbInputProvenance.Replay ||
+                frame.originalProvenance == UpperLimbInputProvenance.Unknown ||
+                !Enum.IsDefined(typeof(UpperLimbInputProvenance), frame.originalProvenance) ||
+                string.IsNullOrWhiteSpace(frame.sourceId) ||
+                (frame.side != SeatedHandSide.Left && frame.side != SeatedHandSide.Right) ||
+                frame.sequence <= 0 || !IsFiniteNonNegative(frame.timestampS) || !frame.jointAngles.IsFinite)
+            {
+                error = "The line does not satisfy the version-1 replay frame contract.";
+                return false;
+            }
+
+            sample = new ReplaySample
+            {
+                side = frame.side,
+                timestampS = frame.timestampS,
+                originalProvenance = frame.originalProvenance,
+                originalSourceId = frame.sourceId.Trim(),
+                jointAngles = frame.jointAngles
+            };
+            sequence = frame.sequence;
+            return true;
+        }
+
+        static bool TryParseMotionFrame(string line, out ReplaySample sample, out string error)
+        {
+            sample = default;
+            error = string.Empty;
+            UpperLimbMotionFrame frame = JsonUtility.FromJson<UpperLimbMotionFrame>(line);
+            if (frame.recordType != "upper_limb_motion_frame" || frame.schemaVersion != 2 ||
+                !frame.hasPose || !frame.isValid ||
+                (frame.side != SeatedHandSide.Left && frame.side != SeatedHandSide.Right) ||
+                !IsFiniteNonNegative(frame.timestampS) || !frame.userInputAngles.IsFinite ||
+                !IsValidHandControls(frame.finalHandControls20) ||
+                !Enum.IsDefined(typeof(UpperLimbInputProvenance), frame.provenance))
+            {
+                error = "The line does not satisfy the version-2 motion-frame contract.";
+                return false;
+            }
+
+            UpperLimbInputProvenance originalProvenance = frame.originalProvenance;
+            string originalSourceId = frame.originalSourceId;
+            if (frame.provenance != UpperLimbInputProvenance.Replay)
+            {
+                originalProvenance = frame.provenance;
+                originalSourceId = frame.sourceId;
+            }
+            if (originalProvenance == UpperLimbInputProvenance.Unknown ||
+                !Enum.IsDefined(typeof(UpperLimbInputProvenance), originalProvenance) ||
+                string.IsNullOrWhiteSpace(originalSourceId))
+            {
+                error = "The version-2 motion frame has incomplete original input provenance.";
+                return false;
+            }
+
+            sample = new ReplaySample
+            {
+                side = frame.side,
+                timestampS = frame.timestampS,
+                originalProvenance = originalProvenance,
+                originalSourceId = originalSourceId.Trim(),
+                jointAngles = frame.userInputAngles,
+                handControls20 = (float[])frame.finalHandControls20.Clone(),
+                hasHandControls = true
+            };
+            return true;
+        }
+
+        static bool IsValidHandControls(float[] controls)
+        {
+            if (controls == null || controls.Length != 20)
+                return false;
+            for (int i = 0; i < controls.Length; i++)
+                if (float.IsNaN(controls[i]) || float.IsInfinity(controls[i]) ||
+                    controls[i] < 0f || controls[i] > 1f)
+                    return false;
+            return true;
+        }
+
+        static bool IsFiniteNonNegative(double value) =>
+            !double.IsNaN(value) && !double.IsInfinity(value) && value >= 0d;
+
+        static bool IsChildPath(string parent, string candidate)
+        {
+            string prefix = Path.GetFullPath(parent).TrimEnd(Path.DirectorySeparatorChar,
+                Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            return Path.GetFullPath(candidate).StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+        }
+
+        bool FailLine(int zeroBasedLine, string detail, out string error)
+        {
+            error = "Line " + (zeroBasedLine + 1).ToString(CultureInfo.InvariantCulture) + ": " + detail;
+            ResetLoadState(error);
+            return false;
+        }
+
+        void ResetLoadState(string message)
+        {
+            _frames.Clear();
+            _handControlFrameCount = 0;
+            _isLoaded = false;
+            _isPlaying = false;
+            _loadedSource = string.Empty;
+            _status = message;
         }
 
         public bool Play()
@@ -173,7 +375,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             _sourceStartedAt = _frames[0].timestampS;
             _playStartedAt = Time.unscaledTime;
             _isPlaying = true;
-            _status = "Replay is running.";
+            _status = "Replay is running from " + Path.GetFileName(_loadedSource) + ".";
             return true;
         }
 
@@ -210,20 +412,28 @@ namespace Neuralife.VirtualHand.UpperLimb
             _status = "Replay stopped.";
         }
 
-        bool ApplyFrame(UpperLimbReplayCommandFrame frame)
+        bool ApplyFrame(ReplaySample frame)
         {
-            if (!controller.TrySetReplayMetadata(frame.originalProvenance, frame.sourceId))
+            if (!controller.TrySetReplayMetadata(frame.originalProvenance, frame.originalSourceId))
             {
                 _status = "Replay provenance metadata could not be preserved.";
                 return false;
             }
-            if (!controller.TrySetJointAngles(frame.side, frame.jointAngles,
-                    out _, out bool clamped))
+            if (!controller.TrySetJointAngles(frame.side, frame.jointAngles, out _, out bool clamped))
             {
                 _status = "Replay frame refused by the upper-limb controller.";
                 return false;
             }
-            _status = clamped ? "Replay frame accepted with ROM clamping." : "Replay frame accepted.";
+            if (frame.hasHandControls && !controller.TrySetHandControls(frame.side, frame.handControls20))
+            {
+                _status = "Replay frame was accepted, but recorded hand channels were refused.";
+                return false;
+            }
+            _status = clamped
+                ? "Replay frame accepted with ROM clamping."
+                : frame.hasHandControls
+                    ? "Replay frame and recorded hand channels accepted."
+                    : "Replay frame accepted.";
             return true;
         }
     }

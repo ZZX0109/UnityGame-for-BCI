@@ -1,4 +1,5 @@
 using System.Linq;
+using System.IO;
 using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.Body;
 using Neuralife.VirtualHand.Interaction;
@@ -196,6 +197,123 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void ReplayPlayerLoadsRecordedV2TraceWithHandChannelsAndSkipsControlEvents()
+        {
+            var handControls = new float[20];
+            handControls[3] = 0.5f;
+            handControls[7] = 0.5f;
+            var left = new UpperLimbMotionFrame
+            {
+                recordType = "upper_limb_motion_frame",
+                schemaVersion = 2,
+                side = SeatedHandSide.Left,
+                epoch = 1,
+                revision = 1,
+                timestampS = 0.1d,
+                provenance = UpperLimbInputProvenance.Simulated,
+                originalProvenance = UpperLimbInputProvenance.Simulated,
+                sourceId = "UpperLimbTraceTest",
+                hasPose = true,
+                isValid = true,
+                userInputAngles = new UpperLimbJointAngles { elbowFlexionDeg = 25f },
+                finalHandControls20 = handControls
+            };
+            var right = left;
+            right.side = SeatedHandSide.Right;
+            var controlEvent = new UpperLimbControlEvent
+            {
+                recordType = "upper_limb_control_event",
+                schemaVersion = 1,
+                eventKind = UpperLimbControlEventKind.ControlGrantAcquired,
+                accepted = true
+            };
+            string trace = JsonUtility.ToJson(left) + "\n" + JsonUtility.ToJson(controlEvent) +
+                           "\n" + JsonUtility.ToJson(right);
+
+            GameObject owner = new GameObject("UpperLimbRecordedTraceReplayTest");
+            try
+            {
+                UpperLimbReplayPlayer player = owner.AddComponent<UpperLimbReplayPlayer>();
+                Assert.That(player.TryLoadJsonl(trace, out string error), Is.True, error);
+                Assert.That(player.FrameCount, Is.EqualTo(2));
+                Assert.That(player.HandControlFrameCount, Is.EqualTo(2));
+                Assert.That(player.Status, Does.Contain("hand channels"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+            }
+        }
+
+        [Test]
+        public void CapturedUpperLimbSmokeTraceCanBeLoadedForReplay()
+        {
+            string projectRoot = Directory.GetParent(Application.dataPath).FullName;
+            string tracePath = Path.Combine(projectRoot, "evidence", "upper-limb-smoke-trace.ndjson");
+            Assert.That(File.Exists(tracePath), Is.True, "The captured v2 motion trace is missing.");
+
+            GameObject owner = new GameObject("UpperLimbCapturedTraceReplayTest");
+            try
+            {
+                UpperLimbReplayPlayer player = owner.AddComponent<UpperLimbReplayPlayer>();
+                Assert.That(player.TryLoadJsonl(File.ReadAllText(tracePath), out string error), Is.True, error);
+                Assert.That(player.FrameCount, Is.GreaterThan(0));
+                Assert.That(player.HandControlFrameCount, Is.EqualTo(player.FrameCount));
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+            }
+        }
+
+        [Test]
+        public void ReplayPlayerAppliesRecordedV2JointAndHandControlsThroughSceneHost()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
+            try
+            {
+                BilateralUpperLimbController controller = scene.GetRootGameObjects()
+                    .SelectMany(root => root.GetComponentsInChildren<BilateralUpperLimbController>(true))
+                    .SingleOrDefault();
+                Assert.That(controller, Is.Not.Null);
+
+                var handControls = new float[20];
+                handControls[3] = 0.25f;
+                handControls[7] = 0.75f;
+                var frame = new UpperLimbMotionFrame
+                {
+                    recordType = "upper_limb_motion_frame",
+                    schemaVersion = 2,
+                    side = SeatedHandSide.Left,
+                    epoch = 1,
+                    revision = 1,
+                    timestampS = 0.1d,
+                    provenance = UpperLimbInputProvenance.Simulated,
+                    originalProvenance = UpperLimbInputProvenance.Simulated,
+                    sourceId = "UpperLimbReplayIntegrationTest",
+                    hasPose = true,
+                    isValid = true,
+                    userInputAngles = new UpperLimbJointAngles { elbowFlexionDeg = 25f },
+                    finalHandControls20 = handControls
+                };
+
+                UpperLimbReplayPlayer player = controller.GetComponent<UpperLimbReplayPlayer>();
+                Assert.That(player, Is.Not.Null);
+                player.controller = controller;
+                Assert.That(player.TryLoadJsonl(JsonUtility.ToJson(frame), out string error), Is.True, error);
+                Assert.That(player.Step(), Is.True, player.Status);
+                Assert.That(controller.inputProvenance, Is.EqualTo(UpperLimbInputProvenance.Replay));
+                Assert.That(controller.leftTarget.elbowFlexionDeg, Is.EqualTo(25f).Within(0.001f));
+                Assert.That(controller.GetHandControlValue(SeatedHandSide.Left, 3), Is.EqualTo(0.25f));
+                Assert.That(controller.GetHandControlValue(SeatedHandSide.Left, 7), Is.EqualTo(0.75f));
+            }
+            finally
+            {
+                EditorSceneManager.CloseScene(scene, true);
+            }
+        }
+
+        [Test]
         public void SoftwareAdapterRefusesMeasuredSensorProvenanceClaims()
         {
             GameObject owner = new GameObject("UpperLimbProvenanceTest");
@@ -228,6 +346,12 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.That(arm.bodyController, Is.Not.Null);
                 Assert.That(arm.handHost, Is.Not.Null);
                 Assert.That(arm.handHost.inputRouter, Is.Not.Null);
+                Assert.That(arm.GetComponent<UpperLimbTraceRecorder>(), Is.Not.Null);
+                UpperLimbLabPanel panel = scene.GetRootGameObjects()
+                    .SelectMany(root => root.GetComponentsInChildren<UpperLimbLabPanel>(true))
+                    .SingleOrDefault();
+                Assert.That(panel, Is.Not.Null);
+                Assert.That(panel.traceRecorder, Is.SameAs(arm.GetComponent<UpperLimbTraceRecorder>()));
                 Assert.That(arm.bodyController.leftUpperArm, Is.Not.Null);
                 Assert.That(arm.bodyController.rightUpperArm, Is.Not.Null);
                 Assert.That(arm.bodyController.leftElbow, Is.Not.Null);

@@ -28,6 +28,7 @@ namespace Neuralife.VirtualHand.UpperLimb
 
         public BilateralUpperLimbController controller;
         public UpperLimbReplayPlayer replayPlayer;
+        public UpperLimbTraceRecorder traceRecorder;
         public UpperLimbLabDiagnostics diagnostics;
         public UpperLimbLabCamera cameraController;
         public UpperLimbPhysicalGraspPort physicalGraspPort;
@@ -48,6 +49,9 @@ namespace Neuralife.VirtualHand.UpperLimb
         {
             if (!controller) controller = GetComponent<BilateralUpperLimbController>();
             if (!replayPlayer) replayPlayer = GetComponent<UpperLimbReplayPlayer>();
+            if (!traceRecorder) traceRecorder = GetComponent<UpperLimbTraceRecorder>();
+            if (!traceRecorder && controller)
+                traceRecorder = controller.GetComponent<UpperLimbTraceRecorder>();
             if (!diagnostics) diagnostics = GetComponent<UpperLimbLabDiagnostics>();
             if (!cameraController) cameraController = GetComponent<UpperLimbLabCamera>();
             if (!physicalGraspPort) physicalGraspPort = GetComponent<UpperLimbPhysicalGraspPort>();
@@ -291,9 +295,30 @@ namespace Neuralife.VirtualHand.UpperLimb
         {
             GUILayout.BeginVertical(GUI.skin.box);
             GUILayout.Label(replayPlayer ? replayPlayer.Status : "Replay Player is not bound.");
+            if (traceRecorder)
+            {
+                GUILayout.BeginHorizontal();
+                if (traceRecorder.IsRecording)
+                {
+                    GUILayout.Label("记录中: " + System.IO.Path.GetFileName(traceRecorder.FilePath));
+                    if (GUILayout.Button("停止并保存记录"))
+                        traceRecorder.StopRecording();
+                }
+                else if (GUILayout.Button("开始记录"))
+                {
+                    if (!traceRecorder.StartRecording(out string error)) _notice = error;
+                }
+                if (replayPlayer && GUILayout.Button("加载最近记录"))
+                {
+                    if (traceRecorder.IsRecording) traceRecorder.StopRecording();
+                    if (!replayPlayer.TryLoadLatestRecordedTrace(out string error)) _notice = error;
+                }
+                GUILayout.EndHorizontal();
+            }
             if (replayPlayer)
             {
-                GUILayout.Label("帧数: " + replayPlayer.FrameCount + " · 下一帧: " + replayPlayer.NextFrameIndex);
+                GUILayout.Label("帧数: " + replayPlayer.FrameCount + " · 手部通道帧: " +
+                    replayPlayer.HandControlFrameCount + " · 下一帧: " + replayPlayer.NextFrameIndex);
                 GUILayout.BeginHorizontal();
                 if (GUILayout.Button("加载并播放"))
                 {
@@ -312,7 +337,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 if (GUILayout.Button("停止")) replayPlayer.Stop();
                 GUILayout.EndHorizontal();
             }
-            GUILayout.Label("回放文件逐行校验 schemaVersion、来源标记、侧别、时间戳和关节值；当前样例标记为模拟回放。", GUI.skin.box);
+            GUILayout.Label("支持 v1 关节命令与 v2 录制轨迹；v2 可回放腕手通道，控制仍经过 Host/Router。", GUI.skin.box);
             GUILayout.EndVertical();
         }
 

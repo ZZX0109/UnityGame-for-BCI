@@ -35,9 +35,34 @@ namespace Neuralife.VirtualHand.Editor
                 throw new InvalidOperationException("Upper-limb replay asset was not found: " + ReplayPath);
 
             Scene currentScene = EditorSceneManager.GetActiveScene();
-            NewSceneMode mode = string.IsNullOrEmpty(currentScene.path)
+            Scene existingLabScene = default;
+            for (int index = 0; index < SceneManager.sceneCount; index++)
+            {
+                Scene loadedScene = SceneManager.GetSceneAt(index);
+                if (string.Equals(loadedScene.path, ScenePath, StringComparison.OrdinalIgnoreCase))
+                {
+                    existingLabScene = loadedScene;
+                    break;
+                }
+            }
+
+            bool replaceActiveLabScene = existingLabScene.IsValid() &&
+                                         existingLabScene == currentScene;
+            if (existingLabScene.IsValid() && !replaceActiveLabScene)
+            {
+                if (existingLabScene.isDirty &&
+                    !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                    return;
+                if (!EditorSceneManager.CloseScene(existingLabScene, true))
+                    throw new InvalidOperationException("Could not close the already loaded UpperLimbLab scene.");
+            }
+
+            NewSceneMode mode = replaceActiveLabScene || string.IsNullOrEmpty(currentScene.path)
                 ? NewSceneMode.Single : NewSceneMode.Additive;
-            if (mode == NewSceneMode.Single && currentScene.isDirty &&
+            bool isGeneratedScratchScene = string.IsNullOrEmpty(currentScene.path) &&
+                currentScene.GetRootGameObjects().Any(root => root.name == "NeuralifeUpperLimbLab" &&
+                    root.GetComponentInChildren<UpperLimbLabPanel>(true));
+            if (mode == NewSceneMode.Single && currentScene.isDirty && !isGeneratedScratchScene &&
                 !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
                 return;
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, mode);
@@ -134,6 +159,7 @@ namespace Neuralife.VirtualHand.Editor
             UpperLimbLabPanel panel = panelRoot.AddComponent<UpperLimbLabPanel>();
             panel.controller = armController;
             panel.replayPlayer = replayPlayer;
+            panel.traceRecorder = recorder;
             panel.diagnostics = diagnostics;
             panel.cameraController = cameraControl;
             panel.physicalGraspPort = physicalGraspPort;
