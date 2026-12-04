@@ -195,5 +195,78 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsFalse(InteractionProfileValidator.ResolveHingeSliderProfile(
                 new[] { constraint }), "a NaN axis component is refused");
         }
+
+        // ---- r3 (review): constructor validation, five samples, proxy -----
+
+        [Test]
+        public void ProfileConstructor_RefusesDuplicatesAndNonFiniteLimits()
+        {
+            var roles = new Dictionary<int, GLMH10110Role> { { 0, GLMH10110Role.Handle } };
+            Assert.Throws<ArgumentException>(() => new ArticulatedInteractionProfile(
+                "p", roles, new[] { new InteractionAxisConstraint {
+                    Name = "a", Kind = GLMH10110AxisKind.Hinge,
+                    LocalAxis = Vector3.up, LimitMin = double.NaN, LimitMax = 1.0 } }),
+                "NaN limit is refused");
+            Assert.Throws<ArgumentException>(() => new ArticulatedInteractionProfile(
+                "p", roles, new[] {
+                    new InteractionAxisConstraint {
+                        Name = "a", Kind = GLMH10110AxisKind.Hinge,
+                        LocalAxis = Vector3.up, LimitMin = 0, LimitMax = 1 },
+                    new InteractionAxisConstraint {
+                        Name = "a", Kind = GLMH10110AxisKind.Slider,
+                        LocalAxis = Vector3.right, LimitMin = 0, LimitMax = 1 } }),
+                "duplicate axis names are refused");
+            // The duplicate-key Dictionary itself throws at initialisation,
+            // so it must be built INSIDE the assertion lambda.
+            Assert.Throws<ArgumentException>(() =>
+            {
+                var dupRoles = new Dictionary<int, GLMH10110Role>
+                {
+                    { 0, GLMH10110Role.Handle }, { 0, GLMH10110Role.Body },
+                };
+                new ArticulatedInteractionProfile(
+                    "p", dupRoles, new[] { new InteractionAxisConstraint {
+                        Name = "a", Kind = GLMH10110AxisKind.Hinge,
+                        LocalAxis = Vector3.up, LimitMin = 0, LimitMax = 1 } });
+            }, "duplicate collider role bindings are refused");
+        }
+
+        [Test]
+        public void FiveSampleProfiles_AreConfiguredAndValidate()
+        {
+            var samples = GLMH10110SampleProfiles.AllFive();
+            Assert.AreEqual(5, samples.Count);
+            foreach (var sample in samples)
+            {
+                Assert.IsTrue(InteractionProfileValidator.ResolveHingeSliderProfile(
+                    sample.Axes), sample.TargetName + " must pass the validator gates");
+                foreach (var axis in sample.Axes)
+                    if (axis.Kind == GLMH10110AxisKind.Screw)
+                        Assert.IsTrue(InteractionProfileValidator.
+                            ValidateScrewInsertionParameters(axis),
+                            sample.TargetName + " screw must complete one full turn");
+            }
+        }
+
+        [Test]
+        public void GripEffortProxy_IsBoundedAndTraceable()
+        {
+            var drawer = GLMH10110SampleProfiles.Drawer();
+            var pull = drawer.Axes[0]; // slider 0..0.25
+            Assert.AreEqual(0.0, GLMH10110GripEffortProxy.SimulatedGripEffort(pull, 0.0), 1e-9,
+                "rest pose yields zero effort");
+            Assert.AreEqual(1.0, GLMH10110GripEffortProxy.SimulatedGripEffort(pull, 0.25), 1e-9,
+                "full travel yields effort 1");
+            Assert.AreEqual(0.5, GLMH10110GripEffortProxy.SimulatedGripEffort(pull, 0.125), 1e-9,
+                "mid travel yields effort 0.5");
+            Assert.AreEqual(0.0, GLMH10110GripEffortProxy.SimulatedGripEffort(pull, double.NaN),
+                "NaN commands floor to 0, never NaN");
+            Assert.AreEqual(0.0, GLMH10110GripEffortProxy.SimulatedGripEffort(pull, double.PositiveInfinity),
+                "infinite commands floor to 0");
+            // Slip proxy is the complement of effort: rest (weak grip) slips,
+            // full travel holds.
+            Assert.AreEqual(1.0, GLMH10110GripEffortProxy.SimulatedSlipProxy(pull, 0.0), 1e-9);
+            Assert.AreEqual(0.0, GLMH10110GripEffortProxy.SimulatedSlipProxy(pull, 0.25), 1e-9);
+        }
     }
 }

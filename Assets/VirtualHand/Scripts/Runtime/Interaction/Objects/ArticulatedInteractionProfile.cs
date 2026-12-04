@@ -97,11 +97,145 @@ namespace Neuralife.VirtualHand.H10
             foreach (var kv in colliderRoles)
                 if (kv.Key < 0)
                     throw new ArgumentException("collider indices must be >= 0");
+            // r2 (review): the constructor validates axes/roles too — an
+            // invalid profile can never exist even before the validator
+            // gates run. Duplicates and non-finite limits are refused here.
+            var seen = new HashSet<int>();
+            foreach (var kv in colliderRoles)
+            {
+                if (kv.Value == GLMH10110Role.Decorative && kv.Key < 0)
+                    throw new ArgumentException("decorative index invalid");
+                if (!seen.Add(kv.Key))
+                    throw new ArgumentException(
+                        $"duplicate collider role binding for index {kv.Key}");
+            }
             if (axes == null)
                 throw new ArgumentNullException(nameof(axes));
+            foreach (var axis in axes)
+            {
+                if (axis == null)
+                    throw new ArgumentNullException(nameof(axes),
+                        "axes must not contain null constraints");
+                if (string.IsNullOrWhiteSpace(axis.Name))
+                    throw new ArgumentException("every axis needs a name");
+                if (double.IsNaN(axis.LimitMin) || double.IsInfinity(axis.LimitMin)
+                    || double.IsNaN(axis.LimitMax) || double.IsInfinity(axis.LimitMax))
+                    throw new ArgumentException(
+                        "axis limits must be finite (axis " + axis.Name + ")");
+            }
+            // Duplicate axis names would make evidence rows ambiguous.
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var axis in axes)
+                if (!names.Add(axis.Name))
+                    throw new ArgumentException(
+                        "duplicate axis name " + axis.Name);
             TargetName = targetName;
             ColliderRoles = colliderRoles;
             Axes = axes;
+        }
+    }
+
+    /// <summary>
+    /// r2 (review): the traceable grip-effort/slip proxy. Every value is a
+    /// bounded SIMULATED number derived from the configured limits — never
+    /// a claim about real grip force or tissue pressure. Provenance stays
+    /// CONFIGURED_SOFTWARE_PROFILE on the calling layer.
+    /// </summary>
+    public static class GLMH10110GripEffortProxy
+    {
+        /// <summary>
+        /// SIMULATED grip effort for one axis press: how far the commanded
+        /// angle/depth sits inside the declared [min, max] range, 0..1.
+        /// Non-finite inputs return 0 (bounded floor), never NaN.
+        /// </summary>
+        public static double SimulatedGripEffort(InteractionAxisConstraint axis, double commanded)
+        {
+            if (axis == null || axis.Kind == GLMH10110AxisKind.Screw)
+                return 0.0;
+            double span = axis.LimitMax - axis.LimitMin;
+            if (span <= 0.0 || double.IsInfinity(span))
+                return 0.0;
+            double fraction = (commanded - axis.LimitMin) / span;
+            if (double.IsNaN(fraction) || double.IsInfinity(fraction)) return 0.0;
+            if (fraction < 0.0) fraction = 0.0;
+            if (fraction > 1.0) fraction = 1.0;
+            return fraction;
+        }
+
+        /// <summary>
+        /// SIMULATED slip proxy: the complement of the grip effort — the
+        /// weaker the commanded position inside the declared range, the
+        /// higher the slip tendency. Bounded 0..1; never a real-world slip
+        /// measurement.
+        /// </summary>
+        public static double SimulatedSlipProxy(InteractionAxisConstraint axis, double commanded)
+        {
+            return 1.0 - SimulatedGripEffort(axis, commanded);
+        }
+    }
+
+    /// <summary>
+    /// r2 (review): five frozen reusable sample profiles covering the
+    /// declared daily-object archetypes (drawer, lever, screw, door,
+    /// slider). Each is built purely from configuration — no game-side
+    /// executor duplication.
+    /// </summary>
+    public static class GLMH10110SampleProfiles
+    {
+        static InteractionAxisConstraint Axis(string name, GLMH10110AxisKind kind,
+            Vector3 axis, double min, double max)
+        {
+            return new InteractionAxisConstraint
+            {
+                Name = name, Kind = kind, LocalAxis = axis,
+                LocalAnchor = Vector3.zero, LimitMin = min, LimitMax = max,
+            };
+        }
+
+        public static ArticulatedInteractionProfile Drawer()
+        {
+            return new ArticulatedInteractionProfile(
+                "sample/drawer", new Dictionary<int, GLMH10110Role> { { 0, GLMH10110Role.Handle } },
+                new[] { Axis("pull", GLMH10110AxisKind.Slider, Vector3.forward, 0.0, 0.25) });
+        }
+
+        public static ArticulatedInteractionProfile Lever()
+        {
+            return new ArticulatedInteractionProfile(
+                "sample/lever", new Dictionary<int, GLMH10110Role> { { 0, GLMH10110Role.Handle } },
+                new[] { Axis("tilt", GLMH10110AxisKind.Hinge, Vector3.right, -0.6, 0.6) });
+        }
+
+        public static ArticulatedInteractionProfile Screw()
+        {
+            var screw = Axis("insert", GLMH10110AxisKind.Screw, Vector3.forward, 0.0, 0.05);
+            screw.ScrewPitchMeters = 0.005;
+            screw.ScrewInsertionDepthMeters = 0.05;
+            return new ArticulatedInteractionProfile(
+                "sample/screw", new Dictionary<int, GLMH10110Role> { { 0, GLMH10110Role.Handle } },
+                new[] { screw });
+        }
+
+        public static ArticulatedInteractionProfile HingedDoor()
+        {
+            return new ArticulatedInteractionProfile(
+                "sample/hinged-door",
+                new Dictionary<int, GLMH10110Role> { { 0, GLMH10110Role.Handle }, { 1, GLMH10110Role.Body } },
+                new[] { Axis("swing", GLMH10110AxisKind.Hinge, Vector3.up, 0.0, 1.5) });
+        }
+
+        public static ArticulatedInteractionProfile LinearSlider()
+        {
+            return new ArticulatedInteractionProfile(
+                "sample/linear-slider",
+                new Dictionary<int, GLMH10110Role> { { 0, GLMH10110Role.Handle }, { 1, GLMH10110Role.Body } },
+                new[] { Axis("slide", GLMH10110AxisKind.Slider, Vector3.right, -0.15, 0.15) });
+        }
+
+        /// <summary>All five frozen samples in spec order.</summary>
+        public static IReadOnlyList<ArticulatedInteractionProfile> AllFive()
+        {
+            return new[] { Drawer(), Lever(), Screw(), HingedDoor(), LinearSlider() };
         }
     }
 
