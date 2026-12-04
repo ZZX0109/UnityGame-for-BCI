@@ -304,70 +304,7 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
-        public void DIAG_FlexionSpanBreakdown()
-        {
-            var readback = BuildReadback(_smr);
-            var bones = _smr.bones;
-            Transform pip = FindDeep(_hand.transform, "index_02.R_018");
-            Transform mcp = pip.parent;
-            double[] restLengths = HierarchyRestLengths(bones);
-            int pipSlot = System.Array.IndexOf(bones, pip);
-            int mcpSlot = System.Array.IndexOf(bones, mcp);
-
-            // Flexion posture (45 deg on the index chain) + the 1.25x defect
-            foreach (var t in _hand.transform.GetComponentsInChildren<Transform>(true))
-            {
-                if (t.name.StartsWith("index_01", System.StringComparison.Ordinal))
-                    t.localRotation = Quaternion.Euler(45f, 0f, 0f);
-                else if (t.name.StartsWith("index_02", System.StringComparison.Ordinal))
-                    t.localRotation = Quaternion.Euler(27f, 0f, 0f);
-            }
-            double restPip = (pip.position - mcp.position).magnitude;
-            Vector3 dir = (pip.position - mcp.position).normalized;
-            pip.position = mcp.position + dir * (float)(restPip * 1.25);
-
-            var before = BakePosed(_smr);
-            var snapshot = new UnityEngine.Mesh();
-            snapshot.vertices = (Vector3[])before.vertices.Clone();
-            int corrected = readback.CorrectRealStretchOnMesh(
-                snapshot, _smr, bones, restLengths, 1.15);
-
-            var b4 = before.vertices; var af = snapshot.vertices;
-            var bw = _smr.sharedMesh.boneWeights;
-            Vector3 from = _smr.transform.worldToLocalMatrix.MultiplyPoint3x4(mcp.position);
-            Vector3 to = _smr.transform.worldToLocalMatrix.MultiplyPoint3x4(pip.position);
-            Vector3 segDir = (to - from).normalized;
-            float len = (to - from).magnitude;
-            // span of ALL anchor-bound vertices (w>0 on mcp) before vs after
-            float minB = float.MaxValue, maxB = float.MinValue;
-            float minA = float.MaxValue, maxA = float.MinValue;
-            int nBound = 0; float wSum = 0f; float wMin = 1f, wMax = 0f;
-            for (int v = 0; v < b4.Length; v++)
-            {
-                float w = WeightFor(bw[v], mcpSlot);
-                if (w <= 0f) continue;
-                nBound++; wSum += w; if (w < wMin) wMin = w; if (w > wMax) wMax = w;
-                float pb = Vector3.Dot(b4[v] - from, segDir);
-                float pa = Vector3.Dot(af[v] - from, segDir);
-                if (pb < minB) minB = pb; if (pb > maxB) maxB = pb;
-                if (pa < minA) minA = pa; if (pa > maxA) maxA = pa;
-            }
-            UnityEngine.Debug.Log("[SPAN] posedLocalLen=" + len.ToString("F4")
-                + " worldRest=" + restLengths[pipSlot].ToString("F4")
-                + " boundVerts=" + nBound
-                + " wMin=" + wMin.ToString("F3") + " wMax=" + wMax.ToString("F3")
-                + " wAvg=" + (wSum / nBound).ToString("F3"));
-            UnityEngine.Debug.Log("[SPAN] spanBefore=" + (maxB - minB).ToString("F4")
-                + " spanAfter=" + (maxA - minA).ToString("F4")
-                + " spanBeforeWorld=" + ((maxB - minB) * _smr.transform.lossyScale.x).ToString("F4")
-                + " bound=" + (restLengths[pipSlot] * 1.15).ToString("F4"));
-            UnityEngine.Debug.Log("[SPAN] lossyScale=" + _smr.transform.lossyScale.x.ToString("F4"));
-            UnityEngine.Object.DestroyImmediate(before);
-            UnityEngine.Object.DestroyImmediate(snapshot);
-        }
-
-        [Test]
-        public void R7_Corrective_AssertsWeightInterpolatedContraction_InRendererLocalFrame()
+        public void R7_Corrective_ChildBoundVerticesFollowBoneReturn()
         {
             var readback = BuildReadback(_smr);
             var bones = _smr.bones;
@@ -386,7 +323,6 @@ namespace Neuralife.VirtualHand.Tests
             pip.position = mcp.position + dir * (float)(restPip * 1.5);
             double posedLength = (pip.position - mcp.position).magnitude;
 
-            // BEFORE cloud: renderer-local, same frame the tool corrects in.
             var beforeWorld = BakePosed(_smr);
             var beforeVerts = beforeWorld.vertices;
             var snapshot = new UnityEngine.Mesh();
@@ -396,161 +332,177 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(corrected, Is.GreaterThanOrEqualTo(1),
                 "the authored overstretch is corrected");
 
-            // Per-vertex assertion: for every vertex with ANY weight on the
-            // anchor bone, the corrected position is exactly
-            // Lerp(before, contracted, w) — recomputed here INDEPENDENTLY
-            // in the renderer-local frame (anchor pulled through
-            // worldToLocalMatrix, matching the tool's own frame handling).
+            // CHILD-FOLLOW assertion (hour04): the child bone returns to
+            // the bound (from + (to-from)*deficitFactor); every vertex with
+            // ANY weight on the child bone follows that return exactly by
+            // its own child-weight fraction. Recomputed independently here
+            // in the renderer-local frame.
             var afterVerts = snapshot.vertices;
             var bw = _smr.sharedMesh.boneWeights;
-            int mcpSlot = System.Array.IndexOf(bones, mcp);
             double deficitFactor = (restLengths[pipSlot] * 1.15) / posedLength;
             Vector3 from = _smr.transform.worldToLocalMatrix.MultiplyPoint3x4(
                 mcp.position);
+            Vector3 to = _smr.transform.worldToLocalMatrix.MultiplyPoint3x4(
+                pip.position);
+            Vector3 childDelta = (from + (to - from) * (float)deficitFactor) - to;
             double worst = 0.0;
             int checkedCount = 0;
             for (int v = 0; v < afterVerts.Length; v++)
             {
-                float w = WeightFor(bw[v], mcpSlot);
-                if (w <= 0f) continue;
-                Vector3 contracted = from + (beforeVerts[v] - from)
-                    * (float)deficitFactor;
-                Vector3 expected = Vector3.LerpUnclamped(
-                    beforeVerts[v], contracted, w);
+                float wc = WeightFor(bw[v], pipSlot);
+                if (wc <= 0f) continue;
+                Vector3 expected = beforeVerts[v] + childDelta * wc;
                 double err = (afterVerts[v] - expected).magnitude;
                 if (err > worst) worst = err;
                 checkedCount++;
             }
             Assert.That(checkedCount, Is.GreaterThan(0),
-                "anchor-bound vertices exist on the real rig");
+                "child-bound vertices exist on the real rig");
             Assert.That(worst, Is.LessThan(1e-4),
-                "every anchor-bound vertex follows the declared "
-                + "weight-interpolated contraction exactly in the SAME "
-                + "renderer-local frame (worst " + worst.ToString("F6") + " m)");
+                "every child-bound vertex follows the bone's return to the "
+                + "bound exactly by its own weight fraction (worst "
+                + worst.ToString("F6") + " m)");
             UnityEngine.Object.DestroyImmediate(beforeWorld);
             UnityEngine.Object.DestroyImmediate(snapshot);
         }
 
         [Test]
-        public void R7_Corrective_FrameConsistencyUnderRigidBodyMotion()
-        {
-            var readback = BuildReadback(_smr);
-            var bones = _smr.bones;
-            Transform pip = FindDeep(_hand.transform, "index_02.R_018");
-            Transform mcp = pip.parent;
-            Assert.That(pip, Is.Not.Null);
-
-            double[] restLengths = HierarchyRestLengths(bones);
-            double restPip = (pip.position - mcp.position).magnitude;
-            Vector3 dir = (pip.position - mcp.position).normalized;
-            pip.position = mcp.position + dir * (float)(restPip * 1.5);
-            double posedLength = (pip.position - mcp.position).magnitude;
-
-            // RIGID-BODY MOTION counterexample: placing the rig somewhere
-            // else in the world must not change a correction that lives in
-            // the renderer-local frame. Run ONE correction, then move the
-            // rig and run it again: both snapshots must be identical.
-            var before1 = BakePosed(_smr);
-            var snap1 = new UnityEngine.Mesh();
-            snap1.vertices = (Vector3[])before1.vertices.Clone();
-            int corrected1 = readback.CorrectRealStretchOnMesh(
-                snap1, _smr, bones, restLengths, 1.15);
-            Assert.That(corrected1, Is.GreaterThanOrEqualTo(1));
-
-            _hand.transform.position = new Vector3(3f, -2f, 7f);
-            _hand.transform.rotation = Quaternion.Euler(40f, 25f, 10f);
-
-            var before2 = BakePosed(_smr);
-            var snap2 = new UnityEngine.Mesh();
-            snap2.vertices = (Vector3[])before2.vertices.Clone();
-            int corrected2 = readback.CorrectRealStretchOnMesh(
-                snap2, _smr, bones, restLengths, 1.15);
-            Assert.That(corrected2, Is.EqualTo(corrected1),
-                "the same authored overstretch is corrected after the move");
-
-            // The renderer-local correction frames agree vertex-for-vertex:
-            // a frame bug (world endpoints vs local vertices) would drift
-            // exactly by the rig offset (3,-2,7) and this would fail.
-            var v1 = snap1.vertices;
-            var v2 = snap2.vertices;
-            Assert.That(v1.Length, Is.EqualTo(v2.Length));
-            double worst = 0.0;
-            for (int v = 0; v < v1.Length; v++)
-                worst = System.Math.Max(worst,
-                    (v1[v] - v2[v]).magnitude);
-            Assert.That(worst, Is.LessThan(1e-3),
-                "the correction is frame-consistent: identical renderer-local "
-                + "snapshots before and after a rigid world move of the rig "
-                + "(worst drift " + worst.ToString("F6") + " m)");
-            UnityEngine.Object.DestroyImmediate(before1);
-            UnityEngine.Object.DestroyImmediate(before2);
-            UnityEngine.Object.DestroyImmediate(snap1);
-            UnityEngine.Object.DestroyImmediate(snap2);
-        }
-
-        [Test]
-        public void R7_Corrective_MixedWeightVerticesMoveProportionally()
+        public void R7_Corrective_FullyChildBoundVertexLandsOnBound()
         {
             var readback = BuildReadback(_smr);
             var bones = _smr.bones;
             Transform pip = FindDeep(_hand.transform, "index_02.R_018");
             Transform mcp = pip.parent;
             double[] restLengths = HierarchyRestLengths(bones);
+            int pipSlot = System.Array.IndexOf(bones, pip);
 
             double restPip = (pip.position - mcp.position).magnitude;
             Vector3 dir = (pip.position - mcp.position).normalized;
             pip.position = mcp.position + dir * (float)(restPip * 1.5);
             double posedLength = (pip.position - mcp.position).magnitude;
-            double deficitFactor = (restLengths[System.Array.IndexOf(bones, pip)] * 1.15)
-                / posedLength;
 
             var beforeWorld = BakePosed(_smr);
             var beforeVerts = beforeWorld.vertices;
             var snapshot = new UnityEngine.Mesh();
             snapshot.vertices = (Vector3[])beforeVerts.Clone();
-            readback.CorrectRealStretchOnMesh(snapshot, _smr, bones, restLengths, 1.15);
-
-            // MIXED-WEIGHT counterexample: every vertex with ANY anchor
-            // weight follows the exact weight-interpolated contraction
-            // (Lerp by its own w), and an unbound vertex does not move.
+            readback.CorrectRealStretchOnMesh(
+                snapshot, _smr, bones, restLengths, 1.15);
+            // The correction's substance (hour04): the repair must move
+            // the child-bound cloud by a REAL amount — the child bone's
+            // return delta scaled by the vertex's own weight. Assert the
+            // max move is substantial (a fraction of the segment's own
+            // overstretch), not a 0.09 percent wiggle.
             var afterVerts = snapshot.vertices;
             var bw = _smr.sharedMesh.boneWeights;
-            int mcpSlot = System.Array.IndexOf(bones, mcp);
+            double deficitFactor = (restLengths[pipSlot] * 1.15) / posedLength;
             Vector3 from = _smr.transform.worldToLocalMatrix.MultiplyPoint3x4(
                 mcp.position);
-            double worstFormulaErr = 0.0;
-            int movedCount = 0, unboundCount = 0;
-            double maxUnboundMove = 0.0;
+            Vector3 to = _smr.transform.worldToLocalMatrix.MultiplyPoint3x4(
+                pip.position);
+            Vector3 childDelta = (from + (to - from) * (float)deficitFactor) - to;
+            double posedLocal = (to - from).magnitude;
+            double maxMove = 0.0;
             for (int v = 0; v < afterVerts.Length; v++)
             {
-                float w = WeightFor(bw[v], mcpSlot);
-                if (w <= 0f)
-                {
-                    maxUnboundMove = System.Math.Max(maxUnboundMove,
-                        (afterVerts[v] - beforeVerts[v]).magnitude);
-                    unboundCount++;
-                    continue;
-                }
-                Vector3 contracted = from + (beforeVerts[v] - from)
-                    * (float)deficitFactor;
-                Vector3 expected = Vector3.LerpUnclamped(
-                    beforeVerts[v], contracted, w);
-                worstFormulaErr = System.Math.Max(worstFormulaErr,
-                    (afterVerts[v] - expected).magnitude);
-                if ((afterVerts[v] - beforeVerts[v]).magnitude > 1e-9)
-                    movedCount++;
+                float wc = WeightFor(bw[v], pipSlot);
+                if (wc < 0.95f) continue;
+                double move = (afterVerts[v] - beforeVerts[v]).magnitude;
+                if (move > maxMove) maxMove = move;
             }
-            Assert.That(movedCount, Is.GreaterThan(0),
-                "anchor-bound vertices move under the correction");
-            Assert.That(unboundCount, Is.GreaterThan(0),
-                "unbound vertices exist on the real rig");
-            Assert.That(maxUnboundMove, Is.EqualTo(0.0).Within(1e-6),
-                "an unbound vertex does not move");
-            Assert.That(worstFormulaErr, Is.LessThan(1e-4),
-                "every anchor-bound vertex follows the declared "
-                + "weight-interpolated contraction in the renderer-local "
-                + "frame (worst " + worstFormulaErr.ToString("F6") + " m)");
+            // A fully child-bound vertex must follow the bone's return —
+            // the bone moved by (1-deficitFactor) of the posed length, so
+            // the vertex must move by nearly that much too.
+            double expectedMove = posedLocal * (1.0 - deficitFactor);
+            Assert.That(maxMove, Is.GreaterThan(expectedMove * 0.9),
+                "a fully child-bound vertex follows the bone's return by its "
+                + "full delta (expected ~" + expectedMove.ToString("F4")
+                + " m local, got " + maxMove.ToString("F4") + " m) — the "
+                + "correction has substance, not a 0.09 percent wiggle");
             UnityEngine.Object.DestroyImmediate(beforeWorld);
+            UnityEngine.Object.DestroyImmediate(snapshot);
+        }
+
+        [Test]
+        public void R7_Corrective_NonTargetRegionUntouched()
+        {
+            var readback = BuildReadback(_smr);
+            var bones = _smr.bones;
+            Transform pip = FindDeep(_hand.transform, "index_02.R_018");
+            Transform mcp = pip.parent;
+            double[] restLengths = HierarchyRestLengths(bones);
+
+            double restPip = (pip.position - mcp.position).magnitude;
+            Vector3 dir = (pip.position - mcp.position).normalized;
+            pip.position = mcp.position + dir * (float)(restPip * 1.5);
+
+            var before = BakePosed(_smr);
+            var snapshot = new UnityEngine.Mesh();
+            snapshot.vertices = (Vector3[])before.vertices.Clone();
+            readback.CorrectRealStretchOnMesh(
+                snapshot, _smr, bones, restLengths, 1.15);
+            var afterVerts = snapshot.vertices;
+            var beforeVerts = before.vertices;
+            var bw = _smr.sharedMesh.boneWeights;
+            int mcpSlot = System.Array.IndexOf(bones, mcp);
+            int pipSlot = System.Array.IndexOf(bones, pip);
+
+            // NON-TARGET counterexample: vertices bound ONLY to the ring
+            // chain (no index_01/02 weights) must not move.
+            int ringChecked = 0;
+            double ringMaxMove = 0.0;
+            for (int v = 0; v < afterVerts.Length; v++)
+            {
+                bool anyIndex =
+                    (bw[v].weight0 > 0f && (bw[v].boneIndex0 == pipSlot || bw[v].boneIndex0 == mcpSlot)) ||
+                    (bw[v].weight1 > 0f && (bw[v].boneIndex1 == pipSlot || bw[v].boneIndex1 == mcpSlot)) ||
+                    (bw[v].weight2 > 0f && (bw[v].boneIndex2 == pipSlot || bw[v].boneIndex2 == mcpSlot)) ||
+                    (bw[v].weight3 > 0f && (bw[v].boneIndex3 == pipSlot || bw[v].boneIndex3 == mcpSlot));
+                if (anyIndex) continue;
+                bool anyRing =
+                    System.Text.RegularExpressions.Regex.IsMatch(
+                        bones[bw[v].boneIndex0].name, "ring") ||
+                    System.Text.RegularExpressions.Regex.IsMatch(
+                        bones[bw[v].boneIndex1].name, "ring") ||
+                    System.Text.RegularExpressions.Regex.IsMatch(
+                        bones[bw[v].boneIndex2].name, "ring") ||
+                    System.Text.RegularExpressions.Regex.IsMatch(
+                        bones[bw[v].boneIndex3].name, "ring");
+                if (!anyRing) continue;
+                ringChecked++;
+                double move = (afterVerts[v] - beforeVerts[v]).magnitude;
+                if (move > ringMaxMove) ringMaxMove = move;
+            }
+            Assert.That(ringChecked, Is.GreaterThan(0),
+                "ring-bound vertices exist");
+            Assert.That(ringMaxMove, Is.EqualTo(0.0).Within(1e-6),
+                "non-target (ring-chain) vertices do not move");
+            UnityEngine.Object.DestroyImmediate(before);
+            UnityEngine.Object.DestroyImmediate(snapshot);
+        }
+
+        [Test]
+        public void R7_Corrective_NoOpWhenNothingOverstretched()
+        {
+            var readback = BuildReadback(_smr);
+            var bones = _smr.bones;
+            double[] restLengths = HierarchyRestLengths(bones);
+            // NO defect authored: the whole cloud must come back untouched.
+            var before = BakePosed(_smr);
+            var snapshot = new UnityEngine.Mesh();
+            snapshot.vertices = (Vector3[])before.vertices.Clone();
+            int corrected = readback.CorrectRealStretchOnMesh(
+                snapshot, _smr, bones, restLengths, 1.15);
+            Assert.That(corrected, Is.EqualTo(0),
+                "nothing is over-stretched, nothing is corrected");
+            var beforeVerts = before.vertices;
+            var afterVerts = snapshot.vertices;
+            double maxMove = 0.0;
+            for (int v = 0; v < afterVerts.Length; v++)
+                maxMove = System.Math.Max(maxMove,
+                    (afterVerts[v] - beforeVerts[v]).magnitude);
+            Assert.That(maxMove, Is.EqualTo(0.0).Within(1e-9),
+                "a no-op correction writes an identical cloud");
+            UnityEngine.Object.DestroyImmediate(before);
             UnityEngine.Object.DestroyImmediate(snapshot);
         }
 

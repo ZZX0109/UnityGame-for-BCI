@@ -497,30 +497,32 @@ namespace Neuralife.VirtualHand.H01
                 // DISPLACEMENT IN RENDERER-LOCAL SPACE (scale-consistent
                 // with the baked cloud).
                 UnityEngine.Vector3 from = slotPositionLocal[parentSlot];
+                UnityEngine.Vector3 to = slotPositionLocal[b];
                 for (int v = 0; v < vertexCount; v++)
                 {
                     if (weights == null || v >= weights.Length) break;
                     var bw = weights[v];
-                    // Weight fraction bound to the segment's PARENT bone
-                    // (the anchor stays fixed; the child end contracts).
-                    float w = 0f;
-                    if (bw.weight0 > 0f && bw.boneIndex0 == parentSlot) w += bw.weight0;
-                    if (bw.weight1 > 0f && bw.boneIndex1 == parentSlot) w += bw.weight1;
-                    if (bw.weight2 > 0f && bw.boneIndex2 == parentSlot) w += bw.weight2;
-                    if (bw.weight3 > 0f && bw.boneIndex3 == parentSlot) w += bw.weight3;
-                    if (w <= 0f) continue;
+                    // SKIN-FOLLOW-BONE displacement (hour04 review): the
+                    // defect displaced the CHILD bone, so the vertices bound
+                    // to the CHILD bone are the ones carried away with it.
+                    // The repair moves the child bone back to the bound
+                    // (from + (to-from)*deficitFactor); a vertex follows
+                    // that return by its own weight fraction on the child
+                    // bone. A fully child-bound vertex lands exactly on the
+                    // bound; parent-bound vertices stay anchored (the
+                    // parent bone never moved); unbound vertices do not
+                    // move.
+                    float wc = 0f;
+                    if (bw.weight0 > 0f && bw.boneIndex0 == b) wc += bw.weight0;
+                    if (bw.weight1 > 0f && bw.boneIndex1 == b) wc += bw.weight1;
+                    if (bw.weight2 > 0f && bw.boneIndex2 == b) wc += bw.weight2;
+                    if (bw.weight3 > 0f && bw.boneIndex3 == b) wc += bw.weight3;
+                    if (wc <= 0f) continue;
 
-                    // WEIGHT-INTERPOLATED DISPLACEMENT: the fully-contracted
-                    // pose would place this vertex at from + (v-from)*deficit
-                    // (a rigid contraction of the whole cloud toward the
-                    // anchor). A vertex bound to the parent bone with total
-                    // weight w follows that contraction by its own weight
-                    // fraction; unweighted vertices stay put.
-                    UnityEngine.Vector3 anchorToV = vertices[v] - from;
-                    UnityEngine.Vector3 contracted =
-                        from + anchorToV * (float)deficitFactor;
-                    vertices[v] = UnityEngine.Vector3.LerpUnclamped(
-                        vertices[v], contracted, w);
+                    UnityEngine.Vector3 contractedChild =
+                        from + (to - from) * (float)deficitFactor;
+                    UnityEngine.Vector3 childDelta = contractedChild - to;
+                    vertices[v] += childDelta * wc;
                 }
                 corrected++;
             }
