@@ -73,8 +73,15 @@ namespace Neuralife.VirtualHand.UpperLimb
         {
             if (_writer != null && Time.unscaledTime - _lastFlushTime >= 0.5f)
             {
-                _writer.Flush();
-                _lastFlushTime = Time.unscaledTime;
+                try
+                {
+                    _writer.Flush();
+                    _lastFlushTime = Time.unscaledTime;
+                }
+                catch (Exception exception)
+                {
+                    StopAfterIoError("periodic flush", exception);
+                }
             }
         }
 
@@ -100,31 +107,81 @@ namespace Neuralife.VirtualHand.UpperLimb
             {
                 return;
             }
-            _writer.WriteLine(JsonUtility.ToJson(frame));
+            try
+            {
+                _writer.WriteLine(JsonUtility.ToJson(frame));
+            }
+            catch (Exception exception)
+            {
+                StopAfterIoError("motion frame write", exception);
+            }
         }
 
         void WriteControlEvent(UpperLimbControlEvent controlEvent)
         {
             if (_writer == null) return;
-            _writer.WriteLine(JsonUtility.ToJson(controlEvent));
-            _writer.Flush();
-            _lastFlushTime = Time.unscaledTime;
+            try
+            {
+                _writer.WriteLine(JsonUtility.ToJson(controlEvent));
+                _writer.Flush();
+                _lastFlushTime = Time.unscaledTime;
+            }
+            catch (Exception exception)
+            {
+                StopAfterIoError("control event write", exception);
+            }
         }
 
         public void StopRecording() => Close();
 
         void Close()
         {
-            if (_writer == null)
-                return;
-            if (controller)
-            {
-                controller.MotionFrameProduced -= WriteFrame;
-                controller.ControlEventProduced -= WriteControlEvent;
-            }
-            _writer.Flush();
-            _writer.Dispose();
+            StreamWriter writer = _writer;
+            if (writer == null) return;
             _writer = null;
+            Unsubscribe();
+            try
+            {
+                writer.Flush();
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError("[UpperLimbTraceRecorder] Final flush failed: " + exception.Message);
+            }
+            try
+            {
+                writer.Dispose();
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError("[UpperLimbTraceRecorder] Close failed: " + exception.Message);
+            }
+        }
+
+        void StopAfterIoError(string operation, Exception exception)
+        {
+            StreamWriter writer = _writer;
+            if (writer == null) return;
+            _writer = null;
+            Unsubscribe();
+            Debug.LogError("[UpperLimbTraceRecorder] Recording stopped after " + operation +
+                           " failed: " + exception.Message);
+            try
+            {
+                writer.Dispose();
+            }
+            catch (Exception disposeException)
+            {
+                Debug.LogError("[UpperLimbTraceRecorder] Failed to close the trace after an I/O error: " +
+                               disposeException.Message);
+            }
+        }
+
+        void Unsubscribe()
+        {
+            if (!controller) return;
+            controller.MotionFrameProduced -= WriteFrame;
+            controller.ControlEventProduced -= WriteControlEvent;
         }
     }
 }
