@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using Neuralife.VirtualHand;
+using Neuralife.VirtualHand.UpperLimb;
 
 namespace Neuralife.VirtualHand.Body
 {
@@ -68,6 +69,14 @@ namespace Neuralife.VirtualHand.Body
         bool _hasRightPreviousElbow;
         SeatedArmSolver.Solution _leftSolution;
         SeatedArmSolver.Solution _rightSolution;
+        UpperLimbArmGeometry _leftGeometry;
+        UpperLimbArmGeometry _rightGeometry;
+        UpperLimbJointAngles _leftJointAngles;
+        UpperLimbJointAngles _rightJointAngles;
+        bool _hasLeftGeometry;
+        bool _hasRightGeometry;
+        bool _leftContinuousControlActive;
+        bool _rightContinuousControlActive;
 
         /// <summary>Seat or stand the avatar.  Crossing modes auto-applies the mode's idle pose.</summary>
         public bool Seated
@@ -105,6 +114,8 @@ namespace Neuralife.VirtualHand.Body
 
             if (_currentPoseName != resolved)
                 _hasLeftPreviousElbow = _hasRightPreviousElbow = false;
+            _leftContinuousControlActive = _rightContinuousControlActive = false;
+            _hasLeftGeometry = _hasRightGeometry = false;
             _currentPoseName = resolved;
             SolveCurrentPose();
             return true;
@@ -123,6 +134,202 @@ namespace Neuralife.VirtualHand.Body
         {
             solution = side == SeatedHandSide.Left ? _leftSolution : _rightSolution;
             return solution.IsValid;
+        }
+
+        /// <summary>
+        /// Returns the calibrated seven-DOF geometry for one bound skeletal arm.
+        /// Measurements are captured from the current rig pose and kept fixed
+        /// until a named pose is applied or the caller explicitly recaptures.
+        /// </summary>
+        public bool TryGetUpperLimbGeometry(SeatedHandSide side, out UpperLimbArmGeometry geometry)
+        {
+            geometry = default;
+            if (side != SeatedHandSide.Left && side != SeatedHandSide.Right)
+                return false;
+
+            bool cached = side == SeatedHandSide.Left ? _hasLeftGeometry : _hasRightGeometry;
+            if (cached)
+            {
+                geometry = side == SeatedHandSide.Left ? _leftGeometry : _rightGeometry;
+                return geometry.IsValid;
+            }
+
+            Transform upper = side == SeatedHandSide.Left ? leftUpperArm : rightUpperArm;
+            Transform elbow = side == SeatedHandSide.Left ? leftElbow : rightElbow;
+            Transform wrist = side == SeatedHandSide.Left ? leftWrist : rightWrist;
+            Transform space = bodySpace != null ? bodySpace : transform;
+            if (!upper || !elbow || !wrist || !elbow.IsChildOf(upper) || !wrist.IsChildOf(elbow))
+                return false;
+
+            Vector3 upperSegment = elbow.position - upper.position;
+            Vector3 forearmSegment = wrist.position - elbow.position;
+            float upperLength = upperSegment.magnitude;
+            float forearmLength = forearmSegment.magnitude;
+            if (!(upperLength > 0.001f) || !(forearmLength > 0.001f))
+                return false;
+
+            float sideSign = side == SeatedHandSide.Right ? 1f : -1f;
+            Vector3 neutralUpperDirection = space.InverseTransformDirection(upperSegment).normalized;
+            Vector3 neutralForearmDirection = space.InverseTransformDirection(forearmSegment).normalized;
+            Vector3 forwardInBendPlane = Vector3.ProjectOnPlane(Vector3.forward, neutralForearmDirection);
+            if (forwardInBendPlane.sqrMagnitude < 0.000001f)
+                forwardInBendPlane = Vector3.ProjectOnPlane(Vector3.right, neutralForearmDirection);
+            if (forwardInBendPlane.sqrMagnitude < 0.000001f)
+                return false;
+            forwardInBendPlane.Normalize();
+            Vector3 elbowAxis = Vector3.Cross(neutralForearmDirection, forwardInBendPlane).normalized;
+            if (Vector3.Dot(Vector3.Cross(elbowAxis, neutralForearmDirection), forwardInBendPlane) < 0f)
+                elbowAxis = -elbowAxis;
+
+            Quaternion bodyRotationInverse = Quaternion.Inverse(space.rotation);
+            Quaternion neutralUpperRotation = bodyRotationInverse * upper.rotation;
+            Quaternion neutralForearmRotation = bodyRotationInverse * elbow.rotation;
+            Quaternion neutralHandRotation = bodyRotationInverse * wrist.rotation;
+            geometry = new UpperLimbArmGeometry
+            {
+                side = side,
+                shoulderPositionBodyM = space.InverseTransformPoint(upper.position),
+                upperArmLengthM = upperLength,
+                forearmLengthM = forearmLength,
+                neutralUpperDirectionBody = neutralUpperDirection,
+                neutralForearmDirectionBody = neutralForearmDirection,
+                neutralUpperRotationBody = neutralUpperRotation,
+                neutralForearmRotationBody = neutralForearmRotation,
+                neutralHandRelativeRotation = Quaternion.Inverse(neutralForearmRotation) * neutralHandRotation,
+                shoulderFlexionAxisBody = Vector3.left,
+                shoulderAbductionAxisBody = Vector3.forward * sideSign,
+                shoulderRotationAxisBody = neutralUpperDirection * sideSign,
+                elbowFlexionAxisBody = elbowAxis,
+                forearmLongAxisLocal = elbow.InverseTransformDirection(forearmSegment).normalized,
+                wristFlexionAxisLocal = wrist.InverseTransformDirection(space.TransformDirection(Vector3.left)).normalized,
+                wristDeviationAxisLocal = wrist.InverseTransformDirection(space.TransformDirection(Vector3.forward * sideSign)).normalized,
+                stableElbowPoleBody = Vector3.back
+            };
+
+            if (!geometry.IsValid)
+            {
+                geometry = default;
+                return false;
+            }
+            if (side == SeatedHandSide.Left)
+            {
+                _leftGeometry = geometry;
+                _hasLeftGeometry = true;
+            }
+            else
+            {
+                _rightGeometry = geometry;
+                _hasRightGeometry = true;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Applies one side's seven joint angles through this controller, which
+        /// remains the sole writer of the bound upper-arm, forearm and wrist
+        /// bones. Bone positions and scales are never altered.
+        /// </summary>
+        public bool TryApplyUpperLimbJointAngles(
+            SeatedHandSide side, UpperLimbJointAngles requested,
+            UpperLimbRomProfile rom, out UpperLimbKinematicPose pose,
+            out bool wasClamped)
+        {
+            pose = default;
+            wasClamped = false;
+            if (!TryGetUpperLimbGeometry(side, out UpperLimbArmGeometry geometry) ||
+                !UpperLimbKinematics.TryForward(geometry, requested, rom, out pose, out wasClamped))
+                return false;
+
+            Transform upper = side == SeatedHandSide.Left ? leftUpperArm : rightUpperArm;
+            Transform elbow = side == SeatedHandSide.Left ? leftElbow : rightElbow;
+            Transform wrist = side == SeatedHandSide.Left ? leftWrist : rightWrist;
+            Transform space = bodySpace != null ? bodySpace : transform;
+            upper.rotation = space.rotation * pose.upperArmRotationBody;
+            elbow.rotation = space.rotation * pose.forearmRotationBody;
+            wrist.rotation = space.rotation * pose.wristRotationBody;
+
+            SeatedArmSolver.Solution solved = new SeatedArmSolver.Solution
+            {
+                ReachStatus = SeatedArmReachStatus.Reachable,
+                ShoulderPositionMeters = pose.shoulderPositionBodyM,
+                ElbowPositionMeters = pose.elbowPositionBodyM,
+                WristPositionMeters = pose.wristPositionBodyM,
+                SolvedWristPositionMeters = pose.wristPositionBodyM,
+                ShoulderToWristMeters = Vector3.Distance(pose.shoulderPositionBodyM, pose.wristPositionBodyM),
+                SolvedReachMeters = Vector3.Distance(pose.shoulderPositionBodyM, pose.wristPositionBodyM),
+                DisplayWristSeparationMeters = 0f
+            };
+            if (side == SeatedHandSide.Left)
+            {
+                _leftJointAngles = rom.Clamp(requested, out _);
+                _leftSolution = solved;
+                _leftContinuousControlActive = true;
+                _leftPreviousElbow = pose.elbowPositionBodyM;
+                _hasLeftPreviousElbow = true;
+            }
+            else
+            {
+                _rightJointAngles = rom.Clamp(requested, out _);
+                _rightSolution = solved;
+                _rightContinuousControlActive = true;
+                _rightPreviousElbow = pose.elbowPositionBodyM;
+                _hasRightPreviousElbow = true;
+            }
+            return true;
+        }
+
+        /// <summary>Solves a body-space wrist target and applies the resulting pose on one side.</summary>
+        public bool TrySolveAndApplyUpperLimbTarget(
+            SeatedHandSide side, UpperLimbJointAngles initial,
+            Vector3 wristTargetBodyM, Quaternion wristRotationBody,
+            UpperLimbRomProfile rom, UpperLimbIkOptions options,
+            out UpperLimbIkResult result)
+        {
+            result = default;
+            if (!TryGetUpperLimbGeometry(side, out UpperLimbArmGeometry geometry))
+                return false;
+            result = UpperLimbKinematics.SolveInverse(
+                geometry, rom, initial, wristTargetBodyM, wristRotationBody, options);
+            if (!result.IsValid)
+                return false;
+            if (!TryApplyUpperLimbJointAngles(
+                    side, result.jointAngles, rom,
+                    out UpperLimbKinematicPose appliedPose, out _))
+                return false;
+            result.pose = appliedPose;
+            return true;
+        }
+
+        /// <summary>Returns the last continuous seven-DOF state accepted for one side.</summary>
+        public bool TryGetUpperLimbJointAngles(SeatedHandSide side, out UpperLimbJointAngles angles)
+        {
+            angles = default;
+            if (side == SeatedHandSide.Left && _leftContinuousControlActive)
+            {
+                angles = _leftJointAngles;
+                return true;
+            }
+            if (side == SeatedHandSide.Right && _rightContinuousControlActive)
+            {
+                angles = _rightJointAngles;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>Forces the next continuous call to measure a new neutral rig pose.</summary>
+        public void RecaptureUpperLimbNeutral(SeatedHandSide side)
+        {
+            if (side == SeatedHandSide.Left)
+            {
+                _hasLeftGeometry = false;
+                _leftContinuousControlActive = false;
+            }
+            else if (side == SeatedHandSide.Right)
+            {
+                _hasRightGeometry = false;
+                _rightContinuousControlActive = false;
+            }
         }
 
         /// <summary>Body-space shoulder position for one arm, from the presentation-default calibration.</summary>
@@ -263,8 +470,10 @@ namespace Neuralife.VirtualHand.Body
                 return false;
             float k = 1f - Mathf.Exp(-deltaTime / 0.15f);
             Transform space = bodySpace != null ? bodySpace : transform;
-            BlendArm(SeatedHandSide.Left, _leftSolution, leftElbow, leftWrist, k, space);
-            BlendArm(SeatedHandSide.Right, _rightSolution, rightElbow, rightWrist, k, space);
+            if (!_leftContinuousControlActive)
+                BlendArm(SeatedHandSide.Left, _leftSolution, leftElbow, leftWrist, k, space);
+            if (!_rightContinuousControlActive)
+                BlendArm(SeatedHandSide.Right, _rightSolution, rightElbow, rightWrist, k, space);
             return true;
         }
 

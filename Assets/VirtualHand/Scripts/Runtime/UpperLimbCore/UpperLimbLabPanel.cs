@@ -1,0 +1,359 @@
+using Neuralife.VirtualHand;
+using UnityEngine;
+
+namespace Neuralife.VirtualHand.UpperLimb
+{
+    public enum UpperLimbLabControlMode
+    {
+        JointControl = 0,
+        EndEffectorIk = 1,
+        BimanualCoordination = 2,
+        Replay = 3
+    }
+
+    /// <summary>Runtime desktop control panel for the four UpperLimbLab modes.</summary>
+    [AddComponentMenu("Neuralife/Virtual Hand/Upper Limb/Lab Panel")]
+    [DisallowMultipleComponent]
+    public sealed class UpperLimbLabPanel : MonoBehaviour
+    {
+        public BilateralUpperLimbController controller;
+        public UpperLimbReplayPlayer replayPlayer;
+        public UpperLimbLabDiagnostics diagnostics;
+        public UpperLimbLabCamera cameraController;
+        public UpperLimbLabControlMode mode = UpperLimbLabControlMode.JointControl;
+
+        Vector2 _scroll;
+        Vector3 _leftTarget;
+        Vector3 _rightTarget;
+        Quaternion _leftRotation = Quaternion.identity;
+        Quaternion _rightRotation = Quaternion.identity;
+        float _sharedHeight = 0.48f;
+        float _sharedForward = 0.48f;
+        float _handSeparation = 0.36f;
+        bool _targetsInitialized;
+        string _notice = "";
+
+        void Start()
+        {
+            if (!controller) controller = GetComponent<BilateralUpperLimbController>();
+            if (!replayPlayer) replayPlayer = GetComponent<UpperLimbReplayPlayer>();
+            if (!diagnostics) diagnostics = GetComponent<UpperLimbLabDiagnostics>();
+            if (!cameraController) cameraController = GetComponent<UpperLimbLabCamera>();
+        }
+
+        void OnGUI()
+        {
+            if (!controller)
+                return;
+            EnsureTargetState();
+            float width = Mathf.Min(720f, Screen.width - 24f);
+            float height = Mathf.Min(900f, Screen.height - 24f);
+            GUILayout.BeginArea(new Rect(12f, 12f, width, height), GUI.skin.box);
+            GUILayout.Label("NEURALIFE  /  UPPER LIMB LAB", GUI.skin.box);
+            GUILayout.Label("双侧 7-DOF · FK / IK · 腕手路由 · provenance v1");
+            DrawToolbar();
+            GUILayout.Label("ROM: 工程仿真范围，不代表临床正常值或个体处方。骨骼长度来自当前绑定姿态。", GUI.skin.box);
+            _scroll = GUILayout.BeginScrollView(_scroll, false, true);
+
+            switch (mode)
+            {
+                case UpperLimbLabControlMode.JointControl:
+                    DrawJointControls();
+                    break;
+                case UpperLimbLabControlMode.EndEffectorIk:
+                    DrawEndEffectorControls();
+                    break;
+                case UpperLimbLabControlMode.BimanualCoordination:
+                    DrawBimanualControls();
+                    break;
+                case UpperLimbLabControlMode.Replay:
+                    DrawReplayControls();
+                    break;
+            }
+
+            GUILayout.EndScrollView();
+            DrawStatus();
+            GUILayout.EndArea();
+        }
+
+        void DrawToolbar()
+        {
+            GUILayout.BeginHorizontal();
+            DrawModeButton("关节", UpperLimbLabControlMode.JointControl);
+            DrawModeButton("末端 IK", UpperLimbLabControlMode.EndEffectorIk);
+            DrawModeButton("双侧协调", UpperLimbLabControlMode.BimanualCoordination);
+            DrawModeButton("回放", UpperLimbLabControlMode.Replay);
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button(cameraController && cameraController.IsFirstPerson ? "切到第三人称" : "切到第一人称"))
+                cameraController?.ToggleView();
+            if (GUILayout.Button(diagnostics && diagnostics.ShowDiagnostics ? "隐藏骨骼诊断" : "显示骨骼诊断"))
+            {
+                if (diagnostics) diagnostics.ShowDiagnostics = !diagnostics.ShowDiagnostics;
+            }
+            if (GUILayout.Button("复位中立"))
+            {
+                controller.TrySetBilateralJointAngles(
+                    UpperLimbJointAngles.Neutral, UpperLimbJointAngles.Neutral, out _, out _);
+                _notice = "两侧关节目标已回到捕获中立位。";
+            }
+            GUILayout.EndHorizontal();
+        }
+
+        void DrawModeButton(string label, UpperLimbLabControlMode selected)
+        {
+            Color previous = GUI.backgroundColor;
+            if (mode == selected) GUI.backgroundColor = new Color(0.35f, 0.68f, 0.92f);
+            if (GUILayout.Button(label, GUILayout.Height(32f)))
+                mode = selected;
+            GUI.backgroundColor = previous;
+        }
+
+        void DrawJointControls()
+        {
+            GUILayout.BeginHorizontal();
+            DrawJointSide(SeatedHandSide.Left);
+            DrawJointSide(SeatedHandSide.Right);
+            GUILayout.EndHorizontal();
+        }
+
+        void DrawJointSide(SeatedHandSide side)
+        {
+            bool left = side == SeatedHandSide.Left;
+            UpperLimbJointAngles target = left ? controller.leftTarget : controller.rightTarget;
+            UpperLimbRomProfile profile = controller.romProfile;
+            bool changed = false;
+            GUILayout.BeginVertical(GUI.skin.box, GUILayout.MinWidth(300f));
+            GUILayout.Label(left ? "左上肢 · 独立关节控制" : "右上肢 · 独立关节控制", GUI.skin.box);
+            for (int dof = 0; dof < 7; dof++)
+            {
+                UpperLimbAngleRange range = GetRange(profile, dof);
+                float value = Slider(GetDofLabel(dof), target.Get(dof), range);
+                if (Mathf.Abs(value - target.Get(dof)) > 0.001f)
+                {
+                    target = target.With(dof, value);
+                    changed = true;
+                }
+            }
+            if (changed)
+            {
+                if (controller.TrySetJointAngles(side, target, out _, out bool clamped) && clamped)
+                    _notice = (left ? "左" : "右") + "侧已按 ROM 范围裁剪。";
+            }
+            GUILayout.EndVertical();
+        }
+
+        void DrawEndEffectorControls()
+        {
+            GUILayout.Label("目标位置与朝向均在骨盆参考系中输入；每次拖动只提交新目标，求解器保留上帧连续性。", GUI.skin.box);
+            GUILayout.BeginHorizontal();
+            DrawEndEffectorSide(SeatedHandSide.Left);
+            DrawEndEffectorSide(SeatedHandSide.Right);
+            GUILayout.EndHorizontal();
+        }
+
+        void DrawEndEffectorSide(SeatedHandSide side)
+        {
+            bool left = side == SeatedHandSide.Left;
+            ref Vector3 target = ref (left ? ref _leftTarget : ref _rightTarget);
+            ref Quaternion rotation = ref (left ? ref _leftRotation : ref _rightRotation);
+            bool changed = false;
+            GUILayout.BeginVertical(GUI.skin.box, GUILayout.MinWidth(300f));
+            GUILayout.Label(left ? "左腕末端目标 (m)" : "右腕末端目标 (m)", GUI.skin.box);
+            changed |= EditPosition("X", ref target.x, -0.85f, 0.85f);
+            changed |= EditPosition("Y", ref target.y, -0.25f, 1.45f);
+            changed |= EditPosition("Z", ref target.z, -0.75f, 0.95f);
+            Vector3 euler = rotation.eulerAngles;
+            float pitch = Slider("俯仰", SignedAngle(euler.x), new UpperLimbAngleRange(-90f, 90f));
+            float yaw = Slider("偏航", SignedAngle(euler.y), new UpperLimbAngleRange(-180f, 180f));
+            float roll = Slider("滚转", SignedAngle(euler.z), new UpperLimbAngleRange(-90f, 90f));
+            if (Mathf.Abs(pitch - SignedAngle(euler.x)) > 0.001f ||
+                Mathf.Abs(yaw - SignedAngle(euler.y)) > 0.001f ||
+                Mathf.Abs(roll - SignedAngle(euler.z)) > 0.001f)
+            {
+                rotation = Quaternion.Euler(pitch, yaw, roll);
+                changed = true;
+            }
+            if (changed && controller.TrySetWristTarget(side, target, rotation, out UpperLimbIkResult result))
+                _notice = (left ? "左" : "右") + "IK: " + result.status +
+                          " · 位置残差 " + result.positionResidualM.ToString("F3") + " m · 朝向残差 " +
+                          result.orientationResidualDeg.ToString("F1") + "°";
+            GUILayout.EndVertical();
+        }
+
+        void DrawBimanualControls()
+        {
+            GUILayout.Label("双手可同时到达不同目标；下列联动参数可共同搬运，也可用关节模式设置非对称动作。", GUI.skin.box);
+            bool changed = false;
+            GUILayout.BeginVertical(GUI.skin.box);
+            changed |= EditScalar("共同高度 (m)", ref _sharedHeight, 0.15f, 1.15f);
+            changed |= EditScalar("共同前伸 (m)", ref _sharedForward, -0.10f, 0.80f);
+            changed |= EditScalar("双手间距 (m)", ref _handSeparation, 0.08f, 0.95f);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("共同前伸"))
+            {
+                _sharedHeight = 0.50f;
+                _sharedForward = 0.50f;
+                changed = true;
+            }
+            if (GUILayout.Button("镜像到肩宽"))
+            {
+                _handSeparation = 0.36f;
+                changed = true;
+            }
+            GUILayout.EndHorizontal();
+            GUILayout.EndVertical();
+
+            if (changed)
+            {
+                float half = _handSeparation * 0.5f;
+                _leftTarget = new Vector3(-half, _sharedHeight, _sharedForward);
+                _rightTarget = new Vector3(half, _sharedHeight, _sharedForward);
+                controller.TrySetWristTarget(SeatedHandSide.Left, _leftTarget, _leftRotation, out _);
+                controller.TrySetWristTarget(SeatedHandSide.Right, _rightTarget, _rightRotation, out _);
+                _notice = "双侧目标已同步提交；左右关节状态仍分别保留。";
+            }
+            GUILayout.BeginHorizontal();
+            DrawCurrentPoseSummary(SeatedHandSide.Left);
+            DrawCurrentPoseSummary(SeatedHandSide.Right);
+            GUILayout.EndHorizontal();
+        }
+
+        void DrawReplayControls()
+        {
+            GUILayout.BeginVertical(GUI.skin.box);
+            GUILayout.Label(replayPlayer ? replayPlayer.Status : "Replay Player is not bound.");
+            if (replayPlayer)
+            {
+                GUILayout.Label("帧数: " + replayPlayer.FrameCount + " · 下一帧: " + replayPlayer.NextFrameIndex);
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("加载并播放"))
+                {
+                    if (!replayPlayer.TryLoad(out string error)) _notice = error;
+                    else if (!replayPlayer.Play()) _notice = replayPlayer.Status;
+                }
+                if (GUILayout.Button(replayPlayer.IsPlaying ? "暂停" : "继续"))
+                {
+                    if (replayPlayer.IsPlaying) replayPlayer.Pause();
+                    else if (!replayPlayer.Play()) _notice = replayPlayer.Status;
+                }
+                if (GUILayout.Button("单步"))
+                {
+                    if (!replayPlayer.Step()) _notice = replayPlayer.Status;
+                }
+                if (GUILayout.Button("停止")) replayPlayer.Stop();
+                GUILayout.EndHorizontal();
+            }
+            GUILayout.Label("回放文件逐行校验 schemaVersion、来源标记、侧别、时间戳和关节值；当前样例标记为模拟回放。", GUI.skin.box);
+            GUILayout.EndVertical();
+        }
+
+        void DrawStatus()
+        {
+            string left = controller.LeftHandInputAccepted ? "左手路由: 已接收" : "左手路由: 等待/拒绝";
+            string right = controller.RightHandInputAccepted ? "右手路由: 已接收" : "右手路由: 等待/拒绝";
+            GUILayout.Label(left + "    " + right, GUI.skin.box);
+            if (!string.IsNullOrEmpty(controller.LastAdmissionError))
+                GUILayout.Label(controller.LastAdmissionError, GUI.skin.box);
+            if (!string.IsNullOrEmpty(_notice))
+                GUILayout.Label(_notice, GUI.skin.box);
+            GUILayout.Label("来源: " + controller.inputProvenance + " · 不代表设备测量或临床评价。", GUI.skin.box);
+        }
+
+        void DrawCurrentPoseSummary(SeatedHandSide side)
+        {
+            UpperLimbJointAngles angles = side == SeatedHandSide.Left
+                ? controller.LeftCurrent : controller.RightCurrent;
+            GUILayout.BeginVertical(GUI.skin.box);
+            GUILayout.Label((side == SeatedHandSide.Left ? "左侧" : "右侧") + "当前关节角 (°)");
+            GUILayout.Label("肩屈/展/旋 " + angles.shoulderFlexionDeg.ToString("F0") + " / " +
+                angles.shoulderAbductionDeg.ToString("F0") + " / " + angles.shoulderRotationDeg.ToString("F0"));
+            GUILayout.Label("肘/前臂旋/腕屈/偏 " + angles.elbowFlexionDeg.ToString("F0") + " / " +
+                angles.forearmPronationDeg.ToString("F0") + " / " + angles.wristFlexionDeg.ToString("F0") + " / " +
+                angles.wristDeviationDeg.ToString("F0"));
+            GUILayout.EndVertical();
+        }
+
+        void EnsureTargetState()
+        {
+            if (_targetsInitialized || !controller || !controller.bodyController || !controller.romProfile.IsValid)
+                return;
+            if (TryGetPose(SeatedHandSide.Left, out UpperLimbKinematicPose left))
+            {
+                _leftTarget = left.wristPositionBodyM;
+                _leftRotation = left.wristRotationBody;
+            }
+            if (TryGetPose(SeatedHandSide.Right, out UpperLimbKinematicPose right))
+            {
+                _rightTarget = right.wristPositionBodyM;
+                _rightRotation = right.wristRotationBody;
+            }
+            _targetsInitialized = true;
+        }
+
+        bool TryGetPose(SeatedHandSide side, out UpperLimbKinematicPose pose)
+        {
+            pose = default;
+            return controller.bodyController.TryGetUpperLimbGeometry(side, out UpperLimbArmGeometry geometry) &&
+                UpperLimbKinematics.TryForward(geometry,
+                    side == SeatedHandSide.Left ? controller.LeftCurrent : controller.RightCurrent,
+                    controller.romProfile, out pose, out _);
+        }
+
+        static bool EditPosition(string label, ref float value, float min, float max)
+        {
+            float next = Slider(label, value, new UpperLimbAngleRange(min, max));
+            bool changed = Mathf.Abs(next - value) > 0.0001f;
+            value = next;
+            return changed;
+        }
+
+        static bool EditScalar(string label, ref float value, float min, float max)
+        {
+            return EditPosition(label, ref value, min, max);
+        }
+
+        static float Slider(string label, float value, UpperLimbAngleRange range)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(label, GUILayout.Width(100f));
+            float result = GUILayout.HorizontalSlider(value, range.minDeg, range.maxDeg);
+            GUILayout.Label(result.ToString("F1"), GUILayout.Width(50f));
+            GUILayout.EndHorizontal();
+            return result;
+        }
+
+        static UpperLimbAngleRange GetRange(UpperLimbRomProfile profile, int index)
+        {
+            switch (index)
+            {
+                case 0: return profile.shoulderFlexion;
+                case 1: return profile.shoulderAbduction;
+                case 2: return profile.shoulderRotation;
+                case 3: return profile.elbowFlexion;
+                case 4: return profile.forearmPronation;
+                case 5: return profile.wristFlexion;
+                default: return profile.wristDeviation;
+            }
+        }
+
+        static string GetDofLabel(int index)
+        {
+            switch (index)
+            {
+                case 0: return "肩屈伸";
+                case 1: return "肩外展";
+                case 2: return "肩旋转";
+                case 3: return "肘屈伸";
+                case 4: return "前臂旋前";
+                case 5: return "腕屈伸";
+                default: return "腕桡尺偏";
+            }
+        }
+
+        static float SignedAngle(float angle)
+        {
+            return Mathf.DeltaAngle(0f, angle);
+        }
+    }
+}

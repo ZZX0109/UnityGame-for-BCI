@@ -1,0 +1,14 @@
+{
+    "schemaVersion": 1,
+    "passed": true,
+    "targetsAccepted": true,
+    "leftHandInputAccepted": true,
+    "rightHandInputAccepted": true,
+    "leftReachedTarget": true,
+    "rightReachedTarget": true,
+    "sourceProvenance": 2,
+    "leftProvenance": 2,
+    "rightProvenance": 2,
+    "leftHasMeasuredInput": false,
+    "rightHasMeasuredInput": false
+}
