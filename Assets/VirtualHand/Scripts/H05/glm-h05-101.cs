@@ -173,5 +173,61 @@ namespace Neuralife.VirtualHand.H05
             }
             return world;
         }
+
+        /// <summary>
+        /// r3 (review): builds a runtime skeleton from the REAL Elena rig
+        /// profile asset — the 69-bone hierarchy is derived from the bone
+        /// paths (a parent path is a path prefix of its child) and the
+        /// bind pose comes from the asset's openLocal rotations. This
+        /// makes the retarget surface run on the actual imported Elena
+        /// skeleton rather than a synthetic test chain. Bone joint ids are
+        /// 1-based positions in the profile's bone array; the parent is
+        /// the nearest declared ancestor path. Returns null if the
+        /// profile is null or carries no bones.
+        /// </summary>
+        public static GLMH05101Runtime FromElenaProfile(
+            ElenaNativeRigProfile profile, out string[] bonePaths)
+        {
+            bonePaths = Array.Empty<string>();
+            if (profile == null || profile.bones == null || profile.bones.Length == 0)
+                return null;
+
+            var nativeBones = profile.bones;
+            var skeleton = new List<(int jointId, int parentIndex)>();
+            var pathToIndex = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (int i = 0; i < nativeBones.Length; i++)
+            {
+                string path = nativeBones[i].path;
+                if (string.IsNullOrEmpty(path))
+                    throw new ArgumentException(
+                        $"Elena bone {i} carries no path", nameof(profile));
+                // Parent = the longest already-declared path that is a
+                // strict path-prefix of this bone's path; none = root (-1).
+                int parentIndex = -1;
+                int lastSlash = path.LastIndexOf('/');
+                while (lastSlash >= 0)
+                {
+                    string ancestor = path.Substring(0, lastSlash);
+                    if (pathToIndex.TryGetValue(ancestor, out int found))
+                    {
+                        parentIndex = found;
+                        break;
+                    }
+                    lastSlash = ancestor.LastIndexOf('/');
+                }
+                skeleton.Add((i + 1, parentIndex)); // joint ids are 1-based
+                pathToIndex[path] = i;
+            }
+
+            var runtime = new GLMH05101Runtime(skeleton);
+            for (int i = 0; i < nativeBones.Length; i++)
+            {
+                runtime.DeclareBindPose(i + 1, nativeBones[i].openLocal, Quaternion.identity);
+            }
+            bonePaths = new string[nativeBones.Length];
+            for (int i = 0; i < nativeBones.Length; i++)
+                bonePaths[i] = nativeBones[i].path;
+            return runtime;
+        }
     }
 }

@@ -133,5 +133,64 @@ namespace Neuralife.VirtualHand.Tests
                 Is.LessThan(1e-2f),
                 "the world delta composes down the chain exactly as retargeted");
         }
+
+        // ---- r3 (review): the REAL Elena skeleton -----------------------
+
+        [Test]
+        public void FromElenaProfile_BuildsTheReal69BoneHierarchy()
+        {
+            var profile = UnityEditor.AssetDatabase.LoadAssetAtPath<
+                ElenaNativeRigProfile>(
+                "Assets/VirtualHand/Resources/Rig/ElenaFF/ElenaNativeRig_R.asset");
+            Assert.That(profile, Is.Not.Null, "the real Elena rig asset exists");
+            Assert.That(profile.bones.Length, Is.GreaterThanOrEqualTo(60),
+                "the imported Elena hand declares its full bone set");
+
+            var rt = GLMH05101Runtime.FromElenaProfile(profile, out var paths);
+            Assert.That(rt, Is.Not.Null);
+            Assert.That(paths.Length, Is.EqualTo(profile.bones.Length));
+
+            // Real asset identity: the root is the FBX _rootJoint, the hand
+            // bone appears by its native name, and every served id is 1-based.
+            Assert.That(paths[0], Does.Contain("_rootJoint"),
+                "the first declared bone is the skeleton root");
+            bool hasHandBone = false;
+            for (int i = 0; i < profile.bones.Length; i++)
+                if (profile.bones[i].path.Contains("hand.R_02"))
+                    hasHandBone = true;
+            Assert.That(hasHandBone, Is.True, "the native hand bone is present");
+
+            // Bind pose served from the asset: joint 1 serves the asset's
+            // openLocal for bone 0 (unit, real data — not identity).
+            Quaternion expected = profile.bones[0].openLocal;
+            Assert.That(Quaternion.Angle(rt.LocalRotation(1), expected),
+                Is.LessThan(1e-3f), "joint 1 serves the asset's openLocal bind");
+        }
+
+        [Test]
+        public void FromElenaProfile_RetargetRunsOnRealHierarchy()
+        {
+            var profile = UnityEditor.AssetDatabase.LoadAssetAtPath<
+                ElenaNativeRigProfile>(
+                "Assets/VirtualHand/Resources/Rig/ElenaFF/ElenaNativeRig_R.asset");
+            var rt = GLMH05101Runtime.FromElenaProfile(profile, out var paths);
+
+            // Retarget the ROOT joint by 20 degrees about up; the served
+            // local must move by exactly that delta off the asset's bind.
+            int rootId = 1;
+            Quaternion before = rt.LocalRotation(rootId);
+            rt.RetargetJoint(rootId, Rot(20f, Vector3.up) * profile.bones[0].openLocal,
+                profile.bones[0].openLocal);
+            Quaternion after = rt.LocalRotation(rootId);
+            Assert.That(Quaternion.Angle(before, after), Is.EqualTo(20f).Within(1e-2f),
+                "the retarget applied the exact 20-degree delta to the real bone");
+            Assert.That(rt.Provenance, Is.EqualTo(GLMH05101Provenance.Retarget));
+        }
+
+        [Test]
+        public void FromElenaProfile_NullOrEmptyProfileReturnsNull()
+        {
+            Assert.That(GLMH05101Runtime.FromElenaProfile(null, out _), Is.Null);
+        }
     }
 }

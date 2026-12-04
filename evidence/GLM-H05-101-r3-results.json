@@ -1,0 +1,48 @@
+{
+  "task": "GLM-H05-101",
+  "round": "r3 real-Elena-skeleton factory",
+  "suite": "Neuralife.VirtualHand.Tests.GLMH05101RuntimeTests",
+  "platform": "EditMode",
+  "total": 9,
+  "passed": 9,
+  "failed": 0,
+  "cases": [
+    {
+      "name": "AxisCompensation_ComposesBeforeBind",
+      "result": "Passed"
+    },
+    {
+      "name": "BindPoseDeclaration_IsServedAsIs",
+      "result": "Passed"
+    },
+    {
+      "name": "ChainWorldComposition_MatchesSourceWorldDelta",
+      "result": "Passed"
+    },
+    {
+      "name": "FromElenaProfile_BuildsTheReal69BoneHierarchy",
+      "result": "Passed"
+    },
+    {
+      "name": "FromElenaProfile_NullOrEmptyProfileReturnsNull",
+      "result": "Passed"
+    },
+    {
+      "name": "FromElenaProfile_RetargetRunsOnRealHierarchy",
+      "result": "Passed"
+    },
+    {
+      "name": "R2_JointIdsAreCopied_DuplicatesRefused",
+      "result": "Passed"
+    },
+    {
+      "name": "Refusals_LeavePriorStateUntouched",
+      "result": "Passed"
+    },
+    {
+      "name": "Retarget_ReproducesTheSourceDelta_InTargetFrame",
+      "result": "Passed"
+    }
+  ],
+  "receipt_source": "evidence/targeted.xml (NUnit XML, this run)"
+}
