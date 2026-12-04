@@ -3,8 +3,8 @@
   "result": "BLOCKED",
   "authority": {
     "blackboardPath": "C:\\Users\\Ait\\Desktop\\Neuralife\\ops\\virtual-hand-dev\\blackboard.md",
-    "blackboardVersion": 2502,
-    "blackboardSha256": "303f4ec634c5225eb8f330220c701516629004d4bfd8737a4a5d56f25a72660d",
+    "blackboardVersion": 2507,
+    "blackboardSha256": "331add79bba7e66c9a6c0ca8ddfdf470df082d93b8115f740d864285386af6c4",
     "taskId": "EXT-FREE-HAND-SANDBOX",
     "taskState": "BLOCKED",
     "taskVersion": 5,
@@ -104,8 +104,8 @@
     {
       "id": "GLM-H10-110",
       "required": "GLM-H10-110 ACCEPTED",
-      "state": "REWORK",
-      "taskVersion": 18,
+      "state": "REVIEW_PENDING",
+      "taskVersion": 20,
       "specVersion": 2,
       "satisfied": false
     },
@@ -144,5 +144,5 @@
     "Run this script with --blackboard pointing to blackboard.md and --spec pointing to the immutable FreeHandSandbox task spec.",
     "Compare every dependency state with ACCEPTED and verify the one-SHA H08/H09/H10/H11 gate before enabling object tasks."
   ],
-  "capturedAtUtc": "2026-12-04T14:46:40.626962+00:00"
+  "capturedAtUtc": "2026-12-04T15:05:52.289195+00:00"
 }
