@@ -282,5 +282,53 @@ namespace Neuralife.VirtualHand.Tests
             Assert.Throws<InvalidOperationException>(() => rt.AddPayload(
                 GLMH18101ControlClass.Derived, Ramp(0f)), "sealed: no attach");
         }
+
+        // ------------------------------------------------------------------
+        // Rework 4 (hour-review): the digest is culture-invariant — an
+        // identical session seals to the SAME digest under a decimal-comma
+        // culture, and replay stays identical across the switch.
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void R4_DigestIsStableAcrossLocaleSwitch_AndReplayIdentical()
+        {
+            // Build + seal under the invariant culture (the reference).
+            GLMH18101Recording reference;
+            var saved = System.Threading.Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture =
+                    System.Globalization.CultureInfo.InvariantCulture;
+                var rt = new GLMH18101Runtime();
+                rt.Record(1.25, GLMH18101Provenance.Device, GLMH18101Authority.Authoritative,
+                    AllValid(), null, GLMH18101ControlClass.Raw, Ramp(0f));
+                reference = rt.Seal();
+
+                // Decimal-comma culture: the exact counterexample culture.
+                var comma = (System.Globalization.CultureInfo)
+                    System.Globalization.CultureInfo.InvariantCulture.Clone();
+                comma.NumberFormat.NumberDecimalSeparator = ",";
+                System.Threading.Thread.CurrentThread.CurrentCulture = comma;
+
+                var rt2 = new GLMH18101Runtime();
+                rt2.Record(1.25, GLMH18101Provenance.Device, GLMH18101Authority.Authoritative,
+                    AllValid(), null, GLMH18101ControlClass.Raw, Ramp(0f));
+                var resealed = rt2.Seal();
+                Assert.AreEqual(reference.Digest, resealed.Digest,
+                    "decimal-comma culture must not change the artefact identity");
+
+                // Replay of the reference under the comma culture is verbatim.
+                var rt3 = new GLMH18101Runtime();
+                int n = rt3.ReplayVia(reference, out var first);
+                Assert.AreEqual(1, n);
+                Assert.AreEqual(reference.Frames[0].TimestampSeconds, first.TimestampSeconds);
+                Assert.AreEqual(reference.Frames[0].Payload(GLMH18101ControlClass.Raw),
+                    first.Payload(GLMH18101ControlClass.Raw));
+            }
+            finally
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = saved;
+            }
+        }
     }
 }

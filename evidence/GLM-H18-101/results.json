@@ -10,5 +10,14 @@
     ],
     "testRun": "10/10 EditMode (7 prior + 3 new)",
     "evidence": "evidence/GLM-H18-101/rework3.xml"
+  },
+  "rework4": {
+    "reviewDate": "2026-12-05T00:50+08:00",
+    "defectFixed": "ComputeDigest formats the timestamp (and the hex hash output) with InvariantCulture - previously TimestampSeconds.ToString(\"R\") picked up the current culture, so an identical session sealed to DIFFERENT digests under a decimal-comma locale; the artefact identity is now portable across machines/locales",
+    "testsAdded": [
+      "R4_DigestIsStableAcrossLocaleSwitch_AndReplayIdentical"
+    ],
+    "testRun": "11/11 EditMode (10 prior + 1 new); regression builds+seals the same session under InvariantCulture and a decimal-comma culture and asserts identical digests, then proves replay stays verbatim across the switch",
+    "evidence": "evidence/GLM-H18-101/rework4.xml"
   }
 }

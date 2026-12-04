@@ -368,7 +368,10 @@ namespace Neuralife.VirtualHand.H18
             var sb = new StringBuilder();
             foreach (var f in _frames)
             {
-                sb.Append(f.TimestampSeconds.ToString("R")).Append('|')
+                // r4: locale-switch regression — every numeric digest field
+                // formats invariantly, so a decimal-comma culture cannot
+                // change the artefact identity.
+                sb.Append(f.TimestampSeconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append('|')
                   .Append(f.Source).Append('|').Append(f.Authority).Append('|');
                 foreach (bool v in f.Validity) sb.Append(v ? '1' : '0');
                 sb.Append('|');
@@ -393,7 +396,7 @@ namespace Neuralife.VirtualHand.H18
                 hash ^= c;
                 hash *= 1099511628211UL;
             }
-            return hash.ToString("x16");
+            return hash.ToString("x16", System.Globalization.CultureInfo.InvariantCulture);
         }
 
         /// <summary>
