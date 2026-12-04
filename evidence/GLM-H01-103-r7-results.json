@@ -1,0 +1,14 @@
+{
+  "task": "GLM-H01-103",
+  "round": "r7 hour00: frame fix verified by probe - BakeMesh(true) IS renderer-local on this rig (probe: after moving the rig to (3,-2,7), no vertex lies near the world root bone, nearest vertex to the LOCAL root bone at 0.108 m); root cause of the residual 0.39 m errors was SCALE not frame: renderer.lossyScale=0.1516, so renderer-local posedLen was ~3.3x the world restLengths contract, 68 segments falsely flagged overstretch and the whole cloud contracted; fix = length judgment in WORLD space (restLengths contract) + displacement in the renderer-local cloud with renderer-local anchors; deficitFactor is a dimensionless ratio valid in both frames",
+  "platform": "EditMode",
+  "total": 13,
+  "passed": 13,
+  "hour00_demands": [
+    "frame: bone endpoints pulled through renderer.worldToLocalMatrix into the SAME renderer-local frame as the baked cloud (probe-verified BakeMesh(true) is renderer-local on Unity 2022.3)",
+    "scale: segment overstretch judged in world space against the world restLengths contract; vertex displacement applied in the renderer-local cloud; unbound vertices move exactly 0; mixed-weight vertices follow Lerp(before, contracted, w) exactly (<1e-4 m)",
+    "rigid-motion consistency: two corrections before/after moving+rotating the rig produce identical renderer-local snapshots (<1e-3 m worst drift)",
+    "tool scope unchanged: writes only a caller-supplied task-owned snapshot; no production runtime consumer"
+  ],
+  "receipt_source": "evidence/targeted.xml (NUnit XML, this run)"
+}

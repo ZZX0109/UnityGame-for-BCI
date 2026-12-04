@@ -260,16 +260,20 @@ namespace Neuralife.VirtualHand.Tests
         // respect the bound, with before/after metrics on the real rig and
         // preservation asserted on the production renderer.
 
-        // ---- rework 6 (hour23): the corrective path is a TOOL on a
-        // task-owned world-space posed snapshot. Three tests: (A) asserted
-        // contraction ratio with consistent posed-space readback, (B) world
-        // transform counterexample, (C) mixed-weight proportional response.
+        // ---- rework 7 (hour00): the corrective path is a TOOL on a
+        // task-owned RENDERER-LOCAL posed snapshot. BakeMesh bakes the
+        // skinned vertices in the renderer-LOCAL frame (Unity 2022.3 docs),
+        // so the tests read back the same frame and pull the bone anchors
+        // into it with renderer.transform.worldToLocalMatrix. Three tests:
+        // (A) exact per-vertex weight-interpolated contraction in that one
+        // frame, (B) frame-consistency under a rigid world transform of
+        // the rig, (C) mixed-weight proportional response.
 
-        /// <summary>Bakes the REAL posed cloud (world space) of the current pose.</summary>
+        /// <summary>Bakes the REAL posed cloud (renderer-local) of the current pose.</summary>
         static UnityEngine.Mesh BakePosed(UnityEngine.SkinnedMeshRenderer smr)
         {
             var baked = new UnityEngine.Mesh();
-            smr.BakeMesh(baked, true); // true = world-space vertices
+            smr.BakeMesh(baked, true); // renderer-local per Unity 2022.3 docs
             return baked;
         }
 
@@ -300,7 +304,7 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
-        public void R6_Corrective_AssertsContractionRatio_InPosedSpace()
+        public void R7_Corrective_AssertsWeightInterpolatedContraction_InRendererLocalFrame()
         {
             var readback = BuildReadback(_smr);
             var bones = _smr.bones;
@@ -319,8 +323,7 @@ namespace Neuralife.VirtualHand.Tests
             pip.position = mcp.position + dir * (float)(restPip * 1.5);
             double posedLength = (pip.position - mcp.position).magnitude;
 
-            // The correction runs on — and its output is read back in — the
-            // SAME world-space posed cloud: zero frame mixing anywhere.
+            // BEFORE cloud: renderer-local, same frame the tool corrects in.
             var beforeWorld = BakePosed(_smr);
             var beforeVerts = beforeWorld.vertices;
             var snapshot = new UnityEngine.Mesh();
@@ -330,17 +333,17 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(corrected, Is.GreaterThanOrEqualTo(1),
                 "the authored overstretch is corrected");
 
-            // Asserted CONTRACTION FORMULA per vertex: for every vertex
-            // with ANY weight on the anchor bone, the corrected position is
-            // exactly Lerp(before, contracted, w) — the declared
-            // weight-interpolated contraction, recomputed independently
-            // here in the SAME posed world frame. Mixed weights are the
-            // general case on this rig; the formula covers them all.
+            // Per-vertex assertion: for every vertex with ANY weight on the
+            // anchor bone, the corrected position is exactly
+            // Lerp(before, contracted, w) — recomputed here INDEPENDENTLY
+            // in the renderer-local frame (anchor pulled through
+            // worldToLocalMatrix, matching the tool's own frame handling).
             var afterVerts = snapshot.vertices;
             var bw = _smr.sharedMesh.boneWeights;
             int mcpSlot = System.Array.IndexOf(bones, mcp);
             double deficitFactor = (restLengths[pipSlot] * 1.15) / posedLength;
-            Vector3 from = mcp.position;
+            Vector3 from = _smr.transform.worldToLocalMatrix.MultiplyPoint3x4(
+                mcp.position);
             double worst = 0.0;
             int checkedCount = 0;
             for (int v = 0; v < afterVerts.Length; v++)
@@ -360,13 +363,13 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(worst, Is.LessThan(1e-4),
                 "every anchor-bound vertex follows the declared "
                 + "weight-interpolated contraction exactly in the SAME "
-                + "posed frame (worst " + worst.ToString("F6") + " m)");
+                + "renderer-local frame (worst " + worst.ToString("F6") + " m)");
             UnityEngine.Object.DestroyImmediate(beforeWorld);
             UnityEngine.Object.DestroyImmediate(snapshot);
         }
 
         [Test]
-        public void R6_Corrective_WorldTransformInvariance()
+        public void R7_Corrective_FrameConsistencyUnderRigidBodyMotion()
         {
             var readback = BuildReadback(_smr);
             var bones = _smr.bones;
@@ -374,56 +377,56 @@ namespace Neuralife.VirtualHand.Tests
             Transform mcp = pip.parent;
             Assert.That(pip, Is.Not.Null);
 
-            // WORLD TRANSFORM counterexample: move AND rotate the whole
-            // hand root; the correction must act in world space and stay
-            // invariant to where the rig sits or how it is oriented.
-            _hand.transform.position = new Vector3(3f, -2f, 7f);
-            _hand.transform.rotation = Quaternion.Euler(40f, 25f, 10f);
-
             double[] restLengths = HierarchyRestLengths(bones);
             double restPip = (pip.position - mcp.position).magnitude;
             Vector3 dir = (pip.position - mcp.position).normalized;
             pip.position = mcp.position + dir * (float)(restPip * 1.5);
             double posedLength = (pip.position - mcp.position).magnitude;
 
-            var beforeWorld = BakePosed(_smr);
-            var beforeVerts = beforeWorld.vertices;
-            var snapshot = new UnityEngine.Mesh();
-            snapshot.vertices = (Vector3[])beforeVerts.Clone();
-            int corrected = readback.CorrectRealStretchOnMesh(
-                snapshot, _smr, bones, restLengths, 1.15);
-            Assert.That(corrected, Is.GreaterThanOrEqualTo(1),
-                "the correction fires under a non-identity world transform");
+            // RIGID-BODY MOTION counterexample: placing the rig somewhere
+            // else in the world must not change a correction that lives in
+            // the renderer-local frame. Run ONE correction, then move the
+            // rig and run it again: both snapshots must be identical.
+            var before1 = BakePosed(_smr);
+            var snap1 = new UnityEngine.Mesh();
+            snap1.vertices = (Vector3[])before1.vertices.Clone();
+            int corrected1 = readback.CorrectRealStretchOnMesh(
+                snap1, _smr, bones, restLengths, 1.15);
+            Assert.That(corrected1, Is.GreaterThanOrEqualTo(1));
 
-            var afterVerts = snapshot.vertices;
-            var bw = _smr.sharedMesh.boneWeights;
-            int mcpSlot = System.Array.IndexOf(bones, mcp);
-            double deficitFactor = (restLengths[System.Array.IndexOf(bones, pip)] * 1.15)
-                / posedLength;
-            Vector3 from = mcp.position;
-            double worst = 0.0; int checkedCount = 0;
-            for (int v = 0; v < afterVerts.Length; v++)
-            {
-                float w = WeightFor(bw[v], mcpSlot);
-                if (w <= 0f) continue;
-                Vector3 contracted = from + (beforeVerts[v] - from)
-                    * (float)deficitFactor;
-                Vector3 expected = Vector3.LerpUnclamped(
-                    beforeVerts[v], contracted, w);
+            _hand.transform.position = new Vector3(3f, -2f, 7f);
+            _hand.transform.rotation = Quaternion.Euler(40f, 25f, 10f);
+
+            var before2 = BakePosed(_smr);
+            var snap2 = new UnityEngine.Mesh();
+            snap2.vertices = (Vector3[])before2.vertices.Clone();
+            int corrected2 = readback.CorrectRealStretchOnMesh(
+                snap2, _smr, bones, restLengths, 1.15);
+            Assert.That(corrected2, Is.EqualTo(corrected1),
+                "the same authored overstretch is corrected after the move");
+
+            // The renderer-local correction frames agree vertex-for-vertex:
+            // a frame bug (world endpoints vs local vertices) would drift
+            // exactly by the rig offset (3,-2,7) and this would fail.
+            var v1 = snap1.vertices;
+            var v2 = snap2.vertices;
+            Assert.That(v1.Length, Is.EqualTo(v2.Length));
+            double worst = 0.0;
+            for (int v = 0; v < v1.Length; v++)
                 worst = System.Math.Max(worst,
-                    (afterVerts[v] - expected).magnitude);
-                checkedCount++;
-            }
-            Assert.That(checkedCount, Is.GreaterThan(0));
-            Assert.That(worst, Is.LessThan(1e-4),
-                "the world transform does not distort the per-vertex "
-                + "weight-interpolated contraction");
-            UnityEngine.Object.DestroyImmediate(beforeWorld);
-            UnityEngine.Object.DestroyImmediate(snapshot);
+                    (v1[v] - v2[v]).magnitude);
+            Assert.That(worst, Is.LessThan(1e-3),
+                "the correction is frame-consistent: identical renderer-local "
+                + "snapshots before and after a rigid world move of the rig "
+                + "(worst drift " + worst.ToString("F6") + " m)");
+            UnityEngine.Object.DestroyImmediate(before1);
+            UnityEngine.Object.DestroyImmediate(before2);
+            UnityEngine.Object.DestroyImmediate(snap1);
+            UnityEngine.Object.DestroyImmediate(snap2);
         }
 
         [Test]
-        public void R6_Corrective_MixedWeightVerticesMoveProportionally()
+        public void R7_Corrective_MixedWeightVerticesMoveProportionally()
         {
             var readback = BuildReadback(_smr);
             var bones = _smr.bones;
@@ -443,15 +446,15 @@ namespace Neuralife.VirtualHand.Tests
             var snapshot = new UnityEngine.Mesh();
             snapshot.vertices = (Vector3[])beforeVerts.Clone();
             readback.CorrectRealStretchOnMesh(snapshot, _smr, bones, restLengths, 1.15);
+
             // MIXED-WEIGHT counterexample: every vertex with ANY anchor
             // weight follows the exact weight-interpolated contraction
             // (Lerp by its own w), and an unbound vertex does not move.
-            // Partial-weight vertices move strictly less than the full
-            // contraction target — proportional response, not binary.
             var afterVerts = snapshot.vertices;
             var bw = _smr.sharedMesh.boneWeights;
             int mcpSlot = System.Array.IndexOf(bones, mcp);
-            Vector3 from = mcp.position;
+            Vector3 from = _smr.transform.worldToLocalMatrix.MultiplyPoint3x4(
+                mcp.position);
             double worstFormulaErr = 0.0;
             int movedCount = 0, unboundCount = 0;
             double maxUnboundMove = 0.0;
@@ -482,11 +485,8 @@ namespace Neuralife.VirtualHand.Tests
                 "an unbound vertex does not move");
             Assert.That(worstFormulaErr, Is.LessThan(1e-4),
                 "every anchor-bound vertex follows the declared "
-                + "weight-interpolated contraction (worst "
-                + worstFormulaErr.ToString("F6") + " m); a partial-weight "
-                + "vertex therefore moves by exactly its own weight "
-                + "fraction of the full contraction - proportional, not "
-                + "binary");
+                + "weight-interpolated contraction in the renderer-local "
+                + "frame (worst " + worstFormulaErr.ToString("F6") + " m)");
             UnityEngine.Object.DestroyImmediate(beforeWorld);
             UnityEngine.Object.DestroyImmediate(snapshot);
         }

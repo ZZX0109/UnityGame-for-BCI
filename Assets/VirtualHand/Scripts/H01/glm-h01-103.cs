@@ -387,8 +387,8 @@ namespace Neuralife.VirtualHand.H01
         /// (asset write requires an explicit asset-gate task).
         /// </summary>
         /// <summary>
-        /// Rework 6 (hour23 review): real-mesh stretch correction, rebuilt
-        /// once more around the four review demands.
+        /// Rework 7 (hour00 review): real-mesh stretch correction, frame
+        /// rebuilt once more.
         ///
         /// TOOL SCOPE: this is an offline rig-fix TOOL — it writes into a
         /// caller-supplied, task-owned Mesh snapshot; it is not invoked by
@@ -396,14 +396,17 @@ namespace Neuralife.VirtualHand.H01
         /// the production prefab asset is never modified. The Editor tool
         /// entry point is the only intended caller.
         ///
-        /// (1) ONE COORDINATE FRAME: the posed world-space vertex cloud is
-        ///     taken from BakeMesh(true) — the actual multi-bone linear
-        ///     blend skinning of the CURRENT pose — never reconstructed
-        ///     from single-bone matrices. The correction runs entirely in
-        ///     that world-space cloud, and the corrected vertices are
-        ///     written to the snapshot AS WORLD-SPACE POSED VERTICES; the
-        ///     snapshot's readback frame is therefore identical to the
-        ///     correction frame (no bind/posed round trip).
+        /// (1) ONE COORDINATE FRAME — RENDERER-LOCAL. Per the Unity 2022.3
+        ///     docs, BakeMesh bakes the skinned vertices in the
+        ///     RENDERER-LOCAL frame (worldToLocal of the renderer applied
+        ///     to the world pose); it does NOT return world-space
+        ///     vertices. The correction therefore works entirely in that
+        ///     renderer-local frame: the baked cloud stays as-is, and each
+        ///     bone endpoint is pulled into the same frame with
+        ///     renderer.worldToLocalMatrix.MultiplyPoint3x4(bone.position).
+        ///     The snapshot written out is renderer-local too; callers
+        ///     wanting world coordinates apply the renderer's
+        ///     localToWorldMatrix themselves.
         /// (2) SEGMENTS FROM THE REAL HIERARCHY: a segment is the pair
         ///     (bone, bone.parent) taken from the Transform parentage of
         ///     the real skeleton — renderer.bones slots are NOT assumed
@@ -430,10 +433,11 @@ namespace Neuralife.VirtualHand.H01
             if (maxStretchFactor <= 0) throw new ArgumentOutOfRangeException(nameof(maxStretchFactor),
                 "maxStretchFactor must be positive");
 
-            // ONE FRAME: the posed world-space cloud from the real skinning.
+            // ONE FRAME: the baked cloud is RENDERER-LOCAL (Unity 2022.3
+            // docs). We keep it in that frame throughout.
             var posed = new UnityEngine.Mesh();
             posed.vertices = new UnityEngine.Vector3[target.vertexCount];
-            renderer.BakeMesh(posed, true); // true = world-space vertices
+            renderer.BakeMesh(posed, true);
             var vertices = posed.vertices;
             int vertexCount = vertices.Length;
 
@@ -442,11 +446,33 @@ namespace Neuralife.VirtualHand.H01
             var weights = renderer.sharedMesh != null
                 ? renderer.sharedMesh.boneWeights : null;
 
-            // slot -> world position lookup for segment endpoints.
-            var slotPosition = new UnityEngine.Vector3[skeleton.Length];
+            // slot -> RENDERER-LOCAL position lookup for segment endpoints:
+            // world bone positions are pulled into the same frame as the
+            // baked cloud (hour00: this was the frame error — world
+            // endpoints against local vertices).
+            //
+            // SCALE DISCIPLINE (hour00 follow-up): the renderer renders at
+            // a small lossyScale (0.15 on this rig), so renderer-local
+            // distances are NOT world distances. Segment LENGTH judgment
+            // therefore happens in WORLD space (restLengths is a
+            // world-frame contract; posed world lengths from the real
+            // bones), while the vertex DISPLACEMENT happens in the
+            // renderer-local baked cloud with renderer-local anchors. Each
+            // frame is used consistently for its own job; the deficit
+            // FACTOR is a dimensionless ratio, valid in both frames.
+            var localToWorld = renderer.transform.localToWorldMatrix;
+            var worldToLocal = renderer.transform.worldToLocalMatrix;
+            var slotPositionLocal = new UnityEngine.Vector3[skeleton.Length];
+            var slotPositionWorld = new UnityEngine.Vector3[skeleton.Length];
             for (int b = 0; b < skeleton.Length; b++)
-                slotPosition[b] = skeleton[b] != null ? skeleton[b].position
+            {
+                slotPositionLocal[b] = skeleton[b] != null
+                    ? worldToLocal.MultiplyPoint3x4(skeleton[b].position)
                     : UnityEngine.Vector3.zero;
+                slotPositionWorld[b] = skeleton[b] != null
+                    ? skeleton[b].position
+                    : UnityEngine.Vector3.zero;
+            }
 
             int corrected = 0;
             for (int b = 0; b < skeleton.Length; b++)
@@ -458,14 +484,19 @@ namespace Neuralife.VirtualHand.H01
                 int parentSlot = System.Array.IndexOf(skeleton, parent);
                 if (parentSlot < 0 || parentSlot >= restLengths.Length) continue;
 
-                UnityEngine.Vector3 from = slotPosition[parentSlot];
-                UnityEngine.Vector3 to = slotPosition[b];
-                double posedLen = (to - from).magnitude;
+                // LENGTH JUDGMENT IN WORLD SPACE (scale-consistent with the
+                // restLengths contract).
+                UnityEngine.Vector3 fromWorld = slotPositionWorld[parentSlot];
+                UnityEngine.Vector3 toWorld = slotPositionWorld[b];
+                double posedLen = (toWorld - fromWorld).magnitude;
                 if (posedLen < 1e-9) continue;
                 double maxAllowed = restLengths[b] * maxStretchFactor;
                 if (posedLen <= maxAllowed) continue;
 
                 double deficitFactor = maxAllowed / posedLen; // < 1
+                // DISPLACEMENT IN RENDERER-LOCAL SPACE (scale-consistent
+                // with the baked cloud).
+                UnityEngine.Vector3 from = slotPositionLocal[parentSlot];
                 for (int v = 0; v < vertexCount; v++)
                 {
                     if (weights == null || v >= weights.Length) break;
@@ -495,8 +526,8 @@ namespace Neuralife.VirtualHand.H01
             }
             if (corrected > 0)
             {
-                // The snapshot keeps the WORLD-SPACE POSED coordinates: the
-                // readback frame equals the correction frame.
+                // The snapshot keeps the RENDERER-LOCAL posed coordinates:
+                // the readback frame equals the correction frame.
                 target.vertices = vertices;
             }
             UnityEngine.Object.DestroyImmediate(posed);
