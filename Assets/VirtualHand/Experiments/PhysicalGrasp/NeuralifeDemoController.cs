@@ -439,6 +439,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         // into sub-millisecond space instead of dropping one of the two frames.
         static double StampFor(long revision) => Time.unscaledTime + revision * 1e-6;
 
+        /// <summary>Folds a 0..360 Euler readback to 0..360 for slider round-trips.</summary>
+        static float NormalizeAngle(float degrees)
+        {
+            float value = degrees % 360f;
+            if (value < 0f) value += 360f;
+            return value;
+        }
+
         void StreamHeldPose(SeatedHandSide side, float[] controls)
         {
             _revision++;
@@ -580,7 +588,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     SubmitManual(hand, controls);
 
                 // GLM-H06-110: per-side wrist editing (was one shared set of
-                // sliders feeding both hands).
+                // sliders feeding both hands). Rework adds the three rotation
+                // axes and a neutral reset per side.
                 int slot = hand == DemoHand.Left ? 0 : 1;
                 GUILayout.Label(hand + " wrist (m, side-specific" +
                                 (_wristSetPerSide[slot] ? ", set)" : ", unset)"));
@@ -588,8 +597,22 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     GUILayout.HorizontalSlider(_wristPositions[slot].x, -0.2f, 0.2f, GUILayout.Width(200f)),
                     GUILayout.HorizontalSlider(_wristPositions[slot].y, -0.2f, 0.2f, GUILayout.Width(200f)),
                     GUILayout.HorizontalSlider(_wristPositions[slot].z, -0.2f, 0.2f, GUILayout.Width(200f)));
+                Vector3 euler = _wristRotations[slot].eulerAngles;
+                _wristRotations[slot] = Quaternion.Euler(
+                    GUILayout.HorizontalSlider(NormalizeAngle(euler.x), 0f, 360f, GUILayout.Width(200f)),
+                    GUILayout.HorizontalSlider(NormalizeAngle(euler.y), 0f, 360f, GUILayout.Width(200f)),
+                    GUILayout.HorizontalSlider(NormalizeAngle(euler.z), 0f, 360f, GUILayout.Width(200f)));
                 if (GUILayout.Button("Apply " + hand + " wrist pose"))
                     SubmitWrist(hand, _wristPositions[slot], _wristRotations[slot]);
+                if (GUILayout.Button("Reset " + hand + " wrist to neutral"))
+                {
+                    _wristPositions[slot] = Vector3.zero;
+                    _wristRotations[slot] = Quaternion.identity;
+                    _wristSetPerSide[slot] = false;
+                    // Re-submit the open finger pose so the cleared wrist takes
+                    // effect on the same authorized frame.
+                    SubmitManual(hand, OpenControls());
+                }
             }
             if (GUILayout.Button("Natural / open pose"))
             {
@@ -709,13 +732,24 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 _wristPositions[slot] = _savedWristPositions[slot];
                 _wristRotations[slot] = _savedWristRotations[slot];
             }
-            bool leftOk = !_savedWristSetPerSide[0] ||
-                          SubmitWrist(DemoHand.Left, _savedWristPositions[0],
-                              _savedWristRotations[0]);
-            bool rightOk = !_savedWristSetPerSide[1] ||
-                           SubmitWrist(DemoHand.Right, _savedWristPositions[1],
-                               _savedWristRotations[1]);
+            bool leftOk = RestoreWristFor(DemoHand.Left);
+            bool rightOk = RestoreWristFor(DemoHand.Right);
             return fingers && leftOk && rightOk;
         }
-    }
+
+        /// <summary>
+        /// Restores one side's wrist semantics exactly: a side whose snapshot
+        /// had no wrist submits an explicit no-wrist finger frame so any
+        /// earlier wrist target in the authorized path is cleared, instead of
+        /// silently keeping a stale pose.
+        /// </summary>
+        bool RestoreWristFor(DemoHand hand)
+        {
+            int slot = hand == DemoHand.Left ? 0 : 1;
+            if (_savedWristSetPerSide[slot])
+                return SubmitWrist(hand, _savedWristPositions[slot],
+                    _savedWristRotations[slot]);
+            return SubmitManual(hand, OpenControls());
+        }
+}
 }

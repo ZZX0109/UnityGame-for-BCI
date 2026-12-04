@@ -57,3 +57,21 @@
 - Unity batchmode 忘加 `-quit` 且 `executeMethod` 不退出会占项目锁，
   后续 `-runTests` 报 EXIT=21；需先终止占用进程。
 - `-quit` 与 `-runTests` 同用会让测试静默不执行（EXIT=0 无 XML）。
+
+## Rework 2026-12-04（codex-review-20261204-latest-five.md）
+
+1. **逐侧腕旋转控件 + 中立复位**：HUD 每侧新增 XYZ 旋转滑杆（0..360°
+   Euler）与 "Reset <hand> wrist to neutral"（清位姿/置中立、清
+   hasWrist、重提开放指姿使清腕立即生效于授权路径）。
+2. **数值断言测试**：两条测试改为逐 lane 数值断言——左手位置向量逐
+   分量、旋转 Quaternion.Angle<0.5°，右手 Manual lane must NOT
+   HasWrist；save/restore 断言恢复后右侧腕位姿等于保存值、左侧
+   （快照无腕）恢复后 Manual lane HasWrist=False（清腕语义经授权
+   ingress 生效，而非仅控制器本地状态）。
+3. **清腕语义**：RestorePose 对快照中无腕的一侧显式提交开放指姿帧
+   （RestoreWristFor），清除授权路径中的旧腕目标，不再静默保留。
+4. **场景文件归属**：PhysicalGraspLab.unity 的三处 RB 接线修复为
+   使 PlayMode 套件可运行的必要前置；文件所有权升版请求管理员在
+   规格中补录并独立核验（review 要求）。
+
+复测：R20 PlayMode 8/8（含 2 条重写后的 lane 级数值断言测试）。

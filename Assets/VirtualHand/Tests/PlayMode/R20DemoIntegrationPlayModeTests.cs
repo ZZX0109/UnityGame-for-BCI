@@ -194,15 +194,35 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(controller.EnterMode(NeuralifeDemoController.DemoMode.JointControl), Is.True);
             yield return null;
 
-            // Submit a LEFT-only wrist. Before the fix this silently armed the
-            // shared state for BOTH hands.
+            var leftWrist = new Vector3(0.05f, 0.02f, -0.01f);
+            var leftRotation = Quaternion.Euler(15f, -30f, 45f);
+            // Submit a LEFT-only wrist (position AND rotation). Before the fix
+            // this silently armed the shared state for BOTH hands.
             Assert.That(controller.SubmitWrist(NeuralifeDemoController.DemoHand.Left,
-                new Vector3(0.05f, 0.02f, -0.01f), Quaternion.identity), Is.True);
+                leftWrist, leftRotation), Is.True);
             yield return null; // let one held-stream tick publish
 
-            // The left snapshot must show a live manual lane (wrist frame was
-            // accepted through the single ingress), and the controller must
-            // not have mirrored anything to the right side's finger controls.
+            // The LEFT manual lane must carry the submitted position and
+            // rotation numerically (the snapshot's top-level HasWrist reflects
+            // the FinalOutput lane; the wrist lives on the Manual lane).
+            controller.TryGetSnapshot(SeatedHandSide.Left, out var left);
+            var leftManual = left.Lanes.FirstOrDefault(
+                l => l.Source == AuthorizedHandInputSource.Manual);
+            Assert.That(leftManual.Active, Is.True, "left manual lane is live");
+            Assert.That(leftManual.HasWrist, Is.True, "left wrist frame is live");
+            Assert.That(leftManual.WristPositionM,
+                Is.EqualTo(leftWrist).Using(Vector3DeltaComparer.Comparer),
+                "left wrist position must round-trip numerically");
+            Assert.That(Quaternion.Angle(leftManual.WristRotationXyzw, leftRotation),
+                Is.LessThan(0.5f), "left wrist rotation must round-trip numerically");
+
+            // The RIGHT manual lane must have NO wrist: a left submit must
+            // not arm the right side, and right finger controls stay untouched.
+            controller.TryGetSnapshot(SeatedHandSide.Right, out var right);
+            var rightManual = right.Lanes.FirstOrDefault(
+                l => l.Source == AuthorizedHandInputSource.Manual);
+            Assert.That(rightManual.HasWrist, Is.False,
+                "a left wrist submit must not arm the right wrist");
             Assert.That(controller.Controls(NeuralifeDemoController.DemoHand.Right),
                 Is.EqualTo(OpenControlsApproximately()),
                 "a left wrist submit must not alter right finger controls");
@@ -215,6 +235,19 @@ namespace Neuralife.VirtualHand.PlayTests
             return values;
         }
 
+        /// <summary>NUnit comparer for per-component Vector3 equality.</summary>
+        sealed class Vector3DeltaComparer : IComparer<Vector3>
+        {
+            public static readonly Vector3DeltaComparer Comparer = new();
+            public int Compare(Vector3 x, Vector3 y)
+            {
+                if (Mathf.Abs(x.x - y.x) > 1e-4f || Mathf.Abs(x.y - y.y) > 1e-4f ||
+                    Mathf.Abs(x.z - y.z) > 1e-4f)
+                    return 1;
+                return 0;
+            }
+        }
+
         [UnityTest]
         public IEnumerator SaveRestore_KeepsSideSpecificWrist()
         {
@@ -223,22 +256,43 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(controller.EnterMode(NeuralifeDemoController.DemoMode.JointControl), Is.True);
             yield return null;
 
-            // Save, then move the left wrist after the save.
+            // Snapshot: right wrist set, left wrist unset. Save it.
+            var rightWrist = new Vector3(-0.03f, 0.06f, 0.02f);
+            var rightRotation = Quaternion.Euler(0f, 90f, 10f);
+            Assert.That(controller.SubmitWrist(NeuralifeDemoController.DemoHand.Right,
+                rightWrist, rightRotation), Is.True);
+            yield return null;
             Assert.That(controller.SavePose(), Is.True);
+
+            // After the save, set the LEFT wrist too — the snapshot must
+            // not gain it.
             Assert.That(controller.SubmitWrist(NeuralifeDemoController.DemoHand.Left,
                 new Vector3(0.04f, 0.01f, 0.0f), Quaternion.identity), Is.True);
             yield return null;
 
-            // Restore: the saved snapshot had no wrist set, so restore must
-            // clear the post-save wrist instead of keeping it.
             Assert.That(controller.RestorePose(), Is.True);
             yield return null;
 
-            // Both sides still stream through the single authorized lane.
+            // LEFT: the snapshot had no wrist, so restore must explicitly
+            // clear the post-save wrist in the authorized path (checked on
+            // the Manual lane; the FinalOutput wrist follows arbitration).
             controller.TryGetSnapshot(SeatedHandSide.Left, out var left);
-            Assert.That(left.Lanes.Any(l => l.Source == AuthorizedHandInputSource.Manual),
-                Is.True, "manual lane survives restore on the left");
+            var leftManual = left.Lanes.FirstOrDefault(
+                l => l.Source == AuthorizedHandInputSource.Manual);
+            Assert.That(leftManual.HasWrist, Is.False,
+                "restore must clear a wrist the snapshot never had");
+
+            // RIGHT: restored wrist equals the saved pose numerically.
             controller.TryGetSnapshot(SeatedHandSide.Right, out var right);
+            var rightManual = right.Lanes.FirstOrDefault(
+                l => l.Source == AuthorizedHandInputSource.Manual);
+            Assert.That(rightManual.HasWrist, Is.True);
+            Assert.That(rightManual.WristPositionM,
+                Is.EqualTo(rightWrist).Using(Vector3DeltaComparer.Comparer),
+                "restored right wrist position must equal the saved pose");
+            Assert.That(Quaternion.Angle(rightManual.WristRotationXyzw, rightRotation),
+                Is.LessThan(0.5f),
+                "restored right wrist rotation must equal the saved pose");
             Assert.That(right.Lanes.Any(l => l.Source == AuthorizedHandInputSource.Manual),
                 Is.True, "manual lane survives restore on the right");
         }
