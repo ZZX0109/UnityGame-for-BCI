@@ -475,7 +475,7 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
-        public void ReplayPlayerAppliesRecordedV2JointAndHandControlsThroughSceneHost()
+        public void ReplayPlayerAppliesRecordedV2ControlsAndResumesAfterPauseThroughSceneHost()
         {
             var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
             try
@@ -504,16 +504,26 @@ namespace Neuralife.VirtualHand.Tests
                     userInputAngles = new UpperLimbJointAngles { elbowFlexionDeg = 25f },
                     finalHandControls20 = handControls
                 };
+                var secondFrame = frame;
+                secondFrame.side = SeatedHandSide.Right;
+                secondFrame.timestampS = 0.2d;
 
                 UpperLimbReplayPlayer player = controller.GetComponent<UpperLimbReplayPlayer>();
                 Assert.That(player, Is.Not.Null);
                 player.controller = controller;
-                Assert.That(player.TryLoadJsonl(JsonUtility.ToJson(frame), out string error), Is.True, error);
+                string trace = JsonUtility.ToJson(frame) + "\n" + JsonUtility.ToJson(secondFrame);
+                Assert.That(player.TryLoadJsonl(trace, out string error), Is.True, error);
+                Assert.That(player.Play(), Is.True, player.Status);
                 Assert.That(player.Step(), Is.True, player.Status);
                 Assert.That(controller.inputProvenance, Is.EqualTo(UpperLimbInputProvenance.Replay));
                 Assert.That(controller.leftTarget.elbowFlexionDeg, Is.EqualTo(25f).Within(0.001f));
                 Assert.That(controller.GetHandControlValue(SeatedHandSide.Left, 3), Is.EqualTo(0.25f));
                 Assert.That(controller.GetHandControlValue(SeatedHandSide.Left, 7), Is.EqualTo(0.75f));
+                player.Pause();
+                Assert.That(player.NextFrameIndex, Is.EqualTo(1));
+                Assert.That(player.Play(), Is.True, player.Status);
+                Assert.That(player.NextFrameIndex, Is.EqualTo(1), "Resume must keep the next frame instead of restarting the trace.");
+                Assert.That(player.IsPlaying, Is.True);
             }
             finally
             {

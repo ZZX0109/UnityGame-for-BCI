@@ -43,9 +43,11 @@ namespace Neuralife.VirtualHand.UpperLimb
         int _nextFrame;
         int _handControlFrameCount;
         float _playStartedAt;
+        float _pausedElapsedS;
         double _sourceStartedAt;
         bool _isLoaded;
         bool _isPlaying;
+        bool _hasPausedPlayback;
         string _status = "No replay loaded.";
         string _loadedSource = string.Empty;
 
@@ -77,6 +79,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 if (!ApplyFrame(next))
                 {
                     _isPlaying = false;
+                    _hasPausedPlayback = false;
                     return;
                 }
                 _nextFrame++;
@@ -88,11 +91,15 @@ namespace Neuralife.VirtualHand.UpperLimb
                     _nextFrame = 0;
                     _sourceStartedAt = _frames[0].timestampS;
                     _playStartedAt = Time.unscaledTime;
+                    _pausedElapsedS = 0f;
+                    _hasPausedPlayback = false;
                     _status = "Replay loop restarted.";
                 }
                 else
                 {
                     _isPlaying = false;
+                    _pausedElapsedS = 0f;
+                    _hasPausedPlayback = false;
                     _status = "Replay completed.";
                 }
             }
@@ -171,6 +178,9 @@ namespace Neuralife.VirtualHand.UpperLimb
         {
             error = string.Empty;
             _isPlaying = false;
+            _nextFrame = 0;
+            _pausedElapsedS = 0f;
+            _hasPausedPlayback = false;
             _frames.Clear();
             _handControlFrameCount = 0;
             _isLoaded = false;
@@ -358,6 +368,9 @@ namespace Neuralife.VirtualHand.UpperLimb
             _handControlFrameCount = 0;
             _isLoaded = false;
             _isPlaying = false;
+            _nextFrame = 0;
+            _pausedElapsedS = 0f;
+            _hasPausedPlayback = false;
             _loadedSource = string.Empty;
             _status = message;
         }
@@ -371,16 +384,31 @@ namespace Neuralife.VirtualHand.UpperLimb
                 _status = "Replay lane could not obtain Host authorization.";
                 return false;
             }
-            _nextFrame = 0;
+            if (_nextFrame >= _frames.Count)
+            {
+                _nextFrame = 0;
+                _pausedElapsedS = 0f;
+                _hasPausedPlayback = false;
+            }
+            else if (!_hasPausedPlayback)
+            {
+                _pausedElapsedS = 0f;
+            }
             _sourceStartedAt = _frames[0].timestampS;
-            _playStartedAt = Time.unscaledTime;
+            _playStartedAt = Time.unscaledTime - _pausedElapsedS;
             _isPlaying = true;
+            _hasPausedPlayback = false;
             _status = "Replay is running from " + Path.GetFileName(_loadedSource) + ".";
             return true;
         }
 
         public void Pause()
         {
+            if (_isPlaying)
+            {
+                _pausedElapsedS = Mathf.Max(0f, Time.unscaledTime - _playStartedAt);
+                _hasPausedPlayback = _nextFrame < _frames.Count;
+            }
             _isPlaying = false;
             _status = "Replay paused at frame " + _nextFrame.ToString(CultureInfo.InvariantCulture) + ".";
         }
@@ -400,6 +428,12 @@ namespace Neuralife.VirtualHand.UpperLimb
             if (applied)
             {
                 _nextFrame++;
+                if (!_isPlaying)
+                {
+                    _pausedElapsedS = Mathf.Max(0f,
+                        (float)(_frames[_nextFrame - 1].timestampS - _frames[0].timestampS));
+                    _hasPausedPlayback = _nextFrame < _frames.Count;
+                }
                 _status = "Stepped to frame " + _nextFrame.ToString(CultureInfo.InvariantCulture) + ".";
             }
             return applied;
@@ -409,6 +443,8 @@ namespace Neuralife.VirtualHand.UpperLimb
         {
             _isPlaying = false;
             _nextFrame = 0;
+            _pausedElapsedS = 0f;
+            _hasPausedPlayback = false;
             _status = "Replay stopped.";
         }
 
