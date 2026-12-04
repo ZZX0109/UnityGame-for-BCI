@@ -696,6 +696,8 @@ namespace Neuralife.VirtualHand.Tests
                     .SelectMany(root => root.GetComponentsInChildren<BilateralUpperLimbController>(true))
                     .SingleOrDefault();
                 Assert.That(controller, Is.Not.Null);
+                var controlEvents = new System.Collections.Generic.List<UpperLimbControlEventKind>();
+                controller.ControlEventProduced += value => controlEvents.Add(value.eventKind);
                 UpperLimbMotionFrame initialLeftFrame = CaptureControllerMotionFrame(
                     controller, SeatedHandSide.Left);
                 Assert.That(initialLeftFrame.hasEndEffectorTarget, Is.False);
@@ -720,6 +722,8 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.That(rejected, Is.False);
                 Assert.That(leftRejectedResult.IsValid, Is.True,
                     "the left solve succeeds before the right-side invalid rotation is rejected");
+                CollectionAssert.Contains(controlEvents, UpperLimbControlEventKind.InputRejected);
+                Assert.That(controller.LastAdmissionError, Does.Contain("finite, nonzero quaternion"));
                 Assert.That(controller.leftTarget.ApproximatelyEquals(initialLeftTarget, 0.001f), Is.True);
                 Assert.That(controller.rightTarget.ApproximatelyEquals(initialRightTarget, 0.001f), Is.True);
                 Assert.That(CaptureControllerMotionFrame(controller, SeatedHandSide.Left)
@@ -732,6 +736,8 @@ namespace Neuralife.VirtualHand.Tests
                     rightPose.wristPositionBodyM, rightPose.wristRotationBody,
                     out UpperLimbIkResult leftResult, out UpperLimbIkResult rightResult);
                 Assert.That(accepted, Is.True);
+                CollectionAssert.Contains(controlEvents, UpperLimbControlEventKind.InputRecovered);
+                Assert.That(controller.LastAdmissionError, Is.Empty);
                 Assert.That(leftResult.IsValid, Is.True);
                 Assert.That(rightResult.IsValid, Is.True);
                 Assert.That(controller.leftTarget.ApproximatelyEquals(leftResult.jointAngles, 0.001f), Is.True);

@@ -378,10 +378,21 @@ namespace Neuralife.VirtualHand.UpperLimb
                 RejectInput(side, "Wrist target requires an explicit left or right side.");
                 return false;
             }
-            if (!IsReady || !bodyController || !targetReferenceRotation.IsFinite())
+            if (!targetReferenceRotation.IsFinite())
+            {
+                RejectInput(side, "Wrist target rotation must be a finite, nonzero quaternion.");
                 return false;
+            }
+            if (!IsReady)
+            {
+                RejectInput(side, "Upper-limb controller, rig, or collision guard is not ready to accept wrist targets.");
+                return false;
+            }
             if (!bodyController.TryGetUpperLimbGeometry(side, out UpperLimbArmGeometry geometry))
+            {
+                RejectInput(side, "The selected side has no valid upper-limb rig geometry.");
                 return false;
+            }
             UpperLimbTargetReferenceFrame referenceFrame = GetTargetReferenceFrame();
             if (!referenceFrame.IsFinite)
             {
