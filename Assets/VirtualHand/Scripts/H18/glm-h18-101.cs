@@ -60,9 +60,8 @@ namespace Neuralife.VirtualHand.H18
         public double TimestampSeconds { get; }
         public string Source { get; }
         public GLMH18101Authority Authority { get; }
-        /// <summary>26-slot validity mask (index = jointId - 1).</summary>
-        public bool[] Validity { get; }
-        public IReadOnlyList<GLMH18101FrameError> Errors { get; }
+        readonly bool[] _validity;
+        readonly List<GLMH18101FrameError> _errors;
 
         internal GLMH18101RecordedFrame(double timestamp, string source,
             GLMH18101Authority authority, bool[] validity,
@@ -71,9 +70,19 @@ namespace Neuralife.VirtualHand.H18
             TimestampSeconds = timestamp;
             Source = source;
             Authority = authority;
-            Validity = validity;
-            Errors = errors;
+            // r2: DEFENSIVE SNAPSHOT IN — the caller's arrays/lists are copied
+            // at the boundary so later external mutation cannot reach the
+            // stored frame (immutable artefact by construction).
+            _validity = validity != null ? (bool[])validity.Clone()
+                : throw new ArgumentNullException(nameof(validity));
+            _errors = new List<GLMH18101FrameError>(errors ?? Array.Empty<GLMH18101FrameError>());
         }
+
+        /// <summary>26-slot validity mask (index = jointId − 1); defensive copy OUT.</summary>
+        public bool[] Validity => (bool[])_validity.Clone();
+
+        /// <summary>Per-frame errors; defensive copy OUT as a new list.</summary>
+        public IReadOnlyList<GLMH18101FrameError> Errors => _errors.AsReadOnly();
     }
 
     /// <summary>The sealed, immutable recording (digest + summary metadata).</summary>
@@ -160,6 +169,12 @@ namespace Neuralife.VirtualHand.H18
             foreach (var e in errors ?? Array.Empty<GLMH18101FrameError>())
                 if (e == null)
                     throw new ArgumentException("error entries cannot be null", nameof(errors));
+            // r2: the authority verdict must be a defined enum value —
+            // undefined casts like (GLMH18101Authority)42 are refused.
+            if (authority != GLMH18101Authority.Authoritative
+                && authority != GLMH18101Authority.DisplayOnly)
+                throw new ArgumentException(
+                    "authority must be a defined enum value", nameof(authority));
 
             var copiedErrors = new List<GLMH18101FrameError>(errors ?? Array.Empty<GLMH18101FrameError>());
             _frames.Add(new GLMH18101RecordedFrame(

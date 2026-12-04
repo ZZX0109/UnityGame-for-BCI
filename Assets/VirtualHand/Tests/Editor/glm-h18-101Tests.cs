@@ -3,6 +3,7 @@
 // bounded replay. Deterministic, synthetic evidence only.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using Neuralife.VirtualHand.H18;
 
@@ -10,7 +11,7 @@ namespace Neuralife.VirtualHand.Tests
 {
     public class GLMH18101RuntimeTests
     {
-        static bool[] AllValid() => new bool[26];
+        static bool[] AllValid() => System.Linq.Enumerable.Repeat(true, 26).ToArray();
         static bool[] Only(int jointId0) { var v = new bool[26]; v[jointId0] = true; return v; }
 
         [Test]
@@ -119,6 +120,65 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(2, served[1].Errors[0].JointId);
             Assert.Less(served[0].TimestampSeconds, served[1].TimestampSeconds,
                 "replay serves strictly in recorded order");
+        }
+
+        [Test]
+        public void R2_MutationAfterSeal_CannotChangeDigestOrServedFrames()
+        {
+            var rt = new GLMH18101Runtime();
+            var mask = AllValid();
+            var errors = new List<GLMH18101FrameError>
+            { new GLMH18101FrameError(5, "non-finite") };
+            rt.Record(1.0, GLMH18101Provenance.Device,
+                GLMH18101Authority.Authoritative, mask, errors);
+            var rec = rt.Seal();
+            string digestBefore = rec.Digest;
+
+            // MUTATE the caller's original references after the seal...
+            mask[0] = false;                                  // the recorded mask was cloned IN
+            errors[0] = new GLMH18101FrameError(26, "stale"); // the error list was copied IN
+
+            // ...and MUTATE the served snapshot accessors too.
+            rec.Frames[0].Validity[1] = false;                // getter returns a copy
+            // The digest is unchanged and the served content is unchanged.
+            Assert.AreEqual(digestBefore, rec.Digest,
+                "external mutation after seal cannot change the digest");
+            Assert.IsTrue(rec.Frames[0].Validity[0],
+                "the stored mask survives the caller's mutation");
+            Assert.AreEqual(5, rec.Frames[0].Errors[0].JointId,
+                "the stored error list survives the caller's mutation");
+            Assert.AreEqual("non-finite", rec.Frames[0].Errors[0].Code);
+            Assert.IsTrue(rec.Frames[0].Validity[1],
+                "mutating one served copy must not corrupt the next read");
+        }
+
+        [Test]
+        public void R2_ReplayHandsOutCopies_StoredFramesUnmutable()
+        {
+            var rt = new GLMH18101Runtime();
+            rt.Record(1.0, GLMH18101Provenance.Device,
+                GLMH18101Authority.Authoritative, AllValid(),
+                new[] { new GLMH18101FrameError(5, "non-finite") });
+            var rec = rt.Seal();
+            string digestBefore = rec.Digest;
+
+            var servedMasks = new List<bool[]>();
+            rt.Replay(f =>
+            {
+                f.Validity[2] = false;   // mutate the HANDED-OUT copy
+                servedMasks.Add(f.Validity);
+            });
+            // The replayed copies are independent; the stored artefact is intact.
+            Assert.AreEqual(digestBefore, rec.Digest,
+                "replay-side mutation cannot change the sealed digest");
+            Assert.IsTrue(rec.Frames[0].Validity[2],
+                "the stored mask survives replay-callback mutation");
+            // Undefined enum casts are refused at Record (on a FRESH,
+            // unsealed recorder - the sealed one is covered above).
+            var fresh = new GLMH18101Runtime();
+            Assert.Throws<ArgumentException>(() => fresh.Record(1.0,
+                GLMH18101Provenance.Device, (GLMH18101Authority)42, AllValid(), null),
+                "an undefined authority cast is refused");
         }
 
         [Test]
