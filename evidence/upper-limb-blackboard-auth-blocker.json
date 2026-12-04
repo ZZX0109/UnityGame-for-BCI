@@ -18,7 +18,7 @@
   },
   "mutationCommitted": false,
   "nextAction": "Re-run the same add-task operation after the approved secret adapter supplies NEURALIFE_CODEX_TOKEN to the Codex process; then transition the task TODO -> IN_PROGRESS -> REVIEW_PENDING.",
-  "latestObservedBlackboardVersion": 2525,
+  "latestObservedBlackboardVersion": 2526,
   "latestObservedTaskRegistered": false,
   "latestObservedStrictAuth": "PROVISIONED",
   "latestObservedCredentialPresence": {
@@ -30,10 +30,10 @@
   "latestTaskSpecPath": "docs/BLACKBOARD/CODEX-H06-130.v5.json",
   "latestTaskSpecVersion": 5,
   "latestTaskSpecSha256": "80438ef79e650fe710fbf3d60d8a0f5ec4ec7f6571948125be6facbc1ddd7ba7",
-  "latestObservedBlackboardSha256": "4f3561735c6638eea73c41ae57441855968f4727ec16ed5d61940cb2797066e4",
+  "latestObservedBlackboardSha256": "2777fda806844a11ff6a5c0e6a16af30c5eb70a5931cf2aeba3e1f6e2da1afd7",
   "latestObservedBoardStatus": "OK",
   "latestObservedHumanProjectionConsistent": true,
   "latestObservedTaskState": "ABSENT",
   "latestObservedTaskCount": 247,
-  "latestObservedAt": "2026-12-04T15:37:18.734853+00:00"
+  "latestObservedAt": "2026-12-04T15:48:49.961064+00:00"
 }

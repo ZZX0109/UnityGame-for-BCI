@@ -1,11 +1,11 @@
 {
   "schemaVersion": "neuralife.upper-limb-object-gate/1.0.0",
-  "capturedAtUtc": "2026-12-04T15:37:18.734853+00:00",
+  "capturedAtUtc": "2026-12-04T15:48:49.961064+00:00",
   "result": "BLOCKED",
   "authority": {
     "blackboardPath": "C:\\Users\\Ait\\Desktop\\Neuralife\\ops\\virtual-hand-dev\\blackboard.md",
-    "blackboardVersion": 2525,
-    "blackboardSha256": "4f3561735c6638eea73c41ae57441855968f4727ec16ed5d61940cb2797066e4",
+    "blackboardVersion": 2526,
+    "blackboardSha256": "2777fda806844a11ff6a5c0e6a16af30c5eb70a5931cf2aeba3e1f6e2da1afd7",
     "taskId": "EXT-FREE-HAND-SANDBOX",
     "taskState": "BLOCKED",
     "taskVersion": 5,
