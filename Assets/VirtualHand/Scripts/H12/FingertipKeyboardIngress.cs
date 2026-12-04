@@ -34,7 +34,7 @@ namespace Neuralife.VirtualHand
         public const long IdleEpisodeSentinel = long.MinValue;
 
         /// <summary>The minimum episode id the ingress accepts (sentinel excluded).</summary>
-        public const long MinValidEpisodeId = IdleEpisodeSentinel + 1;
+        public const long MinValidEpisodeId = 1;
 
         private readonly long[] liveEpisodes = Fill(IdleEpisodeSentinel);
 
@@ -45,7 +45,7 @@ namespace Neuralife.VirtualHand
         /// </summary>
         static bool IsValidEpisodeId(long episodeId)
         {
-            return episodeId > 0 && episodeId != IdleEpisodeSentinel;
+            return episodeId >= MinValidEpisodeId;
         }
 
         /// <summary>Episodes whose Down was consumed through ANY tip.</summary>

@@ -1,7 +1,7 @@
 {
   "task": "GLM-H12-106",
   "title": "True ten-independent-fingertip keyboard ingress",
-  "date": "2026-12-03",
+  "date": "2026-12-04",
   "runner": "glm-5.3-flash (ZCode GLM run)",
   "baseline": "bfef588 (agent/glm-h12-102 rework 12 tip: includes accepted H12-101 shared types KeyboardLab/KeyboardContactIngress/TenFingerInputArbiter + VirtualKeyboardGeometry seam)",
   "deliverables": {
@@ -55,7 +55,7 @@
     "Up releases; fresh episode represses; stale Up count stays 0",
     "letter tip declaring space / thumb declaring letter / off-board probe / probe-declaration disagreement: each a typed miss consuming nothing",
     "ResetSession clears text, holds and all five counters; reset episode ids reusable"
-  },
+  ],
   "constraints": {
     "noPushNoMerge": true,
     "singleCommit": true,
