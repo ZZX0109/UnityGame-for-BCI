@@ -43,6 +43,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         float _sharedForward = 0.48f;
         float _handSeparation = 0.36f;
         bool _targetsInitialized;
+        bool _panelCollapsed;
         string _notice = "";
 
         void Start()
@@ -62,10 +63,23 @@ namespace Neuralife.VirtualHand.UpperLimb
             if (!controller)
                 return;
             EnsureTargetState();
+            if (_panelCollapsed)
+            {
+                GUILayout.BeginArea(new Rect(12f, 12f, 148f, 42f), GUI.skin.box);
+                if (GUILayout.Button("显示控制面板", GUILayout.ExpandHeight(true)))
+                    _panelCollapsed = false;
+                GUILayout.EndArea();
+                return;
+            }
+
             float width = Mathf.Min(720f, Screen.width - 24f);
             float height = Mathf.Min(900f, Screen.height - 24f);
             GUILayout.BeginArea(new Rect(12f, 12f, width, height), GUI.skin.box);
-            GUILayout.Label("NEURALIFE  /  UPPER LIMB LAB", GUI.skin.box);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("NEURALIFE  /  UPPER LIMB LAB", GUI.skin.box, GUILayout.ExpandWidth(true));
+            if (GUILayout.Button("收起面板", GUILayout.Width(96f)))
+                _panelCollapsed = true;
+            GUILayout.EndHorizontal();
             GUILayout.Label("双侧 7-DOF · FK / IK · 20 通道手指 · 腕手路由 · motion frame v2");
             DrawToolbar();
             GUILayout.Label("ROM: 工程仿真范围，不代表临床正常值或个体处方。骨骼长度来自当前绑定姿态。", GUI.skin.box);
