@@ -607,6 +607,24 @@ namespace Neuralife.VirtualHand.UpperLimb
         public bool IsConverged => status == UpperLimbIkStatus.Converged;
     }
 
+    public enum UpperLimbWristOrientationMapStatus
+    {
+        InvalidInput,
+        Converged,
+        BestEffort
+    }
+
+    public struct UpperLimbWristOrientationMapResult
+    {
+        public UpperLimbWristOrientationMapStatus status;
+        public UpperLimbJointAngles jointAngles;
+        public float orientationResidualDeg;
+        public int iterations;
+
+        public bool IsValid => status != UpperLimbWristOrientationMapStatus.InvalidInput;
+        public bool IsConverged => status == UpperLimbWristOrientationMapStatus.Converged;
+    }
+
     /// <summary>
     /// Continuous seven-channel FK/IK. The existing SeatedArmSolver remains
     /// the reachability and elbow-pole authority; this solver adds joint limits,
@@ -634,6 +652,159 @@ namespace Neuralife.VirtualHand.UpperLimb
             return IsFinite(pose.elbowPositionBodyM) && IsFinite(pose.wristPositionBodyM) &&
                    IsRotation(pose.upperArmRotationBody) && IsRotation(pose.forearmRotationBody) &&
                    IsRotation(pose.wristRotationBody);
+        }
+
+        /// <summary>
+        /// Decomposes a body-space wrist quaternion into the calibrated forearm
+        /// pronation and wrist flexion/deviation channels. Shoulder and elbow
+        /// angles stay fixed; the returned channels seed the full-arm IK solve.
+        /// </summary>
+        public static UpperLimbWristOrientationMapResult DecomposeWristOrientation(
+            UpperLimbArmGeometry geometry, UpperLimbRomProfile rom,
+            UpperLimbJointAngles initial, Quaternion requestedWristRotationBody)
+        {
+            UpperLimbWristOrientationMapResult invalid = new UpperLimbWristOrientationMapResult
+            {
+                status = UpperLimbWristOrientationMapStatus.InvalidInput,
+                jointAngles = initial,
+                orientationResidualDeg = float.PositiveInfinity
+            };
+            if (!geometry.IsValid || !rom.IsValid || !initial.IsFinite ||
+                !IsRotation(requestedWristRotationBody))
+                return invalid;
+
+            const int maximumIterations = 32;
+            const float finiteDifferenceDeg = 0.5f;
+            const float maximumStepDeg = 12f;
+            const float toleranceDeg = 0.1f;
+            float damping = 0.05f;
+            initial = rom.Clamp(initial, out _);
+            requestedWristRotationBody = requestedWristRotationBody.normalized;
+            UpperLimbJointAngles current = initial;
+            UpperLimbKinematicPose currentPose;
+            int iterations = 0;
+
+            for (; iterations < maximumIterations; iterations++)
+            {
+                if (!TryForward(geometry, current, rom, out currentPose, out _))
+                    return invalid;
+                Vector3 error = RotationVector(
+                    requestedWristRotationBody * Quaternion.Inverse(currentPose.wristRotationBody));
+                float residualDeg = error.magnitude * Mathf.Rad2Deg;
+                if (residualDeg <= toleranceDeg)
+                {
+                    return new UpperLimbWristOrientationMapResult
+                    {
+                        status = UpperLimbWristOrientationMapStatus.Converged,
+                        jointAngles = current,
+                        orientationResidualDeg = residualDeg,
+                        iterations = iterations
+                    };
+                }
+
+                var jacobian = new double[3, 3];
+                for (int column = 0; column < 3; column++)
+                {
+                    int dof = column + 4;
+                    UpperLimbJointAngles plus = rom.Clamp(
+                        current.With(dof, current.Get(dof) + finiteDifferenceDeg), out _);
+                    UpperLimbJointAngles minus = rom.Clamp(
+                        current.With(dof, current.Get(dof) - finiteDifferenceDeg), out _);
+                    float appliedDeg = plus.Get(dof) - minus.Get(dof);
+                    if (Mathf.Abs(appliedDeg) < 0.0001f ||
+                        !TryForward(geometry, plus, rom, out UpperLimbKinematicPose plusPose, out _) ||
+                        !TryForward(geometry, minus, rom, out UpperLimbKinematicPose minusPose, out _))
+                        continue;
+
+                    Vector3 plusDelta = RotationVector(
+                        plusPose.wristRotationBody * Quaternion.Inverse(currentPose.wristRotationBody));
+                    Vector3 minusDelta = RotationVector(
+                        minusPose.wristRotationBody * Quaternion.Inverse(currentPose.wristRotationBody));
+                    float inverseDeltaRad = 1f / (appliedDeg * Mathf.Deg2Rad);
+                    Vector3 derivative = (plusDelta - minusDelta) * inverseDeltaRad;
+                    jacobian[0, column] = derivative.x;
+                    jacobian[1, column] = derivative.y;
+                    jacobian[2, column] = derivative.z;
+                }
+
+                double[] errorVector = { error.x, error.y, error.z };
+                var normal = new double[3, 3];
+                var rhs = new double[3];
+                for (int row = 0; row < 3; row++)
+                {
+                    for (int column = 0; column < 3; column++)
+                        for (int axis = 0; axis < 3; axis++)
+                            normal[row, column] += jacobian[axis, row] * jacobian[axis, column];
+                    normal[row, row] += damping * damping;
+                    for (int axis = 0; axis < 3; axis++)
+                        rhs[row] += jacobian[axis, row] * errorVector[axis];
+                }
+
+                if (!TrySolveLinear(normal, rhs, out double[] stepRad))
+                {
+                    damping *= 2f;
+                    if (damping > 4f)
+                        break;
+                    continue;
+                }
+
+                bool improved = false;
+                UpperLimbJointAngles bestCandidate = current;
+                float currentError = error.magnitude;
+                float bestError = currentError;
+                for (int lineSearch = 0; lineSearch < 6; lineSearch++)
+                {
+                    float scale = Mathf.Pow(0.5f, lineSearch);
+                    UpperLimbJointAngles candidate = current;
+                    for (int dof = 4; dof <= 6; dof++)
+                    {
+                        float stepDeg = Mathf.Clamp(
+                            (float)(stepRad[dof - 4] * Mathf.Rad2Deg), -maximumStepDeg, maximumStepDeg);
+                        candidate = candidate.With(dof,
+                            candidate.Get(dof) + stepDeg * scale);
+                    }
+                    candidate = rom.Clamp(candidate, out _);
+                    if (candidate.ApproximatelyEquals(current, 0.00001f) ||
+                        !TryForward(geometry, candidate, rom,
+                            out UpperLimbKinematicPose candidatePose, out _))
+                        continue;
+
+                    Vector3 candidateError = RotationVector(
+                        requestedWristRotationBody * Quaternion.Inverse(candidatePose.wristRotationBody));
+                    if (candidateError.magnitude + 0.0000001f < bestError)
+                    {
+                        bestError = candidateError.magnitude;
+                        bestCandidate = candidate;
+                        improved = true;
+                    }
+                }
+
+                if (!improved)
+                {
+                    damping *= 2f;
+                    if (damping > 4f)
+                        break;
+                    continue;
+                }
+
+                current = bestCandidate;
+                damping = Mathf.Max(0.01f, damping * 0.6f);
+            }
+
+            if (!TryForward(geometry, current, rom, out currentPose, out _))
+                return invalid;
+            float finalResidualDeg = RotationVector(
+                requestedWristRotationBody * Quaternion.Inverse(currentPose.wristRotationBody)).magnitude *
+                Mathf.Rad2Deg;
+            return new UpperLimbWristOrientationMapResult
+            {
+                status = finalResidualDeg <= toleranceDeg
+                    ? UpperLimbWristOrientationMapStatus.Converged
+                    : UpperLimbWristOrientationMapStatus.BestEffort,
+                jointAngles = current,
+                orientationResidualDeg = finalResidualDeg,
+                iterations = Math.Min(iterations + 1, maximumIterations)
+            };
         }
 
         public static UpperLimbIkResult SolveInverse(

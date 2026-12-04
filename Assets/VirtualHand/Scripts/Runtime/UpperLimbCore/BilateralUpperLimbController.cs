@@ -332,6 +332,11 @@ namespace Neuralife.VirtualHand.UpperLimb
             Quaternion targetCurrentBodyRotation = UpperLimbCoordinateFrames.WorldToBodyRotation(
                 bodySpace, targetWorldRotation);
             UpperLimbJointAngles initial = side == SeatedHandSide.Left ? _leftCurrent : _rightCurrent;
+            UpperLimbWristOrientationMapResult mappedOrientation =
+                UpperLimbKinematics.DecomposeWristOrientation(
+                    geometry, romProfile, initial, targetCurrentBodyRotation);
+            if (mappedOrientation.IsValid)
+                initial = mappedOrientation.jointAngles;
             result = UpperLimbKinematics.SolveInverse(
                 geometry, romProfile, initial, targetCurrentBodyM,
                 targetCurrentBodyRotation, ikOptions);
