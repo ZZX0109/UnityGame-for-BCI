@@ -608,10 +608,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 {
                     _wristPositions[slot] = Vector3.zero;
                     _wristRotations[slot] = Quaternion.identity;
-                    _wristSetPerSide[slot] = false;
-                    // Re-submit the open finger pose so the cleared wrist takes
-                    // effect on the same authorized frame.
-                    SubmitManual(hand, OpenControls());
+                    _wristSetPerSide[slot] = true;
+                    // r3 (hour11 review): a wrist reset must clear ONLY the
+                    // wrist channels - the fingers keep their current
+                    // values. Submitting an open-pose finger frame here
+                    // wiped all 20 controls (wrist/finger decoupling
+                    // violation). SubmitWrist re-uses the CURRENT finger
+                    // controls on the same authorized frame.
+                    SubmitWrist(hand, _wristPositions[slot], _wristRotations[slot]);
                 }
             }
             if (GUILayout.Button("Natural / open pose"))
@@ -749,7 +753,30 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if (_savedWristSetPerSide[slot])
                 return SubmitWrist(hand, _savedWristPositions[slot],
                     _savedWristRotations[slot]);
-            return SubmitManual(hand, OpenControls());
+            // r3 (hour11 review): a side whose snapshot had NO wrist clears
+            // the wrist target on the SAME authorized frame that carries the
+            // RESTORED finger values - OpenControls() here overwrote the
+            // just-restored 20 finger channels with an open pose.
+            return SubmitManualPreservingFingers(hand);
+        }
+
+        /// <summary>
+        /// r3 (hour11 review): submits the CURRENT restored finger controls
+        /// with hasWrist=false, so any earlier wrist target in the
+        /// authorized path is cleared without touching the fingers.
+        /// </summary>
+        bool SubmitManualPreservingFingers(DemoHand hand)
+        {
+            if (CurrentMode != DemoMode.JointControl || _grant == null)
+                return false;
+            var side = hand == DemoHand.Left ? SeatedHandSide.Left : SeatedHandSide.Right;
+            var controls = (float[])(hand == DemoHand.Left ? _leftControls : _rightControls).Clone();
+            _lastSubmitFrame = Time.frameCount;
+            _revision++;
+            var frame = new AuthorizedHandInputFrame(side, AuthorizedHandInputSource.Manual,
+                ManualSourceId, _epoch, _revision, StampFor(_revision), controls,
+                hasWrist: false);
+            return _host.TrySubmitAuthorizedInput(_grant, in frame, out var decision) && decision.Accepted;
         }
 }
 }

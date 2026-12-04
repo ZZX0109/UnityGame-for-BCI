@@ -296,5 +296,67 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(right.Lanes.Any(l => l.Source == AuthorizedHandInputSource.Manual),
                 Is.True, "manual lane survives restore on the right");
         }
+
+        // ---- r3 (hour11 review): wrist reset/restore preserve fingers ----
+
+        [UnityTest]
+        public IEnumerator R3_WristReset_PreservesNonZeroFingerControls()
+        {
+            yield return LoadHub();
+            var controller = UnityEngine.Object.FindAnyObjectByType<NeuralifeDemoController>();
+            Assert.That(controller.EnterMode(NeuralifeDemoController.DemoMode.JointControl), Is.True);
+
+            // Non-zero, non-uniform finger pose on the left hand.
+            var fingers = Enumerable.Repeat(0.5f, 20).ToArray();
+            fingers[0] = 0.9f; fingers[4] = 0.1f;
+            Assert.That(controller.SubmitManual(NeuralifeDemoController.DemoHand.Left, fingers), Is.True);
+            Assert.That(controller.SubmitWrist(NeuralifeDemoController.DemoHand.Left,
+                new Vector3(0.02f, 0.0f, 0.0f), Quaternion.Euler(0f, 30f, 0f)), Is.True);
+            yield return null;
+
+            // Wrist reset must clear ONLY the wrist channels.
+            Assert.That(controller.SubmitWrist(NeuralifeDemoController.DemoHand.Left,
+                Vector3.zero, Quaternion.identity), Is.True);
+            yield return null;
+
+            controller.TryGetSnapshot(SeatedHandSide.Left, out var snapshot);
+            var manual = snapshot.Lanes.First(l => l.Source == AuthorizedHandInputSource.Manual);
+            Assert.That(manual.Controls20, Is.EqualTo(fingers),
+                "the 20 finger controls survive a wrist reset exactly");
+        }
+
+        [UnityTest]
+        public IEnumerator R3_RestoreWithNoWrist_PreservesRestoredFingers()
+        {
+            yield return LoadHub();
+            var controller = UnityEngine.Object.FindAnyObjectByType<NeuralifeDemoController>();
+            Assert.That(controller.EnterMode(NeuralifeDemoController.DemoMode.JointControl), Is.True);
+
+            // Snapshot: fingers non-zero, NO wrist on the left side.
+            var fingers = Enumerable.Repeat(0.7f, 20).ToArray();
+            fingers[1] = 0.2f;
+            Assert.That(controller.SubmitManual(NeuralifeDemoController.DemoHand.Left, fingers), Is.True);
+            Assert.That(controller.SavePose(), Is.True);
+
+            // Post-save: set BOTH a wrist and DIFFERENT fingers.
+            Assert.That(controller.SubmitWrist(NeuralifeDemoController.DemoHand.Left,
+                new Vector3(0.03f, 0.0f, 0.0f), Quaternion.Euler(0f, 45f, 0f)), Is.True);
+            var afterSave = Enumerable.Repeat(0.1f, 20).ToArray();
+            Assert.That(controller.SubmitManual(NeuralifeDemoController.DemoHand.Left, afterSave), Is.True);
+            yield return null;
+
+            Assert.That(controller.RestorePose(), Is.True);
+            yield return null;
+
+            // The restored (saved) finger values must survive the no-wrist
+            // side's wrist-clearing submit; OpenControls() here would wipe
+            // them to 0.
+            controller.TryGetSnapshot(SeatedHandSide.Left, out var snapshot);
+            var manual = snapshot.Lanes.First(l => l.Source == AuthorizedHandInputSource.Manual);
+            Assert.That(manual.Controls20, Is.EqualTo(fingers),
+                "restore must not overwrite restored fingers with an open pose");
+            Assert.That(manual.HasWrist, Is.False,
+                "the no-wrist snapshot side clears the post-save wrist");
+        }
     }
 }

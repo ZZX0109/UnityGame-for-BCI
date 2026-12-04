@@ -1,0 +1,16 @@
+{
+  "task": "GLM-H06-110",
+  "round": "r3",
+  "testFilter": "Neuralife.VirtualHand.PlayTests.R20DemoIntegrationPlayModeTests",
+  "platform": "PlayMode",
+  "result": "Passed",
+  "passed": 10,
+  "failed": 0,
+  "total": 10,
+  "r3_targeted": {
+    "xml": "evidence/unity-r3.xml",
+    "passed": 2,
+    "total": 2
+  },
+  "xml": "evidence/unity-r3b.xml"
+}
