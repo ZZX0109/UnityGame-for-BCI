@@ -66,5 +66,20 @@
     ],
     "testRun": "11/11 EditMode (6 new pad/side + region tests + export gate); real-hand sidecars regenerated with pad/side/distal_phalanx faces on both hands",
     "evidence": "evidence/GLM-H08-101/rework4.xml"
+  },
+  "rework5": {
+    "reviewDate": "2026-12-05T02:50+08:00",
+    "review": "task v16: overlay evidence for Tip/Pad/Side/Palm required on the real Elena mesh",
+    "delivered": {
+      "overlay": "deterministic vertex-coloured overlay PNGs on the REAL Elena left/right skinned meshes: every vertex painted by its classified region (tip=red, pad=blue, side=yellow, distal_phalanx=purple, middle=teal, proximal=orange, palm=green, unclassified=grey) through a baked-snapshot clone (original assets untouched)",
+      "cameras": "three fixed orthographic captures per hand (palm/back/thumb views), 512x512, solid-color background",
+      "keyedEvidence": "left/right-overlay-receipt.json carries SHA-256 of the PNG bytes + mesh GUID + per-region vertex counts + classified total (12899/hand) - byte-reproducible identity an independent reviewer can recompute",
+      "determinism": "regeneration assertion: the LEFT overlay receipt is byte-identical across repeated generation (in-test)"
+    },
+    "testsAdded": [
+      "Overlay_BothHands_DeterministicKeyedEvidence"
+    ],
+    "testRun": "12/12 EditMode (11 prior + 1 new overlay gate)",
+    "evidence": "evidence/GLM-H08-101/rework5.xml; PNGs left/right-overlay.png; receipts left/right-overlay-receipt.json"
   }
 }

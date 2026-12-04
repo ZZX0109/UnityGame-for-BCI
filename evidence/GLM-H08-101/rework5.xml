@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="12" result="Passed" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-04 13:14:53Z" end-time="2026-12-04 13:14:54Z" duration="0.8068467">
+  <test-suite type="TestSuite" id="1826" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="721" result="Passed" start-time="2026-12-04 13:14:53Z" end-time="2026-12-04 13:14:54Z" duration="0.806847" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2635" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261204/glm-h08-101-contact-regions/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="671" result="Passed" start-time="2026-12-04 13:14:53Z" end-time="2026-12-04 13:14:54Z" duration="0.795929" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="59524" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2636" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="669" result="Passed" start-time="2026-12-04 13:14:53Z" end-time="2026-12-04 13:14:54Z" duration="0.794910" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2637" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="669" result="Passed" start-time="2026-12-04 13:14:53Z" end-time="2026-12-04 13:14:54Z" duration="0.790874" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2639" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="644" result="Passed" start-time="2026-12-04 13:14:53Z" end-time="2026-12-04 13:14:54Z" duration="0.787770" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2033" name="ElenaSkinContactOverlayTests" fullname="Neuralife.VirtualHand.Tests.ElenaSkinContactOverlayTests" classname="Neuralife.VirtualHand.Tests.ElenaSkinContactOverlayTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-04 13:14:53Z" end-time="2026-12-04 13:14:53Z" duration="0.277906" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2034" name="Overlay_BothHands_DeterministicKeyedEvidence" fullname="Neuralife.VirtualHand.Tests.ElenaSkinContactOverlayTests.Overlay_BothHands_DeterministicKeyedEvidence" methodname="Overlay_BothHands_DeterministicKeyedEvidence" classname="Neuralife.VirtualHand.Tests.ElenaSkinContactOverlayTests" runstate="Runnable" seed="1314445686" result="Passed" start-time="2026-12-04 13:14:53Z" end-time="2026-12-04 13:14:53Z" duration="0.269816" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="2035" name="ElenaSkinContactPadSideTests" fullname="Neuralife.VirtualHand.Tests.ElenaSkinContactPadSideTests" classname="Neuralife.VirtualHand.Tests.ElenaSkinContactPadSideTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-04 13:14:53Z" end-time="2026-12-04 13:14:53Z" duration="0.009572" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2036" name="DistalExtremity_IsTip" fullname="Neuralife.VirtualHand.Tests.ElenaSkinContactPadSideTests.DistalExtremity_IsTip" methodname="DistalExtremity_IsTip" classname="Neuralife.VirtualHand.Tests.ElenaSkinContactPadSideTests" runstate="Runnable" seed="1831172682" result="Passed" start-time="2026-12-04 13:14:53Z" end-time="2026-12-04 13:14:53Z" duration="0.002856" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2038" name="DorsalFace_IsDistalPhalanx" fullname="Neuralife.VirtualHand.Tests.ElenaSkinContactPadSideTests.DorsalFace_IsDistalPhalanx" methodname="DorsalFace_IsDistalPhalanx" classname="Neuralife.VirtualHand.Tests.ElenaSkinContactPadSideTests" runstate="Runnable" seed="2097706081" result="Passed" start-time="2026-12-04 13:14:53Z" end-time="2026-12-04 13:14:53Z" duration="0.000473" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2039" name="LateralBand_IsSide" fullname="Neuralife.VirtualHand.Tests.ElenaSkinContactPadSideTests.LateralBand_IsSide" methodname="LateralBand_IsSide" classname="Neuralife.VirtualHand.Tests.ElenaSkinContactPadSideTests" runstate="Runnable" seed="1613381530" result="Passed" start-time="2026-12-04 13:14:53Z" end-time="2026-12-04 13:14:53Z" duration="0.000534" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2040" name="OnAxisVertex_IsUnclassified" fullname="Neuralife.VirtualHand.Tests.ElenaSkinContactPadSideTests.OnAxisVertex_IsUnclassified" methodname="OnAxisVertex_IsUnclassified" classname="Neuralife.VirtualHand.Tests.ElenaSkinContactPadSideTests" runstate="Runnable" seed="1690448048" result="Passed" start-time="2026-12-04 13:14:53Z" end-time="2026-12-04 13:14:53Z" duration="0.000434" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2037" name="VolarFace_IsPad" fullname="Neuralife.VirtualHand.Tests.ElenaSkinContactPadSideTests.VolarFace_IsPad" methodname="VolarFace_IsPad" classname="Neuralife.VirtualHand.Tests.ElenaSkinContactPadSideTests" runstate="Runnable" seed="1858567933" result="Passed" start-time="2026-12-04 13:14:53Z" end-time="2026-12-04 13:14:53Z" duration="0.000998" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2041" name="WeightOnlyRegionMap_KeepsPureTipLabel" fullname="Neuralife.VirtualHand.Tests.ElenaSkinContactPadSideTests.WeightOnlyRegionMap_KeepsPureTipLabel" methodname="WeightOnlyRegionMap_KeepsPureTipLabel" classname="Neuralife.VirtualHand.Tests.ElenaSkinContactPadSideTests" runstate="Runnable" seed="1970869707" result="Passed" start-time="2026-12-04 13:14:53Z" end-time="2026-12-04 13:14:53Z" duration="0.001733" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="2042" name="ElenaSkinContactRegionExportTests" fullname="Neuralife.VirtualHand.Tests.ElenaSkinContactRegionExportTests" classname="Neuralife.VirtualHand.Tests.ElenaSkinContactRegionExportTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-04 13:14:53Z" end-time="2026-12-04 13:14:54Z" duration="0.452898" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2043" name="ExportBothHands_DeterministicSidecars" fullname="Neuralife.VirtualHand.Tests.ElenaSkinContactRegionExportTests.ExportBothHands_DeterministicSidecars" methodname="ExportBothHands_DeterministicSidecars" classname="Neuralife.VirtualHand.Tests.ElenaSkinContactRegionExportTests" runstate="Runnable" seed="1957299746" result="Passed" start-time="2026-12-04 13:14:53Z" end-time="2026-12-04 13:14:54Z" duration="0.452298" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="2044" name="ElenaSkinContactRegionTests" fullname="Neuralife.VirtualHand.Tests.ElenaSkinContactRegionTests" classname="Neuralife.VirtualHand.Tests.ElenaSkinContactRegionTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-04 13:14:54Z" end-time="2026-12-04 13:14:54Z" duration="0.005438" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2046" name="Export_IsByteDeterministic_ForRepeatedGeneration" fullname="Neuralife.VirtualHand.Tests.ElenaSkinContactRegionTests.Export_IsByteDeterministic_ForRepeatedGeneration" methodname="Export_IsByteDeterministic_ForRepeatedGeneration" classname="Neuralife.VirtualHand.Tests.ElenaSkinContactRegionTests" runstate="Runnable" seed="561605558" result="Passed" start-time="2026-12-04 13:14:54Z" end-time="2026-12-04 13:14:54Z" duration="0.001982" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2047" name="PalmBone_RoutesToPalmMap_NotToFingerChains" fullname="Neuralife.VirtualHand.Tests.ElenaSkinContactRegionTests.PalmBone_RoutesToPalmMap_NotToFingerChains" methodname="PalmBone_RoutesToPalmMap_NotToFingerChains" classname="Neuralife.VirtualHand.Tests.ElenaSkinContactRegionTests" runstate="Runnable" seed="981086914" result="Passed" start-time="2026-12-04 13:14:54Z" end-time="2026-12-04 13:14:54Z" duration="0.000542" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2045" name="Regions_FollowDominantRealSkinWeights" fullname="Neuralife.VirtualHand.Tests.ElenaSkinContactRegionTests.Regions_FollowDominantRealSkinWeights" methodname="Regions_FollowDominantRealSkinWeights" classname="Neuralife.VirtualHand.Tests.ElenaSkinContactRegionTests" runstate="Runnable" seed="211844055" result="Passed" start-time="2026-12-04 13:14:54Z" end-time="2026-12-04 13:14:54Z" duration="0.000778" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2048" name="UnresolvedSampler_WithoutSkinData_FailsTyped" fullname="Neuralife.VirtualHand.Tests.ElenaSkinContactRegionTests.UnresolvedSampler_WithoutSkinData_FailsTyped" methodname="UnresolvedSampler_WithoutSkinData_FailsTyped" classname="Neuralife.VirtualHand.Tests.ElenaSkinContactRegionTests" runstate="Runnable" seed="1520334188" result="Passed" start-time="2026-12-04 13:14:54Z" end-time="2026-12-04 13:14:54Z" duration="0.000648" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
