@@ -100,5 +100,71 @@ namespace Neuralife.VirtualHand.H02
             if (float.IsNaN(v)) return 0f;
             return Mathf.Clamp01(v);
         }
+
+        // ---- r2 (hour14 review): real-bone local-rotation drive ----------
+        //
+        // The review requires the PIP capability to be demonstrable on real
+        // Elena bones (local-rotation checks), not only on channel floats.
+        // The native rig pipeline (HandRigDriver.CacheNativeBones) already
+        // maps Elena "_02" phalanx bones to firstControl+1 = the PIP flexion
+        // channel (5+f); these helpers expose the same mapping and the
+        // per-frame local rotation so tests can drive a real Transform
+        // chain and assert MCP/DIP bones stay at rest.
+
+        /// <summary>
+        /// True when the Elena bone name is a PIP ("_02") phalanx of one of
+        /// the four in-scope fingers (index/middle/ring/pinky), i.e. exactly
+        /// the bones the native pipeline binds to firstControl + 1. Follows
+        /// the same naming rules as HandRigDriver.NativeFlexControlForName:
+        /// the ".R_…" suffix is trimmed, artist "_Ctrl" bones are excluded.
+        /// Real rig names look like index_02.R_018 / middle_02.R_026.
+        /// </summary>
+        public static bool IsPipBone(string boneName)
+        {
+            if (string.IsNullOrEmpty(boneName)) return false;
+            int id = boneName.IndexOf(".R_", StringComparison.Ordinal);
+            if (id >= 0) boneName = boneName.Substring(0, id);
+            if (Has(boneName, "_ctrl")) return false;
+            int finger = Has(boneName, "index") ? 0 :
+                         Has(boneName, "middle") ? 1 :
+                         Has(boneName, "ring") ? 2 :
+                         Has(boneName, "pinky") ? 3 : -1;
+            if (finger < 0) return false;
+            return Has(boneName, "_02");
+        }
+
+        /// <summary>
+        /// The finger (0..3) a PIP bone belongs to, or -1 when the name is
+        /// not a PIP phalanx of an in-scope finger.
+        /// </summary>
+        public static int FingerOfPipBone(string boneName)
+        {
+            if (!IsPipBone(boneName)) return -1;
+            string trimmed = boneName;
+            int id = trimmed.IndexOf(".R_", StringComparison.Ordinal);
+            if (id >= 0) trimmed = trimmed.Substring(0, id);
+            if (Has(trimmed, "index")) return 0;
+            if (Has(trimmed, "middle")) return 1;
+            if (Has(trimmed, "ring")) return 2;
+            return 3;
+        }
+
+        /// <summary>
+        /// The LOCAL ROTATION a PIP bone must carry for the finger's current
+        /// PIP flexion: rest pose rotated about the curl axis by the same
+        /// proportion the native pipeline uses (flexion fraction of the
+        /// profile's open→closed delta). flexionFraction 0 = open pose,
+        /// 1 = fully closed; curlAxisDeg is the bone-local axis and maximum
+        /// angle the profile prescribes for the PIP joint.
+        /// </summary>
+        public static Quaternion PipBoneLocalRotation(Quaternion restLocal,
+            float flexionFraction, float maxCurlDeg, Vector3 boneLocalAxis)
+        {
+            float angle = Mathf.Clamp01(flexionFraction) * maxCurlDeg;
+            return restLocal * Quaternion.AngleAxis(angle, boneLocalAxis);
+        }
+
+        static bool Has(string name, string part) =>
+            name.IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0;
     }
 }

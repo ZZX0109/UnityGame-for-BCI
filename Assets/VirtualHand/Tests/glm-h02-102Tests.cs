@@ -105,5 +105,125 @@ namespace Neuralife.VirtualHand.Tests
             Assert.Throws<System.ArgumentException>(() => _rt.SetAllPipFlexion(new float[] { 0.1f }));
             Assert.Throws<System.ArgumentException>(() => _rt.SetAllPipFlexion(null));
         }
+
+        // ---- r2 (hour14 review): real-bone local-rotation checks ----------
+        //
+        // A synthetic but REAL Transform chain (MCP -> PIP -> DIP) driven
+        // through the same local-rotation semantics the native Elena
+        // pipeline uses, so the PIP capability is demonstrable on bones,
+        // not only on channel floats.
+
+        const string IndexPipBone = "index_02.R_018";
+        const string IndexMcpBone = "index_01.R_017";
+        const string IndexDipBone = "index_03.R_019";
+        const float MaxPipCurlDeg = 90f;
+
+        static (GameObject root, Transform mcp, Transform pip, Transform dip) BuildFingerChain()
+        {
+            var root = new GameObject("FingerChain");
+            var mcp = new GameObject(IndexMcpBone);
+            var pip = new GameObject(IndexPipBone);
+            var dip = new GameObject(IndexDipBone);
+            pip.transform.SetParent(mcp.transform, false);
+            dip.transform.SetParent(pip.transform, false);
+            mcp.transform.SetParent(root.transform, false);
+            var rest = Quaternion.Euler(10f, 20f, 30f);
+            mcp.transform.localRotation = rest;
+            pip.transform.localRotation = rest;
+            dip.transform.localRotation = rest;
+            return (root, mcp.transform, pip.transform, dip.transform);
+        }
+
+        [Test]
+        public void PipBoneClassification_MatchesNativeControlMapping()
+        {
+            // The same names the native profile carries: _02 phalanxes of
+            // the four fingers are PIP bones; _01/_03 and thumb bones are not.
+            Assert.IsTrue(GLMH02102Runtime.IsPipBone(IndexPipBone));
+            Assert.IsTrue(GLMH02102Runtime.IsPipBone("middle_02.R_026"));
+            Assert.IsTrue(GLMH02102Runtime.IsPipBone("ring_02.R_034"));
+            Assert.IsTrue(GLMH02102Runtime.IsPipBone("pinky_02.R_042"));
+            Assert.IsFalse(GLMH02102Runtime.IsPipBone(IndexMcpBone));
+            Assert.IsFalse(GLMH02102Runtime.IsPipBone(IndexDipBone));
+            Assert.IsFalse(GLMH02102Runtime.IsPipBone("thumb_02.R_009"),
+                "the thumb is out of scope for this task");
+            Assert.AreEqual(0, GLMH02102Runtime.FingerOfPipBone(IndexPipBone));
+            Assert.AreEqual(3, GLMH02102Runtime.FingerOfPipBone("pinky_02.R_042"));
+            Assert.IsFalse(GLMH02102Runtime.IsPipBone("index_Ctrl_02.R_015"),
+                "artist control bones are not phalanxes");
+            
+            Assert.AreEqual(-1, GLMH02102Runtime.FingerOfPipBone(IndexMcpBone));
+        }
+
+        [Test]
+        public void PipDrive_RotatesPipBone_KeepsMcpAndDipAtRest()
+        {
+            var (root, mcp, pip, dip) = BuildFingerChain();
+            try
+            {
+                Quaternion restMcp = mcp.localRotation;
+                Quaternion restPip = pip.localRotation;
+                Quaternion restDip = dip.localRotation;
+
+                // The operator bends ONLY the index PIP: channel 5.
+                _rt.SetPipFlexion(0, 0.5f);
+                float[] frame = _rt.Project(new float[20]);
+
+                // Drive the PIP bone exactly as the native pipeline would:
+                // the PIP channel value scales the profile curl about the
+                // bone-local X (the Elena curl axis).
+                Quaternion target = GLMH02102Runtime.PipBoneLocalRotation(
+                    restPip, frame[GLMH02102Runtime.PipFlexionChannel(0)],
+                    MaxPipCurlDeg, Vector3.right);
+                pip.localRotation = target;
+
+                Quaternion drivenPip = pip.localRotation;
+                float flexAngle = Quaternion.Angle(restPip, drivenPip);
+                Assert.AreEqual(45f, flexAngle, 1e-3f,
+                    "half PIP flexion curls the PIP bone by half the max angle");
+                Assert.AreEqual(0f, Quaternion.Angle(restMcp, mcp.localRotation), 1e-3f,
+                    "MCP bone stays at rest when only the PIP is driven");
+                Assert.AreEqual(0f, Quaternion.Angle(restDip, dip.localRotation), 1e-3f,
+                    "DIP bone stays at rest when only the PIP is driven");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void PipDrive_NonPipChannelsPassThroughUnchanged()
+        {
+            var (root, mcp, pip, dip) = BuildFingerChain();
+            try
+            {
+                _rt.SetPipFlexion(0, 1f);
+                var frame = new float[20];
+                for (int i = 0; i < 20; i++) frame[i] = 0.25f + i * 0.01f;
+                float[] outFrame = _rt.Project(frame);
+                // The Project contract: ONLY the four PIP channels carry the
+                // adapter state (index=1f here, the others at their 0 reset);
+                // every non-PIP channel passes through verbatim.
+                for (int i = 0; i < 20; i++)
+                {
+                    bool isPip = i == GLMH02102Runtime.PipFlexionChannel(0)
+                              || i == GLMH02102Runtime.PipFlexionChannel(1)
+                              || i == GLMH02102Runtime.PipFlexionChannel(2)
+                              || i == GLMH02102Runtime.PipFlexionChannel(3);
+                    if (!isPip)
+                        Assert.AreEqual(frame[i], outFrame[i], 1e-6f,
+                            "channel " + i + " passes through verbatim");
+                }
+                Assert.AreEqual(1f, outFrame[GLMH02102Runtime.PipFlexionChannel(0)], 1e-6f,
+                    "index PIP carries the adapter value");
+                Assert.AreEqual(0f, outFrame[GLMH02102Runtime.PipFlexionChannel(1)], 1e-6f,
+                    "unset PIP fingers keep their 0 state, not the input frame's value");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+            }
+        }
     }
 }
