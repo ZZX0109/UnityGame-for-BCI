@@ -111,8 +111,16 @@ namespace Neuralife.VirtualHand.UpperLimb
         Quaternion _rightIkReferenceRotation = Quaternion.identity;
         UpperLimbIkStatus _leftIkStatus;
         UpperLimbIkStatus _rightIkStatus;
-        UpperLimbInputProvenance _replayOriginalProvenance = UpperLimbInputProvenance.Unknown;
-        string _replayOriginalSourceId = string.Empty;
+        UpperLimbInputProvenance _leftReplayOriginalProvenance = UpperLimbInputProvenance.Unknown;
+        UpperLimbInputProvenance _rightReplayOriginalProvenance = UpperLimbInputProvenance.Unknown;
+        string _leftReplayOriginalSourceId = string.Empty;
+        string _rightReplayOriginalSourceId = string.Empty;
+        bool _leftReplayHasOriginalInputMetadata;
+        bool _rightReplayHasOriginalInputMetadata;
+        bool _leftReplayHasConfidence;
+        bool _rightReplayHasConfidence;
+        float _leftReplayConfidence;
+        float _rightReplayConfidence;
         string _lastAdmissionError = string.Empty;
         Vector3 _trunkReferencePositionWorld;
         Quaternion _trunkReferenceRotationWorld = Quaternion.identity;
@@ -642,8 +650,8 @@ namespace Neuralife.VirtualHand.UpperLimb
             UpperLimbInputProvenance previous = inputProvenance;
             ReleaseGrant();
             inputProvenance = provenance;
-            _replayOriginalProvenance = UpperLimbInputProvenance.Unknown;
-            _replayOriginalSourceId = string.Empty;
+            ClearReplayMetadata(SeatedHandSide.Left);
+            ClearReplayMetadata(SeatedHandSide.Right);
             TryAcquireGrant();
             EmitControlEvent(UpperLimbControlEventKind.ProvenanceChanged, SeatedHandSide.Unspecified,
                 _grant != null, "Input provenance changed from " + previous + " to " + provenance + ".", previous);
@@ -652,20 +660,85 @@ namespace Neuralife.VirtualHand.UpperLimb
 
         /// <summary>Records the provenance carried by a replay file without claiming it is live input.</summary>
         public bool TrySetReplayMetadata(
-            UpperLimbInputProvenance originalProvenance, string originalSourceId)
+            UpperLimbInputProvenance originalProvenance, string originalSourceId) =>
+            TrySetReplayMetadata(SeatedHandSide.Unspecified, true,
+                originalProvenance, originalSourceId, false, 0f);
+
+        /// <summary>Records per-side original source and optional confidence for a replay sample.</summary>
+        public bool TrySetReplayMetadata(
+            SeatedHandSide side, bool hasOriginalInputMetadata,
+            UpperLimbInputProvenance originalProvenance, string originalSourceId,
+            bool hasConfidence, float confidence)
         {
+            bool sideIsValid = side == SeatedHandSide.Left || side == SeatedHandSide.Right ||
+                               side == SeatedHandSide.Unspecified;
+            bool originalMetadataIsValid = hasOriginalInputMetadata
+                ? originalProvenance != UpperLimbInputProvenance.Unknown &&
+                  Enum.IsDefined(typeof(UpperLimbInputProvenance), originalProvenance) &&
+                  !string.IsNullOrWhiteSpace(originalSourceId)
+                : originalProvenance == UpperLimbInputProvenance.Unknown &&
+                  string.IsNullOrWhiteSpace(originalSourceId);
+            bool confidenceIsValid = !hasConfidence ||
+                (!float.IsNaN(confidence) && !float.IsInfinity(confidence) &&
+                 confidence >= 0f && confidence <= 1f);
             if (inputProvenance != UpperLimbInputProvenance.Replay ||
-                originalProvenance == UpperLimbInputProvenance.Unknown ||
-                string.IsNullOrWhiteSpace(originalSourceId))
+                !sideIsValid || !originalMetadataIsValid || !confidenceIsValid)
             {
                 RejectInput(SeatedHandSide.Unspecified,
-                    "Replay metadata requires REPLAY transport, a known original provenance, and a source ID.");
+                    "Replay metadata requires REPLAY transport and valid per-side provenance/confidence fields.");
                 return false;
             }
-            _replayOriginalProvenance = originalProvenance;
-            _replayOriginalSourceId = originalSourceId.Trim();
+            if (side == SeatedHandSide.Unspecified || side == SeatedHandSide.Left)
+                SetReplayMetadata(SeatedHandSide.Left, hasOriginalInputMetadata,
+                    originalProvenance, originalSourceId, hasConfidence, confidence);
+            if (side == SeatedHandSide.Unspecified || side == SeatedHandSide.Right)
+                SetReplayMetadata(SeatedHandSide.Right, hasOriginalInputMetadata,
+                    originalProvenance, originalSourceId, hasConfidence, confidence);
             return true;
         }
+
+        public bool ResetReplayMetadata()
+        {
+            if (inputProvenance != UpperLimbInputProvenance.Replay)
+            {
+                RejectInput(SeatedHandSide.Unspecified,
+                    "Replay metadata can only be reset while REPLAY transport is active.");
+                return false;
+            }
+            ClearReplayMetadata(SeatedHandSide.Left);
+            ClearReplayMetadata(SeatedHandSide.Right);
+            return true;
+        }
+
+        void SetReplayMetadata(
+            SeatedHandSide side, bool hasOriginalInputMetadata,
+            UpperLimbInputProvenance originalProvenance, string originalSourceId,
+            bool hasConfidence, float confidence)
+        {
+            if (side == SeatedHandSide.Left)
+            {
+                _leftReplayHasOriginalInputMetadata = hasOriginalInputMetadata;
+                _leftReplayOriginalProvenance = hasOriginalInputMetadata
+                    ? originalProvenance : UpperLimbInputProvenance.Unknown;
+                _leftReplayOriginalSourceId = hasOriginalInputMetadata
+                    ? originalSourceId.Trim() : string.Empty;
+                _leftReplayHasConfidence = hasConfidence;
+                _leftReplayConfidence = hasConfidence ? confidence : 0f;
+                return;
+            }
+
+            _rightReplayHasOriginalInputMetadata = hasOriginalInputMetadata;
+            _rightReplayOriginalProvenance = hasOriginalInputMetadata
+                ? originalProvenance : UpperLimbInputProvenance.Unknown;
+            _rightReplayOriginalSourceId = hasOriginalInputMetadata
+                ? originalSourceId.Trim() : string.Empty;
+            _rightReplayHasConfidence = hasConfidence;
+            _rightReplayConfidence = hasConfidence ? confidence : 0f;
+        }
+
+        void ClearReplayMetadata(SeatedHandSide side) =>
+            SetReplayMetadata(side, false, UpperLimbInputProvenance.Unknown,
+                string.Empty, false, 0f);
 
         /// <summary>Returns this side's latest versioned output/provenance record.</summary>
         public bool TryGetMotionFrame(SeatedHandSide side, out UpperLimbMotionFrame frame)
@@ -947,6 +1020,23 @@ namespace Neuralife.VirtualHand.UpperLimb
             UpperLimbTargetReferenceFrame targetReferenceFrame = GetTargetReferenceFrame();
             Vector3 requestedWristReference = targetReferenceFrame.ToReferencePosition(requestedWorld);
             UpperLimbKinematicPose bodyPose = pose;
+            bool isReplay = inputProvenance == UpperLimbInputProvenance.Replay;
+            bool hasOriginalInputMetadata = isReplay
+                ? (side == SeatedHandSide.Left
+                    ? _leftReplayHasOriginalInputMetadata : _rightReplayHasOriginalInputMetadata)
+                : inputProvenance != UpperLimbInputProvenance.Unknown;
+            UpperLimbInputProvenance originalInputProvenance = !isReplay
+                ? inputProvenance
+                : side == SeatedHandSide.Left
+                    ? _leftReplayOriginalProvenance : _rightReplayOriginalProvenance;
+            string originalInputSourceId = !isReplay
+                ? sourceId.Trim()
+                : side == SeatedHandSide.Left
+                    ? _leftReplayOriginalSourceId : _rightReplayOriginalSourceId;
+            bool hasConfidence = isReplay && (side == SeatedHandSide.Left
+                ? _leftReplayHasConfidence : _rightReplayHasConfidence);
+            float confidence = hasConfidence ? (side == SeatedHandSide.Left
+                ? _leftReplayConfidence : _rightReplayConfidence) : 0f;
 
             frame = new UpperLimbMotionFrame
             {
@@ -962,18 +1052,19 @@ namespace Neuralife.VirtualHand.UpperLimb
                 revision = revision,
                 timestampS = timestamp,
                 provenance = inputProvenance,
-                originalProvenance = inputProvenance == UpperLimbInputProvenance.Replay
-                    ? _replayOriginalProvenance : inputProvenance,
+                hasOriginalInputMetadata = hasOriginalInputMetadata,
+                originalProvenance = originalInputProvenance,
                 sourceId = sourceId.Trim(),
-                originalSourceId = inputProvenance == UpperLimbInputProvenance.Replay
-                    ? _replayOriginalSourceId : sourceId.Trim(),
-                confidence = 1f,
+                originalSourceId = originalInputSourceId,
+                hasConfidence = hasConfidence,
+                confidence = confidence,
                 hasPose = true,
                 isValid = true,
                 isJointLimited = limited || limitMask != UpperLimbJointLimitMask.None,
-                hasMeasuredInput = inputProvenance == UpperLimbInputProvenance.SensorMeasured ||
+                hasMeasuredInput = hasOriginalInputMetadata &&
+                    (inputProvenance == UpperLimbInputProvenance.SensorMeasured ||
                     (inputProvenance == UpperLimbInputProvenance.Replay &&
-                     _replayOriginalProvenance == UpperLimbInputProvenance.SensorMeasured),
+                     originalInputProvenance == UpperLimbInputProvenance.SensorMeasured)),
                 hasEndEffectorTarget = side == SeatedHandSide.Left ? _leftHasIkTarget : _rightHasIkTarget,
                 hasAssistance = false,
                 ikStatus = side == SeatedHandSide.Left ? _leftIkStatus : _rightIkStatus,

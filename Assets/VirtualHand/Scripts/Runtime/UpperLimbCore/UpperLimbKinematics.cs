@@ -432,6 +432,10 @@ namespace Neuralife.VirtualHand.UpperLimb
         public UpperLimbInputProvenance originalProvenance;
         public string sourceId;
         public string originalSourceId;
+        // False means this side has not supplied original input metadata (for example, before its first replay sample).
+        public bool hasOriginalInputMetadata;
+        // Confidence is source metadata, not controller validity; consumers must ignore confidence when false.
+        public bool hasConfidence;
         public float confidence;
         public bool hasPose;
         public bool isValid;
@@ -551,6 +555,8 @@ namespace Neuralife.VirtualHand.UpperLimb
         public UpperLimbInputProvenance provenance;
         public UpperLimbInputProvenance originalProvenance;
         public string sourceId;
+        public bool hasConfidence;
+        public float confidence;
         public UpperLimbJointAngles jointAngles;
     }
 

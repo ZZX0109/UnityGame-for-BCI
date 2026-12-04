@@ -1,5 +1,6 @@
 using System.Linq;
 using System.IO;
+using System.Reflection;
 using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.Body;
 using Neuralife.VirtualHand.Interaction;
@@ -446,6 +447,13 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.That(player.FrameCount, Is.EqualTo(2));
                 Assert.That(player.HandControlFrameCount, Is.EqualTo(2));
                 Assert.That(player.Status, Does.Contain("hand channels"));
+
+                left.hasConfidence = true;
+                left.confidence = 0.82f;
+                var invalidConfidence = left;
+                invalidConfidence.confidence = 1.01f;
+                Assert.That(player.TryLoadJsonl(JsonUtility.ToJson(invalidConfidence), out error), Is.False);
+                Assert.That(error, Does.Contain("version-2 motion-frame contract"));
             }
             finally
             {
@@ -499,6 +507,8 @@ namespace Neuralife.VirtualHand.Tests
                     provenance = UpperLimbInputProvenance.Simulated,
                     originalProvenance = UpperLimbInputProvenance.Simulated,
                     sourceId = "UpperLimbReplayIntegrationTest",
+                    hasConfidence = true,
+                    confidence = 0.73f,
                     hasPose = true,
                     isValid = true,
                     userInputAngles = new UpperLimbJointAngles { elbowFlexionDeg = 25f },
@@ -507,6 +517,11 @@ namespace Neuralife.VirtualHand.Tests
                 var secondFrame = frame;
                 secondFrame.side = SeatedHandSide.Right;
                 secondFrame.timestampS = 0.2d;
+                secondFrame.provenance = UpperLimbInputProvenance.Preset;
+                secondFrame.originalProvenance = UpperLimbInputProvenance.Preset;
+                secondFrame.sourceId = "RightPresetReplaySource";
+                secondFrame.hasConfidence = false;
+                secondFrame.confidence = 0f;
 
                 UpperLimbReplayPlayer player = controller.GetComponent<UpperLimbReplayPlayer>();
                 Assert.That(player, Is.Not.Null);
@@ -519,16 +534,69 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.That(controller.leftTarget.elbowFlexionDeg, Is.EqualTo(25f).Within(0.001f));
                 Assert.That(controller.GetHandControlValue(SeatedHandSide.Left, 3), Is.EqualTo(0.25f));
                 Assert.That(controller.GetHandControlValue(SeatedHandSide.Left, 7), Is.EqualTo(0.75f));
+                UpperLimbMotionFrame leftOutput = CaptureControllerMotionFrame(controller, SeatedHandSide.Left);
+                Assert.That(leftOutput.hasOriginalInputMetadata, Is.True);
+                Assert.That(leftOutput.originalSourceId, Is.EqualTo("UpperLimbReplayIntegrationTest"));
+                Assert.That(leftOutput.hasConfidence, Is.True);
+                Assert.That(leftOutput.confidence, Is.EqualTo(0.73f).Within(0.0001f));
+                UpperLimbMotionFrame rightBeforeSample = CaptureControllerMotionFrame(controller, SeatedHandSide.Right);
+                Assert.That(rightBeforeSample.hasOriginalInputMetadata, Is.False);
+                Assert.That(rightBeforeSample.hasConfidence, Is.False);
                 player.Pause();
                 Assert.That(player.NextFrameIndex, Is.EqualTo(1));
                 Assert.That(player.Play(), Is.True, player.Status);
                 Assert.That(player.NextFrameIndex, Is.EqualTo(1), "Resume must keep the next frame instead of restarting the trace.");
                 Assert.That(player.IsPlaying, Is.True);
+                Assert.That(player.Step(), Is.True, player.Status);
+                leftOutput = CaptureControllerMotionFrame(controller, SeatedHandSide.Left);
+                Assert.That(leftOutput.originalProvenance, Is.EqualTo(UpperLimbInputProvenance.Simulated));
+                Assert.That(leftOutput.originalSourceId, Is.EqualTo("UpperLimbReplayIntegrationTest"));
+                Assert.That(leftOutput.hasConfidence, Is.True);
+                UpperLimbMotionFrame rightOutput = CaptureControllerMotionFrame(controller, SeatedHandSide.Right);
+                Assert.That(rightOutput.originalProvenance, Is.EqualTo(UpperLimbInputProvenance.Preset));
+                Assert.That(rightOutput.originalSourceId, Is.EqualTo("RightPresetReplaySource"));
+                Assert.That(rightOutput.hasConfidence, Is.False);
+                Assert.That(rightOutput.confidence, Is.EqualTo(0f));
             }
             finally
             {
                 EditorSceneManager.CloseScene(scene, true);
             }
+        }
+
+        static UpperLimbMotionFrame CaptureControllerMotionFrame(
+            BilateralUpperLimbController controller, SeatedHandSide side)
+        {
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            FieldInfo started = typeof(BilateralUpperLimbController).GetField("_started", flags);
+            MethodInfo start = typeof(BilateralUpperLimbController).GetMethod("Start", flags);
+            MethodInfo applySide = typeof(BilateralUpperLimbController).GetMethod("ApplySide", flags);
+            string sidePrefix = side == SeatedHandSide.Left ? "_left" : "_right";
+            FieldInfo revision = typeof(BilateralUpperLimbController).GetField(sidePrefix + "Revision", flags);
+            FieldInfo timestamp = typeof(BilateralUpperLimbController).GetField(sidePrefix + "Timestamp", flags);
+            FieldInfo admission = typeof(BilateralUpperLimbController).GetField(sidePrefix + "Admission", flags);
+            Assert.That(started, Is.Not.Null);
+            Assert.That(start, Is.Not.Null);
+            Assert.That(applySide, Is.Not.Null);
+            Assert.That(revision, Is.Not.Null);
+            Assert.That(timestamp, Is.Not.Null);
+            Assert.That(admission, Is.Not.Null);
+            if (!(bool)started.GetValue(controller))
+                start.Invoke(controller, null);
+            object[] args =
+            {
+                side,
+                side == SeatedHandSide.Left ? controller.LeftCurrent : controller.RightCurrent,
+                revision.GetValue(controller),
+                timestamp.GetValue(controller),
+                admission.GetValue(controller),
+                null
+            };
+            applySide.Invoke(controller, args);
+            revision.SetValue(controller, args[2]);
+            timestamp.SetValue(controller, args[3]);
+            admission.SetValue(controller, args[4]);
+            return (UpperLimbMotionFrame)args[5];
         }
 
         [Test]
@@ -843,6 +911,8 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.That(json, Does.Contain("elbowPoleResidualM"));
 
                 UpperLimbMotionFrame decoded = JsonUtility.FromJson<UpperLimbMotionFrame>(json);
+                Assert.That(decoded.hasConfidence, Is.False);
+                Assert.That(decoded.confidence, Is.EqualTo(0f));
                 Assert.That(decoded.hasIkSolverMetrics, Is.True);
                 Assert.That(decoded.ikSolverPositionResidualM, Is.EqualTo(0.012f).Within(0.0001f));
                 Assert.That(decoded.ikSolverOrientationResidualDeg, Is.EqualTo(1.2f).Within(0.0001f));

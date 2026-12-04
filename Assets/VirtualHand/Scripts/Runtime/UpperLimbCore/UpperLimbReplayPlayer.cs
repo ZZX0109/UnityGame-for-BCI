@@ -26,8 +26,11 @@ namespace Neuralife.VirtualHand.UpperLimb
         {
             public SeatedHandSide side;
             public double timestampS;
+            public bool hasOriginalInputMetadata;
             public UpperLimbInputProvenance originalProvenance;
             public string originalSourceId;
+            public bool hasConfidence;
+            public float confidence;
             public UpperLimbJointAngles jointAngles;
             public float[] handControls20;
             public bool hasHandControls;
@@ -272,7 +275,9 @@ namespace Neuralife.VirtualHand.UpperLimb
                 !Enum.IsDefined(typeof(UpperLimbInputProvenance), frame.originalProvenance) ||
                 string.IsNullOrWhiteSpace(frame.sourceId) ||
                 (frame.side != SeatedHandSide.Left && frame.side != SeatedHandSide.Right) ||
-                frame.sequence <= 0 || !IsFiniteNonNegative(frame.timestampS) || !frame.jointAngles.IsFinite)
+                frame.sequence <= 0 || !IsFiniteNonNegative(frame.timestampS) ||
+                !frame.jointAngles.IsFinite ||
+                (frame.hasConfidence && !IsValidConfidence(frame.confidence)))
             {
                 error = "The line does not satisfy the version-1 replay frame contract.";
                 return false;
@@ -282,8 +287,11 @@ namespace Neuralife.VirtualHand.UpperLimb
             {
                 side = frame.side,
                 timestampS = frame.timestampS,
+                hasOriginalInputMetadata = true,
                 originalProvenance = frame.originalProvenance,
                 originalSourceId = frame.sourceId.Trim(),
+                hasConfidence = frame.hasConfidence,
+                confidence = frame.hasConfidence ? frame.confidence : 0f,
                 jointAngles = frame.jointAngles
             };
             sequence = frame.sequence;
@@ -300,7 +308,8 @@ namespace Neuralife.VirtualHand.UpperLimb
                 (frame.side != SeatedHandSide.Left && frame.side != SeatedHandSide.Right) ||
                 !IsFiniteNonNegative(frame.timestampS) || !frame.userInputAngles.IsFinite ||
                 !IsValidHandControls(frame.finalHandControls20) ||
-                !Enum.IsDefined(typeof(UpperLimbInputProvenance), frame.provenance))
+                !Enum.IsDefined(typeof(UpperLimbInputProvenance), frame.provenance) ||
+                (frame.hasConfidence && !IsValidConfidence(frame.confidence)))
             {
                 error = "The line does not satisfy the version-2 motion-frame contract.";
                 return false;
@@ -308,25 +317,42 @@ namespace Neuralife.VirtualHand.UpperLimb
 
             UpperLimbInputProvenance originalProvenance = frame.originalProvenance;
             string originalSourceId = frame.originalSourceId;
+            bool hasOriginalInputMetadata = frame.provenance != UpperLimbInputProvenance.Replay &&
+                frame.provenance != UpperLimbInputProvenance.Unknown;
             if (frame.provenance != UpperLimbInputProvenance.Replay)
             {
                 originalProvenance = frame.provenance;
                 originalSourceId = frame.sourceId;
             }
-            if (originalProvenance == UpperLimbInputProvenance.Unknown ||
-                !Enum.IsDefined(typeof(UpperLimbInputProvenance), originalProvenance) ||
-                string.IsNullOrWhiteSpace(originalSourceId))
+            else
+            {
+                hasOriginalInputMetadata = frame.hasOriginalInputMetadata ||
+                    (originalProvenance != UpperLimbInputProvenance.Unknown &&
+                     !string.IsNullOrWhiteSpace(originalSourceId));
+            }
+            if (hasOriginalInputMetadata &&
+                (originalProvenance == UpperLimbInputProvenance.Unknown ||
+                 !Enum.IsDefined(typeof(UpperLimbInputProvenance), originalProvenance) ||
+                 string.IsNullOrWhiteSpace(originalSourceId)))
             {
                 error = "The version-2 motion frame has incomplete original input provenance.";
                 return false;
+            }
+            if (!hasOriginalInputMetadata)
+            {
+                originalProvenance = UpperLimbInputProvenance.Unknown;
+                originalSourceId = string.Empty;
             }
 
             sample = new ReplaySample
             {
                 side = frame.side,
                 timestampS = frame.timestampS,
+                hasOriginalInputMetadata = hasOriginalInputMetadata,
                 originalProvenance = originalProvenance,
-                originalSourceId = originalSourceId.Trim(),
+                originalSourceId = hasOriginalInputMetadata ? originalSourceId.Trim() : string.Empty,
+                hasConfidence = frame.hasConfidence,
+                confidence = frame.hasConfidence ? frame.confidence : 0f,
                 jointAngles = frame.userInputAngles,
                 handControls20 = (float[])frame.finalHandControls20.Clone(),
                 hasHandControls = true
@@ -347,6 +373,9 @@ namespace Neuralife.VirtualHand.UpperLimb
 
         static bool IsFiniteNonNegative(double value) =>
             !double.IsNaN(value) && !double.IsInfinity(value) && value >= 0d;
+
+        static bool IsValidConfidence(float value) =>
+            !float.IsNaN(value) && !float.IsInfinity(value) && value >= 0f && value <= 1f;
 
         static bool IsChildPath(string parent, string candidate)
         {
@@ -377,13 +406,18 @@ namespace Neuralife.VirtualHand.UpperLimb
 
         public bool Play()
         {
+            if (_isPlaying && controller && controller.IsReady)
+                return true;
+            _isPlaying = false;
             if (!_isLoaded && !TryLoad(out _))
                 return false;
-            if (!controller || !controller.TrySetInputProvenance(UpperLimbInputProvenance.Replay))
+            if (!controller || !controller.TrySetInputProvenance(UpperLimbInputProvenance.Replay) ||
+                !controller.IsReady)
             {
                 _status = "Replay lane could not obtain Host authorization.";
                 return false;
             }
+            bool startsFreshPlayback = _nextFrame >= _frames.Count || !_hasPausedPlayback;
             if (_nextFrame >= _frames.Count)
             {
                 _nextFrame = 0;
@@ -393,6 +427,11 @@ namespace Neuralife.VirtualHand.UpperLimb
             else if (!_hasPausedPlayback)
             {
                 _pausedElapsedS = 0f;
+            }
+            if (startsFreshPlayback && !controller.ResetReplayMetadata())
+            {
+                _status = "Replay source metadata could not be reset for a new pass.";
+                return false;
             }
             _sourceStartedAt = _frames[0].timestampS;
             _playStartedAt = Time.unscaledTime - _pausedElapsedS;
@@ -417,13 +456,19 @@ namespace Neuralife.VirtualHand.UpperLimb
         {
             if (!_isLoaded && !TryLoad(out _))
                 return false;
-            if (!controller || !controller.TrySetInputProvenance(UpperLimbInputProvenance.Replay))
+            if (!controller || !controller.TrySetInputProvenance(UpperLimbInputProvenance.Replay) ||
+                !controller.IsReady)
             {
                 _status = "Replay lane could not obtain Host authorization.";
                 return false;
             }
             if (_nextFrame >= _frames.Count)
                 _nextFrame = 0;
+            if (_nextFrame == 0 && !_hasPausedPlayback && !controller.ResetReplayMetadata())
+            {
+                _status = "Replay source metadata could not be reset for a new pass.";
+                return false;
+            }
             bool applied = ApplyFrame(_frames[_nextFrame]);
             if (applied)
             {
@@ -450,7 +495,9 @@ namespace Neuralife.VirtualHand.UpperLimb
 
         bool ApplyFrame(ReplaySample frame)
         {
-            if (!controller.TrySetReplayMetadata(frame.originalProvenance, frame.originalSourceId))
+            if (!controller.TrySetReplayMetadata(frame.side, frame.hasOriginalInputMetadata,
+                    frame.originalProvenance, frame.originalSourceId,
+                    frame.hasConfidence, frame.confidence))
             {
                 _status = "Replay provenance metadata could not be preserved.";
                 return false;
