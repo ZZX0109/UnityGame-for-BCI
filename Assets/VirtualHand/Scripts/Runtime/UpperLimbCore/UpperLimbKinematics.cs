@@ -612,8 +612,10 @@ namespace Neuralife.VirtualHand.UpperLimb
         const int PoseTaskDimension = 6;
         const int ElbowPoleTaskDimension = 2;
         const int TaskDimension = PoseTaskDimension + ElbowPoleTaskDimension;
-        // Keep the elbow-pole term soft relative to the direct wrist pose task.
-        const float ElbowPoleConstraintWeight = 0.5f;
+        // Give branch preservation comparable scale to the metric wrist-position task.
+        // A soft 0.5 weight allowed limited wrist orientation to pull the elbow far
+        // from the analytic reach branch on asymmetric right-side targets.
+        const float ElbowPoleConstraintWeight = 1f;
 
         public static bool TryForward(
             UpperLimbArmGeometry geometry, UpperLimbJointAngles joints,

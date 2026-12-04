@@ -1,0 +1,5 @@
+Unity 2022.3.62f3c1 Windows x64 player build succeeded on 2026-12-04.
+UpperLimbKinematics.ElbowPoleConstraintWeight = 1.0.
+Unity Editor build report output size: 107,967,045 bytes.
+Runtime smoke command: -upper-limb-motion-smoke -upper-limb-screenshot
+Runtime smoke passed; see pole-weight-1.0-smoke.json, pole-weight-1.0-trace.ndjson, and pole-weight-1.0-runtime.png.

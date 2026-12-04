@@ -22,6 +22,12 @@ The right IK result is `BestEffort` with the wrist-flexion ROM bit set (`jointLi
 - Three focused upper-limb tests passed before the final capture/telemetry follow-up: `InverseKinematicsPreservesExistingElbowPoleBranch`, `PoseSnapshotCopiesBothHandsAndFrameUsesExplicitV2CollisionState`, and `CapturedUpperLimbSmokeTraceCanBeLoadedForReplay`.
 - A subsequent full EditMode run reported 729 passed and 1 failed. The failure log points to `JointLayoutBridgeTests.RuntimeIngress_AsymmetricSample_DrivesLiveRetargeter` constructing `XRHandsPoseProvider` with `new`, which emits Unity's prohibited-MonoBehaviour-construction error. These focused tests were not rerun after the final follow-up; the final verification for that patch is the successful Windows build and runtime smoke above.
 
+## Elbow-pole weight follow-up
+
+A follow-up runtime trial set `ElbowPoleConstraintWeight` to 1.0 so the analytic elbow branch has the same scale as the metric wrist-position task. Unity 2022.3.62f3c1 rebuilt the Windows player successfully (reported build output size 107,967,045 bytes); the fresh settled runtime smoke passed. Artifacts are `pole-weight-1.0-build.log`, `pole-weight-1.0-smoke.json`, `pole-weight-1.0-trace.ndjson`, and `pole-weight-1.0-runtime.png`.
+
+Against the preceding settled 0.5-weight run, left/right solver and executed pole residuals improved from 6.48/64.25 mm to 2.45/24.51 mm. The right wrist position residual increased from 17.47 to 23.80 mm and orientation residual from 18.64° to 26.77°. Wrist flexion remains at its 70° upper ROM limit (`jointLimitMask=32`), so the right IK remains `BestEffort`. The new run still reached both touch goals (26.04 mm left, 4.13 mm right), settled with zero joint speed, and recorded nonpenetrating collision proxies. The smoke validates the runtime path and reach task; it does not establish that every position-orientation-branch combination is feasible or clinically accurate. No EditMode suite was rerun for this weight-only follow-up.
+
 ## Artifacts
 
 - `upper-limb-motion-smoke.json`: machine-readable smoke result.
