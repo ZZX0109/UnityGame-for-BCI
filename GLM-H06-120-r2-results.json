@@ -1,0 +1,11 @@
+{
+  "task": "GLM-H06-120",
+  "round": "r2",
+  "testFilter": "Neuralife.VirtualHand.Tests.FirstPersonHandPrefabBuilderTests",
+  "platform": "EditMode",
+  "result": "Passed",
+  "passed": 4,
+  "failed": 0,
+  "total": 4,
+  "xml": "evidence/unity-r2.xml"
+}

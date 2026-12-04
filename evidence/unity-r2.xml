@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="4" result="Passed" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-04 04:08:43Z" end-time="2026-12-04 04:08:45Z" duration="1.788994">
+  <test-suite type="TestSuite" id="1815" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="713" result="Passed" start-time="2026-12-04 04:08:43Z" end-time="2026-12-04 04:08:45Z" duration="1.788994" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2613" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/user/Desktop/Neuralife-worktrees/VH72-dev-20261203/glm-h06-120/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="663" result="Passed" start-time="2026-12-04 04:08:43Z" end-time="2026-12-04 04:08:45Z" duration="1.780190" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="68220" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2614" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="661" result="Passed" start-time="2026-12-04 04:08:43Z" end-time="2026-12-04 04:08:45Z" duration="1.778675" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2615" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="661" result="Passed" start-time="2026-12-04 04:08:43Z" end-time="2026-12-04 04:08:45Z" duration="1.776108" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2617" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="636" result="Passed" start-time="2026-12-04 04:08:43Z" end-time="2026-12-04 04:08:45Z" duration="1.772511" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2022" name="FirstPersonHandPrefabBuilderTests" fullname="Neuralife.VirtualHand.Tests.FirstPersonHandPrefabBuilderTests" classname="Neuralife.VirtualHand.Tests.FirstPersonHandPrefabBuilderTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-04 04:08:43Z" end-time="2026-12-04 04:08:45Z" duration="1.766106" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2025" name="BothVariants_ShareBoneAndMeshStructure" fullname="Neuralife.VirtualHand.Tests.FirstPersonHandPrefabBuilderTests.BothVariants_ShareBoneAndMeshStructure" methodname="BothVariants_ShareBoneAndMeshStructure" classname="Neuralife.VirtualHand.Tests.FirstPersonHandPrefabBuilderTests" runstate="Runnable" seed="1162379720" result="Passed" start-time="2026-12-04 04:08:43Z" end-time="2026-12-04 04:08:44Z" duration="0.363121" asserts="0">
+                <properties />
+                <output><![CDATA[Forearm garment True: cut -0.0135 m, wrist half-width 0.0406 m, extension 0.160 m.
+Main Object Name 'First Person Woven Cuff' does not match filename 'FirstPersonWristCuff'
+Main Object Name 'First Person Woven Wrist Cuff L' does not match filename 'FirstPersonWristCuff_L'
+Main Object Name 'Wrist cuff knit' does not match filename 'FirstPersonCuffWeave'
+Forearm garment False: cut -0.0135 m, wrist half-width 0.0406 m, extension 0.160 m.
+Main Object Name 'First Person Woven Cuff' does not match filename 'FirstPersonWristCuff'
+Main Object Name 'First Person Woven Wrist Cuff R' does not match filename 'FirstPersonWristCuff_R'
+Main Object Name 'Wrist cuff knit' does not match filename 'FirstPersonCuffWeave'
+]]></output>
+              </test-case>
+              <test-case id="2023" name="DefaultBuild_OmitsWristCuffsAndKeepsStructure" fullname="Neuralife.VirtualHand.Tests.FirstPersonHandPrefabBuilderTests.DefaultBuild_OmitsWristCuffsAndKeepsStructure" methodname="DefaultBuild_OmitsWristCuffsAndKeepsStructure" classname="Neuralife.VirtualHand.Tests.FirstPersonHandPrefabBuilderTests" runstate="Runnable" seed="1219978513" result="Passed" start-time="2026-12-04 04:08:44Z" end-time="2026-12-04 04:08:44Z" duration="0.087604" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2024" name="OptInBuild_PreservesLegacyCuffPreview" fullname="Neuralife.VirtualHand.Tests.FirstPersonHandPrefabBuilderTests.OptInBuild_PreservesLegacyCuffPreview" methodname="OptInBuild_PreservesLegacyCuffPreview" classname="Neuralife.VirtualHand.Tests.FirstPersonHandPrefabBuilderTests" runstate="Runnable" seed="1090952305" result="Passed" start-time="2026-12-04 04:08:44Z" end-time="2026-12-04 04:08:44Z" duration="0.196985" asserts="0">
+                <properties />
+                <output><![CDATA[Forearm garment True: cut -0.0135 m, wrist half-width 0.0406 m, extension 0.160 m.
+Main Object Name 'First Person Woven Cuff' does not match filename 'FirstPersonWristCuff'
+Main Object Name 'First Person Woven Wrist Cuff L' does not match filename 'FirstPersonWristCuff_L'
+Main Object Name 'Wrist cuff knit' does not match filename 'FirstPersonCuffWeave'
+Forearm garment False: cut -0.0135 m, wrist half-width 0.0406 m, extension 0.160 m.
+Main Object Name 'First Person Woven Cuff' does not match filename 'FirstPersonWristCuff'
+Main Object Name 'First Person Woven Wrist Cuff R' does not match filename 'FirstPersonWristCuff_R'
+Main Object Name 'Wrist cuff knit' does not match filename 'FirstPersonCuffWeave'
+]]></output>
+              </test-case>
+              <test-case id="2026" name="R2_SameConfigRegeneration_IsHashIdentical_WithBindposeReadback" fullname="Neuralife.VirtualHand.Tests.FirstPersonHandPrefabBuilderTests.R2_SameConfigRegeneration_IsHashIdentical_WithBindposeReadback" methodname="R2_SameConfigRegeneration_IsHashIdentical_WithBindposeReadback" classname="Neuralife.VirtualHand.Tests.FirstPersonHandPrefabBuilderTests" runstate="Runnable" seed="674101993" result="Passed" start-time="2026-12-04 04:08:44Z" end-time="2026-12-04 04:08:45Z" duration="1.109843" asserts="0">
+                <properties />
+                <output><![CDATA[Forearm garment True: cut -0.0135 m, wrist half-width 0.0406 m, extension 0.160 m.
+Main Object Name 'First Person Woven Cuff' does not match filename 'FirstPersonWristCuff'
+Main Object Name 'First Person Woven Wrist Cuff L' does not match filename 'FirstPersonWristCuff_L'
+Main Object Name 'Wrist cuff knit' does not match filename 'FirstPersonCuffWeave'
+Forearm garment False: cut -0.0135 m, wrist half-width 0.0406 m, extension 0.160 m.
+Main Object Name 'First Person Woven Cuff' does not match filename 'FirstPersonWristCuff'
+Main Object Name 'First Person Woven Wrist Cuff R' does not match filename 'FirstPersonWristCuff_R'
+Main Object Name 'Wrist cuff knit' does not match filename 'FirstPersonCuffWeave'
+Forearm garment True: cut -0.0135 m, wrist half-width 0.0406 m, extension 0.160 m.
+Main Object Name 'First Person Woven Cuff' does not match filename 'FirstPersonWristCuff'
+Main Object Name 'First Person Woven Wrist Cuff L' does not match filename 'FirstPersonWristCuff_L'
+Main Object Name 'Wrist cuff knit' does not match filename 'FirstPersonCuffWeave'
+Forearm garment False: cut -0.0135 m, wrist half-width 0.0406 m, extension 0.160 m.
+Main Object Name 'First Person Woven Cuff' does not match filename 'FirstPersonWristCuff'
+Main Object Name 'First Person Woven Wrist Cuff R' does not match filename 'FirstPersonWristCuff_R'
+Main Object Name 'Wrist cuff knit' does not match filename 'FirstPersonCuffWeave'
+Forearm garment True: cut -0.0135 m, wrist half-width 0.0406 m, extension 0.160 m.
+Main Object Name 'First Person Woven Cuff' does not match filename 'FirstPersonWristCuff'
+Main Object Name 'First Person Woven Wrist Cuff L' does not match filename 'FirstPersonWristCuff_L'
+Main Object Name 'Wrist cuff knit' does not match filename 'FirstPersonCuffWeave'
+Forearm garment False: cut -0.0135 m, wrist half-width 0.0406 m, extension 0.160 m.
+Main Object Name 'First Person Woven Cuff' does not match filename 'FirstPersonWristCuff'
+Main Object Name 'First Person Woven Wrist Cuff R' does not match filename 'FirstPersonWristCuff_R'
+Main Object Name 'Wrist cuff knit' does not match filename 'FirstPersonCuffWeave'
+Forearm garment True: cut -0.0135 m, wrist half-width 0.0406 m, extension 0.160 m.
+Main Object Name 'First Person Woven Cuff' does not match filename 'FirstPersonWristCuff'
+Main Object Name 'First Person Woven Wrist Cuff L' does not match filename 'FirstPersonWristCuff_L'
+Main Object Name 'Wrist cuff knit' does not match filename 'FirstPersonCuffWeave'
+Forearm garment False: cut -0.0135 m, wrist half-width 0.0406 m, extension 0.160 m.
+Main Object Name 'First Person Woven Cuff' does not match filename 'FirstPersonWristCuff'
+Main Object Name 'First Person Woven Wrist Cuff R' does not match filename 'FirstPersonWristCuff_R'
+Main Object Name 'Wrist cuff knit' does not match filename 'FirstPersonCuffWeave'
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
