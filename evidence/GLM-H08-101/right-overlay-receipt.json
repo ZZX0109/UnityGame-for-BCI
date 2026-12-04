@@ -1,8 +1,0 @@
-{
-  "hand": "right",
-  "png": "evidence/GLM-H08-101/right-overlay.png",
-  "sha256": "c2c9d592d8079c95c67fca2837caa3f470c6845c5a00df08bfa81566fc846624",
-  "mesh_guid": "d408a0916afd87c4ab831e603864d54e",
-  "region_vertex_counts": "distal_phalanx:1286;middle_phalanx:1760;pad:911;palm:2318;proximal_phalanx:2503;side:1472;tip:2649;",
-  "classified_vertices": 12899
-}
