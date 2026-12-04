@@ -761,7 +761,9 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                         {
                             if (ElenaNativeRigProfile.MatchesBone(bone, chains[fi][b]))
                             {
-                                region = b == 2 ? "tip" : b == 1 ? "middle_phalanx" : "proximal_phalanx";
+                                region = b == 2
+                                    ? ClassifyDistalRegion(fi, bones[dominant], _snapshotWorldVertices[v])
+                                    : b == 1 ? "middle_phalanx" : "proximal_phalanx";
                                 mapFinger = fi;
                                 break;
                             }
@@ -780,12 +782,63 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                     BonePath = bonePath,
                     WeightConfidence = confidence,
                     Region = region,
-                    Status = "classified",
+                    Status = region == "unclassified" ? "unclassified" : "classified",
                 });
                 if (mapFinger >= 0)
                     perFinger[mapFinger].Add(region, v);
             }
             return true;
+        }
+
+        /// <summary>
+        /// GLM-H08-101 rework 4 (backlog review): geometric refinement of
+        /// one DISTAL-segment vertex into the v3 spec faces, derived from
+        /// the baked REAL pose — never invented. The joint→tip axis gives
+        /// the longitudinal coordinate; the last 30% of the segment is the
+        /// "tip" extremity. For the remaining vertices the radial offset
+        /// (⊥ to the axis) is compared with the palm-ward direction
+        /// projected onto the radial plane (the palm reference bone sits
+        /// volar-ward of the finger axes in the bind pose): facing the
+        /// palm = "pad", facing away = the dorsal/nail face
+        /// "distal_phalanx", the band between = "side". On-axis vertices
+        /// and degenerate segments carry no reliable face and are
+        /// "unclassified" (spec: 无法可靠识别者 UNCLASSIFIED).
+        /// </summary>
+        string ClassifyDistalRegion(int finger, Transform distalBone, Vector3 worldPos)
+        {
+            if (distalBone == null || _tipTransforms == null ||
+                finger < 0 || finger >= _tipTransforms.Length || _tipTransforms[finger] == null)
+                return "unclassified";
+
+            Vector3 joint = distalBone.position;
+            Vector3 tipEnd = _tipTransforms[finger].position;
+            Vector3 axis = tipEnd - joint;
+            float length = axis.magnitude;
+            if (length < 1e-5f)
+                return "unclassified"; // degenerate segment in this pose
+            axis /= length;
+
+            Vector3 rel = worldPos - joint;
+            float longitudinal = Vector3.Dot(rel, axis);
+            if (longitudinal > 0.7f * length)
+                return "tip"; // distal extremity
+
+            Vector3 radial = rel - longitudinal * axis;
+            if (radial.magnitude < 1e-4f)
+                return "unclassified"; // on-axis vertex: no reliable face
+
+            if (palmReference == null)
+                return "unclassified";
+            Vector3 toPalm = palmReference.position - worldPos;
+            toPalm -= Vector3.Dot(toPalm, axis) * axis; // face direction only
+            if (toPalm.sqrMagnitude < 1e-10f)
+                return "unclassified";
+            float volar = Vector3.Dot(radial / radial.magnitude, toPalm.normalized);
+            if (volar > 0.5f)
+                return "pad";
+            if (volar < -0.5f)
+                return "distal_phalanx"; // dorsal/nail face
+            return "side"; // lateral band
         }
 
         /// <summary>

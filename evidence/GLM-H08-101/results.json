@@ -53,5 +53,18 @@
     ],
     "determinism": "byte-identical repeat export test-gated on the REAL prefab",
     "honestScope": "pad/side remain future work (not weight-derived); declared in coverage.md"
+  },
+  "rework4": {
+    "reviewDate": "2026-12-04T18:20+08:00",
+    "defectsFixed": {
+      "padSideRegions": "distal-segment vertices are geometrically refined from the baked REAL pose: last 30% of the joint-to-tip axis = tip; the remainder splits by radial offset vs the palm-ward direction — pad (volar >0.5), distal_phalanx (dorsal <-0.5), side (lateral band); on-axis/degenerate = unclassified",
+      "unclassifiedStatus": "unclassified-region candidates now carry Status=unclassified (previously hardcoded classified)",
+      "unknownRatio": "coverage.txt lists the per-face vertex counts per finger, unclassified vertices excluded from maps (single-listed absence)"
+    },
+    "testsAdded": [
+      "ElenaSkinContactPadSideTests: DistalExtremity_IsTip, VolarFace_IsPad, DorsalFace_IsDistalPhalanx, LateralBand_IsSide, OnAxisVertex_IsUnclassified, WeightOnlyRegionMap_KeepsPureTipLabel"
+    ],
+    "testRun": "11/11 EditMode (6 new pad/side + region tests + export gate); real-hand sidecars regenerated with pad/side/distal_phalanx faces on both hands",
+    "evidence": "evidence/GLM-H08-101/rework4.xml"
   }
 }

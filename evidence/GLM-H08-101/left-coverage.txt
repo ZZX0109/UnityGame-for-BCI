@@ -1,7 +1,7 @@
 hand=left classifiedVertices=12899
 palm=2318
-thumb=tip:1105 middle_phalanx:339 proximal_phalanx:423 
-index=proximal_phalanx:464 tip:1276 middle_phalanx:378 
-middle=proximal_phalanx:485 tip:1360 middle_phalanx:339 
-ring=proximal_phalanx:534 tip:1326 middle_phalanx:346 
-little=proximal_phalanx:597 tip:1251 middle_phalanx:358 
+thumb=tip:445 side:286 middle_phalanx:339 pad:159 distal_phalanx:215 proximal_phalanx:423 
+index=proximal_phalanx:464 tip:525 side:171 pad:246 distal_phalanx:334 middle_phalanx:378 
+middle=proximal_phalanx:485 side:386 distal_phalanx:190 tip:655 middle_phalanx:339 pad:129 
+ring=proximal_phalanx:534 tip:509 distal_phalanx:300 middle_phalanx:346 pad:190 side:327 
+little=proximal_phalanx:597 distal_phalanx:247 tip:515 middle_phalanx:358 pad:187 side:302 

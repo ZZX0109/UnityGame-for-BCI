@@ -57,6 +57,9 @@ namespace Neuralife.VirtualHand.Tests
 
                 // Full candidate sidecar (rework 3: per-candidate point,
                 // normal, mesh GUID, bone path, weight confidence, status).
+                // Rework 4: distal vertices carry the geometric pad/side/
+                // tip/distal_phalanx refinement (unclassified where the
+                // geometry carries no reliable face).
                 Assert.IsTrue(sampler.TryBuildRegionCandidates(
                     out var pf, out var pl, out var candidates, out var meshGuid, out var buildReason),
                     "candidate build failed: " + buildReason);
@@ -66,24 +69,33 @@ namespace Neuralife.VirtualHand.Tests
                     Assert.IsFalse(string.IsNullOrEmpty(c.MeshGuid), "mesh GUID recorded");
                     Assert.IsFalse(string.IsNullOrEmpty(c.BonePath), "bone path recorded");
                     Assert.Greater(c.WeightConfidence, 0f, "dominant weight confidence present");
-                    Assert.AreEqual("classified", c.Status);
+                    Assert.AreEqual(
+                        c.Region == "unclassified" ? "unclassified" : "classified", c.Status,
+                        "status matches the region reliability");
                 }
 
                 string side = hand == FingerContactHand.Left ? "left" : "right";
-                string json = sampler.ExportCandidatesJson(hand, perFinger, palm, candidates, meshGuid);
+                string json = sampler.ExportCandidatesJson(hand, pf, pl, candidates, meshGuid);
                 Directory.CreateDirectory(EvidenceDir);
                 File.WriteAllText(Path.Combine(EvidenceDir, side + "-region-map.json"), json);
 
-                // Coverage receipt: per-region counts for the coverage.md.
+                // Rework 4 review gate: the pad/side faces required by the
+                // v3 spec must exist in the real-mesh sidecar.
+                StringAssert.Contains("\"pad\"", json, "pad face present in " + side);
+                StringAssert.Contains("\"side\"", json, "side face present in " + side);
+
+                // Coverage receipt from the REFINED maps: per-region counts
+                // incl. the separately listed unknown (unclassified) ratio.
                 var sb = new System.Text.StringBuilder();
                 sb.Append("hand=").Append(side)
-                  .Append(" classifiedVertices=").Append(total).Append("\n");
-                sb.Append("palm=").Append(palm.TotalCount).Append("\n");
+                  .Append(" classifiedVertices=").Append(pf[0].TotalCount + pf[1].TotalCount
+                    + pf[2].TotalCount + pf[3].TotalCount + pf[4].TotalCount + pl.TotalCount).Append("\n");
+                sb.Append("palm=").Append(pl.TotalCount).Append("\n");
                 for (int f = 0; f < 5; f++)
                 {
                     sb.Append(((FingerContactFinger)f).ToString().ToLowerInvariant())
                       .Append("=");
-                    foreach (var kv in perFinger[f].Regions)
+                    foreach (var kv in pf[f].Regions)
                         sb.Append(kv.Key).Append(":").Append(kv.Value.Count).Append(" ");
                     sb.Append("\n");
                 }

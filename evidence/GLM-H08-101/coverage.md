@@ -22,3 +22,15 @@ Sidecar format (rework 3): full per-candidate records — vertex index, baked-po
 
 - pad/side refinements are NOT weight-derived; the exported vocabulary is tip / middle_phalanx / proximal_phalanx / palm. Geometry-driven pad/side remains future work tied to a baked-pose snapshot.
 - The sidecars come from the REAL Elena glb skin weights (ElenaHand_L/R.glb via the ElenaFF prefabs); mesh GUID recorded per candidate.
+
+
+## Rework 4 (2026-12-04): geometric pad/side refinement
+
+Distal-segment vertices are refined by the baked REAL pose: the last 30% of
+the joint-to-tip segment is tip; the rest is split by the radial offset
+against the palm-ward direction — pad (volar), distal_phalanx (dorsal/nail),
+side (lateral band); on-axis/degenerate vertices are unclassified (spec:
+无法可靠识别者 UNCLASSIFIED, unknown ratio listed per finger in coverage.txt).
+TryBuildRegionMap (weight-only, no snapshot) keeps the pure tip label.
+Sidecars: left/right-region-map.json now carry all four distal faces plus
+palm/proximal/middle; per-face vertex counts in left/right-coverage.txt.
