@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "run": "R50",
+  "sourceCommit": "b6b5b4d49e1d2dd58b0d4013f30f0373107c64d5",
+  "unityVersion": "2022.3.62f3c1",
+  "build": {
+    "target": "Windows x64 Player",
+    "method": "Neuralife.VirtualHand.Editor.UpperLimbLabBuilder.BuildWindowsPlayerFromSavedScene",
+    "outputDirectory": "%TEMP%/NeuralifeUpperLimb-R50-20261205-build",
+    "directoryBytes": 107992240,
+    "result": "success",
+    "log": "player-build.log"
+  },
+  "runtime": {
+    "visibleWindow": true,
+    "arguments": [
+      "-force-d3d11",
+      "-screen-width 1280",
+      "-screen-height 800",
+      "-screen-fullscreen 0",
+      "-upper-limb-motion-smoke",
+      "-upper-limb-screenshot"
+    ],
+    "result": "pass",
+    "smokePassed": true,
+    "inputProvenance": "SIMULATED",
+    "hasMeasuredInput": false,
+    "bilateralJointTargetsReached": true,
+    "wristQuaternionTargetsConverged": true,
+    "spatialGoalsSettled": true,
+    "collisionProxyEvaluated": true,
+    "collisionProxyNonPenetrating": true,
+    "leftMinimumProxyClearanceM": 0.08943573385477066,
+    "rightMinimumProxyClearanceM": 0.05129707604646683,
+    "handOnlyInputIndependent": true,
+    "leftWristQuaternionInputDeltaDeg": 20.673473358154298,
+    "rightWristQuaternionInputDeltaDeg": 19.692365646362306,
+    "leftWristQuaternionIkResidualDeg": 0.09691327810287476,
+    "rightWristQuaternionIkResidualDeg": 0.0,
+    "trace": {
+      "file": "upper-limb-v2-20261204T162415156Z-c467837205234f7cb1e554da3a47dc4b.ndjson",
+      "recordCount": 80,
+      "leftMotionFrames": 39,
+      "rightMotionFrames": 39,
+      "controlEvents": 2
+    },
+    "screenshot": {
+      "file": "upper-limb-lab-runtime.png",
+      "width": 1280,
+      "height": 800
+    },
+    "log": "player-runtime-visible.log"
+  },
+  "notes": [
+    "The proxy-clearance results are geometric simulation evidence, not physical collision validation.",
+    "The captured motion uses simulated input and is not patient or sensor data."
+  ]
+}
