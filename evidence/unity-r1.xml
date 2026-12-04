@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="4" result="Passed" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-04 01:50:52Z" end-time="2026-12-04 01:50:52Z" duration="0.0425221">
+  <test-suite type="TestSuite" id="1505" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="437" result="Passed" start-time="2026-12-04 01:50:52Z" end-time="2026-12-04 01:50:52Z" duration="0.042522" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1995" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/user/Desktop/Neuralife-worktrees/VH72-dev-20261203/glm-h14-101/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="411" result="Passed" start-time="2026-12-04 01:50:52Z" end-time="2026-12-04 01:50:52Z" duration="0.033486" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="60884" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1996" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="409" result="Passed" start-time="2026-12-04 01:50:52Z" end-time="2026-12-04 01:50:52Z" duration="0.032027" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1997" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="409" result="Passed" start-time="2026-12-04 01:50:52Z" end-time="2026-12-04 01:50:52Z" duration="0.029142" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1999" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="384" result="Passed" start-time="2026-12-04 01:50:52Z" end-time="2026-12-04 01:50:52Z" duration="0.026059" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1626" name="GLMH14101RuntimeTests" fullname="Neuralife.VirtualHand.Tests.GLMH14101RuntimeTests" classname="Neuralife.VirtualHand.Tests.GLMH14101RuntimeTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-04 01:50:52Z" end-time="2026-12-04 01:50:52Z" duration="0.021451" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1627" name="DisplayStrengths_EMAAndWinner" fullname="Neuralife.VirtualHand.Tests.GLMH14101RuntimeTests.DisplayStrengths_EMAAndWinner" methodname="DisplayStrengths_EMAAndWinner" classname="Neuralife.VirtualHand.Tests.GLMH14101RuntimeTests" runstate="Runnable" seed="2094740332" result="Passed" start-time="2026-12-04 01:50:52Z" end-time="2026-12-04 01:50:52Z" duration="0.012282" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1629" name="IdleDisplay_HasNoWinner_AndHonestProvenance" fullname="Neuralife.VirtualHand.Tests.GLMH14101RuntimeTests.IdleDisplay_HasNoWinner_AndHonestProvenance" methodname="IdleDisplay_HasNoWinner_AndHonestProvenance" classname="Neuralife.VirtualHand.Tests.GLMH14101RuntimeTests" runstate="Runnable" seed="929528637" result="Passed" start-time="2026-12-04 01:50:52Z" end-time="2026-12-04 01:50:52Z" duration="0.000348" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1628" name="RefusedPackets_NeverTouchTheDisplay_ButAreCounted" fullname="Neuralife.VirtualHand.Tests.GLMH14101RuntimeTests.RefusedPackets_NeverTouchTheDisplay_ButAreCounted" methodname="RefusedPackets_NeverTouchTheDisplay_ButAreCounted" classname="Neuralife.VirtualHand.Tests.GLMH14101RuntimeTests" runstate="Runnable" seed="1923171639" result="Passed" start-time="2026-12-04 01:50:52Z" end-time="2026-12-04 01:50:52Z" duration="0.000260" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1630" name="ResetDisplay_RestoresIdle_IncludingCounters" fullname="Neuralife.VirtualHand.Tests.GLMH14101RuntimeTests.ResetDisplay_RestoresIdle_IncludingCounters" methodname="ResetDisplay_RestoresIdle_IncludingCounters" classname="Neuralife.VirtualHand.Tests.GLMH14101RuntimeTests" runstate="Runnable" seed="915023013" result="Passed" start-time="2026-12-04 01:50:52Z" end-time="2026-12-04 01:50:52Z" duration="0.000672" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

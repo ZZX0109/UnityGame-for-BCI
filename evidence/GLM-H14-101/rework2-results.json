@@ -1,0 +1,56 @@
+{
+  "task": "GLM-H14-101",
+  "title": "IntentActionBridge over the accepted H14-021 seam (rework 2)",
+  "date": "2026-12-04",
+  "runner": "glm-5.3-flash (ZCode GLM-02 run)",
+  "baseline": "agent/glm-h14-101@0175415 (spec v3 workdir VH72-dev-20261203/glm-h14-101, clean)",
+  "deliverables": {
+    "sources": [
+      "Assets/VirtualHand/Scripts/Runtime/Intent/IntentActionBridge.cs"
+    ],
+    "tests": [
+      "Assets/VirtualHand/Tests/IntentActionBridgeTests.cs"
+    ],
+    "modified": [
+      "Assets/VirtualHand/Scripts/H14/glm-h14-101.cs (Strengths defensive copy)"
+    ]
+  },
+  "design": {
+    "IntentActionBridge": "explicit immutable ClassId->ActionId map (private copy behind ReadOnlyDictionary) declared at construction; ValidateActionMap rejects null/empty/whitespace ids and duplicate action ids for distinct classes (one class, one action); constructor throws on an invalid map; TryMapIntent drains one packet through the seam's own TryRead/Validate then maps: mapped -> provenance-carrying IntentActionResult (modality, label, decoder version, calibration epoch, time, confidence, class), declared-but-unmapped -> typed ClassNotMapped, invalid -> typed PacketInvalid; bridge-level chronology anchor (rewound packet refused; a valid following packet still maps); ResetSegment restarts the seam segment and clears the anchor",
+    "strengthsSnapshot": "GLMH14101Display.Strengths now clones on every access — cast-back tamper cannot reach the internal EMA state (verified through the public replay->UpdateDisplay->CurrentDisplay pipeline)"
+  },
+  "testRun": {
+    "command": "Unity 2022.3.62f3c1 -batchmode -runTests -testPlatform EditMode -testFilter Neuralife.VirtualHand.Tests.IntentActionBridgeTests",
+    "result": "Passed",
+    "total": 9,
+    "passed": 9,
+    "failed": 0,
+    "artifacts": [
+      "evidence/GLM-H14-101/rework3.xml",
+      "evidence/GLM-H14-101/rework3.log"
+    ]
+  },
+  "specCoverage": [
+    "MI/ME/MA/AO all four modalities map with verbatim provenance (Map_CoversAllFourModalities_WithFullProvenance)",
+    "unknown-class refusal: declared-but-unmapped -> typed ClassNotMapped (UnknownButDeclaredClassWithoutMapping_IsClassNotMapped)",
+    "out-of-order refusal + valid continuation + reset semantics (OutOfOrderPacket_AfterAdmission_IsRefused_ResetRestores)",
+    "ValidateActionMap contract incl. duplicate-action rejection (ValidateActionMap_RejectsNullEmptyAndDuplicateActions)",
+    "immutable map view at construction (Constructor_RejectsAnInvalidMap_AndTheMapIsImmutable)",
+    "invalid packet -> typed PacketInvalid with seam provenance echoed (InvalidPacket_IsAPacketInvalidRefusal_WithSeamCode)",
+    "display snapshot immunity through the public pipeline (DisplayStrengths_SnapshotIsImmutable)"
+  ],
+  "constraints": {
+    "noPushNoMerge": true,
+    "singleCommit": true,
+    "worktreeClean": true
+  },
+  "rework3": {
+    "reviewDate": "2026-12-04T13:55+08:00",
+    "defectFixed": "TryMapIntent no longer collapses distinct seam refusals to PacketInvalid: MapSeamRefusal passes each IntentRefusalCode through typed (SchemaMismatch/BadConfidence -> PacketSchemaInvalid, ProvenanceChanged -> PacketProvenanceChanged, ClassMismatch -> PacketClassMismatch, NonMonotonicTime -> PacketNonMonotonicTime); bridge-level rewind is PacketNonMonotonicTime",
+    "testsAdded": [
+      "Rework3_SeamRefusals_PassthroughTyped (schema + provenance paths)",
+      "Rework3_ClassMismatch_PassthroughTyped (allow-list vs map distinction)"
+    ],
+    "testRun": "9/9 EditMode (7 prior + 2 new)"
+  }
+}

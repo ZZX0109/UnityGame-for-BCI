@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="7" result="Passed" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-04 03:29:51Z" end-time="2026-12-04 03:29:51Z" duration="0.0544873">
+  <test-suite type="TestSuite" id="1513" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="444" result="Passed" start-time="2026-12-04 03:29:51Z" end-time="2026-12-04 03:29:51Z" duration="0.054487" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2011" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261203/glm-h14-101/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="418" result="Passed" start-time="2026-12-04 03:29:51Z" end-time="2026-12-04 03:29:51Z" duration="0.043332" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="54320" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2012" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="416" result="Passed" start-time="2026-12-04 03:29:51Z" end-time="2026-12-04 03:29:51Z" duration="0.041112" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2013" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="416" result="Passed" start-time="2026-12-04 03:29:51Z" end-time="2026-12-04 03:29:51Z" duration="0.036042" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2015" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="391" result="Passed" start-time="2026-12-04 03:29:51Z" end-time="2026-12-04 03:29:51Z" duration="0.031846" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1879" name="IntentActionBridgeTests" fullname="Neuralife.VirtualHand.Tests.IntentActionBridgeTests" classname="Neuralife.VirtualHand.Tests.IntentActionBridgeTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-04 03:29:51Z" end-time="2026-12-04 03:29:51Z" duration="0.026356" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1884" name="Constructor_RejectsAnInvalidMap_AndTheMapIsImmutable" fullname="Neuralife.VirtualHand.Tests.IntentActionBridgeTests.Constructor_RejectsAnInvalidMap_AndTheMapIsImmutable" methodname="Constructor_RejectsAnInvalidMap_AndTheMapIsImmutable" classname="Neuralife.VirtualHand.Tests.IntentActionBridgeTests" runstate="Runnable" seed="1090661740" result="Passed" start-time="2026-12-04 03:29:51Z" end-time="2026-12-04 03:29:51Z" duration="0.007208" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1886" name="DisplayStrengths_SnapshotIsImmutable" fullname="Neuralife.VirtualHand.Tests.IntentActionBridgeTests.DisplayStrengths_SnapshotIsImmutable" methodname="DisplayStrengths_SnapshotIsImmutable" classname="Neuralife.VirtualHand.Tests.IntentActionBridgeTests" runstate="Runnable" seed="406452350" result="Passed" start-time="2026-12-04 03:29:51Z" end-time="2026-12-04 03:29:51Z" duration="0.004082" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1885" name="InvalidPacket_IsAPacketInvalidRefusal_WithSeamCode" fullname="Neuralife.VirtualHand.Tests.IntentActionBridgeTests.InvalidPacket_IsAPacketInvalidRefusal_WithSeamCode" methodname="InvalidPacket_IsAPacketInvalidRefusal_WithSeamCode" classname="Neuralife.VirtualHand.Tests.IntentActionBridgeTests" runstate="Runnable" seed="1787616972" result="Passed" start-time="2026-12-04 03:29:51Z" end-time="2026-12-04 03:29:51Z" duration="0.001282" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1880" name="Map_CoversAllFourModalities_WithFullProvenance" fullname="Neuralife.VirtualHand.Tests.IntentActionBridgeTests.Map_CoversAllFourModalities_WithFullProvenance" methodname="Map_CoversAllFourModalities_WithFullProvenance" classname="Neuralife.VirtualHand.Tests.IntentActionBridgeTests" runstate="Runnable" seed="1745757397" result="Passed" start-time="2026-12-04 03:29:51Z" end-time="2026-12-04 03:29:51Z" duration="0.000912" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1882" name="OutOfOrderPacket_AfterAdmission_IsRefused_ResetRestores" fullname="Neuralife.VirtualHand.Tests.IntentActionBridgeTests.OutOfOrderPacket_AfterAdmission_IsRefused_ResetRestores" methodname="OutOfOrderPacket_AfterAdmission_IsRefused_ResetRestores" classname="Neuralife.VirtualHand.Tests.IntentActionBridgeTests" runstate="Runnable" seed="1743595838" result="Passed" start-time="2026-12-04 03:29:51Z" end-time="2026-12-04 03:29:51Z" duration="0.000230" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1881" name="UnknownButDeclaredClassWithoutMapping_IsClassNotMapped" fullname="Neuralife.VirtualHand.Tests.IntentActionBridgeTests.UnknownButDeclaredClassWithoutMapping_IsClassNotMapped" methodname="UnknownButDeclaredClassWithoutMapping_IsClassNotMapped" classname="Neuralife.VirtualHand.Tests.IntentActionBridgeTests" runstate="Runnable" seed="268416610" result="Passed" start-time="2026-12-04 03:29:51Z" end-time="2026-12-04 03:29:51Z" duration="0.000149" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1883" name="ValidateActionMap_RejectsNullEmptyAndDuplicateActions" fullname="Neuralife.VirtualHand.Tests.IntentActionBridgeTests.ValidateActionMap_RejectsNullEmptyAndDuplicateActions" methodname="ValidateActionMap_RejectsNullEmptyAndDuplicateActions" classname="Neuralife.VirtualHand.Tests.IntentActionBridgeTests" runstate="Runnable" seed="1209428244" result="Passed" start-time="2026-12-04 03:29:51Z" end-time="2026-12-04 03:29:51Z" duration="0.000361" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
