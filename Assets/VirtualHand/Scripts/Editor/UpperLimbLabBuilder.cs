@@ -22,6 +22,7 @@ namespace Neuralife.VirtualHand.Editor
         const string ReplayPath = "Assets/VirtualHand/Experiments/UpperLimbCore/UpperLimbReplayDemo.jsonl.txt";
         const string ScenePath = "Assets/VirtualHand/Experiments/UpperLimbCore/NeuralifeUpperLimbLab.unity";
         const string MaterialFolder = "Assets/VirtualHand/Experiments/UpperLimbCore/Materials";
+        const string RigMapPath = "evidence/upper-limb-rig-map-v2.json";
 
         [MenuItem("VirtualHand/Upper Limb/Build Upper Limb Lab")]
         public static void Build()
@@ -182,15 +183,54 @@ namespace Neuralife.VirtualHand.Editor
                       " | replay=software-simulated provenance.");
         }
 
+        [MenuItem("VirtualHand/Upper Limb/Export Rig Map v2 (Bind Pose)")]
+        public static void ExportRigMapOnly()
+        {
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+            if (!prefab)
+                throw new InvalidOperationException("Full-body source prefab was not found: " + PrefabPath);
+
+            Scene previewScene = EditorSceneManager.NewPreviewScene();
+            GameObject avatar = null;
+            try
+            {
+                avatar = (GameObject)PrefabUtility.InstantiatePrefab(prefab, previewScene);
+                if (!avatar)
+                    throw new InvalidOperationException("Could not instantiate the full-body prefab for rig-map export.");
+
+                FullBodyPoseController poseController = avatar.GetComponent<FullBodyPoseController>();
+                if (!poseController || !poseController.bodySpace ||
+                    !poseController.leftUpperArm || !poseController.rightUpperArm ||
+                    !poseController.leftElbow || !poseController.rightElbow ||
+                    !poseController.leftWrist || !poseController.rightWrist)
+                    throw new InvalidOperationException("The full-body prefab is missing the existing bilateral arm rig mapping.");
+
+                poseController.ApplyPose(FullBodyPoseController.PoseNaturalSeated);
+                var armController = avatar.AddComponent<BilateralUpperLimbController>();
+                armController.bodyController = poseController;
+                armController.bodySpace = poseController.bodySpace;
+                armController.trunkCollisionLower = poseController.bodySpace;
+                armController.trunkCollisionUpper = FindUniqueBone(avatar.transform, "spine_03");
+                WriteRigMap(avatar, poseController, armController);
+            }
+            finally
+            {
+                if (avatar)
+                    UnityEngine.Object.DestroyImmediate(avatar);
+                EditorSceneManager.ClosePreviewScene(previewScene);
+            }
+        }
+
         static void WriteRigMap(
             GameObject avatar, FullBodyPoseController poseController,
             BilateralUpperLimbController armController)
         {
             var artifact = new RigMapArtifact
             {
-                schemaVersion = "neuralife.upper-limb-rig-map/1.0.0",
+                schemaVersion = "neuralife.upper-limb-rig-map/2.0.0",
                 generatedAtUtc = DateTime.UtcNow.ToString("o"),
                 prefabAssetPath = PrefabPath,
+                poseCapture = "PoseNaturalSeated for runtime geometry; local rest transforms are reconstructed from skinned-mesh bind poses",
                 bodyFrame = "pelvis/bodySpace translation+rotation only; +Y up, +X wearer-right, +Z forward; positions metres; imported scale ignored",
                 skeletonWriter = "FullBodyPoseController",
                 bodySpaceWorldPositionM = poseController.bodySpace.position,
@@ -226,17 +266,29 @@ namespace Neuralife.VirtualHand.Editor
             }
             artifact.hasIndependentClavicleOrScapulaBones =
                 artifact.clavicleBonePaths.Count > 0 || artifact.scapulaBonePaths.Count > 0;
+            artifact.clavicleArticulationStatus = artifact.clavicleBonePaths.Count > 0
+                ? "clavicle bones are mapped; the current controller does not actuate them; scapula bone count=" + artifact.scapulaBonePaths.Count
+                : "no independent clavicle bone was found; scapula bone count=" + artifact.scapulaBonePaths.Count + "; no shoulder-girdle articulation is claimed";
 
-            AddArmMap(artifact, avatar, poseController, SeatedHandSide.Left);
-            AddArmMap(artifact, avatar, poseController, SeatedHandSide.Right);
+            Dictionary<Transform, Matrix4x4> bindPoseWorldMatrices =
+                CaptureBindPoseWorldMatrices(avatar, out HashSet<Transform> inconsistentBindPoseBones);
 
-            string outputPath = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "evidence", "upper-limb-rig-map.json"));
+            AddArmMap(artifact, avatar, poseController, bindPoseWorldMatrices,
+                inconsistentBindPoseBones, SeatedHandSide.Left);
+            AddArmMap(artifact, avatar, poseController, bindPoseWorldMatrices,
+                inconsistentBindPoseBones, SeatedHandSide.Right);
+
+            string outputPath = Path.GetFullPath(Path.Combine(Application.dataPath, "..", RigMapPath));
             Directory.CreateDirectory(Path.GetDirectoryName(outputPath));
             File.WriteAllText(outputPath, JsonUtility.ToJson(artifact, true));
+            Debug.Log("[UpperLimbLabBuilder] Exported BindPose-aware rig map: " + outputPath);
         }
 
         static void AddArmMap(RigMapArtifact artifact, GameObject avatar,
-                              FullBodyPoseController poseController, SeatedHandSide side)
+                              FullBodyPoseController poseController,
+                              Dictionary<Transform, Matrix4x4> bindPoseWorldMatrices,
+                              HashSet<Transform> inconsistentBindPoseBones,
+                              SeatedHandSide side)
         {
             bool left = side == SeatedHandSide.Left;
             Transform upper = left ? poseController.leftUpperArm : poseController.rightUpperArm;
@@ -268,12 +320,34 @@ namespace Neuralife.VirtualHand.Editor
                 entry.wristDeviationAxisLocal = geometry.wristDeviationAxisLocal;
             }
 
-            entry.bones.Add(CaptureBone("upper_arm", "shoulder flexion/abduction/rotation", avatar.transform, upper, elbow, avatar));
-            entry.bones.Add(CaptureBone("elbow_forearm", "elbow flexion; forearm pronation/supination", avatar.transform, elbow, wrist, avatar));
-            entry.bones.Add(CaptureBone("wrist", "wrist flexion/extension; radial/ulnar deviation", avatar.transform, wrist, null, avatar));
+            if (upper.parent && upper.parent.name.ToLowerInvariant().Contains("clav"))
+                entry.bones.Add(CaptureBone(
+                    "clavicle", "shoulder-girdle reference; not actuated by the current controller",
+                    avatar.transform, upper.parent, upper, avatar,
+                    bindPoseWorldMatrices, inconsistentBindPoseBones));
+            entry.bones.Add(CaptureBone("upper_arm", "shoulder flexion/abduction/rotation",
+                avatar.transform, upper, elbow, avatar, bindPoseWorldMatrices, inconsistentBindPoseBones));
+            entry.bones.Add(CaptureBone("elbow_forearm", "elbow flexion; forearm pronation/supination",
+                avatar.transform, elbow, wrist, avatar, bindPoseWorldMatrices, inconsistentBindPoseBones));
+            entry.bones.Add(CaptureBone("wrist", "wrist flexion/extension; radial/ulnar deviation",
+                avatar.transform, wrist, null, avatar, bindPoseWorldMatrices, inconsistentBindPoseBones));
             HandRigDriver driver = wrist.GetComponentInChildren<HandRigDriver>(true);
             if (driver)
-                entry.bones.Add(CaptureBone("hand_root", "20 normalized finger channels via authorized Host/Router", avatar.transform, driver.transform, null, avatar));
+            {
+                entry.bones.Add(CaptureBone("hand_control_root", "20 normalized finger channels via authorized Host/Router; control object is not a skin bone",
+                    avatar.transform, driver.transform, null, avatar,
+                    bindPoseWorldMatrices, inconsistentBindPoseBones));
+                Transform[] handSkeletonBones = driver.GetComponentsInChildren<Transform>(true)
+                    .Where(candidate => candidate != driver.transform && bindPoseWorldMatrices.ContainsKey(candidate))
+                    .OrderBy(candidate => TransformPath(avatar.transform, candidate), StringComparer.Ordinal)
+                    .ToArray();
+                foreach (Transform handBone in handSkeletonBones)
+                    entry.bones.Add(CaptureBone(
+                        "hand_skeleton_bone",
+                        "driven by the existing HandRigDriver; control identity is recorded in handControlChannels",
+                        avatar.transform, handBone, null, avatar,
+                        bindPoseWorldMatrices, inconsistentBindPoseBones));
+            }
 
             entry.handControlChannels = new List<HandControlMap>();
             for (int index = 0; index < Neuralife.VirtualHand.Diagnostics.HandJointLab.ControlLabels.Length; index++)
@@ -288,7 +362,9 @@ namespace Neuralife.VirtualHand.Editor
         }
 
         static RigBoneMap CaptureBone(string role, string channels, Transform rigRoot,
-                                      Transform bone, Transform segmentEnd, GameObject avatar)
+                                      Transform bone, Transform segmentEnd, GameObject avatar,
+                                      Dictionary<Transform, Matrix4x4> bindPoseWorldMatrices,
+                                      HashSet<Transform> inconsistentBindPoseBones)
         {
             Vector3 direction = segmentEnd ? segmentEnd.position - bone.position : Vector3.zero;
             var map = new RigBoneMap
@@ -298,18 +374,25 @@ namespace Neuralife.VirtualHand.Editor
                 name = bone.name,
                 pathFromAvatarRoot = TransformPath(rigRoot, bone),
                 parentPathFromAvatarRoot = bone.parent ? TransformPath(rigRoot, bone.parent) : string.Empty,
-                localRestPosition = bone.localPosition,
-                localRestRotation = bone.localRotation,
-                localScale = bone.localScale,
-                localAxisRight = bone.localRotation * Vector3.right,
-                localAxisUp = bone.localRotation * Vector3.up,
-                localAxisForward = bone.localRotation * Vector3.forward,
-                worldPositionM = bone.position,
-                worldRotation = bone.rotation,
+                currentLocalPosition = bone.localPosition,
+                currentLocalRotation = bone.localRotation,
+                currentLocalScale = bone.localScale,
+                currentWorldPositionM = bone.position,
+                currentWorldRotation = bone.rotation,
                 segmentLengthToChildM = direction.magnitude,
                 segmentDirectionWorld = direction.sqrMagnitude > 0.000001f ? direction.normalized : Vector3.zero,
+                bindPoseMappingsConsistent = !inconsistentBindPoseBones.Contains(bone),
                 bindPoseMappings = new List<RigBindPoseMap>()
             };
+            bool hasBindPoseWorld = bindPoseWorldMatrices.TryGetValue(bone, out Matrix4x4 bindPoseWorld);
+            map.bindPoseCaptured = hasBindPoseWorld;
+            map.bindPoseMappingsConsistent &= hasBindPoseWorld;
+            if (hasBindPoseWorld && !inconsistentBindPoseBones.Contains(bone))
+            {
+                map.bindPoseWorldMatrixRowMajor = FlattenMatrix(bindPoseWorld);
+                map.bindPoseWorldPositionM = bindPoseWorld.MultiplyPoint3x4(Vector3.zero);
+                map.bindPoseWorldRotation = bindPoseWorld.rotation;
+            }
             foreach (SkinnedMeshRenderer renderer in avatar.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 if (!renderer.sharedMesh || renderer.bones == null) continue;
@@ -317,6 +400,9 @@ namespace Neuralife.VirtualHand.Editor
                 for (int index = 0; index < renderer.bones.Length && index < bindposes.Length; index++)
                 {
                     if (renderer.bones[index] != bone) continue;
+                    Matrix4x4 candidateWorld = renderer.transform.localToWorldMatrix * bindposes[index].inverse;
+                    map.bindPoseMappingsConsistent &= hasBindPoseWorld && IsFinite(candidateWorld) &&
+                        MatrixApproximatelyEqual(bindPoseWorld, candidateWorld, 0.0005f);
                     map.bindPoseMappings.Add(new RigBindPoseMap
                     {
                         meshName = renderer.sharedMesh.name,
@@ -326,7 +412,125 @@ namespace Neuralife.VirtualHand.Editor
                     });
                 }
             }
+            map.bindPoseMappingCount = map.bindPoseMappings.Count;
+            map.isSkinnedBone = map.bindPoseMappingCount > 0;
+            map.bindPoseMappingsConsistent &= map.bindPoseMappingCount > 0;
+            bool hasRestWorld = TryResolveRestWorldMatrix(
+                bone, rigRoot, bindPoseWorldMatrices, inconsistentBindPoseBones, out Matrix4x4 restWorld);
+            Matrix4x4 parentRestWorld = Matrix4x4.identity;
+            bool hasParentRestWorld = !bone.parent || TryResolveRestWorldMatrix(
+                bone.parent, rigRoot, bindPoseWorldMatrices, inconsistentBindPoseBones, out parentRestWorld);
+            map.localRestPoseCaptured = hasRestWorld && hasParentRestWorld;
+            if (map.localRestPoseCaptured)
+            {
+                Matrix4x4 localRest = bone.parent
+                    ? parentRestWorld.inverse * restWorld
+                    : restWorld;
+                map.localRestPosition = localRest.MultiplyPoint3x4(Vector3.zero);
+                map.localRestRotation = localRest.rotation;
+                map.localScale = localRest.lossyScale;
+                map.localRestPoseSource = hasBindPoseWorld
+                    ? "skin bind pose"
+                    : "authored hierarchy reconstructed from nearest skin bind pose";
+                map.localAxesFrame = "parent bind-pose frame";
+                map.localAxisRight = localRest.rotation * Vector3.right;
+                map.localAxisUp = localRest.rotation * Vector3.up;
+                map.localAxisForward = localRest.rotation * Vector3.forward;
+            }
             return map;
+        }
+
+        static bool TryResolveRestWorldMatrix(
+            Transform target, Transform rigRoot,
+            Dictionary<Transform, Matrix4x4> bindPoseWorldMatrices,
+            HashSet<Transform> inconsistentBindPoseBones,
+            out Matrix4x4 restWorld)
+        {
+            restWorld = Matrix4x4.identity;
+            if (!target || !rigRoot || !target.IsChildOf(rigRoot) && target != rigRoot)
+                return false;
+
+            var unskinnedChain = new Stack<Transform>();
+            Transform current = target;
+            while (current && current != rigRoot && !bindPoseWorldMatrices.ContainsKey(current))
+            {
+                if (inconsistentBindPoseBones.Contains(current))
+                    return false;
+                unskinnedChain.Push(current);
+                current = current.parent;
+            }
+
+            if (current && current != rigRoot)
+            {
+                if (inconsistentBindPoseBones.Contains(current))
+                    return false;
+                restWorld = bindPoseWorldMatrices[current];
+            }
+            else if (current == rigRoot)
+            {
+                restWorld = rigRoot.localToWorldMatrix;
+            }
+            else
+            {
+                return false;
+            }
+
+            while (unskinnedChain.Count > 0)
+            {
+                Transform child = unskinnedChain.Pop();
+                restWorld *= Matrix4x4.TRS(child.localPosition, child.localRotation, child.localScale);
+            }
+            return IsFinite(restWorld);
+        }
+
+        static Dictionary<Transform, Matrix4x4> CaptureBindPoseWorldMatrices(
+            GameObject avatar, out HashSet<Transform> inconsistentBones)
+        {
+            var captured = new Dictionary<Transform, Matrix4x4>();
+            inconsistentBones = new HashSet<Transform>();
+            foreach (SkinnedMeshRenderer renderer in avatar.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (!renderer.sharedMesh || renderer.bones == null)
+                    continue;
+                Matrix4x4[] bindposes = renderer.sharedMesh.bindposes;
+                for (int index = 0; index < renderer.bones.Length && index < bindposes.Length; index++)
+                {
+                    Transform bone = renderer.bones[index];
+                    if (!bone)
+                        continue;
+                    Matrix4x4 bindWorld = renderer.transform.localToWorldMatrix * bindposes[index].inverse;
+                    if (!IsFinite(bindWorld))
+                        continue;
+                    if (captured.TryGetValue(bone, out Matrix4x4 existing))
+                    {
+                        if (!MatrixApproximatelyEqual(existing, bindWorld, 0.0005f))
+                            inconsistentBones.Add(bone);
+                    }
+                    else
+                    {
+                        captured.Add(bone, bindWorld);
+                    }
+                }
+            }
+            return captured;
+        }
+
+        static bool IsFinite(Matrix4x4 matrix)
+        {
+            for (int row = 0; row < 4; row++)
+                for (int column = 0; column < 4; column++)
+                    if (float.IsNaN(matrix[row, column]) || float.IsInfinity(matrix[row, column]))
+                        return false;
+            return Mathf.Abs(matrix.determinant) > 1e-18f;
+        }
+
+        static bool MatrixApproximatelyEqual(Matrix4x4 left, Matrix4x4 right, float tolerance)
+        {
+            for (int row = 0; row < 4; row++)
+                for (int column = 0; column < 4; column++)
+                    if (Mathf.Abs(left[row, column] - right[row, column]) > tolerance)
+                        return false;
+            return true;
         }
 
         static string TransformPath(Transform root, Transform target)
@@ -364,6 +568,7 @@ namespace Neuralife.VirtualHand.Editor
             public string schemaVersion;
             public string generatedAtUtc;
             public string prefabAssetPath;
+            public string poseCapture;
             public string bodyFrame;
             public string skeletonWriter;
             public Vector3 bodySpaceWorldPositionM;
@@ -372,6 +577,7 @@ namespace Neuralife.VirtualHand.Editor
             public RigCollisionProxyMap trunkCollisionProxy;
             public string[] upperLimbDofMap;
             public bool hasIndependentClavicleOrScapulaBones;
+            public string clavicleArticulationStatus;
             public List<string> clavicleBonePaths = new List<string>();
             public List<string> scapulaBonePaths = new List<string>();
             public List<RigArmMap> arms = new List<RigArmMap>();
@@ -420,14 +626,27 @@ namespace Neuralife.VirtualHand.Editor
             public string name;
             public string pathFromAvatarRoot;
             public string parentPathFromAvatarRoot;
+            public bool bindPoseCaptured;
+            public bool bindPoseMappingsConsistent;
+            public int bindPoseMappingCount;
+            public bool isSkinnedBone;
+            public bool localRestPoseCaptured;
+            public string localRestPoseSource;
+            public float[] bindPoseWorldMatrixRowMajor;
+            public Vector3 bindPoseWorldPositionM;
+            public Quaternion bindPoseWorldRotation;
             public Vector3 localRestPosition;
             public Quaternion localRestRotation;
             public Vector3 localScale;
+            public string localAxesFrame;
             public Vector3 localAxisRight;
             public Vector3 localAxisUp;
             public Vector3 localAxisForward;
-            public Vector3 worldPositionM;
-            public Quaternion worldRotation;
+            public Vector3 currentLocalPosition;
+            public Quaternion currentLocalRotation;
+            public Vector3 currentLocalScale;
+            public Vector3 currentWorldPositionM;
+            public Quaternion currentWorldRotation;
             public float segmentLengthToChildM;
             public Vector3 segmentDirectionWorld;
             public List<RigBindPoseMap> bindPoseMappings;
