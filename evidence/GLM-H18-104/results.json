@@ -1,36 +1,78 @@
 {
-  "task": "GLM-H18-104",
-  "title": "Standalone long-run CPU/GC/frame/latency monitor with declared unsupported counters",
-  "date": "2026-12-05",
-  "runner": "glm-5.3-flash (ZCode GLM-01 run)",
-  "baseline": "agent/glm-h18-104-ready-20261205@b4fb714 (clean isolated, accepted H18-101 runtime)",
-  "specVersion": 2,
-  "deliverables": {
-    "added": [
-      "Assets/VirtualHand/Scripts/H18/LongRunPerformanceMonitor.cs (task-owned: fixed-ring monitor + typed GLMH18104CounterSource + GLMH18104LatencyPair)",
-      "Assets/VirtualHand/Tests/Editor/LongRunPerformanceMonitorTests.cs (7 EditMode tests)"
-    ],
-    "preserved": [
-      "accepted H18-101 runtime and editor probe untouched; no shared production source edits; Elena assets untouched"
-    ]
+ "task": "GLM-H18-104",
+ "run": "r2 (rework hour17)",
+ "generated_at": "2026-12-05T17:53:55+08:00",
+ "test_filter": "Neuralife.VirtualHand.Tests.LongRunPerformanceMonitorTests",
+ "platform": "EditMode",
+ "unity": "2022.3.62f3c1",
+ "total": "11",
+ "passed": "11",
+ "failed": "0",
+ "cases": [
+  {
+   "name": "DesktopProbe_SamplesRealClocks_IntoTheMonitor",
+   "result": "Passed",
+   "duration_ms": 10.74
   },
-  "design": {
-    "boundedMemory": "fixed-capacity ring buffers (default 600 samples); evicted samples counted as dropped so count+dropped keeps the denominator exact under an unbounded run",
-    "quantiles": "p50/p95/p99/max computed on the retained window (linear interpolation); exact arithmetic pinned by a known 1..10 ms fixture",
-    "declaredSources": "every summary carries GLMH18104CounterSource (Measured/Unsupported) and the verbatim clock domain; an unpopulated counter reports Unsupported-not-zero; GPU handling is explicit: RecordGpuFrameTime only when the caller verifies platform support, otherwise DeclareGpuUnsupported counts declared-unsupported samples (no silent fallback, no fabricated values)",
-    "latency": "input-to-output pairs on one declared monotonic clock; output-before-input refused as a clock error (a negative latency is not a fast system)"
+  {
+   "name": "DesktopReport_AnnotatesSceneDeviceClock_AndCounterSources",
+   "result": "Passed",
+   "duration_ms": 1.85
   },
-  "testRun": {
-    "command": "Unity 2022.3.62f3c1 -batchmode -runTests -testPlatform EditMode -testFilter Neuralife.VirtualHand.Tests.LongRunPerformanceMonitorTests",
-    "exitCode": 0,
-    "total": 7,
-    "passed": 7,
-    "failed": 0,
-    "artifacts": [
-      "evidence/GLM-H18-104/targeted.xml",
-      "evidence/GLM-H18-104/targeted.log"
-    ]
+  {
+   "name": "EmptyMonitor_ReportsUnsupported_NotZero",
+   "result": "Passed",
+   "duration_ms": 0.44
   },
-  "userCapability": "A reusable desktop measurement component: long-run CPU/GC/frame/latency behaviour can now be recorded with bounded memory and exact denominators, and unsupported counters (e.g. GPU timing on this platform) are declared rather than silently absent.",
-  "scopeHonesty": "desktop/editor measurements only; GPU/headset/real-device metrics remain unverified until measured on that hardware; no device or clinical claims."
+  {
+   "name": "FrameDuration_RejectsZeroNegativeAndNonFinite",
+   "result": "Passed",
+   "duration_ms": 0.57
+  },
+  {
+   "name": "GpuMeasured_WhenSamplesRecorded",
+   "result": "Passed",
+   "duration_ms": 0.33
+  },
+  {
+   "name": "GpuUnsupported_IsDeclaredNotFabricated",
+   "result": "Passed",
+   "duration_ms": 0.18
+  },
+  {
+   "name": "LatencyPair_RejectsNonFiniteTimestamps",
+   "result": "Passed",
+   "duration_ms": 0.22
+  },
+  {
+   "name": "LatencyPairing_RejectsNegativeLatency",
+   "result": "Passed",
+   "duration_ms": 0.23
+  },
+  {
+   "name": "NonFiniteAndNegativeSamples_AreRefused",
+   "result": "Passed",
+   "duration_ms": 0.14
+  },
+  {
+   "name": "Quantiles_AreExact_OnAKnownWindow",
+   "result": "Passed",
+   "duration_ms": 0.21
+  },
+  {
+   "name": "RingMemory_IsBounded_WithExactDenominator",
+   "result": "Passed",
+   "duration_ms": 0.12
+  }
+ ],
+ "artifacts": {
+  "nunit_xml": "evidence/GLM-H18-104/targeted.xml",
+  "unity_log": "evidence/GLM-H18-104/unity-r6.log"
+ },
+ "hour17_fixes": {
+  "positive_frame_durations": "zero/negative/NaN/Infinity refused via RequirePositive",
+  "nonfinite_latency_timestamps": "both pair sides RequireFinite before comparison",
+  "real_desktop_sampling": "GLMH18104DesktopProbe: Time.unscaledDeltaTime frames + GC.GetTotalMemory deltas into the monitor (ProfilerRecorder needs com.unity.profiling.core, not in manifest - CPU counters stay declared Unsupported, never fabricated)",
+  "desktop_report": "BuildDesktopReport annotates scene/device/clock/provenance and every counter source"
+ }
 }

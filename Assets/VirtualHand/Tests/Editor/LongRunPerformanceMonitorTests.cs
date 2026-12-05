@@ -100,5 +100,79 @@ namespace Neuralife.VirtualHand.Tests
                 "an unpopulated counter is declared unsupported, not zero");
             Assert.That(cpu.Count, Is.EqualTo(0));
         }
+
+        // ---- hour17: non-finite / non-positive negatives ------------------
+
+        [Test]
+        public void FrameDuration_RejectsZeroNegativeAndNonFinite()
+        {
+            var m = new LongRunPerformanceMonitor();
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => m.RecordFrameDuration(0.0), "a zero frame time is a clock error");
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => m.RecordFrameDuration(-0.016), "a negative frame time is a clock error");
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => m.RecordFrameDuration(double.NaN), "NaN frame time refused");
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => m.RecordFrameDuration(double.PositiveInfinity), "Infinity refused");
+        }
+
+        [Test]
+        public void LatencyPair_RejectsNonFiniteTimestamps()
+        {
+            var m = new LongRunPerformanceMonitor();
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => m.RecordLatencyPair(new GLMH18104LatencyPair(
+                    double.NaN, 1.0)), "NaN input timestamp refused");
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => m.RecordLatencyPair(new GLMH18104LatencyPair(
+                    1.0, double.PositiveInfinity)), "Infinity output timestamp refused");
+            // a well-formed pair still lands
+            m.RecordLatencyPair(new GLMH18104LatencyPair(1.0, 1.005));
+            Assert.That(m.LatencySummary().Count, Is.EqualTo(1));
+        }
+
+        // ---- hour17: real desktop sampling entry ---------------------------
+
+        [Test]
+        public void DesktopProbe_SamplesRealClocks_IntoTheMonitor()
+        {
+            var monitor = new LongRunPerformanceMonitor();
+            var probe = new GLMH18104DesktopProbe(monitor);
+            probe.SampleOnce();   // first call seeds the clock baseline
+            probe.SampleOnce();   // second call yields a real positive dt
+            probe.SampleOnce();
+
+            var frame = monitor.FrameSummary();
+            Assert.That(frame.Source, Is.EqualTo(GLMH18104CounterSource.Measured),
+                "the frame counter is measured from the real Unity clock");
+            Assert.That(frame.Count, Is.GreaterThanOrEqualTo(1),
+                "at least one real frame duration landed");
+            Assert.That(frame.Max, Is.GreaterThan(0.0),
+                "real frame durations are strictly positive");
+            Assert.That(frame.P99, Is.LessThan(1.0),
+                "editor frames are far below one second");
+        }
+
+        [Test]
+        public void DesktopReport_AnnotatesSceneDeviceClock_AndCounterSources()
+        {
+            var monitor = new LongRunPerformanceMonitor();
+            var probe = new GLMH18104DesktopProbe(monitor);
+            probe.SampleOnce();
+            probe.SampleOnce();
+            string report = probe.BuildDesktopReport("Game04-TestScene", "desktop editor");
+
+            Assert.That(report, Does.Contain("Game04-TestScene"), "scene annotated");
+            Assert.That(report, Does.Contain("desktop editor"), "device annotated");
+            Assert.That(report, Does.Contain(monitor.ClockDomain), "clock domain annotated");
+            Assert.That(report, Does.Contain("desktop/editor measurement only"),
+                "provenance is explicitly desktop/editor");
+            Assert.That(report, Does.Contain("## frameDuration"), "per-counter sections present");
+            Assert.That(report, Does.Contain("source: Measured"),
+                "each counter declares Measured or Unsupported");
+            Assert.That(report, Does.Contain("source: Unsupported"),
+                "unpopulated counters stay declared Unsupported (latency, GPU)");
+        }
     }
 }

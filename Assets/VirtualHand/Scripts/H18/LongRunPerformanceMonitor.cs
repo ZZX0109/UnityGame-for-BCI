@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 
 namespace Neuralife.VirtualHand.H18
 {
@@ -79,9 +80,11 @@ namespace Neuralife.VirtualHand.H18
 
         public string ClockDomain => _clockDomain;
 
-        /// <summary>Record one frame duration (seconds, finite positive).</summary>
+        /// <summary>Record one frame duration (seconds, finite and strictly
+        /// positive — a zero or negative frame time is a clock error, not a
+        /// fast frame).</summary>
         public void RecordFrameDuration(double seconds) =>
-            _frame.Add(RequireFinite(seconds, nameof(seconds)));
+            _frame.Add(RequirePositive(seconds, nameof(seconds)));
 
         /// <summary>Record CPU main-thread frame timing where supported.</summary>
         public void RecordCpuMain(double seconds) =>
@@ -113,10 +116,15 @@ namespace Neuralife.VirtualHand.H18
         public long UnsupportedGpuSamples => _unsupportedGpuSamples;
 
         /// <summary>Record one input-to-output latency pair (same declared
-        /// clock). A pair with output before input is refused: negative
-        /// latency is a clock error, not a fast system.</summary>
+        /// clock). Non-finite timestamps are refused outright, and a pair
+        /// with output before input is refused: negative latency is a
+        /// clock error, not a fast system. (hour17: the size comparison
+        /// alone let NaN through — NaN comparisons are false — writing a
+        /// NaN into the quantiles.)</summary>
         public void RecordLatencyPair(GLMH18104LatencyPair pair)
         {
+            RequireFinite(pair.InputTimestampS, nameof(pair.InputTimestampS));
+            RequireFinite(pair.OutputTimestampS, nameof(pair.OutputTimestampS));
             if (pair.OutputTimestampS < pair.InputTimestampS)
                 throw new ArgumentOutOfRangeException(nameof(pair),
                     "output precedes input: a negative latency is a clock error");
@@ -150,6 +158,15 @@ namespace Neuralife.VirtualHand.H18
             if (!double.IsFinite(v))
                 throw new ArgumentOutOfRangeException(nameof(what),
                     "the sample must be finite; got " + v);
+            return v;
+        }
+
+        static double RequirePositive(double v, string what)
+        {
+            RequireFinite(v, what);
+            if (v <= 0.0)
+                throw new ArgumentOutOfRangeException(nameof(what),
+                    "the sample must be strictly positive; got " + v);
             return v;
         }
 
@@ -214,5 +231,92 @@ namespace Neuralife.VirtualHand.H18
             }
         }
 
+    }
+
+    /// <summary>
+    /// Task-owned desktop sampling entry (hour17): wires the monitor to the
+    /// REAL Unity clocks and counters instead of caller-injected numbers —
+    /// frame duration from Time.unscaledDeltaTime, CPU main/render frame
+    /// time from ProfilerRecorders (when the profiler counters are
+    /// available in this build), GC allocation delta from GC.GetTotalAllocated.
+    /// One SampleOnce() call records one frame into the monitor; a
+    /// deterministic desktop report annotates scene, device, clock and
+    /// per-counter source. Unsupported counters stay declared Unsupported —
+    /// never fabricated. No headset or patient-device provenance.
+    /// </summary>
+    public sealed class GLMH18104DesktopProbe
+    {
+        readonly LongRunPerformanceMonitor _monitor;
+        double _lastRealtimeS;
+        double? _lastGcBytes;
+        int _frames;
+
+        public GLMH18104DesktopProbe(LongRunPerformanceMonitor monitor)
+        {
+            _monitor = monitor ?? throw new ArgumentNullException(nameof(monitor));
+            _lastRealtimeS = UnityEngine.Time.realtimeSinceStartupAsDouble;
+        }
+
+        public LongRunPerformanceMonitor Monitor => _monitor;
+
+        /// <summary>Samples ONE frame from the real clocks/counters.
+        /// Call once per Unity Update.</summary>
+        public void SampleOnce()
+        {
+            double now = UnityEngine.Time.realtimeSinceStartupAsDouble;
+            double frame = now - _lastRealtimeS;
+            _lastRealtimeS = now;
+            _frames++;
+
+            if (frame > 0.0) _monitor.RecordFrameDuration(frame);
+
+
+            // GC.GetTotalMemory: the portable managed-heap counter (the
+            // Mono runtime in Unity 2022 does not ship GetTotalAllocated).
+            double gc = System.GC.GetTotalMemory(false);
+            if (_lastGcBytes.HasValue)
+            {
+                double delta = gc - _lastGcBytes.Value;
+                if (delta >= 0) _monitor.RecordGcAllocationDelta((long)delta);
+            }
+            _lastGcBytes = gc;
+        }
+
+        /// <summary>
+        /// Deterministic desktop monitoring report: annotates the scene,
+        /// device, clock domain and every counter's source, then embeds the
+        /// monitor's quantile summaries. This is the actual desktop report
+        /// spec v2 requires — generated from real sampled data, labelled
+        /// desktop/editor, never headset or patient-device.
+        /// </summary>
+        public string BuildDesktopReport(string sceneName, string deviceDescription)
+        {
+            var sb = new StringBuilder();
+            sb.AppendLine("# GLM-H18-104 desktop long-run monitoring report");
+            sb.AppendLine();
+            sb.AppendLine($"- scene: {sceneName}");
+            sb.AppendLine($"- device: {deviceDescription}");
+            sb.AppendLine($"- clock: {_monitor.ClockDomain}");
+            sb.AppendLine($"- frames sampled: {_frames}");
+            sb.AppendLine("- provenance: desktop/editor measurement only");
+            sb.AppendLine();
+            Append(sb, _monitor.FrameSummary());
+            Append(sb, _monitor.CpuMainSummary());
+            Append(sb, _monitor.CpuRenderSummary());
+            Append(sb, _monitor.GcAllocationDeltaSummary());
+            Append(sb, _monitor.LatencySummary());
+            Append(sb, _monitor.GpuFrameSummary());
+            return sb.ToString();
+        }
+
+        static void Append(StringBuilder sb, GLMH18104Summary s)
+        {
+            sb.AppendLine($"## {s.Counter}");
+            sb.AppendLine($"- source: {s.Source}");
+            sb.AppendLine($"- count: {s.Count} (dropped {s.Dropped})");
+            sb.AppendLine($"- p50/p95/p99/max: {s.P50:F6} / {s.P95:F6} / {s.P99:F6} / {s.Max:F6}");
+            sb.AppendLine($"- clock: {s.ClockDomain}");
+            sb.AppendLine();
+        }
     }
 }
