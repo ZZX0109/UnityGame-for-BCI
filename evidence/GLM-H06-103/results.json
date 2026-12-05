@@ -1,0 +1,32 @@
+{
+  "task": "GLM-H06-103",
+  "title": "Game03 first-person arm-length / wrist-offset reproduce-and-only-then-repair",
+  "date": "2026-12-05",
+  "runner": "glm-5.3-flash (ZCode GLM-01 run)",
+  "baseline": "Unity/Game03-Repair codex/game03-integrated-repair@50a6961 (clean release), branch agent/glm-h06-103-ready-20261205",
+  "specVersion": 2,
+  "verdict": "NOT_REPRODUCED — no defect asserted; regression gate delivered",
+  "method": [
+    "Instantiated the REAL FirstPersonFullBody.prefab; ElenaWristAligner.HealBody must calibrate BOTH hands (2/2) before any solve.",
+    "Seated: 5 directions x both sides tracked-wrist sweep through FullBodyPoseController.ApplyTrackedWrist; pins (1) bone distances at nominal values (long-arm sentinel), (2) Elena wrist landmark <= 0.02 m from the body wrist bone (wrist-offset contract), (3) solution.WristPositionMeters == measured target (source identity, never replaced by the clamped endpoint), (4) wrist bone on the target without frame delay.",
+    "Standing: same sweep after Seated=false (auto-applies PoseStanding), plus a static check that the Standing REST wrist target stays within arm reach (a beyond-reach rest target would read as a stretched long arm whenever tracking drops).",
+    "Mirror: exactly one mirrored (left) and one plain (right) HandRigDriver must bind; symmetric body-space targets must produce mirrored solved elbows within 0.020 m in BOTH seated and standing modes, with wrist offsets held on both hands.",
+    "Beyond reach: a 1.5x-reach target must return ClampedTooFar, keep the measured wrist intact, visibly shorten the solve endpoint, and render the wrist at or inside the anatomical reach.",
+    "First person: TrackedAvatarBodyAligner.Bind on the simulated HMD must zero the eye residual, and tracked wrist targets must stay exact in the aligned world frame through a seated->standing headset rise."
+  ],
+  "testRun": {
+    "command": "Unity 2022.3.62f3c1 -batchmode -runTests -testPlatform EditMode -testFilter StreetCrossing.Tests.EditMode.Game03ArmLengthWristOffsetTests",
+    "exitCode": 0,
+    "total": 5, "passed": 5, "failed": 0,
+    "fullRegression": "582/586 passed; the 4 failures (BodyAppearance mode switch, Blue body material slot, modular_fire_escape footprint band, turning-vehicle apron seam) reproduce identically on the untouched baseline without the new test file — pre-existing asset/scene issues outside this task's frozen file scope (SeatedArmSolver / ElenaWristAligner / StreetTrackedHands arm paths are all green).",
+    "artifacts": [
+      "evidence/GLM-H06-103/targeted.xml",
+      "evidence/GLM-H06-103/targeted.log",
+      "evidence/GLM-H06-103/full.xml",
+      "evidence/GLM-H06-103/full.log"
+    ]
+  },
+  "repairDecision": "Spec freezes repair behind reproduction: with zero contract breaches on the clean release across seated/standing/mirror/clamp/first-person, no production source was modified (zero-diff deliverable; new task-owned test file only). The existing integration/fullbody-game03 worktree's dirty changes are read-only for this task and were not consulted as evidence.",
+  "userCapability": "Game03 now carries a permanent 5-test EditMode gate that fails on any future long-arm stretch, hand-to-wrist drift beyond 2 cm, clamped-wrist replacement, standing rest target beyond reach, or first-person frame break — regression protection for the exact defects the task was scoped to investigate, at zero behaviour change to the clean release.",
+  "scopeHonesty": "task-owned new test file only; accepted H06-101/102 treated as reference evidence, not merged; no model/clinical claims."
+}

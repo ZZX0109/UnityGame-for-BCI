@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="5" result="Passed" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-05 11:06:29Z" end-time="2026-12-05 11:06:29Z" duration="0.0807311">
+  <test-suite type="TestSuite" id="1739" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="586" result="Passed" start-time="2026-12-05 11:06:29Z" end-time="2026-12-05 11:06:29Z" duration="0.080731" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2466" name="StreetCrossing.EditModeTests.dll" fullname="C:/Users/user/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h06-103/Library/ScriptAssemblies/StreetCrossing.EditModeTests.dll" runstate="Runnable" testcasecount="301" result="Passed" start-time="2026-12-05 11:06:29Z" end-time="2026-12-05 11:06:29Z" duration="0.071555" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="63876" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2467" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="301" result="Passed" start-time="2026-12-05 11:06:29Z" end-time="2026-12-05 11:06:29Z" duration="0.071019" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2468" name="Tests" fullname="StreetCrossing.Tests" runstate="Runnable" testcasecount="301" result="Passed" start-time="2026-12-05 11:06:29Z" end-time="2026-12-05 11:06:29Z" duration="0.067663" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2469" name="EditMode" fullname="StreetCrossing.Tests.EditMode" runstate="Runnable" testcasecount="301" result="Passed" start-time="2026-12-05 11:06:29Z" end-time="2026-12-05 11:06:29Z" duration="0.064614" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2143" name="Game03ArmLengthWristOffsetTests" fullname="StreetCrossing.Tests.EditMode.Game03ArmLengthWristOffsetTests" classname="StreetCrossing.Tests.EditMode.Game03ArmLengthWristOffsetTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-05 11:06:29Z" end-time="2026-12-05 11:06:29Z" duration="0.060896" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2147" name="BeyondReachTargets_NeverStretchTheArmChain" fullname="StreetCrossing.Tests.EditMode.Game03ArmLengthWristOffsetTests.BeyondReachTargets_NeverStretchTheArmChain" methodname="BeyondReachTargets_NeverStretchTheArmChain" classname="StreetCrossing.Tests.EditMode.Game03ArmLengthWristOffsetTests" runstate="Runnable" seed="1824426758" result="Passed" start-time="2026-12-05 11:06:29Z" end-time="2026-12-05 11:06:29Z" duration="0.041567" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2148" name="FirstPersonBodyAligner_KeepsTrackedWristInWorldFrame" fullname="StreetCrossing.Tests.EditMode.Game03ArmLengthWristOffsetTests.FirstPersonBodyAligner_KeepsTrackedWristInWorldFrame" methodname="FirstPersonBodyAligner_KeepsTrackedWristInWorldFrame" classname="StreetCrossing.Tests.EditMode.Game03ArmLengthWristOffsetTests" runstate="Runnable" seed="1060772248" result="Passed" start-time="2026-12-05 11:06:29Z" end-time="2026-12-05 11:06:29Z" duration="0.005227" asserts="0">
+                <properties />
+                <output><![CDATA[[TrackedAvatarBodyAligner] eye offset before=(0.000,0.250,0.000)m; root correction=(-0.127,0.250,0.127)m; yaw correction=90.0deg; eye residual after=(0.0000,0.0000,0.0000)m; yaw residual=0.00deg.
+]]></output>
+              </test-case>
+              <test-case id="2146" name="MirroredLeftHand_AlignsAndMirrorsAcrossModes" fullname="StreetCrossing.Tests.EditMode.Game03ArmLengthWristOffsetTests.MirroredLeftHand_AlignsAndMirrorsAcrossModes" methodname="MirroredLeftHand_AlignsAndMirrorsAcrossModes" classname="StreetCrossing.Tests.EditMode.Game03ArmLengthWristOffsetTests" runstate="Runnable" seed="1494121468" result="Passed" start-time="2026-12-05 11:06:29Z" end-time="2026-12-05 11:06:29Z" duration="0.002242" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2144" name="SeatedTrackedTargets_PreserveArmLengthWristOffsetAndMeasurement" fullname="StreetCrossing.Tests.EditMode.Game03ArmLengthWristOffsetTests.SeatedTrackedTargets_PreserveArmLengthWristOffsetAndMeasurement" methodname="SeatedTrackedTargets_PreserveArmLengthWristOffsetAndMeasurement" classname="StreetCrossing.Tests.EditMode.Game03ArmLengthWristOffsetTests" runstate="Runnable" seed="1738991372" result="Passed" start-time="2026-12-05 11:06:29Z" end-time="2026-12-05 11:06:29Z" duration="0.002870" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2145" name="StandingTrackedTargets_PreserveArmLengthWristOffsetAndMeasurement" fullname="StreetCrossing.Tests.EditMode.Game03ArmLengthWristOffsetTests.StandingTrackedTargets_PreserveArmLengthWristOffsetAndMeasurement" methodname="StandingTrackedTargets_PreserveArmLengthWristOffsetAndMeasurement" classname="StreetCrossing.Tests.EditMode.Game03ArmLengthWristOffsetTests" runstate="Runnable" seed="1409427412" result="Passed" start-time="2026-12-05 11:06:29Z" end-time="2026-12-05 11:06:29Z" duration="0.002000" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
