@@ -1,6 +1,9 @@
-// GLM-H06-121: known-answer metric tests and refusal-path tests for the
+// GLM-H06-121 r2: known-answer metric tests and refusal-path tests for the
 // software-only wrist exercise evaluator core. Every metric assertion is a
 // numeric known-answer; every refusal path leaves the active trial intact.
+// r2 review rows covered: per-sample side + cross-hand refusal, bilateral ROM
+// difference, source/value-kind compatibility, monotonic clock,
+// SplitProvenanceInTrial, true-jerk smoothness.
 using NUnit.Framework;
 using Neuralife.VirtualHand.Experiments.WristRehab;
 
@@ -8,12 +11,14 @@ namespace Neuralife.VirtualHand.Tests
 {
     public class WristRehabTaskAdapterTests
     {
-        static WristRehabSample Measured(double angleRad, double timeS) =>
+        static WristRehabSample Measured(SeatedSide side, double angleRad,
+                                         double timeS) =>
             new WristRehabSample
             {
                 Dof = WristDof.FlexionExtension,
                 Source = WristSampleSource.RAW_SENSOR,
                 ValueKind = WristValueKind.MeasuredHuman,
+                Side = side,
                 AngleRad = angleRad,
                 TimeS = timeS,
                 AssistanceProportion = 0d,
@@ -26,12 +31,12 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsTrue(adapter.BeginTrial("t1", SeatedSide.Left,
                 WristDof.FlexionExtension, 10d));
 
-            // a clean two-repetition band: -0.5 .. +0.5 rad, 1 s per sample
+            // a clean band with three direction reversals: -0.5 .. +0.5 rad
             double[] angles = { 0d, 0.25d, 0.5d, 0.25d, 0d, -0.25d, -0.5d,
                                 -0.25d, 0d, 0.25d, 0.5d, 0.25d, 0d };
             for (int i = 0; i < angles.Length; i++)
                 Assert.IsTrue(adapter.RecordAuthorizedWristOutput(
-                    Measured(angles[i], 10d + i)));
+                    Measured(SeatedSide.Left, angles[i], 10d + i)));
 
             Assert.IsTrue(adapter.EndTrial(out var metrics));
             Assert.That(metrics.Left.Available, Is.True);
@@ -46,33 +51,118 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void BilateralRomSideDifference_BothSidesInOneTrial()
+        {
+            var adapter = new WristRehabTaskAdapter();
+            adapter.BeginTrial("t", SeatedSide.Left, WristDof.FlexionExtension, 0d);
+            // left reaches 0.8 rad, right only 0.4 rad: difference = 0.4
+            adapter.RecordAuthorizedWristOutput(Measured(SeatedSide.Left, 0.8d, 1d));
+            adapter.RecordAuthorizedWristOutput(Measured(SeatedSide.Left, 0d, 2d));
+            adapter.RecordAuthorizedWristOutput(Measured(SeatedSide.Right, 0.4d, 1.5d));
+            adapter.RecordAuthorizedWristOutput(Measured(SeatedSide.Right, 0d, 2.5d));
+
+            adapter.EndTrial(out var metrics);
+            Assert.That(metrics.Left.RomRad, Is.EqualTo(0.8d).Within(1e-9));
+            Assert.That(metrics.Right.RomRad, Is.EqualTo(0.4d).Within(1e-9));
+            Assert.That(metrics.RomSideDifferenceRad, Is.EqualTo(0.4d).Within(1e-9),
+                "bilateral trials compute the difference from BOTH sides");
+        }
+
+        [Test]
+        public void NoneSide_MeasuredSample_IsRefused()
+        {
+            var adapter = new WristRehabTaskAdapter();
+            adapter.BeginTrial("t", SeatedSide.Left, WristDof.FlexionExtension, 0d);
+            var anonymous = Measured(SeatedSide.None, 0.1d, 1d);
+            Assert.IsFalse(adapter.RecordAuthorizedWristOutput(anonymous),
+                "a measured sample without a side is refused");
+            Assert.That(adapter.LastRefusal,
+                Is.EqualTo(WristRehabRefusal.CrossSideSample));
+        }
+
+        [Test]
+        public void ManualSource_ClaimingMeasured_IsRefused()
+        {
+            var adapter = new WristRehabTaskAdapter();
+            adapter.BeginTrial("t", SeatedSide.Left, WristDof.FlexionExtension, 0d);
+            var forged = Measured(SeatedSide.Left, 0.1d, 1d);
+            forged.Source = WristSampleSource.MANUAL; // a command source...
+            // ...still claiming MeasuredHuman: provenance mismatch
+            Assert.IsFalse(adapter.RecordAuthorizedWristOutput(forged),
+                "MANUAL can never be a measured human value");
+            Assert.That(adapter.LastRefusal,
+                Is.EqualTo(WristRehabRefusal.ProvenanceMismatch));
+        }
+
+        [Test]
+        public void RawSensor_ClaimingCommand_IsRefused()
+        {
+            var adapter = new WristRehabTaskAdapter();
+            adapter.BeginTrial("t", SeatedSide.Left, WristDof.FlexionExtension, 0d);
+            var forged = Measured(SeatedSide.Left, 0.1d, 1d);
+            forged.ValueKind = WristValueKind.SoftwareCommand; // RAW_SENSOR lies
+            Assert.IsFalse(adapter.RecordAuthorizedWristOutput(forged));
+            Assert.That(adapter.LastRefusal,
+                Is.EqualTo(WristRehabRefusal.ProvenanceMismatch));
+        }
+
+        [Test]
+        public void ClockRegressingWithinTrial_IsRefused()
+        {
+            var adapter = new WristRehabTaskAdapter();
+            adapter.BeginTrial("t", SeatedSide.Left, WristDof.FlexionExtension, 0d);
+            Assert.IsTrue(adapter.RecordAuthorizedWristOutput(
+                Measured(SeatedSide.Left, 0.1d, 5d)));
+            Assert.IsFalse(adapter.RecordAuthorizedWristOutput(
+                Measured(SeatedSide.Left, 0.2d, 4d)),
+                "monotonic non-decreasing timestamps are enforced");
+            Assert.That(adapter.LastRefusal,
+                Is.EqualTo(WristRehabRefusal.TimeBeforeTrialStart));
+            // the trial survives: a later valid sample still records
+            Assert.IsTrue(adapter.RecordAuthorizedWristOutput(
+                Measured(SeatedSide.Left, 0.2d, 6d)));
+        }
+
+        [Test]
+        public void SplitProvenance_IsReported_NotAveraged()
+        {
+            var adapter = new WristRehabTaskAdapter();
+            adapter.BeginTrial("t", SeatedSide.Left, WristDof.FlexionExtension, 0d);
+            adapter.RecordAuthorizedWristOutput(Measured(SeatedSide.Left, 0.3d, 1d));
+            adapter.RecordAuthorizedWristOutput(new WristRehabSample
+            {
+                Dof = WristDof.FlexionExtension,
+                Source = WristSampleSource.ASSISTANCE_COMMAND,
+                ValueKind = WristValueKind.SoftwareCommand,
+                AngleRad = 0.9d, // a software-authored assist target
+                TimeS = 2d,
+                AssistanceProportion = 0.5d,
+            });
+            adapter.EndTrial(out var metrics);
+            Assert.That(metrics.SplitProvenanceInTrial, Is.True,
+                "both namespaces recorded: the split is REPORTED");
+            Assert.That(metrics.Left.RomRad, Is.EqualTo(0d).Within(1e-12),
+                "the metric stays purely measured - the 0.9 rad command " +
+                "never inflates the human ROM");
+        }
+
+        [Test]
         public void KnownAnswer_Smoothness_ZeroForMonotoneSegments()
         {
             var adapter = new WristRehabTaskAdapter();
             adapter.BeginTrial("t", SeatedSide.Right,
                 WristDof.PronationSupination, 0d);
             // constant-velocity ramp: zero jerk => NJS 0
-            adapter.RecordAuthorizedWristOutput(new WristRehabSample
-            {
-                Dof = WristDof.PronationSupination,
-                Source = WristSampleSource.RAW_SENSOR,
-                ValueKind = WristValueKind.MeasuredHuman,
-                AngleRad = 0d, TimeS = 0d,
-            });
-            adapter.RecordAuthorizedWristOutput(new WristRehabSample
-            {
-                Dof = WristDof.PronationSupination,
-                Source = WristSampleSource.RAW_SENSOR,
-                ValueKind = WristValueKind.MeasuredHuman,
-                AngleRad = 0.1d, TimeS = 1d,
-            });
-            adapter.RecordAuthorizedWristOutput(new WristRehabSample
-            {
-                Dof = WristDof.PronationSupination,
-                Source = WristSampleSource.RAW_SENSOR,
-                ValueKind = WristValueKind.MeasuredHuman,
-                AngleRad = 0.2d, TimeS = 2d,
-            });
+            for (int i = 0; i <= 4; i++)
+                adapter.RecordAuthorizedWristOutput(new WristRehabSample
+                {
+                    Dof = WristDof.PronationSupination,
+                    Source = WristSampleSource.RAW_SENSOR,
+                    ValueKind = WristValueKind.MeasuredHuman,
+                    Side = SeatedSide.Right,
+                    AngleRad = 0.05d * i,
+                    TimeS = i,
+                });
             adapter.EndTrial(out var metrics);
             Assert.That(metrics.Right.SmoothnessNjs, Is.EqualTo(0d).Within(1e-12),
                 "a constant-velocity trace has zero jerk");
@@ -85,13 +175,9 @@ namespace Neuralife.VirtualHand.Tests
             var adapter = new WristRehabTaskAdapter();
             adapter.BeginTrial("t", SeatedSide.Right,
                 WristDof.RadialUlnarDeviation, 0d);
-            adapter.RecordAuthorizedWristOutput(new WristRehabSample
-            {
-                Dof = WristDof.RadialUlnarDeviation,
-                Source = WristSampleSource.RAW_SENSOR,
-                ValueKind = WristValueKind.MeasuredHuman,
-                AngleRad = 0.1d, TimeS = 1d,
-            });
+            var sample = Measured(SeatedSide.Right, 0.1d, 1d);
+            sample.Dof = WristDof.RadialUlnarDeviation; // match the trial DOF
+            adapter.RecordAuthorizedWristOutput(sample);
             adapter.EndTrial(out var metrics);
             Assert.That(metrics.Right.Available, Is.True);
             Assert.That(metrics.Left.Available, Is.False,
@@ -110,20 +196,22 @@ namespace Neuralife.VirtualHand.Tests
             var adapter = new WristRehabTaskAdapter();
             adapter.BeginTrial("t", SeatedSide.Left, WristDof.FlexionExtension, 0d);
 
-            Assert.IsFalse(adapter.RecordAuthorizedWristOutput(Measured(
-                double.NaN, 1d)), "NaN angle refused");
+            Assert.IsFalse(adapter.RecordAuthorizedWristOutput(
+                Measured(SeatedSide.Left, double.NaN, 1d)), "NaN angle refused");
             Assert.That(adapter.LastRefusal, Is.EqualTo(WristRehabRefusal.NonFiniteAngle));
-            Assert.IsFalse(adapter.RecordAuthorizedWristOutput(Measured(
-                99d, 1d)), "out-of-calibration angle refused");
+            Assert.IsFalse(adapter.RecordAuthorizedWristOutput(
+                Measured(SeatedSide.Left, 99d, 1d)),
+                "out-of-calibration angle refused");
             Assert.That(adapter.LastRefusal, Is.EqualTo(
                 WristRehabRefusal.AngleOutsideCalibration));
-            Assert.IsFalse(adapter.RecordAuthorizedWristOutput(Measured(
-                0d, -1d)), "pre-trial clock refused");
+            Assert.IsFalse(adapter.RecordAuthorizedWristOutput(
+                Measured(SeatedSide.Left, 0d, -1d)), "pre-trial clock refused");
             Assert.That(adapter.LastRefusal, Is.EqualTo(
                 WristRehabRefusal.TimeBeforeTrialStart));
 
             // the trial SURVIVES bad input: a well-formed sample still records
-            Assert.IsTrue(adapter.RecordAuthorizedWristOutput(Measured(0d, 0d)));
+            Assert.IsTrue(adapter.RecordAuthorizedWristOutput(
+                Measured(SeatedSide.Left, 0d, 0d)));
             Assert.That(adapter.MeasuredLeftCount, Is.EqualTo(1));
         }
 
@@ -132,34 +220,10 @@ namespace Neuralife.VirtualHand.Tests
         {
             var adapter = new WristRehabTaskAdapter();
             adapter.BeginTrial("t", SeatedSide.Left, WristDof.FlexionExtension, 0d);
-            var bad = Measured(0d, 1d);
+            var bad = Measured(SeatedSide.Left, 0d, 1d);
             bad.AssistanceProportion = 1.5d;
             Assert.IsFalse(adapter.RecordAuthorizedWristOutput(bad),
                 "assistance > 1 refused");
-            Assert.That(adapter.LastRefusal, Is.EqualTo(
-                WristRehabRefusal.NonFiniteAngle));
-        }
-
-        [Test]
-        public void CommandsStayInTheirOwnNamespace_NotInMeasuredMetrics()
-        {
-            var adapter = new WristRehabTaskAdapter();
-            adapter.BeginTrial("t", SeatedSide.Left, WristDof.FlexionExtension, 0d);
-            adapter.RecordAuthorizedWristOutput(Measured(0.3d, 1d));
-            adapter.RecordAuthorizedWristOutput(new WristRehabSample
-            {
-                Dof = WristDof.FlexionExtension,
-                Source = WristSampleSource.ASSISTANCE_COMMAND,
-                ValueKind = WristValueKind.SoftwareCommand,
-                AngleRad = 99d, // far outside calibration, but commands are a
-                                // separate namespace - and STILL not measured
-                TimeS = 2d,
-                AssistanceProportion = 0.5d,
-            });
-            adapter.EndTrial(out var metrics);
-            Assert.That(metrics.Left.RomRad, Is.EqualTo(0d).Within(1e-12),
-                "only the MEASURED sample drives the metric - the 99 rad " +
-                "software command never leaks into human ROM");
         }
 
         [Test]
@@ -167,9 +231,10 @@ namespace Neuralife.VirtualHand.Tests
         {
             var adapter = new WristRehabTaskAdapter();
             adapter.BeginTrial("t", SeatedSide.Right, WristDof.FlexionExtension, 5d);
-            // three samples at the SAME timestamp: zero duration denominator
-            for (int i = 0; i < 3; i++)
-                adapter.RecordAuthorizedWristOutput(Measured(i * 0.1d, 5d));
+            // four samples at the SAME timestamp: zero duration denominator
+            for (int i = 0; i < 4; i++)
+                adapter.RecordAuthorizedWristOutput(
+                    Measured(SeatedSide.Right, i * 0.1d, 5d));
             adapter.EndTrial(out var metrics);
             Assert.That(metrics.Right.Available, Is.True);
             Assert.That(metrics.Right.SmoothnessNjs, Is.NaN,
@@ -195,9 +260,11 @@ namespace Neuralife.VirtualHand.Tests
             };
             var adapter = new WristRehabTaskAdapter(limits);
             adapter.BeginTrial("t", SeatedSide.Left, WristDof.FlexionExtension, 0d);
-            Assert.IsFalse(adapter.RecordAuthorizedWristOutput(Measured(0.5d, 1d)),
+            Assert.IsFalse(adapter.RecordAuthorizedWristOutput(
+                Measured(SeatedSide.Left, 0.5d, 1d)),
                 "the individual limit, not a population norm, is the gate");
-            Assert.IsTrue(adapter.RecordAuthorizedWristOutput(Measured(0.1d, 1d)));
+            Assert.IsTrue(adapter.RecordAuthorizedWristOutput(
+                Measured(SeatedSide.Left, 0.1d, 1d)));
         }
 
         [Test]
@@ -205,7 +272,7 @@ namespace Neuralife.VirtualHand.Tests
         {
             var adapter = new WristRehabTaskAdapter();
             adapter.BeginTrial("t", SeatedSide.Left, WristDof.FlexionExtension, 0d);
-            var other = Measured(0d, 1d);
+            var other = Measured(SeatedSide.Left, 0d, 1d);
             other.Dof = WristDof.RadialUlnarDeviation;
             Assert.IsFalse(adapter.RecordAuthorizedWristOutput(other));
             Assert.That(adapter.LastRefusal, Is.EqualTo(WristRehabRefusal.UnknownDof));

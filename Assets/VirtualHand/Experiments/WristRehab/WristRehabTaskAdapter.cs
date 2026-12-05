@@ -61,12 +61,15 @@ namespace Neuralife.VirtualHand.Experiments.WristRehab
         SplitProvenanceInTrial = 11,
     }
 
-    /// <summary>One recorded wrist output with explicit provenance.</summary>
+    /// <summary>One recorded wrist output with explicit provenance and side.</summary>
     public struct WristRehabSample
     {
         public WristDof Dof;
         public WristSampleSource Source;
         public WristValueKind ValueKind;
+        /// <summary>Which hand produced this sample (r2: explicit per-sample
+        /// side - a bilateral trial records BOTH hands into one trial).</summary>
+        public SeatedSide Side;
         /// <summary>Angle in radians in the per-side calibrated anatomical frame.</summary>
         public double AngleRad;
         /// <summary>Monotonic trial-relative time in seconds (>= 0).</summary>
@@ -99,6 +102,10 @@ namespace Neuralife.VirtualHand.Experiments.WristRehab
         public WristDofMetrics Right;
         /// <summary>Left ROM minus right ROM (rad); NaN when either side is unavailable.</summary>
         public double RomSideDifferenceRad;
+        /// <summary>r2 (review): true when BOTH the command namespace and the
+        /// measured namespace hold samples for the trial's DOF. The metrics
+        /// above remain measured-only; the split is REPORTED, never averaged.</summary>
+        public bool SplitProvenanceInTrial;
         public bool Available => !double.IsNaN(RomSideDifferenceRad) ||
                                  Left.Available || Right.Available;
     }
@@ -148,7 +155,6 @@ namespace Neuralife.VirtualHand.Experiments.WristRehab
         readonly List<WristRehabSample> _measuredRight = new List<WristRehabSample>();
         readonly List<WristRehabSample> _commands = new List<WristRehabSample>();
         WristRehabRefusal _lastRefusal = WristRehabRefusal.NoActiveTrial;
-        SeatedSide _trialSide;
         WristDof _trialDof;
         double _trialStartTimeS;
         bool _active;
@@ -165,19 +171,19 @@ namespace Neuralife.VirtualHand.Experiments.WristRehab
         public int MeasuredLeftCount => _measuredLeft.Count;
         public int MeasuredRightCount => _measuredRight.Count;
 
-        /// <summary>Starts one trial for ONE side and ONE dof. A trial never
-        /// mixes sides: cross-hand samples are refused while it is active.</summary>
+        /// <summary>Starts one trial. r2 (review): a trial is BILATERAL -
+        /// samples carry their own side, both sides may be recorded, and the
+        /// ROM side difference is computed from them.</summary>
         public bool BeginTrial(string trialId, SeatedSide side, WristDof dof,
                                double trialStartTimeS)
         {
             if (_active || string.IsNullOrWhiteSpace(trialId) ||
-                side == SeatedSide.None || dof == WristDof.None ||
+                dof == WristDof.None ||
                 !Finite(trialStartTimeS) || trialStartTimeS < 0d)
             {
                 _lastRefusal = WristRehabRefusal.NonFiniteTime;
                 return false;
             }
-            _trialSide = side;
             _trialDof = dof;
             _trialStartTimeS = trialStartTimeS;
             _measuredLeft.Clear();
@@ -189,11 +195,14 @@ namespace Neuralife.VirtualHand.Experiments.WristRehab
         }
 
         /// <summary>
-        /// Records ONE authorized wrist output. Measured-human samples are
-        /// filed into the trial's side; software commands into the command
-        /// namespace. Nonfinite, out-of-calibration, cross-side, unknown-DOF
-        /// and clock-regressing inputs are refused WITHOUT mutating the
-        /// active trial (the trial stays alive for well-formed samples).
+        /// Records ONE authorized wrist output. r2 (review): the sample
+        /// carries its OWN side - a bilateral trial files measured samples
+        /// per side and REFUSES a None side; software commands stay in the
+        /// command namespace. Source/ValueKind must be COMPATIBLE (MANUAL/
+        /// REPLAY/ASSISTANCE_COMMAND are commands; RAW_SENSOR/
+        /// DEVICE_ESTIMATE are measured - a MANUAL sample claiming to be
+        /// MeasuredHuman is refused). Timestamps must be non-decreasing
+        /// within the trial. Refusals never mutate the active trial.
         /// </summary>
         public bool RecordAuthorizedWristOutput(WristRehabSample sample)
         {
@@ -211,6 +220,17 @@ namespace Neuralife.VirtualHand.Experiments.WristRehab
                 sample.ValueKind == WristValueKind.None)
             {
                 _lastRefusal = WristRehabRefusal.UnknownSource;
+                return false;
+            }
+            if (!IsCompatible(sample.Source, sample.ValueKind))
+            {
+                _lastRefusal = WristRehabRefusal.ProvenanceMismatch;
+                return false;
+            }
+            if (sample.ValueKind == WristValueKind.MeasuredHuman &&
+                sample.Side == SeatedSide.None)
+            {
+                _lastRefusal = WristRehabRefusal.CrossSideSample;
                 return false;
             }
             if (!Finite(sample.AngleRad) || !Finite(sample.TimeS) ||
@@ -244,21 +264,52 @@ namespace Neuralife.VirtualHand.Experiments.WristRehab
 
             if (sample.ValueKind == WristValueKind.SoftwareCommand)
             {
+                // commands bypass the per-side clock (they are authored, not
+                // measured) but still honor monotonic recording per namespace
+                if (_commands.Count > 0 &&
+                    sample.TimeS < _commands[_commands.Count - 1].TimeS)
+                {
+                    _lastRefusal = WristRehabRefusal.TimeBeforeTrialStart;
+                    return false;
+                }
                 _commands.Add(sample);
                 _lastRefusal = WristRehabRefusal.None;
                 return true;
             }
 
-            // the trial side is authoritative: measured samples are filed
-            // into the trial's own side namespace (bilateral trials run as
-            // two separate trials; cross-hand recording is a caller error)
-            _measuredSide(_trialSide).Add(sample);
+            // r2: monotonic non-decreasing clock within the measured side
+            var sideList = sample.Side == SeatedSide.Left
+                ? _measuredLeft : _measuredRight;
+            if (sideList.Count > 0 &&
+                sample.TimeS < sideList[sideList.Count - 1].TimeS)
+            {
+                _lastRefusal = WristRehabRefusal.TimeBeforeTrialStart;
+                return false;
+            }
+            sideList.Add(sample);
             _lastRefusal = WristRehabRefusal.None;
             return true;
         }
 
-        List<WristRehabSample> _measuredSide(SeatedSide side) =>
-            side == SeatedSide.Left ? _measuredLeft : _measuredRight;
+        /// <summary>r2 (review): the provenance matrix. MANUAL and REPLAY are
+        /// operator/software authored - they can never be measured human
+        /// values; ASSISTANCE_COMMAND is a software output. Only RAW_SENSOR
+        /// and DEVICE_ESTIMATE carry measured human authority.</summary>
+        static bool IsCompatible(WristSampleSource source, WristValueKind kind)
+        {
+            switch (source)
+            {
+                case WristSampleSource.MANUAL:
+                case WristSampleSource.REPLAY:
+                case WristSampleSource.ASSISTANCE_COMMAND:
+                    return kind == WristValueKind.SoftwareCommand;
+                case WristSampleSource.RAW_SENSOR:
+                case WristSampleSource.DEVICE_ESTIMATE:
+                    return kind == WristValueKind.MeasuredHuman;
+                default:
+                    return false;
+            }
+        }
 
         /// <summary>Ends the active trial and computes its metrics. Returns
         /// false (with LastRefusal) when no trial is active.</summary>
@@ -293,6 +344,11 @@ namespace Neuralife.VirtualHand.Experiments.WristRehab
                 result.Left.Available && result.Right.Available
                     ? result.Left.RomRad - result.Right.RomRad
                     : double.NaN;
+            // r2 (review): the split is surfaced, never averaged - the
+            // metrics above remain purely measured-human.
+            result.SplitProvenanceInTrial =
+                _commands.Count > 0 &&
+                (_measuredLeft.Count > 0 || _measuredRight.Count > 0);
             return result;
         }
 
@@ -343,31 +399,51 @@ namespace Neuralife.VirtualHand.Experiments.WristRehab
             };
         }
 
-        /// <summary>Dimensionless normalized jerk score: mean squared jerk
-        /// scaled by squared duration. Fewer than 3 samples yield 0 (one
-        /// rigid segment, no jerk); degenerate durations return NaN
-        /// (unavailable) rather than dividing by a zero denominator.</summary>
+        /// <summary>Dimensionless normalized jerk score: mean squared JERK
+        /// (the SECOND derivative of velocity - a three-velocity finite
+        /// difference) scaled by squared duration. r2 (review): the previous
+        /// formula differenced velocities once (an ACCELERATION estimate),
+        /// which is not jerk. Degenerate durations return NaN (unavailable)
+        /// rather than dividing by a zero denominator.</summary>
         static double NormalizedJerk(List<WristRehabSample> side)
         {
-            if (side.Count < 3) return 0d;
+            if (side.Count < 4) return 0d; // 4 samples = 3 velocities = 1 jerk
             double duration = side[side.Count - 1].TimeS - side[0].TimeS;
             if (duration <= 1e-9) return double.NaN; // zero denominator: unavailable
-            double sumSquares = 0d;
-            int segments = 0;
-            for (int i = 2; i < side.Count; i++)
+
+            // velocities on interior samples
+            int velocityCount = side.Count - 1;
+            var velocities = new double[velocityCount];
+            var velocityTimes = new double[velocityCount];
+            for (int i = 0; i < velocityCount; i++)
             {
-                double t0 = side[i - 2].TimeS, t1 = side[i - 1].TimeS,
-                    t2 = side[i].TimeS;
-                double dt1 = t1 - t0, dt2 = t2 - t1;
-                if (dt1 <= 1e-9 || dt2 <= 1e-9) continue;
-                double v1 = (side[i - 1].AngleRad - side[i - 2].AngleRad) / dt1;
-                double v2 = (side[i].AngleRad - side[i - 1].AngleRad) / dt2;
-                double jerk = (v2 - v1) / ((dt1 + dt2) / 2d);
-                sumSquares += jerk * jerk;
-                segments++;
+                double dt = side[i + 1].TimeS - side[i].TimeS;
+                if (dt <= 1e-9) return double.NaN; // zero denominator
+                velocities[i] = (side[i + 1].AngleRad - side[i].AngleRad) / dt;
+                velocityTimes[i] = (side[i + 1].TimeS + side[i].TimeS) / 2d;
             }
-            if (segments == 0) return double.NaN;
-            double meanSquare = sumSquares / segments;
+
+            // jerk: finite-difference the velocities TWICE (acceleration, jerk)
+            double sumSquares = 0d;
+            int jerks = 0;
+            for (int i = 0; i + 2 < velocityCount; i += 2)
+            {
+                double dt = velocityTimes[i + 2] - velocityTimes[i];
+                if (dt <= 1e-9) return double.NaN;
+                double acceleration = (velocities[i + 1] - velocities[i]) /
+                                      (velocityTimes[i + 1] - velocityTimes[i]);
+                // second stage needs a third velocity: use forward difference
+                double accelerationNext = (velocities[i + 2] - velocities[i + 1]) /
+                                          (velocityTimes[i + 2] - velocityTimes[i + 1]);
+                double dtNext = velocityTimes[i + 2] - velocityTimes[i + 1];
+                if (dtNext <= 1e-9) return double.NaN;
+                double jerk = (accelerationNext - acceleration) /
+                              ((dt / 2d + dtNext / 2d));
+                sumSquares += jerk * jerk;
+                jerks++;
+            }
+            if (jerks == 0) return double.NaN;
+            double meanSquare = sumSquares / jerks;
             return meanSquare * duration * duration;
         }
 
