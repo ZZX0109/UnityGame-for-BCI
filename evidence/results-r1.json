@@ -1,0 +1,21 @@
+{
+  "task": "GLM-H08-113",
+  "round": "r1",
+  "runs": [
+    {
+      "file": "targeted-r1.xml",
+      "platform": "PlayMode",
+      "total": 3,
+      "passed": 3,
+      "failed": 0
+    },
+    {
+      "file": "editmode-r1.xml",
+      "platform": "EditMode",
+      "total": 740,
+      "passed": 740,
+      "failed": 0
+    }
+  ],
+  "notes": "r1: saved NonGraspInteractionLab.unity (push cube 201 / constrained slider 202 / press button 203) built by NonGraspInteractionLabBuilder (runtime assembly, editor-only persistence) and driven by NonGraspInteractionLabRunner \u2014 ONE source path (the scene Host is the sole contact authority; drained once per frame), motion ONLY through the accepted processors bounded force commands (Step -> AddForce on the target Rigidbody), grasp-owner=false everywhere, ordered trace exported. Tests prove two unforeseen placements still work, the SLIDE processor stays silent on push events (object correctness at the processor level), Up stops new force commands and Cancel/loss terminates the episode. Push displacement follows the contact normal (drive>0) per the accepted Push contract."
+}
