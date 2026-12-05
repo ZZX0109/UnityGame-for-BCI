@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="12" result="Passed" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-05 14:25:25Z" end-time="2026-12-05 14:25:25Z" duration="0.0501646">
+  <test-suite type="TestSuite" id="1833" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="727" result="Passed" start-time="2026-12-05 14:25:25Z" end-time="2026-12-05 14:25:25Z" duration="0.050165" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2649" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261203/codex-h08-region-contract/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="677" result="Passed" start-time="2026-12-05 14:25:25Z" end-time="2026-12-05 14:25:25Z" duration="0.041568" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="40860" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2650" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="675" result="Passed" start-time="2026-12-05 14:25:25Z" end-time="2026-12-05 14:25:25Z" duration="0.040740" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2651" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="675" result="Passed" start-time="2026-12-05 14:25:25Z" end-time="2026-12-05 14:25:25Z" duration="0.037815" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2653" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="650" result="Passed" start-time="2026-12-05 14:25:25Z" end-time="2026-12-05 14:25:25Z" duration="0.034703" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1945" name="ContactDifferentialContractTests" fullname="Neuralife.VirtualHand.Tests.ContactDifferentialContractTests" classname="Neuralife.VirtualHand.Tests.ContactDifferentialContractTests" runstate="Runnable" testcasecount="12" result="Passed" start-time="2026-12-05 14:25:25Z" end-time="2026-12-05 14:25:25Z" duration="0.028117" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1946" name="CanonicalPressRelease_NoPrematureContactMirrorAndLatchedHeld" fullname="Neuralife.VirtualHand.Tests.ContactDifferentialContractTests.CanonicalPressRelease_NoPrematureContactMirrorAndLatchedHeld" methodname="CanonicalPressRelease_NoPrematureContactMirrorAndLatchedHeld" classname="Neuralife.VirtualHand.Tests.ContactDifferentialContractTests" runstate="Runnable" seed="596569349" result="Passed" start-time="2026-12-05 14:25:25Z" end-time="2026-12-05 14:25:25Z" duration="0.012883" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1947" name="CrossObjectDrag_CancelObjectSwitchNeverUp" fullname="Neuralife.VirtualHand.Tests.ContactDifferentialContractTests.CrossObjectDrag_CancelObjectSwitchNeverUp" methodname="CrossObjectDrag_CancelObjectSwitchNeverUp" classname="Neuralife.VirtualHand.Tests.ContactDifferentialContractTests" runstate="Runnable" seed="1646915806" result="Passed" start-time="2026-12-05 14:25:25Z" end-time="2026-12-05 14:25:25Z" duration="0.001424" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1950" name="EnterDebounce_One_ConfirmsOnSecondSample" fullname="Neuralife.VirtualHand.Tests.ContactDifferentialContractTests.EnterDebounce_One_ConfirmsOnSecondSample" methodname="EnterDebounce_One_ConfirmsOnSecondSample" classname="Neuralife.VirtualHand.Tests.ContactDifferentialContractTests" runstate="Runnable" seed="44271735" result="Passed" start-time="2026-12-05 14:25:25Z" end-time="2026-12-05 14:25:25Z" duration="0.000197" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1951" name="EnterDebounce_Two_NeedsTwoConsecutive" fullname="Neuralife.VirtualHand.Tests.ContactDifferentialContractTests.EnterDebounce_Two_NeedsTwoConsecutive" methodname="EnterDebounce_Two_NeedsTwoConsecutive" classname="Neuralife.VirtualHand.Tests.ContactDifferentialContractTests" runstate="Runnable" seed="20657212" result="Passed" start-time="2026-12-05 14:25:25Z" end-time="2026-12-05 14:25:25Z" duration="0.000130" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1949" name="Grammar_ContactMirrorsOnlyInConfirmedStates" fullname="Neuralife.VirtualHand.Tests.ContactDifferentialContractTests.Grammar_ContactMirrorsOnlyInConfirmedStates" methodname="Grammar_ContactMirrorsOnlyInConfirmedStates" classname="Neuralife.VirtualHand.Tests.ContactDifferentialContractTests" runstate="Runnable" seed="839900502" result="Passed" start-time="2026-12-05 14:25:25Z" end-time="2026-12-05 14:25:25Z" duration="0.000160" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1948" name="Grammar_ZeroDuplicateDown_AndAtMostOneTerminalPerDown" fullname="Neuralife.VirtualHand.Tests.ContactDifferentialContractTests.Grammar_ZeroDuplicateDown_AndAtMostOneTerminalPerDown" methodname="Grammar_ZeroDuplicateDown_AndAtMostOneTerminalPerDown" classname="Neuralife.VirtualHand.Tests.ContactDifferentialContractTests" runstate="Runnable" seed="911299965" result="Passed" start-time="2026-12-05 14:25:25Z" end-time="2026-12-05 14:25:25Z" duration="0.002703" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1956" name="ReferenceTraceEquivalence_BothCanonicalScenarios" fullname="Neuralife.VirtualHand.Tests.ContactDifferentialContractTests.ReferenceTraceEquivalence_BothCanonicalScenarios" methodname="ReferenceTraceEquivalence_BothCanonicalScenarios" classname="Neuralife.VirtualHand.Tests.ContactDifferentialContractTests" runstate="Runnable" seed="937023412" result="Passed" start-time="2026-12-05 14:25:25Z" end-time="2026-12-05 14:25:25Z" duration="0.000265" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1957" name="ReferenceTraceEquivalence_ObjectSwitchScenario" fullname="Neuralife.VirtualHand.Tests.ContactDifferentialContractTests.ReferenceTraceEquivalence_ObjectSwitchScenario" methodname="ReferenceTraceEquivalence_ObjectSwitchScenario" classname="Neuralife.VirtualHand.Tests.ContactDifferentialContractTests" runstate="Runnable" seed="1141524368" result="Passed" start-time="2026-12-05 14:25:25Z" end-time="2026-12-05 14:25:25Z" duration="0.000169" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1952" name="ReleaseRebound_RestoresConfirmedDownWithoutDuplicate" fullname="Neuralife.VirtualHand.Tests.ContactDifferentialContractTests.ReleaseRebound_RestoresConfirmedDownWithoutDuplicate" methodname="ReleaseRebound_RestoresConfirmedDownWithoutDuplicate" classname="Neuralife.VirtualHand.Tests.ContactDifferentialContractTests" runstate="Runnable" seed="114146250" result="Passed" start-time="2026-12-05 14:25:25Z" end-time="2026-12-05 14:25:25Z" duration="0.000258" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1954" name="SameTimestampDuplicate_IsIgnored" fullname="Neuralife.VirtualHand.Tests.ContactDifferentialContractTests.SameTimestampDuplicate_IsIgnored" methodname="SameTimestampDuplicate_IsIgnored" classname="Neuralife.VirtualHand.Tests.ContactDifferentialContractTests" runstate="Runnable" seed="1547849122" result="Passed" start-time="2026-12-05 14:25:25Z" end-time="2026-12-05 14:25:25Z" duration="0.000103" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1955" name="TenSimultaneousFingers_ConfirmIndependently" fullname="Neuralife.VirtualHand.Tests.ContactDifferentialContractTests.TenSimultaneousFingers_ConfirmIndependently" methodname="TenSimultaneousFingers_ConfirmIndependently" classname="Neuralife.VirtualHand.Tests.ContactDifferentialContractTests" runstate="Runnable" seed="1837570274" result="Passed" start-time="2026-12-05 14:25:25Z" end-time="2026-12-05 14:25:25Z" duration="0.001040" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1953" name="TrackingLossDuringPendingExit_Cancels" fullname="Neuralife.VirtualHand.Tests.ContactDifferentialContractTests.TrackingLossDuringPendingExit_Cancels" methodname="TrackingLossDuringPendingExit_Cancels" classname="Neuralife.VirtualHand.Tests.ContactDifferentialContractTests" runstate="Runnable" seed="2003058687" result="Passed" start-time="2026-12-05 14:25:25Z" end-time="2026-12-05 14:25:25Z" duration="0.000171" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

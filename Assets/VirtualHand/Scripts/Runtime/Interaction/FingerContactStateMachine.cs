@@ -62,6 +62,7 @@ namespace Neuralife.VirtualHand.Interaction
             public double Time;
             public bool HasTime;
             public FingerContactTruthSource TruthSource;
+            public FingerContactRegion Region;
             public int DebounceCount;
         }
 
@@ -133,6 +134,7 @@ namespace Neuralife.VirtualHand.Interaction
                 Time = time,
                 Sequence = _sequence,
                 TruthSource = st.TruthSource,
+                Region = st.Region,
                 CancelReason = reason,
             });
         }
@@ -141,6 +143,14 @@ namespace Neuralife.VirtualHand.Interaction
 
         private static bool Finite(Vector3 v) => Finite(v.x) && Finite(v.y) && Finite(v.z);
 
+        private static void CaptureSample(FingerState state, in FingerContactSample sample)
+        {
+            state.Point = sample.Point;
+            state.Normal = sample.Normal;
+            state.TruthSource = sample.TruthSource;
+            state.Region = sample.Region;
+        }
+
         /// <summary>
         /// Feed one sample. Non-finite distance/point/normal values are ignored
         /// defensively; out-of-order timestamps are rejected; a timestamp already
@@ -148,7 +158,8 @@ namespace Neuralife.VirtualHand.Interaction
         /// </summary>
         public void Step(in FingerContactSample s)
         {
-            if (!Finite(s.SignedDistance) || !Finite(s.Point) || !Finite(s.Normal))
+            if (!Finite(s.SignedDistance) || !Finite(s.Point) || !Finite(s.Normal) ||
+                (uint)s.Region > (uint)FingerContactRegion.Palm)
                 return;
 
             var st = GetState(s.Hand, s.Finger);
@@ -156,12 +167,18 @@ namespace Neuralife.VirtualHand.Interaction
                 return; // same-frame duplicate or out-of-order: one timestamp, one decision
             st.Time = s.Time;
             st.HasTime = true;
-            st.Point = s.Point;
-            st.Normal = s.Normal;
-            st.TruthSource = s.TruthSource;
+            FingerContactRegion previousRegion = st.Region;
+            // A loss or object switch terminates the OLD episode first. Its
+            // final region, point and truth source must not become the new sample's.
+            if (s.Valid && (st.Phase == Phase.Free || s.ObjectId == st.ObjectId))
+                CaptureSample(st, s);
 
             bool inZone = s.SignedDistance <= EnterThreshold;
             bool outOfZone = s.SignedDistance >= ExitThreshold;
+            // Once outside, the terminal Up still describes the last contact
+            // surface, even if the non-contact sample has no classified skin.
+            if (st.Phase != Phase.Free && s.Valid && s.ObjectId == st.ObjectId && outOfZone)
+                st.Region = previousRegion;
 
             switch (st.Phase)
             {
@@ -184,6 +201,7 @@ namespace Neuralife.VirtualHand.Interaction
                         Emit(st, FingerContactEventType.Cancel, s.Hand, s.Finger, st.ObjectId, s.Time,
                             FingerContactCancelReason.ObjectSwitch);
                         st.ObjectId = s.ObjectId;
+                        CaptureSample(st, s);
                         st.DebounceCount = 0;
                         EnterOrPend(st, s, inZone);
                         break;
@@ -226,6 +244,7 @@ namespace Neuralife.VirtualHand.Interaction
                         Emit(st, FingerContactEventType.Cancel, s.Hand, s.Finger, st.ObjectId, s.Time,
                             FingerContactCancelReason.ObjectSwitch);
                         st.ObjectId = s.ObjectId;
+                        CaptureSample(st, s);
                         st.Phase = Phase.Free;
                         st.DebounceCount = 0;
                         EnterOrPend(st, s, inZone);
@@ -276,6 +295,7 @@ namespace Neuralife.VirtualHand.Interaction
                         Emit(st, FingerContactEventType.Cancel, s.Hand, s.Finger, st.ObjectId, s.Time,
                             FingerContactCancelReason.ObjectSwitch);
                         st.ObjectId = s.ObjectId;
+                        CaptureSample(st, s);
                         st.Phase = Phase.Free;
                         st.DebounceCount = 0;
                         EnterOrPend(st, s, inZone);

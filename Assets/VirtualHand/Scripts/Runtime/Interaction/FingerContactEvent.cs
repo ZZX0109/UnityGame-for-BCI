@@ -43,6 +43,19 @@ namespace Neuralife.VirtualHand.Interaction
         InferredContact = 2,
     }
 
+    /// <summary>Inferred skin location. This never upgrades contact truth or force provenance.</summary>
+    public enum FingerContactRegion
+    {
+        Unknown = 0,
+        Tip = 1,
+        Pad = 2,
+        Side = 3,
+        DistalPhalanx = 4,
+        MiddlePhalanx = 5,
+        ProximalPhalanx = 6,
+        Palm = 7,
+    }
+
     /// <summary>
     /// The five generic contact event kinds. Down/Up/Cancel are edge-triggered;
     /// Contact is the first raw detection notice before debounce confirmation;
@@ -87,6 +100,8 @@ namespace Neuralife.VirtualHand.Interaction
         /// <summary>False means tracking for this finger was lost for this sample.</summary>
         public bool Valid;
         public FingerContactTruthSource TruthSource;
+        /// <summary>Optional inferred skin location; legacy samples default to Unknown.</summary>
+        public FingerContactRegion Region;
     }
 
     /// <summary>
@@ -116,5 +131,7 @@ namespace Neuralife.VirtualHand.Interaction
         public FingerContactTruthSource TruthSource;
         /// <summary>Typed cancel reason; None for non-Cancel events.</summary>
         public FingerContactCancelReason CancelReason;
+        /// <summary>Episode skin location; Unknown for legacy traces.</summary>
+        public FingerContactRegion Region;
     }
 }

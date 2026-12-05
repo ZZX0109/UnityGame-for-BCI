@@ -1,0 +1,13 @@
+{
+  "task": "CODEX-H08-112",
+  "baseline": "b7da37e782a8b900d1f44f497f9f351a0e943ca5",
+  "unity": "2022.3.62f3c1",
+  "platform": "EditMode",
+  "scope": "Additive contact-region contract; no contact truth or geometry sampling change",
+  "runs": [
+    {"filter": "Neuralife.VirtualHand.Tests.ContactRegionContractTests", "result": "Passed", "passed": 7, "total": 7, "exitCode": 0, "xml": "targeted.xml", "sha256": "B8EAA8D2EFB0EE18668C24CFE211FEAF00997BC6ACEA55B68655BA7F6DBAADFA"},
+    {"filter": "Neuralife.VirtualHand.Tests.FingerContactStateMachineTests", "result": "Passed", "passed": 20, "total": 20, "exitCode": 0, "xml": "regression.xml", "sha256": "253C77DBD4F51FA7958CA95BD8FA95FA99665CA217EC3660D48095587C36A1F2"},
+    {"filter": "Neuralife.VirtualHand.Tests.ContactDifferentialContractTests", "result": "Passed", "passed": 12, "total": 12, "exitCode": 0, "xml": "differential.xml", "sha256": "0B6462C9ED240C6BC7192E2D6BF04A30837A163A9F8E3E1791A273B0F6B2F504"}
+  ],
+  "limits": ["Elena sidecar labels are checked by name, but a production geometry-to-event consumer is a downstream task", "No headset, tactile sensor or patient measurement", "Legacy JsonUtility missing-region behavior and event order are tested; other serializers need their own compatibility tests"]
+}

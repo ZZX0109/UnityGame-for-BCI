@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="7" result="Passed" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-05 14:26:17Z" end-time="2026-12-05 14:26:17Z" duration="0.0437275">
+  <test-suite type="TestSuite" id="1834" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="728" result="Passed" start-time="2026-12-05 14:26:17Z" end-time="2026-12-05 14:26:17Z" duration="0.043728" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2651" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261203/codex-h08-region-contract/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="678" result="Passed" start-time="2026-12-05 14:26:17Z" end-time="2026-12-05 14:26:17Z" duration="0.035654" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="59612" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2652" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="676" result="Passed" start-time="2026-12-05 14:26:17Z" end-time="2026-12-05 14:26:17Z" duration="0.034900" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2653" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="676" result="Passed" start-time="2026-12-05 14:26:17Z" end-time="2026-12-05 14:26:17Z" duration="0.031976" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2655" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="651" result="Passed" start-time="2026-12-05 14:26:17Z" end-time="2026-12-05 14:26:17Z" duration="0.027913" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2041" name="ContactRegionContractTests" fullname="Neuralife.VirtualHand.Tests.ContactRegionContractTests" classname="Neuralife.VirtualHand.Tests.ContactRegionContractTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-05 14:26:17Z" end-time="2026-12-05 14:26:17Z" duration="0.022025" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2048" name="ElenaSidecarLabels_MapByName_NotByDifferentEnumOrdinals" fullname="Neuralife.VirtualHand.Tests.ContactRegionContractTests.ElenaSidecarLabels_MapByName_NotByDifferentEnumOrdinals" methodname="ElenaSidecarLabels_MapByName_NotByDifferentEnumOrdinals" classname="Neuralife.VirtualHand.Tests.ContactRegionContractTests" runstate="Runnable" seed="1224589079" result="Passed" start-time="2026-12-05 14:26:17Z" end-time="2026-12-05 14:26:17Z" duration="0.008740" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2043" name="EveryDeclaredRegion_PropagatesWithoutChangingTruthOrOrder" fullname="Neuralife.VirtualHand.Tests.ContactRegionContractTests.EveryDeclaredRegion_PropagatesWithoutChangingTruthOrOrder" methodname="EveryDeclaredRegion_PropagatesWithoutChangingTruthOrOrder" classname="Neuralife.VirtualHand.Tests.ContactRegionContractTests" runstate="Runnable" seed="1151383716" result="Passed" start-time="2026-12-05 14:26:17Z" end-time="2026-12-05 14:26:17Z" duration="0.004536" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2046" name="ExitWithUnknownLocation_EmitsUpForLastContactRegion" fullname="Neuralife.VirtualHand.Tests.ContactRegionContractTests.ExitWithUnknownLocation_EmitsUpForLastContactRegion" methodname="ExitWithUnknownLocation_EmitsUpForLastContactRegion" classname="Neuralife.VirtualHand.Tests.ContactRegionContractTests" runstate="Runnable" seed="1637961108" result="Passed" start-time="2026-12-05 14:26:17Z" end-time="2026-12-05 14:26:17Z" duration="0.000401" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2047" name="InvalidRegion_IsRefusedWithoutConsumingTimestamp" fullname="Neuralife.VirtualHand.Tests.ContactRegionContractTests.InvalidRegion_IsRefusedWithoutConsumingTimestamp" methodname="InvalidRegion_IsRefusedWithoutConsumingTimestamp" classname="Neuralife.VirtualHand.Tests.ContactRegionContractTests" runstate="Runnable" seed="246951074" result="Passed" start-time="2026-12-05 14:26:17Z" end-time="2026-12-05 14:26:17Z" duration="0.000142" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2042" name="LegacySampleAndEventJson_DefaultToUnknown" fullname="Neuralife.VirtualHand.Tests.ContactRegionContractTests.LegacySampleAndEventJson_DefaultToUnknown" methodname="LegacySampleAndEventJson_DefaultToUnknown" classname="Neuralife.VirtualHand.Tests.ContactRegionContractTests" runstate="Runnable" seed="640255010" result="Passed" start-time="2026-12-05 14:26:17Z" end-time="2026-12-05 14:26:17Z" duration="0.000451" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2044" name="ObjectSwitch_CancelsOldEpisodeWithOldRegionAndTruth" fullname="Neuralife.VirtualHand.Tests.ContactRegionContractTests.ObjectSwitch_CancelsOldEpisodeWithOldRegionAndTruth" methodname="ObjectSwitch_CancelsOldEpisodeWithOldRegionAndTruth" classname="Neuralife.VirtualHand.Tests.ContactRegionContractTests" runstate="Runnable" seed="46947100" result="Passed" start-time="2026-12-05 14:26:17Z" end-time="2026-12-05 14:26:17Z" duration="0.000973" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2045" name="TrackingLossAndExplicitCancel_KeepLastConfirmedRegion" fullname="Neuralife.VirtualHand.Tests.ContactRegionContractTests.TrackingLossAndExplicitCancel_KeepLastConfirmedRegion" methodname="TrackingLossAndExplicitCancel_KeepLastConfirmedRegion" classname="Neuralife.VirtualHand.Tests.ContactRegionContractTests" runstate="Runnable" seed="165390868" result="Passed" start-time="2026-12-05 14:26:17Z" end-time="2026-12-05 14:26:17Z" duration="0.000202" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
