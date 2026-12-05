@@ -1,0 +1,1 @@
+GLM-H02-104 r9: BOTH hand silhouettes in one frame, per-side index-target outcome labels; software simulation only

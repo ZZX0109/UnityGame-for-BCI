@@ -1,0 +1,16 @@
+{
+  "task": "GLM-H02-104",
+  "round": "r9",
+  "platform": "PlayMode",
+  "total": 8,
+  "passed": 8,
+  "failed": 0,
+  "honest_layering": {
+    "R/index": "ChannelCannotReachTarget (predicted 0.0634m > achievable floor 0.0312m +15%)",
+    "R/middle": "ChannelCannotReachTarget (predicted 0.0683m > achievable floor 0.0445m +15%)",
+    "R/ring": "Ok (0.1458 -> 0.0939m, predicted 0.0845m)",
+    "R/pinky": "Ok (0.0977 -> 0.0876m, predicted 0.0874m)",
+    "L": "same as R (mirrored rig, same numbers)"
+  },
+  "notes": "r9 (r8 review): Ok requires the predicted post-sweep residual to land within 15% of the ACHIEVABLE FLOOR (the index-endpoint-to-target distance \u2014 the sweep anchor is the index endpoint); approach-only targets are typed ChannelCannotReachTarget with the measured numbers. Labels moved to per-finger grid columns (no overlap); new BothHandsInOneFrame capture (both silhouettes + labels in one PNG)."
+}

@@ -237,20 +237,28 @@ namespace Neuralife.VirtualHand.H02
             float predictedResidual = Vector3.Distance(
                 basis.TransformPoint(predictedLocal), targetPosition);
 
-            // measured tolerance: the sweep must IMPROVE the residual to
-            // this target. The channel aligns the thumb to the INDEX
-            // endpoint — a target outside that sweep (e.g. the pinky when
-            // the endpoint lands past it) is a typed UNSUPPORTED, never a
-            // drive that moves the thumb AWAY.
-            if (predictedResidual >= gap - 1e-4f)
+            // r9 (review r8): "Ok" must mean the thumb GENUINELY ARRIVES at
+            // the target's neighbourhood, not a slight approach. The
+            // channel's own reach reference is the index endpoint (the
+            // sweep's exact anchor): after the sweep the thumb tip sits at
+            // the index endpoint by construction, so the best achievable
+            // residual to ANY target is the index-endpoint-to-target
+            // distance. Ok requires the prediction to land within 15% of
+            // that achievable floor (bone-pose tolerance) — otherwise the
+            // honest answer is the typed refusal with the numbers.
+            float indexToTarget = Vector3.Distance(indexEnd.position, targetPosition);
+            float achievableFloor = indexToTarget;
+            if (predictedResidual > achievableFloor * 1.15f)
             {
                 proposal.Outcome = ElenaOppositionOutcome.ChannelCannotReachTarget;
                 proposal.Reason = "the native opposition channel's single DOF " +
-                    "aligns the thumb to the index endpoint; the predicted " +
+                    "aligns the thumb to the index endpoint; the best " +
+                    "achievable residual is the index-to-target distance (" +
+                    achievableFloor.ToString("F4") + "m), and the predicted " +
                     "post-sweep residual (" + predictedResidual.ToString("F4") +
-                    "m) does not improve the measured pre-drive residual (" +
-                    gap.ToString("F4") + "m) for target finger " +
-                    targetFinger + " (" + _fingerNames[targetFinger] + ")";
+                    "m) exceeds it +15% for target finger " + targetFinger +
+                    " (" + _fingerNames[targetFinger] + ") — approach-only, " +
+                    "not opposition";
                 return proposal;
             }
 
