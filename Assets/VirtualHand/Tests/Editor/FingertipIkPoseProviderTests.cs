@@ -297,5 +297,108 @@ namespace Neuralife.VirtualHand.Tests
             }
             finally { UnityEngine.Object.DestroyImmediate(rig); }
         }
+
+        // ---- hour17 r2: current-controls preservation -----------------------
+
+        /// <summary>hour17: a SINGLE-finger target must NOT erase the rest
+        /// of the hand pose. Non-zero thumb/DIP/spread channels pass
+        /// through untouched; only the target finger's own block changes.</summary>
+        [Test]
+        public void SolveTargets_PreservesUntouchedChannels_SingleIndexTarget()
+        {
+            var provider = StraightProvider(out var rig);
+            try
+            {
+                // Distinctive current pose: every channel 0.25 except the
+                // index block, which starts at 0.75.
+                var current = new float[20];
+                for (int i = 0; i < 20; i++) current[i] = 0.25f;
+                for (int i = 4; i < 8; i++) current[i] = 0.75f;
+
+                // single-index target reachable from the straight chain
+                var result = provider.SolveTargets(
+                    new[] { Target(1, 0.15f, 0.08f, 0f) }, current);
+
+                var controls = result.Controls;
+                // thumb block (0..3), middle/ring/pinky blocks (8..19):
+                // NOT target-owned, must equal the current values exactly.
+                for (int i = 0; i < 4; i++)
+                    Assert.That(controls[i], Is.EqualTo(current[i]).Within(1e-6f),
+                        $"thumb channel {i} preserved");
+                for (int i = 8; i < 20; i++)
+                    Assert.That(controls[i], Is.EqualTo(current[i]).Within(1e-6f),
+                        $"non-target channel {i} (middle/ring/pinky incl. DIP/spread) preserved");
+                // index block was owned by the solve: it MAY change, and
+                // the proposal must stay inside the ROM.
+                for (int i = 4; i < 8; i++)
+                    Assert.That(controls[i], Is.InRange(0f, 1f),
+                        $"index channel {i} stays inside the ROM");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(rig); }
+        }
+
+        /// <summary>hour17: NaN/Infinity current controls are rejected -
+        /// they would silently poison the proposal.</summary>
+        [Test]
+        public void SolveTargets_RejectsNonFiniteCurrentControls()
+        {
+            var provider = StraightProvider(out var rig);
+            try
+            {
+                var nan = new float[20];
+                nan[7] = float.NaN;
+                Assert.Throws<ArgumentException>(() => provider.SolveTargets(
+                    new[] { Target(1, 0.15f, 0.08f, 0f) }, nan), "NaN refused");
+
+                var inf = new float[20];
+                inf[3] = float.PositiveInfinity;
+                Assert.Throws<ArgumentException>(() => provider.SolveTargets(
+                    new[] { Target(1, 0.15f, 0.08f, 0f) }, inf), "Infinity refused");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(rig); }
+        }
+
+        /// <summary>hour17: TWO simultaneous fingertip targets on the REAL
+        /// Elena rig solve in one call - both tips reach, all 20 channels
+        /// finite and inside the ROM.</summary>
+        [Test]
+        public void RealElena_TwoSimultaneousFingertipTargets_BothReach()
+        {
+            var profile = UnityEditor.AssetDatabase.LoadAssetAtPath<ElenaNativeRigProfile>(RigPath);
+            var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+            var instance = (GameObject)UnityEngine.Object.Instantiate(prefab);
+            try
+            {
+                var provider = FingertipIkPoseProvider.BuildFromProfile(
+                    profile, instance.transform, "R", null);
+
+                // two near-bind fingertip targets in the SAME rig-root
+                // frame. The chains curl in their own x-y plane, so the
+                // offsets are along +Y (in-plane): the rest pose is a
+                // local optimum for out-of-plane moves but an in-plane
+                // offset has a real gradient. Sub-millimetre in-plane
+                // offsets keep both targets comfortably reachable.
+                var indexTip = provider.TipBindPosition(1);
+                var middleTip = provider.TipBindPosition(2);
+                var targets = new[]
+                {
+                    new FingertipIkTarget
+                    { Digit = 1, Position = indexTip + new Vector3(0f, -0.002f, 0f) },
+                    new FingertipIkTarget
+                    { Digit = 2, Position = middleTip + new Vector3(0f, -0.002f, 0f) },
+                };
+                var result = provider.SolveTargets(targets, null);
+                Assert.That(result.Tips.Length, Is.EqualTo(2));
+                foreach (var tip in result.Tips)
+                    Assert.That(tip.ResidualM, Is.LessThan(1e-3f),
+                        $"digit {tip.Digit} reaches its target, got {tip.ResidualM}");
+                foreach (float c in result.Controls)
+                {
+                    Assert.That(float.IsNaN(c) || float.IsInfinity(c), Is.False);
+                    Assert.That(c, Is.InRange(0f, 1f));
+                }
+            }
+            finally { UnityEngine.Object.DestroyImmediate(instance); }
+        }
     }
 }

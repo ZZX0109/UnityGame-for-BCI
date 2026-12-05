@@ -158,6 +158,21 @@ namespace Neuralife.VirtualHand.H05
 
         public string Side => _side;
         public int DofCount => _dofCount;
+
+        /// <summary>hour17 r2: bind-pose position of a chain's tip bone in
+        /// the SAME rig-root frame the solver and targets use (frozen at
+        /// construction; the provider is transform-free; tests derive
+        /// reachable target neighbourhoods from it).</summary>
+        Vector3[] _tipBindWorld = new Vector3[5];
+
+        public Vector3 TipBindPosition(int digit) => _tipBindWorld[digit];
+
+        // hour17 r2: parity-export accessors (the Python oracle replays
+        // the same FK from the same frozen geometry + controls).
+        public Vector3[][] ExportChainLocalPositionsForParity() =>
+            (Vector3[][])_chainLocalPos.Clone();
+        public int[] ExportDofDigitForParity() => (int[])_dofDigit.Clone();
+        public int[] ExportDofChainIndexForParity() => (int[])_dofChainIndex.Clone();
         /// <summary>Fixed root→tip reach per digit (0..4), metres.</summary>
         public float ChainReach(int digit) => _chainReachM[digit];
 
@@ -261,6 +276,12 @@ namespace Neuralife.VirtualHand.H05
                         chainLocalPos[digit][k], chainLocalPos[digit][k - 1]);
                 chainReachM[digit] = reach;
             }
+            // hour17 r2: the tip positions in the RIG-ROOT frame (the FK
+            // and target frame) are read from the frozen chain geometry.
+            var tipBindWorld = new Vector3[5];
+            for (int digit = 0; digit < 5; digit++)
+                tipBindWorld[digit] =
+                    chainLocalPos[digit][chainLocalPos[digit].Length - 1];
 
             // DOF table: per chain, bones _02.._03 flex about the chain z
             // axis (curl in the x-y plane). No separate spread DOF: at the
@@ -297,6 +318,7 @@ namespace Neuralife.VirtualHand.H05
                 dofDigit.ToArray(), dofChainIndex.ToArray(), dofAxis.ToArray(),
                 rom, side, toleranceM, maxIterations, damping, reachMarginM);
             provider._rigRoot = resolved;
+            provider._tipBindWorld = tipBindWorld; // hour17 r2: frozen tip world positions
             return provider;
         }
 
@@ -394,9 +416,45 @@ namespace Neuralife.VirtualHand.H05
             }
             if (currentControls20 != null && currentControls20.Length != 20)
                 throw new ArgumentException("currentControls20 must be 20 long", nameof(currentControls20));
+            // hour17 r2: the CURRENT pose is the solve baseline, not a formality.
+            // (a) every value must be finite - a NaN/Inf input channel would
+            // silently poison the proposal; (b) all 20 channels are PRESERVED:
+            // the solver overwrites only the channels its target-owned DOFs map
+            // to; fingers, DIP and spread channels outside the solved DOF set
+            // pass through untouched (single-finger target must not erase the
+            // rest of the hand pose).
+            if (currentControls20 != null)
+            {
+                foreach (var c in currentControls20)
+                    if (float.IsNaN(c) || float.IsInfinity(c))
+                        throw new ArgumentException(
+                            "currentControls20 values must all be finite", nameof(currentControls20));
+            }
 
             var prm = new float[_dofCount]; // rest start, deterministic
             Project(prm);
+
+            // hour17 r2: seed the solve from the CURRENT pose when given,
+            // so the proposal is a minimal delta from where the hand is
+            // (and untouched channels keep their current values).
+            var solvedChannels = new HashSet<int>();
+            foreach (var t in targets)
+                for (int c = 0; c < _dofCount; c++)
+                    if (_dofDigit[c] == t.Digit)
+                        solvedChannels.Add(c);
+            if (currentControls20 != null)
+            {
+                for (int dof = 0; dof < _dofCount; dof++)
+                {
+                    if (!solvedChannels.Contains(dof)) continue;
+                    // current channels are 0..1 normalised; the DOF table
+                    // is radians - de-normalise into the ROM window.
+                    float span = _maxRad[dof] - _minRad[dof];
+                    prm[dof] = _minRad[dof] +
+                        Mathf.Clamp01(currentControls20[ChannelOf(dof)]) * span;
+                }
+                Project(prm);
+            }
 
             var positions = AllocPositions();
             var result = new FingertipIkResult();
@@ -492,10 +550,32 @@ namespace Neuralife.VirtualHand.H05
             foreach (var tp in tips)
                 if (!tp.Reached) result.AllReached = false;
 
-            // controls from the best parameters
+            // controls: start from the CURRENT 20 channels (pass-through
+            // for everything the solve does not own) and overwrite only
+            // the channels of target-owned DOFs (hour17 r2).
+            if (currentControls20 != null)
+                Array.Copy(currentControls20, result._controls, 20);
             for (int c = 0; c < _dofCount; c++)
-                MapDofToControls(result._controls, c, best[c]);
+                if (solvedChannels.Contains(c))
+                    MapDofToControls(result._controls, c, best[c]);
             return result;
+        }
+
+        /// <summary>hour17 r2: the 20-channel slot a DOF maps to (the
+        /// exact inverse of MapDofToControls). thumb block = CMC flexion,
+        /// MCP flexion, IP flexion, opposition; other blocks = MCP, PIP,
+        /// DIP, spread.</summary>
+        internal int ChannelOf(int dof)
+        {
+            int digit = _dofDigit[dof];
+            int chainIndex = _dofChainIndex[dof];
+            int axis = _dofAxis[dof];
+            int blockBase = digit * 4;
+            if (axis == 2) return blockBase + 3; // spread channel
+            int slot = chainIndex - 1;
+            if (slot < 0) slot = 0;
+            if (slot > 2) slot = 2;
+            return blockBase + slot;
         }
 
         /// <summary>One full DLS run from a given start. Monotone: only
