@@ -4,7 +4,7 @@
   "date": "2026-12-05",
   "runner": "glm-5.3-flash (ZCode GLM-01 run)",
   "baseline": "agent/glm-h05-103-ready-20261205@6f42935 (clean merged H01-104/H05-101 heads)",
-  "specVersion": 2,
+  "specVersion": 3,
   "deliverables": {
     "added": [
       "Assets/VirtualHand/Scripts/H05/glm-h05-103.cs (task-owned: GLMH05103RetargetAdapter + GLMH05103SegmentBinding + typed GLMH05103Refusal vocabulary + GLMH05103RetargetReport)",
@@ -26,11 +26,25 @@
     "total": 7,
     "passed": 7,
     "failed": 0,
+    "fullRegression": "576/576 EditMode tests passed (same worktree, no -testFilter)",
     "artifacts": [
-      "evidence/GLM-H05-103/targeted.xml",
-      "evidence/GLM-H05-103/targeted.log"
+      "evidence/GLM-H05-103/targeted-r2.xml",
+      "evidence/GLM-H05-103/targeted-r2.log"
     ]
   },
-  "userCapability": "A hand-shape calibration captured for one person can now be mapped onto a different Elena rig through an explicit configurable segment map with typed refusals and honest length residuals — the calibration/retarget seam is testable without any production file change.",
-  "scopeHonesty": "task-owned new files only; no device/clinical claims; synthetic profiles and the real Elena rig profile only."
+  "userCapability": "A hand-shape calibration captured for one person can now DRIVE a different Elena rig: the retarget proposal is a function of the injected source pose (proved by exact-quaternion tests), segment-length residuals are measured against the actual rig transforms on both hands (all 14 segments), and invalid configurations are still typed refusals rather than guesses. No production file was changed.",
+  "scopeHonesty": "task-owned new files only; no device/clinical claims; synthetic profiles and the real Elena rig profile only.",
+  "rework2": {
+    "trigger": "MSG-CODEX-H05-103-REWORK-H17-20261205 (hour17 review findings)",
+    "changes": [
+      "ProposeRetargetedLocalRotations now takes the SOURCE pose as a joint-id -> local-quaternion map and passes it as the source-local argument to the accepted RetargetJoint with the target openLocal as the DISTINCT source-bind; a driven joint reproduces the source local exactly (delta = src * conj(bind); proposal = delta * bind = src), an undriven joint falls back to the open pose — the source motion provably changes the proposal (hour17: openLocal was passed as both arguments, freezing output at the open pose).",
+      "PerSegmentLengthResidual reads REAL target geometry from a live rig instance: the mapped bone transform and its parent via the profile bone path (Find + leaf fallback), target length = world distance child-to-parent; no hardcoded 1.0 m sentinel. Requires positive finite source lengths (profile meters) by construction of the typed mapping.",
+      "Both hands covered: the left rig profile is a programmatic 69-bone mirror of the real right asset (no left asset ships), bound with all 14 frozen segment keys; the rig names the little finger pinky, which the explicit binding list bridges."
+    ],
+    "tests": [
+      "RealElenaRig_SourceMotion_ChangesProposal_NoTransformWrites: empty source map -> exactly the open pose on all 69 bones; 30-degree curl driven map -> exactly the source local on all 69 bones, moved off open; profile asset quaternions untouched.",
+      "BothHands_FourteenSegments_MapAndResidual_WithRealGeometry: R (0.03 m instance, 0.03 m profile -> 0 residual) and L (0.036 m instance, 0.024 m profile -> 12 mm residual) with 14/14 mapped segments each; target lengths read from transforms, not assumed."
+    ],
+    "kept": "r1 mapping/refusal contract unchanged (identity/scale provenance, missing segment, wrong-handed-first, zero-scale refusals)."
+  }
 }

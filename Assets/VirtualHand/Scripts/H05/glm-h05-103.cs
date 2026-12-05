@@ -169,56 +169,65 @@ namespace Neuralife.VirtualHand.H05
             };
 
         /// <summary>
-        /// Retarget the canonical open-pose local rotations of the target
-        /// rig through the accepted H05-101 runtime, scaled per binding by
-        /// the measured length ratio (bounded 0.5..2). The quaternions are
-        /// a PROPOSAL: no Transform is written.
+        /// Retarget a REAL source pose through the accepted H05-101
+        /// runtime. sourceJointIdToLocal carries the source motion as
+        /// joint-id to local-quaternion pairs; the rig bone at slot i
+        /// consumes the source joint (i+1) when present, falling back to
+        /// the rig open pose only for joints the source does not drive.
+        /// The source-local and source-bind arguments to the accepted
+        /// RetargetJoint stay DISTINCT, so the source motion actually
+        /// changes the proposal (hour17: passing openLocal as both made
+        /// the output the target open pose regardless of source motion).
+        /// No Transform is written.
         /// </summary>
-        public Dictionary<string, Quaternion> ProposeRetargetedLocalRotations(
-            ElenaNativeRigProfile targetRig, GLMH05103RetargetReport mapping)
+        public System.Collections.Generic.Dictionary<string, Quaternion>
+            ProposeRetargetedLocalRotations(
+            ElenaNativeRigProfile targetRig,
+            System.Collections.Generic.IReadOnlyDictionary<int, Quaternion> sourceJointIdToLocal)
         {
             if (targetRig == null)
                 throw new ArgumentNullException(nameof(targetRig));
-            if (mapping == null || mapping.Refusal != GLMH05103Refusal.None)
-                throw new ArgumentException(
-                    "the mapping must be fully accepted before retargeting: " +
-                    (mapping?.Refusal.ToString() ?? "null"));
+            if (sourceJointIdToLocal == null)
+                throw new ArgumentNullException(nameof(sourceJointIdToLocal));
 
             string[] bonePaths;
             var runtime = GLMH05101Runtime.FromElenaProfile(targetRig, out bonePaths);
             if (runtime == null)
                 throw new InvalidOperationException("the target rig has no bones");
 
-            var result = new Dictionary<string, Quaternion>(StringComparer.Ordinal);
+            var result = new System.Collections.Generic.Dictionary<string, Quaternion>(
+                StringComparer.Ordinal);
             for (int i = 0; i < targetRig.bones.Length; i++)
             {
                 var bone = targetRig.bones[i];
-                // The proposal: the rig's canonical open pose retargeted
-                // through the accepted runtime's bind compensation. A pose
-                // quaternion cannot stretch bones, so the per-binding
-                // length ratio is NOT baked into the rotation — it is
-                // reported as a residual (PerSegmentLengthResidual).
-                runtime.RetargetJoint(i + 1, bone.openLocal, bone.openLocal);
-                result[bone.path] = runtime.LocalRotation(i + 1);
+                int jointId = i + 1; // runtime joint ids are 1-based
+                Quaternion sourceLocal = sourceJointIdToLocal.TryGetValue(jointId,
+                    out var source) ? source : bone.openLocal;
+                // Distinct source-local and source-bind: the bind
+                // compensation converts the SOURCE motion into the target
+                // frame, so the proposal depends on the source pose.
+                runtime.RetargetJoint(jointId, sourceLocal, bone.openLocal);
+                result[bone.path] = runtime.LocalRotation(jointId);
             }
             return result;
         }
 
         /// <summary>
-        /// Per-segment FK length residual: |source calibrated length −
-        /// target unit length| for every mapped segment, with the source
-        /// lengths echoed back. The ElenaNativeRigProfile carries no bone
-        /// translations, so the target FK length normalises to 1 rig unit
-        /// per mapped segment and the residual honestly reports the
-        /// calibrated-shape difference in metres; it is data, not a
-        /// rotation.
+        /// Per-segment FK length residual against REAL target geometry:
+        /// the target length is the actual world distance between the
+        /// mapped bone and its parent read from the live rig hierarchy
+        /// (hour17: the previous version hardcoded 1.0 m, which is not
+        /// Elena geometry). Requires the rig instance transforms.
         /// </summary>
         public double[] PerSegmentLengthResidual(
-            ElenaNativeRigProfile targetRig, GLMH05103RetargetReport mapping,
+            ElenaNativeRigProfile targetRig, Transform targetRigInstance,
+            GLMH05103RetargetReport mapping,
             out double[] sourceLengths, out double[] targetLengths)
         {
             if (targetRig == null)
                 throw new ArgumentNullException(nameof(targetRig));
+            if (targetRigInstance == null)
+                throw new ArgumentNullException(nameof(targetRigInstance));
             if (mapping == null)
                 throw new ArgumentNullException(nameof(mapping));
 
@@ -232,8 +241,15 @@ namespace Neuralife.VirtualHand.H05
             foreach (var m in mapping.Segments)
             {
                 if (!m.Mapped) continue;
-                bool pathKnown = pathToBone.ContainsKey(m.TargetBonePath);
-                double targetLength = pathKnown ? 1.0 : double.NaN;
+                double targetLength = double.NaN;
+                if (pathToBone.TryGetValue(m.TargetBonePath, out var bone))
+                {
+                    var child = targetRigInstance.transform.Find(bone.path)
+                        ?? FindByLeaf(targetRigInstance.transform, bone.path);
+                    if (child != null && child.parent != null)
+                        targetLength = Vector3.Distance(
+                            child.position, child.parent.position);
+                }
                 residuals.Add(Math.Abs(m.SourceLengthMeters - targetLength));
                 sources.Add(m.SourceLengthMeters);
                 targets.Add(targetLength);
@@ -241,6 +257,14 @@ namespace Neuralife.VirtualHand.H05
             sourceLengths = sources.ToArray();
             targetLengths = targets.ToArray();
             return residuals.ToArray();
+        }
+
+        static Transform FindByLeaf(Transform root, string path)
+        {
+            string leaf = path.Substring(path.LastIndexOf('/') + 1);
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+                if (t.name == leaf) return t;
+            return null;
         }
     }
 }
