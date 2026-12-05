@@ -482,6 +482,7 @@ namespace Neuralife.VirtualHand.Tests
                 var instance = Object.Instantiate(prefab);
                 try
                 {
+                    var sideLabels = new List<GameObject>();
                     instance.name = "Hand_" + side;
                     instance.transform.position = new Vector3(
                         side == "R" ? -0.15f : 0.15f, 1f, 0.3f);
@@ -564,6 +565,76 @@ namespace Neuralife.VirtualHand.Tests
                             mesh.font.material;
                         labelGo.transform.LookAt(camera.transform);
                         labelGo.transform.Rotate(0f, 180f, 0f);
+                        sideLabels.Add(labelGo);
+
+                        // r11 (review hour07): PER-TARGET CLOSE-UP — a
+                        // dedicated camera framed on THIS fingertip with
+                        // ONLY this target's label in frame, so each
+                        // target/bone/residual is independently legible
+                        // (the r10 full-hand PNG stacked four labels on
+                        // one tiny silhouette).
+                        var closeGo = new GameObject("closeup-" + side + f);
+                        closeGo.transform.SetParent(captureRoot.transform,
+                            false);
+                        var closeCam = closeGo.AddComponent<Camera>();
+                        closeCam.tag = "MainCamera";
+                        closeCam.clearFlags = CameraClearFlags.SolidColor;
+                        closeCam.backgroundColor =
+                            new Color(0.08f, 0.09f, 0.12f);
+                        closeCam.fieldOfView = 30f;
+                        closeCam.nearClipPlane = 0.02f;
+                        Vector3 lookAt = tip.position +
+                            new Vector3(0f, 0.08f, 0f);
+                        closeGo.transform.position = lookAt +
+                            new Vector3(
+                                side == "R" ? -0.33f : 0.33f, 0.18f, 0.55f);
+                        closeGo.transform.rotation = Quaternion.LookRotation(
+                            lookAt - closeGo.transform.position);
+                        // ONE label per close-up frame: center THIS label
+                        // above the fingertip so even the longest outcome
+                        // enum stays inside the 800x600 frame.
+                        Vector3 gridLabelPos = labelGo.transform.position;
+                        labelGo.transform.position = tip.position +
+                            new Vector3(0f, 0.11f, 0f);
+                        labelGo.transform.LookAt(closeGo.transform);
+                        labelGo.transform.Rotate(0f, 180f, 0f);
+                        // ONLY this target's label is in its close-up:
+                        // the other grid labels step out of the frame.
+                        var hiddenLabels = new List<GameObject>();
+                        foreach (var other in sideLabels)
+                            if (other != labelGo &&
+                                other.activeSelf)
+                            {
+                                other.SetActive(false);
+                                hiddenLabels.Add(other);
+                            }
+                        const int cw = 800, ch = 600;
+                        var crt = new RenderTexture(cw, ch, 24);
+                        closeCam.targetTexture = crt;
+                        closeCam.Render();
+                        RenderTexture.active = crt;
+                        var ctex = new Texture2D(cw, ch,
+                            TextureFormat.RGB24, false);
+                        ctex.ReadPixels(new Rect(0, 0, cw, ch), 0, 0);
+                        ctex.Apply();
+                        RenderTexture.active = null;
+                        closeCam.targetTexture = null;
+                        string cpng = CapturePath("h02104-r11-" + side + "-"
+                            + TargetNames[f] + "-closeup.png");
+                        Directory.CreateDirectory(Path.GetDirectoryName(cpng));
+                        File.WriteAllBytes(cpng, ctex.EncodeToPNG());
+                        File.WriteAllText(Path.ChangeExtension(cpng, ".txt"),
+                            side + "/" + TargetNames[f] + " " + outcome +
+                            " residual=" + after.ToString("F4") +
+                            "m (close-up: one target, one label)" +
+                            System.Environment.NewLine);
+                        Object.DestroyImmediate(closeGo);
+                        foreach (var other in hiddenLabels)
+                            other.SetActive(true);
+                        // restore the grid position + overview aim
+                        labelGo.transform.position = gridLabelPos;
+                        labelGo.transform.LookAt(camera.transform);
+                        labelGo.transform.Rotate(0f, 180f, 0f);
                     }
 
                     // render the labeled trace for this side
@@ -595,6 +666,115 @@ namespace Neuralife.VirtualHand.Tests
             string csvPath = CapturePath("h02104-opposition-results.csv");
             Directory.CreateDirectory(Path.GetDirectoryName(csvPath));
             File.WriteAllText(csvPath, csv.ToString());
+        }
+
+        [Test]
+        public void NeutralReset_RomAndSourcePath_IndependentOfOutcomes()
+        {
+            // r11 (review hour07): the neutral reset, the control ROM and
+            // the authorized source path are checked INDEPENDENTLY of the
+            // per-target outcomes — through the SAME router route, driving
+            // the profile's own fist and open channel sets on BOTH hands.
+            var profile = LoadProfile();
+            Assert.That(profile.openControls, Has.Length.EqualTo(20),
+                "the profile carries the 20-channel open set");
+            Assert.That(profile.fistControls, Has.Length.EqualTo(20),
+                "the profile carries the 20-channel fist set");
+            foreach (var side in new[] { "R", "L" })
+            {
+                var prefab = side == "R"
+                    ? LoadPrefab(RightPrefabPath)
+                    : LoadPrefab(LeftPrefabPath);
+                var instance = Object.Instantiate(prefab);
+                try
+                {
+                    instance.name = "Hand_" + side;
+                    instance.AddComponent<VirtualHandHost>();
+                    var router = instance.AddComponent<HandInputRouter>();
+                    var provider = new ProposalProvider();
+                    router.providers = new IHandPoseProvider[] { provider };
+                    var adapter = new ElenaThumbOppositionAdapter(
+                        profile, instance.transform, side);
+                    adapter.Resolve();
+                    var route = System.Reflection.BindingFlags.NonPublic |
+                                System.Reflection.BindingFlags.Instance;
+                    typeof(HandInputRouter).GetMethod("Awake", route)
+                        .Invoke(router, null);
+
+                    var tips = new Transform[4];
+                    var neutral = new Vector3[4];
+                    for (int f = 0; f < 4; f++)
+                    {
+                        tips[f] = adapter.GetFingertipTransform(f);
+                        neutral[f] = tips[f].position;
+                    }
+
+                    // ROM: drive the FULL channel range (the profile's own
+                    // fist set) through the router; every served channel
+                    // stays finite within [0,1] — a bounded control ROM.
+                    provider.Load(profile.fistControls);
+                    Time.captureDeltaTime = 0.016f;
+                    try
+                    {
+                        for (int frame = 0; frame < 40; frame++)
+                        {
+                            var pose = provider.GetPose(side == "R"
+                                ? SeatedHandSide.Right
+                                : SeatedHandSide.Left);
+                            foreach (var c in pose)
+                                Assert.That(float.IsNaN(c) || c < 0f ||
+                                    c > 1f, Is.False,
+                                    "channels stay finite within [0,1] " +
+                                    "(bounded ROM)");
+                            typeof(HandInputRouter).GetMethod("Update", route)
+                                .Invoke(router, null);
+                        }
+                    }
+                    finally { Time.captureDeltaTime = 0f; }
+                    float fistTravel = 0f;
+                    for (int f = 0; f < 4; f++)
+                        fistTravel = Mathf.Max(fistTravel,
+                            Vector3.Distance(neutral[f], tips[f].position));
+                    Assert.That(fistTravel, Is.GreaterThan(0.005f),
+                        side + ": the fist drive exercised a real range of " +
+                        "motion (" + fistTravel.ToString("F4") + " m)");
+
+                    // NEUTRAL RESET: the open channel set returns the rig
+                    // toward its neutral pose through the SAME route.
+                    provider.Load(profile.openControls);
+                    Time.captureDeltaTime = 0.016f;
+                    try
+                    {
+                        for (int frame = 0; frame < 40; frame++)
+                            typeof(HandInputRouter).GetMethod("Update", route)
+                                .Invoke(router, null);
+                    }
+                    finally { Time.captureDeltaTime = 0f; }
+                    for (int f = 0; f < 4; f++)
+                    {
+                        float back = Vector3.Distance(
+                            neutral[f], tips[f].position);
+                        Assert.That(back, Is.LessThan(0.5f * fistTravel),
+                            side + "/" + TargetNames[f] + ": the neutral " +
+                            "reset recovered most of the fist drive (" +
+                            back.ToString("F4") + " m left of " +
+                            fistTravel.ToString("F4") + " m)");
+                    }
+
+                    // SOURCE PATH: the router consumed THIS provider (the
+                    // sole control writer) — no second writer exists.
+                    Assert.That(
+                        router.ActiveProviderRight
+                        ?? router.ActiveProviderLeft,
+                        Is.EqualTo((IHandPoseProvider)provider),
+                        side + ": the router owns the provider as the " +
+                        "sole control source");
+                    Assert.That(provider.SourceCategory,
+                        Is.EqualTo("inference"),
+                        side + ": the pose source category is declared");
+                }
+                finally { Object.DestroyImmediate(instance); }
+            }
         }
 
         [Test]

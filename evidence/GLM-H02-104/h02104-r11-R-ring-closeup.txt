@@ -1,0 +1,1 @@
+R/ring ChannelCannotReachTarget residual=0.1458m (close-up: one target, one label)

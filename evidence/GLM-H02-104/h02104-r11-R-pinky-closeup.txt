@@ -1,0 +1,1 @@
+R/pinky ChannelCannotReachTarget residual=0.1562m (close-up: one target, one label)

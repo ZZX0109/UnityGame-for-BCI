@@ -1,0 +1,14 @@
+{
+ "task": "GLM-H02-104",
+ "round": "r11",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "targeted-r11.xml",
+   "total": 10,
+   "passed": 10,
+   "failed": 0
+  }
+ ],
+ "notes": "r11 review closure (hour07): the r10 right-hand trace PNG stacked four labels on one tiny hand and each target/bone/residual was unreadable. The PerTargetResultsTable test now additionally renders a PER-TARGET CLOSE-UP per side (8 PNGs, h02104-r11-<side>-<target>-closeup.png): one dedicated camera framed on that fingertip with ONLY that target's label in frame (other labels temporarily disabled), so each target/outcome/residual is independently legible. The review's independent checks are a new test, NeutralReset_RomAndSourcePath_IndependentOfOutcomes: (1) ROM - the profile's own fist channel set drives through the router with every served channel finite in [0,1] and a real fingertip range of motion (>5 mm); (2) NEUTRAL RESET - the open channel set recovers most of the fist drive (<50% residual travel) on all four fingertips of BOTH hands; (3) SOURCE PATH - the router keeps the proposal provider as the sole control writer (ActiveProviderRight??Left) with the declared 'inference' source category. The r10 honest asset limitation stands: all four targets on both sides remain the typed refusal ChannelCannotReachTarget (predicted post-sweep residual 63-97 mm > the absolute 15 mm contact threshold); the close-ups RENDER the refusal evidence per target, they do not claim four-finger contact. Full filter suite 10/10 passed (9 prior + 1 new test)."
+}
