@@ -17,6 +17,13 @@ namespace Neuralife.VirtualHand.Diagnostics
         public bool autoSweep;
         public float sweepSecondsPerChannel = 0.8f;
 
+        // GLM-H02-108: user-authored pose sequence capture and replay.
+        HandJointPoseSequence _sequence = new HandJointPoseSequence();
+        HandJointPoseSequenceRunner _sequenceRunner;
+        float _captureClock;
+        bool _capturing;
+        string _lastLoadedPath;
+
         private string _status = "Initializing joint lab...";
         private int _selectedControl;
         private HandSide _selectedSide = HandSide.Left;
@@ -63,6 +70,10 @@ namespace Neuralife.VirtualHand.Diagnostics
             if (Input.GetKeyDown(KeyCode.Alpha5)) ApplyPreset(JointDemoPreset.Keyboard);
             if (Input.GetKeyDown(KeyCode.S)) autoSweep = !autoSweep;
 
+            // GLM-H02-108: MANUAL capture clock — while capturing, the
+            // elapsed unscaled time drives keyframe timestamps.
+            if (_capturing) _captureClock += Time.unscaledDeltaTime;
+
             if (!autoSweep || lab == null || !lab.IsBound) return;
             _sweepClock += Time.unscaledDeltaTime;
             float duration = Mathf.Max(0.2f, sweepSecondsPerChannel);
@@ -92,6 +103,111 @@ namespace Neuralife.VirtualHand.Diagnostics
             _status = $"Preset: {preset} / manual synthetic pose";
         }
 
+        // ---- GLM-H02-108: sequence capture / save / load / replay --------
+
+        /// <summary>Starts the MANUAL capture clock (keyframes are appended
+        /// through <see cref="CaptureKeyframeNow"/>).</summary>
+        public void StartCapture()
+        {
+            if (lab == null || !lab.IsBound) return;
+            _sequence = new HandJointPoseSequence();
+            _sequence.SetSource(PoseSequenceSource.Manual);
+            _captureClock = 0f;
+            _capturing = true;
+            autoSweep = false;
+            _status = "MANUAL capture started - pose the hands and add keyframes";
+        }
+
+        /// <summary>Appends the lab's CURRENT bilateral pose as a keyframe at
+        /// the capture clock's current time.</summary>
+        public void CaptureKeyframeNow()
+        {
+            if (lab == null || !lab.IsBound || !_capturing) return;
+            EnsureRunner().CaptureCurrentPose(_sequence, _captureClock, lab);
+        }
+
+        /// <summary>Stops the capture clock (frames captured so far stay).</summary>
+        public void StopCapture()
+        {
+            if (!_capturing) return;
+            _capturing = false;
+            _status = "MANUAL capture stopped - " + _sequence.keyframes.Count + " keyframe(s)";
+        }
+
+        /// <summary>Saves the sequence JSON next to the evidence folder.</summary>
+        public string SaveSequence()
+        {
+            try
+            {
+                string path = DefaultSequencePath();
+                System.IO.File.WriteAllText(path, _sequence.SaveJson());
+                _lastLoadedPath = path;
+                _status = "saved " + System.IO.Path.GetFileName(path) +
+                    " (" + _sequence.keyframes.Count + " keyframes)";
+                return path;
+            }
+            catch (Exception exception)
+            {
+                _status = "Save failed: " + exception.Message;
+                return null;
+            }
+        }
+
+        /// <summary>Loads the last saved/loaded path (or the default) and
+        /// validates it — malformed sequences are typed refusals.</summary>
+        public void LoadSequence()
+        {
+            try
+            {
+                string path = _lastLoadedPath ?? DefaultSequencePath();
+                string json = System.IO.File.ReadAllText(path);
+                _sequence = HandJointPoseSequence.LoadJson(json);
+                _sequence.SetSource(PoseSequenceSource.Replay);
+                _status = "loaded " + System.IO.Path.GetFileName(path) +
+                    " (" + _sequence.keyframes.Count + " keyframes, source " + _sequence.source + ")";
+            }
+            catch (Exception exception)
+            {
+                _status = "Load failed: " + exception.Message;
+            }
+        }
+
+        /// <summary>Starts continuous replay through the lab's ApplyPose.</summary>
+        public void PlaySequence()
+        {
+            if (lab == null || !lab.IsBound || _sequence.keyframes.Count == 0)
+            {
+                _status = "nothing to replay - capture or load a sequence first";
+                return;
+            }
+            autoSweep = false;
+            _capturing = false;
+            EnsureRunner().Play(_sequence, lab);
+            _status = "REPLAY running (" + _sequence.Source + ")";
+        }
+
+        /// <summary>Stops replay; the lab holds the last valid frame.</summary>
+        public void StopSequence()
+        {
+            if (_sequenceRunner != null) _sequenceRunner.Stop();
+            _status = _sequenceRunner != null ? _sequenceRunner.Status : "stopped";
+        }
+
+        string DefaultSequencePath()
+        {
+            return System.IO.Path.Combine(
+                Application.dataPath, "..", "evidence", "GLM-H02-108",
+                "user-pose-sequence.json");
+        }
+
+        HandJointPoseSequenceRunner EnsureRunner()
+        {
+            if (_sequenceRunner == null)
+                _sequenceRunner = GetComponent<HandJointPoseSequenceRunner>()
+                    ?? gameObject.AddComponent<HandJointPoseSequenceRunner>();
+            return _sequenceRunner;
+        }
+
         private void OnGUI()
         {
             EnsureStyles();
@@ -117,6 +233,15 @@ namespace Neuralife.VirtualHand.Diagnostics
                 _sweepClock = 0f;
                 _status = autoSweep ? "Auto sweep started" : "Auto sweep stopped";
             }
+            // GLM-H02-108: user pose sequence controls (record/save/load/
+            // play/stop) — every action delegates to the lab or the runner,
+            // never to a second writer.
+            if (GUILayout.Button("Rec", GUILayout.Width(40f))) StartCapture();
+            if (GUILayout.Button("+Key", GUILayout.Width(46f))) CaptureKeyframeNow();
+            if (GUILayout.Button("Save", GUILayout.Width(46f))) SaveSequence();
+            if (GUILayout.Button("Load", GUILayout.Width(46f))) LoadSequence();
+            if (GUILayout.Button("Play", GUILayout.Width(46f))) PlaySequence();
+            if (GUILayout.Button("Stop", GUILayout.Width(46f))) StopSequence();
             if (orbitCamera != null)
                 orbitCamera.autoOrbit = GUILayout.Toggle(orbitCamera.autoOrbit, "Auto Orbit", GUILayout.Width(95f));
             GUILayout.EndHorizontal();

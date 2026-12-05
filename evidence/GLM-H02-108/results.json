@@ -1,0 +1,21 @@
+{
+  "task": "GLM-H02-108",
+  "round": "r1",
+  "runs": [
+    {
+      "platform": "EditMode",
+      "file": "results-editmode.xml",
+      "total": 8,
+      "passed": 8,
+      "failed": 0
+    },
+    {
+      "platform": "PlayMode",
+      "file": "results.xml",
+      "total": 4,
+      "passed": 4,
+      "failed": 0
+    }
+  ],
+  "notes": "r1: user-authored bilateral pose sequence for HandJointLab. HandJointPoseSequence (JsonUtility, version 1, provenance-labelled) captures 20+20 controls per keyframe with strictly increasing timestamps; malformed input (unknown version/source, missing side, non-monotonic t, non-finite/out-of-range controls) is a typed refusal with no partial mutation; save/load round trip is byte-stable. HandJointPoseSequenceRunner replays piecewise-linearly through the lab's EXISTING ApplyPose path (no second writer, no bone writes); deterministic at a given t; holds the last valid frame after Stop/end; source labels MANUAL vs REPLAY visible in the UI status and the capture. Display gains Rec/Key/Save/Load/Play/Stop toolbar. The saved scene was registered in ProjectSettings/EditorBuildSettings.asset so PlayMode can load it. All four PlayMode tests run against the SAVED Scenes/Diagnostics/HandJointLab.unity including an unplanned asymmetric sequence and an untouched-side hold check."
+}

@@ -1,0 +1,1 @@
+GLM-H02-108 r1: SAVED HandJointLab scene replaying an unplanned bilateral sequence through the lab's own ApplyPose path; software simulation only, no device/clinical validation
