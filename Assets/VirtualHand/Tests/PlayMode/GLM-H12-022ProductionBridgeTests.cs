@@ -129,7 +129,9 @@ namespace Neuralife.VirtualHand.Tests
 
                 // unseen free text: user-chosen, not a fixed fixture
                 string unseen = "HI";
-                double clock = 1.0;
+                // the freshness gate compares against the consumer clock
+                // (Time.timeAsDouble) — start the session ABOVE it
+                double clock = Time.timeAsDouble + 1.0;
                 // press each key by dipping the tip below the board plane
                 foreach (var ch in unseen)
                 {

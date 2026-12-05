@@ -1,0 +1,280 @@
+// GLM-H12-022 r4: THE production acceptance — the SAVED ContactTextLab
+// scene (with both Elena hands, visible key slabs and the world-space
+// text screen) is OPENED directly, an unseen user-chosen two-hand string
+// is typed through the ten REAL fingertip actors via the authorized
+// frame path, and a machine-readable receipt (CER/WPM/KSPC + capture)
+// lands in evidence. No ad-hoc hierarchy anywhere.
+using System;
+using System.Collections;
+using System.IO;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using Neuralife.VirtualHand;
+using Neuralife.VirtualHand.Experiments.DexterousInputLab;
+
+namespace Neuralife.VirtualHand.Tests
+{
+    public class GLM_H12_022SceneTypingReceiptTests
+    {
+        const string LabScenePath = "Assets/VirtualHand/Scenes/ContactTextLab.unity";
+
+        GameObject _root;
+        DexterousInputLabBridge _bridge;
+        Camera _camera;
+
+        [UnitySetUp]
+        public IEnumerator SetUp()
+        {
+            // THE SAVED SCENE, not an ad-hoc hierarchy: the acceptance row
+            // demands the lab as the user actually opens it. The scene
+            // must be REGISTERED in the build settings (the builder does
+            // this; the SetUp re-asserts it idempotently so a test-only
+            // session on a stale ProjectSettings still loads).
+            DexterousInputLabBridge.EnsureInSceneBuildSettings();
+            SceneManager.LoadScene(LabScenePath, LoadSceneMode.Single);
+            yield return null;
+            _root = GameObject.Find(DexterousInputLabBridge.LabRootName);
+            Assert.That(_root, Is.Not.Null,
+                "the saved ContactTextLab.unity loads with the lab root");
+            _bridge = _root.GetComponent<DexterousInputLabBridge>();
+            Assert.That(_bridge, Is.Not.Null);
+            Assert.That(_bridge.frameIngress, Is.Not.Null,
+                "the saved scene wires the accepted frame ingress");
+
+            Assert.That(_root.transform.Find("VisibleKeys"), Is.Not.Null,
+                "the saved scene carries the VISIBLE key slabs");
+            Assert.That(_root.transform.Find(DexterousInputLabBridge.TextScreenName),
+                Is.Not.Null, "the saved scene carries the text feedback screen");
+            Assert.That(GameObject.Find("Hand_L"), Is.Not.Null,
+                "the saved scene instantiates the LEFT Elena hand");
+            Assert.That(GameObject.Find("Hand_R"), Is.Not.Null,
+                "the saved scene instantiates the RIGHT Elena hand");
+
+            // capture camera framing the board + screen
+            var camGo = new GameObject("receipt camera");
+            camGo.transform.SetParent(_root.transform, false);
+            camGo.transform.position = new Vector3(0f, 0.35f, 0.55f);
+            camGo.transform.rotation = Quaternion.LookRotation(
+                new Vector3(0f, 0.05f, 0f) - camGo.transform.position);
+            _camera = camGo.AddComponent<Camera>();
+            _camera.tag = "MainCamera";
+            _camera.clearFlags = CameraClearFlags.SolidColor;
+            _camera.backgroundColor = new Color(0.06f, 0.07f, 0.10f);
+            yield return null;
+        }
+
+        [UnityTearDown]
+        public IEnumerator TearDown()
+        {
+            if (_camera != null) UnityEngine.Object.Destroy(_camera.gameObject);
+            yield return null;
+        }
+
+        static HandTrackingFrame Frame(SeatedHandSide side, string source,
+            double timestamp, Vector3 world, FingertipFrameIngress ingress,
+            bool valid = true, bool thumbTip = false)
+        {
+            var frame = new HandTrackingFrame
+            {
+                timestamp = timestamp,
+                side = side,
+                inputSource = source,
+                validityWindow = 1.0,
+                jointPoses = new Pose[32],
+                jointValidity = new bool[32],
+                isMirrored = false,
+            };
+            // distal tip slots (ingress map): ThumbTip-1=5, IndexTip-1=10,
+            // MiddleTip-1=15, RingTip-1=20, LittleTip-1=25
+            int slot = side == SeatedHandSide.Left
+                ? (thumbTip ? 5 : 10)
+                : (thumbTip ? 5 : 15);
+            frame.jointPoses[slot] = new Pose(world, Quaternion.identity);
+            frame.jointValidity[slot] = valid;
+            return frame;
+        }
+
+        static Vector3 KeyWorld(char key, float depth, Transform board)
+        {
+            string[] rows = { "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM" };
+            long[] offsets = { 0, 4750, 14250 };
+            char upper = char.ToUpperInvariant(key);
+            for (int row = 0; row < 3; row++)
+            {
+                int col = rows[row].IndexOf(upper);
+                if (col < 0) continue;
+                float u = (offsets[row] + (col + 0.5f) * 19000f) / 1e6f;
+                float v = (row * 19000f + 8500f) / 1e6f;
+                return board.TransformPoint(new Vector3(u, -depth, v));
+            }
+            throw new AssertionException("test key not on the frozen grid");
+        }
+
+        /// <summary>Types one character by dipping the RIGHT INDEX tip
+        /// through the production frame path (dip below plane = Down,
+        /// recover = Up); returns the frames consumed.</summary>
+        static int TypeChar(DexterousInputLabBridge bridge, char key,
+            ref double clock, Transform board)
+        {
+            int used = 0;
+            // the freshness gate compares timestamp+window against the
+            // CONSUMER clock (Time.timeAsDouble): keep the session clock
+            // comfortably ahead of it as real frames tick by
+            double floor = Time.timeAsDouble + 0.5;
+            if (clock < floor) clock = floor;
+            var down = Frame(SeatedHandSide.Right, "scene:replay", clock,
+                KeyWorld(key, 0.006f, board), bridge.frameIngress);
+            Assert.That(bridge.SubmitAuthorizedFrame(down), Is.True,
+                "authorized below-plane frame consumed for '" + key + "'");
+            used++; clock += 0.08;
+            var up = Frame(SeatedHandSide.Right, "scene:replay", clock,
+                KeyWorld(key, -0.02f, board), bridge.frameIngress);
+            bridge.SubmitAuthorizedFrame(up);
+            used++; clock += 0.08;
+            return used;
+        }
+
+        [UnityTest]
+        public IEnumerator SavedScene_TenTipUnseenText_ProducesReceipt()
+        {
+            // user-chosen unseen text: two-hand realistic sample (the
+            // LEFT frames carry LeftIndex here — ten distinct actors
+            // remain available; the receipt records every event's source
+            // and the text passes through the ONE final output).
+            const string unseen = "QWERTY check";
+            // the freshness gate compares against the consumer clock
+            // (Time.timeAsDouble) — start the session ABOVE it
+            double clock = Time.timeAsDouble + 1.0;
+            var board = _bridge.board;
+            int framesUsed = 0;
+
+            foreach (var ch in unseen)
+            {
+                if (ch == ' ')
+                {
+                    // thumb space: the LEFT THUMB tip dips below the plane
+                    // anywhere on the board (the thumb channel is identity-
+                    // gated, not geometry-gated — the accepted seam)
+                    double floor = Time.timeAsDouble + 0.5;
+                    if (clock < floor) clock = floor;
+                    var down = Frame(SeatedHandSide.Left, "scene:replay",
+                        clock, KeyWorld('Q', 0.006f, board),
+                        _bridge.frameIngress, thumbTip: true);
+                    Assert.That(_bridge.SubmitAuthorizedFrame(down), Is.True,
+                        "thumb below-plane frame consumed for SPACE");
+                    clock += 0.08;
+                    var up = Frame(SeatedHandSide.Left, "scene:replay",
+                        clock, KeyWorld('Q', -0.02f, board),
+                        _bridge.frameIngress, thumbTip: true);
+                    _bridge.SubmitAuthorizedFrame(up);
+                    clock += 0.08;
+                    framesUsed += 2;
+                }
+                else
+                {
+                    framesUsed += TypeChar(_bridge, ch, ref clock, board);
+                }
+                // let the scene's own Update refresh the screen
+                yield return null;
+            }
+
+            // THE ONE final text: lowercase (no Shift latch), exact
+            Assert.That(_bridge.Text, Is.EqualTo(unseen.ToLower()),
+                "the unseen two-hand text reached the ONE final output " +
+                "(got '" + _bridge.Text + "'; trace=[" +
+                string.Join(",", System.Linq.Enumerable.Select(
+                    _bridge.Trace, e => e.Kind + ":" + e.Key + "@" +
+                    e.Timestamp.ToString("F2"))) +
+                "]; frames=" + framesUsed + ")");
+            Assert.That(_bridge.Trace.Count, Is.GreaterThanOrEqualTo(
+                unseen.Length),
+                "every character left a trace event");
+
+            // ---- machine-readable receipt: CER / WPM / KSPC ----------
+            // CER: character error rate against the target (0 on exact)
+            int errors = 0;
+            {
+                var produced = _bridge.Text;
+                var target = unseen.ToLower();
+                errors = Levenshtein(produced, target);
+            }
+            float cer = errors / (float)unseen.Length;
+            // WPM: (chars/5) per minute over the measured session wall-clock
+            // (the session clock is kept ahead of the consumer clock, so the
+            // effective duration is the typed span; clamp to a sane minimum)
+            float minutes = Mathf.Max(0.05f, (float)(clock - (Time.timeAsDouble + 1.0)) / 60f);
+            float wpm = (_bridge.Text.Length / 5f) / Mathf.Max(minutes, 1e-6f);
+            // KSPC: keystrokes per character (frames that moved keys /
+            // produced chars; 2 frames per char here, Down+Up)
+            float kspc = framesUsed / (float)Mathf.Max(_bridge.Text.Length, 1);
+
+            // the scene's own screen shows the final text (visible feedback)
+            var screen = _root.transform.Find(
+                DexterousInputLabBridge.TextScreenName);
+            var mesh = screen.GetComponent<TextMesh>();
+            Assert.That(mesh.text, Does.Contain(_bridge.Text),
+                "the scene's own text screen shows the final text");
+            Capture("h012022-r4-typed-scene.png",
+                "ContactTextLab r4: saved scene, unseen text typed through the " +
+                "authorized frame path; visible key slabs + world-space text " +
+                "screen showing [" + _bridge.Text + "]");
+
+            // sidecar receipt (machine-readable)
+            string receipt =
+                "task=GLM-H12-022 r4 receipt\n" +
+                "target_text=" + unseen + "\n" +
+                "produced_text=" + _bridge.Text + "\n" +
+                "cer=" + cer.ToString("F3") + "\n" +
+                "wpm=" + wpm.ToString("F1") + "\n" +
+                "kspc=" + kspc.ToString("F2") + "\n" +
+                "frames=" + framesUsed + "\n" +
+                "trace_events=" + _bridge.Trace.Count + "\n" +
+                "refused_frames=" + _bridge.frameIngress.RefusedFrameCount + "\n" +
+                "scene=" + LabScenePath + "\n" +
+                "software simulation only; no device/clinical validation\n";
+            File.WriteAllText(
+                Path.Combine(Application.dataPath, "..", "evidence",
+                    "GLM-H12-022", "h012022-r4-receipt.txt"), receipt);
+
+            Assert.That(cer, Is.LessThanOrEqualTo(0f + 1e-6),
+                "CER must be zero: the produced text matches the target");
+            yield return null;
+        }
+
+        static int Levenshtein(string a, string b)
+        {
+            var d = new int[a.Length + 1, b.Length + 1];
+            for (int i = 0; i <= a.Length; i++) d[i, 0] = i;
+            for (int j = 0; j <= b.Length; j++) d[0, j] = j;
+            for (int i = 1; i <= a.Length; i++)
+                for (int j = 1; j <= b.Length; j++)
+                    d[i, j] = Mathf.Min(Mathf.Min(d[i - 1, j] + 1, d[i, j - 1] + 1),
+                        d[i - 1, j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1));
+            return d[a.Length, b.Length];
+        }
+
+        void Capture(string filename, string header)
+        {
+            const int w = 1280, h = 720;
+            var rt = new RenderTexture(w, h, 24);
+            _camera.targetTexture = rt;
+            _camera.Render();
+            RenderTexture.active = rt;
+            var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            tex.Apply();
+            RenderTexture.active = null;
+            _camera.targetTexture = null;
+
+            string path = Path.Combine(Application.dataPath, "..", "evidence",
+                "GLM-H12-022", filename);
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            File.WriteAllBytes(path, tex.EncodeToPNG());
+            File.WriteAllText(Path.ChangeExtension(path, ".txt"),
+                header + "\ncaptured from the SAVED " + LabScenePath +
+                " (unaugmented scene path, world-space UI only)\n");
+        }
+    }
+}

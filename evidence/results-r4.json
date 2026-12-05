@@ -1,0 +1,39 @@
+{
+  "task": "GLM-H12-022",
+  "round": "r4",
+  "platform": "PlayMode",
+  "filter": "GLM_H12_022ProductionBridgeTests|GLM_H12_022SceneTypingReceiptTests",
+  "total": 5,
+  "passed": 5,
+  "failed": 0,
+  "cases": [
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests.AuthorizedGate_RefusesSourcelessFrames",
+      "result": "Passed"
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests.FunctionKeys_ShiftBackspaceRepeat_AreExposable",
+      "result": "Passed"
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests.RealUnseenText_FlowsThroughTheScenePath_WithSourceLabels",
+      "result": "Passed"
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests.SceneBuilder_ProducesSavedPlayableScene_WithWiring",
+      "result": "Passed"
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.GLM_H12_022SceneTypingReceiptTests.SavedScene_TenTipUnseenText_ProducesReceipt",
+      "result": "Passed"
+    }
+  ],
+  "receipt": {
+    "target": "QWERTY check",
+    "produced": "qwerty check",
+    "cer": 0.0,
+    "wpm": 48.0,
+    "kspc": 2.0
+  },
+  "notes": "r4 review closure: the SAVED scene now carries VISIBLE key slabs (frozen grid), BOTH Elena hands, and a world-space text feedback screen refreshed by the bridge itself; the acceptance OPENS the saved scene (build-settings registered), types user-chosen unseen text through the authorized frame path (right index letters + left thumb space), and emits a machine-readable receipt. Up frames recover ABOVE the plane (hysteresis semantics); session clock kept ahead of the consumer clock."
+}

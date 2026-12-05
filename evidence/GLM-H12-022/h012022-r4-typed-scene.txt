@@ -1,0 +1,2 @@
+ContactTextLab r4: saved scene, unseen text typed through the authorized frame path; visible key slabs + world-space text screen showing [qwerty check]
+captured from the SAVED Assets/VirtualHand/Scenes/ContactTextLab.unity (unaugmented scene path, world-space UI only)

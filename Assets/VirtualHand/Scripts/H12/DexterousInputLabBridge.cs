@@ -9,6 +9,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using Neuralife.VirtualHand;
+using VirtualKeyboardGeometry = Neuralife.VirtualHand.Diagnostics.VirtualKeyboardGeometry;
 
 namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
 {
@@ -140,13 +141,16 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
 #if UNITY_EDITOR
         /// <summary>
         /// Builds the SAVED, playable ContactTextLab scene: board slab +
-        /// FingertipFrameIngress + this bridge, all serialized. Runtime-
-        /// assembly code guarded to the editor so PlayMode tests exercise
-        /// the exact scene path (spec: no manual open).
+        /// VISIBLE key rows + BOTH Elena hands + FingertipFrameIngress +
+        /// this bridge + a world-space text feedback screen, all
+        /// serialized. Runtime-assembly code guarded to the editor so
+        /// PlayMode tests exercise the exact scene path (spec: no manual
+        /// open).
         /// </summary>
         public const string LabScenePath =
             "Assets/VirtualHand/Scenes/ContactTextLab.unity";
         public const string LabRootName = "ContactTextLabRoot";
+        public const string TextScreenName = "TextFeedbackScreen";
 
         public static GameObject BuildLabScene()
         {
@@ -182,6 +186,64 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
             bridge.frameIngress = frameIngress;
             bridge.board = boardTransform;
 
+            // r4 (review): VISIBLE keys — one slab per frozen key, at the
+            // key's frozen board-local rectangle (the same grid the ingress
+            // classifies against), so the scene shows WHAT is being typed
+            // on. Idempotent: the key row group is rebuilt from scratch.
+            var keysGroupGo = root.transform.Find("VisibleKeys")?.gameObject;
+            if (keysGroupGo != null)
+                UnityEngine.Object.DestroyImmediate(keysGroupGo);
+            var keysGroup = new GameObject("VisibleKeys");
+            keysGroup.transform.SetParent(root.transform, false);
+            foreach (var entry in EnumerableKeys(boardTransform))
+            {
+                var slab = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                slab.name = "Key_" + entry.name;
+                slab.transform.SetParent(keysGroup.transform, false);
+                slab.transform.position = entry.centre;
+                slab.transform.localScale = new Vector3(
+                    entry.extent.x, 0.002f, entry.extent.y);
+            }
+
+            // r4 (review): BOTH Elena hands in the playable scene — the
+            // ten tips that type are the real prefabs' fingertip bones'
+            // placeholders (the frames are the production input seam; the
+            // hands are the visual context the review demanded).
+            foreach (var (handName, x) in new[] { ("Hand_L", -0.09f), ("Hand_R", 0.09f) })
+            {
+                if (root.transform.Find(handName) != null) continue;
+                var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
+                    "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_" +
+                    (handName.EndsWith("_L") ? "L" : "R") + ".prefab");
+                if (prefab == null) continue; // baseline without prefabs still plays
+                var hand = (GameObject)UnityEditor.PrefabUtility.InstantiatePrefab(
+                    prefab, scene);
+                hand.name = handName;
+                hand.transform.SetParent(root.transform, false);
+                hand.transform.localPosition = new Vector3(x, 0.02f, 0.12f);
+            }
+
+            // r4 (review): the WORLD-SPACE text feedback screen — the ONE
+            // final text is visible IN the scene (a TextMesh the camera
+            // path captures; ScreenSpaceOverlay is omitted from
+            // RenderTexture captures).
+            var screen = root.transform.Find(TextScreenName);
+            if (screen == null)
+            {
+                screen = new GameObject(TextScreenName).transform;
+                screen.SetParent(root.transform, false);
+                screen.localPosition = new Vector3(0f, 0.10f, -0.03f);
+                var mesh = screen.gameObject.AddComponent<TextMesh>();
+                mesh.fontSize = 48;
+                mesh.characterSize = 0.0045f;
+                mesh.anchor = TextAnchor.LowerCenter;
+                mesh.color = Color.white;
+                Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                mesh.font = font;
+                mesh.GetComponent<MeshRenderer>().sharedMaterial = font.material;
+            }
+            bridge.textScreen = screen.GetComponent<TextMesh>();
+
 #if UNITY_EDITOR
             if (!Application.isPlaying)
             {
@@ -191,13 +253,88 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
                 UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(built);
                 UnityEditor.SceneManagement.EditorSceneManager.SaveScene(
                     built, LabScenePath);
+                EnsureInSceneBuildSettings();
             }
 #endif
             return root;
+        }
+
+        /// <summary>
+        /// r4 (review): registers the saved lab scene in the build
+        /// settings so a PlayMode LoadScene(Single) works (an
+        /// unregistered scene is a typed load refusal). Idempotent.
+        /// Public static so acceptance tests can call it directly in
+        /// SetUp (the batch executeMethod path hangs on this
+        /// workstation's license check — the test path is the proof).
+        /// </summary>
+        public static void EnsureInSceneBuildSettings()
+        {
+            var enabled = new System.Collections.Generic.List<
+                UnityEditor.EditorBuildSettingsScene>(
+                UnityEditor.EditorBuildSettings.scenes);
+            if (!enabled.Exists(s => s.path == LabScenePath))
+            {
+                enabled.Add(new UnityEditor.EditorBuildSettingsScene(
+                    LabScenePath, true));
+                UnityEditor.EditorBuildSettings.scenes = enabled.ToArray();
+            }
+        }
+
+        /// <summary>
+        /// r4: enumerates the FROZEN key rectangles (letter rows + the
+        /// function-key row) as (name, board-local centre, board-local
+        /// extent) for the visible key slabs — the same contract the
+        /// ingress classifies against, so a slab IS the classification
+        /// region, visually.
+        /// </summary>
+        static IEnumerable<(string name, Vector3 centre, Vector2 extent)>
+            EnumerableKeys(Transform board)
+        {
+            string[] rows = { "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM" };
+            long[] offsets = { 0, 4750, 14250 };
+            const double pitch = VirtualKeyboardGeometry.PitchUM;
+            for (int row = 0; row < rows.Length; row++)
+            {
+                for (int col = 0; col < rows[row].Length; col++)
+                {
+                    // the frozen grid: key r,c centred at (col+0.5)*pitch,
+                    // row band [r*pitch, r*pitch+17000) -> centre +8500
+                    double u = (offsets[row] + (col + 0.5) * pitch) / 1e6;
+                    double v = (row * 19000.0 + 8500.0) / 1e6;
+                    yield return (rows[row][col].ToString(),
+                        board.TransformPoint(new Vector3((float)u, 0f, (float)v)),
+                        new Vector2((float)(17000.0 / 1e6), (float)(17000.0 / 1e6)));
+                }
+            }
         }
 #endif
 
         /// <summary>Clears the trace (the text belongs to the ingress).</summary>
         public void ResetTrace() => trace.Clear();
+
+        /// <summary>
+        /// r4: per-frame scene feedback — the ONE final text (plus the
+        /// ingress's typed counters) on the world-space screen. Called by
+        /// the scene's own Update so the visible feedback is live without
+        /// any test harness.
+        /// </summary>
+        public void RefreshFeedback()
+        {
+            if (textScreen == null) return;
+            EnsureIngress();
+            string text = frameIngress.Text;
+            textScreen.text = "TEXT: [" + text + "]\n" +
+                "trace=" + trace.Count +
+                " refused-frames=" + frameIngress.RefusedFrameCount +
+                " cancels=" + frameIngress.BridgeCancelledCount;
+        }
+
+        [Tooltip("The world-space screen showing the ONE final text (auto-bound by the builder).")]
+        public TextMesh textScreen;
+
+        void Update()
+        {
+            RefreshFeedback();
+        }
     }
 }
