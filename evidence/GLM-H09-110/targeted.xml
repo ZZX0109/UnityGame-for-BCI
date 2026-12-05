@@ -1,40 +1,109 @@
 <?xml version="1.0" encoding="utf-8"?>
-<test-run id="2" testcasecount="7" result="Passed" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-05 15:06:19Z" end-time="2026-12-05 15:06:19Z" duration="0.0446191">
-  <test-suite type="TestSuite" id="1853" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="745" result="Passed" start-time="2026-12-05 15:06:19Z" end-time="2026-12-05 15:06:19Z" duration="0.044619" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+<test-run id="2" testcasecount="30" result="Passed" total="30" passed="30" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.0583153">
+  <test-suite type="TestSuite" id="1876" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="768" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.058315" total="30" passed="30" failed="0" inconclusive="0" skipped="0" asserts="0">
     <properties />
-    <test-suite type="Assembly" id="2689" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/user/Desktop/Neuralife-worktrees/VH72-dev-20261205/glm-h09-110/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="695" result="Passed" start-time="2026-12-05 15:06:19Z" end-time="2026-12-05 15:06:19Z" duration="0.035873" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <test-suite type="Assembly" id="2735" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/user/Desktop/Neuralife-worktrees/VH72-dev-20261205/glm-h09-110/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="718" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.049783" total="30" passed="30" failed="0" inconclusive="0" skipped="0" asserts="0">
       <properties>
-        <property name="_PID" value="60736" />
+        <property name="_PID" value="30148" />
         <property name="_APPDOMAIN" value="Unity Child Domain" />
         <property name="platform" value="EditMode" />
       </properties>
-      <test-suite type="TestSuite" id="2690" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="693" result="Passed" start-time="2026-12-05 15:06:19Z" end-time="2026-12-05 15:06:19Z" duration="0.034601" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <test-suite type="TestSuite" id="2736" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="716" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.048635" total="30" passed="30" failed="0" inconclusive="0" skipped="0" asserts="0">
         <properties />
-        <test-suite type="TestSuite" id="2691" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="693" result="Passed" start-time="2026-12-05 15:06:19Z" end-time="2026-12-05 15:06:19Z" duration="0.031333" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <test-suite type="TestSuite" id="2737" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="716" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.044423" total="30" passed="30" failed="0" inconclusive="0" skipped="0" asserts="0">
           <properties />
-          <test-suite type="TestSuite" id="2693" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="668" result="Passed" start-time="2026-12-05 15:06:19Z" end-time="2026-12-05 15:06:19Z" duration="0.029207" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <test-suite type="TestSuite" id="2739" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="691" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.039836" total="30" passed="30" failed="0" inconclusive="0" skipped="0" asserts="0">
             <properties />
-            <test-suite type="TestFixture" id="2084" name="GeometricGraspPolicyTests" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-05 15:06:19Z" end-time="2026-12-05 15:06:19Z" duration="0.022972" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <test-suite type="TestFixture" id="2107" name="GeometricGraspPolicyTests" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" testcasecount="30" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.033266" total="30" passed="30" failed="0" inconclusive="0" skipped="0" asserts="0">
               <properties />
-              <test-case id="2091" name="DifferentObjectContacts_AreExcluded" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.DifferentObjectContacts_AreExcluded" methodname="DifferentObjectContacts_AreExcluded" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="1191804992" result="Passed" start-time="2026-12-05 15:06:19Z" end-time="2026-12-05 15:06:19Z" duration="0.011117" asserts="0">
+              <test-case id="2116" name="AlignedTipsWithoutThumb_StaysSameDirectionParallel" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.AlignedTipsWithoutThumb_StaysSameDirectionParallel" methodname="AlignedTipsWithoutThumb_StaysSameDirectionParallel" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="785425989" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.014437" asserts="0">
                 <properties />
               </test-case>
-              <test-case id="2089" name="LegacyTraceWithoutRegion_Abstains" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.LegacyTraceWithoutRegion_Abstains" methodname="LegacyTraceWithoutRegion_Abstains" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="544124075" result="Passed" start-time="2026-12-05 15:06:19Z" end-time="2026-12-05 15:06:19Z" duration="0.001292" asserts="0">
+              <test-case id="2127" name="AllEpisodesEnded_InactiveEpisodeRefusal" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.AllEpisodesEnded_InactiveEpisodeRefusal" methodname="AllEpisodesEnded_InactiveEpisodeRefusal" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="1724736094" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.000242" asserts="0">
                 <properties />
               </test-case>
-              <test-case id="2088" name="PowerWrap_MixedRegions_IsGrasp" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.PowerWrap_MixedRegions_IsGrasp" methodname="PowerWrap_MixedRegions_IsGrasp" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="1085618055" result="Passed" start-time="2026-12-05 15:06:19Z" end-time="2026-12-05 15:06:19Z" duration="0.000313" asserts="0">
+              <test-case id="2124" name="BimanualHandover_EachHandEvaluatedSeparately_IsGrasp" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.BimanualHandover_EachHandEvaluatedSeparately_IsGrasp" methodname="BimanualHandover_EachHandEvaluatedSeparately_IsGrasp" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="1894995561" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.000619" asserts="0">
                 <properties />
               </test-case>
-              <test-case id="2086" name="SameDirectionParallelFingers_AreRejected" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.SameDirectionParallelFingers_AreRejected" methodname="SameDirectionParallelFingers_AreRejected" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="982554852" result="Passed" start-time="2026-12-05 15:06:19Z" end-time="2026-12-05 15:06:19Z" duration="0.000884" asserts="0">
+              <test-case id="2133" name="BrokenSequencePayload_IsRefused" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.BrokenSequencePayload_IsRefused" methodname="BrokenSequencePayload_IsRefused" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="727319596" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.000318" asserts="0">
                 <properties />
               </test-case>
-              <test-case id="2090" name="SingleFingerContact_IsRejected" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.SingleFingerContact_IsRejected" methodname="SingleFingerContact_IsRejected" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="191083463" result="Passed" start-time="2026-12-05 15:06:19Z" end-time="2026-12-05 15:06:19Z" duration="0.000159" asserts="0">
+              <test-case id="2118" name="Cylindrical_Negative_OppositionBelowThreshold_IsNotGrasp" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.Cylindrical_Negative_OppositionBelowThreshold_IsNotGrasp" methodname="Cylindrical_Negative_OppositionBelowThreshold_IsNotGrasp" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="484422496" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.000727" asserts="0">
                 <properties />
               </test-case>
-              <test-case id="2087" name="ThumbAndSameDirectionFinger_IsRejected" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.ThumbAndSameDirectionFinger_IsRejected" methodname="ThumbAndSameDirectionFinger_IsRejected" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="333188763" result="Passed" start-time="2026-12-05 15:06:19Z" end-time="2026-12-05 15:06:19Z" duration="0.001529" asserts="0">
+              <test-case id="2117" name="Cylindrical_Positive_ParallelWrapNormals_IsGrasp" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.Cylindrical_Positive_ParallelWrapNormals_IsGrasp" methodname="Cylindrical_Positive_ParallelWrapNormals_IsGrasp" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="1704036543" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.000366" asserts="0">
                 <properties />
               </test-case>
-              <test-case id="2085" name="ThumbOpposedTipPinch_IsGrasp" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.ThumbOpposedTipPinch_IsGrasp" methodname="ThumbOpposedTipPinch_IsGrasp" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="1860389476" result="Passed" start-time="2026-12-05 15:06:19Z" end-time="2026-12-05 15:06:19Z" duration="0.000310" asserts="0">
+              <test-case id="2132" name="DegenerateAndUnnormalizedNormals_AreRefused" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.DegenerateAndUnnormalizedNormals_AreRefused" methodname="DegenerateAndUnnormalizedNormals_AreRefused" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="170732889" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.000311" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2129" name="DifferentObjectContacts_AreExcluded" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.DifferentObjectContacts_AreExcluded" methodname="DifferentObjectContacts_AreExcluded" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="1921097893" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.000776" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2137" name="EmptyAndNullSets_AreRefused" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.EmptyAndNullSets_AreRefused" methodname="EmptyAndNullSets_AreRefused" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="1087533248" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.001541" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2115" name="Hook_Negative_UnalignedPhalanges_IsNotGrasp" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.Hook_Negative_UnalignedPhalanges_IsNotGrasp" methodname="Hook_Negative_UnalignedPhalanges_IsNotGrasp" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="1588429235" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.000179" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2114" name="Hook_Positive_NoThumb_PhalangesAligned_IsGrasp" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.Hook_Positive_NoThumb_PhalangesAligned_IsGrasp" methodname="Hook_Positive_NoThumb_PhalangesAligned_IsGrasp" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="131326648" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.000413" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2113" name="LateralPinch_Negative_AgreeingSideContact_IsNotGrasp" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.LateralPinch_Negative_AgreeingSideContact_IsNotGrasp" methodname="LateralPinch_Negative_AgreeingSideContact_IsNotGrasp" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="1167655777" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.000167" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2112" name="LateralPinch_Positive_ThumbVsFingerSide_IsGrasp" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.LateralPinch_Positive_ThumbVsFingerSide_IsGrasp" methodname="LateralPinch_Positive_ThumbVsFingerSide_IsGrasp" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="1904453873" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.000138" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2136" name="LatestSequenceWins_PerFingerEpisode" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.LatestSequenceWins_PerFingerEpisode" methodname="LatestSequenceWins_PerFingerEpisode" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="631808428" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.001220" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2130" name="LegacyTraceWithoutRegion_Abstains" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.LegacyTraceWithoutRegion_Abstains" methodname="LegacyTraceWithoutRegion_Abstains" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="22440720" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.000186" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2123" name="MixedHands_AreRefused_NotSpliced" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.MixedHands_AreRefused_NotSpliced" methodname="MixedHands_AreRefused_NotSpliced" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="1480796507" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.000141" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2131" name="NonFinitePointOrNormal_IsRefused" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.NonFinitePointOrNormal_IsRefused" methodname="NonFinitePointOrNormal_IsRefused" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="2042812657" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.000172" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2128" name="ObjectSwitch_CancelEndsTheOldEpisode" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.ObjectSwitch_CancelEndsTheOldEpisode" methodname="ObjectSwitch_CancelEndsTheOldEpisode" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="537674760" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.000127" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2134" name="OutOfRangeEnumPayload_IsRefused" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.OutOfRangeEnumPayload_IsRefused" methodname="OutOfRangeEnumPayload_IsRefused" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="687784295" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.000194" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2111" name="PadPinch_Negative_PadVsPadTooFar_IsNotGrasp" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.PadPinch_Negative_PadVsPadTooFar_IsNotGrasp" methodname="PadPinch_Negative_PadVsPadTooFar_IsNotGrasp" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="125889163" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.000133" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2110" name="PadPinch_Positive_PadVsPad_IsGrasp" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.PadPinch_Positive_PadVsPad_IsGrasp" methodname="PadPinch_Positive_PadVsPad_IsGrasp" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="1975499371" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.000113" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2122" name="PalmSupport_Negative_LonePalmContact_IsTooFewFingers" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.PalmSupport_Negative_LonePalmContact_IsTooFewFingers" methodname="PalmSupport_Negative_LonePalmContact_IsTooFewFingers" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="2113372968" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.000088" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2121" name="PalmSupport_Positive_PalmPlusContact_IsGrasp" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.PalmSupport_Positive_PalmPlusContact_IsGrasp" methodname="PalmSupport_Positive_PalmPlusContact_IsGrasp" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="671051361" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.000109" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2135" name="Provenance_IsRecorded_NotMergedAway" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.Provenance_IsRecorded_NotMergedAway" methodname="Provenance_IsRecorded_NotMergedAway" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="601017242" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.000333" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2125" name="RawPreDebounceContact_IsSkipped_NotScored" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.RawPreDebounceContact_IsSkipped_NotScored" methodname="RawPreDebounceContact_IsSkipped_NotScored" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="2037932365" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.000202" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2120" name="Spherical_Negative_ParallelNormals_ClassifyAsCylindrical" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.Spherical_Negative_ParallelNormals_ClassifyAsCylindrical" methodname="Spherical_Negative_ParallelNormals_ClassifyAsCylindrical" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="2031159141" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.000378" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2119" name="Spherical_Positive_SpreadNormalsAroundVolume_IsGrasp" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.Spherical_Positive_SpreadNormalsAroundVolume_IsGrasp" methodname="Spherical_Positive_SpreadNormalsAroundVolume_IsGrasp" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="2131955182" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.000907" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2109" name="TipPinch_Negative_AgreeingTipNormals_IsNotGrasp" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.TipPinch_Negative_AgreeingTipNormals_IsNotGrasp" methodname="TipPinch_Negative_AgreeingTipNormals_IsNotGrasp" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="349319826" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.000237" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2108" name="TipPinch_Positive_ThumbOpposedFingerTip_IsGrasp" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.TipPinch_Positive_ThumbOpposedFingerTip_IsGrasp" methodname="TipPinch_Positive_ThumbOpposedFingerTip_IsGrasp" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="431035841" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.000175" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2126" name="UpEndedEpisode_DoesNotCount_AsActiveTouch" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.UpEndedEpisode_DoesNotCount_AsActiveTouch" methodname="UpEndedEpisode_DoesNotCount_AsActiveTouch" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="1891918133" result="Passed" start-time="2026-12-05 15:53:41Z" end-time="2026-12-05 15:53:41Z" duration="0.000149" asserts="0">
                 <properties />
               </test-case>
             </test-suite>
