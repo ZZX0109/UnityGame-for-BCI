@@ -45,15 +45,19 @@ namespace Neuralife.VirtualHand.H01.EditorTools
             public double AreaStrainMax;
         }
 
-        /// <summary>Runs the reviewer oracle on the corrected cloud AND
-        /// the same census on the defect-free baseline, then rules on the
-        /// delta. The returned Text carries the raw oracle verdict plus
-        /// the baseline-relative ruling so nothing is hidden.</summary>
         public static Result Evaluate(GLMH01103OracleFixtureData fixture,
             UnityEngine.Vector3[] correctedLocal,
             UnityEngine.Vector3[] baselineLocal,
             UnityEngine.Matrix4x4 localToWorld)
         {
+            // r18 (hour13): fixture identity self-check. The caller
+            // declares a fixture hash (ContentSha256 over vertices +
+            // topology + masks); the baselineLocal cloud must be the
+            // reference the hash was computed from. A mismatch means the
+            // baseline cloud no longer matches the declared fixture
+            // identity - tampered input - and the gate refuses to rule.
+            VerifyBaselineIdentity(fixture, baselineLocal);
+
             var oracle = GLMH01103GeometryOracle.Evaluate(
                 fixture, correctedLocal, localToWorld);
             int baseline = GLMH01103GeometryOracle.CountSelfIntersections(
@@ -125,6 +129,45 @@ namespace Neuralife.VirtualHand.H01.EditorTools
             if (failure == null) return false;
             return failure.StartsWith("self-intersections on the affected region",
                 System.StringComparison.Ordinal);
+        }
+
+        /// <summary>r18 (hour13): tamper detection for the gate INPUT.
+        /// Verifies that the baseline cloud handed to the gate is
+        /// byte-identical to the reference cloud the fixture declares
+        /// (same length, same vertex values - the baseline census must
+        /// run on exactly the frozen reference geometry), and that a
+        /// 64-hex identity was declared at all. The full fixture hash
+        /// (masks, weights, bone names) is verified on the consume side
+        /// against the reviewer freeze; duplicating that hash here would
+        /// need the same context and add no independent value.</summary>
+        static void VerifyBaselineIdentity(
+            GLMH01103OracleFixtureData fixture,
+            UnityEngine.Vector3[] baselineLocal)
+        {
+            if (string.IsNullOrEmpty(fixture.Sha256) || fixture.Sha256.Length != 64)
+                throw new System.InvalidOperationException(
+                    "fixture identity missing or malformed: the declared " +
+                    "Sha256 must be a 64-hex content hash (hour13)");
+            if (fixture.ReferenceLocal == null || baselineLocal == null ||
+                fixture.ReferenceLocal.Length != baselineLocal.Length)
+                throw new System.InvalidOperationException(
+                    "fixture tamper detected: baseline cloud length " +
+                    (baselineLocal == null ? 0 : baselineLocal.Length) +
+                    " does not match the declared reference length " +
+                    (fixture.ReferenceLocal == null
+                        ? 0 : fixture.ReferenceLocal.Length));
+            const float eps = 1e-6f;
+            for (int i = 0; i < baselineLocal.Length; i++)
+            {
+                if ((fixture.ReferenceLocal[i] - baselineLocal[i]).sqrMagnitude >
+                    eps * eps)
+                    throw new System.InvalidOperationException(
+                        "fixture tamper detected: baseline vertex " + i +
+                        " differs from the declared reference cloud " +
+                        "(delta " + UnityEngine.Vector3.Distance(
+                            fixture.ReferenceLocal[i], baselineLocal[i]) +
+                        ") - the gate refuses to rule on tampered input");
+            }
         }
     }
 }

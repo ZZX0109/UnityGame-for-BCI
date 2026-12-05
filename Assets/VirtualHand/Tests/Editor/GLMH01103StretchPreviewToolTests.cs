@@ -147,7 +147,7 @@ namespace Neuralife.VirtualHand.Tests
                 NonTargetIndices = new int[0],
                 SeamIndices = new int[0],
                 Triangles = tris,
-                Sha256 = "mutation-control",
+                Sha256 = new string('a', 64),
             };
             var l2w = Matrix4x4.identity;
 
@@ -168,6 +168,56 @@ namespace Neuralife.VirtualHand.Tests
                 .CountSelfIntersections(fixture, mutated, l2w);
             Assert.That(after, Is.GreaterThan(baseline),
                 "the interpenetration mutation must add intersections");
+        }
+
+        /// <summary>hour13 tamper negative: the gate must REFUSE to rule
+        /// when the baseline cloud handed to it differs from the
+        /// reference cloud the fixture declares - a mutated reference
+        /// cannot quietly become the census baseline. The declared
+        /// identity must also be a well-formed 64-hex content hash.</summary>
+        [Test]
+        public void Gate_RefusesTamperedFixtureIdentity()
+        {
+            float s = 0.01f;
+            var verts = new[]
+            {
+                new Vector3(0f, 0f, 0f),       new Vector3(s, 0f, 0f),
+                new Vector3(0f, s, 0f),        new Vector3(s, s, 0f),
+                new Vector3(0f, 0f, 0.001f),   new Vector3(s, 0f, 0.001f),
+                new Vector3(0f, s, 0.001f),    new Vector3(s, s, 0.001f),
+            };
+            var fixture = new Neuralife.VirtualHand.H01.GLMH01103OracleFixtureData
+            {
+                Side = "R", Pose = "tamper",
+                ReferenceLocal = verts,
+                AffectedIndices = new[] { 0, 1, 2, 3, 4, 5, 6, 7 },
+                NonTargetIndices = new int[0],
+                SeamIndices = new int[0],
+                Triangles = new[] { 0, 1, 2, 1, 3, 2, 4, 5, 6, 5, 7, 6 },
+                Sha256 = new string('a', 64),
+            };
+
+            // TAMPER: the baseline cloud is nudged away from the declared
+            // reference (a swapped/edited reference would shift the
+            // intersection baseline and fake a delta of zero).
+            var tamperedBaseline = (Vector3[])verts.Clone();
+            tamperedBaseline[4] += new Vector3(0f, 0f, 0.001f);
+            Assert.That(() => H01.EditorTools.GLMH01103BaselineRelativeGate
+                    .Evaluate(fixture, verts, tamperedBaseline,
+                        Matrix4x4.identity),
+                Throws.TypeOf<System.InvalidOperationException>()
+                    .With.Message.Contains("fixture tamper detected"),
+                "the gate must refuse a baseline cloud that differs from " +
+                "the declared reference");
+
+            // A malformed identity is likewise refused.
+            fixture.Sha256 = "abc"; // wrong length: not a 64-hex hash
+            Assert.That(() => H01.EditorTools.GLMH01103BaselineRelativeGate
+                    .Evaluate(fixture, verts, verts, Matrix4x4.identity),
+                Throws.TypeOf<System.InvalidOperationException>()
+                    .With.Message.Contains("fixture identity missing or malformed"),
+                "the gate must refuse a fixture whose declared identity is " +
+                "not a 64-hex content hash");
         }
 
         [Serializable]

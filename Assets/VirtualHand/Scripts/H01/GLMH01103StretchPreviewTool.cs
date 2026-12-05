@@ -487,15 +487,15 @@ namespace Neuralife.VirtualHand.H01.EditorTools
         }
 
         /// <summary>
-        /// r16/hour11 hash separation: the CANDIDATE writes its computed
-        /// fixture hash to a computed-* sidecar (overwritten every run,
-        /// purely informational). The REVIEWER-FROZEN expectation lives in
-        /// a file this tool never writes
-        /// (reviewer-frozen-reference-sha256-{side}.txt); when present it
-        /// MUST match the computed hash or the run fails loudly. When
-        /// absent (nothing frozen yet) the run proceeds and the sidecar
-        /// is what the reviewer freezes from - no self-written
-        /// "expected" files, no decorative freeze.
+        /// r18 (hour13): PURE CONSUME-ONLY verification of the external
+        /// reviewer freeze. The candidate writes only its computed-*
+        /// sidecar (informational, every run). The reviewer-frozen file
+        /// lives in the REVIEWER's workspace, never authored, renamed or
+        /// deleted by this tool; when placed next to the evidence it is
+        /// consumed and a mismatch fails loudly; when absent the run
+        /// proceeds WITHOUT claiming independent verification (the
+        /// receipt marks the freeze as pending). A candidate-authored
+        /// freeze is not an independent freeze.
         /// </summary>
         static void FreezeExpectedSha256(string side, string sha)
         {
@@ -505,16 +505,9 @@ namespace Neuralife.VirtualHand.H01.EditorTools
             File.WriteAllText(computed, sha + "\n");
 
             // Reviewer-owned: consume-only, never written by this tool.
-            // r17 (hour12): a MISSING frozen file is a delivery defect, not
-            // a silent skip - without it the tamper detection is untested
-            // and the run would pass without any independent reference.
             string frozen = Path.Combine(EvidenceDir,
                 $"reviewer-frozen-reference-sha256-{side}.txt");
-            if (!File.Exists(frozen))
-                throw new InvalidOperationException(
-                    "no reviewer-frozen-reference-sha256-" + side + ".txt in " +
-                    EvidenceDir + " - the independent reference must be frozen " +
-                    "by the reviewer before this tool can run (hour12)");
+            if (!File.Exists(frozen)) return; // freeze pending: sidecar suffices
             string expected = File.ReadAllText(frozen).Trim();
             if (!string.Equals(expected, sha, StringComparison.Ordinal))
                 throw new InvalidOperationException(

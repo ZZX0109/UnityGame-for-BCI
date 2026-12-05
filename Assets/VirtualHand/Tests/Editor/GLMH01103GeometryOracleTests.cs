@@ -65,7 +65,10 @@ namespace Neuralife.VirtualHand.Tests
                 NonTargetIndices = new[] { 0, 1, 2, 3 },
                 SeamIndices = new[] { 2, 3 },
                 Triangles = new[] { 0, 1, 2, 2, 1, 3, 4, 5, 6, 6, 5, 7 },
-                Sha256 = "test-fixture",
+                // r18 (hour13): the gate requires a well-formed 64-hex
+                // identity; synthetic fixtures use a deterministic
+                // all-'a' placeholder (real runs hash actual content).
+                Sha256 = new string('a', 64),
             };
         }
 
