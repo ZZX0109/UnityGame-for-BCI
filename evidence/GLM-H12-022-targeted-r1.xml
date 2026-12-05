@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="6" result="Passed" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-05 18:07:05Z" end-time="2026-12-05 18:07:06Z" duration="0.0336454">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="77" result="Passed" start-time="2026-12-05 18:07:05Z" end-time="2026-12-05 18:07:06Z" duration="0.033645" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1100" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261206/glm-h12-022/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="77" result="Passed" start-time="2026-12-05 18:07:05Z" end-time="2026-12-05 18:07:06Z" duration="0.026986" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="35720" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1101" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="73" result="Passed" start-time="2026-12-05 18:07:05Z" end-time="2026-12-05 18:07:06Z" duration="0.026177" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1102" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="73" result="Passed" start-time="2026-12-05 18:07:06Z" end-time="2026-12-05 18:07:06Z" duration="0.025620" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1104" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="21" result="Passed" start-time="2026-12-05 18:07:06Z" end-time="2026-12-05 18:07:06Z" duration="0.025072" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1077" name="GLM_H12_022ProductionBridgeTests" fullname="Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests" classname="Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-05 18:07:06Z" end-time="2026-12-05 18:07:06Z" duration="0.024132" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1080" name="Cancel_ReleasesWithoutGhostText" fullname="Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests.Cancel_ReleasesWithoutGhostText" methodname="Cancel_ReleasesWithoutGhostText" classname="Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests" runstate="Runnable" seed="2104250248" result="Passed" start-time="2026-12-05 18:07:06Z" end-time="2026-12-05 18:07:06Z" duration="0.011908" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1081" name="DuplicateAndStaleEpisodes_AreCountedNotTyped" fullname="Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests.DuplicateAndStaleEpisodes_AreCountedNotTyped" methodname="DuplicateAndStaleEpisodes_AreCountedNotTyped" classname="Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests" runstate="Runnable" seed="1757873221" result="Passed" start-time="2026-12-05 18:07:06Z" end-time="2026-12-05 18:07:06Z" duration="0.001652" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1082" name="ResetSession_ClearsTextAndTraceAndEpisodeIds" fullname="Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests.ResetSession_ClearsTextAndTraceAndEpisodeIds" methodname="ResetSession_ClearsTextAndTraceAndEpisodeIds" classname="Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests" runstate="Runnable" seed="1533827292" result="Passed" start-time="2026-12-05 18:07:06Z" end-time="2026-12-05 18:07:06Z" duration="0.000917" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1079" name="ThumbSpace_TypesThroughTheSameBuffer" fullname="Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests.ThumbSpace_TypesThroughTheSameBuffer" methodname="ThumbSpace_TypesThroughTheSameBuffer" classname="Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests" runstate="Runnable" seed="1065405230" result="Passed" start-time="2026-12-05 18:07:06Z" end-time="2026-12-05 18:07:06Z" duration="0.001542" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1078" name="TwoHandText_ReachesSingleOutput_WithEpisodeMetadata" fullname="Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests.TwoHandText_ReachesSingleOutput_WithEpisodeMetadata" methodname="TwoHandText_ReachesSingleOutput_WithEpisodeMetadata" classname="Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests" runstate="Runnable" seed="1913738036" result="Passed" start-time="2026-12-05 18:07:06Z" end-time="2026-12-05 18:07:06Z" duration="0.000940" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1083" name="UnseenSentence_TraceCarriesSourceMetadata" fullname="Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests.UnseenSentence_TraceCarriesSourceMetadata" methodname="UnseenSentence_TraceCarriesSourceMetadata" classname="Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests" runstate="Runnable" seed="1069603510" result="Passed" start-time="2026-12-05 18:07:06Z" end-time="2026-12-05 18:07:06Z" duration="0.000599" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

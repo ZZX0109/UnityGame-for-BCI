@@ -1,0 +1,43 @@
+{
+ "task": "GLM-H12-022",
+ "run": "r1 (production event-to-text bridge, single consumer)",
+ "generated_at": "2026-12-06T02:07:16+08:00",
+ "test_filter": "Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests",
+ "platform": "PlayMode",
+ "unity": "2022.3.62f3c1",
+ "total": "6",
+ "passed": "6",
+ "failed": "0",
+ "cases": [
+  {
+   "name": "Cancel_ReleasesWithoutGhostText",
+   "result": "Passed",
+   "duration_ms": 11.91
+  },
+  {
+   "name": "DuplicateAndStaleEpisodes_AreCountedNotTyped",
+   "result": "Passed",
+   "duration_ms": 1.65
+  },
+  {
+   "name": "ResetSession_ClearsTextAndTraceAndEpisodeIds",
+   "result": "Passed",
+   "duration_ms": 0.92
+  },
+  {
+   "name": "ThumbSpace_TypesThroughTheSameBuffer",
+   "result": "Passed",
+   "duration_ms": 1.54
+  },
+  {
+   "name": "TwoHandText_ReachesSingleOutput_WithEpisodeMetadata",
+   "result": "Passed",
+   "duration_ms": 0.94
+  },
+  {
+   "name": "UnseenSentence_TraceCarriesSourceMetadata",
+   "result": "Passed",
+   "duration_ms": 0.6
+  }
+ ]
+}
