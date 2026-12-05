@@ -40,6 +40,9 @@ namespace Neuralife.VirtualHand.Diagnostics
         [Tooltip("Region marker transforms, driver convention hand*8+region " +
                  "(reused H08-103 slot semantics; lit on confirmed events).")]
         public Transform[] regionEventMarkers = System.Array.Empty<Transform>();
+        [Tooltip("Board transform carrying the canonical keyboard (r2: the " +
+                 "confirmed contact view feeds the keyboard THROUGH this).")]
+        public Transform keyboardBoard;
 
         /// <summary>Last frame epoch accepted per side (0 = none yet).</summary>
         public long LeftEpoch { get; private set; }
@@ -48,9 +51,22 @@ namespace Neuralife.VirtualHand.Diagnostics
         public int LastBatchContactEvents { get; private set; }
         /// <summary>True after an epoch change or tracking loss reset.</summary>
         public bool ResetFlagged { get; private set; }
+        /// <summary>Characters typed through the shared contact view so far.</summary>
+        public int TypedCharacterCount { get; private set; }
 
         long _leftRevision, _rightRevision;
         bool _hadLeftFrame, _hadRightFrame;
+        long _nextKeyboardEpisodeId = 1;
+
+        /// <summary>
+        /// r2 (review): the saved scene RUNS ITSELF — Update drives the same
+        /// TickLab the tests call. One tick per frame; nothing else drives
+        /// the displays.
+        /// </summary>
+        void Update()
+        {
+            TickLab();
+        }
 
         /// <summary>
         /// Runs ONE lab tick against the existing authorized route: reads the
@@ -75,13 +91,60 @@ namespace Neuralife.VirtualHand.Diagnostics
             _rightRevision = rightRevision;
 
             // ONE destructive drain per frame — the same array feeds the
-            // marker display and the batch counter (H08-103 r4 lesson).
+            // marker display, the batch counter AND the keyboard consumer
+            // (r2: one shared contact view, no isolated component feeds).
             FingerContactEvent[] batch = host.DrainFingerContactEvents();
             LastBatchContactEvents = batch != null ? batch.Length : 0;
             LightMarkers(batch);
+            FeedKeyboard(batch, leftFresh || rightFresh);
 
             UpdateTexts(leftFresh, rightFresh, ResetFlagged);
             return true;
+        }
+
+        /// <summary>
+        /// r2 (review): the SAME confirmed batch drives the keyboard. A
+        /// confirmed Down resolves its contact point against the canonical
+        /// board geometry; the resolved key becomes ONE HandleContactDown
+        /// call through the existing H12 ingress (episode id minted per
+        /// event; the ingress keeps its own dedup/geometry authority —
+        /// nothing is bypassed, no character is fabricated off-board).
+        /// </summary>
+        void FeedKeyboard(FingerContactEvent[] batch, bool anyFresh)
+        {
+            if (keyboardIngress == null || keyboardBoard == null || batch == null)
+                return;
+            if (!anyFresh) return; // stale frames never type
+            foreach (var e in batch)
+            {
+                if (e.Type != FingerContactEventType.Down) continue;
+                KeyboardLab.Finger? mapped = MapFinger(e.Hand, e.Finger);
+                if (mapped.HasValue == false) continue; // thumbs never type
+                if (!VirtualKeyboardGeometry.TryGetCandidate(
+                        e.Point, keyboardBoard,
+                        out VirtualKeyboardGeometry.Candidate candidate))
+                    continue; // off-board contact: nothing to type
+                long episode = _nextKeyboardEpisodeId++;
+                if (keyboardIngress.HandleContactDown(
+                        episode, mapped.Value, candidate.Key, e.Point))
+                {
+                    TypedCharacterCount++;
+                }
+            }
+        }
+
+        /// <summary>Bilateral contact hand+finger -> the keyboard's
+        /// left-to-right 8-finger ring. Thumbs never type on the canonical
+        /// board (null: skip the event).</summary>
+        static KeyboardLab.Finger? MapFinger(FingerContactHand hand,
+                                             FingerContactFinger finger)
+        {
+            if (finger == FingerContactFinger.Thumb)
+                return null; // thumbs never type
+            int index = (int)finger - 1; // Index..Little -> 0..3
+            return hand == FingerContactHand.Left
+                ? (KeyboardLab.Finger)index
+                : (KeyboardLab.Finger)(4 + index);
         }
 
         bool TryReadSide(SeatedHandSide side, ref long epoch, ref long revision,

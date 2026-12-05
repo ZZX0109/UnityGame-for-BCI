@@ -49,9 +49,20 @@ namespace Neuralife.VirtualHand.Editor
             var jointLabGo = new GameObject("JointPoseDisplay");
             jointLabGo.AddComponent<HandJointLab>();
 
-            // keyboard text pipeline (existing H12 components, reused)
+            // keyboard text pipeline (existing H12 components, reused):
+            // the board carries the canonical geometry, the ingress owns the
+            // episode/text buffer, and the orchestrator feeds BOTH from the
+            // shared confirmed contact batch (r2: no isolated component).
             var keyboardGo = new GameObject("KeyboardLab");
             var ingress = keyboardGo.AddComponent<KeyboardContactIngress>();
+            var board = new GameObject("CanonicalKeyboardBoard");
+            board.transform.position = new Vector3(0f, 0.02f, 0f);
+            ingress.board = board.transform;
+            var boardVisual = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            boardVisual.name = "KeyboardBoardSurface";
+            boardVisual.transform.SetParent(board.transform, false);
+            boardVisual.transform.localScale = new Vector3(0.44f, 0.01f, 0.15f);
+            Object.DestroyImmediate(boardVisual.GetComponent<Collider>());
 
             // the orchestrator: task-owned, wires the three views together
             var labGo = new GameObject("IntegratedHandCapabilityLab");
@@ -59,6 +70,7 @@ namespace Neuralife.VirtualHand.Editor
             lab.host = host;
             lab.inputRouter = router;
             lab.keyboardIngress = ingress;
+            lab.keyboardBoard = board.transform;
 
             var statusGo = new GameObject("LabStatus");
             statusGo.transform.position = new Vector3(-0.3f, 0.35f, 0.1f);
