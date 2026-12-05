@@ -289,6 +289,34 @@ namespace Neuralife.VirtualHand.H18
         }
 
         /// <summary>
+        /// hour19: replay-fed sampling. Drives the monitor from an ACCEPTED
+        /// H18-101 recording (the replay path is the authorized source, so
+        /// each frame's duration comes from the recording's own timestamps,
+        /// not from a live wall clock). Returns the sampled frame count.
+        /// </summary>
+        public int SampleFromReplay(GLMH18101Recording recording)
+        {
+            if (recording == null)
+                throw new ArgumentNullException(nameof(recording));
+            int sampled = 0;
+            double previousTimestampS = 0.0;
+            bool first = true;
+            foreach (var frame in recording.Frames)
+            {
+                if (!first)
+                {
+                    double duration = frame.TimestampSeconds - previousTimestampS;
+                    if (duration > 0.0) _monitor.RecordFrameDuration(duration);
+                }
+                previousTimestampS = frame.TimestampSeconds;
+                first = false;
+                sampled++;
+                _frames++;
+            }
+            return sampled;
+        }
+
+        /// <summary>
         /// Deterministic desktop monitoring report: annotates the scene,
         /// device, clock domain and every counter's source, then embeds the
         /// monitor's quantile summaries. This is the actual desktop report

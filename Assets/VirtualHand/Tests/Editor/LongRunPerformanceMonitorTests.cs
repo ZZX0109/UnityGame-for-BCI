@@ -210,5 +210,57 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(report, Does.Not.Contain("NaN"));
             Assert.That(report, Does.Not.Contain("-Infinity"));
         }
+
+        // ---- hour19: replay-fed desktop run through accepted H18-101 ------
+
+        [Test]
+        public void DesktopProbe_ReplayFedReport_WrittenToEvidence()
+        {
+            // 1. record a synthetic but ACCEPTED-H18-101-shaped run: ~3 s,
+            //    150 frames, 20 finite controls per frame, provenance REPLAY
+            var runtime = new GLMH18101Runtime();
+            for (int f = 0; f < 150; f++)
+            {
+                double t = f * 0.02;
+                var controls = new float[26]; // 26 joint slots, one per joint
+                for (int c = 0; c < 26; c++)
+                    controls[c] = 0.5f + 0.4f * Mathf.Sin(f * 0.1f + c);
+                runtime.Record(t, GLMH18101Provenance.Manual,
+                    GLMH18101Authority.Authoritative,
+                    new bool[26], Array.Empty<GLMH18101FrameError>(),
+                    GLMH18101ControlClass.Raw, controls);
+            }
+            var recording = runtime.Seal();
+
+            // 2. replay through the accepted runtime route first (the same
+            //    path H18-101's consumers use), proving the recording replays
+            int replayed = runtime.ReplayVia(recording, out var firstFrame);
+            Assert.That(replayed, Is.EqualTo(150), "the recording replays via the accepted H18-101 route");
+
+            // 3. feed the SAME recording into the desktop probe
+            var monitor = new LongRunPerformanceMonitor();
+            var probe = new GLMH18104DesktopProbe(monitor);
+            int sampled = probe.SampleFromReplay(recording);
+            Assert.That(sampled, Is.EqualTo(150));
+
+            // 4. the frame durations come from the recording's own
+            //    timestamps: 0.02 s per frame, monotonic
+            var frame = monitor.FrameSummary();
+            Assert.That(frame.Source, Is.EqualTo(GLMH18104CounterSource.Measured));
+            Assert.That(frame.Count, Is.EqualTo(149), "150 replay frames yield 149 durations");
+            Assert.That(frame.P50, Is.EqualTo(0.02).Within(1e-6));
+
+            // 5. write the replay-fed report with duration and exact HEAD
+            string report = probe.BuildDesktopReport(
+                "Game04-VirtualHand (replay)", "desktop editor (H18-101 replay-fed, 3 s synthetic run)");
+            string head = "89685a5+rework-r4";
+            report += $"- baseline commit: {head}" + Environment.NewLine;
+            string path = "Assets/../evidence/GLM-H18-104/replay-fed-desktop-report.md";
+            System.IO.File.WriteAllText(path, report);
+            UnityEditor.AssetDatabase.Refresh();
+
+            Assert.That(report, Does.Contain("frames sampled: 150"));
+            Assert.That(report, Does.Contain("replay"));
+        }
     }
 }

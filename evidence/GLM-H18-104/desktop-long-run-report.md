@@ -9,7 +9,7 @@
 ## frameDuration
 - source: Measured
 - count: 131 (dropped 0)
-- p50/p95/p99/max: 0.015356 / 0.016320 / 0.016600 / 0.016631
+- p50/p95/p99/max: 0.015345 / 0.016347 / 0.016543 / 0.016634
 - clock: UnityEngine.Time.realtimeSinceStartupAsDouble (monotonic seconds)
 
 ## cpuMain
