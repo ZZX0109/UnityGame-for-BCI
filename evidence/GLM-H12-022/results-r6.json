@@ -1,0 +1,14 @@
+{
+ "task": "GLM-H12-022",
+ "round": "r6",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "targeted-r6.xml",
+   "total": 6,
+   "passed": 6,
+   "failed": 0
+  }
+ ],
+ "notes": "r6 review closure (hour07): (1) TextDelta CONCURRENT attribution - when N tips open episodes in ONE frame and the text grows by N chars, each opener in channel order owns its own TextDelta event with its own character and LIVE episode id (r5 collapsed the frame into one delta owned by the newest episode); the aggregate path (Backspace/chord/open-close in one frame) stays a single honestly-attributed event. (2) Up trace entries now carry the REAL closed episode id, snapshotted BEFORE the frame (r5 logged 0 because LiveEpisodeId reads 0 once idle). (3) New PlayMode test SavedScene_SimultaneousDistinctFingers_BilateralLetters_AttributedIndependently drives TWO DISTINCT fingers per hand in the SAME authorized frame ('f'+'d' left, 'j'+'k' right) through the SAVED ContactTextLab scene and asserts: text 'fdjk' in channel order, four TextDelta events each with its own key + real actor channel + live episode id, non-space letters from BOTH hands, >=4 distinct actors, and every Up keeps a real episode id. Suite 6/6 PlayMode green."
+}

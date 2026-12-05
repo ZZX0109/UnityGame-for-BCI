@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="6" result="Passed" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-05 23:50:44Z" end-time="2026-12-05 23:50:45Z" duration="0.5187063">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="77" result="Passed" start-time="2026-12-05 23:50:44Z" end-time="2026-12-05 23:50:45Z" duration="0.518706" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1101" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261206/glm-h12-022/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="77" result="Passed" start-time="2026-12-05 23:50:44Z" end-time="2026-12-05 23:50:45Z" duration="0.512293" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="48312" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1102" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="73" result="Passed" start-time="2026-12-05 23:50:44Z" end-time="2026-12-05 23:50:45Z" duration="0.511580" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1103" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="73" result="Passed" start-time="2026-12-05 23:50:44Z" end-time="2026-12-05 23:50:45Z" duration="0.510939" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1105" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="21" result="Passed" start-time="2026-12-05 23:50:44Z" end-time="2026-12-05 23:50:45Z" duration="0.510348" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1077" name="GLM_H12_022ProductionBridgeTests" fullname="Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests" classname="Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-05 23:50:44Z" end-time="2026-12-05 23:50:45Z" duration="0.145508" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1079" name="AuthorizedGate_RefusesSourcelessFrames" fullname="Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests.AuthorizedGate_RefusesSourcelessFrames" methodname="AuthorizedGate_RefusesSourcelessFrames" classname="Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests" runstate="Runnable" seed="1447876875" result="Passed" start-time="2026-12-05 23:50:45Z" end-time="2026-12-05 23:50:45Z" duration="0.011161" asserts="0">
+                <properties />
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+]]></output>
+              </test-case>
+              <test-case id="1081" name="FunctionKeys_ShiftBackspaceRepeat_AreExposable" fullname="Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests.FunctionKeys_ShiftBackspaceRepeat_AreExposable" methodname="FunctionKeys_ShiftBackspaceRepeat_AreExposable" classname="Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests" runstate="Runnable" seed="2070699381" result="Passed" start-time="2026-12-05 23:50:45Z" end-time="2026-12-05 23:50:45Z" duration="0.002639" asserts="0">
+                <properties />
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+]]></output>
+              </test-case>
+              <test-case id="1080" name="RealUnseenText_FlowsThroughTheScenePath_WithSourceLabels" fullname="Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests.RealUnseenText_FlowsThroughTheScenePath_WithSourceLabels" methodname="RealUnseenText_FlowsThroughTheScenePath_WithSourceLabels" classname="Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests" runstate="Runnable" seed="2116633337" result="Passed" start-time="2026-12-05 23:50:45Z" end-time="2026-12-05 23:50:45Z" duration="0.005979" asserts="0">
+                <properties />
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+]]></output>
+              </test-case>
+              <test-case id="1078" name="SceneBuilder_ProducesSavedPlayableScene_WithWiring" fullname="Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests.SceneBuilder_ProducesSavedPlayableScene_WithWiring" methodname="SceneBuilder_ProducesSavedPlayableScene_WithWiring" classname="Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests" runstate="Runnable" seed="267886046" result="Passed" start-time="2026-12-05 23:50:45Z" end-time="2026-12-05 23:50:45Z" duration="0.119000" asserts="0">
+                <properties />
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1082" name="GLM_H12_022SceneTypingReceiptTests" fullname="Neuralife.VirtualHand.Tests.GLM_H12_022SceneTypingReceiptTests" classname="Neuralife.VirtualHand.Tests.GLM_H12_022SceneTypingReceiptTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-05 23:50:45Z" end-time="2026-12-05 23:50:45Z" duration="0.363776" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1084" name="SavedScene_SimultaneousDistinctFingers_BilateralLetters_AttributedIndependently" fullname="Neuralife.VirtualHand.Tests.GLM_H12_022SceneTypingReceiptTests.SavedScene_SimultaneousDistinctFingers_BilateralLetters_AttributedIndependently" methodname="SavedScene_SimultaneousDistinctFingers_BilateralLetters_AttributedIndependently" classname="Neuralife.VirtualHand.Tests.GLM_H12_022SceneTypingReceiptTests" runstate="Runnable" seed="2037313489" result="Passed" start-time="2026-12-05 23:50:45Z" end-time="2026-12-05 23:50:45Z" duration="0.189666" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+[HandRigDriver] HandProportions applied to 20 bones on Hand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on Hand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1083" name="SavedScene_TenTipUnseenText_ProducesReceipt" fullname="Neuralife.VirtualHand.Tests.GLM_H12_022SceneTypingReceiptTests.SavedScene_TenTipUnseenText_ProducesReceipt" methodname="SavedScene_TenTipUnseenText_ProducesReceipt" classname="Neuralife.VirtualHand.Tests.GLM_H12_022SceneTypingReceiptTests" runstate="Runnable" seed="1020617408" result="Passed" start-time="2026-12-05 23:50:45Z" end-time="2026-12-05 23:50:45Z" duration="0.170145" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+[HandRigDriver] HandProportions applied to 20 bones on Hand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on Hand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

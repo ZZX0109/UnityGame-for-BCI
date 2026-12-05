@@ -274,6 +274,138 @@ namespace Neuralife.VirtualHand.Tests
             yield return null;
         }
 
+        /// <summary>r6: builds ONE authorized frame carrying SEVERAL
+        /// simultaneously-valid distal tips of the same hand (the review's
+        /// "parallel fingers may enter in the same frame" case).</summary>
+        static HandTrackingFrame FrameMulti(SeatedHandSide side, string source,
+            double timestamp, Transform board,
+            params (FingertipIdentity.Kind kind, Vector3 world)[] tips)
+        {
+            var frame = new HandTrackingFrame
+            {
+                timestamp = timestamp,
+                side = side,
+                inputSource = source,
+                validityWindow = 1.0,
+                jointPoses = new Pose[32],
+                jointValidity = new bool[32],
+                isMirrored = false,
+            };
+            foreach (var (kind, world) in tips)
+            {
+                int slot = FingertipFrameIngress.DistalJointSlot(kind);
+                frame.jointPoses[slot] = new Pose(world, Quaternion.identity);
+                frame.jointValidity[slot] = true;
+            }
+            return frame;
+        }
+
+        [UnityTest]
+        public IEnumerator SavedScene_SimultaneousDistinctFingers_BilateralLetters_AttributedIndependently()
+        {
+            // r6 (review hour07): the receipt typed every letter through ONE
+            // right-hand finger and collapsed same-frame parallel fingers
+            // into a single delta. This test drives TWO DISTINCT fingers per
+            // hand IN THE SAME authorized frame, on BOTH hands, with
+            // non-space letters — then asserts the per-tip/episode
+            // attribution is independent and true.
+            double clock = Time.timeAsDouble + 1.0;
+            var board = _bridge.board;
+
+            // LEFT hand: index+middle dip on 'F'/'D' SIMULTANEOUSLY
+            var leftDown = FrameMulti(SeatedHandSide.Left, "scene:replay",
+                clock, board,
+                (FingertipIdentity.Kind.Index, KeyWorld('f', 0.006f, board)),
+                (FingertipIdentity.Kind.Middle, KeyWorld('d', 0.006f, board)));
+            Assert.That(_bridge.SubmitAuthorizedFrame(leftDown), Is.True,
+                "left simultaneous two-finger frame consumed");
+            clock += 0.08;
+            var leftUp = FrameMulti(SeatedHandSide.Left, "scene:replay",
+                clock, board,
+                (FingertipIdentity.Kind.Index, KeyWorld('f', -0.02f, board)),
+                (FingertipIdentity.Kind.Middle, KeyWorld('d', -0.02f, board)));
+            Assert.That(_bridge.SubmitAuthorizedFrame(leftUp), Is.True);
+            clock += 0.08;
+            yield return null;
+
+            // RIGHT hand: index+middle on 'J'/'K' — genuinely bilateral
+            // NON-SPACE letters on both sides of the board
+            var rightDown = FrameMulti(SeatedHandSide.Right, "scene:replay",
+                clock, board,
+                (FingertipIdentity.Kind.Index, KeyWorld('j', 0.006f, board)),
+                (FingertipIdentity.Kind.Middle, KeyWorld('k', 0.006f, board)));
+            Assert.That(_bridge.SubmitAuthorizedFrame(rightDown), Is.True,
+                "right simultaneous two-finger frame consumed");
+            clock += 0.08;
+            var rightUp = FrameMulti(SeatedHandSide.Right, "scene:replay",
+                clock, board,
+                (FingertipIdentity.Kind.Index, KeyWorld('j', -0.02f, board)),
+                (FingertipIdentity.Kind.Middle, KeyWorld('k', -0.02f, board)));
+            Assert.That(_bridge.SubmitAuthorizedFrame(rightUp), Is.True);
+            yield return null;
+
+            // the ONE final text: four letters in channel order
+            // (left index, left middle, right index, right middle)
+            Assert.That(_bridge.Text, Is.EqualTo("fdjk"),
+                "two same-frame fingers per hand each committed their own " +
+                "character in channel order (got '" + _bridge.Text + "')");
+
+            // per-tip independent attribution: FOUR TextDelta events, each
+            // naming ITS OWN actor and live episode with the RIGHT character
+            var expected = new (char key, int channel)[]
+            {
+                ('f', 1), // LeftIndex
+                ('d', 2), // LeftMiddle
+                ('j', 6), // RightIndex
+                ('k', 7), // RightMiddle
+            };
+            var deltas = new System.Collections.Generic.List<FingertipTextEvent>();
+            foreach (var e in _bridge.Trace)
+                if (e.Kind == "TextDelta") deltas.Add(e);
+            Assert.That(deltas.Count, Is.EqualTo(4),
+                "each concurrent opener owns its own TextDelta event (got " +
+                deltas.Count + ")");
+            for (int i = 0; i < 4 && i < deltas.Count; i++)
+            {
+                Assert.That(deltas[i].Key, Is.EqualTo(expected[i].key),
+                    "delta " + i + " carries its own character");
+                Assert.That(deltas[i].Tip.ChannelId,
+                    Is.EqualTo(expected[i].channel),
+                    "delta " + i + " names its REAL actor");
+                Assert.That(deltas[i].EpisodeId, Is.GreaterThan(0),
+                    "delta " + i + " carries a LIVE episode id");
+            }
+
+            // genuinely bilateral: non-space letters from BOTH hands
+            foreach (var sideTip in new[] { 0, 5 }) // left block, right block
+                Assert.That(deltas.Exists(d =>
+                        d.Tip.ChannelId >= sideTip &&
+                        d.Tip.ChannelId < sideTip + 5 && d.Key != ' '),
+                    Is.True,
+                    (sideTip == 0 ? "left" : "right") +
+                    "-hand NON-SPACE letters are attributed to a real " +
+                    "actor (bilateral typing proven)");
+
+            // no single-actor monopoly: at least 4 distinct actors typed
+            var distinctTips = new System.Collections.Generic.HashSet<int>();
+            foreach (var d in deltas) distinctTips.Add(d.Tip.ChannelId);
+            Assert.That(distinctTips.Count, Is.GreaterThanOrEqualTo(4),
+                "the letters come from four distinct fingertip actors, not " +
+                "one repeated finger");
+
+            // Up entries carry the REAL closed episode ids (r5 logged 0)
+            foreach (var e in _bridge.Trace)
+                if (e.Kind == "Up")
+                    Assert.That(e.EpisodeId, Is.GreaterThan(0),
+                        "the Up trace entry keeps the closed episode's REAL " +
+                        "id (channel " + e.Tip.ChannelId + ")");
+
+            Capture("h012022-r6-simultaneous-bilateral.png",
+                "ContactTextLab r6: same-frame parallel fingers on BOTH hands " +
+                "('f'+'d' left, 'j'+'k' right), independently attributed " +
+                "TextDelta per opener; text=[" + _bridge.Text + "]");
+        }
+
         static int Levenshtein(string a, string b)
         {
             var d = new int[a.Length + 1, b.Length + 1];

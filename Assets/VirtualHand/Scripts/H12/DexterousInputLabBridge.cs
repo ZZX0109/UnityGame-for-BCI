@@ -1,3 +1,6 @@
+// GLM-H12-022 r6: per-opener TextDelta attribution — every episode that
+// opened in a frame is traced independently (concurrent fingers each own
+// their character), and Up entries carry the REAL closed episode id.
 // GLM-H12-022 r2: the production scene bridge for dexterous keyboard text.
 // Wraps the accepted H12-106 FingertipFrameIngress (the frame-level
 // authorization + provenance + freshness gate and the ONE final-text view
@@ -91,9 +94,19 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
             // episode commits on Up, so the tip whose hold state flipped
             // in this frame and which remains held owns the delta).
             var heldBefore = new bool[10];
+            var episodeBefore = new long[10];
             for (int i = 0; i < 10; i++)
+            {
                 heldBefore[i] = frameIngress.IsHeld(
                     FingertipIdentity.All[i]);
+                // r6 (review hour07): the id is snapshotted BEFORE the
+                // frame so an Up trace entry carries the REAL closed
+                // episode id (LiveEpisodeId reads 0 once idle — r5's
+                // post-frame read always logged 0 on Up).
+                episodeBefore[i] = heldBefore[i]
+                    ? frameIngress.LiveEpisodeId(FingertipIdentity.All[i])
+                    : 0;
+            }
 
             int textBefore = frameIngress.Text.Length;
             bool accepted = frameIngress.SubmitFrame(frame);
@@ -120,7 +133,7 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
                 {
                     trace.Add(new FingertipTextEvent
                     {
-                        EpisodeId = 0, // closed: the id is consumed upstream
+                        EpisodeId = episodeBefore[i], // the REAL closed id
                         Tip = tip,
                         Kind = "Up",
                         Key = '\0',
@@ -138,18 +151,56 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
             if (accepted)
             {
                 CacheFrameTipPoses(frame);
-                if (frameIngress.Text.Length != textBefore)
+                string textAfter = frameIngress.Text;
+                int delta = textAfter.Length - textBefore;
+                if (delta != 0)
                 {
-                    var owner = OwningTip(heldBefore);
-                    trace.Add(new FingertipTextEvent
+                    // r6 (review hour07): EVERY concurrently opened episode
+                    // in this frame is traced INDEPENDENTLY — when N tips
+                    // opened and the text grew by N characters, opener k
+                    // in channel order owns character textBefore+k (the
+                    // ingress appends in channel order). r5 collapsed the
+                    // whole frame into ONE delta owned by the newest
+                    // episode, losing the parallel actors.
+                    var openers = new List<int>();
+                    for (int i = 0; i < 10; i++)
+                        if (!heldBefore[i] && frameIngress.IsHeld(
+                                FingertipIdentity.All[i]))
+                            openers.Add(i);
+                    if (delta > 0 && openers.Count == delta)
                     {
-                        EpisodeId = owner.episodeId,
-                        Tip = owner.tip,
-                        Kind = "TextDelta",
-                        Key = frameIngress.Text[frameIngress.Text.Length - 1],
-                        Timestamp = frame.timestamp,
-                        Source = lastSourceLabel,
-                    });
+                        for (int k = 0; k < openers.Count; k++)
+                        {
+                            var tip = FingertipIdentity.All[openers[k]];
+                            trace.Add(new FingertipTextEvent
+                            {
+                                EpisodeId = frameIngress.LiveEpisodeId(tip),
+                                Tip = tip,
+                                Kind = "TextDelta",
+                                Key = textAfter[textBefore + k],
+                                Timestamp = frame.timestamp,
+                                Source = lastSourceLabel,
+                            });
+                        }
+                    }
+                    else
+                    {
+                        // function-key/aggregate path (Backspace, chord,
+                        // open-close in one frame): one event attributed
+                        // through the newest-held rule, honestly.
+                        var owner = OwningTip(heldBefore);
+                        trace.Add(new FingertipTextEvent
+                        {
+                            EpisodeId = owner.episodeId,
+                            Tip = owner.tip,
+                            Kind = "TextDelta",
+                            Key = delta > 0
+                                ? textAfter[textAfter.Length - 1]
+                                : '',
+                            Timestamp = frame.timestamp,
+                            Source = lastSourceLabel,
+                        });
+                    }
                 }
             }
             return accepted;

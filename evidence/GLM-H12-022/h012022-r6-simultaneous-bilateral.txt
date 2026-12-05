@@ -1,0 +1,2 @@
+ContactTextLab r6: same-frame parallel fingers on BOTH hands ('f'+'d' left, 'j'+'k' right), independently attributed TextDelta per opener; text=[fdjk]
+captured from the SAVED Assets/VirtualHand/Scenes/ContactTextLab.unity (unaugmented scene path, world-space UI only)
