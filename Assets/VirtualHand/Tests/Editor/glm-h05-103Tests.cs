@@ -179,11 +179,11 @@ namespace Neuralife.VirtualHand.Tests
                 new[]
                 {
                     new GLMH05103SegmentBinding
-                    { SegmentKey = "left:index01", TargetBonePath = "rig/index01" },
+                    { SegmentKey = "left:index01", TargetBonePath = "rig/index01", SourceJointId = 1 },
                     new GLMH05103SegmentBinding
-                    { SegmentKey = "left:index02", TargetBonePath = "rig/index02" },
+                    { SegmentKey = "left:index02", TargetBonePath = "rig/index02", SourceJointId = 2 },
                     new GLMH05103SegmentBinding
-                    { SegmentKey = "left:thumb01", TargetBonePath = "rig/thumb01" },
+                    { SegmentKey = "left:thumb01", TargetBonePath = "rig/thumb01", SourceJointId = 3 },
                 });
             var report = adapter.BuildMapping(profile);
             Assert.That(report.Refusal, Is.EqualTo(GLMH05103Refusal.None));
@@ -205,9 +205,9 @@ namespace Neuralife.VirtualHand.Tests
                 new[]
                 {
                     new GLMH05103SegmentBinding
-                    { SegmentKey = "right:index01", TargetBonePath = "rig/index01" },
+                    { SegmentKey = "right:index01", TargetBonePath = "rig/index01", SourceJointId = 1 },
                     new GLMH05103SegmentBinding
-                    { SegmentKey = "right:middle03", TargetBonePath = "rig/middle03" },
+                    { SegmentKey = "right:middle03", TargetBonePath = "rig/middle03", SourceJointId = 2 },
                 });
             var report = adapter.BuildMapping(scaled);
             Assert.That(report.Refusal, Is.EqualTo(GLMH05103Refusal.None));
@@ -225,9 +225,9 @@ namespace Neuralife.VirtualHand.Tests
                 new[]
                 {
                     new GLMH05103SegmentBinding
-                    { SegmentKey = "left:index01", TargetBonePath = "rig/index01" },
+                    { SegmentKey = "left:index01", TargetBonePath = "rig/index01", SourceJointId = 1 },
                     new GLMH05103SegmentBinding
-                    { SegmentKey = "left:doesnotexist", TargetBonePath = "rig/none" },
+                    { SegmentKey = "left:doesnotexist", TargetBonePath = "rig/none", SourceJointId = 2 },
                 });
             var report = adapter.BuildMapping(profile);
             Assert.That(report.Refusal,
@@ -258,6 +258,7 @@ namespace Neuralife.VirtualHand.Tests
                 {
                     SegmentKey = "left:index01",
                     TargetBonePath = "rig/index01",
+                    SourceJointId = 1,
                     ScaleOverride = 0f,
                 },
             };
@@ -285,20 +286,15 @@ namespace Neuralife.VirtualHand.Tests
             var report = adapter.BuildMapping(BuildProfile(SeatedHandSide.Right));
             Assert.That(report.Refusal, Is.EqualTo(GLMH05103Refusal.None));
 
-            // (a) Empty source maps: every bone falls back to the open
-            // pose — the proposal IS the open local rotation.
-            var rest = adapter.ProposeRetargetedLocalRotations(rig, report,
-                new Dictionary<int, Quaternion>(),
-                new Dictionary<int, Quaternion>());
-            Assert.That(rest.Count, Is.EqualTo(rig.bones.Length));
-            for (int i = 0; i < rig.bones.Length; i++)
-            {
-                Assert.That(IsFinite(rest[rig.bones[i].path]), Is.True,
-                    rig.bones[i].path + " proposal must be finite");
-                Assert.That(Quaternion.Angle(rest[rig.bones[i].path],
-                    openLocals[i]), Is.LessThan(0.01f),
-                    rig.bones[i].path + " stays at the open pose");
-            }
+            // (a) Empty source maps with 14 MAPPED segments: a hard
+            // refusal (r4) — mapped joints are never silently left at
+            // the open pose.
+            Assert.Throws<System.ArgumentException>(() =>
+                adapter.ProposeRetargetedLocalRotations(rig, report,
+                    new Dictionary<int, Quaternion>(),
+                    new Dictionary<int, Quaternion>()),
+                "mapped segments without source samples must throw, " +
+                "never fall back to the open pose");
 
             // (b) A real source pose — 30 degrees of curl around X on the
             // 14 MAPPED source joints, with the SOURCE bind declared
@@ -329,6 +325,16 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.That(Quaternion.Angle(driven[m.TargetBonePath],
                     openLocals[boneIndex]), Is.GreaterThan(1f),
                     m.SegmentKey + " moved off the open pose");
+            }
+
+            // Bones OUTSIDE the mapping keep the open pose (provenance
+            // "bind") — the fallback is legitimate only there.
+            for (int i = 0; i < rig.bones.Length; i++)
+            {
+                if (mappedPaths.Contains(rig.bones[i].path)) continue;
+                Assert.That(Quaternion.Angle(driven[rig.bones[i].path],
+                    openLocals[i]), Is.LessThan(0.01f),
+                    rig.bones[i].path + " stays at the open pose");
             }
 
             // (c) A DIFFERENT source pose yields a DIFFERENT proposal on
@@ -371,10 +377,11 @@ namespace Neuralife.VirtualHand.Tests
             var report = adapter.BuildMapping(BuildProfile(SeatedHandSide.Right));
             Assert.That(report.Refusal, Is.EqualTo(GLMH05103Refusal.None));
 
-            // Source joints 1..14 ARE driven with a real curl: an
-            // implementation that guessed the pairing from the target
-            // bone array position would move the bound bone. It must
-            // keep the open pose instead (provenance "bind").
+            // r4: an UNMAPPED-side bone keeps the open pose. The mapping
+            // itself stays accepted here (the refusal vocabulary governs
+            // the mapping, not the source maps), so the proposal call
+            // itself must throw instead of silently falling back — the
+            // joint was explicitly mapped, just never sampled.
             var curl = Quaternion.AngleAxis(30f, Vector3.right);
             var sourceLocals = new Dictionary<int, Quaternion>();
             var sourceBinds = new Dictionary<int, Quaternion>();
@@ -383,13 +390,139 @@ namespace Neuralife.VirtualHand.Tests
                 sourceLocals[jointId] = curl;
                 sourceBinds[jointId] = Quaternion.identity;
             }
-            var proposals = adapter.ProposeRetargetedLocalRotations(rig, report,
-                sourceLocals, sourceBinds);
-            int bound = System.Array.FindIndex(rig.bones,
-                b => b.path == bindings[0].TargetBonePath);
-            Assert.That(Quaternion.Angle(proposals[bindings[0].TargetBonePath],
-                rig.bones[bound].openLocal), Is.LessThan(0.01f),
-                "an undriven source joint keeps the open pose — never guessed");
+            Assert.Throws<System.ArgumentException>(() =>
+                adapter.ProposeRetargetedLocalRotations(rig, report,
+                    sourceLocals, sourceBinds),
+                "a mapped segment without source samples is a hard refusal, " +
+                "never a silent open-pose fallback");
+        }
+
+        // ---- r4: binding-integrity adversarial tests ----
+
+        [Test]
+        public void NonPositiveSourceJointId_IsRefused()
+        {
+            var rig = Resources.Load<ElenaNativeRigProfile>(
+                "Rig/ElenaFF/ElenaNativeRig_R");
+            Assert.That(rig, Is.Not.Null);
+            foreach (int jointId in new[] { 0, -3 })
+            {
+                var adapter = new GLMH05103RetargetAdapter(SeatedHandSide.Right,
+                    new[]
+                    {
+                        new GLMH05103SegmentBinding
+                        {
+                            SegmentKey = "right:index01",
+                            TargetBonePath = FindBonePath(rig, "index_01"),
+                            SourceJointId = jointId,
+                        },
+                    });
+                var report = adapter.BuildMapping(BuildProfile(SeatedHandSide.Right));
+                Assert.That(report.Refusal,
+                    Is.EqualTo(GLMH05103Refusal.InvalidSourceJointId),
+                    "SourceJointId " + jointId + " must be a typed refusal");
+                Assert.That(report.Segments[0].Mapped, Is.False);
+                Assert.That(report.RefusalDetail, Does.Contain("positive"));
+            }
+        }
+
+        [Test]
+        public void EmptyTargetBonePath_IsRefused()
+        {
+            var profile = BuildProfile(SeatedHandSide.Right);
+            var adapter = new GLMH05103RetargetAdapter(SeatedHandSide.Right,
+                new[]
+                {
+                    new GLMH05103SegmentBinding
+                    {
+                        SegmentKey = "right:index01",
+                        TargetBonePath = "   ",
+                        SourceJointId = 1,
+                    },
+                });
+            var report = adapter.BuildMapping(profile);
+            Assert.That(report.Refusal,
+                Is.EqualTo(GLMH05103Refusal.InvalidTargetBonePath),
+                "an empty/whitespace target path is a typed refusal");
+            Assert.That(report.Segments[0].Mapped, Is.False);
+            Assert.That(report.RefusalDetail, Does.Contain("non-empty"));
+        }
+
+        [Test]
+        public void DuplicateTargetBonePath_IsRefusedAndNeverLastWriteWins()
+        {
+            var rig = Resources.Load<ElenaNativeRigProfile>(
+                "Rig/ElenaFF/ElenaNativeRig_R");
+            Assert.That(rig, Is.Not.Null);
+            string path = FindBonePath(rig, "index_01");
+            var adapter = new GLMH05103RetargetAdapter(SeatedHandSide.Right,
+                new[]
+                {
+                    new GLMH05103SegmentBinding
+                    { SegmentKey = "right:index01", TargetBonePath = path, SourceJointId = 1 },
+                    new GLMH05103SegmentBinding
+                    { SegmentKey = "right:middle01", TargetBonePath = path, SourceJointId = 2 },
+                });
+            var report = adapter.BuildMapping(BuildProfile(SeatedHandSide.Right));
+            Assert.That(report.Refusal,
+                Is.EqualTo(GLMH05103Refusal.DuplicateTargetBonePath),
+                "a duplicated target path must be refused, not last-write-wins");
+            Assert.That(report.Segments[0].Mapped, Is.True,
+                "the first binding stays mapped");
+            Assert.That(report.Segments[1].Mapped, Is.False,
+                "the duplicate binding is refused");
+            Assert.That(report.RefusalDetail, Does.Contain("more than once"));
+        }
+
+        [Test]
+        public void DuplicateSourceJointId_IsRefused()
+        {
+            var rig = Resources.Load<ElenaNativeRigProfile>(
+                "Rig/ElenaFF/ElenaNativeRig_R");
+            Assert.That(rig, Is.Not.Null);
+            var adapter = new GLMH05103RetargetAdapter(SeatedHandSide.Right,
+                new[]
+                {
+                    new GLMH05103SegmentBinding
+                    { SegmentKey = "right:index01", TargetBonePath = FindBonePath(rig, "index_01"), SourceJointId = 5 },
+                    new GLMH05103SegmentBinding
+                    { SegmentKey = "right:middle01", TargetBonePath = FindBonePath(rig, "middle_01"), SourceJointId = 5 },
+                });
+            var report = adapter.BuildMapping(BuildProfile(SeatedHandSide.Right));
+            Assert.That(report.Refusal,
+                Is.EqualTo(GLMH05103Refusal.DuplicateSourceJointId),
+                "one source joint cannot drive two target bones");
+            Assert.That(report.RefusalDetail, Does.Contain("more than once"));
+        }
+
+        [Test]
+        public void Propose_DuplicateMappedTargetPath_ThrowsNotLastWriteWins()
+        {
+            var rig = Resources.Load<ElenaNativeRigProfile>(
+                "Rig/ElenaFF/ElenaNativeRig_R");
+            Assert.That(rig, Is.Not.Null);
+            // Forge a report that passed an earlier gate but carries two
+            // MAPPED segments for the same target path: the proposal side
+            // must still defend itself (defence in depth, r4).
+            string path = FindBonePath(rig, "index_01");
+            var report = new GLMH05103RetargetReport
+            {
+                Refusal = GLMH05103Refusal.None,
+                Segments = new[]
+                {
+                    new GLMH05103SegmentMapping
+                    { SegmentKey = "right:index01", TargetBonePath = path, SourceJointId = 1, Mapped = true },
+                    new GLMH05103SegmentMapping
+                    { SegmentKey = "right:middle01", TargetBonePath = path, SourceJointId = 2, Mapped = true },
+                },
+            };
+            var adapter = new GLMH05103RetargetAdapter(SeatedHandSide.Right,
+                new GLMH05103SegmentBinding[0]);
+            var locals = new Dictionary<int, Quaternion> { { 1, Quaternion.identity }, { 2, Quaternion.identity } };
+            var binds = new Dictionary<int, Quaternion> { { 1, Quaternion.identity }, { 2, Quaternion.identity } };
+            Assert.Throws<System.ArgumentException>(() =>
+                adapter.ProposeRetargetedLocalRotations(rig, report, locals, binds),
+                "duplicate mapped target paths must throw, never last-write-wins");
         }
 
         // ---- r2: hour17 rework — residuals against REAL geometry ----

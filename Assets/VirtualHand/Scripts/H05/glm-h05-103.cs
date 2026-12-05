@@ -32,6 +32,10 @@ namespace Neuralife.VirtualHand.H05
         ZeroOrNegativeScale,
         MissingBonePath,
         MissingSegments,
+        InvalidSourceJointId,
+        InvalidTargetBonePath,
+        DuplicateTargetBonePath,
+        DuplicateSourceJointId,
     }
 
     /// <summary>One configured source-to-target segment binding.</summary>
@@ -116,6 +120,11 @@ namespace Neuralife.VirtualHand.H05
             var mappings = new List<GLMH05103SegmentMapping>();
             var refusals = new List<string>();
             GLMH05103Refusal overall = GLMH05103Refusal.None;
+            // The explicit source-to-target mapping must stay a clean
+            // bijection-quality pairing: every binding declares a positive
+            // source joint and a non-empty unique target path (r4).
+            var seenTargetPaths = new HashSet<string>(StringComparer.Ordinal);
+            var seenSourceJoints = new HashSet<int>();
             foreach (var binding in _bindings)
             {
                 var m = new GLMH05103SegmentMapping
@@ -124,6 +133,46 @@ namespace Neuralife.VirtualHand.H05
                     TargetBonePath = binding.TargetBonePath,
                     SourceJointId = binding.SourceJointId,
                 };
+                if (binding.SourceJointId <= 0)
+                {
+                    m.Mapped = false;
+                    m.Refusal = "source joint id must be positive (1-based)";
+                    refusals.Add((binding.SegmentKey ?? "?") + ": " + m.Refusal);
+                    if (overall == GLMH05103Refusal.None)
+                        overall = GLMH05103Refusal.InvalidSourceJointId;
+                    mappings.Add(m);
+                    continue;
+                }
+                if (string.IsNullOrWhiteSpace(binding.TargetBonePath))
+                {
+                    m.Mapped = false;
+                    m.Refusal = "target bone path must be a non-empty Elena bone path";
+                    refusals.Add((binding.SegmentKey ?? "?") + ": " + m.Refusal);
+                    if (overall == GLMH05103Refusal.None)
+                        overall = GLMH05103Refusal.InvalidTargetBonePath;
+                    mappings.Add(m);
+                    continue;
+                }
+                if (!seenTargetPaths.Add(binding.TargetBonePath))
+                {
+                    m.Mapped = false;
+                    m.Refusal = "target bone path is bound more than once";
+                    refusals.Add(binding.SegmentKey + ": " + m.Refusal);
+                    if (overall == GLMH05103Refusal.None)
+                        overall = GLMH05103Refusal.DuplicateTargetBonePath;
+                    mappings.Add(m);
+                    continue;
+                }
+                if (!seenSourceJoints.Add(binding.SourceJointId))
+                {
+                    m.Mapped = false;
+                    m.Refusal = "source joint id is bound more than once";
+                    refusals.Add(binding.SegmentKey + ": " + m.Refusal);
+                    if (overall == GLMH05103Refusal.None)
+                        overall = GLMH05103Refusal.DuplicateSourceJointId;
+                    mappings.Add(m);
+                    continue;
+                }
                 if (string.IsNullOrWhiteSpace(binding.SegmentKey) ||
                     !profile.Segments.TryGetValue(binding.SegmentKey,
                         out var value))
@@ -183,10 +232,12 @@ namespace Neuralife.VirtualHand.H05
         /// The source bind comes from the SOURCE skeleton
         /// (sourceJointIdToBindLocal), distinct from the target open
         /// pose: delta = srcLocal * conj(srcBind) and the proposal is
-        /// delta * targetOpenLocal. A target bone whose bound source
-        /// joint is not present in the source maps keeps the open pose
-        /// (provenance "bind") — never guessed from another joint.
-        /// No Transform is written.
+        /// delta * targetOpenLocal. A mapped segment whose source joint
+        /// or bind is ABSENT is a hard ArgumentException (r4): mapped
+        /// joints are never silently left at the open pose. Only bones
+        /// outside the mapping keep the open pose (provenance "bind").
+        /// Duplicate mapped target paths are refused outright — no
+        /// last-write-wins. No Transform is written.
         /// </summary>
         public System.Collections.Generic.Dictionary<string, Quaternion>
             ProposeRetargetedLocalRotations(
@@ -210,14 +261,33 @@ namespace Neuralife.VirtualHand.H05
                     "before proposing", nameof(mapping));
 
             // The explicit source-to-target key mapping, resolved to
-            // target-path -> source-joint pairs (duplicate target paths:
-            // the last binding wins and is reported by the mapping).
+            // target-path -> source-joint pairs. A MAPPED segment whose
+            // source joint or bind is absent from the source maps is a
+            // hard error (r4): silently falling back to the open pose
+            // would fabricate an "unmapped" result for a segment the
+            // caller explicitly mapped.
             var targetPathToSourceJoint =
                 new System.Collections.Generic.Dictionary<string, int>(
                     StringComparer.Ordinal);
             foreach (var m in mapping.Segments)
-                if (m.Mapped && !string.IsNullOrEmpty(m.TargetBonePath))
-                    targetPathToSourceJoint[m.TargetBonePath] = m.SourceJointId;
+            {
+                if (!m.Mapped || string.IsNullOrEmpty(m.TargetBonePath))
+                    continue;
+                if (targetPathToSourceJoint.ContainsKey(m.TargetBonePath))
+                    throw new ArgumentException(
+                        "the mapping binds target bone path '" +
+                        m.TargetBonePath + "' more than once: the " +
+                        "source-to-target pairing must stay unique",
+                        nameof(mapping));
+                if (!sourceJointIdToLocal.ContainsKey(m.SourceJointId) ||
+                    !sourceJointIdToBindLocal.ContainsKey(m.SourceJointId))
+                    throw new ArgumentException(
+                        "mapped segment '" + m.SegmentKey + "' (source joint " +
+                        m.SourceJointId + ") has no source local/bind sample: " +
+                        "mapped joints are never silently left at the open pose",
+                        nameof(sourceJointIdToLocal));
+                targetPathToSourceJoint[m.TargetBonePath] = m.SourceJointId;
+            }
 
             string[] bonePaths;
             var runtime = GLMH05101Runtime.FromElenaProfile(targetRig, out bonePaths);

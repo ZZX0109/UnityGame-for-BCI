@@ -4,7 +4,7 @@
   "date": "2026-12-05",
   "runner": "glm-5.3-flash (ZCode GLM-01 run)",
   "baseline": "agent/glm-h05-103-ready-20261205@6f42935 (clean merged H01-104/H05-101 heads)",
-  "specVersion": 4,
+  "specVersion": 5,
   "deliverables": {
     "added": [
       "Assets/VirtualHand/Scripts/H05/glm-h05-103.cs (task-owned: GLMH05103RetargetAdapter + GLMH05103SegmentBinding + typed GLMH05103Refusal vocabulary + GLMH05103RetargetReport)",
@@ -23,16 +23,16 @@
   "testRun": {
     "command": "Unity 2022.3.62f3c1 -batchmode -runTests -testPlatform EditMode -testFilter Neuralife.VirtualHand.Tests.GLMH05103RetargetTests",
     "exitCode": 0,
-    "total": 8,
-    "passed": 8,
+    "total": 13,
+    "passed": 13,
     "failed": 0,
-    "fullRegression": "577/577 EditMode tests passed (same worktree, no -testFilter)",
+    "fullRegression": "582/582 EditMode tests passed (same worktree, no -testFilter)",
     "artifacts": [
-      "evidence/GLM-H05-103/targeted-r3.xml",
-      "evidence/GLM-H05-103/targeted-r3.log"
+      "evidence/GLM-H05-103/targeted-r4.xml",
+      "evidence/GLM-H05-103/targeted-r4.log"
     ]
   },
-  "userCapability": "A hand-shape calibration captured for one person can now DRIVE a different Elena rig through an explicitly paired source-joint-to-target-bone map: which source joint moves which target bone is decided by the configured mapping (not bone order), the source skeleton declares its own bind, undriven joints stay at the open pose instead of being guessed, and segment-length residuals are measured against the actual rig transforms. No production file was changed.",
+  "userCapability": "A hand-shape calibration drives a different Elena rig only through a CLEAN explicit mapping: every binding must declare a positive source joint and a unique non-empty target bone path, one source joint may not drive two bones, and a mapped joint without source samples aborts the proposal with a typed error instead of silently rendering the open pose. Invalid configurations are refused at build time or throw at propose time — the zero-silent-unmapped contract is enforced end to end.",
   "scopeHonesty": "task-owned new files only; no device/clinical claims; synthetic profiles and the real Elena rig profile only.",
   "rework2": {
     "trigger": "MSG-CODEX-H05-103-REWORK-H17-20261205 (hour17 review findings)",
@@ -57,5 +57,23 @@
       "Left-side evidence honestly labelled: the left rig is a SYNTHETIC programmatic mirror (no independent left asset ships); test renamed RightReal_LeftSyntheticMirror_FourteenSegments_Residuals and the receipt says so."
     ],
     "kept": "r1/r2 mapping-refusal contract and real-geometry residual semantics unchanged; r2 exact-math assertions now composed through the distinct source bind."
+  },
+  "rework4": {
+    "trigger": "review of r3 commit cbf2845: BuildMapping accepted SourceJointId<=0, empty or duplicate TargetBonePath; ProposeRetargetedLocalRotations used last-write-wins for duplicate target paths and silently fell back to the open pose for mapped-but-unsampled joints",
+    "changes": [
+      "BuildMapping per-binding integrity gates BEFORE the segment-key lookup: SourceJointId <= 0 -> InvalidSourceJointId; empty/whitespace TargetBonePath -> InvalidTargetBonePath; duplicate target path -> DuplicateTargetBonePath (first binding stays mapped, the duplicate is refused per segment); duplicate source joint -> DuplicateSourceJointId. Four new typed refusal vocabulary entries.",
+      "ProposeRetargetedLocalRotations: duplicate MAPPED target paths throw ArgumentException (defence in depth, no last-write-wins); a mapped segment whose source joint lacks a local or bind sample throws — mapped joints are NEVER silently left at the open pose. Only bones outside the mapping keep the open pose.",
+      "Doc comment updated to the r4 contract."
+    ],
+    "tests": [
+      "NonPositiveSourceJointId_IsRefused (0 and -3, detail mentions \"positive\")",
+      "EmptyTargetBonePath_IsRefused (whitespace path, detail mentions \"non-empty\")",
+      "DuplicateTargetBonePath_IsRefusedAndNeverLastWriteWins (first mapped, duplicate refused, detail \"more than once\")",
+      "DuplicateSourceJointId_IsRefused",
+      "Propose_DuplicateMappedTargetPath_ThrowsNotLastWriteWins (forged report: defence in depth)",
+      "UndrivenSourceJoint_KeepsOpenPose_NotGuessed rewritten: mapped-but-unsampled now throws; plus mapping-external bones verified to stay at open in RealElenaRig_SourceMotion",
+      "r1/r3 tests updated with explicit positive SourceJointId values (the r4 contract makes the zero default a refusal)"
+    ],
+    "kept": "honest synthetic-left label, mapping-governed source pairing, source-skeleton bind, real-geometry residuals — all r3 semantics unchanged."
   }
 }
