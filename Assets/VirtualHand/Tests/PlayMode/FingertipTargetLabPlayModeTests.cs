@@ -100,6 +100,17 @@ namespace Neuralife.VirtualHand.PlayTests
             _camera.clearFlags = CameraClearFlags.SolidColor;
             _camera.backgroundColor = new Color(0.08f, 0.09f, 0.12f);
             _camera.fieldOfView = 55f;
+
+            // r13 (review): the saved scene ships its own "Main Camera"; two
+            // MainCamera-tagged cameras make Camera.main ambiguous, and the
+            // runner's per-frame label LookAt pointed the labels at the
+            // WRONG one — they rendered horizontally mirrored in the r12
+            // captures. Deactivate every main-tagged camera except the
+            // harness one so the runner's labels billboard at THIS camera.
+            foreach (var staleCam in UnityEngine.Object.FindObjectsOfType<Camera>(true))
+                if (staleCam != null && staleCam != _camera &&
+                    staleCam.CompareTag("MainCamera"))
+                    staleCam.gameObject.SetActive(false);
         }
 
         [UnityTearDown]
@@ -252,12 +263,16 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(handles.Length, Is.GreaterThanOrEqualTo(9),
                 "the saved scene carries the target handles; found: " + foundPairs);
             FingertipTargetHandle rIndexHandle = null, lMiddleHandle = null;
+            var pairDump = new System.Text.StringBuilder();
             foreach (var h in handles)
             {
+                pairDump.Append(h.Side).Append(':').Append(h.Digit)
+                    .Append(h.gameObject.activeInHierarchy ? " on;" : " OFF;");
                 if (h.Side == "R" && h.Digit == 1) rIndexHandle = h;
                 if (h.Side == "L" && h.Digit == 2) lMiddleHandle = h;
             }
-            Assert.That(rIndexHandle, Is.Not.Null, "right index handle present");
+            Assert.That(rIndexHandle, Is.Not.Null,
+                "right index handle present; pairs: " + pairDump);
             Assert.That(lMiddleHandle, Is.Not.Null, "left middle handle present");
 
             // Reachable targets: a 2 cm pull along each chain's MEASURED
