@@ -7,10 +7,16 @@
 - provenance: desktop/editor measurement only
 
 ## frameDuration
-- source: Measured
+- source: Unsupported
+- count: 0 (dropped 0)
+- p50/p95/p99/max: 0.000000 / 0.000000 / 0.000000 / 0.000000
+- clock: UnityEngine.Time.realtimeSinceStartupAsDouble (monotonic seconds)
+
+## frameDuration
+- source: ReplaySynthetic
 - count: 149 (dropped 0)
 - p50/p95/p99/max: 0.020000 / 0.020000 / 0.020000 / 0.020000
-- clock: UnityEngine.Time.realtimeSinceStartupAsDouble (monotonic seconds)
+- clock: H18-101 recording timestamps (monotonic seconds)
 
 ## cpuMain
 - source: Unsupported

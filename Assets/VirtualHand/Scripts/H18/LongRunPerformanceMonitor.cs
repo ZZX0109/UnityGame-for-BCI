@@ -12,6 +12,10 @@ namespace Neuralife.VirtualHand.H18
         Measured = 0,
         /// <summary>The platform does not expose the counter in this build.</summary>
         Unsupported = 1,
+        /// <summary>Derived from an H18-101 recording's own timestamps —
+        /// the durations are real replay data, but the clock is the
+        /// RECORDING's, not the live wall clock (hour20).</summary>
+        ReplaySynthetic = 2,
     }
 
     /// <summary>One latency sample: paired event timestamps on one declared
@@ -55,6 +59,7 @@ namespace Neuralife.VirtualHand.H18
     {
         readonly string _clockDomain;
         readonly Ring _frame;
+        readonly Ring _replayFrame;
         readonly Ring _cpuMain;
         readonly Ring _cpuRender;
         readonly Ring _gcDelta;
@@ -71,6 +76,7 @@ namespace Neuralife.VirtualHand.H18
             _clockDomain = clockDomain ?? throw new ArgumentNullException(
                 nameof(clockDomain));
             _frame = new Ring(capacity, _clockDomain);
+            _replayFrame = new Ring(capacity, "H18-101 recording timestamps (monotonic seconds)");
             _cpuMain = new Ring(capacity, _clockDomain);
             _cpuRender = new Ring(capacity, _clockDomain);
             _gcDelta = new Ring(capacity, _clockDomain);
@@ -137,6 +143,18 @@ namespace Neuralife.VirtualHand.H18
 
         public GLMH18104Summary FrameSummary() =>
             _frame.Summarise("frameDuration", GLMH18104CounterSource.Measured);
+
+        /// <summary>The replay-fed frame summary: the clock is the
+        /// RECORDING's, the source is ReplaySynthetic — hour20 requires
+        /// this never to be conflated with the live wall clock.</summary>
+        public GLMH18104Summary ReplayFrameSummary() =>
+            _replayFrame.Summarise("frameDuration",
+                GLMH18104CounterSource.ReplaySynthetic);
+
+        /// <summary>Record one replay frame duration (seconds, finite
+        /// positive) onto the replay-clock ring.</summary>
+        public void RecordReplayFrameDuration(double seconds) =>
+            _replayFrame.Add(RequirePositive(seconds, nameof(seconds)));
         public GLMH18104Summary CpuMainSummary() =>
             _cpuMain.Summarise("cpuMain", GLMH18104CounterSource.Measured);
         public GLMH18104Summary CpuRenderSummary() =>
@@ -306,7 +324,9 @@ namespace Neuralife.VirtualHand.H18
                 if (!first)
                 {
                     double duration = frame.TimestampSeconds - previousTimestampS;
-                    if (duration > 0.0) _monitor.RecordFrameDuration(duration);
+                    // hour20: durations land on the REPLAY ring — their
+                    // clock is the recording's, never the live wall clock
+                    if (duration > 0.0) _monitor.RecordReplayFrameDuration(duration);
                 }
                 previousTimestampS = frame.TimestampSeconds;
                 first = false;
@@ -335,6 +355,7 @@ namespace Neuralife.VirtualHand.H18
             sb.AppendLine("- provenance: desktop/editor measurement only");
             sb.AppendLine();
             Append(sb, _monitor.FrameSummary());
+            Append(sb, _monitor.ReplayFrameSummary());
             Append(sb, _monitor.CpuMainSummary());
             Append(sb, _monitor.CpuRenderSummary());
             Append(sb, _monitor.ManagedHeapDeltaSummary());

@@ -1,7 +1,7 @@
 {
  "task": "GLM-H18-104",
- "run": "r4 (rework hour19)",
- "generated_at": "2026-12-05T19:49:37+08:00",
+ "run": "r5 (rework hour20)",
+ "generated_at": "2026-12-05T20:44:58+08:00",
  "test_filter": "Neuralife.VirtualHand.Tests.LongRunPerformanceMonitorTests",
  "platform": "EditMode",
  "unity": "2022.3.62f3c1",
@@ -12,77 +12,77 @@
   {
    "name": "DesktopProbe_RealSampledReport_WrittenToEvidence",
    "result": "Passed",
-   "duration_ms": 2042.96
+   "duration_ms": 2040.04
   },
   {
    "name": "DesktopProbe_ReplayFedReport_WrittenToEvidence",
    "result": "Passed",
-   "duration_ms": 14.0
+   "duration_ms": 14.21
   },
   {
    "name": "DesktopProbe_SamplesRealClocks_IntoTheMonitor",
    "result": "Passed",
-   "duration_ms": 0.48
+   "duration_ms": 0.44
   },
   {
    "name": "DesktopReport_AnnotatesSceneDeviceClock_AndCounterSources",
    "result": "Passed",
-   "duration_ms": 0.22
+   "duration_ms": 0.2
   },
   {
    "name": "EmptyMonitor_ReportsUnsupported_NotZero",
    "result": "Passed",
-   "duration_ms": 0.13
+   "duration_ms": 0.11
   },
   {
    "name": "FrameDuration_RejectsZeroNegativeAndNonFinite",
    "result": "Passed",
-   "duration_ms": 0.6
+   "duration_ms": 0.52
   },
   {
    "name": "GpuMeasured_WhenSamplesRecorded",
    "result": "Passed",
-   "duration_ms": 0.14
+   "duration_ms": 0.22
   },
   {
    "name": "GpuUnsupported_IsDeclaredNotFabricated",
    "result": "Passed",
-   "duration_ms": 0.11
+   "duration_ms": 0.13
   },
   {
    "name": "LatencyPair_RejectsNonFiniteTimestamps",
    "result": "Passed",
-   "duration_ms": 0.23
+   "duration_ms": 0.25
   },
   {
    "name": "LatencyPairing_RejectsNegativeLatency",
    "result": "Passed",
-   "duration_ms": 0.19
+   "duration_ms": 0.2
   },
   {
    "name": "NonFiniteAndNegativeSamples_AreRefused",
    "result": "Passed",
-   "duration_ms": 0.16
+   "duration_ms": 0.15
   },
   {
    "name": "Quantiles_AreExact_OnAKnownWindow",
    "result": "Passed",
-   "duration_ms": 0.17
+   "duration_ms": 0.14
   },
   {
    "name": "RingMemory_IsBounded_WithExactDenominator",
    "result": "Passed",
-   "duration_ms": 0.12
+   "duration_ms": 0.11
   }
  ],
  "artifacts": {
   "nunit_xml": "evidence/GLM-H18-104/targeted.xml",
-  "unity_log": "evidence/GLM-H18-104/unity-r7-rework.log",
+  "unity_log": "evidence/GLM-H18-104/unity-r8-rework.log",
   "replay_fed_report": "evidence/GLM-H18-104/replay-fed-desktop-report.md",
-  "replay_fed_report_sha256": "c95479b962fb4664bcf060aa095f66bea74841e5c1addfdb9f427bdd6670b571"
+  "replay_fed_report_sha256": "af73b91604a3e6ebdc3738bca76a43b27d80c4ce7923392edf221b2a916115f6"
  },
- "hour19_fixes": {
-  "replay_fed_sampling": "GLMH18104DesktopProbe.SampleFromReplay drives the monitor from an accepted H18-101 recording (Recording.Frames traversal; frame durations from the recording timestamps, 0.02 s/frame, 149 durations from 150 frames)",
-  "actual_replay_fed_report": "DesktopProbe_ReplayFedReport_WrittenToEvidence records a 3 s / 150-frame run through the accepted GLMH18101Runtime.Record/Seal route, replays it via ReplayVia (150/150), samples it into the monitor and writes evidence/GLM-H18-104/replay-fed-desktop-report.md with duration and exact baseline HEAD"
+ "hour20_fixes": {
+  "clock_separation": "replay durations land on a dedicated replay ring whose clock domain is the H18-101 recording timestamps - the live wall-clock ring stays empty during replay sampling (asserted)",
+  "source_label": "new GLMH18104CounterSource.ReplaySynthetic - replay durations are never labelled Measured; the report carries both sections with their own clocks"
  }
 }

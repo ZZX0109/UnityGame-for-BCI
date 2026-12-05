@@ -244,11 +244,19 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(sampled, Is.EqualTo(150));
 
             // 4. the frame durations come from the recording's own
-            //    timestamps: 0.02 s per frame, monotonic
-            var frame = monitor.FrameSummary();
-            Assert.That(frame.Source, Is.EqualTo(GLMH18104CounterSource.Measured));
+            //    timestamps: 0.02 s per frame, monotonic — served on the
+            //    REPLAY ring with the ReplaySynthetic source (hour20)
+            var frame = monitor.ReplayFrameSummary();
+            Assert.That(frame.Source, Is.EqualTo(GLMH18104CounterSource.ReplaySynthetic),
+                "replay durations declare the recording clock, not the live clock");
+            Assert.That(frame.ClockDomain, Does.Contain("H18-101 recording timestamps"),
+                "the replay ring carries the recording clock domain");
             Assert.That(frame.Count, Is.EqualTo(149), "150 replay frames yield 149 durations");
             Assert.That(frame.P50, Is.EqualTo(0.02).Within(1e-6));
+            // the live-clock ring stays empty: no synthetic sample may
+            // masquerade as a real-time measurement
+            Assert.That(monitor.FrameSummary().Count, Is.EqualTo(0),
+                "replay samples never enter the live wall-clock ring");
 
             // 5. write the replay-fed report with duration and exact HEAD
             string report = probe.BuildDesktopReport(
