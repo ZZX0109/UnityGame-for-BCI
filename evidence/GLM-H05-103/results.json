@@ -1,0 +1,36 @@
+{
+  "task": "GLM-H05-103",
+  "title": "Configurable retarget test rig for different hand shapes and skeletons",
+  "date": "2026-12-05",
+  "runner": "glm-5.3-flash (ZCode GLM-01 run)",
+  "baseline": "agent/glm-h05-103-ready-20261205@6f42935 (clean merged H01-104/H05-101 heads)",
+  "specVersion": 2,
+  "deliverables": {
+    "added": [
+      "Assets/VirtualHand/Scripts/H05/glm-h05-103.cs (task-owned: GLMH05103RetargetAdapter + GLMH05103SegmentBinding + typed GLMH05103Refusal vocabulary + GLMH05103RetargetReport)",
+      "Assets/VirtualHand/Tests/Editor/glm-h05-103Tests.cs (7 EditMode tests)"
+    ],
+    "preserved": [
+      "accepted H01-104 anthropometry and H05-101 runtime sources consumed, zero edits; Elena assets and bindposes untouched; no Transform writes"
+    ]
+  },
+  "design": {
+    "explicitBindings": "source-to-target segments are bound by CONFIGURED key+bone path pairs (never array-position guess); each binding carries a bounded scale override",
+    "typedRefusals": "WrongHandedProfile checked FIRST (r1: empty-binding check shadowed it), then UnknownSegmentKey / ZeroOrNegativeScale per segment, reported per-segment and as an overall verdict — never guessed away",
+    "honestResiduals": "a pose quaternion cannot stretch bones: length ratios are reported as per-segment FK residuals (data), not baked into rotations; provenance (Measured) flows through",
+    "realRigProposals": "retargeted quaternions produced through the accepted GLMH05101Runtime.FromElenaProfile/RetargetJoint route for all rig bones; finiteness asserted"
+  },
+  "testRun": {
+    "command": "Unity 2022.3.62f3c1 -batchmode -runTests -testPlatform EditMode -testFilter Neuralife.VirtualHand.Tests.GLMH05103RetargetTests",
+    "exitCode": 0,
+    "total": 7,
+    "passed": 7,
+    "failed": 0,
+    "artifacts": [
+      "evidence/GLM-H05-103/targeted.xml",
+      "evidence/GLM-H05-103/targeted.log"
+    ]
+  },
+  "userCapability": "A hand-shape calibration captured for one person can now be mapped onto a different Elena rig through an explicit configurable segment map with typed refusals and honest length residuals — the calibration/retarget seam is testable without any production file change.",
+  "scopeHonesty": "task-owned new files only; no device/clinical claims; synthetic profiles and the real Elena rig profile only."
+}

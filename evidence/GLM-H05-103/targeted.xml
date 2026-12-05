@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="7" result="Passed" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-05 08:34:11Z" end-time="2026-12-05 08:34:11Z" duration="0.0520396">
+  <test-suite type="TestSuite" id="1654" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="576" result="Passed" start-time="2026-12-05 08:34:11Z" end-time="2026-12-05 08:34:11Z" duration="0.052040" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2293" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h05-103/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="537" result="Passed" start-time="2026-12-05 08:34:11Z" end-time="2026-12-05 08:34:11Z" duration="0.042740" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="47932" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2294" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="535" result="Passed" start-time="2026-12-05 08:34:11Z" end-time="2026-12-05 08:34:11Z" duration="0.040854" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2295" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="535" result="Passed" start-time="2026-12-05 08:34:11Z" end-time="2026-12-05 08:34:11Z" duration="0.037121" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2297" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="510" result="Passed" start-time="2026-12-05 08:34:11Z" end-time="2026-12-05 08:34:11Z" duration="0.034548" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1840" name="GLMH05103RetargetTests" fullname="Neuralife.VirtualHand.Tests.GLMH05103RetargetTests" classname="Neuralife.VirtualHand.Tests.GLMH05103RetargetTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-05 08:34:11Z" end-time="2026-12-05 08:34:11Z" duration="0.029347" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1841" name="IdentityProfile_MapsAllSegments_WithProvenance" fullname="Neuralife.VirtualHand.Tests.GLMH05103RetargetTests.IdentityProfile_MapsAllSegments_WithProvenance" methodname="IdentityProfile_MapsAllSegments_WithProvenance" classname="Neuralife.VirtualHand.Tests.GLMH05103RetargetTests" runstate="Runnable" seed="937259495" result="Passed" start-time="2026-12-05 08:34:11Z" end-time="2026-12-05 08:34:11Z" duration="0.009334" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1843" name="MissingSegment_IsRefusedNotGuessed" fullname="Neuralife.VirtualHand.Tests.GLMH05103RetargetTests.MissingSegment_IsRefusedNotGuessed" methodname="MissingSegment_IsRefusedNotGuessed" classname="Neuralife.VirtualHand.Tests.GLMH05103RetargetTests" runstate="Runnable" seed="1604060788" result="Passed" start-time="2026-12-05 08:34:11Z" end-time="2026-12-05 08:34:11Z" duration="0.000604" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1847" name="PerSegmentResiduals_AreFiniteAndHonest" fullname="Neuralife.VirtualHand.Tests.GLMH05103RetargetTests.PerSegmentResiduals_AreFiniteAndHonest" methodname="PerSegmentResiduals_AreFiniteAndHonest" classname="Neuralife.VirtualHand.Tests.GLMH05103RetargetTests" runstate="Runnable" seed="1582646235" result="Passed" start-time="2026-12-05 08:34:11Z" end-time="2026-12-05 08:34:11Z" duration="0.003051" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1846" name="RealElenaRig_RetargetProposals_WithoutTransformWrites" fullname="Neuralife.VirtualHand.Tests.GLMH05103RetargetTests.RealElenaRig_RetargetProposals_WithoutTransformWrites" methodname="RealElenaRig_RetargetProposals_WithoutTransformWrites" classname="Neuralife.VirtualHand.Tests.GLMH05103RetargetTests" runstate="Runnable" seed="1479473935" result="Passed" start-time="2026-12-05 08:34:11Z" end-time="2026-12-05 08:34:11Z" duration="0.008327" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1842" name="ScaleProfiles_AppliedAsOverrides" fullname="Neuralife.VirtualHand.Tests.GLMH05103RetargetTests.ScaleProfiles_AppliedAsOverrides" methodname="ScaleProfiles_AppliedAsOverrides" classname="Neuralife.VirtualHand.Tests.GLMH05103RetargetTests" runstate="Runnable" seed="507834300" result="Passed" start-time="2026-12-05 08:34:11Z" end-time="2026-12-05 08:34:11Z" duration="0.000193" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1844" name="WrongHandedProfile_IsRefused" fullname="Neuralife.VirtualHand.Tests.GLMH05103RetargetTests.WrongHandedProfile_IsRefused" methodname="WrongHandedProfile_IsRefused" classname="Neuralife.VirtualHand.Tests.GLMH05103RetargetTests" runstate="Runnable" seed="1694405631" result="Passed" start-time="2026-12-05 08:34:11Z" end-time="2026-12-05 08:34:11Z" duration="0.000176" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1845" name="ZeroScaleOverride_IsRefused" fullname="Neuralife.VirtualHand.Tests.GLMH05103RetargetTests.ZeroScaleOverride_IsRefused" methodname="ZeroScaleOverride_IsRefused" classname="Neuralife.VirtualHand.Tests.GLMH05103RetargetTests" runstate="Runnable" seed="481217925" result="Passed" start-time="2026-12-05 08:34:11Z" end-time="2026-12-05 08:34:11Z" duration="0.000103" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
