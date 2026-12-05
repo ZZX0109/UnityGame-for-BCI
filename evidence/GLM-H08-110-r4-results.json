@@ -1,0 +1,60 @@
+{
+  "task": "GLM-H08-110",
+  "round": "r4 in-batch monotonicity (temporary watermark)",
+  "suite": "Neuralife.VirtualHand.Tests.PressPokeProcessorTests",
+  "platform": "EditMode",
+  "total": 12,
+  "passed": 12,
+  "failed": 0,
+  "cases": [
+    {
+      "name": "Consume_RefusesInBatchDuplicate",
+      "result": "Passed"
+    },
+    {
+      "name": "Consume_RefusesInBatchRegression_BothAboveOldWatermark",
+      "result": "Passed"
+    },
+    {
+      "name": "Consume_SkipsForeignObjects_AppliesHandFilter_RefusesReplay",
+      "result": "Passed"
+    },
+    {
+      "name": "DepthDrivenDisplacement_ActuationFractionBoundsTheDepth",
+      "result": "Passed"
+    },
+    {
+      "name": "DepthDrivenDisplacement_FollowsContactDepthNotConstant",
+      "result": "Passed"
+    },
+    {
+      "name": "DepthDrivenDisplacement_NullTransformFallsBackToConstant",
+      "result": "Passed"
+    },
+    {
+      "name": "PressAchieves_AtDeclaredFingerCount_AndReleasesOnUp",
+      "result": "Passed"
+    },
+    {
+      "name": "R2_BatchPreValidation_NoHalfCommittedState",
+      "result": "Passed"
+    },
+    {
+      "name": "R2_PerEventTransitions_SameBatchDownThenUp",
+      "result": "Passed"
+    },
+    {
+      "name": "R2_PressGeometry_BoundedSimulatedDisplacement",
+      "result": "Passed"
+    },
+    {
+      "name": "ReleaseOrCancel_OutOfBand_AbortsOnlyWhenPressed",
+      "result": "Passed"
+    },
+    {
+      "name": "TwoHandButton_NeedsBothHands_CancelAbortsWithoutRelease",
+      "result": "Passed"
+    }
+  ],
+  "receipt_source": "evidence/targeted.xml (NUnit XML, this run)"
+}

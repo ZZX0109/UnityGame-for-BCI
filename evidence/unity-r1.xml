@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="4" result="Passed" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-04 01:47:44Z" end-time="2026-12-04 01:47:44Z" duration="0.0464613">
+  <test-suite type="TestSuite" id="1815" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="713" result="Passed" start-time="2026-12-04 01:47:44Z" end-time="2026-12-04 01:47:44Z" duration="0.046461" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2613" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/user/Desktop/Neuralife-worktrees/VH72-dev-20261203/glm-h08-110-press-poke/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="663" result="Passed" start-time="2026-12-04 01:47:44Z" end-time="2026-12-04 01:47:44Z" duration="0.035732" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="66600" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2614" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="661" result="Passed" start-time="2026-12-04 01:47:44Z" end-time="2026-12-04 01:47:44Z" duration="0.032277" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2615" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="661" result="Passed" start-time="2026-12-04 01:47:44Z" end-time="2026-12-04 01:47:44Z" duration="0.029017" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2617" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="636" result="Passed" start-time="2026-12-04 01:47:44Z" end-time="2026-12-04 01:47:44Z" duration="0.025709" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2069" name="PressPokeProcessorTests" fullname="Neuralife.VirtualHand.Tests.PressPokeProcessorTests" classname="Neuralife.VirtualHand.Tests.PressPokeProcessorTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-04 01:47:44Z" end-time="2026-12-04 01:47:44Z" duration="0.019714" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2071" name="Consume_SkipsForeignObjects_AppliesHandFilter_RefusesReplay" fullname="Neuralife.VirtualHand.Tests.PressPokeProcessorTests.Consume_SkipsForeignObjects_AppliesHandFilter_RefusesReplay" methodname="Consume_SkipsForeignObjects_AppliesHandFilter_RefusesReplay" classname="Neuralife.VirtualHand.Tests.PressPokeProcessorTests" runstate="Runnable" seed="1484512981" result="Passed" start-time="2026-12-04 01:47:44Z" end-time="2026-12-04 01:47:44Z" duration="0.011167" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2070" name="PressAchieves_AtDeclaredFingerCount_AndReleasesOnUp" fullname="Neuralife.VirtualHand.Tests.PressPokeProcessorTests.PressAchieves_AtDeclaredFingerCount_AndReleasesOnUp" methodname="PressAchieves_AtDeclaredFingerCount_AndReleasesOnUp" classname="Neuralife.VirtualHand.Tests.PressPokeProcessorTests" runstate="Runnable" seed="212061127" result="Passed" start-time="2026-12-04 01:47:44Z" end-time="2026-12-04 01:47:44Z" duration="0.001038" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2073" name="ReleaseOrCancel_OutOfBand_AbortsOnlyWhenPressed" fullname="Neuralife.VirtualHand.Tests.PressPokeProcessorTests.ReleaseOrCancel_OutOfBand_AbortsOnlyWhenPressed" methodname="ReleaseOrCancel_OutOfBand_AbortsOnlyWhenPressed" classname="Neuralife.VirtualHand.Tests.PressPokeProcessorTests" runstate="Runnable" seed="238448405" result="Passed" start-time="2026-12-04 01:47:44Z" end-time="2026-12-04 01:47:44Z" duration="0.000217" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2072" name="TwoHandButton_NeedsBothHands_CancelAbortsWithoutRelease" fullname="Neuralife.VirtualHand.Tests.PressPokeProcessorTests.TwoHandButton_NeedsBothHands_CancelAbortsWithoutRelease" methodname="TwoHandButton_NeedsBothHands_CancelAbortsWithoutRelease" classname="Neuralife.VirtualHand.Tests.PressPokeProcessorTests" runstate="Runnable" seed="1802295575" result="Passed" start-time="2026-12-04 01:47:44Z" end-time="2026-12-04 01:47:44Z" duration="0.000168" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
