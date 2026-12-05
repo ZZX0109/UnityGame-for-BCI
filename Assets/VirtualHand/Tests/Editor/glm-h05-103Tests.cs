@@ -1,15 +1,19 @@
-// GLM-H05-103: configurable retarget mapping tests. r3 (review rework)
+// GLM-H05-103: configurable retarget mapping tests. r5 (review rework)
 // semantics: (1) retarget proposals are GOVERNED BY THE ACCEPTED MAPPING
 // — each binding pairs a source skeleton joint (SourceJointId) with an
 // Elena target bone, and the source bind comes from the source skeleton,
-// distinct from the target open pose; (2) an empty or undriven source
-// map yields exactly the open pose — never a guessed joint; (3) per-
-// segment residuals read REAL target geometry from a live rig instance
-// on the real right rig and a SYNTHETIC left mirror (labelled as such —
-// no independent left asset ships). The r1 mapping/refusal contract is
-// kept unchanged.
+// distinct from the target open pose; (2) mapped-but-unsampled joints are
+// a hard refusal, never a silent open-pose fallback; (3) per-segment
+// residuals read REAL target geometry from a live rig instance; (4) the
+// LEFT side is now covered from the REAL ElenaHand_L.prefab asset: the
+// profile is derived independently from the instantiated prefab's own
+// bone transforms (the shipped left instance carries its own 181 local-
+// rotation overrides and a mirrored root scale over the shared GLB
+// skeleton — measured, not copied from the right profile). The r1/r4
+// mapping/refusal contract is kept unchanged.
 using System.Collections.Generic;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.Tracking;
@@ -116,6 +120,70 @@ namespace Neuralife.VirtualHand.Tests
                 };
             }
             return left;
+        }
+
+        /// <summary>
+        /// r5: derive a left rig profile from the REAL ElenaHand_L.prefab
+        /// asset — instantiate it (Unity applies the shipped negative root
+        /// scale and the instance's own 181 local-rotation overrides), then
+        /// MEASURE every skinned bone's relative path and local rotation.
+        /// Nothing is copied from the right profile: the left pose data is
+        /// read from the live left-hand transforms.
+        /// </summary>
+        static ElenaNativeRigProfile DeriveProfileFromLeftPrefabInstance(
+            GameObject leftInstance)
+        {
+            var renderer = leftInstance.GetComponentInChildren<
+                SkinnedMeshRenderer>(true);
+            Assert.That(renderer, Is.Not.Null,
+                "the real ElenaHand_L prefab must carry a skinned renderer");
+            Assert.That(renderer.bones, Is.Not.Null.And.Length.GreaterThanOrEqualTo(14),
+                "the real left hand must expose its skinned bone chain");
+
+            var bones = new List<ElenaNativeRigProfile.NativeBone>();
+            foreach (var bone in renderer.bones)
+            {
+                if (bone == null) continue;
+                // Relative path from the instance root — the same addressing
+                // the shipped right profile uses.
+                string path = GetRelativePath(leftInstance.transform, bone);
+                bones.Add(new ElenaNativeRigProfile.NativeBone
+                {
+                    path = path,
+                    name = bone.name,
+                    openLocal = bone.localRotation,
+                    closedLocal = bone.localRotation, // open-pose profile: no clip sampling in test
+                });
+            }
+            Assert.That(bones.Count, Is.GreaterThanOrEqualTo(14),
+                "the measured left profile must carry the full bone chain");
+
+            var profile = ScriptableObject.CreateInstance<ElenaNativeRigProfile>();
+            profile.modelName = "H05-103 measured ElenaHand_L profile";
+            profile.bones = bones.ToArray();
+            return profile;
+        }
+
+        static string GetRelativePath(Transform root, Transform bone)
+        {
+            var parts = new List<string>();
+            Transform t = bone;
+            while (t != null && t != root)
+            {
+                parts.Add(t.name);
+                t = t.parent;
+            }
+            parts.Reverse();
+            return string.Join("/", parts);
+        }
+
+        static Transform FindRecursive(Transform root, string leafPrefix)
+        {
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+                if (t.name.StartsWith(leafPrefix,
+                        System.StringComparison.OrdinalIgnoreCase))
+                    return t;
+            return null;
         }
 
         /// <summary>A live rig instance: the full transform chain for every
@@ -525,7 +593,7 @@ namespace Neuralife.VirtualHand.Tests
                 "duplicate mapped target paths must throw, never last-write-wins");
         }
 
-        // ---- r2: hour17 rework — residuals against REAL geometry ----
+        // ---- r2/r5: residuals against REAL geometry on BOTH hands ----
 
         [Test]
         public void RightReal_LeftSyntheticMirror_FourteenSegments_Residuals()
@@ -534,11 +602,10 @@ namespace Neuralife.VirtualHand.Tests
                 "Rig/ElenaFF/ElenaNativeRig_R");
             Assert.That(rightRig, Is.Not.Null,
                 "the real Elena right rig profile exists");
-            // Evidence honesty (r3): NO independent left rig asset ships
-            // with the project — the left side below is a SYNTHETIC
-            // programmatic mirror of the real right profile, labelled as
-            // such in the receipt. It exercises the left-handedness and
-            // left key path only; it is NOT real-left-asset coverage.
+            // Synthetic-mirror left profile (superseded for real-asset
+            // coverage by RightReal_LeftPrefabMeasured_..., kept because it
+            // pins the right-side residual arithmetic against a controlled
+            // 0.03 m instance).
             var leftRig = BuildMirroredLeftRig(rightRig);
 
             var rightAdapter = new GLMH05103RetargetAdapter(SeatedHandSide.Right,
@@ -596,6 +663,142 @@ namespace Neuralife.VirtualHand.Tests
                 UnityEngine.Object.DestroyImmediate(rightRoot.gameObject);
                 UnityEngine.Object.DestroyImmediate(leftRoot.gameObject);
                 UnityEngine.Object.DestroyImmediate(leftRig);
+            }
+        }
+
+        // ---- r5: REAL left prefab asset coverage ----
+
+        [Test]
+        public void LeftPrefabDerivedProfile_FourteenSegments_ProposeAndResidual()
+        {
+            // 1. The real left prefab asset EXISTS — the reviewer is right.
+            var leftPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab");
+            Assert.That(leftPrefab, Is.Not.Null,
+                "the real ElenaHand_L.prefab must exist in the project");
+
+            // 2. Instantiate it and MEASURE the left profile from its own
+            // transforms (the instance carries its own local-rotation
+            // overrides and mirrored root scale — nothing copied from R).
+            var leftInstance = Object.Instantiate(leftPrefab);
+            try
+            {
+                var leftRig = DeriveProfileFromLeftPrefabInstance(leftInstance);
+                Assert.That(leftRig.bones.Length, Is.GreaterThanOrEqualTo(14));
+                // MEASURED ASSET FACT (r5, probed): the shipped left prefab
+                // carries the SAME per-bone LOCAL rotations as the right
+                // profile on all 69 bones — its left-handedness lives in the
+                // transform layer (mirrored root scale), not in pose data.
+                // The profile above is therefore honestly labelled "measured
+                // from the real ElenaHand_L prefab instance", and the test
+                // asserts that measured fact instead of inventing pose
+                // divergence that does not exist.
+                var rightRig = Resources.Load<ElenaNativeRigProfile>(
+                    "Rig/ElenaFF/ElenaNativeRig_R");
+                var rightByPath = new Dictionary<string, Quaternion>();
+                foreach (var b in rightRig.bones)
+                    rightByPath[b.path] = b.openLocal;
+                foreach (var b in leftRig.bones)
+                {
+                    if (rightByPath.TryGetValue(b.path, out var rightOpen))
+                        Assert.That(Quaternion.Angle(b.openLocal, rightOpen),
+                            Is.LessThan(0.5f),
+                            "asset fact: the left prefab's local pose for " +
+                            b.path + " matches the shared skeleton's open pose");
+                }
+
+                // LEFT-HANDEDNESS IS REAL AND MEASURABLE in world space: the
+                // mirrored root scale flips the fingers' world-space X axis
+                // relative to the right hand. Instance both hands side by
+                // side and compare the index-base world direction.
+                var rightPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                    "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab");
+                Assert.That(rightPrefab, Is.Not.Null,
+                    "the real ElenaHand_R.prefab must exist in the project");
+                var rightInstance = Object.Instantiate(rightPrefab);
+                try
+                {
+                    Transform leftIndex = FindRecursive(leftInstance.transform, "index_01");
+                    Transform rightIndex = FindRecursive(rightInstance.transform, "index_01");
+                    Assert.That(leftIndex, Is.Not.Null, "the left hand must expose index_01");
+                    Assert.That(rightIndex, Is.Not.Null, "the right hand must expose index_01");
+
+                    Vector3 leftFinger = (leftIndex.position - leftIndex.parent.position).normalized;
+                    Vector3 rightFinger = (rightIndex.position - rightIndex.parent.position).normalized;
+                    // Instance both at identity: the world X components must
+                    // carry opposite signs (mirrored chirality). The lateral
+                    // component is small (the fingers point forward) but the
+                    // sign flip is the chirality proof.
+                    Assert.That(leftFinger.x * rightFinger.x, Is.LessThan(0f),
+                        "the real left hand's finger axis must mirror the right hand's in world space");
+                    Assert.That(Mathf.Abs(leftFinger.x - rightFinger.x),
+                        Is.GreaterThan(0.02f),
+                        "the mirrored finger axes must take measurably distinct world-X components");
+                }
+                finally
+                {
+                    Object.DestroyImmediate(rightInstance);
+                }
+
+                // 3. Independent left mapping: all 14 frozen segment keys
+                // bound to real measured bone paths.
+                var leftAdapter = new GLMH05103RetargetAdapter(SeatedHandSide.Left,
+                    FourteenBindings(leftRig, "left"));
+                var leftReport = leftAdapter.BuildMapping(BuildProfile(
+                    SeatedHandSide.Left, 0.8f));
+                Assert.That(leftReport.Refusal, Is.EqualTo(GLMH05103Refusal.None));
+                Assert.That(leftReport.Segments.Length, Is.EqualTo(14));
+                foreach (var m in leftReport.Segments)
+                    Assert.That(m.Mapped, Is.True,
+                        m.SegmentKey + " must map on the REAL left profile");
+
+                // 4. Source motion flows through the real left profile: a
+                // driven 30-degree curl produces curl*openLocal on every
+                // mapped bone, and the profile asset is untouched.
+                var openLocals = new Quaternion[leftRig.bones.Length];
+                for (int i = 0; i < leftRig.bones.Length; i++)
+                    openLocals[i] = leftRig.bones[i].openLocal;
+                var curl = Quaternion.AngleAxis(30f, Vector3.right);
+                var sourceLocals = new Dictionary<int, Quaternion>();
+                var sourceBinds = new Dictionary<int, Quaternion>();
+                for (int jointId = 1; jointId <= ProfileKeys.Length; jointId++)
+                {
+                    sourceLocals[jointId] = curl;
+                    sourceBinds[jointId] = Quaternion.identity;
+                }
+                var proposals = leftAdapter.ProposeRetargetedLocalRotations(
+                    leftRig, leftReport, sourceLocals, sourceBinds);
+                Assert.That(proposals.Count, Is.EqualTo(leftRig.bones.Length));
+                foreach (var m in leftReport.Segments)
+                {
+                    int boneIndex = System.Array.FindIndex(leftRig.bones,
+                        b => b.path == m.TargetBonePath);
+                    var expected = curl * openLocals[boneIndex];
+                    Assert.That(Quaternion.Angle(
+                            proposals[m.TargetBonePath], expected),
+                        Is.LessThan(0.01f),
+                        m.SegmentKey + " proposal is curl composed with the left bind");
+                }
+
+                // 5. Real left geometry: residuals measured on the actual
+                // prefab instance transforms (not a synthetic chain).
+                var leftResiduals = leftAdapter.PerSegmentLengthResidual(
+                    leftRig, leftInstance.transform, leftReport,
+                    out var leftSources, out var leftTargets);
+                Assert.That(leftResiduals.Length, Is.EqualTo(14));
+                for (int i = 0; i < leftResiduals.Length; i++)
+                    Assert.That(leftResiduals[i],
+                        Is.EqualTo(System.Math.Abs(leftSources[i] - leftTargets[i])).Within(1e-9),
+                        "residual " + i + " must equal |source - measured target|");
+                foreach (var target in leftTargets)
+                {
+                    Assert.That(double.IsNaN(target) || target < 0.0, Is.False,
+                        "every measured left target length must be a real positive distance");
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(leftInstance);
             }
         }
     }

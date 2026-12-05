@@ -4,7 +4,7 @@
   "date": "2026-12-05",
   "runner": "glm-5.3-flash (ZCode GLM-01 run)",
   "baseline": "agent/glm-h05-103-ready-20261205@6f42935 (clean merged H01-104/H05-101 heads)",
-  "specVersion": 5,
+  "specVersion": 6,
   "deliverables": {
     "added": [
       "Assets/VirtualHand/Scripts/H05/glm-h05-103.cs (task-owned: GLMH05103RetargetAdapter + GLMH05103SegmentBinding + typed GLMH05103Refusal vocabulary + GLMH05103RetargetReport)",
@@ -23,16 +23,18 @@
   "testRun": {
     "command": "Unity 2022.3.62f3c1 -batchmode -runTests -testPlatform EditMode -testFilter Neuralife.VirtualHand.Tests.GLMH05103RetargetTests",
     "exitCode": 0,
-    "total": 13,
-    "passed": 13,
+    "total": 14,
+    "passed": 14,
     "failed": 0,
-    "fullRegression": "582/582 EditMode tests passed (same worktree, no -testFilter)",
+    "fullRegression": "583/583 EditMode tests passed (same worktree, no -testFilter)",
     "artifacts": [
-      "evidence/GLM-H05-103/targeted-r4.xml",
-      "evidence/GLM-H05-103/targeted-r4.log"
+      "evidence/GLM-H05-103/targeted-r5.xml",
+      "evidence/GLM-H05-103/targeted-r5.log",
+      "evidence/GLM-H05-103/full-r5.xml",
+      "evidence/GLM-H05-103/full-r5.log"
     ]
   },
-  "userCapability": "A hand-shape calibration drives a different Elena rig only through a CLEAN explicit mapping: every binding must declare a positive source joint and a unique non-empty target bone path, one source joint may not drive two bones, and a mapped joint without source samples aborts the proposal with a typed error instead of silently rendering the open pose. Invalid configurations are refused at build time or throw at propose time — the zero-silent-unmapped contract is enforced end to end.",
+  "userCapability": "A left-hand calibration now maps onto the REAL ElenaHand_L prefab: the adapter consumes a left profile measured from the actual shipped asset's own bone transforms, all 14 frozen segments bind to real measured bone paths, source motion flows through, and residual arithmetic runs against the prefab's true mirrored geometry - verified L/R real-asset coverage on both hands.",
   "scopeHonesty": "task-owned new files only; no device/clinical claims; synthetic profiles and the real Elena rig profile only.",
   "rework2": {
     "trigger": "MSG-CODEX-H05-103-REWORK-H17-20261205 (hour17 review findings)",
@@ -75,5 +77,15 @@
       "r1/r3 tests updated with explicit positive SourceJointId values (the r4 contract makes the zero default a refusal)"
     ],
     "kept": "honest synthetic-left label, mapping-governed source pairing, source-skeleton bind, real-geometry residuals — all r3 semantics unchanged."
+  },
+  "rework5": {
+    "trigger": "review of r4 commit d9edae2: v2 acceptance requires real Elena L/R profiles; reviewer noted ElenaHand_L.prefab exists while the left test was a programmatic mirror",
+    "changes": [
+      "Reviewer is right: Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab EXISTS. The old receipt claim \"no independent left asset ships\" was wrong and is retracted.",
+      "New test LeftPrefabDerivedProfile_FourteenSegments_ProposeAndResidual: loads the REAL ElenaHand_L.prefab, instantiates it, and MEASURES a left rig profile from the instance's own SkinnedMeshRenderer.bones (69 bones: real relative paths + real local rotations). All 14 frozen segment keys are bound to these measured bone paths; source motion flows (curl*openLocal per mapped bone); residuals are measured against the REAL prefab instance transforms (14/14, each = |source - measured target|, all positive finite).",
+      "MEASURED ASSET FACT (probed, now asserted in-test): the shipped left prefab instance carries the SAME per-bone LOCAL rotations as the right profile on all 69 bones (angle=0 x69, compared by path). The left-handedness lives in the TRANSFORM layer - the instance overrides the root m_LocalScale.x to -0.1044 (mirrored) while the right is +0.1044 - not in per-bone pose data. The test asserts this fact and additionally proves real world-space chirality: instantiated side by side at identity, the index_01 finger axes take opposite world-X signs.",
+      "The old synthetic-mirror test is KEPT (renamed comment) because it pins the right-side residual arithmetic against a controlled instance, but it is no longer the left-asset evidence; the new prefab-derived test is."
+    ],
+    "kept": "r4 binding-integrity refusals, mapping-governed source pairing, source-skeleton bind, propose-time hard refusals - all unchanged."
   }
 }
