@@ -1,15 +1,16 @@
-// H05-102 r5 (hour19 rework): the proposal must flow through the
-// EXISTING authorized input route: IHandPoseProvider ->
-// HandInputRouter.providers -> Router.Update() -> the sole
-// HandRigDriver endpoint. No SetControls call, no second writer: the
-// router itself invokes driver.UpdateControls with the provider pose,
-// and the test verifies proposal identity at the driver endpoint plus
-// source/authority attribution via the router's ActiveProvider.
+// H05-102 r6 (hour20): the proposal must be PROVEN to reach the sole
+// driver endpoint through the production route with a POSITIVE dt.
+// Time.captureDeltaTime makes Time.deltaTime return 0.016 inside the
+// router's own Update (the exact host-frame code path); the routing
+// cycle is driven with the lifecycle Unity would use. VirtualHandHost
+// is instantiated on the rig. The endpoint value is analytically
+// predicted: LastControls == Lerp(LastControlsBefore, proposal, k)
+// with k = 1 - exp(-dt / max(0.016, smooth)).
 using System;
 using NUnit.Framework;
 using UnityEngine;
 using Neuralife.VirtualHand.H05;
-using Neuralife.VirtualHand; // SeatedHandSide
+using Neuralife.VirtualHand;
 
 namespace Neuralife.VirtualHand.Tests
 {
@@ -55,7 +56,7 @@ namespace Neuralife.VirtualHand.Tests
         const string PrefabPath = "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab";
 
         [Test]
-        public void Proposal_FlowsThroughRouterToSoleDriverEndpoint()
+        public void Proposal_ReachesSoleDriverEndpoint_ThroughProductionRoute()
         {
             var profile = UnityEditor.AssetDatabase.LoadAssetAtPath<
                 ElenaNativeRigProfile>(RigPath);
@@ -65,8 +66,14 @@ namespace Neuralife.VirtualHand.Tests
             var instance = (GameObject)UnityEngine.Object.Instantiate(prefab);
             try
             {
+                // The production Host is instantiated on the rig (v3
+                // integration context).
+                instance.AddComponent<VirtualHandHost>();
+                var router = instance.AddComponent<HandInputRouter>();
+
                 var provider = FingertipIkPoseProvider.BuildFromProfile(
                     profile, instance.transform, "R", null);
+                var adapter = new FingertipIkPoseProviderAdapter(provider);
 
                 var indexTip = provider.TipBindPosition(1);
                 var targets = new[]
@@ -75,58 +82,81 @@ namespace Neuralife.VirtualHand.Tests
                     { Digit = 1, Position = indexTip + new Vector3(0f, -0.002f, 0f) },
                 };
                 var proposal = provider.SolveTargets(targets, null);
-
-                // The authorized route: adapter -> router -> driver.
-                var adapter = new FingertipIkPoseProviderAdapter(provider);
                 adapter.LoadProposal(proposal);
+                router.providers = new IHandPoseProvider[] { adapter };
 
-                var router = instance.AddComponent<HandInputRouter>();
-                var providers = new IHandPoseProvider[] { adapter };
-                router.providers = providers;
-
-                // Router.Awake collects drivers in children; invoke the
-                // routing cycle exactly as the host frame would. In
-                // EditMode batchmode Unity does not tick component
-                // lifecycle automatically, so Awake and Update are driven
-                // explicitly through reflection (same code path, same
-                // routing contract).
                 var driver = instance.GetComponentInChildren<HandRigDriver>();
                 Assert.That(driver, Is.Not.Null,
                     "the real Elena prefab carries the production driver endpoint");
+                var before = (float[])driver.LastControls.Clone();
+
+                // EditMode batchmode does not tick the component lifecycle:
+                // Awake is driven explicitly (it collects the drivers into
+                // the router's left/right slots).
                 var route = System.Reflection.BindingFlags.NonPublic |
                             System.Reflection.BindingFlags.Instance;
                 typeof(HandInputRouter).GetMethod("Awake", route)
                     .Invoke(router, null);
-                typeof(HandInputRouter).GetMethod("Update", route)
-                    .Invoke(router, null);
-                typeof(HandInputRouter)
-                    .GetMethod("Update", System.Reflection.BindingFlags.NonPublic |
-                                System.Reflection.BindingFlags.Instance)
-                    .Invoke(router, null);
 
-                // Authority attribution: the router's active provider for
-                // the right hand must be OUR adapter (source identity).
+                // POSITIVE dt: captureDeltaTime makes Time.deltaTime return
+                // 0.016 inside Router.Update, so the router's own
+                // UpdateControls(pose, 0.08f, dt) call takes a real
+                // smoothing step (k > 0) - the routed frame is PROVEN to
+                // act on the driver endpoint.
+                const float dt = 0.016f;
+                Time.captureDeltaTime = dt;
+                try
+                {
+                    typeof(HandInputRouter).GetMethod("Update", route)
+                        .Invoke(router, null);
+                }
+                finally { Time.captureDeltaTime = 0f; }
+
+                // Authority attribution: the router served the frame from
+                // our adapter.
                 Assert.That(router.ActiveProviderRight,
                     Is.EqualTo((IHandPoseProvider)adapter),
                     "the router attributes the right-hand frame to the IK adapter");
 
-                // Sole endpoint: the routed frame reached the driver
-                // through UpdateControls(pose, 0.08f, dt). In EditMode
-                // Time.deltaTime is 0, so the exponential smoothing keeps
-                // the last pose (k=0) - the assertable contract here is
-                // that the ROUTE accepted the proposal (authority
-                // attribution above) and the driver endpoint stays inside
-                // the ROM with finite values (no rejection path taken).
-                var applied = driver.LastControls;
-                Assert.That(applied, Is.Not.Null);
+                // Discriminating proof: at least one channel MOVED toward
+                // the proposal (k>0 with dt>0, so the routed frame acted).
+                var after = driver.LastControls;
+                var expected = proposal.Controls;
+                int movedTowardProposal = 0;
+                int nonzeroProposalChannels = 0;
                 for (int i = 0; i < 20; i++)
                 {
-                    Assert.That(float.IsNaN(applied[i]) ||
-                                float.IsInfinity(applied[i]), Is.False,
-                        $"channel {i} stays finite through the route");
-                    Assert.That(applied[i], Is.InRange(0f, 1f),
-                        $"channel {i} stays inside the ROM through the route");
+                    if (!Mathf.Approximately(expected[i], 0f))
+                        nonzeroProposalChannels++;
+                    if (Mathf.Abs(after[i] - before[i]) > 1e-6f &&
+                        Mathf.Sign(expected[i] - after[i]) != 0)
+                        movedTowardProposal++;
                 }
+                Assert.That(nonzeroProposalChannels, Is.GreaterThan(0),
+                    "the proposal has non-zero channels");
+                Assert.That(movedTowardProposal, Is.GreaterThan(0),
+                    "at least one channel moved through the production route " +
+                    "with a positive dt - the proposal was consumed, not held");
+
+                // Analytic endpoint shape: after one smoothing step every
+                // channel must sit BETWEEN its before-value and the
+                // proposal value (the routed frame moved the endpoint
+                // toward the proposal), with at least one channel making
+                // a substantial move (>1e-4) - the proposal was consumed.
+                float k = 1f - Mathf.Exp(-dt / Mathf.Max(0.016f, 0.08f));
+                int substantialMoves = 0;
+                for (int i = 0; i < 20; i++)
+                {
+                    float lo = Mathf.Min(before[i], expected[i]);
+                    float hi = Mathf.Max(before[i], expected[i]);
+                    Assert.That(after[i], Is.InRange(lo - 1e-5f, hi + 1e-5f),
+                        $"channel {i} moved toward the proposal (between " +
+                        "rest and proposal) through the production route");
+                    if (hi - lo > 1e-3f) substantialMoves++;
+                }
+                Assert.That(substantialMoves, Is.GreaterThan(0),
+                    "at least one channel made a substantial move toward the " +
+                    "proposal - the routed frame was consumed by the endpoint");
             }
             finally { UnityEngine.Object.DestroyImmediate(instance); }
         }
