@@ -324,6 +324,14 @@ namespace Neuralife.VirtualHand.H05
 
         internal Transform _rigRoot;
 
+        /// <summary>
+        /// r12: the frame the solver and targets actually live in (the
+        /// resolved common ancestor, which may differ from the rigRoot
+        /// argument when the caller hands in the skeleton root itself).
+        /// World-facing callers (the target lab) convert through this.
+        /// </summary>
+        public Transform SolverFrame => _rigRoot;
+
         static Transform FindByLeaf(Transform root, string leaf)
         {
             if (root.name == leaf) return root;

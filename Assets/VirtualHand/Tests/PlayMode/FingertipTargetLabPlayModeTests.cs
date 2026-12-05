@@ -183,72 +183,16 @@ namespace Neuralife.VirtualHand.PlayTests
             { "thumb", "index", "middle", "ring", "little" };
 
         /// <summary>
-        /// Builds the readable capture overlay: color-coded, enlarged target
-        /// markers, each with a WORLD-SPACE canvas label (side+digit + live
-        /// numeric residual) that faces the capture camera. r11 (review):
-        /// ScreenSpaceOverlay UI is OMITTED by Camera.Render into a
-        /// RenderTexture — world-space canvases ARE captured, so the labels
-        /// must live in the scene, and the .txt sidecar carries the exact
-        /// numeric residuals.
+        /// r12 (review): the readable per-target labels are TASK-OWNED —
+        /// the runner creates world-space TextMesh labels for every active
+        /// target, so the unaugmented scene capture already shows identity +
+        /// numeric residual + refusal. The test only ASSERTS their presence
+        /// and text; it builds no overlay of its own.
         /// </summary>
-        void BuildOverlay(System.Collections.Generic.List<(string id, Vector3 pos, float residual)> targets)
+        static TextMesh RunnerLabel(string id)
         {
-            var overlay = new GameObject("capture overlay");
-            overlay.transform.SetParent(_root.transform, false);
-            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-
-            var sb = new System.Text.StringBuilder("targets:\n");
-            foreach (var (id, pos, residual) in targets)
-            {
-                sb.Append("  ").Append(id).Append("  residual=")
-                    .Append(residual.ToString("F4")).Append("m\n");
-
-                var m = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                m.name = "target_" + id;
-                m.transform.SetParent(overlay.transform, false);
-                m.transform.position = pos;
-                m.transform.localScale = Vector3.one * 0.02f; // ENLARGED vs r9
-                int digit = 0;
-                for (int d = 0; d < 5; d++)
-                    if (id.Contains(DigitNames[d])) digit = d;
-                m.GetComponent<Renderer>().material.color = MarkerColors[digit];
-
-                // WORLD-SPACE label as a TextMesh: a plain 3D renderer that
-                // Camera.Render captures unconditionally (r10's
-                // ScreenSpaceOverlay legend was omitted; r11's first
-                // Canvas-based cut rendered metre-scale glyph geometry and
-                // then nothing — backface culling). TextMesh sidesteps the
-                // entire Canvas stack.
-                var labelGo = new GameObject("label_" + id);
-                labelGo.transform.SetParent(overlay.transform, false);
-                labelGo.transform.position = pos + new Vector3(0f, 0.07f, 0f);
-                var mesh = labelGo.AddComponent<TextMesh>();
-                mesh.text = id + "\nr=" + residual.ToString("F4") + "m";
-                mesh.color = Color.white;
-                mesh.fontSize = 48;
-                mesh.characterSize = 0.004f;   // metres per font point (readable at 0.9 m)
-                mesh.anchor = TextAnchor.LowerCenter;
-                mesh.font = font;
-                mesh.GetComponent<MeshRenderer>().sharedMaterial = font.material;
-                labelGo.transform.LookAt(_camera.transform);
-                labelGo.transform.Rotate(0f, 180f, 0f); // TextMesh faces -Z
-            }
-            CaptureSidecar("h05104-r11-labels.txt", targets);
-        }
-
-        /// <summary>r11: numeric residuals next to the capture, not inside it.</summary>
-        void CaptureSidecar(string filename,
-            System.Collections.Generic.List<(string id, Vector3 pos, float residual)> targets)
-        {
-            string path = CapturePath(filename);
-            Directory.CreateDirectory(Path.GetDirectoryName(path));
-            var sb = new System.Text.StringBuilder(
-                "GLM-H05-104 r11 — numeric residuals for the labeled captures\n");
-            foreach (var (id, pos, residual) in targets)
-                sb.Append(id).Append("  pos=").Append(pos.ToString("F3"))
-                    .Append("  residual=").Append(residual.ToString("F4"))
-                    .Append("m\n");
-            File.WriteAllText(path, sb.ToString());
+            var go = GameObject.Find("TargetLabel_" + id);
+            return go != null ? go.GetComponent<TextMesh>() : null;
         }
 
         /// <summary>Synchronous labeled capture (batchmode-safe).</summary>
@@ -278,7 +222,10 @@ namespace Neuralife.VirtualHand.PlayTests
         /// THE acceptance core, on the SAVED scene: two-fingertip targets per
         /// hand applied through the real HANDLE components (the production
         /// OnMouseDrag entry point) move the ACTUAL bones through the router
-        /// route. Capture shows target identities and residuals.
+        /// route. r12: convergence is PROVEN numerically — the IK residual
+        /// passes the reached gate and the achieved world tip lands within
+        /// tolerance of the target — and the labels the review demanded are
+        /// the SCENE's own (runner-built), asserted, not test-built.
         /// </summary>
         [UnityTest]
         public IEnumerator SavedScene_HandleAppliedTwoTipCombos_MoveBonesThroughRouter()
@@ -313,8 +260,14 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(rIndexHandle, Is.Not.Null, "right index handle present");
             Assert.That(lMiddleHandle, Is.Not.Null, "left middle handle present");
 
-            Vector3 rTarget = FindBone(_right, "index_03").position + new Vector3(0f, -0.05f, 0.01f);
-            Vector3 lTarget = FindBone(_left, "middle_03").position + new Vector3(0f, -0.05f, 0.01f);
+            // Reachable targets: a 2 cm pull along each chain's MEASURED
+            // curl direction (in the chain's curl plane — the r11 captures'
+            // 0.48/0.92 m residuals were the world-vs-rig-root frame
+            // mismatch, fixed in r12 at the lab; the probe then showed the
+            // remaining stall was OUT-OF-PLANE targets, which the planar
+            // curl chains report as typed ITERATION_LIMIT refusals).
+            Vector3 rTarget = _bridge.Right.CurlPlaneTargetWorld(1, 0.02f);
+            Vector3 lTarget = _bridge.Left.CurlPlaneTargetWorld(2, 0.02f);
             rIndexHandle.ApplyPosition(rTarget);
             lMiddleHandle.ApplyPosition(lTarget);
             Assert.That(_bridge.Right.LastResult, Is.Not.Null,
@@ -346,19 +299,74 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(lTipMoved, Is.GreaterThan(0.002f),
                 "the left middle tip bone visibly moved (" + lTipMoved.ToString("F4") + " m)");
 
-            // READABLE capture: identity+residual labels per target.
+            // r12 (review): the residual is REACHED, not merely shown —
+            // both sides' IK residuals sit inside the solver's own gate.
             float rResidual = ResidualOf(_bridge.Right, 1);
             float lResidual = ResidualOf(_bridge.Left, 2);
-            BuildOverlay(new System.Collections.Generic.List<(string, Vector3, float)>
-            {
-                ("R_index", rTarget, rResidual),
-                ("L_middle", lTarget, lResidual),
-            });
-            Capture("h05104-r11-savedscene-handles.png",
-                "H05-104 r11: SAVED FingertipTargetLab.unity; targets applied through " +
-                "the real FingertipTargetHandle components; R_index (cyan) and L_middle " +
-                "(red) markers with live residuals; actual Elena bones driven through " +
-                "the production HandInputRouter");
+            Assert.That(rResidual, Is.LessThan(0.01f),
+                "the right index target is REACHED by the solver (residual " +
+                rResidual.ToString("F4") + " m; the r11 mismatch was the " +
+                "world-vs-rig-root frame boundary, fixed in the lab)");
+            Assert.That(lResidual, Is.LessThan(0.01f),
+                "the left middle target is REACHED by the solver (residual " +
+                lResidual.ToString("F4") + " m)");
+
+            // r12 (review): the labels are the SCENE's own — the runner
+            // builds world-space TextMeshes per active target, carrying
+            // identity + numeric residual + reached/refusal status.
+            yield return null; // one frame for the runner to refresh labels
+            TextMesh rLabel = RunnerLabel("R_index");
+            TextMesh lLabel = RunnerLabel("L_middle");
+            Assert.That(rLabel, Is.Not.Null,
+                "the runner's own R_index label exists in the unaugmented scene");
+            Assert.That(lLabel, Is.Not.Null,
+                "the runner's own L_middle label exists in the unaugmented scene");
+            Assert.That(rLabel.text, Does.Contain("R_index")
+                , "the scene label carries the target identity");
+            Assert.That(rLabel.text, Does.Contain("REACHED"),
+                "the scene label carries the reached status: " + rLabel.text);
+            Assert.That(lLabel.text, Does.Contain("L_middle"),
+                "the scene label carries the target identity");
+
+            Capture("h05104-r12-savedscene-handles.png",
+                "H05-104 r12: SAVED FingertipTargetLab.unity; targets applied through " +
+                "the real FingertipTargetHandle components; the labels are the " +
+                "scene's own (runner-built world-space TextMeshes, no test overlay); " +
+                "actual Elena bones driven through the production HandInputRouter; " +
+                "R_index residual=" + rResidual.ToString("F4") + "m L_middle residual=" +
+                lResidual.ToString("F4") + "m");
+
+            // r12 (review): the honest unreachable status — an OUT-OF-PLANE
+            // target (world +Z off the curl plane) is a legal input but the
+            // planar curl chain stalls at its plane; the lab reports the
+            // typed refusal and the scene's own label carries it.
+            _bridge.Right.ClearAll();
+            yield return RunRoute(2);
+            Vector3 outOfPlane = FindBone(_right, "index_03").position
+                                 + new Vector3(0f, 0f, 0.01f);
+            rIndexHandle.ApplyPosition(outOfPlane);
+            Assert.That(_bridge.Right.LastResult, Is.Not.Null,
+                "the out-of-plane target still produces a best-effort proposal");
+            yield return RunRoute(30);
+            float oopResidual = ResidualOf(_bridge.Right, 1);
+            string oopRefusal = RefusalOf(_bridge.Right, 1);
+            Assert.That(oopResidual, Is.GreaterThan(0.005f),
+                "the out-of-plane target honestly did NOT reach (residual " +
+                oopResidual.ToString("F4") + " m)");
+            Assert.That(oopRefusal, Is.Not.Empty,
+                "the out-of-plane target carries a typed refusal");
+            yield return null;
+            TextMesh oopLabel = RunnerLabel("R_index");
+            Assert.That(oopLabel, Is.Not.Null);
+            Assert.That(oopLabel.text, Does.Contain("R_index"),
+                "the refusal label still identifies the target");
+            Assert.That(oopLabel.text, Does.Contain(oopRefusal),
+                "the scene label shows the honest unreachable status: " +
+                oopLabel.text);
+            Capture("h05104-r12-outofplane-honest.png",
+                "H05-104 r12: SAVED scene, out-of-plane R_index target — the scene's " +
+                "own label shows the typed refusal (" + oopRefusal + ", residual " +
+                oopResidual.ToString("F4") + " m) instead of a fake reach");
             yield return null;
         }
 
@@ -367,6 +375,13 @@ namespace Neuralife.VirtualHand.PlayTests
             foreach (var s in lab.LastStatuses)
                 if (s.Digit == digit) return s.ResidualM;
             return float.NaN;
+        }
+
+        static string RefusalOf(FingertipTargetLab lab, int digit)
+        {
+            foreach (var s in lab.LastStatuses)
+                if (s.Digit == digit) return s.Refusal ?? "";
+            return "";
         }
 
         [UnityTest]
@@ -391,14 +406,15 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(_router.ControlWrites(SeatedHandSide.Left), Is.EqualTo(0),
                 "no control writes for the side without targets");
 
-            BuildOverlay(new System.Collections.Generic.List<(string, Vector3, float)>
-            {
-                ("R_index", FindBone(_right, "index_03").position + new Vector3(0f, -0.05f, 0f),
-                    ResidualOf(_bridge.Right, 1)),
-            });
-            Capture("h05104-r11-independence.png",
-                "H05-104 r11: SAVED scene, right index targeted through its handle — " +
-                "the left hand holds baseline; marker shows the R_index target");
+            // r12: the scene's own label for the targeted finger exists.
+            yield return null;
+            Assert.That(RunnerLabel("R_index"), Is.Not.Null,
+                "the runner's own R_index label exists after the drive");
+
+            Capture("h05104-r12-independence.png",
+                "H05-104 r12: SAVED scene, right index targeted through its handle — " +
+                "the left hand holds baseline; the scene's own runner label shows " +
+                "the R_index target");
             yield return null;
         }
 
@@ -432,8 +448,8 @@ namespace Neuralife.VirtualHand.PlayTests
                 "with no targets the lab contributes nothing");
             Assert.That(_router.ActiveProviderRight, Is.Null,
                 "the router revoked the bridge when it stopped proposing");
-            Capture("h05104-r11-cleared.png",
-                "H05-104 r11: SAVED scene after ClearAll — the lab stops proposing " +
+            Capture("h05104-r12-cleared.png",
+                "H05-104 r12: SAVED scene after ClearAll — the lab stops proposing " +
                 "and the route falls back (no active provider on the right)");
             yield return null;
         }

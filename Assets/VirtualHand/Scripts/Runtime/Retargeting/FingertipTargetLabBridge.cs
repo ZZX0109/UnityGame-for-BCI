@@ -122,7 +122,7 @@ namespace Neuralife.VirtualHand
                     "missing profile asset " + RightProfilePath);
             var rightProvider = FingertipIkPoseProvider.BuildFromProfile(
                 rightProfile, rightRoot, "R", null);
-            _right = new FingertipTargetLab(rightProvider, "R");
+            _right = new FingertipTargetLab(rightProvider, "R", rightRoot);
 
             // The left profile asset may not exist in this baseline; the
             // builder already solved that by binding the right geometry to
@@ -131,7 +131,7 @@ namespace Neuralife.VirtualHand
             var leftProvider = leftProfile != null
                 ? FingertipIkPoseProvider.BuildFromProfile(leftProfile, leftRoot, "L", null)
                 : FingertipIkPoseProvider.BuildFromProfile(rightProfile, leftRoot, "L", null);
-            _left = new FingertipTargetLab(leftProvider, "L");
+            _left = new FingertipTargetLab(leftProvider, "L", leftRoot);
         }
 
         static ElenaNativeRigProfile LoadProfileFromPath(string path)

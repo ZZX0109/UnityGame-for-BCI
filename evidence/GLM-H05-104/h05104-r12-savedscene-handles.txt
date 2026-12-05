@@ -1,0 +1,2 @@
+H05-104 r12: SAVED FingertipTargetLab.unity; targets applied through the real FingertipTargetHandle components; the labels are the scene's own (runner-built world-space TextMeshes, no test overlay); actual Elena bones driven through the production HandInputRouter; R_index residual=0.0000m L_middle residual=0.0000m
+captured from the SAVED Assets/VirtualHand/Scenes/FingertipTargetLab.unity by GLM-H05-104 r10 PlayMode acceptance; software simulation only, no device/clinical validation

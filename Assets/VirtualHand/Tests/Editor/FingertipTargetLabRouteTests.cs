@@ -38,7 +38,7 @@ namespace Neuralife.VirtualHand.Tests
                 // and a runner that carries the router reference.
                 var provider = FingertipIkPoseProvider.BuildFromProfile(
                     profile, instance.transform, "R", null);
-                var lab = new FingertipTargetLab(provider, "R");
+                var lab = new FingertipTargetLab(provider, "R", provider.SolverFrame);
                 var rootGo = new GameObject("lab root");
                 rootGo.transform.SetParent(instance.transform, false);
                 var bridge = rootGo.AddComponent<FingertipTargetLabBridge>();
@@ -119,7 +119,7 @@ namespace Neuralife.VirtualHand.Tests
                 var router = instance.AddComponent<HandInputRouter>();
                 var provider = FingertipIkPoseProvider.BuildFromProfile(
                     profile, instance.transform, "R", null);
-                var lab = new FingertipTargetLab(provider, "R");
+                var lab = new FingertipTargetLab(provider, "R", provider.SolverFrame);
                 var rootGo = new GameObject("lab root");
                 rootGo.transform.SetParent(instance.transform, false);
                 var bridge = rootGo.AddComponent<FingertipTargetLabBridge>();
@@ -212,7 +212,7 @@ namespace Neuralife.VirtualHand.Tests
 
                 var provider = FingertipIkPoseProvider.BuildFromProfile(
                     profile, instance.transform, "R", null);
-                var lab = new FingertipTargetLab(provider, "R");
+                var lab = new FingertipTargetLab(provider, "R", provider.SolverFrame);
                 var rootGo = new GameObject("lab root");
                 rootGo.transform.SetParent(instance.transform, false);
                 var bridge = rootGo.AddComponent<FingertipTargetLabBridge>();

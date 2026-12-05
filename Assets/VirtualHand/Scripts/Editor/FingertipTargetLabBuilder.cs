@@ -76,7 +76,8 @@ namespace Neuralife.VirtualHand.EditorTools
             var rightProfile = LoadProfile("Assets/VirtualHand/Resources/Rig/ElenaFF/ElenaNativeRig_R.asset");
             var rightProvider = FingertipIkPoseProvider.BuildFromProfile(
                 rightProfile, rightRig.transform, "R", null);
-            var rightLab = new FingertipTargetLab(rightProvider, "R");
+            var rightLab = new FingertipTargetLab(rightProvider, "R",
+                rightRig.transform);
 
             // left lab from the REAL left prefab transforms when the left
             // profile asset exists; otherwise a right-geometry provider
@@ -88,7 +89,8 @@ namespace Neuralife.VirtualHand.EditorTools
                     leftProfile, leftRig.transform, "L", null)
                 : FingertipIkPoseProvider.BuildFromProfile(
                     rightProfile, leftRig.transform, "L", null);
-            var leftLab = new FingertipTargetLab(leftProvider, "L");
+            var leftLab = new FingertipTargetLab(leftProvider, "L",
+                leftRig.transform);
 
             bridge.Bind(leftLab, rightLab);
 
@@ -100,13 +102,14 @@ namespace Neuralife.VirtualHand.EditorTools
             bridge.RightProfilePath = "Assets/VirtualHand/Resources/Rig/ElenaFF/ElenaNativeRig_R.asset";
 
             // draggable target handles (one per digit, both hands);
-            // previous handles are removed first so a rebuild is idempotent
-            for (int i = root.transform.childCount - 1; i >= 0; i--)
-            {
-                var child = root.transform.GetChild(i);
-                if (child.name.StartsWith("Target_"))
-                    UnityEngine.Object.DestroyImmediate(child.gameObject);
-            }
+            // r12: sweep the WHOLE loaded scene by name — the r7 save
+            // order left 4 orphaned handles outside the lab root with
+            // broken (null) script components, which a root-only child
+            // sweep never removed and which then masked 4 of the 10
+            // handles from the runtime scene query.
+            foreach (var go in UnityEngine.Object.FindObjectsOfType<GameObject>(true))
+                if (go != null && go.name.StartsWith("Target_"))
+                    UnityEngine.Object.DestroyImmediate(go);
             CreateHandles(root.transform, rightLab, rightProvider, "R");
             CreateHandles(root.transform, leftLab, leftProvider, "L");
 
@@ -160,7 +163,20 @@ namespace Neuralife.VirtualHand.EditorTools
             {
                 var handle = new GameObject($"Target_{side}_{digits[d]}");
                 handle.transform.SetParent(root, false);
-                handle.transform.position = provider.TipBindPosition(d);
+                // r12: TipBindPosition lives in the SOLVER's rig-root frame
+                // (frozen at construction) — place the world handle through
+                // the solver frame boundary, at the actual bind-pose tip.
+                handle.transform.position =
+                    provider.SolverFrame.TransformPoint(
+                        provider.TipBindPosition(d));
+                // r12: the handle is a VISIBLE, draggable scene object — a
+                // small sphere body (captured by GameView renders) plus the
+                // collider OnMouseDrag needs to fire at all.
+                var body = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                body.name = "body";
+                body.transform.SetParent(handle.transform, false);
+                body.transform.localScale = Vector3.one * 0.012f;
+                handle.AddComponent<SphereCollider>().radius = 0.012f;
                 var component = handle.AddComponent<FingertipTargetHandle>();
                 component.Side = side;
                 component.Digit = d;

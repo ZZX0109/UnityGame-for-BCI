@@ -1,0 +1,21 @@
+{
+  "task": "GLM-H05-104",
+  "round": "r12",
+  "runs": [
+    {
+      "platform": "PlayMode",
+      "file": "targeted-r12.xml",
+      "total": 4,
+      "passed": 4,
+      "failed": 0
+    },
+    {
+      "platform": "EditMode",
+      "file": "editmode-r12.xml",
+      "total": 611,
+      "passed": 611,
+      "failed": 0
+    }
+  ],
+  "notes": "r12 review closure: (1) the readable per-target labels are TASK-OWNED - the runner builds world-space TextMeshes (identity + numeric residual + REACHED/typed-refusal) refreshed every frame in the unaugmented saved scene; the test overlay is deleted; (2) reach is PROVEN: world-vs-solver-frame boundary fixed in the lab (CurlPlaneTargetWorld + frame conversion at Resolve), in-plane targets converge inside the solver gate; out-of-plane targets carry the honest typed ITERATION_LIMIT refusal, asserted via the scene labels; (3) handle rebuild sweeps the whole scene by name (r7 orphans with broken components removed); handles are visible spheres with colliders (OnMouseDrag-capable)."
+}

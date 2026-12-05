@@ -67,7 +67,7 @@ namespace Neuralife.VirtualHand.Tests
             var provider = StraightProvider(out var rig);
             try
             {
-                var lab = new FingertipTargetLab(provider, "R");
+                var lab = new FingertipTargetLab(provider, "R", provider.SolverFrame);
                 var result = lab.SetTarget(1, new Vector3(0.15f, 0.08f, 0f));
                 Assert.That(result, Is.Not.Null);
                 Assert.That(result.AllReached, Is.True,
@@ -84,7 +84,7 @@ namespace Neuralife.VirtualHand.Tests
             var provider = StraightProvider(out var rig);
             try
             {
-                var lab = new FingertipTargetLab(provider, "R");
+                var lab = new FingertipTargetLab(provider, "R", provider.SolverFrame);
                 Assert.Throws<ArgumentException>(() => lab.SetTarget(1,
                     new Vector3(float.NaN, 0f, 0f)));
                 Assert.That(lab.Targets.Count, Is.EqualTo(0),
@@ -99,7 +99,7 @@ namespace Neuralife.VirtualHand.Tests
             var provider = StraightProvider(out var rig);
             try
             {
-                var lab = new FingertipTargetLab(provider, "R");
+                var lab = new FingertipTargetLab(provider, "R", provider.SolverFrame);
                 lab.SetTarget(1, new Vector3(0.15f, 0.08f, 0f));
                 lab.SetTarget(2, new Vector3(0.15f, -0.08f, 0f));
                 Assert.That(lab.Targets.Count, Is.EqualTo(2));
@@ -120,7 +120,7 @@ namespace Neuralife.VirtualHand.Tests
             var provider = StraightProvider(out var rig);
             try
             {
-                var lab = new FingertipTargetLab(provider, "R");
+                var lab = new FingertipTargetLab(provider, "R", provider.SolverFrame);
                 lab.SetTarget(1, new Vector3(0.15f, 0.08f, 0f));
                 lab.ClearAll();
                 Assert.That(lab.LastResult, Is.Null,
@@ -135,7 +135,7 @@ namespace Neuralife.VirtualHand.Tests
             var provider = StraightProvider(out var rig);
             try
             {
-                var lab = new FingertipTargetLab(provider, "R");
+                var lab = new FingertipTargetLab(provider, "R", provider.SolverFrame);
                 lab.SetTarget(1, new Vector3(5f, 5f, 5f));
                 Assert.That(lab.LastStatuses[0].Refusal,
                     Is.EqualTo(FingertipIkRefusal.UnreachableTarget));
@@ -151,7 +151,7 @@ namespace Neuralife.VirtualHand.Tests
             try
             {
                 Assert.Throws<ArgumentException>(
-                    () => new FingertipTargetLab(provider, "X"));
+                    () => new FingertipTargetLab(provider, "X", null));
             }
             finally { UnityEngine.Object.DestroyImmediate(rig); }
         }
