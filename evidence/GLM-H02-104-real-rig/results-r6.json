@@ -1,0 +1,38 @@
+{
+ "task": "GLM-H02-104",
+ "run": "r6 (review rework: four-target opposition via the accepted native channel)",
+ "generated_at": "2026-12-06T02:54:06+08:00",
+ "test_filter": "Neuralife.VirtualHand.Tests.ElenaThumbOppositionTests",
+ "platform": "PlayMode",
+ "unity": "2022.3.62f3c1",
+ "total": "5",
+ "passed": "5",
+ "failed": "0",
+ "cases": [
+  {
+   "name": "FourTargetFingers_YieldDifferentBoundedProposals",
+   "result": "Passed",
+   "duration_ms": 27.13
+  },
+  {
+   "name": "LeftPrefab_ResolvesThroughTheSameContract",
+   "result": "Passed",
+   "duration_ms": 3.63
+  },
+  {
+   "name": "OutOfReach_AndNonFinite_AreTypedRefusals",
+   "result": "Passed",
+   "duration_ms": 2.86
+  },
+  {
+   "name": "Proposals_DriveThroughHostRouter_WithMeasuredPerTargetResidual",
+   "result": "Passed",
+   "duration_ms": 5.37
+  },
+  {
+   "name": "RightPrefab_ResolvesRealThumbChain_AndFourFingertips",
+   "result": "Passed",
+   "duration_ms": 4.52
+  }
+ ]
+}

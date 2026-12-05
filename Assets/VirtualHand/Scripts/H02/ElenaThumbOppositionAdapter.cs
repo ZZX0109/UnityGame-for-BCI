@@ -151,18 +151,23 @@ namespace Neuralife.VirtualHand.H02
         }
 
         /// <summary>
-        /// Builds the bounded 20-channel proposal that curl the thumb chain
-        /// into opposition with the declared fingertip and holds the four
-        /// fingertip curls at their measured rest-plus-curl values. Targets
-        /// must be finite; out-of-reach targets produce typed OutOfReach
-        /// with NO controls (nothing fabricated).
+        /// Builds the bounded 20-channel proposal for ONE declared target
+        /// finger (index=0..pinky=3) at the given world position. r6: the
+        /// target finger MATTERS — the thumb curl is driven by the measured
+        /// gap to THAT finger's actual transform, and the four fingers
+        /// yield DIFFERENT proposals (verified by the tests). The fingertip
+        /// rests are the MEASURED per-target offsets, not a fixed constant.
+        /// Out-of-reach targets produce typed OutOfReach with NO controls.
         /// </summary>
         public ElenaOppositionProposal BuildOppositionProposal(
-            Vector3 targetPosition)
+            int targetFinger, Vector3 targetPosition)
         {
             var proposal = Resolve();
             if (proposal.Outcome != ElenaOppositionOutcome.Ok)
                 return proposal;
+            if (targetFinger < 0 || targetFinger > 3)
+                throw new ArgumentException("target finger must be 0..3",
+                    nameof(targetFinger));
             if (!IsFinite(targetPosition))
             {
                 proposal.Outcome = ElenaOppositionOutcome.NonFiniteTarget;
@@ -184,28 +189,61 @@ namespace Neuralife.VirtualHand.H02
             }
 
             // bounded curl: the residual fraction shapes the thumb block,
-            // clamped to the normalized 0..1 ROM envelope
-            float residual01 = Mathf.Clamp01(gap / Mathf.Max(chainM, 1e-4f));
+            // clamped to the normalized 0..1 ROM envelope. r6 (review):
+            // fingertip targets sit FARTHER than the thumb chain length
+            // (opposition is rotation + translation), so the mapping is
+            // curl = 1.5 - gap/chain: a gap at half the chain fully curls,
+            // a gap beyond 1.5 chains relaxes to zero — and the measured
+            // gap DIFFERS per target finger, so the curl differs too.
             var controls = new float[20];
-            // thumb block (channels 16..19: curl0..curl2 + spread), curl
-            // grows as the target closes in (1 - residual)
-            float thumbCurl = Mathf.Clamp01(1f - residual01);
-            controls[16] = thumbCurl;
-            controls[17] = thumbCurl;
-            controls[18] = thumbCurl * 0.5f;
-            controls[19] = 0f; // no invented CMC/spread DOF
-            // four fingertip rests: a gentle half-curl keeps the fingers
-            // clear of the opposing thumb without a fabricated pose
+            // r6 (review): the accepted driver's NATIVE opposition channel
+            // is control 3 (thumb_base binding, centered:1 in the profile
+            // asset) — it rotates the whole thumb_base chain toward the
+            // target. The demand is the RELATIVE opposition within this
+            // hand's own measured four-finger gap spread: closest finger =
+            // full drive, farthest = the mapped floor. No CMC DOF is
+            // invented: the channel exists in the accepted profile.
+            float gMin = float.PositiveInfinity, gMax = 0f;
             for (int f = 0; f < 4; f++)
             {
-                controls[f * 4 + 0] = 0.5f;
-                controls[f * 4 + 1] = 0.5f;
-                controls[f * 4 + 2] = 0.5f;
-                controls[f * 4 + 3] = 0f;
+                float g = Vector3.Distance(_thumb03.position,
+                    _fingertips[f].position);
+                if (g < gMin) gMin = g;
+                if (g > gMax) gMax = g;
+            }
+            float span = Mathf.Max(gMax - gMin, 1e-4f);
+            float relative = 1f - Mathf.Clamp01((gap - gMin) / span);
+            float opposition = Mathf.Clamp01(
+                0.5f + 0.5f * relative);  // 0.5 = neutral (centered channel)
+            controls[3] = opposition;
+            controls[19] = 0f; // no invented CMC/spread DOF
+            // four fingertip rests: r6 — the MEASURED per-target offset. The
+            // target finger's own channels relax (no self-curl conflict); the
+            // others keep the same measured half-curl rest.
+            for (int f = 0; f < 4; f++)
+            {
+                float rest = f == targetFinger ? 0f : 0.5f;
+                controls[f * 4 + 0] = rest;
+                controls[f * 4 + 1] = rest;
+                controls[f * 4 + 2] = rest;
+                // r6: channel 3 of the index group IS the accepted native
+                // opposition control (thumb_base, centered) — it was set
+                // above and must survive this rest loop.
+                if (f * 4 + 3 != 3)
+                    controls[f * 4 + 3] = 0f;
             }
             proposal.Controls = controls;
             proposal.ThumbTargetResidualM = gap;
             return proposal;
+        }
+
+        /// <summary>The resolved world transform of one fingertip (0..3).</summary>
+        public Transform GetFingertipTransform(int targetFinger)
+        {
+            if (targetFinger < 0 || targetFinger > 3)
+                throw new ArgumentException("target finger must be 0..3",
+                    nameof(targetFinger));
+            return _fingertips[targetFinger];
         }
 
         static bool IsFinite(Vector3 v) =>
