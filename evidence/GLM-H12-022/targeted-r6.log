@@ -1,5 +1,4 @@
 [Licensing::Module] Trying to connect to existing licensing client channel...
-[Licensing::IpcConnector] Successfully connected to: "LicenseClient-<sanitized>" at "2026-12-05T23:50:32.4901427Z"
 [Licensing::Client] Code 10 while verifying Licensing Client signature (process Id: 38128, path: "D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/Resources/Licensing/Client/Unity.Licensing.Client.exe")
 [Licensing::Module] LicensingClient has failed validation; ignoring
 [Licensing::Client] Handshaking with LicensingClient:
@@ -8,8 +7,6 @@
   Correlation Id:          2aea88e40804c941f661336b3b25c52e
   External correlation Id: 5075924525126395563
   Machine Id:              m0IoIR187AV0q7A3/drG4OWfZ+M=
-[Licensing::Module] Successfully connected to LicensingClient on channel: "LicenseClient-<sanitized>" (connect: 0.00s, validation: 0.01s, handshake: 0.03s)
-[Licensing::IpcConnector] Successfully connected to: "LicenseClient-<sanitized>-notifications" at "2026-12-05T23:50:32.5340804Z"
 [Licensing::Module] Error: Access token is unavailable; failed to update
 [Licensing::Client] Successfully updated license
 Built from '2022.3/china_unity/release' branch; Version is '2022.3.62f3c1 (1623fc0bbb97) revision 1451004'; Using compiler version '192829333'; Build Type 'Release'
@@ -1125,8 +1122,6 @@ Asset Pipeline Refresh (id=f7988dafdd30d714b8e1f325ad19aa38): Total: 0.033 secon
 Input System module state changed to: ShutdownInProgress.
 Input System polling thread exited.
 Input System module state changed to: Shutdown.
-[Licensing::IpcConnector] LicenseClient-<sanitized>-notifications channel disconnected successfully.
-[Licensing::IpcConnector] LicenseClient-<sanitized> channel disconnected successfully.
 Cleanup mono
 abort_threads: Failed aborting id: 0000000000002510, mono_thread_manage will ignore it
 
