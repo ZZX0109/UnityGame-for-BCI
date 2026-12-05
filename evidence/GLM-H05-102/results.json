@@ -1,0 +1,70 @@
+{
+ "task": "GLM-H05-102",
+ "run": "r1 (initial delivery)",
+ "generated_at": "2026-12-05T16:56:25+08:00",
+ "test_filter": "Neuralife.VirtualHand.Tests.FingertipIkPoseProviderTests",
+ "platform": "EditMode",
+ "unity": "2022.3.62f3c1",
+ "total": "9",
+ "passed": "9",
+ "failed": "0",
+ "cases": [
+  {
+   "name": "RealElenaPrefab_BuildsProvider_WithFiveChainsAndRealReach",
+   "result": "Passed",
+   "duration_ms": 14.23
+  },
+  {
+   "name": "RealElenaPrefab_SolveAndFistTarget_StaysInsideRomAndFinite",
+   "result": "Passed",
+   "duration_ms": 2.86
+  },
+  {
+   "name": "RealElenaPrefab_UnreachableIndexTarget_Certified",
+   "result": "Passed",
+   "duration_ms": 0.76
+  },
+  {
+   "name": "SolveTargets_CertifiedUnreachable_NeverReportsSuccess",
+   "result": "Passed",
+   "duration_ms": 1.08
+  },
+  {
+   "name": "SolveTargets_IsDeterministic",
+   "result": "Passed",
+   "duration_ms": 1.73
+  },
+  {
+   "name": "SolveTargets_PreservesBoneLengths_AndWritesNoTransforms",
+   "result": "Passed",
+   "duration_ms": 1.9
+  },
+  {
+   "name": "SolveTargets_ProjectsIntoDeclaredRom",
+   "result": "Passed",
+   "duration_ms": 3.05
+  },
+  {
+   "name": "SolveTargets_ReachableTarget_ConvergesOnStraightChain",
+   "result": "Passed",
+   "duration_ms": 0.71
+  },
+  {
+   "name": "SolveTargets_RejectsNonFiniteDuplicateAndOverflow",
+   "result": "Passed",
+   "duration_ms": 0.87
+  }
+ ],
+ "artifacts": {
+  "nunit_xml": "evidence/GLM-H05-102/targeted.xml",
+  "unity_log": "evidence/GLM-H05-102/unity-r18.log"
+ },
+ "provider": "FingertipIkPoseProvider (task-owned new file)",
+ "notes": [
+  "DLS ported from accepted DS-H05-022 (damping 1e-2, monotone accept, LM damping bump on stall)",
+  "fixed bone lengths frozen from the REAL Elena prefab transforms (rig-root frame snapshot)",
+  "geometric reach certificate uses the same frozen lengths as solver FK",
+  "no Transform writes: output is a 20-control INFERENCE proposal only",
+  "no separate spread DOF: a collinear rest chain makes its Gram column degenerate; off-plane targets are served by the 4-start deterministic restart set (zeros, +bend, -bend, zig-zag)"
+ ]
+}

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-05 12:23:40Z" end-time="2026-12-05 12:23:40Z" duration="0.0375894">
+  <test-suite type="TestSuite" id="1220" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="172" result="Passed" start-time="2026-12-05 12:23:40Z" end-time="2026-12-05 12:23:40Z" duration="0.037589" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1427" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/&lt;user&gt;/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h05-102/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="147" result="Passed" start-time="2026-12-05 12:23:40Z" end-time="2026-12-05 12:23:40Z" duration="0.029426" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="70740" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1428" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="145" result="Passed" start-time="2026-12-05 12:23:40Z" end-time="2026-12-05 12:23:40Z" duration="0.028702" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1429" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="145" result="Passed" start-time="2026-12-05 12:23:40Z" end-time="2026-12-05 12:23:40Z" duration="0.026463" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1431" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="120" result="Passed" start-time="2026-12-05 12:23:40Z" end-time="2026-12-05 12:23:40Z" duration="0.023411" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1332" name="FingertipIkRouteDiag3" fullname="Neuralife.VirtualHand.Tests.FingertipIkRouteDiag3" classname="Neuralife.VirtualHand.Tests.FingertipIkRouteDiag3" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-05 12:23:40Z" end-time="2026-12-05 12:23:40Z" duration="0.019190" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1333" name="Diag_InternalState" fullname="Neuralife.VirtualHand.Tests.FingertipIkRouteDiag3.Diag_InternalState" methodname="Diag_InternalState" classname="Neuralife.VirtualHand.Tests.FingertipIkRouteDiag3" runstate="Runnable" seed="396238156" result="Passed" start-time="2026-12-05 12:23:40Z" end-time="2026-12-05 12:23:40Z" duration="0.011952" asserts="0">
+                <properties />
+                <output><![CDATA[[DIAG3] drivers found: 1
+[DIAG3]   ElenaHand_R(Clone) enabled=True mirrored=False
+[DIAG3] after AddComponent Awake: _right=null _left=null
+[DIAG3] Awake method resolved: yes
+[DIAG3] after explicit Awake: _right=set
+[DIAG3] activeRight after Update: set
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

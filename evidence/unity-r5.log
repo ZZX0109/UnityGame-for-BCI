@@ -23,18 +23,18 @@ COMMAND LINE ARGUMENTS:
 D:\SoftwareManagement\Unity\2022.3.62f3c1\Editor\Unity.exe
 -batchmode
 -projectPath
-C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h05-101
+C:/Users/<user>/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h05-101
 -runTests
 -testPlatform
 PlayMode
 -testFilter
 Neuralife.VirtualHand.PlayTests.GLMH05101RealElenaTests
 -testResults
-C:/Users/Ait/AppData/Local/Temp/glm-h05-101-r5.xml
+C:/Users/<user>/AppData/Local/Temp/glm-h05-101-r5.xml
 -logFile
-C:/Users/Ait/AppData/Local/Temp/glm-h05-101-r5d.log
-Successfully changed project path to: C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h05-101
-C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h05-101
+C:/Users/<user>/AppData/Local/Temp/glm-h05-101-r5d.log
+Successfully changed project path to: C:/Users/<user>/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h05-101
+C:/Users/<user>/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h05-101
 [UnityMemory] Configuration Parameters - Can be set up in boot.config
     "memorysetup-bucket-allocator-granularity=16"
     "memorysetup-bucket-allocator-bucket-count=8"
@@ -81,39 +81,39 @@ Input System module state changed to: Initialized.
 [Licensing::Client] Successfully resolved entitlement details
 [Package Manager] Registered 26 packages:
   Packages from [https://packages.unity.cn]:
-    com.unity.burst@1.8.21 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.burst@1.8.21)
-    com.unity.test-framework@1.1.33 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.test-framework@1.1.33)
-    com.unity.textmeshpro@3.0.6 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.textmeshpro@3.0.6)
-    com.unity.inputsystem@1.7.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.inputsystem@1.7.0)
-    com.unity.xr.management@4.4.1 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.xr.management@4.4.1)
-    com.unity.xr.openxr@1.11.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.xr.openxr@1.11.0)
-    com.unity.xr.legacyinputhelpers@2.1.12 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.xr.legacyinputhelpers@2.1.12)
-    com.unity.xr.core-utils@2.5.2 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.xr.core-utils@2.5.2)
-    com.unity.ext.nunit@1.0.6 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.ext.nunit@1.0.6)
-    com.unity.mathematics@1.2.6 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.mathematics@1.2.6)
-    com.unity.collections@1.2.4 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.collections@1.2.4)
+    com.unity.burst@1.8.21 (location: C:/Users/<user>/Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.burst@1.8.21)
+    com.unity.test-framework@1.1.33 (location: C:/Users/<user>/Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.test-framework@1.1.33)
+    com.unity.textmeshpro@3.0.6 (location: C:/Users/<user>/Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.textmeshpro@3.0.6)
+    com.unity.inputsystem@1.7.0 (location: C:/Users/<user>/Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.inputsystem@1.7.0)
+    com.unity.xr.management@4.4.1 (location: C:/Users/<user>/Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.xr.management@4.4.1)
+    com.unity.xr.openxr@1.11.0 (location: C:/Users/<user>/Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.xr.openxr@1.11.0)
+    com.unity.xr.legacyinputhelpers@2.1.12 (location: C:/Users/<user>/Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.xr.legacyinputhelpers@2.1.12)
+    com.unity.xr.core-utils@2.5.2 (location: C:/Users/<user>/Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.xr.core-utils@2.5.2)
+    com.unity.ext.nunit@1.0.6 (location: C:/Users/<user>/Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.ext.nunit@1.0.6)
+    com.unity.mathematics@1.2.6 (location: C:/Users/<user>/Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.mathematics@1.2.6)
+    com.unity.collections@1.2.4 (location: C:/Users/<user>/Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.collections@1.2.4)
   Built-in packages:
-    com.unity.ugui@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.ugui@1.0.0)
-    com.unity.modules.audio@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.modules.audio@1.0.0)
-    com.unity.modules.imageconversion@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.modules.imageconversion@1.0.0)
-    com.unity.modules.screencapture@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.modules.screencapture@1.0.0)
-    com.unity.modules.imgui@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.modules.imgui@1.0.0)
-    com.unity.modules.jsonserialize@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.modules.jsonserialize@1.0.0)
-    com.unity.modules.physics@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.modules.physics@1.0.0)
-    com.unity.modules.ui@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.modules.ui@1.0.0)
-    com.unity.modules.xr@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.modules.xr@1.0.0)
-    com.unity.modules.uielements@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.modules.uielements@1.0.0)
-    com.unity.modules.animation@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.modules.animation@1.0.0)
-    com.unity.modules.subsystems@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.modules.subsystems@1.0.0)
-    com.unity.modules.vr@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.modules.vr@1.0.0)
-    com.unity.modules.unitywebrequest@1.0.0 (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.modules.unitywebrequest@1.0.0)
+    com.unity.ugui@1.0.0 (location: C:/Users/<user>/Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.ugui@1.0.0)
+    com.unity.modules.audio@1.0.0 (location: C:/Users/<user>/Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.modules.audio@1.0.0)
+    com.unity.modules.imageconversion@1.0.0 (location: C:/Users/<user>/Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.modules.imageconversion@1.0.0)
+    com.unity.modules.screencapture@1.0.0 (location: C:/Users/<user>/Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.modules.screencapture@1.0.0)
+    com.unity.modules.imgui@1.0.0 (location: C:/Users/<user>/Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.modules.imgui@1.0.0)
+    com.unity.modules.jsonserialize@1.0.0 (location: C:/Users/<user>/Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.modules.jsonserialize@1.0.0)
+    com.unity.modules.physics@1.0.0 (location: C:/Users/<user>/Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.modules.physics@1.0.0)
+    com.unity.modules.ui@1.0.0 (location: C:/Users/<user>/Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.modules.ui@1.0.0)
+    com.unity.modules.xr@1.0.0 (location: C:/Users/<user>/Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.modules.xr@1.0.0)
+    com.unity.modules.uielements@1.0.0 (location: C:/Users/<user>/Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.modules.uielements@1.0.0)
+    com.unity.modules.animation@1.0.0 (location: C:/Users/<user>/Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.modules.animation@1.0.0)
+    com.unity.modules.subsystems@1.0.0 (location: C:/Users/<user>/Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.modules.subsystems@1.0.0)
+    com.unity.modules.vr@1.0.0 (location: C:/Users/<user>/Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.modules.vr@1.0.0)
+    com.unity.modules.unitywebrequest@1.0.0 (location: C:/Users/<user>/Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.modules.unitywebrequest@1.0.0)
   Local Tarball packages:
-    com.unity.cloud.gltfast@file:C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Packages\com.unity.cloud.gltfast-6.13.1.tgz (location: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.cloud.gltfast@b54c95539f6a)
-[Subsystems] Looking for new subsystems at path C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.xr.openxr@1.11.0
+    com.unity.cloud.gltfast@file:C:/Users/<user>/Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Packages\com.unity.cloud.gltfast-6.13.1.tgz (location: C:/Users/<user>/Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.cloud.gltfast@b54c95539f6a)
+[Subsystems] Looking for new subsystems at path C:/Users/<user>/Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.xr.openxr@1.11.0
 [Subsystems] Novel subsystem found at Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json
 [Subsystems] Discovering subsystems at path D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/Resources/UnitySubsystems
-[Subsystems] Discovering subsystems at path C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h05-101/Assets
-[Subsystems] Discovering subsystems at path C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.xr.openxr@1.11.0
+[Subsystems] Discovering subsystems at path C:/Users/<user>/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h05-101/Assets
+[Subsystems] Discovering subsystems at path C:/Users/<user>/Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.xr.openxr@1.11.0
 [Subsystems] No descriptors matched for  examples in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json.
 [Subsystems] 1 'inputs' descriptors matched in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json
 [Subsystems] 1 'displays' descriptors matched in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json
@@ -124,8 +124,8 @@ Refreshing native plugins compatible for Editor in 19.35 ms, found 6 plugins.
 Preloading 0 native plugins for Editor in 0.00 ms.
 Initialize engine version: 2022.3.62f3c1 (1623fc0bbb97)
 [Subsystems] Discovering subsystems at path D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Data/Resources/UnitySubsystems
-[Subsystems] Discovering subsystems at path C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h05-101/Assets
-[Subsystems] Discovering subsystems at path C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.xr.openxr@1.11.0
+[Subsystems] Discovering subsystems at path C:/Users/<user>/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h05-101/Assets
+[Subsystems] Discovering subsystems at path C:/Users/<user>/Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\Library\PackageCache\com.unity.xr.openxr@1.11.0
 [Subsystems] No descriptors matched for  examples in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json.
 [Subsystems] 1 'inputs' descriptors matched in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json
 [Subsystems] 1 'displays' descriptors matched in Library/PackageCache/com.unity.xr.openxr@1.11.0/Runtime/UnitySubsystemsManifest.json
@@ -199,7 +199,7 @@ info: Microsoft.Hosting.Lifetime[0]
 info: Microsoft.Hosting.Lifetime[0]
       Hosting environment: Production
 info: Microsoft.Hosting.Lifetime[0]
-      Content root path: C:\Users\Ait\Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\
+      Content root path: C:/Users/<user>/Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h05-101\
 info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
       Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/Ping application/grpc -
 info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
@@ -209,7 +209,7 @@ info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
 info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
       Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/Ping application/grpc - - 200 - application/grpc 25.6878ms
 Starting: D:\SoftwareManagement\Unity\2022.3.62f3c1\Editor\Data\bee_backend.exe --ipc --defer-dag-verification --dagfile="Library/Bee/1900b0aE.dag" --continue-on-failure --profile="Library/Bee/backend1.traceevents" ScriptAssemblies
-WorkingDir: C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h05-101
+WorkingDir: C:/Users/<user>/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h05-101
 DisplayProgressbar: Compiling Scripts
 info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
       Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/ConfigurePostProcessors application/grpc -
@@ -375,7 +375,7 @@ UnityEditor.EditorApplication:Internal_CallUpdateFunctions ()
 (Filename: ./Library/PackageCache/com.unity.test-framework@1.1.33/UnityEditor.TestRunner/CommandLineTest/Executer.cs Line: 47)
 
 [UnityConnectServicesConfig] config is NOT valid, switching to default
-Created GICache directory at C:/Users/Ait/AppData/LocalLow/Unity/Caches/GiCache. Took: 0.034s, timestamps: [10.102 - 10.137]
+Created GICache directory at C:/Users/<user>/AppData/LocalLow/Unity/Caches/GiCache. Took: 0.034s, timestamps: [10.102 - 10.137]
 gi::BakeBackendSwitch: switching bake backend from 3 to 1.
 [00:00:00] Builtin Sky manager started.
 [Licensing::Client] Successfully resolved entitlement details
@@ -635,7 +635,7 @@ UnityEngine.SetupCoroutine:InvokeMoveNext (System.Collections.IEnumerator,intptr
 Refreshing native plugins compatible for Editor in 13.20 ms, found 6 plugins.
 Preloading 0 native plugins for Editor in 0.00 ms.
 Asset Pipeline Refresh (id=c6e1020d3df9e25428a690ff390f9c86): Total: 0.046 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Saving results to: C:/Users/Ait/AppData/Local/Temp/glm-h05-101-r5.xml
+Saving results to: C:/Users/<user>/AppData/Local/Temp/glm-h05-101-r5.xml
 Start importing Assets/XR/Settings/OpenXR Package Settings.asset using Guid(da54d11d6b969ea459be62e5971f8999) Importer(-1,00000000000000000000000000000000) [PhysX] Initialized MultithreadedTaskDispatcher with 32 workers.
  -> (artifact id: 'cadafd4f066377f9cdcfd14b66789f1a') in 0.005657 seconds
 Refreshing native plugins compatible for Editor in 19.58 ms, found 6 plugins.

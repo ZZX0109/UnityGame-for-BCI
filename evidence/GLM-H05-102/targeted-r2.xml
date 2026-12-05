@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="12" result="Passed" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-05 09:23:06Z" end-time="2026-12-05 09:23:07Z" duration="0.0605609">
+  <test-suite type="TestSuite" id="1207" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="165" result="Passed" start-time="2026-12-05 09:23:06Z" end-time="2026-12-05 09:23:07Z" duration="0.060561" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1401" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/&lt;user&gt;/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h05-102/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="140" result="Passed" start-time="2026-12-05 09:23:06Z" end-time="2026-12-05 09:23:07Z" duration="0.052575" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="724" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1402" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="138" result="Passed" start-time="2026-12-05 09:23:06Z" end-time="2026-12-05 09:23:07Z" duration="0.052007" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1403" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="138" result="Passed" start-time="2026-12-05 09:23:06Z" end-time="2026-12-05 09:23:07Z" duration="0.050002" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1405" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="113" result="Passed" start-time="2026-12-05 09:23:07Z" end-time="2026-12-05 09:23:07Z" duration="0.046899" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1295" name="FingertipIkPoseProviderTests" fullname="Neuralife.VirtualHand.Tests.FingertipIkPoseProviderTests" classname="Neuralife.VirtualHand.Tests.FingertipIkPoseProviderTests" runstate="Runnable" testcasecount="12" result="Passed" start-time="2026-12-05 09:23:07Z" end-time="2026-12-05 09:23:07Z" duration="0.043051" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1307" name="RealElena_TwoSimultaneousFingertipTargets_BothReach" fullname="Neuralife.VirtualHand.Tests.FingertipIkPoseProviderTests.RealElena_TwoSimultaneousFingertipTargets_BothReach" methodname="RealElena_TwoSimultaneousFingertipTargets_BothReach" classname="Neuralife.VirtualHand.Tests.FingertipIkPoseProviderTests" runstate="Runnable" seed="359536700" result="Passed" start-time="2026-12-05 09:23:07Z" end-time="2026-12-05 09:23:07Z" duration="0.021087" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1301" name="RealElenaPrefab_BuildsProvider_WithFiveChainsAndRealReach" fullname="Neuralife.VirtualHand.Tests.FingertipIkPoseProviderTests.RealElenaPrefab_BuildsProvider_WithFiveChainsAndRealReach" methodname="RealElenaPrefab_BuildsProvider_WithFiveChainsAndRealReach" classname="Neuralife.VirtualHand.Tests.FingertipIkPoseProviderTests" runstate="Runnable" seed="428091687" result="Passed" start-time="2026-12-05 09:23:07Z" end-time="2026-12-05 09:23:07Z" duration="0.002267" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1302" name="RealElenaPrefab_SolveAndFistTarget_StaysInsideRomAndFinite" fullname="Neuralife.VirtualHand.Tests.FingertipIkPoseProviderTests.RealElenaPrefab_SolveAndFistTarget_StaysInsideRomAndFinite" methodname="RealElenaPrefab_SolveAndFistTarget_StaysInsideRomAndFinite" classname="Neuralife.VirtualHand.Tests.FingertipIkPoseProviderTests" runstate="Runnable" seed="568826690" result="Passed" start-time="2026-12-05 09:23:07Z" end-time="2026-12-05 09:23:07Z" duration="0.000809" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1303" name="RealElenaPrefab_UnreachableIndexTarget_Certified" fullname="Neuralife.VirtualHand.Tests.FingertipIkPoseProviderTests.RealElenaPrefab_UnreachableIndexTarget_Certified" methodname="RealElenaPrefab_UnreachableIndexTarget_Certified" classname="Neuralife.VirtualHand.Tests.FingertipIkPoseProviderTests" runstate="Runnable" seed="1434777731" result="Passed" start-time="2026-12-05 09:23:07Z" end-time="2026-12-05 09:23:07Z" duration="0.000743" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1297" name="SolveTargets_CertifiedUnreachable_NeverReportsSuccess" fullname="Neuralife.VirtualHand.Tests.FingertipIkPoseProviderTests.SolveTargets_CertifiedUnreachable_NeverReportsSuccess" methodname="SolveTargets_CertifiedUnreachable_NeverReportsSuccess" classname="Neuralife.VirtualHand.Tests.FingertipIkPoseProviderTests" runstate="Runnable" seed="477740565" result="Passed" start-time="2026-12-05 09:23:07Z" end-time="2026-12-05 09:23:07Z" duration="0.001149" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1304" name="SolveTargets_IsDeterministic" fullname="Neuralife.VirtualHand.Tests.FingertipIkPoseProviderTests.SolveTargets_IsDeterministic" methodname="SolveTargets_IsDeterministic" classname="Neuralife.VirtualHand.Tests.FingertipIkPoseProviderTests" runstate="Runnable" seed="88327116" result="Passed" start-time="2026-12-05 09:23:07Z" end-time="2026-12-05 09:23:07Z" duration="0.001017" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1299" name="SolveTargets_PreservesBoneLengths_AndWritesNoTransforms" fullname="Neuralife.VirtualHand.Tests.FingertipIkPoseProviderTests.SolveTargets_PreservesBoneLengths_AndWritesNoTransforms" methodname="SolveTargets_PreservesBoneLengths_AndWritesNoTransforms" classname="Neuralife.VirtualHand.Tests.FingertipIkPoseProviderTests" runstate="Runnable" seed="1043512174" result="Passed" start-time="2026-12-05 09:23:07Z" end-time="2026-12-05 09:23:07Z" duration="0.001847" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1305" name="SolveTargets_PreservesUntouchedChannels_SingleIndexTarget" fullname="Neuralife.VirtualHand.Tests.FingertipIkPoseProviderTests.SolveTargets_PreservesUntouchedChannels_SingleIndexTarget" methodname="SolveTargets_PreservesUntouchedChannels_SingleIndexTarget" classname="Neuralife.VirtualHand.Tests.FingertipIkPoseProviderTests" runstate="Runnable" seed="154219271" result="Passed" start-time="2026-12-05 09:23:07Z" end-time="2026-12-05 09:23:07Z" duration="0.000815" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1300" name="SolveTargets_ProjectsIntoDeclaredRom" fullname="Neuralife.VirtualHand.Tests.FingertipIkPoseProviderTests.SolveTargets_ProjectsIntoDeclaredRom" methodname="SolveTargets_ProjectsIntoDeclaredRom" classname="Neuralife.VirtualHand.Tests.FingertipIkPoseProviderTests" runstate="Runnable" seed="439553802" result="Passed" start-time="2026-12-05 09:23:07Z" end-time="2026-12-05 09:23:07Z" duration="0.002952" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1298" name="SolveTargets_ReachableTarget_ConvergesOnStraightChain" fullname="Neuralife.VirtualHand.Tests.FingertipIkPoseProviderTests.SolveTargets_ReachableTarget_ConvergesOnStraightChain" methodname="SolveTargets_ReachableTarget_ConvergesOnStraightChain" classname="Neuralife.VirtualHand.Tests.FingertipIkPoseProviderTests" runstate="Runnable" seed="797133169" result="Passed" start-time="2026-12-05 09:23:07Z" end-time="2026-12-05 09:23:07Z" duration="0.000694" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1306" name="SolveTargets_RejectsNonFiniteCurrentControls" fullname="Neuralife.VirtualHand.Tests.FingertipIkPoseProviderTests.SolveTargets_RejectsNonFiniteCurrentControls" methodname="SolveTargets_RejectsNonFiniteCurrentControls" classname="Neuralife.VirtualHand.Tests.FingertipIkPoseProviderTests" runstate="Runnable" seed="1355331328" result="Passed" start-time="2026-12-05 09:23:07Z" end-time="2026-12-05 09:23:07Z" duration="0.000784" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1296" name="SolveTargets_RejectsNonFiniteDuplicateAndOverflow" fullname="Neuralife.VirtualHand.Tests.FingertipIkPoseProviderTests.SolveTargets_RejectsNonFiniteDuplicateAndOverflow" methodname="SolveTargets_RejectsNonFiniteDuplicateAndOverflow" classname="Neuralife.VirtualHand.Tests.FingertipIkPoseProviderTests" runstate="Runnable" seed="148934592" result="Passed" start-time="2026-12-05 09:23:07Z" end-time="2026-12-05 09:23:07Z" duration="0.000560" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
