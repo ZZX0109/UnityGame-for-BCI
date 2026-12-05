@@ -1,0 +1,38 @@
+{
+ "task": "GLM-H02-104",
+ "run": "r5 (real Elena bilateral thumb opposition adapter)",
+ "generated_at": "2026-12-06T02:12:28+08:00",
+ "test_filter": "Neuralife.VirtualHand.Tests.ElenaThumbOppositionTests",
+ "platform": "PlayMode",
+ "unity": "2022.3.62f3c1",
+ "total": "5",
+ "passed": "5",
+ "failed": "0",
+ "cases": [
+  {
+   "name": "FourTargets_YieldBoundedProposals_WithResiduals",
+   "result": "Passed",
+   "duration_ms": 25.92
+  },
+  {
+   "name": "LeftPrefab_ResolvesThroughTheSameContract",
+   "result": "Passed",
+   "duration_ms": 3.48
+  },
+  {
+   "name": "OutOfReach_AndNonFinite_AreTypedRefusals",
+   "result": "Passed",
+   "duration_ms": 2.81
+  },
+  {
+   "name": "Proposal_DrivesTheProductionDriver_WithMeasuredBoneResponse",
+   "result": "Passed",
+   "duration_ms": 4.09
+  },
+  {
+   "name": "RightPrefab_ResolvesRealThumbChain_AndFourFingertips",
+   "result": "Passed",
+   "duration_ms": 4.19
+  }
+ ]
+}
