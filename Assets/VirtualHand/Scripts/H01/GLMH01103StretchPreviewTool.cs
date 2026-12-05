@@ -201,7 +201,7 @@ namespace Neuralife.VirtualHand.H01.EditorTools
                 NonTargetIndices = IndicesWithNoWeight(smr, IndexSlots(skeleton)),
                 SeamIndices = SeamIndices(smr, skeleton),
                 Triangles = smr.sharedMesh.triangles,
-                Sha256 = GLMH01103Digest.Fnv1a64(posture + corrected),
+                Sha256 = ContentSha256(smr, defectFreeReference),
             };
             var oracle = GLMH01103GeometryOracle.Evaluate(
                 oracleFixture, correctedMesh.vertices,
@@ -209,13 +209,27 @@ namespace Neuralife.VirtualHand.H01.EditorTools
             // hour08: the verdict is RECORDED, not thrown - the oracle is
             // the honest gap evidence for review. A Fail verdict documents
             // the remaining distance to the frozen caps.
-            string oracleText = oracle.Verdict + "|affectedRms="
+            // hour09: sanitize for JSON embedding (failures may contain
+            // quotes); the receipt is written as raw escaped JSON.
+            string oracleText = (oracle.Verdict + "|affectedRms="
                 + oracle.Affected.Rms.ToString("F6") + "|nonTargetMax="
                 + oracle.NonTarget.Max.ToString("F6") + "|shrink="
                 + oracle.ShrinkRatio.ToString("F4")
                 + (oracle.Failures.Length > 0
                     ? "|failures=" + string.Join("; ", oracle.Failures)
-                    : "");
+                    : ""));
+            // hour14 honesty: the SAME intersection census runs on the
+            // defect-free reference cloud. If the baseline carries the
+            // same count as the corrected cloud, the intersections are a
+            // property of the stock Elena mesh, not correction damage.
+            int baselineSelfIntersections =
+                GLMH01103GeometryOracle.CountSelfIntersections(
+                    oracleFixture, defectFreeReference.vertices,
+                    smr.transform.localToWorldMatrix);
+            oracleText += "|correctedSelfIntersections="
+                + oracle.SelfIntersectionCount
+                + "|baselineSelfIntersections=" + baselineSelfIntersections;
+            oracleText = oracleText.Replace('"', '\'');
 
             // Secondary honest metric: how far the correction moved the
             // real skinned cloud (world RMS). The corrected snapshot is
@@ -371,6 +385,35 @@ namespace Neuralife.VirtualHand.H01.EditorTools
                 if (hasPalm && hasFinger) seam.Add(v);
             }
             return seam.ToArray();
+        }
+
+        /// <summary>
+        /// hour09: a real CONTENT hash of the oracle fixture - reference
+        /// vertices, region masks and shared topology - so a reviewer can
+        /// verify the frozen fixture byte-for-byte. Fnv1a64(posture+count)
+        /// was not a content hash.
+        /// </summary>
+        static string ContentSha256(SkinnedMeshRenderer smr, Mesh reference)
+        {
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+            {
+                foreach (var v in reference.vertices)
+                {
+                    byte[] b = new byte[12];
+                    System.BitConverter.GetBytes(v.x).CopyTo(b, 0);
+                    System.BitConverter.GetBytes(v.y).CopyTo(b, 4);
+                    System.BitConverter.GetBytes(v.z).CopyTo(b, 8);
+                    sha.TransformBlock(b, 0, 12, null, 0);
+                }
+                foreach (var t in smr.sharedMesh.triangles)
+                {
+                    byte[] b = System.BitConverter.GetBytes(t);
+                    sha.TransformBlock(b, 0, 4, null, 0);
+                }
+                byte[] empty = new byte[0];
+                sha.TransformFinalBlock(empty, 0, 0);
+                return BitConverter.ToString(sha.Hash).Replace("-", "").ToLowerInvariant();
+            }
         }
 
         static Mesh BakePosed(SkinnedMeshRenderer smr)
@@ -619,7 +662,9 @@ namespace Neuralife.VirtualHand.H01.EditorTools
                     .Append(", \"pngAfter\": \"").Append(r.PngPath)
                     .Append("\", \"sha256After\": \"").Append(r.Sha256)
                     .Append("\", \"pngBefore\": \"").Append(r.PngPathBefore)
-                    .Append("\", \"sha256Before\": \"").Append(r.Sha256Before).Append("\"}")
+                    .Append("\", \"sha256Before\": \"").Append(r.Sha256Before)
+                    .Append("\", \"oracle\": \"").Append(r.OracleText ?? "not-run")
+                    .Append("\"}")
 .Append(i < results.Length - 1 ? ",\n" : "\n");
             }
             json.Append("  ]\n}\n");

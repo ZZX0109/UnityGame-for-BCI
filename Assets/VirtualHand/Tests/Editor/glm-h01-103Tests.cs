@@ -303,6 +303,20 @@ namespace Neuralife.VirtualHand.Tests
             return w;
         }
 
+        /// <summary>Total skin weight a vertex binds to ANY slot in the
+        /// given chain set (hour09: the rigid-inheritance contract).</summary>
+        static float ChainWeightFor(
+            UnityEngine.BoneWeight bw,
+            System.Collections.Generic.HashSet<int> chainSlots)
+        {
+            float w = 0f;
+            if (bw.weight0 > 0f && chainSlots.Contains(bw.boneIndex0)) w += bw.weight0;
+            if (bw.weight1 > 0f && chainSlots.Contains(bw.boneIndex1)) w += bw.weight1;
+            if (bw.weight2 > 0f && chainSlots.Contains(bw.boneIndex2)) w += bw.weight2;
+            if (bw.weight3 > 0f && chainSlots.Contains(bw.boneIndex3)) w += bw.weight3;
+            return w;
+        }
+
         [Test]
         public void DIAG_CorrectedMeshDiff()
         {
@@ -365,12 +379,12 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(corrected, Is.GreaterThanOrEqualTo(1),
                 "the authored overstretch is corrected");
 
-            // CHILD-FOLLOW assertion (r10, v2 spec): the child bone returns
-            // ALL THE WAY to its rest distance (the old 1.15x clamp left a
-            // permanent residual against the defect-free reference); every
-            // vertex with ANY weight on the child bone follows that return
-            // exactly by its own child-weight fraction. Recomputed
-            // independently here in the renderer-local frame.
+            // CHILD-FOLLOW assertion (hour09, LBS spec): the defect dragged
+            // PIP AND its whole descendant chain rigidly (DIP/TIP skin rode
+            // the defect in the bake), so the exact inverse moves each
+            // vertex by the child delta weighted by its FULL chain weight
+            // (PIP + descendant bones) — the linear blend of the bones'
+            // total deltas, recomputed independently in renderer-local.
             var afterVerts = snapshot.vertices;
             var bw = _smr.sharedMesh.boneWeights;
             double restoreFactor = restLengths[pipSlot] / posedLength;
@@ -379,22 +393,25 @@ namespace Neuralife.VirtualHand.Tests
             Vector3 to = _smr.transform.worldToLocalMatrix.MultiplyPoint3x4(
                 pip.position);
             Vector3 childDelta = (from + (to - from) * (float)restoreFactor) - to;
+            var chainSlots = new System.Collections.Generic.HashSet<int>();
+            for (int s = 0; s < bones.Length; s++)
+                if (bones[s] != null && bones[s].IsChildOf(pip)) chainSlots.Add(s);
             double worst = 0.0;
             int checkedCount = 0;
             for (int v = 0; v < afterVerts.Length; v++)
             {
-                float wc = WeightFor(bw[v], pipSlot);
-                if (wc <= 0f) continue;
-                Vector3 expected = beforeVerts[v] + childDelta * wc;
+                float cw = ChainWeightFor(bw[v], chainSlots);
+                if (cw <= 0f) continue;
+                Vector3 expected = beforeVerts[v] + childDelta * cw;
                 double err = (afterVerts[v] - expected).magnitude;
                 if (err > worst) worst = err;
                 checkedCount++;
             }
             Assert.That(checkedCount, Is.GreaterThan(0),
-                "child-bound vertices exist on the real rig");
+                "chain-bound vertices exist on the real rig");
             Assert.That(worst, Is.LessThan(1e-4),
-                "every child-bound vertex follows the bone's return to the "
-                + "rest distance exactly by its own weight fraction (worst "
+                "every affected vertex follows the rigid chain return exactly "
+                + "by its chain-weight fraction (worst "
                 + worst.ToString("F6") + " m)");
             UnityEngine.Object.DestroyImmediate(beforeWorld);
             UnityEngine.Object.DestroyImmediate(snapshot);
@@ -610,7 +627,6 @@ namespace Neuralife.VirtualHand.Tests
             Transform mcp = pip.parent;
             double[] restLengths = HierarchyRestLengths(bones);
             int pipSlot = System.Array.IndexOf(bones, pip);
-            int mcpSlot = System.Array.IndexOf(bones, mcp);
 
             foreach (var t in _hand.transform.GetComponentsInChildren<Transform>(true))
                 if (t.name.StartsWith("index_02", System.StringComparison.Ordinal))
@@ -626,17 +642,19 @@ namespace Neuralife.VirtualHand.Tests
             var bw = _smr.sharedMesh.boneWeights;
 
             // A uniform shrink moves EVERY vertex toward one point; the
-            // repair moves only child-bound vertices. Count both: unbound
-            // vertices (no index-chain weight at all) must not move.
+            // repair moves only index-chain-bound vertices. Count both:
+            // unbound vertices (no index-chain weight at all, hour09: the
+            // chain includes PIP and all its descendants, which inherit
+            // the delta rigidly) must not move.
+            var chainSlots = new System.Collections.Generic.HashSet<int>();
+            for (int s = 0; s < bones.Length; s++)
+                if (bones[s] != null && bones[s].IsChildOf(pip)) chainSlots.Add(s);
+            chainSlots.Add(pipSlot);
             int unboundChecked = 0;
             double unboundMaxMove = 0.0;
             for (int v = 0; v < afterVerts.Length; v++)
             {
-                bool anyTarget =
-                    (bw[v].weight0 > 0f && (bw[v].boneIndex0 == pipSlot || bw[v].boneIndex0 == mcpSlot)) ||
-                    (bw[v].weight1 > 0f && (bw[v].boneIndex1 == pipSlot || bw[v].boneIndex1 == mcpSlot)) ||
-                    (bw[v].weight2 > 0f && (bw[v].boneIndex2 == pipSlot || bw[v].boneIndex2 == mcpSlot)) ||
-                    (bw[v].weight3 > 0f && (bw[v].boneIndex3 == pipSlot || bw[v].boneIndex3 == mcpSlot));
+                bool anyTarget = ChainWeightFor(bw[v], chainSlots) > 0f;
                 if (anyTarget) continue;
                 bool anyAtAll = bw[v].weight0 > 0f || bw[v].weight1 > 0f ||
                     bw[v].weight2 > 0f || bw[v].weight3 > 0f;

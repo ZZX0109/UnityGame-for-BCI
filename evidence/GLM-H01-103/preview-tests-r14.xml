@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Failed(Child)" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-05 01:24:48Z" end-time="2026-12-05 01:24:59Z" duration="11.0044443">
+  <test-suite type="TestSuite" id="1213" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="169" result="Failed" site="Child" start-time="2026-12-05 01:24:48Z" end-time="2026-12-05 01:24:59Z" duration="11.004444" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1413" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/<user>/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h01-103/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="144" result="Failed" site="Child" start-time="2026-12-05 01:24:48Z" end-time="2026-12-05 01:24:59Z" duration="10.996191" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="53452" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1414" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="142" result="Failed" site="Child" start-time="2026-12-05 01:24:48Z" end-time="2026-12-05 01:24:59Z" duration="10.995444" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1415" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="142" result="Failed" site="Child" start-time="2026-12-05 01:24:48Z" end-time="2026-12-05 01:24:59Z" duration="10.992151" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1417" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="117" result="Failed" site="Child" start-time="2026-12-05 01:24:48Z" end-time="2026-12-05 01:24:59Z" duration="10.989084" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1327" name="GLMH01103StretchPreviewToolTests" fullname="Neuralife.VirtualHand.Tests.GLMH01103StretchPreviewToolTests" classname="Neuralife.VirtualHand.Tests.GLMH01103StretchPreviewToolTests" runstate="Runnable" testcasecount="2" result="Failed" site="Child" start-time="2026-12-05 01:24:48Z" end-time="2026-12-05 01:24:59Z" duration="10.985321" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1328" name="PreviewPath_ProducesReceiptAndPngs_WithValidMetrics" fullname="Neuralife.VirtualHand.Tests.GLMH01103StretchPreviewToolTests.PreviewPath_ProducesReceiptAndPngs_WithValidMetrics" methodname="PreviewPath_ProducesReceiptAndPngs_WithValidMetrics" classname="Neuralife.VirtualHand.Tests.GLMH01103StretchPreviewToolTests" runstate="Runnable" seed="1140325782" result="Passed" start-time="2026-12-05 01:24:48Z" end-time="2026-12-05 01:24:54Z" duration="5.534732" asserts="0">
+                <properties />
+                <output><![CDATA[[H01-103 preview] rest/after: nonBackground=26345 verts=16330
+[H01-103 preview] rest/before: nonBackground=26504 verts=16330
+[H01-103 preview] flexion/after: nonBackground=21441 verts=16330
+[H01-103 preview] flexion/before: nonBackground=21441 verts=16330
+[H01-103 preview] opposition/after: nonBackground=24732 verts=16330
+[H01-103 preview] opposition/before: nonBackground=24829 verts=16330
+[H01-103 preview] grasp/after: nonBackground=23771 verts=16330
+[H01-103 preview] grasp/before: nonBackground=23843 verts=16330
+]]></output>
+              </test-case>
+              <test-case id="1329" name="Receipt_IsParseableJson_WithAllFields" fullname="Neuralife.VirtualHand.Tests.GLMH01103StretchPreviewToolTests.Receipt_IsParseableJson_WithAllFields" methodname="Receipt_IsParseableJson_WithAllFields" classname="Neuralife.VirtualHand.Tests.GLMH01103StretchPreviewToolTests" runstate="Runnable" seed="512373348" result="Failed" label="Error" start-time="2026-12-05 01:24:54Z" end-time="2026-12-05 01:24:59Z" duration="5.443327" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[System.ArgumentException : JSON parse error: Missing a comma or '}' after an object member.]]></message>
+                  <stack-trace><![CDATA[  at (wrapper managed-to-native) UnityEngine.JsonUtility.FromJsonInternal(string,object,System.Type)
+  at UnityEngine.JsonUtility.FromJson (System.String json, System.Type type) [0x0005f] in <431d3831e2a541e18a4e37f228306364>:0 
+  at UnityEngine.JsonUtility.FromJson[T] (System.String json) [0x00001] in <431d3831e2a541e18a4e37f228306364>:0 
+  at Neuralife.VirtualHand.Tests.GLMH01103StretchPreviewToolTests.Receipt_IsParseableJson_WithAllFields () [0x00010] in C:/Users/<user>/Desktop\Neuralife-worktrees\VH72-dev-20261130\glm-h01-103\Assets\VirtualHand\Tests\Editor\GLMH01103StretchPreviewToolTests.cs:51 
+  at (wrapper managed-to-native) System.Reflection.RuntimeMethodInfo.InternalInvoke(System.Reflection.RuntimeMethodInfo,object,object[],System.Exception&)
+  at System.Reflection.RuntimeMethodInfo.Invoke (System.Object obj, System.Reflection.BindingFlags invokeAttr, System.Reflection.Binder binder, System.Object[] parameters, System.Globalization.CultureInfo culture) [0x0006a] in <1071a2cb0cb3433aae80a793c277a048>:0 ]]></stack-trace>
+                </failure>
+                <output><![CDATA[[H01-103 preview] rest/after: nonBackground=26345 verts=16330
+[H01-103 preview] rest/before: nonBackground=26504 verts=16330
+[H01-103 preview] flexion/after: nonBackground=21441 verts=16330
+[H01-103 preview] flexion/before: nonBackground=21441 verts=16330
+[H01-103 preview] opposition/after: nonBackground=24732 verts=16330
+[H01-103 preview] opposition/before: nonBackground=24829 verts=16330
+[H01-103 preview] grasp/after: nonBackground=23771 verts=16330
+[H01-103 preview] grasp/before: nonBackground=23843 verts=16330
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

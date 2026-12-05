@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Passed" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-05 01:25:29Z" end-time="2026-12-05 01:25:41Z" duration="11.1310517">
+  <test-suite type="TestSuite" id="1213" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="169" result="Passed" start-time="2026-12-05 01:25:29Z" end-time="2026-12-05 01:25:41Z" duration="11.131052" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1413" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/<user>/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h01-103/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="144" result="Passed" start-time="2026-12-05 01:25:29Z" end-time="2026-12-05 01:25:41Z" duration="11.122828" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="73012" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1414" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="142" result="Passed" start-time="2026-12-05 01:25:29Z" end-time="2026-12-05 01:25:41Z" duration="11.121888" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1415" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="142" result="Passed" start-time="2026-12-05 01:25:29Z" end-time="2026-12-05 01:25:41Z" duration="11.118986" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1417" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="117" result="Passed" start-time="2026-12-05 01:25:29Z" end-time="2026-12-05 01:25:41Z" duration="11.114243" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1327" name="GLMH01103StretchPreviewToolTests" fullname="Neuralife.VirtualHand.Tests.GLMH01103StretchPreviewToolTests" classname="Neuralife.VirtualHand.Tests.GLMH01103StretchPreviewToolTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-05 01:25:29Z" end-time="2026-12-05 01:25:41Z" duration="11.108405" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1328" name="PreviewPath_ProducesReceiptAndPngs_WithValidMetrics" fullname="Neuralife.VirtualHand.Tests.GLMH01103StretchPreviewToolTests.PreviewPath_ProducesReceiptAndPngs_WithValidMetrics" methodname="PreviewPath_ProducesReceiptAndPngs_WithValidMetrics" classname="Neuralife.VirtualHand.Tests.GLMH01103StretchPreviewToolTests" runstate="Runnable" seed="1597488369" result="Passed" start-time="2026-12-05 01:25:29Z" end-time="2026-12-05 01:25:35Z" duration="5.619700" asserts="0">
+                <properties />
+                <output><![CDATA[[H01-103 preview] rest/after: nonBackground=26345 verts=16330
+[H01-103 preview] rest/before: nonBackground=26504 verts=16330
+[H01-103 preview] flexion/after: nonBackground=21441 verts=16330
+[H01-103 preview] flexion/before: nonBackground=21441 verts=16330
+[H01-103 preview] opposition/after: nonBackground=24732 verts=16330
+[H01-103 preview] opposition/before: nonBackground=24829 verts=16330
+[H01-103 preview] grasp/after: nonBackground=23771 verts=16330
+[H01-103 preview] grasp/before: nonBackground=23843 verts=16330
+]]></output>
+              </test-case>
+              <test-case id="1329" name="Receipt_IsParseableJson_WithAllFields" fullname="Neuralife.VirtualHand.Tests.GLMH01103StretchPreviewToolTests.Receipt_IsParseableJson_WithAllFields" methodname="Receipt_IsParseableJson_WithAllFields" classname="Neuralife.VirtualHand.Tests.GLMH01103StretchPreviewToolTests" runstate="Runnable" seed="1192831860" result="Passed" start-time="2026-12-05 01:25:35Z" end-time="2026-12-05 01:25:41Z" duration="5.481385" asserts="0">
+                <properties />
+                <output><![CDATA[[H01-103 preview] rest/after: nonBackground=26345 verts=16330
+[H01-103 preview] rest/before: nonBackground=26504 verts=16330
+[H01-103 preview] flexion/after: nonBackground=21441 verts=16330
+[H01-103 preview] flexion/before: nonBackground=21441 verts=16330
+[H01-103 preview] opposition/after: nonBackground=24732 verts=16330
+[H01-103 preview] opposition/before: nonBackground=24829 verts=16330
+[H01-103 preview] grasp/after: nonBackground=23771 verts=16330
+[H01-103 preview] grasp/before: nonBackground=23843 verts=16330
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

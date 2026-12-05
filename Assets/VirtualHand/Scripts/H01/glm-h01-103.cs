@@ -507,17 +507,17 @@ namespace Neuralife.VirtualHand.H01
                 ResolveDelta(b, skeleton, deltaWorld, hasDelta, deltaResolved, resolved);
 
             // Pass 4: world deltas -> renderer-local directions.
-            // hour08 KNOWN LIMITATION (documented, gate kept): requiring
-            // hasDelta[b] zeroes pure-descendant slots (three-bone
-            // counterexample). Enabling resolved[b] alone rigidly carries
-            // descendants and produced 65 self-intersections on the real
-            // affected region at the 1.5x defect (oracle-detected) — the
-            // inherited-delta blend needs its own counterexample-driven
-            // round before it can ship.
+            // hour09 FIX: every bone uses its RESOLVED total delta (own +
+            // inherited). Under the defect a descendant bone is dragged
+            // rigidly by its defected ancestor, so the exact inverse moves
+            // a vertex by the skin-weight blend of its bones' TOTAL deltas.
+            // This restores pure-descendant chains (the hour08 limitation)
+            // and cannot double-count: each bone contributes its total
+            // delta exactly once per vertex, weighted by its own weight.
             var worldToLocal = renderer.transform.worldToLocalMatrix;
             var deltaLocal = new UnityEngine.Vector3[skeleton.Length];
             for (int b = 0; b < skeleton.Length; b++)
-                deltaLocal[b] = resolved[b] && hasDelta[b]
+                deltaLocal[b] = resolved[b]
                     ? worldToLocal.MultiplyVector(deltaResolved[b])
                     : UnityEngine.Vector3.zero;
 
@@ -529,14 +529,14 @@ namespace Neuralife.VirtualHand.H01
                     var bw = weights[v];
                     UnityEngine.Vector3 blend = UnityEngine.Vector3.zero;
                     float w0 = bw.weight0, w1 = bw.weight1, w2 = bw.weight2, w3 = bw.weight3;
-                    if (bw.boneIndex0 >= 0 && bw.boneIndex0 < skeleton.Length && w0 > 0f &&
-                        hasDelta[bw.boneIndex0]) blend += deltaLocal[bw.boneIndex0] * w0;
-                    if (bw.boneIndex1 >= 0 && bw.boneIndex1 < skeleton.Length && w1 > 0f &&
-                        hasDelta[bw.boneIndex1]) blend += deltaLocal[bw.boneIndex1] * w1;
-                    if (bw.boneIndex2 >= 0 && bw.boneIndex2 < skeleton.Length && w2 > 0f &&
-                        hasDelta[bw.boneIndex2]) blend += deltaLocal[bw.boneIndex2] * w2;
-                    if (bw.boneIndex3 >= 0 && bw.boneIndex3 < skeleton.Length && w3 > 0f &&
-                        hasDelta[bw.boneIndex3]) blend += deltaLocal[bw.boneIndex3] * w3;
+                    if (bw.boneIndex0 >= 0 && bw.boneIndex0 < skeleton.Length && w0 > 0f)
+                        blend += deltaLocal[bw.boneIndex0] * w0;
+                    if (bw.boneIndex1 >= 0 && bw.boneIndex1 < skeleton.Length && w1 > 0f)
+                        blend += deltaLocal[bw.boneIndex1] * w1;
+                    if (bw.boneIndex2 >= 0 && bw.boneIndex2 < skeleton.Length && w2 > 0f)
+                        blend += deltaLocal[bw.boneIndex2] * w2;
+                    if (bw.boneIndex3 >= 0 && bw.boneIndex3 < skeleton.Length && w3 > 0f)
+                        blend += deltaLocal[bw.boneIndex3] * w3;
                     vertices[v] += blend;
                 }
             }
