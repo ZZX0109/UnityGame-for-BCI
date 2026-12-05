@@ -1,26 +1,24 @@
-// Task-owned H05-104 r7: per-frame runner for the fingertip-target lab.
-// Drives the PRODUCTION HandInputRouter every frame (RouteInput with a
-// positive dt) so the bridge's latest IK proposal reaches the sole
-// HandRigDriver endpoint through the authorized route, and refreshes the
-// status canvas. The runner owns the status canvas lifecycle so a
-// reopened scene regains its display.
+// Task-owned H05-104 r8: status runner for the fingertip-target lab.
+// The production HandInputRouter drives the route ITSELF in its own
+// Update (once per frame, frame-guarded smoothing); this runner only
+// keeps the lab's per-target status canvas honest. Calling RouteInput
+// here as well applied the same proposal twice per frame (the provider
+// branch has no frame guard) — r8 removes that second drive.
 using UnityEngine;
 
 namespace Neuralife.VirtualHand
 {
     /// <summary>
-    /// Sits next to the FingertipTargetLabBridge and, every frame, drives
-    /// the production HandInputRouter (the ONLY control writer) and
-    /// refreshes the per-target status readout (residual, reached,
-    /// refusal). The router polls the bridge's IHandPoseProvider; this
-    /// component never writes controls itself.
+    /// Sits next to the FingertipTargetLabBridge and refreshes the
+    /// per-target status readout (residual, reached, refusal) every frame.
+    /// The control route belongs to the production HandInputRouter alone.
     /// </summary>
     public class FingertipTargetLabRunner : MonoBehaviour
     {
-        [Tooltip("Bridge driven every frame. Auto-resolved from this object when empty.")]
+        [Tooltip("Bridge whose status is shown. Auto-resolved from this object when empty.")]
         public FingertipTargetLabBridge Bridge;
 
-        [Tooltip("Production router driven every frame. Auto-resolved from this object when empty.")]
+        [Tooltip("Production router (reference only, status display). Auto-resolved when empty.")]
         public HandInputRouter Router;
 
         [Tooltip("Status canvas text refreshed every frame. Auto-created when empty.")]
@@ -52,9 +50,10 @@ namespace Neuralife.VirtualHand
             if (Bridge == null) EnsureBridge();
             if (Router == null) EnsureRouter();
             if (StatusCanvas == null || StatusText == null) EnsureCanvas();
-            // r7: the authorized control route runs EVERY frame through
-            // the production router with the real frame delta.
-            if (Router != null) Router.RouteInput(Time.deltaTime);
+            // r8: NO RouteInput here — the router's own Update is the
+            // single per-frame drive; a second call applied the same
+            // proposal twice per frame (no frame guard in the provider
+            // branch). This component only keeps the display honest.
             RefreshStatus();
         }
 

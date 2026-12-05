@@ -55,8 +55,12 @@ namespace Neuralife.VirtualHand
         public float[] GetPose(SeatedHandSide side)
         {
             // The production Router polls here every frame: this is the
-            // lazy self-heal point for a reopened scene.
-            EnsureLabs();
+            // lazy self-heal point for a reopened scene. r8: the heal is
+            // only attempted when BOTH labs are missing — a caller that
+            // explicitly Bind()s one side (tests, partial wiring) must not
+            // have its binding clobbered by a failed anchor rebuild.
+            if (_left == null && _right == null)
+                EnsureLabs();
             var lab = side == SeatedHandSide.Left ? _left : _right;
             if (lab == null) return null;
             var result = lab.LastResult;

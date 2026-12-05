@@ -1,0 +1,78 @@
+{
+ "task": "GLM-H05-104",
+ "run": "r8 (review rework: single per-frame route drive)",
+ "generated_at": "2026-12-05T23:45:52+08:00",
+ "test_filter": "FingertipTargetLabTests|FingertipTargetLabBuilderTests|FingertipTargetLabRouteTests|FingertipIkHostRouteTests",
+ "platform": "EditMode",
+ "unity": "2022.3.62f3c1",
+ "total": "13",
+ "passed": "13",
+ "failed": "0",
+ "cases": [
+  {
+   "name": "Proposal_ReachesSoleDriverEndpoint_ThroughProductionRoute",
+   "result": "Passed",
+   "duration_ms": 26.86
+  },
+  {
+   "name": "Bridge_ServesManualCategory_AndNullWithoutTargets",
+   "result": "Passed",
+   "duration_ms": 1.94
+  },
+  {
+   "name": "Build_CreatesDeterministicTwoHandLab_WithHandlesAndBridge",
+   "result": "Passed",
+   "duration_ms": 117.97
+  },
+  {
+   "name": "RebuiltBridge_SelfHealsAfterFreshInstance",
+   "result": "Passed",
+   "duration_ms": 40.59
+  },
+  {
+   "name": "BridgeProposal_ReachesSoleDriverEndpoint_ThroughRunnerDrivenRoute",
+   "result": "Passed",
+   "duration_ms": 1.52
+  },
+  {
+   "name": "Runner_DrivesProductionRouter_BridgeFrameIsAttributed",
+   "result": "Passed",
+   "duration_ms": 1.19
+  },
+  {
+   "name": "RunnerAndRouterNaturalUpdates_ApplyProposalExactlyOnce",
+   "result": "Passed",
+   "duration_ms": 11.27
+  },
+  {
+   "name": "ClearAll_LabContributesNothing",
+   "result": "Passed",
+   "duration_ms": 1.11
+  },
+  {
+   "name": "ClearTarget_OtherFingersKeepTheirResults",
+   "result": "Passed",
+   "duration_ms": 1.98
+  },
+  {
+   "name": "InvalidSide_IsRefused",
+   "result": "Passed",
+   "duration_ms": 0.64
+  },
+  {
+   "name": "SetTarget_NonFinite_IsRefused",
+   "result": "Passed",
+   "duration_ms": 0.36
+  },
+  {
+   "name": "SetTarget_Reaches_AndResidualIsReported",
+   "result": "Passed",
+   "duration_ms": 0.89
+  },
+  {
+   "name": "UnreachableTarget_IsReportedNotShownAsReached",
+   "result": "Passed",
+   "duration_ms": 0.32
+  }
+ ]
+}

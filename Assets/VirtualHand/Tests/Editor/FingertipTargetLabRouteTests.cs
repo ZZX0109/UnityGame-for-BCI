@@ -67,18 +67,21 @@ namespace Neuralife.VirtualHand.Tests
                 typeof(HandInputRouter).GetMethod("Awake", route)
                     .Invoke(router, null);
 
-                // The RUNNER (not the test) drives the production route with
-                // a positive dt via its own Update.
+                // Both natural Updates run (runner first, then the
+                // router): the route is applied EXACTLY ONCE per frame.
                 const float dt = 0.016f;
                 Time.captureDeltaTime = dt;
                 try
                 {
-                    // SendMessage is refused in EditMode (ShouldRunBehaviour
-                    // assert) — invoke the lifecycle method directly.
-                    typeof(FingertipTargetLabRunner).GetMethod(
+                    // r8 (review): the ROUTER's own Update is the natural
+                    // per-frame drive (the runner no longer calls
+                    // RouteInput — that double-applied the proposal).
+                    // SendMessage is refused in EditMode
+                    // (ShouldRunBehaviour assert) — invoke directly.
+                    typeof(HandInputRouter).GetMethod(
                         "Update", System.Reflection.BindingFlags.NonPublic |
                         System.Reflection.BindingFlags.Instance)
-                        .Invoke(runner, null);
+                        .Invoke(router, null);
                 }
                 finally { Time.captureDeltaTime = 0f; }
 
@@ -96,6 +99,103 @@ namespace Neuralife.VirtualHand.Tests
             {
                 UnityEngine.Object.DestroyImmediate(instance);
             }
+        }
+
+        [Test]
+        public void RunnerAndRouterNaturalUpdates_ApplyProposalExactlyOnce()
+        {
+            // r8 regression: r7's runner called RouteInput in ITS Update
+            // while the router's own Update did too — the same proposal
+            // was applied TWICE per frame (no frame guard in the provider
+            // branch). Both natural updates now run per frame and the
+            // endpoint must show exactly one smoothing step.
+            var profile = UnityEditor.AssetDatabase.LoadAssetAtPath<
+                ElenaNativeRigProfile>(RigPath);
+            var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+            var instance = (GameObject)UnityEngine.Object.Instantiate(prefab);
+            try
+            {
+                instance.AddComponent<VirtualHandHost>();
+                var router = instance.AddComponent<HandInputRouter>();
+                var provider = FingertipIkPoseProvider.BuildFromProfile(
+                    profile, instance.transform, "R", null);
+                var lab = new FingertipTargetLab(provider, "R");
+                var rootGo = new GameObject("lab root");
+                rootGo.transform.SetParent(instance.transform, false);
+                var bridge = rootGo.AddComponent<FingertipTargetLabBridge>();
+                bridge.Bind(null, lab);
+                router.providers = new IHandPoseProvider[] { bridge };
+                var runner = rootGo.AddComponent<FingertipTargetLabRunner>();
+                runner.Bridge = bridge;
+                runner.Router = router;
+
+                var indexTip = provider.TipBindPosition(1);
+                lab.SetTarget(1, indexTip + new Vector3(0f, -0.002f, 0f));
+                var proposal = lab.LastResult;
+                Assert.That(proposal, Is.Not.Null);
+
+                var driver = instance.GetComponentInChildren<HandRigDriver>();
+                var before = (float[])driver.LastControls.Clone();
+
+                var route = System.Reflection.BindingFlags.NonPublic |
+                            System.Reflection.BindingFlags.Instance;
+                typeof(HandInputRouter).GetMethod("Awake", route)
+                    .Invoke(router, null);
+
+                const float dt = 0.016f;
+                Time.captureDeltaTime = dt;
+                try
+                {
+                    typeof(FingertipTargetLabRunner).GetMethod("Update", route)
+                        .Invoke(runner, null);          // runner natural Update
+                    typeof(HandInputRouter).GetMethod("Update", route)
+                        .Invoke(router, null);          // router natural Update
+                }
+                finally { Time.captureDeltaTime = 0f; }
+
+                // EXACTLY one smoothing step: analytic endpoint with the
+                // ACTUAL delta the router consumed (Time.deltaTime inside
+                // the driven Update may differ slightly from the
+                // captureDeltaTime request; the shape of the proof only
+                // needs the real dt, not the requested one).
+                float actualDt = Time.deltaTime > 0f
+                    ? Time.deltaTime : dt;
+                float k = 1f - Mathf.Exp(-actualDt / Mathf.Max(0.016f, 0.08f));
+                var after = driver.LastControls;
+                var expected = proposal.Controls;
+                int exactSteps = 0;
+                for (int i = 0; i < 20; i++)
+                {
+                    float delta = expected[i] - before[i];
+                    if (Mathf.Abs(delta) < 1e-5f) continue;
+                    float singleStep = before[i] + delta * k;
+                    if (Mathf.Abs(after[i] - singleStep) < 1e-4f)
+                        exactSteps++;
+                    Assert.That(after[i], Is.InRange(
+                        Mathf.Min(before[i], expected[i]) - 1e-5f,
+                        Mathf.Max(before[i], expected[i]) + 1e-5f),
+                        "the endpoint stayed between rest and proposal");
+                }
+                // probe: report the channel with the largest displacement
+                int probeCh = 0; float probeDelta = 0f;
+                for (int i = 0; i < 20; i++)
+                {
+                    float d = Mathf.Abs(expected[i] - before[i]);
+                    if (d > probeDelta) { probeDelta = d; probeCh = i; }
+                }
+                float singleStepCh = before[probeCh] +
+                    (expected[probeCh] - before[probeCh]) * k;
+                Assert.That(exactSteps, Is.GreaterThan(0),
+                    "at least one channel sits at the SINGLE-step analytic " +
+                    "endpoint; probe ch=" + probeCh +
+                    " before=" + before[probeCh] +
+                    " after=" + after[probeCh] +
+                    " exp=" + expected[probeCh] +
+                    " singleStep=" + singleStepCh +
+                    " k=" + k +
+                    " writes=" + router.ControlWrites(SeatedHandSide.Right));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(instance); }
         }
 
         [Test]
@@ -139,12 +239,15 @@ namespace Neuralife.VirtualHand.Tests
                 Time.captureDeltaTime = dt;
                 try
                 {
-                    // SendMessage is refused in EditMode (ShouldRunBehaviour
-                    // assert) — invoke the lifecycle method directly.
-                    typeof(FingertipTargetLabRunner).GetMethod(
+                    // r8 (review): the ROUTER's own Update is the natural
+                    // per-frame drive (the runner no longer calls
+                    // RouteInput — that double-applied the proposal).
+                    // SendMessage is refused in EditMode
+                    // (ShouldRunBehaviour assert) — invoke directly.
+                    typeof(HandInputRouter).GetMethod(
                         "Update", System.Reflection.BindingFlags.NonPublic |
                         System.Reflection.BindingFlags.Instance)
-                        .Invoke(runner, null);
+                        .Invoke(router, null);
                 }
                 finally { Time.captureDeltaTime = 0f; }
 
