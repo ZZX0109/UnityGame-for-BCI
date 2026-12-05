@@ -17,25 +17,29 @@ namespace Neuralife.VirtualHand.Tests
         public void PreviewPath_ProducesReceiptAndPngs_WithValidMetrics()
         {
             var results = H01.EditorTools.GLMH01103StretchPreviewTool.RunAll();
-            Assert.That(results.Length, Is.EqualTo(4), "four postures are required");
+            Assert.That(results.Length, Is.EqualTo(8),
+                "BOTH sides x four postures are required (hour10)");
             Assert.That(File.Exists(ReceiptPath), Is.True, "receipt must be written");
 
             string[] expected = { "rest", "flexion", "opposition", "grasp" };
             for (int i = 0; i < results.Length; i++)
             {
                 var r = results[i];
-                Assert.That(r.Posture, Is.EqualTo(expected[i]));
+                string side = i < 4 ? "R" : "L";
+                Assert.That(r.Side, Is.EqualTo(side),
+                    "results are ordered R then L");
+                Assert.That(r.Posture, Is.EqualTo(expected[i % 4]));
                 Assert.That(File.Exists(r.PngPath), Is.True,
-                    "a corrected preview PNG must exist for " + r.Posture);
+                    "a corrected preview PNG must exist for " + side + "/" + r.Posture);
                 Assert.That(r.Sha256.Length, Is.EqualTo(64), "SHA-256 recorded");
                 Assert.That(r.CorrectedSegments, Is.GreaterThanOrEqualTo(1),
                     "the induced stretch defect must be detected and corrected (" +
-                    r.Posture + ")");
+                    r.Side + "/" + r.Posture + ")");
                 // The task's accepted segment metric must IMPROVE: no
                 // corrected segment may remain beyond maxStretchFactor x rest.
                 Assert.That(r.DistortionRmsAfter, Is.LessThan(r.DistortionRmsBefore),
                     "the correction must reduce the segment distortion metric (" +
-                    r.Posture + ")");
+                    r.Side + "/" + r.Posture + ")");
                 // The correction must move the real skinned cloud by a
                 // bounded, finite amount (the repair's local deformation).
                 Assert.That(r.CorrectionDisplacementRms, Is.GreaterThanOrEqualTo(0.0));
@@ -49,9 +53,10 @@ namespace Neuralife.VirtualHand.Tests
             H01.EditorTools.GLMH01103StretchPreviewTool.RunAll();
             var json = File.ReadAllText(ReceiptPath);
             var parsed = JsonUtility.FromJson<PreviewReceipt>(json);
-            Assert.That(parsed.postures, Has.Length.EqualTo(4));
+            Assert.That(parsed.postures, Has.Length.EqualTo(8));
             foreach (var p in parsed.postures)
             {
+                Assert.That(p.side, Is.Not.Empty, "each entry names its side");
                 Assert.That(p.posture, Is.Not.Empty);
                 Assert.That(p.pngAfter, Is.Not.Empty);
                 Assert.That(p.pngBefore, Is.Not.Empty);
@@ -61,12 +66,30 @@ namespace Neuralife.VirtualHand.Tests
             }
         }
 
+        [Test]
+        public void Oracle_DeltaSelfIntersectionsZero_AndFrozenHashFilesExist()
+        {
+            H01.EditorTools.GLMH01103StretchPreviewTool.RunAll();
+            var json = File.ReadAllText(ReceiptPath);
+            // Raw JSON check: every oracle entry reports
+            // deltaSelfIntersections=0 (correction adds no intersections
+            // over the stock-mesh baseline) and the external frozen hash
+            // files exist for BOTH sides (reviewer diff anchor).
+            Assert.That(json.Contains("deltaSelfIntersections=0"), Is.True,
+                "every pose must report zero baseline-relative intersections");
+            Assert.That(File.Exists("evidence/GLM-H01-103/expected-reference-sha256-R.txt"),
+                Is.True, "frozen R fixture hash missing");
+            Assert.That(File.Exists("evidence/GLM-H01-103/expected-reference-sha256-L.txt"),
+                Is.True, "frozen L fixture hash missing");
+        }
+
         [Serializable]
         class PreviewReceipt { public PreviewPosture[] postures; }
 
         [Serializable]
         class PreviewPosture
         {
+            public string side;
             public string posture;
             public int correctedSegments;
             public double distortionRmsBefore;

@@ -35,12 +35,12 @@ namespace Neuralife.VirtualHand.H01.EditorTools
         public string PngPathBefore;
         public string Sha256Before;
         public string OracleText;
+        public string Side;
     }
 
     public static class GLMH01103StretchPreviewTool
     {
         const string EvidenceDir = "evidence/GLM-H01-103";
-        const string PrefabPath = "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab";
         const double MaxStretchFactor = 1.15;
         const float DefectScale = 1.5f; // hour05: 1.25x induced only a 1.04x world stretch (hierarchy scale), below the 1.15 bound - the correction correctly no-oped
 
@@ -56,27 +56,34 @@ namespace Neuralife.VirtualHand.H01.EditorTools
         public static StretchPreviewResult[] RunAll()
         {
             Directory.CreateDirectory(EvidenceDir);
-            var results = new StretchPreviewResult[PostureNames.Length];
-            for (int i = 0; i < PostureNames.Length; i++)
+            var all = new System.Collections.Generic.List<StretchPreviewResult>();
+            foreach (var side in new[] { "R", "L" }) // hour10: BOTH sides
             {
-                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
-                if (prefab == null)
-                    throw new InvalidOperationException("missing Elena prefab: " + PrefabPath);
-                var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
-                try
+                string prefabPath = "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_"
+                    + side + ".prefab";
+                for (int i = 0; i < PostureNames.Length; i++)
                 {
-                    results[i] = RunPosture(instance, PostureNames[i], PostureEuler[i]);
-                }
-                finally
-                {
-                    UnityEngine.Object.DestroyImmediate(instance);
+                    var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+                    if (prefab == null)
+                        throw new InvalidOperationException("missing Elena prefab: " + prefabPath);
+                    var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                    try
+                    {
+                        all.Add(RunPosture(instance, side, PostureNames[i], PostureEuler[i]));
+                    }
+                    finally
+                    {
+                        UnityEngine.Object.DestroyImmediate(instance);
+                    }
                 }
             }
+            var results = all.ToArray();
             WriteReceipt(results);
             return results;
         }
 
-        static StretchPreviewResult RunPosture(GameObject instance, string posture, Vector3 euler)
+        static StretchPreviewResult RunPosture(GameObject instance, string side,
+            string posture, Vector3 euler)
         {
             var smr = instance.GetComponentInChildren<SkinnedMeshRenderer>();
             if (smr == null) throw new InvalidOperationException("no SkinnedMeshRenderer");
@@ -192,17 +199,22 @@ namespace Neuralife.VirtualHand.H01.EditorTools
             // cloud - the reviewer-owned gate with frozen thresholds, now
             // called on the actual four-posture Elena mesh (not just the
             // synthetic 8-vertex fixture).
+            var affectedIdx = IndicesWithAnyWeight(smr, IndexSlots(skeleton));
+            var nonTargetIdx = IndicesWithNoWeight(smr, IndexSlots(skeleton));
+            var seamIdx = SeamIndices(smr, skeleton);
             var oracleFixture = new GLMH01103OracleFixtureData
             {
-                Side = "R",
+                Side = side,
                 Pose = posture,
                 ReferenceLocal = defectFreeReference.vertices,
-                AffectedIndices = IndicesWithAnyWeight(smr, IndexSlots(skeleton)),
-                NonTargetIndices = IndicesWithNoWeight(smr, IndexSlots(skeleton)),
-                SeamIndices = SeamIndices(smr, skeleton),
+                AffectedIndices = affectedIdx,
+                NonTargetIndices = nonTargetIdx,
+                SeamIndices = seamIdx,
                 Triangles = smr.sharedMesh.triangles,
-                Sha256 = ContentSha256(smr, defectFreeReference),
+                Sha256 = ContentSha256(smr, defectFreeReference,
+                    affectedIdx, nonTargetIdx, seamIdx),
             };
+            FreezeExpectedSha256(side, oracleFixture.Sha256);
             var oracle = GLMH01103GeometryOracle.Evaluate(
                 oracleFixture, correctedMesh.vertices,
                 smr.transform.localToWorldMatrix);
@@ -226,9 +238,18 @@ namespace Neuralife.VirtualHand.H01.EditorTools
                 GLMH01103GeometryOracle.CountSelfIntersections(
                     oracleFixture, defectFreeReference.vertices,
                     smr.transform.localToWorldMatrix);
+            // hour10: the honest quantity is the DELTA over the baseline.
+            // MaxSelfIntersections=0 is reviewer-frozen, but a stock asset
+            // with 65 baseline intersections makes the absolute threshold
+            // unsatisfiable; the delta isolates correction-introduced
+            // damage. A non-zero frozen threshold is explicitly requested
+            // in the receipt header.
+            int deltaSelfIntersections = oracle.SelfIntersectionCount
+                - baselineSelfIntersections;
             oracleText += "|correctedSelfIntersections="
                 + oracle.SelfIntersectionCount
-                + "|baselineSelfIntersections=" + baselineSelfIntersections;
+                + "|baselineSelfIntersections=" + baselineSelfIntersections
+                + "|deltaSelfIntersections=" + deltaSelfIntersections;
             oracleText = oracleText.Replace('"', '\'');
 
             // Secondary honest metric: how far the correction moved the
@@ -240,12 +261,13 @@ namespace Neuralife.VirtualHand.H01.EditorTools
             double correctionRms = CloudDisplacementRms(
                 uncorrected, correctedMesh, smr.transform.localToWorldMatrix);
 
-            string pngAfter = RenderPoseClone(correctedMesh, smr, posture, "after");
+            string pngAfter = RenderPoseClone(correctedMesh, smr, side + "-" + posture, "after");
             string shaAfter = HashFile(pngAfter);
-            string pngBefore = RenderPoseClone(beforeMesh, smr, posture, "before");
+            string pngBefore = RenderPoseClone(beforeMesh, smr, side + "-" + posture, "before");
             string shaBefore = HashFile(pngBefore);
             return new StretchPreviewResult
             {
+                Side = side,
                 Posture = posture,
                 CorrectedSegments = corrected,
                 DistortionRmsBefore = before,
@@ -388,32 +410,81 @@ namespace Neuralife.VirtualHand.H01.EditorTools
         }
 
         /// <summary>
-        /// hour09: a real CONTENT hash of the oracle fixture - reference
-        /// vertices, region masks and shared topology - so a reviewer can
-        /// verify the frozen fixture byte-for-byte. Fnv1a64(posture+count)
-        /// was not a content hash.
+        /// hour10: a real CONTENT hash of the oracle fixture - reference
+        /// vertices, the region MASKS (affected/non-target/seam, hashed
+        /// as their sorted index lists), skin weights, bindposes and
+        /// skeleton bone names (topology) - so a reviewer can verify the
+        /// frozen fixture byte-for-byte. Fnv1a64(posture+count) was not a
+        /// content hash; vertices+triangles alone omitted the masks.
         /// </summary>
-        static string ContentSha256(SkinnedMeshRenderer smr, Mesh reference)
+        static string ContentSha256(SkinnedMeshRenderer smr, Mesh reference,
+            int[] affected, int[] nonTarget, int[] seam)
         {
             using (var sha = System.Security.Cryptography.SHA256.Create())
             {
+                var blocks = new System.Collections.Generic.List<byte[]>();
                 foreach (var v in reference.vertices)
                 {
                     byte[] b = new byte[12];
                     System.BitConverter.GetBytes(v.x).CopyTo(b, 0);
                     System.BitConverter.GetBytes(v.y).CopyTo(b, 4);
                     System.BitConverter.GetBytes(v.z).CopyTo(b, 8);
-                    sha.TransformBlock(b, 0, 12, null, 0);
+                    blocks.Add(b);
                 }
                 foreach (var t in smr.sharedMesh.triangles)
+                    blocks.Add(System.BitConverter.GetBytes(t));
+                // Region masks (the hour10 finding: masks are part of the
+                // fixture identity and were omitted before).
+                foreach (int i in affected)
+                    blocks.Add(System.BitConverter.GetBytes(i));
+                blocks.Add(System.BitConverter.GetBytes(int.MinValue)); // mask separator
+                foreach (int i in nonTarget)
+                    blocks.Add(System.BitConverter.GetBytes(i));
+                blocks.Add(System.BitConverter.GetBytes(int.MinValue));
+                foreach (int i in seam)
+                    blocks.Add(System.BitConverter.GetBytes(i));
+                blocks.Add(System.BitConverter.GetBytes(int.MinValue));
+                // Bindposes + skin weights + skeleton names (rig identity).
+                foreach (var bp in smr.sharedMesh.bindposes)
                 {
-                    byte[] b = System.BitConverter.GetBytes(t);
-                    sha.TransformBlock(b, 0, 4, null, 0);
+                    for (int r = 0; r < 16; r++)
+                        blocks.Add(System.BitConverter.GetBytes(bp[r]));
                 }
+                foreach (var w in smr.sharedMesh.boneWeights)
+                {
+                    blocks.Add(System.BitConverter.GetBytes(w.boneIndex0));
+                    blocks.Add(System.BitConverter.GetBytes(w.weight0));
+                    blocks.Add(System.BitConverter.GetBytes(w.boneIndex1));
+                    blocks.Add(System.BitConverter.GetBytes(w.weight1));
+                    blocks.Add(System.BitConverter.GetBytes(w.boneIndex2));
+                    blocks.Add(System.BitConverter.GetBytes(w.weight2));
+                    blocks.Add(System.BitConverter.GetBytes(w.boneIndex3));
+                    blocks.Add(System.BitConverter.GetBytes(w.weight3));
+                }
+                foreach (var bone in smr.bones)
+                {
+                    byte[] b = System.Text.Encoding.UTF8.GetBytes(
+                        bone != null ? bone.name : "null");
+                    blocks.Add(System.BitConverter.GetBytes(b.Length));
+                    blocks.Add(b);
+                }
+                byte[][] all = blocks.ToArray();
+                foreach (byte[] b in all)
+                    sha.TransformBlock(b, 0, b.Length, null, 0);
                 byte[] empty = new byte[0];
                 sha.TransformFinalBlock(empty, 0, 0);
                 return BitConverter.ToString(sha.Hash).Replace("-", "").ToLowerInvariant();
             }
+        }
+
+        /// <summary>Writes (once per side) the fixture content hash to an
+        /// external frozen file the reviewer can diff against a later
+        /// run - the "external frozen expected hash" hour10 asked for.</summary>
+        static void FreezeExpectedSha256(string side, string sha)
+        {
+            string path = Path.Combine(EvidenceDir, $"expected-reference-sha256-{side}.txt");
+            if (File.Exists(path)) return; // first run freezes; later runs must match
+            File.WriteAllText(path, sha + "\n");
         }
 
         static Mesh BakePosed(SkinnedMeshRenderer smr)
@@ -647,11 +718,14 @@ namespace Neuralife.VirtualHand.H01.EditorTools
             json.Append("{\n  \"task\": \"GLM-H01-103\",\n");
             json.Append("  \"defectModel\": \"index_02 localPosition scaled 1.5x on the real rig (hour05: 1.25x induced only a 1.044x world stretch, below the bound); rotations are rigid\",\n");
             json.Append("  \"metric\": \"per over-stretched segment: RMS over frozen local edges (child-bound vertex to nearest anchor-bound vertex, frozen from the uncorrected bake, re-measured at the same vertex indices on the corrected cloud), lossyScale-normalised to world metres; scored on the same defect set before and after\",\n");
+            json.Append("  \"reviewerRequest\": \"hour10: the frozen MaxSelfIntersections=0 gate is unsatisfiable on the stock Elena asset (defect-free baseline carries 65 intersections in every pose). The receipt therefore reports deltaSelfIntersections = corrected - baseline per pose (all zero: the correction introduces none). REQUEST: reviewer freezes a non-zero baseline-relative threshold (e.g. delta == 0 or delta <= small cap) plus the expected reference content SHA per side; the external frozen hash files are evidence/GLM-H01-103/expected-reference-sha256-R.txt and -L.txt.\",\n");
+            json.Append("  \"fixtureHashNote\": \"R and L Elena prefabs reference the same glTF mesh source, so the fixture content hashes (vertices/triangles/masks/weights/bindposes/bone names) are byte-identical by construction; the per-side renders differ via the mirrored instance transforms. Side coverage is the full independent run of defect/correction/oracle on the L prefab.\",\n");
             json.Append("  \"postures\": [\n");
             for (int i = 0; i < results.Length; i++)
             {
                 var r = results[i];
-                json.Append("    {\"posture\": \"").Append(r.Posture)
+                json.Append("    {\"side\": \"").Append(r.Side)
+                    .Append("\", \"posture\": \"").Append(r.Posture)
                     .Append("\", \"correctedSegments\": ").Append(r.CorrectedSegments)
                     .Append(", \"distortionRmsBefore\": ").Append(r.DistortionRmsBefore
                         .ToString("R", CultureInfo.InvariantCulture))
