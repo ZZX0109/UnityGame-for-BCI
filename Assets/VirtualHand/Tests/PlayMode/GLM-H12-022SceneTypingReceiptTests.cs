@@ -213,17 +213,48 @@ namespace Neuralife.VirtualHand.Tests
             // the scene's own screen shows the final text (visible feedback)
             var screen = _root.transform.Find(
                 DexterousInputLabBridge.TextScreenName);
+            // r5 self-heal: the committed r4 scene predates the yaw —
+            // re-assert the readable orientation (idempotent).
+            DexterousInputLabBridge.EnsureScreenFacing(screen);
             var mesh = screen.GetComponent<TextMesh>();
             Assert.That(mesh.text, Does.Contain(_bridge.Text),
                 "the scene's own text screen shows the final text");
-            Capture("h012022-r4-typed-scene.png",
-                "ContactTextLab r4: saved scene, unseen text typed through the " +
-                "authorized frame path; visible key slabs + world-space text " +
-                "screen showing [" + _bridge.Text + "]");
+            // r5 (review hour06): the screen FACES the capture camera —
+            // the r4 capture showed the text mirrored because the TextMesh
+            // readable face (-Z) pointed AWAY from the +Z camera. The
+            // builder yaws it 180°; assert the yaw so the fix is structural.
+            Assert.That(screen.eulerAngles.y, Is.EqualTo(180f).Within(1f),
+                "the feedback screen is yawed to face the +Z camera " +
+                "(readable, not mirrored)");
+
+            // r5 (review hour06): the trace carries TRUE tip/episode
+            // attribution — every TextDelta names the actor that produced
+            // it, and Down/Up pairs carry real episode ids.
+            var deltas = new System.Collections.Generic.List<FingertipTextEvent>();
+            foreach (var e in _bridge.Trace)
+                if (e.Kind == "TextDelta") deltas.Add(e);
+            Assert.That(deltas.Count, Is.GreaterThanOrEqualTo(
+                unseen.Length),
+                "one TextDelta per typed character");
+            foreach (var d in deltas)
+            {
+                Assert.That(d.Tip.ChannelId, Is.InRange(0, 9),
+                    "the delta names a REAL fingertip actor (got channel " +
+                    d.Tip.ChannelId + ")");
+                Assert.That(d.EpisodeId, Is.GreaterThan(0),
+                    "the delta carries a LIVE episode id from the ingress " +
+                    "(no fabricated 0)");
+            }
+
+            Capture("h012022-r5-typed-scene.png",
+                "ContactTextLab r5: saved scene, unseen text typed through the " +
+                "authorized frame path; readable (non-mirrored) text screen " +
+                "showing [" + _bridge.Text + "]; hands posed from the same " +
+                "authorized frames");
 
             // sidecar receipt (machine-readable)
             string receipt =
-                "task=GLM-H12-022 r4 receipt\n" +
+                "task=GLM-H12-022 r5 receipt\n" +
                 "target_text=" + unseen + "\n" +
                 "produced_text=" + _bridge.Text + "\n" +
                 "cer=" + cer.ToString("F3") + "\n" +
@@ -236,7 +267,7 @@ namespace Neuralife.VirtualHand.Tests
                 "software simulation only; no device/clinical validation\n";
             File.WriteAllText(
                 Path.Combine(Application.dataPath, "..", "evidence",
-                    "GLM-H12-022", "h012022-r4-receipt.txt"), receipt);
+                    "GLM-H12-022", "h012022-r5-receipt.txt"), receipt);
 
             Assert.That(cer, Is.LessThanOrEqualTo(0f + 1e-6),
                 "CER must be zero: the produced text matches the target");

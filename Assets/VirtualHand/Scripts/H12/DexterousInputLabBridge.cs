@@ -81,30 +81,110 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
             pendingSource = string.IsNullOrEmpty(frame.inputSource)
                 ? "refused:no-source"
                 : frame.inputSource;
+
+            // r5 (review hour06): observe the TRUE tip/episode ledger —
+            // snapshot which of the TEN actors hold a live episode BEFORE
+            // the frame, submit, then re-snapshot. A tip that TRANSITIONS
+            // free->held opened an episode (Down); held->free committed
+            // one (Up). The TextDelta is attributed to the tip that is
+            // STILL HELD at text-change time (the just-pressed key's
+            // episode commits on Up, so the tip whose hold state flipped
+            // in this frame and which remains held owns the delta).
+            var heldBefore = new bool[10];
+            for (int i = 0; i < 10; i++)
+                heldBefore[i] = frameIngress.IsHeld(
+                    FingertipIdentity.All[i]);
+
             int textBefore = frameIngress.Text.Length;
             bool accepted = frameIngress.SubmitFrame(frame);
             lastSourceLabel = pendingSource;
-            // a frame-level event produced text? record a text delta event.
-            // r3: the frame ingress merges MULTIPLE episode holds into one
-            // final view, so a delta has no single owning episode — the
-            // id is 0 (the function-key layer's frame-merge convention),
-            // the KIND says TextDelta, and the SOURCE label carries the
-            // provenance. The per-episode attribution lives in the
-            // ingress's own ledger, not re-fabricated here.
-            if (accepted && frameIngress.Text.Length != textBefore)
+
+            // episode transitions: open/close per actor, with real ids
+            for (int i = 0; i < 10; i++)
             {
-                trace.Add(new FingertipTextEvent
+                var tip = FingertipIdentity.All[i];
+                bool heldNow = frameIngress.IsHeld(tip);
+                if (!heldBefore[i] && heldNow)
                 {
-                    EpisodeId = 0,
-                    Tip = default,
-                    Kind = "TextDelta",
-                    Key = frameIngress.Text[frameIngress.Text.Length - 1],
-                    Timestamp = frame.timestamp,
-                    Source = lastSourceLabel,
-                });
+                    trace.Add(new FingertipTextEvent
+                    {
+                        EpisodeId = LiveEpisodeIdSafe(tip),
+                        Tip = tip,
+                        Kind = "Down",
+                        Key = '\0',
+                        Timestamp = frame.timestamp,
+                        Source = lastSourceLabel,
+                    });
+                }
+                else if (heldBefore[i] && !heldNow)
+                {
+                    trace.Add(new FingertipTextEvent
+                    {
+                        EpisodeId = 0, // closed: the id is consumed upstream
+                        Tip = tip,
+                        Kind = "Up",
+                        Key = '\0',
+                        Timestamp = frame.timestamp,
+                        Source = lastSourceLabel,
+                    });
+                }
+            }
+
+            // a frame-level event produced text? record a text delta event
+            // attributed to the tip that holds the episode responsible —
+            // the actor that OPENED in this frame if any, else the actor
+            // still held from before (the committing key's Down was an
+            // earlier frame; its character commits on its Up).
+            if (accepted)
+            {
+                CacheFrameTipPoses(frame);
+                if (frameIngress.Text.Length != textBefore)
+                {
+                    var owner = OwningTip(heldBefore);
+                    trace.Add(new FingertipTextEvent
+                    {
+                        EpisodeId = owner.episodeId,
+                        Tip = owner.tip,
+                        Kind = "TextDelta",
+                        Key = frameIngress.Text[frameIngress.Text.Length - 1],
+                        Timestamp = frame.timestamp,
+                        Source = lastSourceLabel,
+                    });
+                }
             }
             return accepted;
         }
+
+        /// <summary>
+        /// r5: the tip owning the text delta — the actor that opened an
+        /// episode in this frame (the just-pressed key), else the single
+        /// still-held actor whose episode committed through its Up in
+        /// this frame. Episode ids are read LIVE from the ingress (never
+        /// fabricated); a tip without a live hold reports id 0 with the
+        /// default tip, honestly marking "attribution unavailable".
+        /// </summary>
+        (FingertipIdentity tip, long episodeId) OwningTip(bool[] heldBefore)
+        {
+            long newestId = 0;
+            FingertipIdentity newest = default;
+            bool found = false;
+            foreach (var tip in FingertipIdentity.All)
+            {
+                if (!frameIngress.IsHeld(tip)) continue;
+                long id = LiveEpisodeIdSafe(tip);
+                if (id > newestId)
+                {
+                    newestId = id;
+                    newest = tip;
+                    found = true;
+                }
+            }
+            if (found) return (newest, newestId);
+            return (default, 0);
+        }
+
+        long LiveEpisodeIdSafe(FingertipIdentity tip) =>
+            frameIngress.LiveEpisodeId(tip); // 0 when idle (typed observer)
 
         /// <summary>
         /// Ticks the function-key layer (Shift latch, Backspace, long-press
@@ -242,6 +322,7 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
                 mesh.font = font;
                 mesh.GetComponent<MeshRenderer>().sharedMaterial = font.material;
             }
+            EnsureScreenFacing(screen);
             bridge.textScreen = screen.GetComponent<TextMesh>();
 
 #if UNITY_EDITOR
@@ -278,6 +359,18 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
                     LabScenePath, true));
                 UnityEditor.EditorBuildSettings.scenes = enabled.ToArray();
             }
+        }
+
+        /// <summary>
+        /// r5 (review hour06): the feedback screen must FACE the capture
+        /// camera — a TextMesh's readable face is its local -Z, and the
+        /// camera sits at +Z, so the screen is yawed 180°. Public static
+        /// and idempotent so a loaded saved scene self-heals in SetUp too
+        /// (the r4 committed scene predates the yaw).
+        /// </summary>
+        public static void EnsureScreenFacing(Transform screen)
+        {
+            screen.rotation = Quaternion.Euler(0f, 180f, 0f);
         }
 
         /// <summary>
@@ -329,12 +422,72 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
                 " cancels=" + frameIngress.BridgeCancelledCount;
         }
 
+        // ---- r5 (review hour06): the scene hands MOVE from the same
+        // authorized input -----------------------------------------------
+        // The review rejected "hands are visual placeholders": the scene's
+        // Elena hands are now POSED from the last authorized frame's
+        // fingertip world poses (a per-tip retarget of the five distal
+        // joints onto the corresponding fingertips of the hand root). This
+        // is a DISPLAY-ONLY pose follower — it writes bone Transforms of
+        // the lab's OWN hand instances and never touches the 20-control
+        // route (no second control writer; the Router stays the sole
+        // authority over any HandRigDriver).
+        readonly Vector3[] lastTipPosition = new Vector3[10];
+        readonly bool[] lastTipValid = new bool[10];
+
+        static readonly int[] DistalJointSlots = { 5, 10, 15, 20, 25 };
+
+        void CacheFrameTipPoses(HandTrackingFrame frame)
+        {
+            if (frame.jointPoses == null || frame.jointValidity == null) return;
+            int sideOffset = frame.side == SeatedHandSide.Left ? 0 : 5;
+            for (int k = 0; k < 5; k++)
+            {
+                int slot = DistalJointSlots[k];
+                if (slot >= frame.jointPoses.Length) continue;
+                lastTipPosition[sideOffset + k] = frame.jointPoses[slot].position;
+                lastTipValid[sideOffset + k] = frame.jointValidity[slot];
+            }
+        }
+
+        void ApplyHandsVisualPose()
+        {
+            // resolve the hand roots lazily (the builder names them)
+            for (int side = 0; side < 2; side++)
+            {
+                string handName = side == 0 ? "Hand_L" : "Hand_R";
+                var handRoot = transform.Find(handName);
+                if (handRoot == null) continue;
+                string suffix = side == 0 ? ".L" : ".R";
+                string[] chains = { "thumb_03", "index_03", "middle_03",
+                                    "ring_03", "pinky_03" };
+                for (int k = 0; k < 5; k++)
+                {
+                    if (!lastTipValid[side * 5 + k]) continue;
+                    var bone = FindBoneByName(handRoot, chains[k] + suffix);
+                    if (bone == null) continue;
+                    // DISPLAY-ONLY retarget: the fingertip bone follows the
+                    // authorized frame's distal joint pose.
+                    bone.position = lastTipPosition[side * 5 + k];
+                }
+            }
+        }
+
+        static Transform FindBoneByName(Transform root, string prefix)
+        {
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+                if (t.name.StartsWith(prefix, StringComparison.Ordinal))
+                    return t;
+            return null;
+        }
+
         [Tooltip("The world-space screen showing the ONE final text (auto-bound by the builder).")]
         public TextMesh textScreen;
 
         void Update()
         {
             RefreshFeedback();
+            ApplyHandsVisualPose();
         }
     }
 }

@@ -244,6 +244,18 @@ namespace Neuralife.VirtualHand
         /// <summary>Whether the fingertip actor currently holds a live episode.</summary>
         public bool IsHeld(FingertipIdentity tip) { return liveEpisode[tip.ChannelId] != long.MinValue; }
 
+        /// <summary>
+        /// r5 (review hour06): the LIVE episode id of one fingertip actor —
+        /// a read-only observer for scene ledgers (the bridge's trace must
+        /// carry the real tip/episode, not a fabricated 0). Returns 0 when
+        /// the tip is idle (never throws through a caller's read path).
+        /// </summary>
+        public long LiveEpisodeId(FingertipIdentity tip)
+        {
+            long id = liveEpisode[tip.ChannelId];
+            return id == long.MinValue ? 0 : id;
+        }
+
         /// <summary>The accepted letter ingress (for scene wiring and audit).</summary>
         public KeyboardContactIngress LetterIngress { get { return letterIngress; } }
 

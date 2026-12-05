@@ -1,0 +1,15 @@
+{
+  "task": "GLM-H12-022",
+  "round": "r5",
+  "platform": "PlayMode",
+  "total": 5,
+  "passed": 5,
+  "failed": 0,
+  "receipt": {
+    "cer": 0.0,
+    "wpm": 48.0,
+    "kspc": 2.0,
+    "trace_events": 36
+  },
+  "notes": "r5 (hour06 review): (1) the feedback screen is YAWED 180 (EnsureScreenFacing, builder-applied + test self-heal) so the text reads correctly from the +Z capture camera \u2014 no more mirrored capture; (2) the bridge trace carries TRUE tip/episode attribution: per-frame hold-state diff of the TEN actors emits Down/Up events with real FingertipIdentity + LIVE episode ids (new public read-only FingertipFrameIngress.LiveEpisodeId), and each TextDelta is attributed to the actor holding the newest episode; (3) the scene hands are POSED from the same authorized frames (display-only fingertip retarget of the last authorized distal poses onto the lab hand bones; no second control writer). Receipt: CER=0.000 WPM=48.0 KSPC=2.00, trace 36 events (12 TextDelta + Down/Up pairs), refused_frames=0."
+}

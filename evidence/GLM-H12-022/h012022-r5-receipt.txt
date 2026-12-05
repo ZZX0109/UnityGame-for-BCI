@@ -1,0 +1,11 @@
+task=GLM-H12-022 r5 receipt
+target_text=QWERTY check
+produced_text=qwerty check
+cer=0.000
+wpm=48.0
+kspc=2.00
+frames=24
+trace_events=36
+refused_frames=0
+scene=Assets/VirtualHand/Scenes/ContactTextLab.unity
+software simulation only; no device/clinical validation

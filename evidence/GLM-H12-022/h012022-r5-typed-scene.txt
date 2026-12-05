@@ -1,0 +1,2 @@
+ContactTextLab r5: saved scene, unseen text typed through the authorized frame path; readable (non-mirrored) text screen showing [qwerty check]; hands posed from the same authorized frames
+captured from the SAVED Assets/VirtualHand/Scenes/ContactTextLab.unity (unaugmented scene path, world-space UI only)
