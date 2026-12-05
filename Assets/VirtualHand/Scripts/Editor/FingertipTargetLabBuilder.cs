@@ -92,6 +92,13 @@ namespace Neuralife.VirtualHand.EditorTools
 
             bridge.Bind(leftLab, rightLab);
 
+            // r6: persist the wiring anchors so a scene reopen rebuilds the
+            // labs/providers from the serialized names/paths in Awake.
+            bridge.LeftHandRootName = "Hand_L";
+            bridge.RightHandRootName = "Hand_R";
+            bridge.LeftProfilePath = "Assets/VirtualHand/Resources/Rig/ElenaFF/ElenaNativeRig_L.asset";
+            bridge.RightProfilePath = "Assets/VirtualHand/Resources/Rig/ElenaFF/ElenaNativeRig_R.asset";
+
             // draggable target handles (one per digit, both hands);
             // previous handles are removed first so a rebuild is idempotent
             for (int i = root.transform.childCount - 1; i >= 0; i--)
@@ -102,6 +109,12 @@ namespace Neuralife.VirtualHand.EditorTools
             }
             CreateHandles(root.transform, rightLab, rightProvider, "R");
             CreateHandles(root.transform, leftLab, leftProvider, "L");
+
+            // r6: per-frame runner + status canvas (recreated when missing
+            // after a reopen; the runner self-heals in Awake/OnEnable too).
+            var runner = root.GetComponent<FingertipTargetLabRunner>()
+                         ?? root.AddComponent<FingertipTargetLabRunner>();
+            runner.Bridge = bridge;
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
@@ -136,7 +149,9 @@ namespace Neuralife.VirtualHand.EditorTools
                 var handle = new GameObject($"Target_{side}_{digits[d]}");
                 handle.transform.SetParent(root, false);
                 handle.transform.position = provider.TipBindPosition(d);
-                handle.AddComponent<FingertipTargetHandle>().Bind(lab, d);
+                var component = handle.AddComponent<FingertipTargetHandle>();
+                component.Side = side;
+                component.Digit = d;
             }
         }
     }

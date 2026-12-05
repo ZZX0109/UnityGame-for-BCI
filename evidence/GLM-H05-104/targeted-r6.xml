@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Passed" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-05 14:36:04Z" end-time="2026-12-05 14:36:05Z" duration="0.1934142">
+  <test-suite type="TestSuite" id="1692" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="608" result="Passed" start-time="2026-12-05 14:36:04Z" end-time="2026-12-05 14:36:05Z" duration="0.193414" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2369" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/user/Desktop/Neuralife-worktrees/VH72-dev-20261205/glm-h05-104/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="569" result="Passed" start-time="2026-12-05 14:36:04Z" end-time="2026-12-05 14:36:05Z" duration="0.185261" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="30928" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2370" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="567" result="Passed" start-time="2026-12-05 14:36:04Z" end-time="2026-12-05 14:36:05Z" duration="0.184119" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2371" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="567" result="Passed" start-time="2026-12-05 14:36:04Z" end-time="2026-12-05 14:36:05Z" duration="0.181957" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2373" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="542" result="Passed" start-time="2026-12-05 14:36:05Z" end-time="2026-12-05 14:36:05Z" duration="0.178211" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1874" name="FingertipTargetLabBuilderTests" fullname="Neuralife.VirtualHand.Tests.FingertipTargetLabBuilderTests" classname="Neuralife.VirtualHand.Tests.FingertipTargetLabBuilderTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-05 14:36:05Z" end-time="2026-12-05 14:36:05Z" duration="0.172490" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1876" name="Bridge_ServesManualCategory_AndNullWithoutTargets" fullname="Neuralife.VirtualHand.Tests.FingertipTargetLabBuilderTests.Bridge_ServesManualCategory_AndNullWithoutTargets" methodname="Bridge_ServesManualCategory_AndNullWithoutTargets" classname="Neuralife.VirtualHand.Tests.FingertipTargetLabBuilderTests" runstate="Runnable" seed="780107800" result="Passed" start-time="2026-12-05 14:36:05Z" end-time="2026-12-05 14:36:05Z" duration="0.009155" asserts="0">
+                <properties />
+                <output><![CDATA[[FingertipTargetLabBridge] rebuild deferred-failed: hand root(s) missing: Hand_L / Hand_R
+]]></output>
+              </test-case>
+              <test-case id="1875" name="Build_CreatesDeterministicTwoHandLab_WithHandlesAndBridge" fullname="Neuralife.VirtualHand.Tests.FingertipTargetLabBuilderTests.Build_CreatesDeterministicTwoHandLab_WithHandlesAndBridge" methodname="Build_CreatesDeterministicTwoHandLab_WithHandlesAndBridge" classname="Neuralife.VirtualHand.Tests.FingertipTargetLabBuilderTests" runstate="Runnable" seed="1091135106" result="Passed" start-time="2026-12-05 14:36:05Z" end-time="2026-12-05 14:36:05Z" duration="0.101955" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1877" name="RebuiltBridge_SelfHealsAfterFreshInstance" fullname="Neuralife.VirtualHand.Tests.FingertipTargetLabBuilderTests.RebuiltBridge_SelfHealsAfterFreshInstance" methodname="RebuiltBridge_SelfHealsAfterFreshInstance" classname="Neuralife.VirtualHand.Tests.FingertipTargetLabBuilderTests" runstate="Runnable" seed="1805923597" result="Passed" start-time="2026-12-05 14:36:05Z" end-time="2026-12-05 14:36:05Z" duration="0.053264" asserts="0">
+                <properties />
+                <output><![CDATA[GameObject (named 'Target_L_Ring') references runtime script in scene file. Fixing!
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

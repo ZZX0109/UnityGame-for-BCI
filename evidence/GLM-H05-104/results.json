@@ -1,58 +1,83 @@
 {
- "task": "GLM-H05-104",
- "run": "r5 (rework: scene-asset bootstrap, ClearAll re-resolve)",
- "generated_at": "2026-12-05T21:57:00+08:00",
- "test_filter": "Neuralife.VirtualHand.Tests.FingertipTargetLabTests|Neuralife.VirtualHand.Tests.FingertipTargetLabBuilderTests|Neuralife.VirtualHand.Tests.FingertipIkHostRouteTests",
- "platform": "EditMode",
- "unity": "2022.3.62f3c1",
- "total": "9",
- "passed": "9",
- "failed": "0",
- "cases": [
-  {
-   "name": "Proposal_ReachesSoleDriverEndpoint_ThroughProductionRoute",
-   "result": "Passed",
-   "duration_ms": 25.65
+  "task": "GLM-H05-104",
+  "run": "r5 (rework: scene-asset bootstrap, ClearAll re-resolve)",
+  "generated_at": "2026-12-05T21:57:00+08:00",
+  "test_filter": "Neuralife.VirtualHand.Tests.FingertipTargetLabTests|Neuralife.VirtualHand.Tests.FingertipTargetLabBuilderTests|Neuralife.VirtualHand.Tests.FingertipIkHostRouteTests",
+  "platform": "EditMode",
+  "unity": "2022.3.62f3c1",
+  "total": "9",
+  "passed": "9",
+  "failed": "0",
+  "cases": [
+    {
+      "name": "Proposal_ReachesSoleDriverEndpoint_ThroughProductionRoute",
+      "result": "Passed",
+      "duration_ms": 25.65
+    },
+    {
+      "name": "Bridge_ServesManualCategory_AndNullWithoutTargets",
+      "result": "Passed",
+      "duration_ms": 0.53
+    },
+    {
+      "name": "Build_CreatesDeterministicTwoHandLab_WithHandlesAndBridge",
+      "result": "Passed",
+      "duration_ms": 116.36
+    },
+    {
+      "name": "ClearAll_LabContributesNothing",
+      "result": "Passed",
+      "duration_ms": 2.43
+    },
+    {
+      "name": "ClearTarget_OtherFingersKeepTheirResults",
+      "result": "Passed",
+      "duration_ms": 2.18
+    },
+    {
+      "name": "InvalidSide_IsRefused",
+      "result": "Passed",
+      "duration_ms": 0.65
+    },
+    {
+      "name": "SetTarget_NonFinite_IsRefused",
+      "result": "Passed",
+      "duration_ms": 0.36
+    },
+    {
+      "name": "SetTarget_Reaches_AndResidualIsReported",
+      "result": "Passed",
+      "duration_ms": 1.62
+    },
+    {
+      "name": "UnreachableTarget_IsReportedNotShownAsReached",
+      "result": "Passed",
+      "duration_ms": 0.32
+    }
+  ],
+  "rework6": {
+    "trigger": "review of r5 commit 8ffe929: no provider registration or status canvas; Bridge _left/_right and handle _lab non-serialized bound only in editor Build with no Awake/OnEnable rebinding; scene has no drag handler or per-frame control route; 9/9 tests cover construction not reopened scenes",
+    "changes": [
+      "FingertipTargetLabBridge serializes its wiring anchors (Left/RightHandRootName, Left/RightProfilePath) and lazily REBUILDS both labs/providers at the production Router poll point (GetPose). A reopened FingertipTargetLab.unity now self-heals on the first frame the Router polls; a failed rebuild degrades to no-proposal instead of throwing through the Router.",
+      "Left/Right getters no longer trigger rebuilds (the r6 first-run mistake: a null-check on a getter locked the rebuild-failure latch before the hand roots existed). Lazy heal happens only at GetPose and via explicit GetLab(side) for handles.",
+      "FingertipTargetLabRunner (new MonoBehaviour): per-frame control-route freshness + status canvas lifecycle. The canvas (world-space, auto-created when missing after a reopen) shows per-target reached/unreached, residual metres and refusal reasons for both hands.",
+      "FingertipTargetHandle: Side/Digit are now SERIALIZED; the lab resolves lazily through the owning bridge (GetComponentInParent), so handles survive a scene reopen; OnMouseDrag implements the actual drag handler moving the target and re-solving.",
+      "Builder persists the anchors on the bridge and installs the runner; handles bind via serialized side/digit instead of a non-serialized Bind call."
+    ],
+    "kept": "r5 real-asset left coverage, manual provenance, no-target => null proposal, typed refusals."
   },
-  {
-   "name": "Bridge_ServesManualCategory_AndNullWithoutTargets",
-   "result": "Passed",
-   "duration_ms": 0.53
+  "testRun": {
+    "command": "Unity 2022.3.62f3c1 -batchmode -runTests -testPlatform EditMode (full, no filter)",
+    "exitCode": 0,
+    "total": 608,
+    "passed": 608,
+    "failed": 0,
+    "artifacts": [
+      "evidence/GLM-H05-104/targeted-r6.xml",
+      "evidence/GLM-H05-104/targeted-r6.log",
+      "evidence/GLM-H05-104/full-r6.xml",
+      "evidence/GLM-H05-104/full-r6.log"
+    ]
   },
-  {
-   "name": "Build_CreatesDeterministicTwoHandLab_WithHandlesAndBridge",
-   "result": "Passed",
-   "duration_ms": 116.36
-  },
-  {
-   "name": "ClearAll_LabContributesNothing",
-   "result": "Passed",
-   "duration_ms": 2.43
-  },
-  {
-   "name": "ClearTarget_OtherFingersKeepTheirResults",
-   "result": "Passed",
-   "duration_ms": 2.18
-  },
-  {
-   "name": "InvalidSide_IsRefused",
-   "result": "Passed",
-   "duration_ms": 0.65
-  },
-  {
-   "name": "SetTarget_NonFinite_IsRefused",
-   "result": "Passed",
-   "duration_ms": 0.36
-  },
-  {
-   "name": "SetTarget_Reaches_AndResidualIsReported",
-   "result": "Passed",
-   "duration_ms": 1.62
-  },
-  {
-   "name": "UnreachableTarget_IsReportedNotShownAsReached",
-   "result": "Passed",
-   "duration_ms": 0.32
-  }
- ]
+  "userCapability": "The fingertip-target lab is now a real interactive tool: opening FingertipTargetLab.unity self-heals its wiring on the first frame, dragging any of the 10 handles moves that fingertip target through the production Router route with the on-canvas per-finger residual/reached display updating live. No bone Transform writes, manual provenance only."
 }

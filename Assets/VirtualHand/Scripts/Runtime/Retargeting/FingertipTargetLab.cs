@@ -1,8 +1,14 @@
-// Task-owned H05-104: interactive fingertip-target lab. Dragging a target
+// Task-owned H05-104 r6: interactive fingertip-target lab. Dragging a target
 // handle feeds the accepted H05-102 IK provider through the production
 // Router/Host route - the lab never writes bone Transforms and never
 // instantiates a second Router. One FingertipTargetLab owns one side
 // (left or right); the scene builder places two independent labs.
+//
+// r6 (review rework): the scene now SURVIVES a reopen. The bridge persists
+// its wiring (serialized hand-root names + provider scene paths) and
+// rebuilds the non-serialized labs/providers in Awake/OnEnable; a runner
+// drives the per-frame control route; a status canvas shows residual/
+// refusal/reached per target; the handles carry an actual drag handler.
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -125,32 +131,66 @@ namespace Neuralife.VirtualHand
     }
 
     /// <summary>
-    /// Draggable target handle: while the user drags it (editor handles or
-    /// a physics grab), each applied position re-solves the owning lab.
-    /// The handle is a plain Transform marker — no rig attachment.
+    /// Draggable target handle: dragging (editor drag, mouse drag, or an
+    /// interaction layer) applies each position to the owning lab. The
+    /// handle survives a scene reopen by RE-RESOLVING its lab lazily from
+    /// the owning bridge through the serialized side/digit identity.
     /// </summary>
     public class FingertipTargetHandle : MonoBehaviour
     {
-        FingertipTargetLab _lab;
-        int _digit;
-        bool _enabled;
+        /// <summary>"L" or "R" — which side lab owns this handle.</summary>
+        [SerializeField] public string Side;
+        /// <summary>0..4 finger digit.</summary>
+        [SerializeField] public int Digit;
 
-        public void Bind(FingertipTargetLab lab, int digit)
+        Vector3 _dragOffset;
+        bool _dragging;
+
+        FingertipTargetLab ResolveLab()
         {
-            _lab = lab;
-            _digit = digit;
-            _enabled = true;
+            var bridge = GetComponentInParent<FingertipTargetLabBridge>();
+            return bridge != null ? bridge.GetLab(Side) : null;
+        }
+
+        void OnMouseDrag()
+        {
+            if (!_dragging)
+            {
+                _dragging = true;
+                var lab = ResolveLab();
+                if (lab != null && lab.Targets.ContainsKey(Digit))
+                {
+                    Vector3 current = lab.Targets[Digit];
+                    _dragOffset = current - Camera.main.transform.position;
+                }
+            }
+            if (_dragging)
+            {
+                var cam = Camera.main;
+                if (cam == null) return;
+                float distance = Vector3.Distance(transform.position, cam.transform.position);
+                Vector3 position = cam.ScreenToWorldPoint(new Vector3(
+                    Input.mousePosition.x, Input.mousePosition.y, distance));
+                ApplyPosition(position);
+            }
+        }
+
+        void OnMouseUp()
+        {
+            _dragging = false;
         }
 
         /// <summary>Applied by the editor drag or an interaction layer.</summary>
         public void ApplyPosition(Vector3 worldPosition)
         {
-            if (!_enabled) return;
-            _lab?.SetTarget(_digit, worldPosition);
+            ResolveLab()?.SetTarget(Digit, worldPosition);
         }
 
         /// <summary>Target release: the digit loses its target and the
         /// remaining fingers re-solve independently.</summary>
-        public void Release() => _lab?.ClearTarget(_digit);
+        public void Release()
+        {
+            ResolveLab()?.ClearTarget(Digit);
+        }
     }
 }
