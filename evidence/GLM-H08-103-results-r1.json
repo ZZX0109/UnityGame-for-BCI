@@ -1,0 +1,43 @@
+{
+ "task": "GLM-H08-103",
+ "run": "r1 (region overlay: sidecar + coverage + legacy Unknown)",
+ "generated_at": "2026-12-06T00:14:40+08:00",
+ "test_filter": "Neuralife.VirtualHand.Tests.ContactRegionLabTests",
+ "platform": "PlayMode",
+ "unity": "2022.3.62f3c1",
+ "total": "6",
+ "passed": "6",
+ "failed": "0",
+ "cases": [
+  {
+   "name": "ConfirmedEvents_AggregatePerRegion_WithExplicitDenominators",
+   "result": "Passed",
+   "duration_ms": 11.85
+  },
+  {
+   "name": "EstimatedAndConfirmedStayExplicitlySeparate",
+   "result": "Passed",
+   "duration_ms": 1.45
+  },
+  {
+   "name": "LegacyEventsWithoutRegion_ShowUnknown_NeverFabricated",
+   "result": "Passed",
+   "duration_ms": 0.49
+  },
+  {
+   "name": "ResetObservations_ClearsCounts_KeepsSidecar",
+   "result": "Passed",
+   "duration_ms": 0.41
+  },
+  {
+   "name": "Sidecar_Malformed_IsRejectedWithoutMutation",
+   "result": "Passed",
+   "duration_ms": 1.75
+  },
+  {
+   "name": "Sidecar_ParsesDeterministically_AndCounts",
+   "result": "Passed",
+   "duration_ms": 0.19
+  }
+ ]
+}
