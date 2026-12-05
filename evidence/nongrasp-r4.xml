@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="20" result="Passed" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-05 17:42:07Z" end-time="2026-12-05 17:42:07Z" duration="0.0379462">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="137" result="Passed" start-time="2026-12-05 17:42:07Z" end-time="2026-12-05 17:42:07Z" duration="0.037946" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1172" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261205/glm-h08-111/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="137" result="Passed" start-time="2026-12-05 17:42:07Z" end-time="2026-12-05 17:42:07Z" duration="0.031284" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="12116" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1173" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="133" result="Passed" start-time="2026-12-05 17:42:07Z" end-time="2026-12-05 17:42:07Z" duration="0.030088" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1174" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="133" result="Passed" start-time="2026-12-05 17:42:07Z" end-time="2026-12-05 17:42:07Z" duration="0.029184" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1175" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="35" result="Passed" start-time="2026-12-05 17:42:07Z" end-time="2026-12-05 17:42:07Z" duration="0.028272" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1015" name="NonGraspMotionProcessorTests" fullname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests" classname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests" runstate="Runnable" testcasecount="20" result="Passed" start-time="2026-12-05 17:42:07Z" end-time="2026-12-05 17:42:07Z" duration="0.027300" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1027" name="AddForceAtPositionSeam_AppliesAtTheContactPoint" fullname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests.AddForceAtPositionSeam_AppliesAtTheContactPoint" methodname="AddForceAtPositionSeam_AppliesAtTheContactPoint" classname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests" runstate="Runnable" seed="878820522" result="Passed" start-time="2026-12-05 17:42:07Z" end-time="2026-12-05 17:42:07Z" duration="0.014210" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1024" name="Cancel_StopsWithinOneStep" fullname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests.Cancel_StopsWithinOneStep" methodname="Cancel_StopsWithinOneStep" classname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests" runstate="Runnable" seed="1091864592" result="Passed" start-time="2026-12-05 17:42:07Z" end-time="2026-12-05 17:42:07Z" duration="0.000520" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1025" name="CancelOnLoss_ClearsAndStops" fullname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests.CancelOnLoss_ClearsAndStops" methodname="CancelOnLoss_ClearsAndStops" classname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests" runstate="Runnable" seed="1701048048" result="Passed" start-time="2026-12-05 17:42:07Z" end-time="2026-12-05 17:42:07Z" duration="0.000222" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1026" name="Command_CarriesTheConfirmedContactPoint_NotTheOrigin" fullname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests.Command_CarriesTheConfirmedContactPoint_NotTheOrigin" methodname="Command_CarriesTheConfirmedContactPoint_NotTheOrigin" classname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests" runstate="Runnable" seed="358821708" result="Passed" start-time="2026-12-05 17:42:07Z" end-time="2026-12-05 17:42:07Z" duration="0.000624" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1023" name="ContactLoss_NextStepIsTerminatingZero" fullname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests.ContactLoss_NextStepIsTerminatingZero" methodname="ContactLoss_NextStepIsTerminatingZero" classname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests" runstate="Runnable" seed="1268782649" result="Passed" start-time="2026-12-05 17:42:07Z" end-time="2026-12-05 17:42:07Z" duration="0.000333" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1028" name="ContactTypeAlone_NeverQualifiesForForce" fullname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests.ContactTypeAlone_NeverQualifiesForForce" methodname="ContactTypeAlone_NeverQualifiesForForce" classname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests" runstate="Runnable" seed="1157492623" result="Passed" start-time="2026-12-05 17:42:07Z" end-time="2026-12-05 17:42:07Z" duration="0.000179" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1032" name="Displacement_IsConsumedByStep_NoRepeatedFreeForce" fullname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests.Displacement_IsConsumedByStep_NoRepeatedFreeForce" methodname="Displacement_IsConsumedByStep_NoRepeatedFreeForce" classname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests" runstate="Runnable" seed="1409140424" result="Passed" start-time="2026-12-05 17:42:07Z" end-time="2026-12-05 17:42:07Z" duration="0.000207" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1031" name="HeldFromConfirmedMember_StillRefreshesNormal" fullname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests.HeldFromConfirmedMember_StillRefreshesNormal" methodname="HeldFromConfirmedMember_StillRefreshesNormal" classname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests" runstate="Runnable" seed="433064844" result="Passed" start-time="2026-12-05 17:42:07Z" end-time="2026-12-05 17:42:07Z" duration="0.000320" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1030" name="HeldFromUnknownFinger_CannotRefreshNormal" fullname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests.HeldFromUnknownFinger_CannotRefreshNormal" methodname="HeldFromUnknownFinger_CannotRefreshNormal" classname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests" runstate="Runnable" seed="241008985" result="Passed" start-time="2026-12-05 17:42:07Z" end-time="2026-12-05 17:42:07Z" duration="0.000292" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1022" name="KinematicOrMissingRigidbody_IsNotApplicable" fullname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests.KinematicOrMissingRigidbody_IsNotApplicable" methodname="KinematicOrMissingRigidbody_IsNotApplicable" classname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests" runstate="Runnable" seed="2107532559" result="Passed" start-time="2026-12-05 17:42:07Z" end-time="2026-12-05 17:42:07Z" duration="0.000281" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1033" name="NonFiniteDisplacement_IsRefused" fullname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests.NonFiniteDisplacement_IsRefused" methodname="NonFiniteDisplacement_IsRefused" classname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests" runstate="Runnable" seed="1878014596" result="Passed" start-time="2026-12-05 17:42:07Z" end-time="2026-12-05 17:42:07Z" duration="0.000663" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1034" name="NoPathEverClaimsOwnership" fullname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests.NoPathEverClaimsOwnership" methodname="NoPathEverClaimsOwnership" classname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests" runstate="Runnable" seed="1391246452" result="Passed" start-time="2026-12-05 17:42:07Z" end-time="2026-12-05 17:42:07Z" duration="0.000218" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1020" name="Pull_AlongAxis_FollowsSignedAxis_AndCapped" fullname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests.Pull_AlongAxis_FollowsSignedAxis_AndCapped" methodname="Pull_AlongAxis_FollowsSignedAxis_AndCapped" classname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests" runstate="Runnable" seed="1573859651" result="Passed" start-time="2026-12-05 17:42:07Z" end-time="2026-12-05 17:42:07Z" duration="0.001129" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1019" name="Pull_OffAxis_IsRefused" fullname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests.Pull_OffAxis_IsRefused" methodname="Pull_OffAxis_IsRefused" classname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests" runstate="Runnable" seed="1851185604" result="Passed" start-time="2026-12-05 17:42:07Z" end-time="2026-12-05 17:42:07Z" duration="0.000367" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1021" name="Pull_WithoutAxis_IsRefused" fullname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests.Pull_WithoutAxis_IsRefused" methodname="Pull_WithoutAxis_IsRefused" classname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests" runstate="Runnable" seed="311469256" result="Passed" start-time="2026-12-05 17:42:07Z" end-time="2026-12-05 17:42:07Z" duration="0.000125" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1017" name="Push_AgainstNormal_IsRefusedAndCapped_WhenAlong" fullname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests.Push_AgainstNormal_IsRefusedAndCapped_WhenAlong" methodname="Push_AgainstNormal_IsRefusedAndCapped_WhenAlong" classname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests" runstate="Runnable" seed="129422381" result="Passed" start-time="2026-12-05 17:42:07Z" end-time="2026-12-05 17:42:07Z" duration="0.000239" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1016" name="Push_DegenerateNormal_IsRefused" fullname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests.Push_DegenerateNormal_IsRefused" methodname="Push_DegenerateNormal_IsRefused" classname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests" runstate="Runnable" seed="2037178033" result="Passed" start-time="2026-12-05 17:42:07Z" end-time="2026-12-05 17:42:07Z" duration="0.000149" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1018" name="Slide_NeverPushesThroughTheNormal" fullname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests.Slide_NeverPushesThroughTheNormal" methodname="Slide_NeverPushesThroughTheNormal" classname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests" runstate="Runnable" seed="1081835903" result="Passed" start-time="2026-12-05 17:42:07Z" end-time="2026-12-05 17:42:07Z" duration="0.000313" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1029" name="UnconfirmedFingerContact_CannotOverwriteConfirmedNormal" fullname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests.UnconfirmedFingerContact_CannotOverwriteConfirmedNormal" methodname="UnconfirmedFingerContact_CannotOverwriteConfirmedNormal" classname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests" runstate="Runnable" seed="892103937" result="Passed" start-time="2026-12-05 17:42:07Z" end-time="2026-12-05 17:42:07Z" duration="0.000235" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1035" name="UncontrolledObject_ThreeKindsStayDistinct" fullname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests.UncontrolledObject_ThreeKindsStayDistinct" methodname="UncontrolledObject_ThreeKindsStayDistinct" classname="Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests" runstate="Runnable" seed="871644714" result="Passed" start-time="2026-12-05 17:42:07Z" end-time="2026-12-05 17:42:07Z" duration="0.000471" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

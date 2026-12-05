@@ -19,13 +19,13 @@ namespace Neuralife.VirtualHand.Tests
 
         static FingerContactEvent Ev(FingerContactEventType type,
             FingerContactHand hand, FingerContactFinger finger, int objectId,
-            Vector3 normal, double t)
+            Vector3 normal, double t, Vector3 point = default)
         {
             _seq++;
             return new FingerContactEvent
             {
                 Type = type, Hand = hand, Finger = finger, ObjectId = objectId,
-                Point = Vector3.zero, Normal = normal, Time = t,
+                Point = point, Normal = normal, Time = t,
                 Sequence = _seq, TruthSource = FingerContactTruthSource.EngineCollision,
                 CancelReason = FingerContactCancelReason.None,
             };
@@ -246,6 +246,85 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         // ---- unit: non-finite input refused --------------------------------
+
+        // ---- r4 (review): the contact point drives the command -------------
+
+        [Test]
+        public void Command_CarriesTheConfirmedContactPoint_NotTheOrigin()
+        {
+            var profile = new NonGraspMotionTargetProfile(1);
+            var p = new NonGraspMotionProcessor(profile);
+            var contactPoint = new Vector3(0.3f, -0.12f, 0.44f);
+            p.ConsumeAuthorizedEvents(new[]
+            {
+                Ev(FingerContactEventType.Down, FingerContactHand.Right,
+                    FingerContactFinger.Index, 1, Vector3.up, 1.0, contactPoint),
+            });
+            p.SetUserDisplacement(Vector3.up * 0.01f);
+            var push = p.Step(NonGraspMotionKind.Push, null);
+            Assert.That(push.Position, Is.EqualTo(contactPoint),
+                "the command acts at the CONFIRMED contact point, not the origin");
+
+            // a confirmed Held refreshes the contact point too
+            var heldPoint = new Vector3(0.31f, -0.11f, 0.45f);
+            p.ConsumeAuthorizedEvents(new[]
+            {
+                Ev(FingerContactEventType.Held, FingerContactHand.Right,
+                    FingerContactFinger.Index, 1, Vector3.up, 2.0, heldPoint),
+            });
+            p.SetUserDisplacement(Vector3.up * 0.01f);
+            var slide = p.Step(NonGraspMotionKind.Slide, null);
+            Assert.That(slide.Position, Is.EqualTo(heldPoint),
+                "a confirmed Held refreshes the applied contact point");
+
+            // unconfirmed Contact must NOT move the point
+            p.ConsumeAuthorizedEvents(new[]
+            {
+                Ev(FingerContactEventType.Contact, FingerContactHand.Right,
+                    FingerContactFinger.Thumb, 1, Vector3.up, 3.0,
+                    new Vector3(99f, 99f, 99f)),
+            });
+            p.SetUserDisplacement(Vector3.up * 0.01f);
+            var pull = p.Step(NonGraspMotionKind.Push, null);
+            Assert.That(pull.Position, Is.EqualTo(heldPoint),
+                "a raw pre-debounce Contact never repositions the command");
+        }
+
+        [Test]
+        public void AddForceAtPositionSeam_AppliesAtTheContactPoint()
+        {
+            // The spec physics seam: AddForceAtPosition(force, position) —
+            // the applied force must ACT at the confirmed contact point so
+            // the torque is physical. This proves the trace is positional.
+            var profile = new NonGraspMotionTargetProfile(1);
+            var p = new NonGraspMotionProcessor(profile);
+            var contactPoint = new Vector3(0.25f, 0.05f, -0.1f);
+            p.ConsumeAuthorizedEvents(new[]
+            {
+                Ev(FingerContactEventType.Down, FingerContactHand.Right,
+                    FingerContactFinger.Index, 1, Vector3.up, 1.0, contactPoint),
+            });
+
+            var go = new GameObject("pushed body");
+            go.transform.position = new Vector3(0f, 0f, 0f);
+            try
+            {
+                var rb = go.AddComponent<Rigidbody>();
+                p.SetUserDisplacement(Vector3.up * 0.01f);
+                var cmd = p.Step(NonGraspMotionKind.Push, go.transform);
+                Assert.That(cmd.Force.magnitude, Is.GreaterThan(0f));
+                Assert.That(NonGraspMotionProcessor.CanApplyTo(rb), Is.True);
+
+                // THE SEAM (the only caller-side application):
+                rb.AddForceAtPosition(cmd.Force, cmd.Position);
+                // the contact point was NOT the origin and NOT the body
+                // centre: the force acts with a real offset arm
+                Assert.That(cmd.Position, Is.Not.EqualTo(Vector3.zero),
+                    "the command must not fall back to the world origin");
+                Assert.That(cmd.Position, Is.EqualTo(contactPoint));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(go); }
+        }
 
         // ---- r2 (review): Contact is raw pre-debounce ----------------------
 

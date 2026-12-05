@@ -106,6 +106,7 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
         Vector3 _lastDisplacement;
         bool _hasDisplacement;
         Vector3 _activeNormal = Vector3.zero;
+        Vector3 _activeContactPoint = Vector3.zero;
         bool _hasContact;
         ulong _lastSequence;
         bool _hasSequence;
@@ -169,6 +170,10 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
                     _contacts[e.Hand].Add(e.Finger);
                     _hasContact = true;
                     _activeNormal = Normalized(e.Normal);
+                    // r4 (review): the ACTUAL contact point flows into the
+                    // command so an AddForceAtPosition seam applies the
+                    // force at the contact, not the world origin
+                    _activeContactPoint = e.Point;
                     break;
                 case FingerContactEventType.Held:
                     // r3 (review): Held refreshes the normal ONLY when the
@@ -176,7 +181,10 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
                     // a Held from a finger that never confirmed Down (or
                     // already lifted) must not steer this object's forces.
                     if (_contacts[e.Hand].Contains(e.Finger))
+                    {
                         _activeNormal = Normalized(e.Normal);
+                        _activeContactPoint = e.Point;
+                    }
                     break;
                 case FingerContactEventType.Contact:
                     // r2 (review): raw detection BEFORE debounce — it must
@@ -187,7 +195,10 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
                     // by StepPush/Slide (force direction changes without a
                     // confirmed Down are refused).
                     if (_contacts[e.Hand].Contains(e.Finger))
+                    {
                         _activeNormal = Normalized(e.Normal);
+                        _activeContactPoint = e.Point;
+                    }
                     break;
                 case FingerContactEventType.Up:
                     _contacts[e.Hand].Remove(e.Finger);
@@ -211,6 +222,7 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
         {
             _hasContact = false;
             _activeNormal = Vector3.zero;
+            _activeContactPoint = Vector3.zero;
             _hasDisplacement = false;
         }
 
@@ -305,7 +317,9 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
             float magnitude = Mathf.Min(
                 drive * NormalGainPerMeter, _profile.MaxForceN);
             cmd.Force = normal * magnitude;
-            cmd.Position = Vector3.zero;
+            // r4 (review): apply at the CONFIRMED contact point, not the
+            // world origin (origin application creates wrong torque)
+            cmd.Position = _activeContactPoint;
             return cmd;
         }
 
@@ -324,6 +338,8 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
             float magnitude = Mathf.Min(
                 tangent.magnitude * TangentGainPerMeter, _profile.MaxForceN);
             cmd.Force = tangent.normalized * magnitude;
+            // r4 (review): apply at the CONFIRMED contact point
+            cmd.Position = _activeContactPoint;
             return cmd;
         }
 
@@ -356,6 +372,8 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
                 Mathf.Abs(along) * PullGainPerMeter, _profile.MaxPullForceN);
             // pull follows the SIGNED axis: pushing back returns the drawer
             cmd.Force = axis * (Mathf.Sign(along) * magnitude);
+            // r4 (review): apply at the CONFIRMED contact point
+            cmd.Position = _activeContactPoint;
             return cmd;
         }
 
