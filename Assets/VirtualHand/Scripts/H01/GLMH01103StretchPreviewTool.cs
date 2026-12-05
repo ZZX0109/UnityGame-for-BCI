@@ -491,9 +491,16 @@ namespace Neuralife.VirtualHand.H01.EditorTools
             File.WriteAllText(computed, sha + "\n");
 
             // Reviewer-owned: consume-only, never written by this tool.
+            // r17 (hour12): a MISSING frozen file is a delivery defect, not
+            // a silent skip - without it the tamper detection is untested
+            // and the run would pass without any independent reference.
             string frozen = Path.Combine(EvidenceDir,
                 $"reviewer-frozen-reference-sha256-{side}.txt");
-            if (!File.Exists(frozen)) return; // nothing frozen yet: sidecar suffices
+            if (!File.Exists(frozen))
+                throw new InvalidOperationException(
+                    "no reviewer-frozen-reference-sha256-" + side + ".txt in " +
+                    EvidenceDir + " - the independent reference must be frozen " +
+                    "by the reviewer before this tool can run (hour12)");
             string expected = File.ReadAllText(frozen).Trim();
             if (!string.Equals(expected, sha, StringComparison.Ordinal))
                 throw new InvalidOperationException(

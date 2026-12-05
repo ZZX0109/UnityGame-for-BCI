@@ -33,6 +33,16 @@ namespace Neuralife.VirtualHand.H01.EditorTools
             public int CorrectedIntersections;
             public int BaselineIntersections;
             public int Delta;
+            // r17 (hour12): the FULL oracle verdict passthrough - the gate
+            // cannot disagree with the oracle it wraps.
+            public string OracleVerdict;
+            public string[] OracleFailures;
+            public double AffectedRms;
+            public double NonTargetMax;
+            public double SeamMax;
+            public double ShrinkRatio;
+            public double EdgeStrainMax;
+            public double AreaStrainMax;
         }
 
         /// <summary>Runs the reviewer oracle on the corrected cloud AND
@@ -50,13 +60,16 @@ namespace Neuralife.VirtualHand.H01.EditorTools
                 fixture, baselineLocal, localToWorld);
             int delta = oracle.SelfIntersectionCount - baseline;
 
-            // Non-target and shrink gates stay ABSOLUTE (the reviewer's
-            // own thresholds) — only the intersection count is
-            // baseline-relative, because the baseline itself is nonzero.
-            bool pass =
-                delta <= MaxBaselineDelta &&
-                oracle.NonTarget.Max <= GLMH01103OracleThresholds.NonTargetCapMetres &&
-                oracle.Affected.Rms <= GLMH01103OracleThresholds.AffectedRmsCapMetres;
+            // r17 (hour12): the gate is a PURE PASSTHROUGH of the
+            // reviewer oracle - every failure condition the oracle
+            // reported (shrink, edge/area strain, seam, non-target,
+            // defect unrepaired, topology mismatch) fails the gate. The
+            // only candidate-side ruling is the baseline-relative
+            // intersection delta, because the absolute count is a stock-
+            // asset property. Selective condition picking is removed.
+            bool oracleFailed = oracle.Verdict !=
+                GLMH01103OracleVerdict.Pass;
+            bool pass = !oracleFailed && delta <= MaxBaselineDelta;
 
             string text = "Gate" + (pass ? "Pass" : "Fail") +
                 "|oracleVerdict=" + oracle.Verdict +
@@ -76,6 +89,14 @@ namespace Neuralife.VirtualHand.H01.EditorTools
                 CorrectedIntersections = oracle.SelfIntersectionCount,
                 BaselineIntersections = baseline,
                 Delta = delta,
+                OracleVerdict = oracle.Verdict.ToString(),
+                OracleFailures = oracle.Failures,
+                AffectedRms = oracle.Affected.Rms,
+                NonTargetMax = oracle.NonTarget.Max,
+                SeamMax = oracle.Seam.Max,
+                ShrinkRatio = oracle.ShrinkRatio,
+                EdgeStrainMax = oracle.EdgeStrainMax,
+                AreaStrainMax = oracle.AreaStrainMax,
             };
         }
     }

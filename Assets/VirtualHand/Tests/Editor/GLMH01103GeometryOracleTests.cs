@@ -258,5 +258,57 @@ namespace Neuralife.VirtualHand.Tests
                 "world-metric semantics survive rigid transform + nonuniform scale: " +
                 string.Join(";", result.Failures));
         }
+
+        // ---- r17 (hour12): the baseline-relative gate is a FULL
+        // passthrough of the reviewer oracle - shrink, edge/area strain
+        // and seam failures each must fail the gate, not be wrapped as
+        // GatePass. ----
+
+        [Test]
+        public void Gate_FailsWhenGlobalShrinkWrapped()
+        {
+            var reference = new Vector3[8];
+            for (int i = 0; i < 8; i++)
+                reference[i] = new Vector3(i % 2 * 0.1f, (i / 2 % 2) * 0.1f,
+                    i < 4 ? 0f : 1f);
+            var centroid = Vector3.zero;
+            foreach (var v in reference) centroid += v;
+            centroid /= reference.Length;
+            var shrunk = new Vector3[8];
+            for (int i = 0; i < 8; i++)
+                shrunk[i] = centroid + (reference[i] - centroid) * 0.9f;
+            var fixture = Fixture(reference);
+
+            // The oracle itself rejects the shrink...
+            var oracle = GLMH01103GeometryOracle.Evaluate(fixture, shrunk,
+                Matrix4x4.identity);
+            Assert.That(oracle.Pass, Is.False);
+
+            // ...and the gate must pass that rejection through.
+            var gate = H01.EditorTools.GLMH01103BaselineRelativeGate.Evaluate(
+                fixture, shrunk, reference, Matrix4x4.identity);
+            Assert.That(gate.Pass, Is.False,
+                "a globally shrunken mesh must fail the gate, not be wrapped");
+        }
+
+        [Test]
+        public void Gate_FailsWhenOracleReportsAnyFailure()
+        {
+            // A seam disturbance (vertex 3 belongs to the seam mask):
+            // the gate must fail because the ORACLE fails, regardless of
+            // the intersection delta.
+            var reference = new Vector3[8];
+            for (int i = 0; i < 8; i++)
+                reference[i] = new Vector3(i % 2 * 0.1f, (i / 2 % 2) * 0.1f,
+                    i < 4 ? 0f : 1f);
+            var candidate = (Vector3[])reference.Clone();
+            candidate[3] += new Vector3(0f, 0f, 0.05f); // 50 um-scale seam move
+            var fixture = Fixture(reference);
+
+            var gate = H01.EditorTools.GLMH01103BaselineRelativeGate.Evaluate(
+                fixture, candidate, reference, Matrix4x4.identity);
+            Assert.That(gate.Pass, Is.False,
+                "a seam disturbance must fail the gate");
+        }
     }
 }

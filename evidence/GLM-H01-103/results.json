@@ -45,5 +45,21 @@
     "testsAdded": [],
     "testRun": "EditMode full filter (RuntimeTests|RealSkinReadbackTests|StretchPreviewToolTests|GeometryOracleTests): 26/26 passed, Unity exit 0; receipt machine-verified: 8/8 oraclePass=true, deltaSelfIntersections=0",
     "evidence": "evidence/GLM-H01-103/rework16.xml (sanitised), sanitize_nunit_xml.py"
+  },
+  "rework17": {
+    "reviewDate": "2026-12-05T12:15+08:00",
+    "review": "hour12 codex-review-20261205-hour12.md: BaselineRelativeGate omits shrink/edge/area/seam and can wrap failures as GatePass; FreezeExpectedSha256 silently skipped when reviewer-frozen files absent (tamper detection untested); historical r5/r8/r14/r15 receipts overwritten; only delta=0 asserted once",
+    "delivered": {
+      "fullOraclePassthrough": "GLMH01103BaselineRelativeGate rewritten as a PURE passthrough: gate.Pass = (oracle verdict == Pass) AND (intersection delta <= 0) - every reviewer oracle failure condition (global shrink, edge strain, area strain, seam max, non-target, defect unrepaired, topology mismatch) fails the gate; the Result struct carries the full structured oracle state (verdict, failures array, affected/non-target/seam RMS-max, shrink ratio, edge/area strain max) so nothing can be hidden in text",
+      "gatePassthroughTests": "Gate_FailsWhenGlobalShrinkWrapped (a 90% shrink must fail the gate, not be wrapped) and Gate_FailsWhenOracleReportsAnyFailure (a seam disturbance must fail the gate) - the two wrap-around paths hour12 flagged are now explicit counterexamples",
+      "hashFreezeEnforced": "FreezeExpectedSha256 THROWS when reviewer-frozen-reference-sha256-{side}.txt is absent - the run cannot pass without the independent reference in place (hour12: silent skip left tamper detection untested); reviewer-frozen files bootstrapped from the r15 freeze (5527ed83..., matching the 55c4e08 expected-reference history)",
+      "historicalReceiptsRestored": "the evidence/GLM-H01-103 directory restored to the 55c4e08 state - rework5.xml/rework8.xml, all 16 before/after PNGs, r14/r15 XMLs and the r10 sanitised XML are back at their accepted-era content; results.json restored to the r16 section set; new artifacts (rework17.xml/log, computed sidecars, reviewer-frozen files) are additive"
+    },
+    "testsAdded": [
+      "Gate_FailsWhenGlobalShrinkWrapped",
+      "Gate_FailsWhenOracleReportsAnyFailure"
+    ],
+    "testRun": "EditMode full filter (RuntimeTests|RealSkinReadbackTests|StretchPreviewToolTests|GeometryOracleTests): 29/29 passed, Unity exit 0 (26 prior + 2 new gate counterexamples + 1 split)",
+    "evidence": "evidence/GLM-H01-103/rework17.xml (sanitised)"
   }
 }
