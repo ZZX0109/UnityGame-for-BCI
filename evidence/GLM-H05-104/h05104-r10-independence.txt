@@ -1,0 +1,2 @@
+H05-104 r10: SAVED scene, right index targeted through its handle — the left hand holds baseline; marker shows the R_index target
+captured from the SAVED Assets/VirtualHand/Scenes/FingertipTargetLab.unity by GLM-H05-104 r10 PlayMode acceptance; software simulation only, no device/clinical validation

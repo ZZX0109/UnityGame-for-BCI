@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="4" result="Passed" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-05 18:15:10Z" end-time="2026-12-05 18:15:10Z" duration="0.8564185">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="95" result="Passed" start-time="2026-12-05 18:15:10Z" end-time="2026-12-05 18:15:10Z" duration="0.856419" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1123" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/user/Desktop/Neuralife-worktrees/VH72-dev-20261205/glm-h05-104/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="95" result="Passed" start-time="2026-12-05 18:15:10Z" end-time="2026-12-05 18:15:10Z" duration="0.849547" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="28384" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1124" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="91" result="Passed" start-time="2026-12-05 18:15:10Z" end-time="2026-12-05 18:15:10Z" duration="0.849044" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1125" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="91" result="Passed" start-time="2026-12-05 18:15:10Z" end-time="2026-12-05 18:15:10Z" duration="0.848886" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1126" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="76" result="Passed" start-time="2026-12-05 18:15:10Z" end-time="2026-12-05 18:15:10Z" duration="0.848562" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1006" name="FingertipTargetLabPlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.FingertipTargetLabPlayModeTests" classname="Neuralife.VirtualHand.PlayTests.FingertipTargetLabPlayModeTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-05 18:15:10Z" end-time="2026-12-05 18:15:10Z" duration="0.846961" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1010" name="ClearTargets_StopsProposals" fullname="Neuralife.VirtualHand.PlayTests.FingertipTargetLabPlayModeTests.ClearTargets_StopsProposals" methodname="ClearTargets_StopsProposals" classname="Neuralife.VirtualHand.PlayTests.FingertipTargetLabPlayModeTests" runstate="Runnable" seed="1696941394" result="Passed" start-time="2026-12-05 18:15:10Z" end-time="2026-12-05 18:15:10Z" duration="0.242562" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+[HandRigDriver] HandProportions applied to 20 bones on Hand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on Hand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1009" name="NonFiniteTarget_IsRefused" fullname="Neuralife.VirtualHand.PlayTests.FingertipTargetLabPlayModeTests.NonFiniteTarget_IsRefused" methodname="NonFiniteTarget_IsRefused" classname="Neuralife.VirtualHand.PlayTests.FingertipTargetLabPlayModeTests" runstate="Runnable" seed="1170864207" result="Passed" start-time="2026-12-05 18:15:10Z" end-time="2026-12-05 18:15:10Z" duration="0.145576" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+[HandRigDriver] HandProportions applied to 20 bones on Hand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on Hand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1007" name="SavedScene_HandleAppliedTwoTipCombos_MoveBonesThroughRouter" fullname="Neuralife.VirtualHand.PlayTests.FingertipTargetLabPlayModeTests.SavedScene_HandleAppliedTwoTipCombos_MoveBonesThroughRouter" methodname="SavedScene_HandleAppliedTwoTipCombos_MoveBonesThroughRouter" classname="Neuralife.VirtualHand.PlayTests.FingertipTargetLabPlayModeTests" runstate="Runnable" seed="1369151167" result="Passed" start-time="2026-12-05 18:15:10Z" end-time="2026-12-05 18:15:10Z" duration="0.291872" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+[HandRigDriver] HandProportions applied to 20 bones on Hand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on Hand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1008" name="SavedScene_SideIndependence_UntouchedHandStaysPut" fullname="Neuralife.VirtualHand.PlayTests.FingertipTargetLabPlayModeTests.SavedScene_SideIndependence_UntouchedHandStaysPut" methodname="SavedScene_SideIndependence_UntouchedHandStaysPut" classname="Neuralife.VirtualHand.PlayTests.FingertipTargetLabPlayModeTests" runstate="Runnable" seed="140336882" result="Passed" start-time="2026-12-05 18:15:10Z" end-time="2026-12-05 18:15:10Z" duration="0.160278" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+[HandRigDriver] HandProportions applied to 20 bones on Hand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on Hand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

@@ -1,0 +1,2 @@
+H05-104 r10: SAVED FingertipTargetLab.unity; targets applied through the real FingertipTargetHandle components; R_index (cyan) and L_middle (red) markers with live residuals; actual Elena bones driven through the production HandInputRouter
+captured from the SAVED Assets/VirtualHand/Scenes/FingertipTargetLab.unity by GLM-H05-104 r10 PlayMode acceptance; software simulation only, no device/clinical validation

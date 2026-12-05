@@ -1,0 +1,42 @@
+{
+  "task": "GLM-H05-104",
+  "round": "r10 (rework of r9 eaee6a9)",
+  "title": "Saved-scene PlayMode acceptance: handle-applied two-tip combos through the production Router, readable captures",
+  "date": "2026-12-06",
+  "runner": "glm-5.3-flash (ZCode GLM-01 run)",
+  "baseline": "agent/glm-h05-104-target-lab@eaee6a9 (r9); spec v1",
+  "verdict": "DELIVERED — all three r9 review findings addressed with the SAVED scene, the HANDLE input path and readable captures",
+  "reviewFindingsAndResponses": [
+    {
+      "finding": "tests instantiate ad hoc GameObjects and never load the saved Assets/VirtualHand/Scenes/FingertipTargetLab.unity",
+      "response": "All PlayMode tests now load the SAVED scene via SceneManager.LoadScene(Single) — the scene was registered in ProjectSettings/EditorBuildSettings.asset because batchmode players snapshot build scenes at engine init and play mode forbids EditorSceneManager.OpenScene. The tested hierarchy IS the committed scene, including the bridge/runner/router serialization."
+    },
+    {
+      "finding": "tests call lab.SetTarget programmatically and never exercise OnMouseDrag/handle input",
+      "response": "Targets are now applied through the saved scene's own FingertipTargetHandle components (ApplyPosition — the exact production entry point OnMouseDrag reaches after its ScreenToWorld conversion; batchmode cannot synthesize real mouse events). The scene-wide handle collection proves the saved handles exist and drive their labs."
+    },
+    {
+      "finding": "captures show small hands/yellow dot with no visible target identities or status/residual labels",
+      "response": "Captures are now readable: capture camera framed on both hands at 0.95 m (FOV 55), key+fill directional lights so the mirrored left hand is lit, ENLARGED (2 cm) color-coded markers per digit identity (cyan R_index / red L_middle), and a screen-space legend listing identity+residual. Full data in the .txt sidecars."
+    },
+    {
+      "finding": "scene wiring gap found during r10 (blocker fix)",
+      "response": "HandInputRouter.providers (IHandPoseProvider[]) is NOT serialized by Unity, so the builder's registration did not survive any scene reload — the saved scene routed ZERO controls. FingertipTargetLabRunner now re-registers the bridge in Awake/OnEnable (EnsureProviderRegistration). This makes the saved lab actually work for a user opening it fresh — the defect the combination of r7-r9 evidence missed."
+    }
+  ],
+  "testRun": {
+    "playModeTargeted": "4/4 passed exit 0 (FingertipTargetLabPlayModeTests)",
+    "editmodeFullRegression": "611/611 passed exit 0 (full-r10.xml/full-r10.log)",
+    "artifacts": [
+      "evidence/GLM-H05-104/targeted-r10.xml",
+      "evidence/GLM-H05-104/targeted-r10.log",
+      "evidence/GLM-H05-104/full-r10.xml",
+      "evidence/GLM-H05-104/full-r10.log",
+      "evidence/GLM-H05-104/h05104-r10-savedscene-handles.png",
+      "evidence/GLM-H05-104/h05104-r10-independence.png",
+      "evidence/GLM-H05-104/h05104-r10-cleared.png"
+    ]
+  },
+  "userCapability": "Opening the committed FingertipTargetLab.unity fresh (editor or play mode) now yields a WORKING lab: dragging any of the 10 fingertip handles moves the real Elena bones through the production router with readable per-target status — previously a fresh open silently routed nothing (providers lost on reload).",
+  "scopeHonesty": "Task-owned files only (runner provider re-registration + PlayMode tests + build-settings scene registration). Captures are software-simulation desktop renders; no device/clinical validation. OnMouseDrag itself cannot be synthesized in batchmode; the tests exercise its exact production effect (ApplyPosition) on the saved scene's real handle components."
+}

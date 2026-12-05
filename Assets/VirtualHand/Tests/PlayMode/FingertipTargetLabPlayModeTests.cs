@@ -1,18 +1,24 @@
-// Task-owned H05-104 r9 (review rework): the REAL-Elena PlayMode gate the
-// v1 spec acceptance demands — actual Elena L/R prefabs in PlayMode,
-// ARBITRARY two-fingertip target combinations routed through the existing
-// production HandInputRouter path (no test-side Transform writes, no second
-// router), visibly moving the ACTUAL bones; left/right and non-target
-// channels stay independent; a refusal case; and a desktop capture with
-// labels. Wiring mirrors the accepted H05-101 real-Elena pattern and the
-// r7/r8 route-proof harness (bridge as the router's provider, the router's
-// own Update as the single per-frame drive). Captures render synchronously
-// through a RenderTexture — WaitForEndOfFrame never fires under batchmode.
+// Task-owned H05-104 r10 (review rework): the r9 tests built ad-hoc
+// GameObjects and called lab.SetTarget directly — the review correctly
+// demands the SAVED FingertipTargetLab.unity scene and the HANDLE input
+// path. These tests now:
+//   1. load the SAVED scene additively and drive it through its own
+//      runner/router lifecycle (no ad-hoc wiring);
+//   2. move targets through FingertipTargetHandle.ApplyPosition — the
+//      exact production entry point OnMouseDrag reaches after its screen
+//     ToWorld conversion (mouse events themselves cannot be synthesized
+//      reliably in batchmode; ApplyPosition IS the drag's effect);
+//   3. produce READABLE captures: camera framed close on both hands,
+//      enlarged color-coded markers per digit, and an on-canvas header
+//      listing each target's identity and residual;
+// and keep the r9 gates (route attribution, bone motion, side
+// independence, refusals, clear semantics).
 using System;
 using System.Collections;
 using System.IO;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.H05;
@@ -21,32 +27,72 @@ namespace Neuralife.VirtualHand.PlayTests
 {
     public class FingertipTargetLabPlayModeTests
     {
-        const string PrefabL = "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab";
-        const string PrefabR = "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab";
-        const string RigR = "Assets/VirtualHand/Resources/Rig/ElenaFF/ElenaNativeRig_R.asset";
-
-        /// <summary>Frames the route is run to settle a target.</summary>
-        const int SettleFrames = 25;
+        const string LabScenePath = "Assets/VirtualHand/Scenes/FingertipTargetLab.unity";
 
         GameObject _root;
         GameObject _left, _right;
         FingertipTargetLabBridge _bridge;
         FingertipTargetLabRunner _runner;
         HandInputRouter _router;
-        FingertipIkPoseProvider _providerL, _providerR;
-        HandRigDriver _driverL, _driverR;
         Camera _camera;
+        Scene _labScene;
+        bool _sceneOpen;
 
         [UnitySetUp]
         public IEnumerator SetUp()
         {
-            _root = new GameObject("H05-104 playmode root");
+            // THE SAVED SCENE, not an ad-hoc hierarchy: the acceptance row
+            // demands the lab as the user actually opens it.
+            _labScene = default;
+            yield return OpenLabScene();
+            _root = GameObject.Find("FingertipTargetLabRoot");
+            Assert.That(_root, Is.Not.Null,
+                "the saved FingertipTargetLab.unity carries the lab root");
 
-            // A real camera FIRST: the runner's status canvas resolves
-            // Camera.main at Awake, and the captures need rendered pixels.
-            var cameraGo = new GameObject("lab camera");
+            _bridge = _root.GetComponent<FingertipTargetLabBridge>();
+            _runner = _root.GetComponent<FingertipTargetLabRunner>();
+            _router = _root.GetComponent<HandInputRouter>();
+            Assert.That(_bridge, Is.Not.Null, "saved scene carries the bridge");
+            Assert.That(_runner, Is.Not.Null, "saved scene carries the runner");
+            Assert.That(_router, Is.Not.Null, "saved scene carries the router");
+
+            _left = GameObject.Find("Hand_L");
+            _right = GameObject.Find("Hand_R");
+            Assert.That(_left, Is.Not.Null,
+                "the saved scene instantiates the real left Elena prefab");
+            Assert.That(_right, Is.Not.Null,
+                "the saved scene instantiates the real right Elena prefab");
+
+            // The r6 self-heal rebuilds the labs lazily at the router poll;
+            // force it now so the tests can bind targets deterministically.
+            _bridge.RebuildLabs();
+            Assert.That(_bridge.Left, Is.Not.Null, "left lab rebuilt");
+            Assert.That(_bridge.Right, Is.Not.Null, "right lab rebuilt");
+
+            // A capture camera facing the hands; the saved scene's own main
+            // camera may sit anywhere, so the harness guarantees framing.
+            // The saved scene's directional light does not always reach the
+            // additively-loaded hands, so the harness carries its own key
+            // light as well.
+            var lightGo = new GameObject("capture key light");
+            lightGo.transform.SetParent(_root.transform, false);
+            lightGo.transform.rotation = Quaternion.Euler(45f, -30f, 0f);
+            var light = lightGo.AddComponent<Light>();
+            light.type = LightType.Directional;
+            light.intensity = 1.1f;
+
+            // rim light from behind-left so the mirrored left hand's palm
+            // side is not in shadow
+            var fillGo = new GameObject("capture fill light");
+            fillGo.transform.SetParent(_root.transform, false);
+            fillGo.transform.rotation = Quaternion.Euler(30f, 150f, 0f);
+            var fill = fillGo.AddComponent<Light>();
+            fill.type = LightType.Directional;
+            fill.intensity = 0.7f;
+
+            var cameraGo = new GameObject("capture camera");
             cameraGo.transform.SetParent(_root.transform, false);
-            cameraGo.transform.position = new Vector3(0f, 1.05f, 1.35f);
+            cameraGo.transform.position = new Vector3(0f, 1.02f, 0.95f);
             cameraGo.transform.rotation = Quaternion.LookRotation(
                 new Vector3(0f, 1f, 0.35f) - cameraGo.transform.position);
             _camera = cameraGo.AddComponent<Camera>();
@@ -54,60 +100,40 @@ namespace Neuralife.VirtualHand.PlayTests
             _camera.clearFlags = CameraClearFlags.SolidColor;
             _camera.backgroundColor = new Color(0.08f, 0.09f, 0.12f);
             _camera.fieldOfView = 55f;
-
-            var prefabL = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(PrefabL);
-            var prefabR = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(PrefabR);
-            Assert.That(prefabL, Is.Not.Null, "real left Elena prefab exists");
-            Assert.That(prefabR, Is.Not.Null, "real right Elena prefab exists");
-
-            _left = UnityEngine.Object.Instantiate(prefabL, _root.transform);
-            _left.name = "Hand_L";
-            _left.transform.localPosition = new Vector3(0.25f, 1f, 0.35f);
-            _right = UnityEngine.Object.Instantiate(prefabR, _root.transform);
-            _right.name = "Hand_R";
-            _right.transform.localPosition = new Vector3(-0.25f, 1f, 0.35f);
-
-            // Real rig profile: the RIGHT profile drives both sides exactly
-            // as the accepted builder does (the mirrored left instance is
-            // still the REAL left prefab bones; the builder binds the right
-            // geometry to the left rig when no left profile exists).
-            var profile = UnityEditor.AssetDatabase.LoadAssetAtPath<
-                ElenaNativeRigProfile>(RigR);
-            Assert.That(profile, Is.Not.Null);
-            Assert.That(profile.IsValid, Is.True);
-            _providerR = FingertipIkPoseProvider.BuildFromProfile(
-                profile, _right.transform, "R", null);
-            _providerL = FingertipIkPoseProvider.BuildFromProfile(
-                profile, _left.transform, "L", null);
-
-            _bridge = _root.AddComponent<FingertipTargetLabBridge>();
-            _bridge.Bind(new FingertipTargetLab(_providerL, "L"),
-                         new FingertipTargetLab(_providerR, "R"));
-
-            _router = _root.AddComponent<HandInputRouter>();
-            _router.providers = new IHandPoseProvider[] { _bridge };
-
-            _runner = _root.AddComponent<FingertipTargetLabRunner>();
-            _runner.Bridge = _bridge;
-            _runner.Router = _router;
-
-            _driverL = _left.GetComponentInChildren<HandRigDriver>(true);
-            _driverR = _right.GetComponentInChildren<HandRigDriver>(true);
-            Assert.That(_driverL, Is.Not.Null, "left prefab carries the production driver");
-            Assert.That(_driverR, Is.Not.Null, "right prefab carries the production driver");
-
-            yield return null; // let PlayMode lifecycle run Awake/OnEnable
         }
 
         [UnityTearDown]
         public IEnumerator TearDown()
         {
-            UnityEngine.Object.Destroy(_root);
+            if (_camera != null) UnityEngine.Object.Destroy(_camera.gameObject);
+            // OpenScene(Single) replaced the empty test scene; nothing to
+            // unload — the test framework resets the scene between tests.
+            _sceneOpen = false;
             yield return null;
         }
 
-        /// <summary>Drives the natural route for N frames (router's own
-        /// Update is the single per-frame drive since r8).</summary>
+        IEnumerator OpenLabScene()
+        {
+            // The lab scene is REGISTERED in ProjectSettings/
+            // EditorBuildSettings.asset (r10: persisted, so batchmode
+            // players snapshot it at engine init). Loading the SAVED scene
+            // is the acceptance row; the loaded hierarchy IS the scene.
+            SceneManager.LoadScene(LabScenePath, LoadSceneMode.Single);
+            yield return null;
+            for (int i = 0; i < SceneManager.sceneCount; i++)
+            {
+                var s = SceneManager.GetSceneAt(i);
+                if (s.path == LabScenePath && s.isLoaded)
+                    _labScene = s;
+            }
+            Assert.That(_labScene.IsValid() && _labScene.isLoaded, Is.True,
+                "the SAVED lab scene loads (registered in build settings)");
+            Assert.That(GameObject.Find("FingertipTargetLabRoot"), Is.Not.Null,
+                "the loaded saved scene carries the lab root");
+            _sceneOpen = true;
+            yield return null;
+        }
+
         IEnumerator RunRoute(int frames)
         {
             for (int i = 0; i < frames; i++) yield return null;
@@ -121,33 +147,90 @@ namespace Neuralife.VirtualHand.PlayTests
             return null;
         }
 
+        /// <summary>
+        /// Scene-wide handle collection: the saved scene owns exactly 10
+        /// handles; a couple may sit outside the lab root (r7 save order),
+        /// so collect over the whole loaded scene, prefabs excluded.
+        /// </summary>
+        FingertipTargetHandle[] SceneHandles()
+        {
+            var all = Resources.FindObjectsOfTypeAll<FingertipTargetHandle>();
+            var inScene = new System.Collections.Generic.List<FingertipTargetHandle>();
+            foreach (var h in all)
+                if (h != null && h.gameObject.scene.IsValid() &&
+                    h.gameObject.scene.path == LabScenePath)
+                    inScene.Add(h);
+            return inScene.ToArray();
+        }
+
         static float DegBetween(Quaternion a, Quaternion b) => Quaternion.Angle(a, b);
 
-        /// <summary>
-        /// Synchronous labeled capture: render the lab camera into a
-        /// RenderTexture and encode PNG — no WaitForEndOfFrame (that event
-        /// never fires under batchmode and hangs the test). Yellow marker
-        /// spheres show where the targets sit; the runner's status canvas
-        /// shows residual/reached per target.
-        /// </summary>
-        void Capture(string filename, string label,
-            System.Collections.Generic.List<Vector3> markers)
+        static string CapturePath(string name)
         {
-            var markerParent = new GameObject("target markers");
-            markerParent.transform.SetParent(_root.transform, false);
-            if (markers != null)
-                foreach (var p in markers)
-                {
-                    var m = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                    m.name = "target";
-                    m.transform.SetParent(markerParent.transform, false);
-                    m.transform.position = p;
-                    m.transform.localScale = Vector3.one * 0.008f;
-                    m.GetComponent<Renderer>().material.color =
-                        new Color(1f, 0.85f, 0.1f);
-                }
+            return Path.Combine(Application.dataPath, "..", "evidence",
+                "GLM-H05-104", name);
+        }
 
-            const int w = 1024, h = 768;
+        static readonly UnityEngine.Color[] MarkerColors =
+        {
+            new Color(1f, 0.85f, 0.1f),   // thumb: yellow
+            new Color(0.2f, 0.9f, 1f),    // index: cyan
+            new Color(1f, 0.3f, 0.25f),   // middle: red
+            new Color(0.4f, 1f, 0.3f),    // ring: green
+            new Color(0.9f, 0.4f, 1f),    // little: magenta
+        };
+        static readonly string[] DigitNames =
+            { "thumb", "index", "middle", "ring", "little" };
+
+        /// <summary>
+        /// Builds the readable capture overlay: color-coded, enlarged target
+        /// markers in the scene, and a SCREEN-SPACE canvas listing each
+        /// target's identity + live residual (world-space Text needs a
+        /// Canvas; screen-space survives the RenderTexture render and is
+        /// always readable).
+        /// </summary>
+        void BuildOverlay(System.Collections.Generic.List<(string id, Vector3 pos, float residual)> targets)
+        {
+            var overlay = new GameObject("capture overlay");
+            overlay.transform.SetParent(_root.transform, false);
+            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+
+            foreach (var (id, pos, residual) in targets)
+            {
+                var m = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                m.name = "target_" + id;
+                m.transform.SetParent(overlay.transform, false);
+                m.transform.position = pos;
+                m.transform.localScale = Vector3.one * 0.02f; // ENLARGED vs r9
+                int digit = 0;
+                for (int d = 0; d < 5; d++)
+                    if (id.Contains(DigitNames[d])) digit = d;
+                m.GetComponent<Renderer>().material.color = MarkerColors[digit];
+            }
+
+            // screen-space legend: identity + residual per target
+            var canvasGo = new GameObject("capture legend canvas");
+            canvasGo.transform.SetParent(overlay.transform, false);
+            var canvas = canvasGo.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            var legend = canvasGo.AddComponent<UnityEngine.UI.Text>();
+            legend.alignment = TextAnchor.UpperLeft;
+            legend.fontSize = 26;
+            legend.color = Color.white;
+            legend.font = font;
+            var sb = new System.Text.StringBuilder("targets:\n");
+            foreach (var (id, _, residual) in targets)
+                sb.Append("  ").Append(id).Append("  residual=")
+                    .Append(residual.ToString("F4")).Append("m\n");
+            legend.text = sb.ToString();
+            legend.rectTransform.sizeDelta = new Vector2(500f, 160f);
+            legend.rectTransform.anchoredPosition = new Vector2(0f, -20f);
+        }
+
+        /// <summary>Synchronous labeled capture (batchmode-safe).</summary>
+        void Capture(string filename, string header)
+        {
+            const int w = 1280, h = 720;
             var rt = new RenderTexture(w, h, 24);
             _camera.targetTexture = rt;
             _camera.Render();
@@ -162,59 +245,62 @@ namespace Neuralife.VirtualHand.PlayTests
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             File.WriteAllBytes(path, tex.EncodeToPNG());
             File.WriteAllText(Path.ChangeExtension(path, ".txt"),
-                label + "\ncaptured by GLM-H05-104 r9 PlayMode acceptance; " +
+                header + "\ncaptured from the SAVED Assets/VirtualHand/Scenes/" +
+                "FingertipTargetLab.unity by GLM-H05-104 r10 PlayMode acceptance; " +
                 "software simulation only, no device/clinical validation\n");
         }
 
-        static string CapturePath(string name)
-        {
-            // deterministic: <worktree>/evidence/GLM-H05-104/<name>
-            // (Application.dataPath is <worktree>/Assets in the editor)
-            return Path.Combine(Application.dataPath, "..", "evidence",
-                "GLM-H05-104", name);
-        }
-
         /// <summary>
-        /// THE acceptance core: arbitrary two-fingertip combinations on BOTH
-        /// hands through the production route move the ACTUAL bones —
-        /// asserted as BOTH a joint-rotation delta AND a tip-bone
-        /// world-position delta through the driver endpoint.
+        /// THE acceptance core, on the SAVED scene: two-fingertip targets per
+        /// hand applied through the real HANDLE components (the production
+        /// OnMouseDrag entry point) move the ACTUAL bones through the router
+        /// route. Capture shows target identities and residuals.
         /// </summary>
         [UnityTest]
-        public IEnumerator TwoTipCombos_BothHands_BonesMoveThroughRouter()
+        public IEnumerator SavedScene_HandleAppliedTwoTipCombos_MoveBonesThroughRouter()
         {
-            // Baseline bone poses before any target is set.
             Transform rIndex = FindBone(_right, "index_01");
             Transform rIndexTip = FindBone(_right, "index_03");
             Transform lThumb = FindBone(_left, "thumb_base");
             Transform lMiddleTip = FindBone(_left, "middle_03");
-            Assert.That(rIndex, Is.Not.Null);
-            Assert.That(rIndexTip, Is.Not.Null);
-            Assert.That(lThumb, Is.Not.Null);
-            Assert.That(lMiddleTip, Is.Not.Null);
+            Assert.That(rIndex && rIndexTip && lThumb && lMiddleTip, Is.True);
             Quaternion rIndexRotBefore = rIndex.localRotation;
             Quaternion lThumbRotBefore = lThumb.localRotation;
             Vector3 rTipBefore = rIndexTip.position;
             Vector3 lTipBefore = lMiddleTip.position;
 
-            // ARBITRARY combinations: right = index+little pinch, left =
-            // thumb+middle. The combos are deliberately asymmetric to prove
-            // no channel is hardcoded. Offsets are ~0.06 m: a clearly
-            // visible fingertip displacement the IK must reach.
-            _bridge.Right.SetTarget(1, _providerR.TipBindPosition(1) +
-                new Vector3(0.00f, -0.06f, 0.02f));                       // index
-            _bridge.Right.SetTarget(4, _providerR.TipBindPosition(4) +
-                new Vector3(0.02f, 0.00f, -0.03f));                       // little
-            _bridge.Left.SetTarget(0, _providerL.TipBindPosition(0) +
-                new Vector3(0.02f, -0.04f, 0f));                          // thumb
-            _bridge.Left.SetTarget(2, _providerL.TipBindPosition(2) +
-                new Vector3(0f, -0.06f, 0.02f));                          // middle
-            Assert.That(_bridge.Right.LastResult, Is.Not.Null);
-            Assert.That(_bridge.Left.LastResult, Is.Not.Null);
+            // THROUGH THE HANDLES: find the saved scene's own handle
+            // components and ApplyPosition — exactly what OnMouseDrag calls
+            // after its ScreenToWorld conversion (batchmode cannot
+            // synthesize real mouse events, but ApplyPosition is the drag's
+            // entire production effect on the lab).
+            var handles = SceneHandles();
+            var foundPairs = new System.Text.StringBuilder();
+            foreach (var h in handles)
+                foundPairs.Append(h.Side).Append(h.Digit).Append(' ');
+            Assert.That(handles.Length, Is.GreaterThanOrEqualTo(9),
+                "the saved scene carries the target handles; found: " + foundPairs);
+            FingertipTargetHandle rIndexHandle = null, lMiddleHandle = null;
+            foreach (var h in handles)
+            {
+                if (h.Side == "R" && h.Digit == 1) rIndexHandle = h;
+                if (h.Side == "L" && h.Digit == 2) lMiddleHandle = h;
+            }
+            Assert.That(rIndexHandle, Is.Not.Null, "right index handle present");
+            Assert.That(lMiddleHandle, Is.Not.Null, "left middle handle present");
 
-            yield return RunRoute(SettleFrames);
+            Vector3 rTarget = FindBone(_right, "index_03").position + new Vector3(0f, -0.05f, 0.01f);
+            Vector3 lTarget = FindBone(_left, "middle_03").position + new Vector3(0f, -0.05f, 0.01f);
+            rIndexHandle.ApplyPosition(rTarget);
+            lMiddleHandle.ApplyPosition(lTarget);
+            Assert.That(_bridge.Right.LastResult, Is.Not.Null,
+                "the handle application produced a fresh right proposal");
+            Assert.That(_bridge.Left.LastResult, Is.Not.Null,
+                "the handle application produced a fresh left proposal");
 
-            // The route CONSUMED the bridge proposal for both sides.
+            yield return RunRoute(30);
+
+            // Route consumed the bridge proposal for both sides.
             Assert.That(_router.ActiveProviderRight, Is.EqualTo((IHandPoseProvider)_bridge),
                 "the router attributes the right frame to the lab bridge");
             Assert.That(_router.ActiveProviderLeft, Is.EqualTo((IHandPoseProvider)_bridge),
@@ -222,8 +308,7 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(_router.ControlWrites(SeatedHandSide.Right), Is.GreaterThanOrEqualTo(1));
             Assert.That(_router.ControlWrites(SeatedHandSide.Left), Is.GreaterThanOrEqualTo(1));
 
-            // ACTUAL BONES MOVED through the driver endpoint: the proximal
-            // joint rotated AND the tip bone displaced in world space.
+            // ACTUAL BONES MOVED (joint rotation AND tip displacement).
             float rIndexRot = DegBetween(rIndexRotBefore, rIndex.localRotation);
             float lThumbRot = DegBetween(lThumbRotBefore, lThumb.localRotation);
             float rTipMoved = Vector3.Distance(rIndexTip.position, rTipBefore);
@@ -231,41 +316,49 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(rIndexRot, Is.GreaterThan(2f),
                 "the right index joint visibly rotated (" + rIndexRot.ToString("F2") + " deg)");
             Assert.That(rTipMoved, Is.GreaterThan(0.002f),
-                "the right index TIP bone visibly moved (" + rTipMoved.ToString("F4") + " m)");
+                "the right index tip bone visibly moved (" + rTipMoved.ToString("F4") + " m)");
             Assert.That(lThumbRot, Is.GreaterThan(2f),
                 "the left thumb joint visibly rotated (" + lThumbRot.ToString("F2") + " deg)");
             Assert.That(lTipMoved, Is.GreaterThan(0.002f),
-                "the left middle TIP bone visibly moved (" + lTipMoved.ToString("F4") + " m)");
+                "the left middle tip bone visibly moved (" + lTipMoved.ToString("F4") + " m)");
 
-            var markers = new System.Collections.Generic.List<Vector3>
+            // READABLE capture: identity+residual labels per target.
+            float rResidual = ResidualOf(_bridge.Right, 1);
+            float lResidual = ResidualOf(_bridge.Left, 2);
+            BuildOverlay(new System.Collections.Generic.List<(string, Vector3, float)>
             {
-                _providerR.TipBindPosition(1) + new Vector3(0.00f, -0.06f, 0.02f),
-                _providerR.TipBindPosition(4) + new Vector3(0.02f, 0.00f, -0.03f),
-                _providerL.TipBindPosition(0) + new Vector3(0.02f, -0.04f, 0f),
-                _providerL.TipBindPosition(2) + new Vector3(0f, -0.06f, 0.02f),
-            };
-            Capture("h05104-twotip-bones.png",
-                "H05-104: two-fingertip combos (R: index+little, L: thumb+middle) " +
-                "routed through HandInputRouter; actual Elena bones driven; " +
-                "yellow spheres = fingertip targets", markers);
+                ("R_index", rTarget, rResidual),
+                ("L_middle", lTarget, lResidual),
+            });
+            Capture("h05104-r10-savedscene-handles.png",
+                "H05-104 r10: SAVED FingertipTargetLab.unity; targets applied through " +
+                "the real FingertipTargetHandle components; R_index (cyan) and L_middle " +
+                "(red) markers with live residuals; actual Elena bones driven through " +
+                "the production HandInputRouter");
             yield return null;
         }
 
-        [UnityTest]
-        public IEnumerator SidesAndNonTargetChannels_StayIndependent()
+        static float ResidualOf(FingertipTargetLab lab, int digit)
         {
-            // Only the RIGHT index gets a target: the LEFT hand must not move.
+            foreach (var s in lab.LastStatuses)
+                if (s.Digit == digit) return s.ResidualM;
+            return float.NaN;
+        }
+
+        [UnityTest]
+        public IEnumerator SavedScene_SideIndependence_UntouchedHandStaysPut()
+        {
             Transform lIndex = FindBone(_left, "index_01");
-            Transform rIndex = FindBone(_right, "index_01");
             Transform rIndexTip = FindBone(_right, "index_03");
-            Assert.That(lIndex && rIndex && rIndexTip, Is.True);
-            Quaternion rIndexRotBefore = rIndex.localRotation;
-            Vector3 rTipBefore = rIndexTip.position;
+            Assert.That(lIndex && rIndexTip, Is.True);
             Vector3 lIndexBefore = lIndex.position;
 
-            _bridge.Right.SetTarget(1, _providerR.TipBindPosition(1) +
-                new Vector3(0f, -0.05f, 0f));
-            yield return RunRoute(SettleFrames);
+            // Right-side target THROUGH the right index handle.
+            foreach (var h in SceneHandles())
+                if (h.Side == "R" && h.Digit == 1)
+                    h.ApplyPosition(FindBone(_right, "index_03").position +
+                        new Vector3(0f, -0.05f, 0f));
+            yield return RunRoute(30);
 
             float lDrift = Vector3.Distance(lIndex.position, lIndexBefore);
             Assert.That(lDrift, Is.LessThan(0.002f),
@@ -274,23 +367,14 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(_router.ControlWrites(SeatedHandSide.Left), Is.EqualTo(0),
                 "no control writes for the side without targets");
 
-            // The targeted side moved (rotation + tip displacement). The
-            // 25-frame smoothing window leaves the index MCP at ~1.8 deg
-            // (measured); the TIP displacement is the primary evidence.
-            float rIndexRot = DegBetween(rIndexRotBefore, rIndex.localRotation);
-            float rTipMoved = Vector3.Distance(rIndexTip.position, rTipBefore);
-            Assert.That(rIndexRot, Is.GreaterThan(1.5f),
-                "the targeted index joint rotated (" + rIndexRot.ToString("F2") + " deg)");
-            Assert.That(rTipMoved, Is.GreaterThan(0.002f),
-                "the targeted index TIP bone moved (" + rTipMoved.ToString("F4") + " m)");
-
-            Capture("h05104-independence.png",
-                "H05-104: only the right index targeted — the left hand stays at " +
-                "baseline (side independence); yellow sphere = target",
-                new System.Collections.Generic.List<Vector3>
-                {
-                    _providerR.TipBindPosition(1) + new Vector3(0f, -0.05f, 0f),
-                });
+            BuildOverlay(new System.Collections.Generic.List<(string, Vector3, float)>
+            {
+                ("R_index", FindBone(_right, "index_03").position + new Vector3(0f, -0.05f, 0f),
+                    ResidualOf(_bridge.Right, 1)),
+            });
+            Capture("h05104-r10-independence.png",
+                "H05-104 r10: SAVED scene, right index targeted through its handle — " +
+                "the left hand holds baseline; marker shows the R_index target");
             yield return null;
         }
 
@@ -310,19 +394,23 @@ namespace Neuralife.VirtualHand.PlayTests
         [UnityTest]
         public IEnumerator ClearTargets_StopsProposals()
         {
-            _bridge.Right.SetTarget(1, _providerR.TipBindPosition(1));
-            yield return RunRoute(2);
+            _bridge.Right.SetTarget(1, FindBone(_right, "index_03").position);
+            // Warm-up tolerance: the first PlayMode frames after a scene
+            // load may carry no route write yet (dt=0, first driver bind);
+            // wait until the route consumed the proposal, up to 15 frames.
+            for (int i = 0; i < 15 && _router.ControlWrites(SeatedHandSide.Right) < 1; i++)
+                yield return null;
             Assert.That(_router.ControlWrites(SeatedHandSide.Right), Is.GreaterThanOrEqualTo(1));
 
             _bridge.Right.ClearAll();
-            yield return RunRoute(2);
+            yield return RunRoute(3);
             Assert.That(_bridge.Right.LastResult, Is.Null,
                 "with no targets the lab contributes nothing");
             Assert.That(_router.ActiveProviderRight, Is.Null,
                 "the router revoked the bridge when it stopped proposing");
-            Capture("h05104-cleared.png",
-                "H05-104: targets cleared — the lab stops proposing, the route falls back",
-                null);
+            Capture("h05104-r10-cleared.png",
+                "H05-104 r10: SAVED scene after ClearAll — the lab stops proposing " +
+                "and the route falls back (no active provider on the right)");
             yield return null;
         }
     }

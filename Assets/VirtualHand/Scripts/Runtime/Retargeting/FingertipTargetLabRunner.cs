@@ -33,6 +33,7 @@ namespace Neuralife.VirtualHand
         {
             EnsureBridge();
             EnsureRouter();
+            EnsureProviderRegistration();
             EnsureCanvas();
         }
 
@@ -42,7 +43,27 @@ namespace Neuralife.VirtualHand
             // self-heal here is harmless and covers all re-entry orders.
             EnsureBridge();
             EnsureRouter();
+            EnsureProviderRegistration();
             EnsureCanvas();
+        }
+
+        /// <summary>
+        /// r10: HandInputRouter.providers is an IHandPoseProvider[] — Unity
+        /// does not serialize interface arrays, so the registration made by
+        /// the builder does NOT survive a scene reload. Re-register the
+        /// bridge here so the SAVED scene routes after a fresh load (the
+        /// router keeps polling in its own Update; this only fixes the
+        /// provider list, never a second drive).
+        /// </summary>
+        void EnsureProviderRegistration()
+        {
+            if (Router == null || Bridge == null) return;
+            var list = Router.providers != null
+                ? new System.Collections.Generic.List<IHandPoseProvider>(Router.providers)
+                : new System.Collections.Generic.List<IHandPoseProvider>();
+            if (list.Contains((IHandPoseProvider)Bridge)) return;
+            list.Add(Bridge);
+            Router.providers = list.ToArray();
         }
 
         void Update()
