@@ -92,9 +92,9 @@ namespace Neuralife.VirtualHand.PlayTests
 
             var cameraGo = new GameObject("capture camera");
             cameraGo.transform.SetParent(_root.transform, false);
-            cameraGo.transform.position = new Vector3(0f, 1.02f, 0.95f);
+            cameraGo.transform.position = new Vector3(0f, 1.10f, 1.0f);
             cameraGo.transform.rotation = Quaternion.LookRotation(
-                new Vector3(0f, 1f, 0.35f) - cameraGo.transform.position);
+                new Vector3(0f, 1.08f, 0.35f) - cameraGo.transform.position);
             _camera = cameraGo.AddComponent<Camera>();
             _camera.tag = "MainCamera";
             _camera.clearFlags = CameraClearFlags.SolidColor;
@@ -184,10 +184,12 @@ namespace Neuralife.VirtualHand.PlayTests
 
         /// <summary>
         /// Builds the readable capture overlay: color-coded, enlarged target
-        /// markers in the scene, and a SCREEN-SPACE canvas listing each
-        /// target's identity + live residual (world-space Text needs a
-        /// Canvas; screen-space survives the RenderTexture render and is
-        /// always readable).
+        /// markers, each with a WORLD-SPACE canvas label (side+digit + live
+        /// numeric residual) that faces the capture camera. r11 (review):
+        /// ScreenSpaceOverlay UI is OMITTED by Camera.Render into a
+        /// RenderTexture — world-space canvases ARE captured, so the labels
+        /// must live in the scene, and the .txt sidecar carries the exact
+        /// numeric residuals.
         /// </summary>
         void BuildOverlay(System.Collections.Generic.List<(string id, Vector3 pos, float residual)> targets)
         {
@@ -195,8 +197,12 @@ namespace Neuralife.VirtualHand.PlayTests
             overlay.transform.SetParent(_root.transform, false);
             Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
+            var sb = new System.Text.StringBuilder("targets:\n");
             foreach (var (id, pos, residual) in targets)
             {
+                sb.Append("  ").Append(id).Append("  residual=")
+                    .Append(residual.ToString("F4")).Append("m\n");
+
                 var m = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 m.name = "target_" + id;
                 m.transform.SetParent(overlay.transform, false);
@@ -206,25 +212,43 @@ namespace Neuralife.VirtualHand.PlayTests
                 for (int d = 0; d < 5; d++)
                     if (id.Contains(DigitNames[d])) digit = d;
                 m.GetComponent<Renderer>().material.color = MarkerColors[digit];
-            }
 
-            // screen-space legend: identity + residual per target
-            var canvasGo = new GameObject("capture legend canvas");
-            canvasGo.transform.SetParent(overlay.transform, false);
-            var canvas = canvasGo.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            var legend = canvasGo.AddComponent<UnityEngine.UI.Text>();
-            legend.alignment = TextAnchor.UpperLeft;
-            legend.fontSize = 26;
-            legend.color = Color.white;
-            legend.font = font;
-            var sb = new System.Text.StringBuilder("targets:\n");
-            foreach (var (id, _, residual) in targets)
-                sb.Append("  ").Append(id).Append("  residual=")
-                    .Append(residual.ToString("F4")).Append("m\n");
-            legend.text = sb.ToString();
-            legend.rectTransform.sizeDelta = new Vector2(500f, 160f);
-            legend.rectTransform.anchoredPosition = new Vector2(0f, -20f);
+                // WORLD-SPACE label as a TextMesh: a plain 3D renderer that
+                // Camera.Render captures unconditionally (r10's
+                // ScreenSpaceOverlay legend was omitted; r11's first
+                // Canvas-based cut rendered metre-scale glyph geometry and
+                // then nothing — backface culling). TextMesh sidesteps the
+                // entire Canvas stack.
+                var labelGo = new GameObject("label_" + id);
+                labelGo.transform.SetParent(overlay.transform, false);
+                labelGo.transform.position = pos + new Vector3(0f, 0.07f, 0f);
+                var mesh = labelGo.AddComponent<TextMesh>();
+                mesh.text = id + "\nr=" + residual.ToString("F4") + "m";
+                mesh.color = Color.white;
+                mesh.fontSize = 48;
+                mesh.characterSize = 0.004f;   // metres per font point (readable at 0.9 m)
+                mesh.anchor = TextAnchor.LowerCenter;
+                mesh.font = font;
+                mesh.GetComponent<MeshRenderer>().sharedMaterial = font.material;
+                labelGo.transform.LookAt(_camera.transform);
+                labelGo.transform.Rotate(0f, 180f, 0f); // TextMesh faces -Z
+            }
+            CaptureSidecar("h05104-r11-labels.txt", targets);
+        }
+
+        /// <summary>r11: numeric residuals next to the capture, not inside it.</summary>
+        void CaptureSidecar(string filename,
+            System.Collections.Generic.List<(string id, Vector3 pos, float residual)> targets)
+        {
+            string path = CapturePath(filename);
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            var sb = new System.Text.StringBuilder(
+                "GLM-H05-104 r11 — numeric residuals for the labeled captures\n");
+            foreach (var (id, pos, residual) in targets)
+                sb.Append(id).Append("  pos=").Append(pos.ToString("F3"))
+                    .Append("  residual=").Append(residual.ToString("F4"))
+                    .Append("m\n");
+            File.WriteAllText(path, sb.ToString());
         }
 
         /// <summary>Synchronous labeled capture (batchmode-safe).</summary>
@@ -330,8 +354,8 @@ namespace Neuralife.VirtualHand.PlayTests
                 ("R_index", rTarget, rResidual),
                 ("L_middle", lTarget, lResidual),
             });
-            Capture("h05104-r10-savedscene-handles.png",
-                "H05-104 r10: SAVED FingertipTargetLab.unity; targets applied through " +
+            Capture("h05104-r11-savedscene-handles.png",
+                "H05-104 r11: SAVED FingertipTargetLab.unity; targets applied through " +
                 "the real FingertipTargetHandle components; R_index (cyan) and L_middle " +
                 "(red) markers with live residuals; actual Elena bones driven through " +
                 "the production HandInputRouter");
@@ -372,8 +396,8 @@ namespace Neuralife.VirtualHand.PlayTests
                 ("R_index", FindBone(_right, "index_03").position + new Vector3(0f, -0.05f, 0f),
                     ResidualOf(_bridge.Right, 1)),
             });
-            Capture("h05104-r10-independence.png",
-                "H05-104 r10: SAVED scene, right index targeted through its handle — " +
+            Capture("h05104-r11-independence.png",
+                "H05-104 r11: SAVED scene, right index targeted through its handle — " +
                 "the left hand holds baseline; marker shows the R_index target");
             yield return null;
         }
@@ -408,8 +432,8 @@ namespace Neuralife.VirtualHand.PlayTests
                 "with no targets the lab contributes nothing");
             Assert.That(_router.ActiveProviderRight, Is.Null,
                 "the router revoked the bridge when it stopped proposing");
-            Capture("h05104-r10-cleared.png",
-                "H05-104 r10: SAVED scene after ClearAll — the lab stops proposing " +
+            Capture("h05104-r11-cleared.png",
+                "H05-104 r11: SAVED scene after ClearAll — the lab stops proposing " +
                 "and the route falls back (no active provider on the right)");
             yield return null;
         }

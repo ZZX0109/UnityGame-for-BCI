@@ -1,0 +1,35 @@
+{
+  "task": "GLM-H05-104",
+  "round": "r11 (rework of r10 2558987)",
+  "title": "Readable labels in the capture: world-space TextMesh identity+residual at each target marker",
+  "date": "2026-12-06",
+  "runner": "glm-5.3-flash (ZCode GLM-01 run)",
+  "baseline": "agent/glm-h05-104-target-lab@2558987 (r10); spec v1",
+  "verdict": "DELIVERED — the committed PNGs now carry readable per-target identity and numeric residual labels",
+  "reviewFindingsAndResponses": [
+    {
+      "finding": "visually inspected committed PNG: hands and red/cyan markers visible, no readable identity/residual/status labels",
+      "response": "Root cause: the r10 legend was a ScreenSpaceOverlay canvas, which Camera.Render into a RenderTexture omits. r11 renders each target's label IN the scene as a world-space TextMesh (a plain 3D renderer Camera.Render captures unconditionally): 'R_index / r=0.4829m' and 'L_middle / r=0.9239m' are now readable directly in the committed PNG, billboarded to the capture camera. Iterations inside this round (recorded so the reviewer sees the path): ScreenSpaceOverlay (omitted) -> world-space uGUI Canvas at unscaled size (metre-scale glyph geometry, white band) -> Canvas backface culled after billboard flip -> TextMesh (correct, characterSize 0.004)."
+    },
+    {
+      "finding": ".txt sidecar has no numeric residual",
+      "response": "h05104-r11-labels.txt now lists per-target numeric residuals (identity, world position, residual in metres) for every capture, alongside the pre-existing SIMULATION-ONLY label sidecars."
+    }
+  ],
+  "testRun": {
+    "playModeTargeted": "4/4 passed exit 0",
+    "editmodeFullRegression": "611/611 passed exit 0 (full-r11.xml/full-r11.log)",
+    "artifacts": [
+      "evidence/GLM-H05-104/targeted-r11.xml",
+      "evidence/GLM-H05-104/targeted-r11.log",
+      "evidence/GLM-H05-104/full-r11.xml",
+      "evidence/GLM-H05-104/full-r11.log",
+      "evidence/GLM-H05-104/h05104-r11-savedscene-handles.png",
+      "evidence/GLM-H05-104/h05104-r11-independence.png",
+      "evidence/GLM-H05-104/h05104-r11-cleared.png",
+      "evidence/GLM-H05-104/h05104-r11-labels.txt"
+    ]
+  },
+  "userCapability": "The committed desktop captures are now self-describing: a reviewer can read from the PNG alone which target belongs to which hand/digit and how far the IK still is from it (numeric residual), instead of cross-referencing sidecar files.",
+  "scopeHonesty": "Test-harness changes only (label rendering + sidecar). Production files untouched since r10. Captures remain software-simulation desktop renders, no device/clinical validation."
+}

@@ -1,0 +1,2 @@
+GLM-H05-104 r11 — numeric residuals for the labeled captures
+R_index  pos=(-0.254, 1.169, 0.417)  residual=0.4879m

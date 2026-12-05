@@ -1,0 +1,2 @@
+H05-104 r11: SAVED scene after ClearAll — the lab stops proposing and the route falls back (no active provider on the right)
+captured from the SAVED Assets/VirtualHand/Scenes/FingertipTargetLab.unity by GLM-H05-104 r10 PlayMode acceptance; software simulation only, no device/clinical validation
