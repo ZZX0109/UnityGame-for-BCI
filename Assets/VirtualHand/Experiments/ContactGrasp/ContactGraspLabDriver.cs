@@ -77,9 +77,9 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
         [Tooltip("Read-only region-coverage overlay consuming the H08-101 sidecar and the confirmed event regions.")]
         public ContactRegionOverlay regionOverlay;
         [Tooltip("Sidecar JSON path for the LEFT hand (Assets-relative, TextAsset or file).")]
-        public string leftRegionSidecarPath = "Assets/VirtualHand/Experiments/ContactGrasp/left-region-map.json";
+        public string leftRegionSidecarPath = ContactGraspLabDriverDefaults.LeftRegionSidecarPath;
         [Tooltip("Sidecar JSON path for the RIGHT hand.")]
-        public string rightRegionSidecarPath = "Assets/VirtualHand/Experiments/ContactGrasp/right-region-map.json";
+        public string rightRegionSidecarPath = ContactGraspLabDriverDefaults.RightRegionSidecarPath;
         [Tooltip("Optional per-hand markers repositioned to the latest per-region event point (5 regions max each).")]
         public Transform[] regionEventMarkers = Array.Empty<Transform>();
 

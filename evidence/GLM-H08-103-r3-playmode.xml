@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="8" result="Passed" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-05 18:16:14Z" end-time="2026-12-05 18:16:14Z" duration="0.038276">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="125" result="Passed" start-time="2026-12-05 18:16:14Z" end-time="2026-12-05 18:16:14Z" duration="0.038276" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1160" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/<user>/Desktop/Neuralife-worktrees/VH72-dev-20261205/glm-h08-103/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="125" result="Passed" start-time="2026-12-05 18:16:14Z" end-time="2026-12-05 18:16:14Z" duration="0.031524" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="72052" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1161" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="121" result="Passed" start-time="2026-12-05 18:16:14Z" end-time="2026-12-05 18:16:14Z" duration="0.030369" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1162" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="121" result="Passed" start-time="2026-12-05 18:16:14Z" end-time="2026-12-05 18:16:14Z" duration="0.029487" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1163" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="23" result="Passed" start-time="2026-12-05 18:16:14Z" end-time="2026-12-05 18:16:14Z" duration="0.028564" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1006" name="ContactRegionLabTests" fullname="Neuralife.VirtualHand.Tests.ContactRegionLabTests" classname="Neuralife.VirtualHand.Tests.ContactRegionLabTests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-12-05 18:16:14Z" end-time="2026-12-05 18:16:14Z" duration="0.027464" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1009" name="ConfirmedEvents_AggregatePerRegion_WithExplicitDenominators" fullname="Neuralife.VirtualHand.Tests.ContactRegionLabTests.ConfirmedEvents_AggregatePerRegion_WithExplicitDenominators" methodname="ConfirmedEvents_AggregatePerRegion_WithExplicitDenominators" classname="Neuralife.VirtualHand.Tests.ContactRegionLabTests" runstate="Runnable" seed="1328437478" result="Passed" start-time="2026-12-05 18:16:14Z" end-time="2026-12-05 18:16:14Z" duration="0.011069" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1013" name="Driver_EventConsumption_FeedsOverlay_AndLightsMarkers" fullname="Neuralife.VirtualHand.Tests.ContactRegionLabTests.Driver_EventConsumption_FeedsOverlay_AndLightsMarkers" methodname="Driver_EventConsumption_FeedsOverlay_AndLightsMarkers" classname="Neuralife.VirtualHand.Tests.ContactRegionLabTests" runstate="Runnable" seed="884282605" result="Passed" start-time="2026-12-05 18:16:14Z" end-time="2026-12-05 18:16:14Z" duration="0.001352" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1012" name="Driver_LoadsSidecars_InInitializeToleratingMissing" fullname="Neuralife.VirtualHand.Tests.ContactRegionLabTests.Driver_LoadsSidecars_InInitializeToleratingMissing" methodname="Driver_LoadsSidecars_InInitializeToleratingMissing" classname="Neuralife.VirtualHand.Tests.ContactRegionLabTests" runstate="Runnable" seed="1171865620" result="Passed" start-time="2026-12-05 18:16:14Z" end-time="2026-12-05 18:16:14Z" duration="0.005654" asserts="0">
+                <properties />
+                <output><![CDATA[[ContactGraspLab] region sidecar missing for Left: Assets/VirtualHand/Experiments/ContactGrasp/no-such-left.json (legacy Unknown display)
+[ContactGraspLab] region sidecar missing for Right: Assets/VirtualHand/Experiments/ContactGrasp/no-such-right.json (legacy Unknown display)
+]]></output>
+              </test-case>
+              <test-case id="1011" name="EstimatedAndConfirmedStayExplicitlySeparate" fullname="Neuralife.VirtualHand.Tests.ContactRegionLabTests.EstimatedAndConfirmedStayExplicitlySeparate" methodname="EstimatedAndConfirmedStayExplicitlySeparate" classname="Neuralife.VirtualHand.Tests.ContactRegionLabTests" runstate="Runnable" seed="127902065" result="Passed" start-time="2026-12-05 18:16:14Z" end-time="2026-12-05 18:16:14Z" duration="0.000582" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1010" name="LegacyEventsWithoutRegion_ShowUnknown_NeverFabricated" fullname="Neuralife.VirtualHand.Tests.ContactRegionLabTests.LegacyEventsWithoutRegion_ShowUnknown_NeverFabricated" methodname="LegacyEventsWithoutRegion_ShowUnknown_NeverFabricated" classname="Neuralife.VirtualHand.Tests.ContactRegionLabTests" runstate="Runnable" seed="1692137226" result="Passed" start-time="2026-12-05 18:16:14Z" end-time="2026-12-05 18:16:14Z" duration="0.000413" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1014" name="ResetObservations_ClearsCounts_KeepsSidecar" fullname="Neuralife.VirtualHand.Tests.ContactRegionLabTests.ResetObservations_ClearsCounts_KeepsSidecar" methodname="ResetObservations_ClearsCounts_KeepsSidecar" classname="Neuralife.VirtualHand.Tests.ContactRegionLabTests" runstate="Runnable" seed="1506898472" result="Passed" start-time="2026-12-05 18:16:14Z" end-time="2026-12-05 18:16:14Z" duration="0.000391" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1008" name="Sidecar_Malformed_IsRejectedWithoutMutation" fullname="Neuralife.VirtualHand.Tests.ContactRegionLabTests.Sidecar_Malformed_IsRejectedWithoutMutation" methodname="Sidecar_Malformed_IsRejectedWithoutMutation" classname="Neuralife.VirtualHand.Tests.ContactRegionLabTests" runstate="Runnable" seed="1018417916" result="Passed" start-time="2026-12-05 18:16:14Z" end-time="2026-12-05 18:16:14Z" duration="0.000746" asserts="0">
+                <properties />
+                <output><![CDATA[[ContactRegionOverlay] sidecar rejected: regions object missing
+[ContactRegionOverlay] sidecar rejected: no regions object
+[ContactRegionOverlay] sidecar rejected: non-integer vertex index in tip
+]]></output>
+              </test-case>
+              <test-case id="1007" name="Sidecar_ParsesDeterministically_AndCounts" fullname="Neuralife.VirtualHand.Tests.ContactRegionLabTests.Sidecar_ParsesDeterministically_AndCounts" methodname="Sidecar_ParsesDeterministically_AndCounts" classname="Neuralife.VirtualHand.Tests.ContactRegionLabTests" runstate="Runnable" seed="1799164570" result="Passed" start-time="2026-12-05 18:16:14Z" end-time="2026-12-05 18:16:14Z" duration="0.000165" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

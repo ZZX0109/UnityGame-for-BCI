@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Passed" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-05 18:15:33Z" end-time="2026-12-05 18:15:33Z" duration="0.4419544">
+  <test-suite type="TestSuite" id="1848" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="740" result="Passed" start-time="2026-12-05 18:15:33Z" end-time="2026-12-05 18:15:33Z" duration="0.441954" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2679" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/<user>/Desktop/Neuralife-worktrees/VH72-dev-20261205/glm-h08-103/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="690" result="Passed" start-time="2026-12-05 18:15:33Z" end-time="2026-12-05 18:15:33Z" duration="0.432601" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="68936" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2680" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="688" result="Passed" start-time="2026-12-05 18:15:33Z" end-time="2026-12-05 18:15:33Z" duration="0.431532" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2681" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="688" result="Passed" start-time="2026-12-05 18:15:33Z" end-time="2026-12-05 18:15:33Z" duration="0.427556" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2683" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="663" result="Passed" start-time="2026-12-05 18:15:33Z" end-time="2026-12-05 18:15:33Z" duration="0.424472" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2063" name="ContactRegionSidecarFileTests" fullname="Neuralife.VirtualHand.Tests.ContactRegionSidecarFileTests" classname="Neuralife.VirtualHand.Tests.ContactRegionSidecarFileTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-05 18:15:33Z" end-time="2026-12-05 18:15:33Z" duration="0.418227" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2065" name="CommittedLabScene_BindsRegionEventMarkers" fullname="Neuralife.VirtualHand.Tests.ContactRegionSidecarFileTests.CommittedLabScene_BindsRegionEventMarkers" methodname="CommittedLabScene_BindsRegionEventMarkers" classname="Neuralife.VirtualHand.Tests.ContactRegionSidecarFileTests" runstate="Runnable" seed="586791684" result="Passed" start-time="2026-12-05 18:15:33Z" end-time="2026-12-05 18:15:33Z" duration="0.264088" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2064" name="DefaultSidecarPaths_Exist_AndParseAsOverlay" fullname="Neuralife.VirtualHand.Tests.ContactRegionSidecarFileTests.DefaultSidecarPaths_Exist_AndParseAsOverlay" methodname="DefaultSidecarPaths_Exist_AndParseAsOverlay" classname="Neuralife.VirtualHand.Tests.ContactRegionSidecarFileTests" runstate="Runnable" seed="1055490718" result="Passed" start-time="2026-12-05 18:15:33Z" end-time="2026-12-05 18:15:33Z" duration="0.146161" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

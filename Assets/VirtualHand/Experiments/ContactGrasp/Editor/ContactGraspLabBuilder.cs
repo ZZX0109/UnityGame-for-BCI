@@ -139,6 +139,7 @@ namespace Neuralife.VirtualHand.Editor
             CreateVisuals(root.transform, driver);
             if (previewOnlyMarkers)
                 AddContractMarkers(root.transform);
+            CreateRegionOverlay(root.transform, driver);
 
             return new SceneContents
             {
@@ -248,6 +249,36 @@ namespace Neuralife.VirtualHand.Editor
                 var marker = new GameObject(name);
                 marker.transform.SetParent(parent, false);
             }
+        }
+
+        /// <summary>
+        /// H08-103 r3 (review): the committed scene must carry a VISIBLE
+        /// region overlay — 16 event markers (2 hands x 8 region slots, the
+        /// driver's hand*8+region convention) bound to the driver's
+        /// regionEventMarkers array. Markers start dark; a confirmed region
+        /// event lights its slot at runtime.
+        /// </summary>
+        static void CreateRegionOverlay(Transform parent,
+                                        ContactGraspLabDriver driver)
+        {
+            var overlayRoot = new GameObject("RegionEventMarkers");
+            overlayRoot.transform.SetParent(parent, false);
+            var markers = new Transform[16];
+            for (int hand = 0; hand < 2; hand++)
+            for (int region = 0; region < 8; region++)
+            {
+                int index = hand * 8 + region;
+                GameObject marker = GameObject.CreatePrimitive(
+                    PrimitiveType.Sphere);
+                marker.name = "RegionMarker_" +
+                              ((FingerContactHand)hand) + "_" + region;
+                marker.transform.SetParent(overlayRoot.transform, false);
+                marker.transform.localScale = Vector3.one * 0.006f;
+                UnityEngine.Object.DestroyImmediate(marker.GetComponent<Collider>());
+                marker.SetActive(false); // lit ONLY on a confirmed event
+                markers[index] = marker.transform;
+            }
+            driver.regionEventMarkers = markers;
         }
 
         static void EnsureFolders()
