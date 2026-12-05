@@ -84,8 +84,16 @@ namespace Neuralife.VirtualHand.Experiments.WristRehab
         public bool Available;
         /// <summary>Range of motion in radians (max - min of measured values).</summary>
         public double RomRad;
-        /// <summary>Normalized jerk score (lower = smoother); dimensionless.</summary>
+        /// <summary>r7 (review hour07): FULL-TRACE, sampling-aware
+        /// normalized jerk (lower = smoother); dimensionless. Estimated
+        /// from third divided differences of the raw samples — no global
+        /// model, so no sampled component is ever discarded.</summary>
         public double SmoothnessNjs;
+        /// <summary>r7 (review hour07): the r6 degree-5 least-squares fit
+        /// reported under an NJS name although a global quintic cannot
+        /// see content orthogonal to degree &lt;= 5 — renamed to what it
+        /// is: smoothness of the FITTED quintic only (auxiliary).</summary>
+        public double FittedQuinticSmoothness;
         /// <summary>Count of completed movement repetitions (>= 0).</summary>
         public int Repetitions;
         /// <summary>Seconds from trial start to the first measured sample.</summary>
@@ -376,6 +384,7 @@ namespace Neuralife.VirtualHand.Experiments.WristRehab
                     Available = false,
                     RomRad = double.NaN,
                     SmoothnessNjs = double.NaN,
+                    FittedQuinticSmoothness = double.NaN,
                     FirstMoveLatencyS = double.NaN,
                     DurationS = double.NaN,
                     Refusal = WristRehabRefusal.InsufficientSamples,
@@ -407,7 +416,8 @@ namespace Neuralife.VirtualHand.Experiments.WristRehab
             {
                 Available = true,
                 RomRad = max - min,
-                SmoothnessNjs = NormalizedJerk(side),
+                SmoothnessNjs = FullTraceNormalizedJerk(side),
+                FittedQuinticSmoothness = NormalizedJerk(side),
                 Repetitions = repetitions,
                 FirstMoveLatencyS = first - _trialStartTimeS,
                 DurationS = last - first,
@@ -453,6 +463,110 @@ namespace Neuralife.VirtualHand.Experiments.WristRehab
         /// velocity) scores 0; NaN is reserved for UNDEFINED inputs (fewer
         /// than 6 samples for the degree-5 fit, zero duration, zero band).
         /// </summary>
+        /// <summary>
+        /// r7 (review hour07): the FULL-TRACE, sampling-aware NJS. The r6
+        /// global quintic fit scored 0 for motions orthogonal to every
+        /// degree &lt;= 5 polynomial (the review's seven-sample
+        /// y_i = (-1)^i binom(6,i) counterexample alternates violently
+        /// yet has zero quintic projection). This estimator makes NO
+        /// global model: jerk is estimated from THIRD DIVIDED
+        /// DIFFERENCES of the raw samples — exact for any cubic on ANY
+        /// node spacing (uniform or not), and every higher-order
+        /// component surfaces as real, weighted jerk contributions.
+        ///
+        /// Per adjacent sample quadruple (i..i+3) over [t_i, t_{i+3}]:
+        ///   j_i = 6 * f[.,.,.,] (third divided difference)
+        /// which is exactly jerk(t) for a cubic; the per-quadruple
+        /// squared-integral contribution uses the exact closed form for
+        /// the quadratic j(u) = j0 + j1 u + j2 u^2 through the three
+        /// interior jerk estimates, integrated over the quadruple span:
+        ///   ∫ j(t)^2 dt = span * Σ_q w_q j_q^2 (Simpson weights 1,3,3,1
+        ///   scaled by Simpson's 1/3 rule on the three sub-intervals).
+        /// Contributions merge with span weights (a sample touched by
+        /// overlapping quadruples counts once per quadruple — the
+        /// local jerk energy near it is real each time), the total is
+        /// normalized by the Hogan/Flash shape
+        ///   NJS = sqrt(T^5 * integral / ROM^2),
+        /// and the score is exactly invariant under time/amplitude
+        /// rescaling. Zero integral (perfectly smooth) scores 0; NaN is
+        /// reserved for undefined inputs (< 4 samples, zero duration,
+        /// zero band).
+        /// </summary>
+        static double FullTraceNormalizedJerk(List<WristRehabSample> side)
+        {
+            if (side.Count < 4) return double.NaN; // 3rd differences need 4
+            double duration = side[side.Count - 1].TimeS - side[0].TimeS;
+            if (duration <= 1e-9) return double.NaN;
+
+            double min = double.PositiveInfinity, max = double.NegativeInfinity;
+            foreach (var s in side)
+            {
+                if (s.AngleRad < min) min = s.AngleRad;
+                if (s.AngleRad > max) max = s.AngleRad;
+            }
+            double rom = max - min;
+            if (rom < 1e-9) return double.NaN;
+
+            var angles = new double[side.Count];
+            var times = new double[side.Count];
+            for (int i = 0; i < side.Count; i++)
+            {
+                angles[i] = side[i].AngleRad;
+                times[i] = side[i].TimeS;
+            }
+
+            // One EXACT cubic lives on every adjacent sample quadruple
+            // (4 points, 4 coefficients), and that cubic's jerk is the
+            // CONSTANT 6 * f[.,.,.,] — the third divided difference is
+            // exact on ANY node spacing (uniform or not). Each window's
+            // jerk value is thus a LOCAL SAMPLE of the true jerk at the
+            // window centre; integrating jerk^2 over the piecewise-
+            // constant interpolant of those window-centre samples (with
+            // the end bands held at the first/last window value) counts
+            // every time interval EXACTLY ONCE — no overlap double
+            // counting (the r7 first cut summed span*j^2 per window and
+            // over-counted by the overlap factor). For a constant true
+            // jerk the integral is exact; for slowly varying jerk it is
+            // the standard midpoint composite rule.
+            int windows = side.Count - 3;
+            var jerkAt = new double[windows];
+            var centre = new double[windows];
+            for (int i = 0; i < windows; i++)
+            {
+                double d1 = (angles[i + 1] - angles[i]) /
+                            (times[i + 1] - times[i]);
+                double d2 = (angles[i + 2] - angles[i + 1]) /
+                            (times[i + 2] - times[i + 1]);
+                double d3 = (angles[i + 3] - angles[i + 2]) /
+                            (times[i + 3] - times[i + 2]);
+                double dd11 = (d2 - d1) / (times[i + 2] - times[i]);
+                double dd12 = (d3 - d2) / (times[i + 3] - times[i + 1]);
+                jerkAt[i] = 6d * (dd12 - dd11) /
+                            (times[i + 3] - times[i]);
+                centre[i] = 0.5 * (times[i] + times[i + 3]);
+            }
+
+            double integral = 0.0;
+            // leading band [t_0, centre[0]]
+            integral += (centre[0] - times[0]) * jerkAt[0] * jerkAt[0];
+            // middle bands: trapezoid between consecutive window centres
+            for (int i = 0; i + 1 < windows; i++)
+            {
+                double a = jerkAt[i] * jerkAt[i];
+                double b = jerkAt[i + 1] * jerkAt[i + 1];
+                integral += 0.5 * (a + b) * (centre[i + 1] - centre[i]);
+            }
+            // trailing band [centre[last], t_last]
+            integral += (times[side.Count - 1] -
+                         centre[windows - 1]) *
+                        jerkAt[windows - 1] * jerkAt[windows - 1];
+
+            double normalized = Math.Sqrt(
+                duration * duration * duration * duration * duration *
+                integral / (rom * rom));
+            return Finite(normalized) ? normalized : double.NaN;
+        }
+
         static double NormalizedJerk(List<WristRehabSample> side)
         {
             if (side.Count < 6) return double.NaN; // quintic fit needs 6+

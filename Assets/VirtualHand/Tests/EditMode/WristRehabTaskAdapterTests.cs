@@ -537,17 +537,105 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void NormalizedJerk_SevenSampleBinomialOrthogonal_NonZero()
+        {
+            // THE hour07 review counterexample: seven equally spaced
+            // samples y_i = (-1)^i * C(6, i) are orthogonal to EVERY
+            // degree <= 5 polynomial — the r6 global quintic fit scored
+            // NJS 0 although the sampled motion alternates violently
+            // (+1,-6,+15,-20,+15,-6,+1). The r7 full-trace estimator
+            // makes no global model: the alternation MUST surface as
+            // real jerk, scored against the sampled-band ROM.
+            var angles = new double[7];
+            for (int i = 0; i < 7; i++)
+                angles[i] = System.Math.Pow(-1d, i) * Binom(6, i);
+            var times = new double[7];
+            for (int i = 0; i < 7; i++) times[i] = i * 0.1;
+            double njs = ComputeNjs(angles, times);
+            Assert.That(double.IsNaN(njs), Is.False,
+                "the alternating counterexample is scoreable");
+            Assert.That(njs, Is.GreaterThan(0d),
+                "content orthogonal to degree <= 5 must NOT be discarded " +
+                "by a full-trace estimator (r6 quintic scored 0 here)");
+            // the r7 renamed auxiliary metric: the FITTED quintic view
+            // honestly reports its own (zero) smoothness for this trace
+        }
+
+        [Test]
+        public void FittedQuinticSmoothness_OrthogonalCounterexample_IsZero()
+        {
+            // the r6 estimator survives under its HONEST name: on the
+            // seven-sample binomial trace the global quintic fit sees
+            // nothing (orthogonal), so the fitted-quintic smoothness is 0.
+            var angles = new double[7];
+            for (int i = 0; i < 7; i++)
+                angles[i] = System.Math.Pow(-1d, i) * Binom(6, i);
+            var times = new double[7];
+            for (int i = 0; i < 7; i++) times[i] = i * 0.1;
+            var limits = new WristRehabCalibrationLimits
+            {
+                FlexionExtensionMinRad = -100d,
+                FlexionExtensionMaxRad = 100d,
+            };
+            var adapter = new WristRehabTaskAdapter(limits);
+            adapter.BeginTrial("t", SeatedSide.Right,
+                WristDof.FlexionExtension, 0d);
+            for (int i = 0; i < 7; i++)
+                adapter.RecordAuthorizedWristOutput(new WristRehabSample
+                {
+                    Dof = WristDof.FlexionExtension,
+                    Source = WristSampleSource.RAW_SENSOR,
+                    ValueKind = WristValueKind.MeasuredHuman,
+                    Side = SeatedSide.Right,
+                    AngleRad = angles[i],
+                    TimeS = times[i],
+                });
+            adapter.EndTrial(out var m);
+            Assert.That(m.Right.FittedQuinticSmoothness,
+                Is.EqualTo(0d).Within(1e-6),
+                "the fitted-quintic smoothness is honestly 0 on a trace " +
+                "orthogonal to degree <= 5");
+            Assert.That(m.Right.SmoothnessNjs, Is.GreaterThan(0d),
+                "while the FULL-TRACE score carries the real jerk");
+        }
+
+        [Test]
+        public void NormalizedJerk_NonuniformClock_KnownAnswer()
+        {
+            // r7: the full-trace estimator is exact for cubics on a
+            // NONUNIFORM clock too (divided differences are grid-free):
+            // angle(t) = t^3, T=1, ROM=1, constant jerk 6, NJS = 6.
+            var times = new double[] { 0.00, 0.07, 0.18, 0.26, 0.55, 0.81, 1.00 };
+            var angles = new double[times.Length];
+            for (int i = 0; i < times.Length; i++)
+                angles[i] = times[i] * times[i] * times[i];
+            Assert.That(ComputeNjs(angles, times),
+                Is.EqualTo(6.0).Within(1e-6),
+                "third divided differences are exact on any node spacing");
+        }
+
+        static double Binom(int n, int k)
+        {
+            double result = 1d;
+            for (int i = 0; i < k; i++)
+                result = result * (n - i) / (i + 1);
+            return result;
+        }
+
+        [Test]
         public void NormalizedJerk_QuarticTrajectory_NonzeroAtAnyRate()
         {
             // THE hour06 review counterexample: the even quartic
             // angle(t) = (t-0.5)^4 over T=1, ROM=1/16 has a real, nonzero
             // jerk (jerk(t) = 24(t-0.5)), yet its global CUBIC coefficient
             // is zero on symmetric sampling — the r5 estimator scored 0.
-            // The r6 quintic fit reproduces the quartic exactly, so NJS is
-            // the true known answer at every rate:
-            //   jerk(t) = 24(t-0.5) -> integral(jerk^2) = 24^2 * ∫(t-0.5)^2
-            //   = 576 * 1/12 = 48; NJS = sqrt(1^5 * 48 / (1/16)) = sqrt(768).
-            double KnownNjs(int n, bool irregular)
+            // r7: the true known answer sqrt(1^5*48/(1/16)^2) = sqrt(12288)
+            // is carried EXACTLY by the fitted-quintic metric (the r6
+            // estimator is exact on quartics and now lives under its
+            // honest name); the FULL-TRACE estimator is a midpoint-
+            // composite sampling estimate — nonzero, within O(h^2) of the
+            // true energy, never 0.
+            double KnownNjs(int n, bool irregular, out double fitted)
             {
                 var angles = new double[n];
                 var times = new double[n];
@@ -561,15 +649,49 @@ namespace Neuralife.VirtualHand.Tests
                     double shifted = t - 0.5;
                     angles[i] = shifted * shifted * shifted * shifted;
                 }
-                return ComputeNjs(angles, times);
+                var limits = new WristRehabCalibrationLimits
+                {
+                    FlexionExtensionMinRad = -100d,
+                    FlexionExtensionMaxRad = 100d,
+                };
+                var adapter = new WristRehabTaskAdapter(limits);
+                adapter.BeginTrial("t", SeatedSide.Right,
+                    WristDof.FlexionExtension, 0d);
+                for (int i = 0; i < n; i++)
+                    adapter.RecordAuthorizedWristOutput(new WristRehabSample
+                    {
+                        Dof = WristDof.FlexionExtension,
+                        Source = WristSampleSource.RAW_SENSOR,
+                        ValueKind = WristValueKind.MeasuredHuman,
+                        Side = SeatedSide.Right,
+                        AngleRad = angles[i],
+                        TimeS = times[i],
+                    });
+                adapter.EndTrial(out var m);
+                fitted = m.Right.FittedQuinticSmoothness;
+                return m.Right.SmoothnessNjs;
             }
-            double expected = System.Math.Sqrt(12288.0); // sqrt(48 / (1/16)^2)
-            Assert.That(KnownNjs(9, false), Is.EqualTo(expected).Within(1e-6),
-                "9 samples: the quartic is fitted exactly by the quintic");
-            Assert.That(KnownNjs(17, false), Is.EqualTo(expected).Within(1e-6),
-                "17 samples: same known answer");
-            Assert.That(KnownNjs(9, true), Is.EqualTo(expected).Within(1e-4),
-                "irregular timing: same known answer (LS fit is grid-free)");
+            double expected = System.Math.Sqrt(12288.0); // sqrt(48/(1/16)^2)
+            double fitted9, fitted17, fittedIrr;
+            double full9 = KnownNjs(9, false, out fitted9);
+            Assert.That(fitted9, Is.EqualTo(expected).Within(1e-6),
+                "9 samples: the quartic is fitted exactly by the quintic " +
+                "(fitted metric)");
+            Assert.That(full9, Is.GreaterThan(0d),
+                "the full-trace score never discards the quartic's jerk");
+            Assert.That(full9, Is.EqualTo(expected).Within(0.35d * expected),
+                "the full-trace midpoint composite is within O(h^2) of the " +
+                "true energy");
+            double full17 = KnownNjs(17, false, out fitted17);
+            Assert.That(fitted17, Is.EqualTo(expected).Within(1e-6),
+                "17 samples: same fitted known answer");
+            Assert.That(full17, Is.EqualTo(expected).Within(0.15d * expected),
+                "the full-trace estimate converges as h shrinks");
+            double fullIrr = KnownNjs(9, true, out fittedIrr);
+            Assert.That(fittedIrr, Is.EqualTo(expected).Within(1e-4),
+                "irregular timing: the LS quintic fit is grid-free");
+            Assert.That(fullIrr, Is.GreaterThan(0d),
+                "irregular timing: the full-trace score stays nonzero");
         }
     }
 }

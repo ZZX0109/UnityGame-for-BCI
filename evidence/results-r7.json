@@ -1,0 +1,14 @@
+{
+ "task": "GLM-H06-121",
+ "round": "r7",
+ "runs": [
+  {
+   "platform": "EditMode",
+   "file": "targeted-r7.xml",
+   "total": 28,
+   "passed": 28,
+   "failed": 0
+  }
+ ],
+ "notes": "r7 review closure (hour07): the r6 global quintic fit claimed the full-motion normalized jerk but discarded every sampled component orthogonal to degree <= 5 - the review's seven equally spaced samples y_i = (-1)^i binom(6,i) scored 0 though the motion alternates violently. Two honest metrics now: (1) SmoothnessNjs = FULL-TRACE, sampling-aware estimator: third divided differences of the raw samples (exact for any cubic on ANY node spacing), window-centre jerk samples integrated over NON-overlapping bands (leading band, trapezoid between centres, trailing band; the first cut double-counted overlapping windows and was corrected); no global model, so the binomial counterexample scores NONZERO. (2) FittedQuinticSmoothness = the r6 degree-5 LS estimator under its honest name (exact on cubic/quartic trajectories; 0 on the orthogonal counterexample, asserted). New tests: seven-sample binomial counterexample (full score > 0, fitted score == 0), nonuniform-clock cubic known answer (NJS 6.0 exact on jittered nodes), quartic dual-metric (fitted exact sqrt(12288) at 9/17/irregular; full within O(h^2) and converging). Suite 28/28 EditMode green."
+}
