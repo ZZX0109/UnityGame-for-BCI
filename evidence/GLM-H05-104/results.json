@@ -1,0 +1,58 @@
+{
+ "task": "GLM-H05-104",
+ "run": "r5 (rework: scene-asset bootstrap, ClearAll re-resolve)",
+ "generated_at": "2026-12-05T21:57:00+08:00",
+ "test_filter": "Neuralife.VirtualHand.Tests.FingertipTargetLabTests|Neuralife.VirtualHand.Tests.FingertipTargetLabBuilderTests|Neuralife.VirtualHand.Tests.FingertipIkHostRouteTests",
+ "platform": "EditMode",
+ "unity": "2022.3.62f3c1",
+ "total": "9",
+ "passed": "9",
+ "failed": "0",
+ "cases": [
+  {
+   "name": "Proposal_ReachesSoleDriverEndpoint_ThroughProductionRoute",
+   "result": "Passed",
+   "duration_ms": 25.65
+  },
+  {
+   "name": "Bridge_ServesManualCategory_AndNullWithoutTargets",
+   "result": "Passed",
+   "duration_ms": 0.53
+  },
+  {
+   "name": "Build_CreatesDeterministicTwoHandLab_WithHandlesAndBridge",
+   "result": "Passed",
+   "duration_ms": 116.36
+  },
+  {
+   "name": "ClearAll_LabContributesNothing",
+   "result": "Passed",
+   "duration_ms": 2.43
+  },
+  {
+   "name": "ClearTarget_OtherFingersKeepTheirResults",
+   "result": "Passed",
+   "duration_ms": 2.18
+  },
+  {
+   "name": "InvalidSide_IsRefused",
+   "result": "Passed",
+   "duration_ms": 0.65
+  },
+  {
+   "name": "SetTarget_NonFinite_IsRefused",
+   "result": "Passed",
+   "duration_ms": 0.36
+  },
+  {
+   "name": "SetTarget_Reaches_AndResidualIsReported",
+   "result": "Passed",
+   "duration_ms": 1.62
+  },
+  {
+   "name": "UnreachableTarget_IsReportedNotShownAsReached",
+   "result": "Passed",
+   "duration_ms": 0.32
+  }
+ ]
+}

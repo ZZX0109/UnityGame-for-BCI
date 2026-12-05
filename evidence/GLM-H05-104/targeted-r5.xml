@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="9" result="Passed" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-05 13:56:44Z" end-time="2026-12-05 13:56:44Z" duration="0.1875151">
+  <test-suite type="TestSuite" id="1691" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="607" result="Passed" start-time="2026-12-05 13:56:44Z" end-time="2026-12-05 13:56:44Z" duration="0.187515" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2367" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261205/glm-h05-104/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="568" result="Passed" start-time="2026-12-05 13:56:44Z" end-time="2026-12-05 13:56:44Z" duration="0.179049" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="30360" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2368" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="566" result="Passed" start-time="2026-12-05 13:56:44Z" end-time="2026-12-05 13:56:44Z" duration="0.177406" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2369" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="566" result="Passed" start-time="2026-12-05 13:56:44Z" end-time="2026-12-05 13:56:44Z" duration="0.174303" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2371" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="541" result="Passed" start-time="2026-12-05 13:56:44Z" end-time="2026-12-05 13:56:44Z" duration="0.171240" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1855" name="FingertipIkHostRouteTests" fullname="Neuralife.VirtualHand.Tests.FingertipIkHostRouteTests" classname="Neuralife.VirtualHand.Tests.FingertipIkHostRouteTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-05 13:56:44Z" end-time="2026-12-05 13:56:44Z" duration="0.033202" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1856" name="Proposal_ReachesSoleDriverEndpoint_ThroughProductionRoute" fullname="Neuralife.VirtualHand.Tests.FingertipIkHostRouteTests.Proposal_ReachesSoleDriverEndpoint_ThroughProductionRoute" methodname="Proposal_ReachesSoleDriverEndpoint_ThroughProductionRoute" classname="Neuralife.VirtualHand.Tests.FingertipIkHostRouteTests" runstate="Runnable" seed="187551563" result="Passed" start-time="2026-12-05 13:56:44Z" end-time="2026-12-05 13:56:44Z" duration="0.025654" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1873" name="FingertipTargetLabBuilderTests" fullname="Neuralife.VirtualHand.Tests.FingertipTargetLabBuilderTests" classname="Neuralife.VirtualHand.Tests.FingertipTargetLabBuilderTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-05 13:56:44Z" end-time="2026-12-05 13:56:44Z" duration="0.118461" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1875" name="Bridge_ServesManualCategory_AndNullWithoutTargets" fullname="Neuralife.VirtualHand.Tests.FingertipTargetLabBuilderTests.Bridge_ServesManualCategory_AndNullWithoutTargets" methodname="Bridge_ServesManualCategory_AndNullWithoutTargets" classname="Neuralife.VirtualHand.Tests.FingertipTargetLabBuilderTests" runstate="Runnable" seed="754442316" result="Passed" start-time="2026-12-05 13:56:44Z" end-time="2026-12-05 13:56:44Z" duration="0.000525" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1874" name="Build_CreatesDeterministicTwoHandLab_WithHandlesAndBridge" fullname="Neuralife.VirtualHand.Tests.FingertipTargetLabBuilderTests.Build_CreatesDeterministicTwoHandLab_WithHandlesAndBridge" methodname="Build_CreatesDeterministicTwoHandLab_WithHandlesAndBridge" classname="Neuralife.VirtualHand.Tests.FingertipTargetLabBuilderTests" runstate="Runnable" seed="32265889" result="Passed" start-time="2026-12-05 13:56:44Z" end-time="2026-12-05 13:56:44Z" duration="0.116357" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1876" name="FingertipTargetLabTests" fullname="Neuralife.VirtualHand.Tests.FingertipTargetLabTests" classname="Neuralife.VirtualHand.Tests.FingertipTargetLabTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-05 13:56:44Z" end-time="2026-12-05 13:56:44Z" duration="0.010950" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1880" name="ClearAll_LabContributesNothing" fullname="Neuralife.VirtualHand.Tests.FingertipTargetLabTests.ClearAll_LabContributesNothing" methodname="ClearAll_LabContributesNothing" classname="Neuralife.VirtualHand.Tests.FingertipTargetLabTests" runstate="Runnable" seed="1789174640" result="Passed" start-time="2026-12-05 13:56:44Z" end-time="2026-12-05 13:56:44Z" duration="0.002427" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1879" name="ClearTarget_OtherFingersKeepTheirResults" fullname="Neuralife.VirtualHand.Tests.FingertipTargetLabTests.ClearTarget_OtherFingersKeepTheirResults" methodname="ClearTarget_OtherFingersKeepTheirResults" classname="Neuralife.VirtualHand.Tests.FingertipTargetLabTests" runstate="Runnable" seed="2084835821" result="Passed" start-time="2026-12-05 13:56:44Z" end-time="2026-12-05 13:56:44Z" duration="0.002180" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1882" name="InvalidSide_IsRefused" fullname="Neuralife.VirtualHand.Tests.FingertipTargetLabTests.InvalidSide_IsRefused" methodname="InvalidSide_IsRefused" classname="Neuralife.VirtualHand.Tests.FingertipTargetLabTests" runstate="Runnable" seed="190917800" result="Passed" start-time="2026-12-05 13:56:44Z" end-time="2026-12-05 13:56:44Z" duration="0.000651" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1878" name="SetTarget_NonFinite_IsRefused" fullname="Neuralife.VirtualHand.Tests.FingertipTargetLabTests.SetTarget_NonFinite_IsRefused" methodname="SetTarget_NonFinite_IsRefused" classname="Neuralife.VirtualHand.Tests.FingertipTargetLabTests" runstate="Runnable" seed="2109734603" result="Passed" start-time="2026-12-05 13:56:44Z" end-time="2026-12-05 13:56:44Z" duration="0.000363" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1877" name="SetTarget_Reaches_AndResidualIsReported" fullname="Neuralife.VirtualHand.Tests.FingertipTargetLabTests.SetTarget_Reaches_AndResidualIsReported" methodname="SetTarget_Reaches_AndResidualIsReported" classname="Neuralife.VirtualHand.Tests.FingertipTargetLabTests" runstate="Runnable" seed="80085784" result="Passed" start-time="2026-12-05 13:56:44Z" end-time="2026-12-05 13:56:44Z" duration="0.001619" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1881" name="UnreachableTarget_IsReportedNotShownAsReached" fullname="Neuralife.VirtualHand.Tests.FingertipTargetLabTests.UnreachableTarget_IsReportedNotShownAsReached" methodname="UnreachableTarget_IsReportedNotShownAsReached" classname="Neuralife.VirtualHand.Tests.FingertipTargetLabTests" runstate="Runnable" seed="2082770299" result="Passed" start-time="2026-12-05 13:56:44Z" end-time="2026-12-05 13:56:44Z" duration="0.000324" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
