@@ -1,0 +1,78 @@
+{
+ "task": "GLM-H08-111",
+ "run": "r1 (READY first delivery: bounded non-grasp push/slide/pull)",
+ "generated_at": "2026-12-05T23:14:40+08:00",
+ "test_filter": "Neuralife.VirtualHand.Tests.NonGraspMotionProcessorTests",
+ "platform": "PlayMode",
+ "unity": "2022.3.62f3c1",
+ "total": "13",
+ "passed": "13",
+ "failed": "0",
+ "cases": [
+  {
+   "name": "Cancel_StopsWithinOneStep",
+   "result": "Passed",
+   "duration_ms": 9.97
+  },
+  {
+   "name": "CancelOnLoss_ClearsAndStops",
+   "result": "Passed",
+   "duration_ms": 0.26
+  },
+  {
+   "name": "ContactLoss_NextStepIsTerminatingZero",
+   "result": "Passed",
+   "duration_ms": 2.4
+  },
+  {
+   "name": "KinematicOrMissingRigidbody_IsNotApplicable",
+   "result": "Passed",
+   "duration_ms": 0.53
+  },
+  {
+   "name": "NonFiniteDisplacement_IsRefused",
+   "result": "Passed",
+   "duration_ms": 0.61
+  },
+  {
+   "name": "NoPathEverClaimsOwnership",
+   "result": "Passed",
+   "duration_ms": 0.44
+  },
+  {
+   "name": "Pull_AlongAxis_FollowsSignedAxis_AndCapped",
+   "result": "Passed",
+   "duration_ms": 1.06
+  },
+  {
+   "name": "Pull_OffAxis_IsRefused",
+   "result": "Passed",
+   "duration_ms": 0.36
+  },
+  {
+   "name": "Pull_WithoutAxis_IsRefused",
+   "result": "Passed",
+   "duration_ms": 0.12
+  },
+  {
+   "name": "Push_AgainstNormal_IsRefusedAndCapped_WhenAlong",
+   "result": "Passed",
+   "duration_ms": 0.29
+  },
+  {
+   "name": "Push_DegenerateNormal_IsRefused",
+   "result": "Passed",
+   "duration_ms": 0.15
+  },
+  {
+   "name": "Slide_NeverPushesThroughTheNormal",
+   "result": "Passed",
+   "duration_ms": 0.3
+  },
+  {
+   "name": "UncontrolledObject_ThreeKindsStayDistinct",
+   "result": "Passed",
+   "duration_ms": 0.42
+  }
+ ]
+}

@@ -1,0 +1,316 @@
+// GLM-H08-111: bounded non-grasp motion (push/slide/constrained pull).
+// Spec-mandated coverage: degenerate/reversed normals, kinematic and
+// missing rigidbodies, contact loss within one physics step, object
+// reset, off-axis pull refusal, force caps, and the ownership contract
+// (IsOwner stays FALSE through every path — no grasp is established).
+// Run as EditMode: the processor is deterministic math + gating; no
+// physics stepping is required to prove the bounded-command contract.
+using System;
+using NUnit.Framework;
+using UnityEngine;
+using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Interaction.NonGrasp;
+
+namespace Neuralife.VirtualHand.Tests
+{
+    public class NonGraspMotionProcessorTests
+    {
+        static ulong _seq;
+
+        static FingerContactEvent Ev(FingerContactEventType type,
+            FingerContactHand hand, FingerContactFinger finger, int objectId,
+            Vector3 normal, double t)
+        {
+            _seq++;
+            return new FingerContactEvent
+            {
+                Type = type, Hand = hand, Finger = finger, ObjectId = objectId,
+                Point = Vector3.zero, Normal = normal, Time = t,
+                Sequence = _seq, TruthSource = FingerContactTruthSource.EngineCollision,
+                CancelReason = FingerContactCancelReason.None,
+            };
+        }
+
+        static NonGraspMotionProcessor ProcessorWithContact(
+            NonGraspMotionTargetProfile profile, out Vector3 normal)
+        {
+            normal = Vector3.up;
+            var p = new NonGraspMotionProcessor(profile);
+            p.ConsumeAuthorizedEvents(new[]
+            {
+                Ev(FingerContactEventType.Down, FingerContactHand.Right,
+                    FingerContactFinger.Index, profile.ObjectId, normal, 1.0),
+            });
+            return p;
+        }
+
+        // ---- unit: normal degeneracy / reversal --------------------------
+
+        [Test]
+        public void Push_DegenerateNormal_IsRefused()
+        {
+            var profile = new NonGraspMotionTargetProfile(1);
+            var p = ProcessorWithContact(profile, out _);
+            // overwrite the active normal with a degenerate one
+            p.ConsumeAuthorizedEvents(new[]
+            {
+                Ev(FingerContactEventType.Held, FingerContactHand.Right,
+                    FingerContactFinger.Index, 1, Vector3.zero, 2.0),
+            });
+            p.SetUserDisplacement(new Vector3(0f, 0.01f, 0f));
+            var cmd = p.Step(NonGraspMotionKind.Push, null);
+            Assert.That(cmd.Refusal, Is.EqualTo(NonGraspMotionRefusal.DegenerateNormal));
+            Assert.That(cmd.Force, Is.EqualTo(Vector3.zero));
+        }
+
+        [Test]
+        public void Push_AgainstNormal_IsRefusedAndCapped_WhenAlong()
+        {
+            var profile = new NonGraspMotionTargetProfile(1);
+            var p = ProcessorWithContact(profile, out var normal);
+            // displacement AGAINST the normal: refused
+            p.SetUserDisplacement(-normal * 0.01f);
+            var refused = p.Step(NonGraspMotionKind.Push, null);
+            Assert.That(refused.Refusal, Is.EqualTo(NonGraspMotionRefusal.ReversedNormal));
+            Assert.That(refused.Force, Is.EqualTo(Vector3.zero));
+
+            // displacement ALONG the normal: bounded by MaxForceN
+            p.SetUserDisplacement(normal * 100f); // 400 N unbounded; cap 10
+            var capped = p.Step(NonGraspMotionKind.Push, null);
+            Assert.That(capped.Force.magnitude,
+                Is.EqualTo(profile.MaxForceN).Within(1e-4f),
+                "the force cap bounds the push regardless of displacement");
+            Assert.That(Vector3.Dot(capped.Force, normal), Is.GreaterThan(0f));
+        }
+
+        // ---- unit: slide strips the normal component ---------------------
+
+        [Test]
+        public void Slide_NeverPushesThroughTheNormal()
+        {
+            var profile = new NonGraspMotionTargetProfile(1);
+            var p = ProcessorWithContact(profile, out var normal);
+            // displacement ALONG the normal only: the tangent projection is
+            // zero, so the slide command carries no force
+            p.SetUserDisplacement(normal * 0.05f);
+            var cmd = p.Step(NonGraspMotionKind.Slide, null);
+            Assert.That(cmd.Force.magnitude, Is.LessThan(1e-6f),
+                "a purely normal displacement must not slide");
+        }
+
+        // ---- unit: constrained pull axis gating --------------------------
+
+        [Test]
+        public void Pull_OffAxis_IsRefused()
+        {
+            var profile = new NonGraspMotionTargetProfile(1)
+            { LocalPullAxis = new Vector3(0f, 0f, 1f) };
+            var p = ProcessorWithContact(profile, out _);
+            var go = new GameObject("drawer");
+            go.transform.rotation = Quaternion.identity;
+            try
+            {
+                // mostly sideways along world X: off the declared Z axis
+                p.SetUserDisplacement(new Vector3(0.2f, 0f, 0.01f));
+                var cmd = p.Step(NonGraspMotionKind.ConstrainedPull, go.transform);
+                Assert.That(cmd.Refusal, Is.EqualTo(NonGraspMotionRefusal.OffAxis));
+                Assert.That(cmd.Force, Is.EqualTo(Vector3.zero));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(go); }
+        }
+
+        [Test]
+        public void Pull_AlongAxis_FollowsSignedAxis_AndCapped()
+        {
+            var profile = new NonGraspMotionTargetProfile(1)
+            { LocalPullAxis = new Vector3(0f, 0f, 1f) };
+            var p = ProcessorWithContact(profile, out _);
+            var go = new GameObject("drawer");
+            try
+            {
+                p.SetUserDisplacement(new Vector3(0f, 0f, 100f)); // cap 15 N
+                var pull = p.Step(NonGraspMotionKind.ConstrainedPull, go.transform);
+                Assert.That(pull.Refusal, Is.EqualTo(NonGraspMotionRefusal.None));
+                Assert.That(pull.Force.magnitude,
+                    Is.EqualTo(profile.MaxPullForceN).Within(1e-4f));
+                Assert.That(Vector3.Dot(pull.Force, Vector3.forward), Is.GreaterThan(0f));
+
+                // pushing back: the sign follows the displacement
+                p.SetUserDisplacement(new Vector3(0f, 0f, -100f));
+                var pushBack = p.Step(NonGraspMotionKind.ConstrainedPull, go.transform);
+                Assert.That(Vector3.Dot(pushBack.Force, Vector3.forward), Is.LessThan(0f));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(go); }
+        }
+
+        [Test]
+        public void Pull_WithoutAxis_IsRefused()
+        {
+            var profile = new NonGraspMotionTargetProfile(1); // no LocalPullAxis
+            var p = ProcessorWithContact(profile, out _);
+            p.SetUserDisplacement(Vector3.forward * 0.01f);
+            var cmd = p.Step(NonGraspMotionKind.ConstrainedPull, null);
+            Assert.That(cmd.Refusal, Is.EqualTo(NonGraspMotionRefusal.NoPullAxis));
+        }
+
+        // ---- unit: rigidbody gating ---------------------------------------
+
+        [Test]
+        public void KinematicOrMissingRigidbody_IsNotApplicable()
+        {
+            var go = new GameObject("kinematic body");
+            try
+            {
+                var rb = go.AddComponent<Rigidbody>();
+                rb.isKinematic = true;
+                Assert.That(NonGraspMotionProcessor.CanApplyTo(rb), Is.False,
+                    "kinematic bodies refuse forces");
+
+                Assert.That(NonGraspMotionProcessor.CanApplyTo(null), Is.False,
+                    "a missing body refuses forces");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(go); }
+
+            // separate GameObject: AddComponent<Rigidbody> returns null when
+            // the component already exists on the same object
+            var go2 = new GameObject("dynamic body");
+            try
+            {
+                var dynamic = go2.AddComponent<Rigidbody>();
+                dynamic.isKinematic = false;
+                Assert.That(NonGraspMotionProcessor.CanApplyTo(dynamic), Is.True,
+                    "dynamic bodies accept the bounded force");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(go2); }
+        }
+
+        // ---- unit: contact loss stops within ONE step ---------------------
+
+        [Test]
+        public void ContactLoss_NextStepIsTerminatingZero()
+        {
+            var profile = new NonGraspMotionTargetProfile(1);
+            var p = ProcessorWithContact(profile, out var normal);
+            p.SetUserDisplacement(normal * 0.01f);
+            var active = p.Step(NonGraspMotionKind.Push, null);
+            Assert.That(active.Force.magnitude, Is.GreaterThan(0f),
+                "precondition: an active episode produces force");
+
+            // Up: the episode ends; the NEXT step terminates with zero force
+            p.ConsumeAuthorizedEvents(new[]
+            {
+                Ev(FingerContactEventType.Up, FingerContactHand.Right,
+                    FingerContactFinger.Index, 1, normal, 2.0),
+            });
+            p.SetUserDisplacement(normal * 0.01f);
+            var stopped = p.Step(NonGraspMotionKind.Push, null);
+            Assert.That(stopped.Terminates, Is.True,
+                "after contact loss the step terminates");
+            Assert.That(stopped.Force, Is.EqualTo(Vector3.zero),
+                "a terminating step applies zero force (one-step stop)");
+            Assert.That(stopped.Refusal, Is.EqualTo(NonGraspMotionRefusal.NoContact));
+        }
+
+        [Test]
+        public void Cancel_StopsWithinOneStep()
+        {
+            var profile = new NonGraspMotionTargetProfile(1);
+            var p = ProcessorWithContact(profile, out var normal);
+            p.ConsumeAuthorizedEvents(new[]
+            {
+                Ev(FingerContactEventType.Cancel, FingerContactHand.Right,
+                    FingerContactFinger.Index, 1, normal, 2.0),
+            });
+            p.SetUserDisplacement(normal * 0.01f);
+            var cmd = p.Step(NonGraspMotionKind.Slide, null);
+            Assert.That(cmd.Terminates, Is.True);
+            Assert.That(cmd.Force, Is.EqualTo(Vector3.zero));
+            Assert.That(p.HasActiveContact, Is.False);
+        }
+
+        // ---- unit: object reset / out-of-band cancel -----------------------
+
+        [Test]
+        public void CancelOnLoss_ClearsAndStops()
+        {
+            var profile = new NonGraspMotionTargetProfile(1);
+            var p = ProcessorWithContact(profile, out var normal);
+            Assert.That(p.HasActiveContact, Is.True);
+
+            p.CancelOnLoss(); // e.g. the object was reset/teleported
+            Assert.That(p.HasActiveContact, Is.False);
+            p.SetUserDisplacement(normal * 0.01f);
+            var cmd = p.Step(NonGraspMotionKind.Push, null);
+            Assert.That(cmd.Terminates, Is.True);
+            Assert.That(cmd.Force, Is.EqualTo(Vector3.zero));
+        }
+
+        // ---- unit: non-finite input refused --------------------------------
+
+        [Test]
+        public void NonFiniteDisplacement_IsRefused()
+        {
+            var profile = new NonGraspMotionTargetProfile(1);
+            var p = ProcessorWithContact(profile, out _);
+            Assert.Throws<ArgumentException>(() =>
+                p.SetUserDisplacement(new Vector3(float.NaN, 0f, 0f)));
+            Assert.Throws<ArgumentException>(() =>
+                p.SetUserDisplacement(new Vector3(0f, float.PositiveInfinity, 0f)));
+        }
+
+        // ---- integration: the ownership contract ---------------------------
+
+        [Test]
+        public void NoPathEverClaimsOwnership()
+        {
+            var profile = new NonGraspMotionTargetProfile(1)
+            { LocalPullAxis = Vector3.forward };
+            var p = new NonGraspMotionProcessor(profile);
+            Assert.That(p.IsOwner, Is.False, "a fresh processor owns nothing");
+
+            p.ConsumeAuthorizedEvents(new[]
+            {
+                Ev(FingerContactEventType.Down, FingerContactHand.Right,
+                    FingerContactFinger.Thumb, 1, Vector3.up, 1.0),
+            });
+            Assert.That(p.IsOwner, Is.False, "contact does NOT establish ownership");
+
+            p.SetUserDisplacement(Vector3.up * 0.01f);
+            p.Step(NonGraspMotionKind.Push, null);
+            p.Step(NonGraspMotionKind.Slide, null);
+            Assert.That(p.IsOwner, Is.False, "motion does NOT establish ownership");
+
+            p.CancelOnLoss();
+            Assert.That(p.IsOwner, Is.False, "even after cancel, no ownership");
+        }
+
+        [Test]
+        public void UncontrolledObject_ThreeKindsStayDistinct()
+        {
+            // same object, three kinds: the commands must differ in KIND and
+            // direction — no hidden coupling between the control paths.
+            var profile = new NonGraspMotionTargetProfile(1)
+            { LocalPullAxis = new Vector3(0f, 0f, 1f) };
+            var p = ProcessorWithContact(profile, out var normal);
+            var go = new GameObject("obj");
+            try
+            {
+                p.SetUserDisplacement(normal * 0.02f + Vector3.forward * 0.02f);
+                var push = p.Step(NonGraspMotionKind.Push, go.transform);
+                var slide = p.Step(NonGraspMotionKind.Slide, go.transform);
+                var pull = p.Step(NonGraspMotionKind.ConstrainedPull, go.transform);
+
+                Assert.That(push.Kind, Is.EqualTo(NonGraspMotionKind.Push));
+                Assert.That(slide.Kind, Is.EqualTo(NonGraspMotionKind.Slide));
+                Assert.That(pull.Kind, Is.EqualTo(NonGraspMotionKind.ConstrainedPull));
+
+                // push acts on the normal, slide is tangent, pull is axial
+                Assert.That(Vector3.Dot(push.Force, normal), Is.GreaterThan(0f));
+                Assert.That(Mathf.Approximately(
+                    Vector3.Dot(slide.Force, normal), 0f), Is.True,
+                    "slide force is purely tangent");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(go); }
+        }
+    }
+}
