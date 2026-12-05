@@ -169,6 +169,48 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(metrics.Right.RomRad, Is.EqualTo(0.2d).Within(1e-9));
         }
 
+        // ---- r3 (review): the two named counterexamples --------------------
+
+        [Test]
+        public void Smoothness_ExactConstantVelocity_ScoresZero_NotNaN()
+        {
+            var adapter = new WristRehabTaskAdapter();
+            adapter.BeginTrial("t", SeatedSide.Left, WristDof.FlexionExtension, 0d);
+            // the review counterexample (calibration-scaled): exactly
+            // representable constant-velocity angles with integral 0 —
+            // must score 0, not NaN. The raw 1 rad endpoint would be
+            // refused by the +0.9 calibration limit, so the trace spans
+            // 0..0.9 at constant velocity (0.25 rad/s, 0.225 s intervals).
+            double[] angles = { 0d, 0.225d, 0.45d, 0.675d, 0.9d };
+            for (int i = 0; i < angles.Length; i++)
+                adapter.RecordAuthorizedWristOutput(
+                    Measured(SeatedSide.Left, angles[i], 0.225d * i));
+            adapter.EndTrial(out var metrics);
+            Assert.That(metrics.Left.SmoothnessNjs, Is.EqualTo(0d).Within(1e-12),
+                "zero jerk integral is a perfectly smooth trace: score 0");
+            Assert.That(metrics.Left.RomRad, Is.EqualTo(0.9d).Within(1e-9));
+        }
+
+        [Test]
+        public void Smoothness_CyclicTrace_ScoresOnSampledBand()
+        {
+            var adapter = new WristRehabTaskAdapter();
+            adapter.BeginTrial("t", SeatedSide.Left, WristDof.FlexionExtension, 0d);
+            // the review's cyclic trace: endpoint amplitude 0, nonzero ROM —
+            // must be scoreable (not NaN) and smoothness must be finite.
+            double[] angles = { 0d, 0.25d, 0.5d, 0.25d, 0d };
+            for (int i = 0; i < angles.Length; i++)
+                adapter.RecordAuthorizedWristOutput(
+                    Measured(SeatedSide.Left, angles[i], i));
+            adapter.EndTrial(out var metrics);
+            Assert.That(metrics.Left.RomRad, Is.EqualTo(0.5d).Within(1e-9),
+                "the sampled band carries the ROM even with 0 endpoints");
+            Assert.That(metrics.Left.SmoothnessNjs, Is.Not.NaN,
+                "a cyclic trace is scoreable on its sampled band");
+            Assert.That(metrics.Left.SmoothnessNjs, Is.GreaterThan(0d),
+                "an out-and-back trace has nonzero jerk, scored against ROM");
+        }
+
         [Test]
         public void MissingSide_IsUnavailable_NeverZero()
         {

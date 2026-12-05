@@ -422,13 +422,23 @@ namespace Neuralife.VirtualHand.Experiments.WristRehab
         /// where the integral is evaluated numerically over EVERY
         /// consecutive velocity triple (the loop advances by ONE velocity,
         /// not two — the previous i+=2 skipped every other interval,
-        /// returning 0 for samples whose final interval carried all the
-        /// motion). Dimensional analysis under time-scale k (t' = k*t):
-        /// jerk' = jerk/k^3, integral' = integral/k^5, T'^5 = k^5*T^5 — the
-        /// product is INVARIANT; under amplitude scale a (angle' = a*angle):
-        /// integral' = a^2*integral, ROM'^2 = a^2*ROM^2 — INVARIANT.
-        /// Degenerate inputs (too few samples, zero duration, zero ROM,
-        /// zero interval) return NaN — unavailable, never a fabricated 0.
+        /// <summary>
+        /// Normalized jerk score (r3): the classic Hogan-form NJS —
+        /// NJS = sqrt( (T⁵ / ROM²) · (1/(T)) · ∫ jerk² dt ) evaluated over
+        /// the RECORDED sampling band. Conventions fixed for acceptance:
+        ///   - ROM is the SAMPLED BAND max−min (matching the reported RomRad
+        ///     metric), NOT the endpoint-to-endpoint difference — a cyclic
+        ///     trace (out and back, zero endpoint amplitude) is scoreable;
+        ///   - a zero INTEGRAL means a perfectly smooth (constant-velocity)
+        ///     trace and scores 0 — NaN is reserved for inputs where smoothness
+        ///     is UNDEFINED (too few samples, zero duration, zero sampled band,
+        ///     zero sampling interval);
+        ///   - jerk is formed by differencing velocities TWICE (angle ->
+        ///     velocity -> acceleration -> jerk), each velocity centered on
+        ///     its sampling interval midpoint.
+        /// Dimensional invariance under time-scale k (t' = k*t): jerk' =
+        /// jerk/k³, ∫' = ∫/k⁵, T'⁵ = k⁵T⁵, so T⁵·∫ is invariant. Under
+        /// amplitude scale a: ∫' = a²·∫, ROM'² = a²·ROM² — invariant.
         /// </summary>
         static double NormalizedJerk(List<WristRehabSample> side)
         {
@@ -436,8 +446,16 @@ namespace Neuralife.VirtualHand.Experiments.WristRehab
             double duration = side[side.Count - 1].TimeS - side[0].TimeS;
             if (duration <= 1e-9) return double.NaN; // zero denominator
 
-            double rom = side[side.Count - 1].AngleRad - side[0].AngleRad;
-            if (Math.Abs(rom) < 1e-9) return double.NaN; // zero amplitude
+            // r3: ROM over the SAMPLED BAND (max-min), matching RomRad —
+            // cyclic traces (endpoint amplitude 0) stay scoreable.
+            double min = double.PositiveInfinity, max = double.NegativeInfinity;
+            foreach (var s in side)
+            {
+                if (s.AngleRad < min) min = s.AngleRad;
+                if (s.AngleRad > max) max = s.AngleRad;
+            }
+            double rom = max - min;
+            if (rom < 1e-9) return double.NaN; // zero sampled band: undefined
 
             // velocities on interval midpoints
             int velocityCount = side.Count - 1;
@@ -468,8 +486,9 @@ namespace Neuralife.VirtualHand.Experiments.WristRehab
                 if (width <= 1e-9) return double.NaN;
                 integral += jerk * jerk * width;
             }
-            if (integral <= 0d) return double.NaN; // no evaluable jerk interval
 
+            // r3: a zero integral is a PERFECTLY SMOOTH trace (constant
+            // velocity) — score 0, never NaN.
             double normalized = Math.Sqrt(
                 duration * duration * duration * duration * duration *
                 integral / (rom * rom));
