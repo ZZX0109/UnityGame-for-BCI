@@ -42,6 +42,9 @@ namespace Neuralife.VirtualHand.H05
         public string SegmentKey;
         /// <summary>Elena bone path carrying the retarget (child end).</summary>
         public string TargetBonePath;
+        /// <summary>Source skeleton joint id (1-based) driving this segment;
+        /// the explicit mapping, not the target bone array order.</summary>
+        public int SourceJointId;
         /// <summary>Explicit bounded scale override; 1 = identity.</summary>
         [Range(0.1f, 2f)] public float ScaleOverride = 1f;
     }
@@ -51,6 +54,7 @@ namespace Neuralife.VirtualHand.H05
     {
         public string SegmentKey;
         public string TargetBonePath;
+        public int SourceJointId;
         public bool Mapped;
         public string Refusal;
         public double SourceLengthMeters;
@@ -118,6 +122,7 @@ namespace Neuralife.VirtualHand.H05
                 {
                     SegmentKey = binding.SegmentKey,
                     TargetBonePath = binding.TargetBonePath,
+                    SourceJointId = binding.SourceJointId,
                 };
                 if (string.IsNullOrWhiteSpace(binding.SegmentKey) ||
                     !profile.Segments.TryGetValue(binding.SegmentKey,
@@ -170,25 +175,49 @@ namespace Neuralife.VirtualHand.H05
 
         /// <summary>
         /// Retarget a REAL source pose through the accepted H05-101
-        /// runtime. sourceJointIdToLocal carries the source motion as
-        /// joint-id to local-quaternion pairs; the rig bone at slot i
-        /// consumes the source joint (i+1) when present, falling back to
-        /// the rig open pose only for joints the source does not drive.
-        /// The source-local and source-bind arguments to the accepted
-        /// RetargetJoint stay DISTINCT, so the source motion actually
-        /// changes the proposal (hour17: passing openLocal as both made
-        /// the output the target open pose regardless of source motion).
+        /// runtime, GOVERNED BY THE ACCEPTED MAPPING (r3): each mapped
+        /// segment pairs a source skeleton joint (SourceJointId) with an
+        /// Elena target bone (TargetBonePath), so the explicit 14-segment
+        /// source-to-target key mapping — not the target bone array
+        /// order — decides which source joint drives which target bone.
+        /// The source bind comes from the SOURCE skeleton
+        /// (sourceJointIdToBindLocal), distinct from the target open
+        /// pose: delta = srcLocal * conj(srcBind) and the proposal is
+        /// delta * targetOpenLocal. A target bone whose bound source
+        /// joint is not present in the source maps keeps the open pose
+        /// (provenance "bind") — never guessed from another joint.
         /// No Transform is written.
         /// </summary>
         public System.Collections.Generic.Dictionary<string, Quaternion>
             ProposeRetargetedLocalRotations(
             ElenaNativeRigProfile targetRig,
-            System.Collections.Generic.IReadOnlyDictionary<int, Quaternion> sourceJointIdToLocal)
+            GLMH05103RetargetReport mapping,
+            System.Collections.Generic.IReadOnlyDictionary<int, Quaternion> sourceJointIdToLocal,
+            System.Collections.Generic.IReadOnlyDictionary<int, Quaternion> sourceJointIdToBindLocal)
         {
             if (targetRig == null)
                 throw new ArgumentNullException(nameof(targetRig));
+            if (mapping == null)
+                throw new ArgumentNullException(nameof(mapping));
             if (sourceJointIdToLocal == null)
                 throw new ArgumentNullException(nameof(sourceJointIdToLocal));
+            if (sourceJointIdToBindLocal == null)
+                throw new ArgumentNullException(nameof(sourceJointIdToBindLocal));
+            if (mapping.Refusal != GLMH05103Refusal.None)
+                throw new ArgumentException(
+                    "the mapping carries unresolved refusals (" +
+                    mapping.Refusal + "): resolve the configuration " +
+                    "before proposing", nameof(mapping));
+
+            // The explicit source-to-target key mapping, resolved to
+            // target-path -> source-joint pairs (duplicate target paths:
+            // the last binding wins and is reported by the mapping).
+            var targetPathToSourceJoint =
+                new System.Collections.Generic.Dictionary<string, int>(
+                    StringComparer.Ordinal);
+            foreach (var m in mapping.Segments)
+                if (m.Mapped && !string.IsNullOrEmpty(m.TargetBonePath))
+                    targetPathToSourceJoint[m.TargetBonePath] = m.SourceJointId;
 
             string[] bonePaths;
             var runtime = GLMH05101Runtime.FromElenaProfile(targetRig, out bonePaths);
@@ -201,12 +230,23 @@ namespace Neuralife.VirtualHand.H05
             {
                 var bone = targetRig.bones[i];
                 int jointId = i + 1; // runtime joint ids are 1-based
-                Quaternion sourceLocal = sourceJointIdToLocal.TryGetValue(jointId,
-                    out var source) ? source : bone.openLocal;
-                // Distinct source-local and source-bind: the bind
-                // compensation converts the SOURCE motion into the target
-                // frame, so the proposal depends on the source pose.
-                runtime.RetargetJoint(jointId, sourceLocal, bone.openLocal);
+                Quaternion sourceLocal = bone.openLocal;
+                Quaternion sourceBind = bone.openLocal;
+                if (targetPathToSourceJoint.TryGetValue(bone.path,
+                        out var sourceJoint) &&
+                    sourceJointIdToLocal.TryGetValue(sourceJoint,
+                        out var srcLocal) &&
+                    sourceJointIdToBindLocal.TryGetValue(sourceJoint,
+                        out var srcBind))
+                {
+                    // Distinct source-local and source-bind: the bind
+                    // compensation converts the SOURCE motion into the
+                    // target frame, so the proposal depends on the
+                    // source pose and the source's own declared bind.
+                    sourceLocal = srcLocal;
+                    sourceBind = srcBind;
+                }
+                runtime.RetargetJoint(jointId, sourceLocal, sourceBind);
                 result[bone.path] = runtime.LocalRotation(jointId);
             }
             return result;

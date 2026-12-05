@@ -1,10 +1,13 @@
-// GLM-H05-103: configurable retarget mapping tests. r2 (hour17 rework)
-// semantics: (1) retarget proposals are a function of the SOURCE motion —
-// an empty source map yields exactly the open pose and a driven map
-// yields exactly the injected source local (bind == target-bind); (2)
-// per-segment residuals read REAL target geometry from a live rig
-// instance — no hardcoded lengths — on both hands with all 14 frozen
-// segments. The r1 mapping/refusal contract is kept unchanged.
+// GLM-H05-103: configurable retarget mapping tests. r3 (review rework)
+// semantics: (1) retarget proposals are GOVERNED BY THE ACCEPTED MAPPING
+// — each binding pairs a source skeleton joint (SourceJointId) with an
+// Elena target bone, and the source bind comes from the source skeleton,
+// distinct from the target open pose; (2) an empty or undriven source
+// map yields exactly the open pose — never a guessed joint; (3) per-
+// segment residuals read REAL target geometry from a live rig instance
+// on the real right rig and a SYNTHETIC left mirror (labelled as such —
+// no independent left asset ships). The r1 mapping/refusal contract is
+// kept unchanged.
 using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
@@ -86,6 +89,7 @@ namespace Neuralife.VirtualHand.Tests
                 {
                     SegmentKey = hand + ":" + ProfileKeys[i],
                     TargetBonePath = path,
+                    SourceJointId = i + 1, // source joints 1..14
                 };
             }
             return bindings;
@@ -277,12 +281,14 @@ namespace Neuralife.VirtualHand.Tests
                 openLocals[i] = rig.bones[i].openLocal;
 
             var adapter = new GLMH05103RetargetAdapter(SeatedHandSide.Right,
-                new GLMH05103SegmentBinding[0]);
+                FourteenBindings(rig, "right"));
+            var report = adapter.BuildMapping(BuildProfile(SeatedHandSide.Right));
+            Assert.That(report.Refusal, Is.EqualTo(GLMH05103Refusal.None));
 
-            // (a) Empty source map: every joint falls back to the open
-            // pose, and with the bind compensation equal to the target
-            // bind the proposal IS the open local rotation.
-            var rest = adapter.ProposeRetargetedLocalRotations(rig,
+            // (a) Empty source maps: every bone falls back to the open
+            // pose — the proposal IS the open local rotation.
+            var rest = adapter.ProposeRetargetedLocalRotations(rig, report,
+                new Dictionary<int, Quaternion>(),
                 new Dictionary<int, Quaternion>());
             Assert.That(rest.Count, Is.EqualTo(rig.bones.Length));
             for (int i = 0; i < rig.bones.Length; i++)
@@ -294,41 +300,112 @@ namespace Neuralife.VirtualHand.Tests
                     rig.bones[i].path + " stays at the open pose");
             }
 
-            // (b) A real source pose — 30 degrees of curl around X on
-            // every joint. delta = src * conj(bind); proposal = delta *
-            // bind = src: the source motion provably flows through.
+            // (b) A real source pose — 30 degrees of curl around X on the
+            // 14 MAPPED source joints, with the SOURCE bind declared
+            // identity (distinct from the target open pose): delta =
+            // curl * conj(identity) = curl, so each mapped proposal is
+            // exactly curl composed with its target bind.
             var curl = Quaternion.AngleAxis(30f, Vector3.right);
-            var driven = new Dictionary<int, Quaternion>();
-            for (int jointId = 1; jointId <= rig.bones.Length; jointId++)
-                driven[jointId] = curl;
-            var proposals = adapter.ProposeRetargetedLocalRotations(rig, driven);
-            Assert.That(proposals.Count, Is.EqualTo(rig.bones.Length));
-            for (int i = 0; i < rig.bones.Length; i++)
+            var sourceLocals = new Dictionary<int, Quaternion>();
+            var sourceBinds = new Dictionary<int, Quaternion>();
+            for (int jointId = 1; jointId <= ProfileKeys.Length; jointId++)
             {
-                Assert.That(Quaternion.Angle(proposals[rig.bones[i].path], curl),
+                sourceLocals[jointId] = curl;
+                sourceBinds[jointId] = Quaternion.identity;
+            }
+            var driven = adapter.ProposeRetargetedLocalRotations(rig, report,
+                sourceLocals, sourceBinds);
+            Assert.That(driven.Count, Is.EqualTo(rig.bones.Length));
+            var mappedPaths = new HashSet<string>();
+            foreach (var m in report.Segments)
+            {
+                mappedPaths.Add(m.TargetBonePath);
+                int boneIndex = System.Array.FindIndex(rig.bones,
+                    b => b.path == m.TargetBonePath);
+                var expected = curl * openLocals[boneIndex];
+                Assert.That(Quaternion.Angle(driven[m.TargetBonePath], expected),
                     Is.LessThan(0.01f),
-                    rig.bones[i].path + " proposal is the source local");
-                if (Quaternion.Angle(openLocals[i], curl) > 1f)
-                    Assert.That(Quaternion.Angle(
-                            proposals[rig.bones[i].path], openLocals[i]),
-                        Is.GreaterThan(1f),
-                        rig.bones[i].path + " moved off the open pose");
+                    m.SegmentKey + " proposal is curl composed with the target bind");
+                Assert.That(Quaternion.Angle(driven[m.TargetBonePath],
+                    openLocals[boneIndex]), Is.GreaterThan(1f),
+                    m.SegmentKey + " moved off the open pose");
             }
 
-            // (c) No transform writes: the profile asset is untouched.
+            // (c) A DIFFERENT source pose yields a DIFFERENT proposal on
+            // every mapped bone — the output is a function of the source
+            // motion paired through the explicit key mapping.
+            var steeper = Quaternion.AngleAxis(60f, Vector3.right);
+            for (int jointId = 1; jointId <= ProfileKeys.Length; jointId++)
+                sourceLocals[jointId] = steeper;
+            var steeperProposals = adapter.ProposeRetargetedLocalRotations(rig,
+                report, sourceLocals, sourceBinds);
+            foreach (var path in mappedPaths)
+            {
+                Assert.That(Quaternion.Angle(driven[path],
+                    steeperProposals[path]), Is.GreaterThan(1f),
+                    path + " must distinguish a 30- and a 60-degree source");
+            }
+
+            // (d) No transform writes: the profile asset is untouched.
             for (int i = 0; i < rig.bones.Length; i++)
                 Assert.That(rig.bones[i].openLocal, Is.EqualTo(openLocals[i]));
+        }
+
+        [Test]
+        public void UndrivenSourceJoint_KeepsOpenPose_NotGuessed()
+        {
+            var rig = Resources.Load<ElenaNativeRigProfile>(
+                "Rig/ElenaFF/ElenaNativeRig_R");
+            Assert.That(rig, Is.Not.Null);
+            var bindings = new[]
+            {
+                new GLMH05103SegmentBinding
+                {
+                    SegmentKey = "right:index01",
+                    TargetBonePath = FindBonePath(rig, "index_01"),
+                    SourceJointId = 99, // deliberately absent from the maps
+                },
+            };
+            var adapter = new GLMH05103RetargetAdapter(SeatedHandSide.Right,
+                bindings);
+            var report = adapter.BuildMapping(BuildProfile(SeatedHandSide.Right));
+            Assert.That(report.Refusal, Is.EqualTo(GLMH05103Refusal.None));
+
+            // Source joints 1..14 ARE driven with a real curl: an
+            // implementation that guessed the pairing from the target
+            // bone array position would move the bound bone. It must
+            // keep the open pose instead (provenance "bind").
+            var curl = Quaternion.AngleAxis(30f, Vector3.right);
+            var sourceLocals = new Dictionary<int, Quaternion>();
+            var sourceBinds = new Dictionary<int, Quaternion>();
+            for (int jointId = 1; jointId <= 14; jointId++)
+            {
+                sourceLocals[jointId] = curl;
+                sourceBinds[jointId] = Quaternion.identity;
+            }
+            var proposals = adapter.ProposeRetargetedLocalRotations(rig, report,
+                sourceLocals, sourceBinds);
+            int bound = System.Array.FindIndex(rig.bones,
+                b => b.path == bindings[0].TargetBonePath);
+            Assert.That(Quaternion.Angle(proposals[bindings[0].TargetBonePath],
+                rig.bones[bound].openLocal), Is.LessThan(0.01f),
+                "an undriven source joint keeps the open pose — never guessed");
         }
 
         // ---- r2: hour17 rework — residuals against REAL geometry ----
 
         [Test]
-        public void BothHands_FourteenSegments_MapAndResidual_WithRealGeometry()
+        public void RightReal_LeftSyntheticMirror_FourteenSegments_Residuals()
         {
             var rightRig = Resources.Load<ElenaNativeRigProfile>(
                 "Rig/ElenaFF/ElenaNativeRig_R");
             Assert.That(rightRig, Is.Not.Null,
                 "the real Elena right rig profile exists");
+            // Evidence honesty (r3): NO independent left rig asset ships
+            // with the project — the left side below is a SYNTHETIC
+            // programmatic mirror of the real right profile, labelled as
+            // such in the receipt. It exercises the left-handedness and
+            // left key path only; it is NOT real-left-asset coverage.
             var leftRig = BuildMirroredLeftRig(rightRig);
 
             var rightAdapter = new GLMH05103RetargetAdapter(SeatedHandSide.Right,

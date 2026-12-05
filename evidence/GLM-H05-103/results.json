@@ -4,7 +4,7 @@
   "date": "2026-12-05",
   "runner": "glm-5.3-flash (ZCode GLM-01 run)",
   "baseline": "agent/glm-h05-103-ready-20261205@6f42935 (clean merged H01-104/H05-101 heads)",
-  "specVersion": 3,
+  "specVersion": 4,
   "deliverables": {
     "added": [
       "Assets/VirtualHand/Scripts/H05/glm-h05-103.cs (task-owned: GLMH05103RetargetAdapter + GLMH05103SegmentBinding + typed GLMH05103Refusal vocabulary + GLMH05103RetargetReport)",
@@ -23,16 +23,16 @@
   "testRun": {
     "command": "Unity 2022.3.62f3c1 -batchmode -runTests -testPlatform EditMode -testFilter Neuralife.VirtualHand.Tests.GLMH05103RetargetTests",
     "exitCode": 0,
-    "total": 7,
-    "passed": 7,
+    "total": 8,
+    "passed": 8,
     "failed": 0,
-    "fullRegression": "576/576 EditMode tests passed (same worktree, no -testFilter)",
+    "fullRegression": "577/577 EditMode tests passed (same worktree, no -testFilter)",
     "artifacts": [
-      "evidence/GLM-H05-103/targeted-r2.xml",
-      "evidence/GLM-H05-103/targeted-r2.log"
+      "evidence/GLM-H05-103/targeted-r3.xml",
+      "evidence/GLM-H05-103/targeted-r3.log"
     ]
   },
-  "userCapability": "A hand-shape calibration captured for one person can now DRIVE a different Elena rig: the retarget proposal is a function of the injected source pose (proved by exact-quaternion tests), segment-length residuals are measured against the actual rig transforms on both hands (all 14 segments), and invalid configurations are still typed refusals rather than guesses. No production file was changed.",
+  "userCapability": "A hand-shape calibration captured for one person can now DRIVE a different Elena rig through an explicitly paired source-joint-to-target-bone map: which source joint moves which target bone is decided by the configured mapping (not bone order), the source skeleton declares its own bind, undriven joints stay at the open pose instead of being guessed, and segment-length residuals are measured against the actual rig transforms. No production file was changed.",
   "scopeHonesty": "task-owned new files only; no device/clinical claims; synthetic profiles and the real Elena rig profile only.",
   "rework2": {
     "trigger": "MSG-CODEX-H05-103-REWORK-H17-20261205 (hour17 review findings)",
@@ -46,5 +46,16 @@
       "BothHands_FourteenSegments_MapAndResidual_WithRealGeometry: R (0.03 m instance, 0.03 m profile -> 0 residual) and L (0.036 m instance, 0.024 m profile -> 12 mm residual) with 14/14 mapped segments each; target lengths read from transforms, not assumed."
     ],
     "kept": "r1 mapping/refusal contract unchanged (identity/scale provenance, missing segment, wrong-handed-first, zero-scale refusals)."
+  },
+  "rework3": {
+    "trigger": "review of r2 commit 814ae5e: mapping argument removed; source keyed by target bone array i+1; target openLocal passed as source bind; left test a programmatic mirror without honest labelling",
+    "changes": [
+      "GLMH05103SegmentBinding gains SourceJointId and GLMH05103SegmentMapping carries it through: the accepted mapping argument is back in ProposeRetargetedLocalRotations and the explicit source-to-target key mapping — not the target bone array order — pairs source joints with Elena bones.",
+      "Source bind comes from the SOURCE skeleton via sourceJointIdToBindLocal, distinct from the target open pose: proposal = srcLocal * conj(srcBind) * targetOpenLocal, evaluated through the accepted H05-101 RetargetJoint.",
+      "A mapped target bone whose bound source joint is absent from the source maps keeps the open pose (provenance bind) — never guessed from another joint; undriven adversarial test with all 14 other joints driven proves it.",
+      "A mapping carrying unresolved refusals is refused outright (ArgumentException), so proposals always flow from an accepted configuration.",
+      "Left-side evidence honestly labelled: the left rig is a SYNTHETIC programmatic mirror (no independent left asset ships); test renamed RightReal_LeftSyntheticMirror_FourteenSegments_Residuals and the receipt says so."
+    ],
+    "kept": "r1/r2 mapping-refusal contract and real-geometry residual semantics unchanged; r2 exact-math assertions now composed through the distinct source bind."
   }
 }
