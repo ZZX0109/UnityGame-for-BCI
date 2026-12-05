@@ -1,0 +1,1 @@
+GLM-H02-104 r8 labeled trace, R hand: per-target outcome + measured post-drive residual; software simulation only

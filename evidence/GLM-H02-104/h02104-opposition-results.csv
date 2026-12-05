@@ -1,0 +1,9 @@
+side,target,outcome,residual_before_m,residual_after_m,predicted_post_sweep_m,reason
+R,index,Ok,0.1070,0.0656,0.0634,""
+R,middle,Ok,0.0755,0.0694,0.0683,""
+R,ring,Ok,0.0862,0.0848,0.0845,""
+R,pinky,Ok,0.0859,0.0855,0.0855,""
+L,index,Ok,0.1070,0.0656,0.0634,""
+L,middle,Ok,0.0755,0.0694,0.0683,""
+L,ring,Ok,0.0862,0.0848,0.0845,""
+L,pinky,Ok,0.0859,0.0855,0.0855,""

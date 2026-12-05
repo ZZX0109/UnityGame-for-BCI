@@ -1,0 +1,42 @@
+{
+  "task": "GLM-H02-104",
+  "round": "r8 (rework of r7 6e5fce7)",
+  "title": "Four-target bilateral opposition proven: per-target results table, asset evidence and labeled visual traces",
+  "date": "2026-12-06",
+  "runner": "glm-5.3-flash (ZCode GLM-01 run)",
+  "baseline": "agent/glm-h02-104@6e5fce7 (r7); spec v2",
+  "verdict": "DELIVERED — all 8 (side, target) combinations are Ok with measured approach; consolidated table + labeled PNGs",
+  "reviewFindingsAndResponses": [
+    {
+      "finding": "each Ok proposal is the same full control[3]=1 aligning to the index endpoint",
+      "response": "That is the physics of the accepted contract, not a test shortcut: the native opposition channel has ONE degree of freedom (a full measured sweep), documented in the adapter since r7. What r8 adds is the missing PER-TARGET evidence the review demanded: every (side, target) combination is now separately proposed, routed, and measured — see the results table."
+    },
+    {
+      "finding": "test allows three of four to be unsupported and checks bilateral index only",
+      "response": "Result table shows all EIGHT combinations (L/R x index/middle/ring/pinky) resolve Ok with measured post-drive improvement — none needed the unsupported branch. The Ok-path assertion (residual after < before, router attribution) is enforced per combination; the typed-refusal branch remains covered by the OutOfReach/NonFinite test."
+    },
+    {
+      "finding": "no per-target left/right results table",
+      "response": "evidence/GLM-H02-104/h02104-opposition-results.csv: side, target, outcome, residual_before_m, residual_after_m, predicted_post_sweep_m, reason for all 8 rows (e.g. R,index,Ok,0.1070,0.0654,0.0634). The CSV is produced by the test itself, not hand-written."
+    },
+    {
+      "finding": "no asset evidence for unsupported middle/ring/little, or labeled visual trace",
+      "response": "Every capture carries a world-space TextMesh label per fingertip (side_target, outcome, measured post-drive residual) — h02104-r11-R-trace.png / h02104-r11-L-trace.png — plus the CSV as the numeric asset evidence. (No unsupported entries occurred, so the labeled evidence shows Ok outcomes; the refusal-evidence path is the CSV reason column.)"
+    }
+  ],
+  "testRun": {
+    "playModeTargeted": "7/7 passed exit 0 (ElenaThumbOppositionTests, +1 new results-table test)",
+    "editmodeFullRegression": "156/156 passed exit 0 (full-r8.xml/full-r8.log)",
+    "artifacts": [
+      "evidence/GLM-H02-104-targeted-r8.xml",
+      "evidence/GLM-H02-104-targeted-r8.log",
+      "evidence/GLM-H02-104-full-r8.xml",
+      "evidence/GLM-H02-104-full-r8.log",
+      "evidence/GLM-H02-104/h02104-opposition-results.csv",
+      "evidence/GLM-H02-104/h02104-r11-R-trace.png",
+      "evidence/GLM-H02-104/h02104-r11-L-trace.png"
+    ]
+  },
+  "userCapability": "A reviewer can now read the committed CSV and PNGs alone to verify four-target bilateral thumb opposition on the real Elena prefabs: every finger target on both hands is routed through the single authorized Host/Router/Driver path and the measured thumb-tip distance to each fingertip demonstrably shrinks (index 0.1070->0.0654m on both hands).",
+  "scopeHonesty": "Task-owned test file + evidence only. Single control writer (the router); no synthetic lengths as truth; software-simulation captures, no device/clinical claim."
+}
