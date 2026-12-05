@@ -281,6 +281,38 @@ namespace Neuralife.VirtualHand.Tests
             finally { UnityEngine.Object.DestroyImmediate(instance); }
         }
 
+        /// <summary>hour18 adversarial: an out-of-range CURRENT channel
+        /// (2.0) must be projected into [0,1], never copied through - the
+        /// v3 contract requires all 20 output controls inside the ROM.</summary>
+        [Test]
+        public void SolveTargets_ProjectsOutOfRangeCurrentChannels()
+        {
+            var provider = StraightProvider(out var rig);
+            try
+            {
+                var current = new float[20];
+                for (int i = 0; i < 20; i++) current[i] = 0.5f;
+                current[0] = 2.0f;  // the reviewer's exact adversarial value
+                current[11] = -1f;  // negative is equally out of range
+
+                var result = provider.SolveTargets(
+                    new[] { Target(1, 0.15f, 0.08f, 0f) }, current);
+                var controls = result.Controls;
+                Assert.That(controls.Length, Is.EqualTo(20));
+                for (int i = 0; i < 20; i++)
+                    Assert.That(controls[i], Is.InRange(0f, 1f),
+                        $"output channel {i} must stay inside the ROM " +
+                        "(current value projected, not copied through)");
+                // The clamped-into-range value is PRESERVED as a clamp,
+                // not discarded: 2.0 -> 1.0, -1 -> 0.
+                Assert.That(controls[0], Is.EqualTo(1f).Within(1e-6f),
+                    "2.0 projects to the ROM ceiling");
+                Assert.That(controls[11], Is.EqualTo(0f).Within(1e-6f),
+                    "-1 projects to the ROM floor");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(rig); }
+        }
+
         // ---- determinism ---------------------------------------------------
 
         [Test]

@@ -552,9 +552,16 @@ namespace Neuralife.VirtualHand.H05
 
             // controls: start from the CURRENT 20 channels (pass-through
             // for everything the solve does not own) and overwrite only
-            // the channels of target-owned DOFs (hour17 r2).
+            // the channels of target-owned DOFs (hour17 r2). hour18: an
+            // out-of-range current channel is PROJECTED into [0,1], not
+            // copied through - the v3 contract requires every output
+            // control inside the ROM, and a value like 2.0 would break
+            // the downstream composer.
             if (currentControls20 != null)
-                Array.Copy(currentControls20, result._controls, 20);
+            {
+                for (int i = 0; i < 20; i++)
+                    result._controls[i] = Mathf.Clamp01(currentControls20[i]);
+            }
             for (int c = 0; c < _dofCount; c++)
                 if (solvedChannels.Contains(c))
                     MapDofToControls(result._controls, c, best[c]);
