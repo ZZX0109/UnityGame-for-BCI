@@ -270,6 +270,67 @@ namespace Neuralife.VirtualHand.Tests
                 "no force may be issued before the confirmed Down");
         }
 
+        // ---- r3 (review): per-finger CONFIRMED membership gates the normal -
+
+        [Test]
+        public void UnconfirmedFingerContact_CannotOverwriteConfirmedNormal()
+        {
+            var profile = new NonGraspMotionTargetProfile(1);
+            var p = ProcessorWithContact(profile, out var normal); // Index Down: up
+            // a DIFFERENT, unconfirmed finger reports raw Contact with a
+            // hijacked diagonal normal - it must not steer the forces
+            p.ConsumeAuthorizedEvents(new[]
+            {
+                Ev(FingerContactEventType.Contact, FingerContactHand.Right,
+                    FingerContactFinger.Middle, 1,
+                    new Vector3(1f, 1f, 0f).normalized, 2.0),
+            });
+            p.SetUserDisplacement(normal * 0.01f);
+            var cmd = p.Step(NonGraspMotionKind.Push, null);
+            // drive*gain = 0.01 * 400, under the 10 N cap
+            Assert.That(cmd.Force, Is.EqualTo(normal * 4f).Within(1e-3f),
+                "the confirmed Index normal must drive the push untouched");
+        }
+
+        [Test]
+        public void HeldFromUnknownFinger_CannotRefreshNormal()
+        {
+            var profile = new NonGraspMotionTargetProfile(1);
+            var p = ProcessorWithContact(profile, out var normal); // Index Down: up
+            // a Held from a finger that NEVER confirmed Down (not in
+            // _contacts) must not refresh the active normal
+            p.ConsumeAuthorizedEvents(new[]
+            {
+                Ev(FingerContactEventType.Held, FingerContactHand.Right,
+                    FingerContactFinger.Middle, 1,
+                    new Vector3(1f, 1f, 0f).normalized, 2.0),
+            });
+            p.SetUserDisplacement(normal * 0.01f);
+            var cmd = p.Step(NonGraspMotionKind.Push, null);
+            Assert.That(cmd.Force, Is.EqualTo(normal * 4f).Within(1e-3f),
+                "a non-member finger's Held must not change force direction");
+        }
+
+        [Test]
+        public void HeldFromConfirmedMember_StillRefreshesNormal()
+        {
+            var profile = new NonGraspMotionTargetProfile(1);
+            var p = ProcessorWithContact(profile, out var normal); // Index Down: up
+            var moved = new Vector3(1f, 1f, 0f).normalized;
+            // the CONFIRMED finger itself moving on the surface: legit refresh
+            p.ConsumeAuthorizedEvents(new[]
+            {
+                Ev(FingerContactEventType.Held, FingerContactHand.Right,
+                    FingerContactFinger.Index, 1, moved, 2.0),
+            });
+            p.SetUserDisplacement(Vector3.up * 0.01f);
+            var cmd = p.Step(NonGraspMotionKind.Push, null);
+            float drive = 0.01f * Vector3.Dot(Vector3.up, moved);
+            Assert.That(cmd.Force, Is.EqualTo(moved * Mathf.Min(drive * 400f, 10f))
+                .Within(1e-3f),
+                "the member finger's Held refreshes the normal normally");
+        }
+
         // ---- r2 (review): displacement is consumed -------------------------
 
         [Test]

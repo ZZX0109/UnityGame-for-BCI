@@ -168,25 +168,26 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
                     // pre-debounce detection and must never qualify)
                     _contacts[e.Hand].Add(e.Finger);
                     _hasContact = true;
-                    _activeNormal = e.Normal.sqrMagnitude > 1e-6f
-                        ? e.Normal.normalized
-                        : Vector3.zero;
+                    _activeNormal = Normalized(e.Normal);
                     break;
                 case FingerContactEventType.Held:
-                    // Held is a confirmed continuation: refresh the normal
-                    _activeNormal = e.Normal.sqrMagnitude > 1e-6f
-                        ? e.Normal.normalized
-                        : Vector3.zero;
+                    // r3 (review): Held refreshes the normal ONLY when the
+                    // emitting finger itself holds a CONFIRMED membership -
+                    // a Held from a finger that never confirmed Down (or
+                    // already lifted) must not steer this object's forces.
+                    if (_contacts[e.Hand].Contains(e.Finger))
+                        _activeNormal = Normalized(e.Normal);
                     break;
                 case FingerContactEventType.Contact:
                     // r2 (review): raw detection BEFORE debounce — it must
-                    // NOT establish contact or re-arm an ended episode. It
-                    // may only refresh the normal while a confirmed contact
-                    // is already active.
-                    if (_hasContact)
-                        _activeNormal = e.Normal.sqrMagnitude > 1e-6f
-                            ? e.Normal.normalized
-                            : Vector3.zero;
+                    // NOT establish contact or re-arm an ended episode.
+                    // r3 (review): the same per-finger confirmed-membership
+                    // gate applies - an unconfirmed finger on the same
+                    // object must never overwrite the confirmed normal used
+                    // by StepPush/Slide (force direction changes without a
+                    // confirmed Down are refused).
+                    if (_contacts[e.Hand].Contains(e.Finger))
+                        _activeNormal = Normalized(e.Normal);
                     break;
                 case FingerContactEventType.Up:
                     _contacts[e.Hand].Remove(e.Finger);
@@ -198,6 +199,9 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
                     break;
             }
         }
+
+        static Vector3 Normalized(Vector3 n) =>
+            n.sqrMagnitude > 1e-6f ? n.normalized : Vector3.zero;
 
         int TotalContacts() =>
             _contacts[FingerContactHand.Left].Count +
