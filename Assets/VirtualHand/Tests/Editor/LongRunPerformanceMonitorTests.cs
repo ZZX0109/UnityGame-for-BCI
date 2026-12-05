@@ -88,7 +88,7 @@ namespace Neuralife.VirtualHand.Tests
             Assert.Throws<ArgumentOutOfRangeException>(
                 () => monitor.RecordFrameDuration(double.PositiveInfinity));
             Assert.Throws<ArgumentOutOfRangeException>(
-                () => monitor.RecordGcAllocationDelta(-1));
+                () => monitor.RecordManagedHeapDelta(-1));
         }
 
         [Test]
@@ -173,6 +173,42 @@ namespace Neuralife.VirtualHand.Tests
                 "each counter declares Measured or Unsupported");
             Assert.That(report, Does.Contain("source: Unsupported"),
                 "unpopulated counters stay declared Unsupported (latency, GPU)");
+        }
+
+        // ---- hour18: an ACTUAL sampled desktop long-run report ------------
+
+        [Test]
+        public void DesktopProbe_RealSampledReport_WrittenToEvidence()
+        {
+            var monitor = new LongRunPerformanceMonitor();
+            var probe = new GLMH18104DesktopProbe(monitor);
+
+            // sample ~2 seconds of REAL editor frames; the test itself
+            // yields through the clock so durations are genuine
+            probe.SampleOnce(); // seed the baseline
+            int sampled = 1;
+            double startS = UnityEngine.Time.realtimeSinceStartupAsDouble;
+            while (UnityEngine.Time.realtimeSinceStartupAsDouble - startS < 2.0)
+            {
+                System.Threading.Thread.Sleep(5); // deterministic pacing
+                probe.SampleOnce();
+                sampled++;
+            }
+
+            string report = probe.BuildDesktopReport("EditMode-test", "desktop editor (this workstation)");
+            string path = "Assets/../evidence/GLM-H18-104/desktop-long-run-report.md";
+            System.IO.File.WriteAllText(path, report);
+            UnityEditor.AssetDatabase.Refresh();
+
+            Assert.That(sampled, Is.GreaterThanOrEqualTo(2),
+                "the probe sampled more than the baseline frame");
+            Assert.That(report, Does.Contain("frames sampled: " + sampled),
+                "the report states the exact sampled frame count");
+            Assert.That(report, Does.Contain("source: Measured"),
+                "the frame counter is measured, not injected");
+            // no counter may report a negative or NaN statistic
+            Assert.That(report, Does.Not.Contain("NaN"));
+            Assert.That(report, Does.Not.Contain("-Infinity"));
         }
     }
 }

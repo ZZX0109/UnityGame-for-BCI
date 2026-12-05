@@ -94,12 +94,16 @@ namespace Neuralife.VirtualHand.H18
         public void RecordCpuRender(double seconds) =>
             _cpuRender.Add(RequireFinite(seconds, nameof(seconds)));
 
-        /// <summary>Record one GC allocation delta (bytes >= 0).</summary>
-        public void RecordGcAllocationDelta(long bytes)
+        /// <summary>Record one MANAGED-HEAP size delta (bytes >= 0).
+        /// hour18: this is the delta of GC.GetTotalMemory — the managed
+        /// heap FOOTPRINT between two samples — not "allocated bytes";
+        /// GC compaction and collection shrink it, so labelling the
+        /// positive delta an allocation count was a provenance lie.</summary>
+        public void RecordManagedHeapDelta(long bytes)
         {
             if (bytes < 0)
                 throw new ArgumentOutOfRangeException(nameof(bytes),
-                    "a GC allocation delta cannot be negative");
+                    "a managed-heap delta cannot be negative");
             _gcDelta.Add(bytes);
         }
 
@@ -137,8 +141,8 @@ namespace Neuralife.VirtualHand.H18
             _cpuMain.Summarise("cpuMain", GLMH18104CounterSource.Measured);
         public GLMH18104Summary CpuRenderSummary() =>
             _cpuRender.Summarise("cpuRender", GLMH18104CounterSource.Measured);
-        public GLMH18104Summary GcAllocationDeltaSummary() =>
-            _gcDelta.Summarise("gcAllocationDeltaBytes", GLMH18104CounterSource.Measured);
+        public GLMH18104Summary ManagedHeapDeltaSummary() =>
+            _gcDelta.Summarise("managedHeapDeltaBytes", GLMH18104CounterSource.Measured);
         public GLMH18104Summary LatencySummary() =>
             _latency.Summarise("inputToOutputLatency", GLMH18104CounterSource.Measured);
 
@@ -273,11 +277,13 @@ namespace Neuralife.VirtualHand.H18
 
             // GC.GetTotalMemory: the portable managed-heap counter (the
             // Mono runtime in Unity 2022 does not ship GetTotalAllocated).
+            // The delta is the heap FOOTPRINT change — reported as such,
+            // NOT as allocated bytes (hour18 provenance correction).
             double gc = System.GC.GetTotalMemory(false);
             if (_lastGcBytes.HasValue)
             {
                 double delta = gc - _lastGcBytes.Value;
-                if (delta >= 0) _monitor.RecordGcAllocationDelta((long)delta);
+                if (delta >= 0) _monitor.RecordManagedHeapDelta((long)delta);
             }
             _lastGcBytes = gc;
         }
@@ -303,7 +309,7 @@ namespace Neuralife.VirtualHand.H18
             Append(sb, _monitor.FrameSummary());
             Append(sb, _monitor.CpuMainSummary());
             Append(sb, _monitor.CpuRenderSummary());
-            Append(sb, _monitor.GcAllocationDeltaSummary());
+            Append(sb, _monitor.ManagedHeapDeltaSummary());
             Append(sb, _monitor.LatencySummary());
             Append(sb, _monitor.GpuFrameSummary());
             return sb.ToString();

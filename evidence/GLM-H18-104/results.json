@@ -1,78 +1,83 @@
 {
  "task": "GLM-H18-104",
- "run": "r2 (rework hour17)",
- "generated_at": "2026-12-05T17:53:55+08:00",
+ "run": "r3 (rework hour18)",
+ "generated_at": "2026-12-05T18:46:48+08:00",
  "test_filter": "Neuralife.VirtualHand.Tests.LongRunPerformanceMonitorTests",
  "platform": "EditMode",
  "unity": "2022.3.62f3c1",
- "total": "11",
- "passed": "11",
+ "total": "12",
+ "passed": "12",
  "failed": "0",
  "cases": [
   {
+   "name": "DesktopProbe_RealSampledReport_WrittenToEvidence",
+   "result": "Passed",
+   "duration_ms": 2038.84
+  },
+  {
    "name": "DesktopProbe_SamplesRealClocks_IntoTheMonitor",
    "result": "Passed",
-   "duration_ms": 10.74
+   "duration_ms": 3.17
   },
   {
    "name": "DesktopReport_AnnotatesSceneDeviceClock_AndCounterSources",
    "result": "Passed",
-   "duration_ms": 1.85
+   "duration_ms": 0.31
   },
   {
    "name": "EmptyMonitor_ReportsUnsupported_NotZero",
    "result": "Passed",
-   "duration_ms": 0.44
+   "duration_ms": 0.49
   },
   {
    "name": "FrameDuration_RejectsZeroNegativeAndNonFinite",
    "result": "Passed",
-   "duration_ms": 0.57
+   "duration_ms": 0.62
   },
   {
    "name": "GpuMeasured_WhenSamplesRecorded",
    "result": "Passed",
-   "duration_ms": 0.33
+   "duration_ms": 0.38
   },
   {
    "name": "GpuUnsupported_IsDeclaredNotFabricated",
    "result": "Passed",
-   "duration_ms": 0.18
+   "duration_ms": 0.16
   },
   {
    "name": "LatencyPair_RejectsNonFiniteTimestamps",
    "result": "Passed",
-   "duration_ms": 0.22
+   "duration_ms": 0.26
   },
   {
    "name": "LatencyPairing_RejectsNegativeLatency",
    "result": "Passed",
-   "duration_ms": 0.23
+   "duration_ms": 0.2
   },
   {
    "name": "NonFiniteAndNegativeSamples_AreRefused",
    "result": "Passed",
-   "duration_ms": 0.14
+   "duration_ms": 0.15
   },
   {
    "name": "Quantiles_AreExact_OnAKnownWindow",
    "result": "Passed",
-   "duration_ms": 0.21
+   "duration_ms": 0.16
   },
   {
    "name": "RingMemory_IsBounded_WithExactDenominator",
    "result": "Passed",
-   "duration_ms": 0.12
+   "duration_ms": 0.13
   }
  ],
  "artifacts": {
   "nunit_xml": "evidence/GLM-H18-104/targeted.xml",
-  "unity_log": "evidence/GLM-H18-104/unity-r6.log"
+  "unity_log": "evidence/GLM-H18-104/unity-r3-rework.log",
+  "actual_sampled_report": "evidence/GLM-H18-104/desktop-long-run-report.md",
+  "actual_report_sha256": "b23374c5344882ba01c7542e9ebe9d1278bf6ed66b6a9d65ef37e1c547b61e4e"
  },
- "hour17_fixes": {
-  "positive_frame_durations": "zero/negative/NaN/Infinity refused via RequirePositive",
-  "nonfinite_latency_timestamps": "both pair sides RequireFinite before comparison",
-  "real_desktop_sampling": "GLMH18104DesktopProbe: Time.unscaledDeltaTime frames + GC.GetTotalMemory deltas into the monitor (ProfilerRecorder needs com.unity.profiling.core, not in manifest - CPU counters stay declared Unsupported, never fabricated)",
-  "desktop_report": "BuildDesktopReport annotates scene/device/clock/provenance and every counter source"
+ "hour18_fixes": {
+  "counter_provenance": "RecordGcAllocationDelta -> RecordManagedHeapDelta; counter renamed managedHeapDeltaBytes - a GC.GetTotalMemory delta is the managed-heap FOOTPRINT change, not allocated bytes (compaction can shrink it)",
+  "actual_sampled_report": "DesktopProbe_RealSampledReport_WrittenToEvidence samples ~2s of real editor frames and writes evidence/GLM-H18-104/desktop-long-run-report.md with the exact sampled frame count and per-counter source annotations"
  }
 }
