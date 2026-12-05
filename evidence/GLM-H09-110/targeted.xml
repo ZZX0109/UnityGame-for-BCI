@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="7" result="Passed" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-05 15:06:19Z" end-time="2026-12-05 15:06:19Z" duration="0.0446191">
+  <test-suite type="TestSuite" id="1853" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="745" result="Passed" start-time="2026-12-05 15:06:19Z" end-time="2026-12-05 15:06:19Z" duration="0.044619" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2689" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/user/Desktop/Neuralife-worktrees/VH72-dev-20261205/glm-h09-110/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="695" result="Passed" start-time="2026-12-05 15:06:19Z" end-time="2026-12-05 15:06:19Z" duration="0.035873" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="60736" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2690" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="693" result="Passed" start-time="2026-12-05 15:06:19Z" end-time="2026-12-05 15:06:19Z" duration="0.034601" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2691" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="693" result="Passed" start-time="2026-12-05 15:06:19Z" end-time="2026-12-05 15:06:19Z" duration="0.031333" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2693" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="668" result="Passed" start-time="2026-12-05 15:06:19Z" end-time="2026-12-05 15:06:19Z" duration="0.029207" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2084" name="GeometricGraspPolicyTests" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-05 15:06:19Z" end-time="2026-12-05 15:06:19Z" duration="0.022972" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2091" name="DifferentObjectContacts_AreExcluded" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.DifferentObjectContacts_AreExcluded" methodname="DifferentObjectContacts_AreExcluded" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="1191804992" result="Passed" start-time="2026-12-05 15:06:19Z" end-time="2026-12-05 15:06:19Z" duration="0.011117" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2089" name="LegacyTraceWithoutRegion_Abstains" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.LegacyTraceWithoutRegion_Abstains" methodname="LegacyTraceWithoutRegion_Abstains" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="544124075" result="Passed" start-time="2026-12-05 15:06:19Z" end-time="2026-12-05 15:06:19Z" duration="0.001292" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2088" name="PowerWrap_MixedRegions_IsGrasp" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.PowerWrap_MixedRegions_IsGrasp" methodname="PowerWrap_MixedRegions_IsGrasp" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="1085618055" result="Passed" start-time="2026-12-05 15:06:19Z" end-time="2026-12-05 15:06:19Z" duration="0.000313" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2086" name="SameDirectionParallelFingers_AreRejected" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.SameDirectionParallelFingers_AreRejected" methodname="SameDirectionParallelFingers_AreRejected" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="982554852" result="Passed" start-time="2026-12-05 15:06:19Z" end-time="2026-12-05 15:06:19Z" duration="0.000884" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2090" name="SingleFingerContact_IsRejected" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.SingleFingerContact_IsRejected" methodname="SingleFingerContact_IsRejected" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="191083463" result="Passed" start-time="2026-12-05 15:06:19Z" end-time="2026-12-05 15:06:19Z" duration="0.000159" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2087" name="ThumbAndSameDirectionFinger_IsRejected" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.ThumbAndSameDirectionFinger_IsRejected" methodname="ThumbAndSameDirectionFinger_IsRejected" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="333188763" result="Passed" start-time="2026-12-05 15:06:19Z" end-time="2026-12-05 15:06:19Z" duration="0.001529" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2085" name="ThumbOpposedTipPinch_IsGrasp" fullname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests.ThumbOpposedTipPinch_IsGrasp" methodname="ThumbOpposedTipPinch_IsGrasp" classname="Neuralife.VirtualHand.Tests.GeometricGraspPolicyTests" runstate="Runnable" seed="1860389476" result="Passed" start-time="2026-12-05 15:06:19Z" end-time="2026-12-05 15:06:19Z" duration="0.000310" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

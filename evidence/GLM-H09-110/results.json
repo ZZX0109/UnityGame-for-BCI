@@ -1,0 +1,38 @@
+{
+  "task": "GLM-H09-110",
+  "title": "Geometric grasp policy: opposition + region-pattern gate over the coordinator's combination rules",
+  "date": "2026-12-05",
+  "runner": "glm-5.3-flash (ZCode GLM-01 run)",
+  "baseline": "agent/glm-h09-110-geometric-policy@4216ff700329525085e913f9b5db356dd705746e (clean isolated worktree, verified)",
+  "specVersion": 2,
+  "verdict": "DELIVERED — same-direction multi-finger touches that satisfy combination rules are geometrically rejected; real opposed sets pass; legacy traces abstain honestly",
+  "deliverables": {
+    "added": [
+      "Assets/VirtualHand/Scripts/Runtime/Interaction/Grasp/Geometry/GeometricGraspPolicy.cs (task-owned: GeometricGraspPolicy + GraspContactSet + GraspCandidate + GraspRegionPattern)",
+      "Assets/VirtualHand/Tests/Editor/GeometricGraspPolicyTests.cs (7 EditMode tests)"
+    ],
+    "preserved": [
+      "BimanualGraspCoordinator matching untouched (this policy is a task-owned geometric GATE its candidates can be fed through, not a coordinator edit)",
+      "accepted FingerContact contract untouched; Region field decides, legacy traces without one ABSTAIN (Unknown pattern is never confirmed as a grasp)",
+      "no provenance invention: the policy reads only the accepted Point/Normal/Region fields"
+    ]
+  },
+  "contractsPinned": [
+    "ComputeOpposition: thumb-vs-finger normal opposition within a 0.30 m distance bound, score 0..1 (alignment 0.7 + proximity 0.3)",
+    "ClassifyRegionPattern: TipsOnly / PadsAndSides / Mixed / Unknown / SameDirectionParallel; ONE region across >=2 non-thumb fingers is the same-direction parallel touch — the explicit false-grasp case",
+    "EvaluateCandidate: <2 distinct fingers refused; opposition < 0.5 refused with the measured score in the refusal; SameDirectionParallel refused; Unknown refused (honest abstention); passing requires opposition AND a classified grasp pattern",
+    "Contacts of other object ids are excluded from the geometry (no score inflation)"
+  ],
+  "testRun": {
+    "editmodeTargeted": "7/7 passed exit 0 (GeometricGraspPolicyTests)",
+    "fullRegression": "745/745 EditMode tests passed exit 0 (same worktree, no filter)",
+    "artifacts": [
+      "evidence/GLM-H09-110/targeted.xml",
+      "evidence/GLM-H09-110/targeted.log",
+      "evidence/GLM-H09-110/full.xml",
+      "evidence/GLM-H09-110/full.log"
+    ]
+  },
+  "userCapability": "A hand-object contact set can now be geometrically judged before it becomes a grasp: thumb-opposed tip pinches and mixed-region power wraps pass; index+middle strokes of one object surface (same region, agreeing normals) are refused with the measured reason; legacy traces without region data abstain instead of being silently counted as grasps.",
+  "scopeHonesty": "task-owned new files only; the coordinator's matching and all accepted H08/H09 evidence untouched; no device/clinical claims."
+}
