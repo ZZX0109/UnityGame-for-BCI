@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="6" result="Passed" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-05 19:55:39Z" end-time="2026-12-05 19:55:39Z" duration="0.0764862">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="77" result="Passed" start-time="2026-12-05 19:55:39Z" end-time="2026-12-05 19:55:39Z" duration="0.076486" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1100" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h02-104/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="77" result="Passed" start-time="2026-12-05 19:55:39Z" end-time="2026-12-05 19:55:39Z" duration="0.070114" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="70136" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1101" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="73" result="Passed" start-time="2026-12-05 19:55:39Z" end-time="2026-12-05 19:55:39Z" duration="0.069316" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1102" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="73" result="Passed" start-time="2026-12-05 19:55:39Z" end-time="2026-12-05 19:55:39Z" duration="0.068764" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1104" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="21" result="Passed" start-time="2026-12-05 19:55:39Z" end-time="2026-12-05 19:55:39Z" duration="0.067943" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1077" name="ElenaThumbOppositionTests" fullname="Neuralife.VirtualHand.Tests.ElenaThumbOppositionTests" classname="Neuralife.VirtualHand.Tests.ElenaThumbOppositionTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-05 19:55:39Z" end-time="2026-12-05 19:55:39Z" duration="0.066907" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1083" name="BilateralProposals_ConsumeThroughRouter_WithMeasuredApproach" fullname="Neuralife.VirtualHand.Tests.ElenaThumbOppositionTests.BilateralProposals_ConsumeThroughRouter_WithMeasuredApproach" methodname="BilateralProposals_ConsumeThroughRouter_WithMeasuredApproach" classname="Neuralife.VirtualHand.Tests.ElenaThumbOppositionTests" runstate="Runnable" seed="157645173" result="Passed" start-time="2026-12-05 19:55:39Z" end-time="2026-12-05 19:55:39Z" duration="0.033822" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1080" name="FourTargetFingers_YieldDifferentBoundedProposals" fullname="Neuralife.VirtualHand.Tests.ElenaThumbOppositionTests.FourTargetFingers_YieldDifferentBoundedProposals" methodname="FourTargetFingers_YieldDifferentBoundedProposals" classname="Neuralife.VirtualHand.Tests.ElenaThumbOppositionTests" runstate="Runnable" seed="821172838" result="Passed" start-time="2026-12-05 19:55:39Z" end-time="2026-12-05 19:55:39Z" duration="0.004435" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1079" name="LeftPrefab_ResolvesThroughTheSameContract" fullname="Neuralife.VirtualHand.Tests.ElenaThumbOppositionTests.LeftPrefab_ResolvesThroughTheSameContract" methodname="LeftPrefab_ResolvesThroughTheSameContract" classname="Neuralife.VirtualHand.Tests.ElenaThumbOppositionTests" runstate="Runnable" seed="118756487" result="Passed" start-time="2026-12-05 19:55:39Z" end-time="2026-12-05 19:55:39Z" duration="0.002516" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1081" name="OutOfReach_AndNonFinite_AreTypedRefusals" fullname="Neuralife.VirtualHand.Tests.ElenaThumbOppositionTests.OutOfReach_AndNonFinite_AreTypedRefusals" methodname="OutOfReach_AndNonFinite_AreTypedRefusals" classname="Neuralife.VirtualHand.Tests.ElenaThumbOppositionTests" runstate="Runnable" seed="246687484" result="Passed" start-time="2026-12-05 19:55:39Z" end-time="2026-12-05 19:55:39Z" duration="0.003115" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1082" name="Proposals_DriveThroughHostRouter_WithMeasuredPerTargetResidual" fullname="Neuralife.VirtualHand.Tests.ElenaThumbOppositionTests.Proposals_DriveThroughHostRouter_WithMeasuredPerTargetResidual" methodname="Proposals_DriveThroughHostRouter_WithMeasuredPerTargetResidual" classname="Neuralife.VirtualHand.Tests.ElenaThumbOppositionTests" runstate="Runnable" seed="76748530" result="Passed" start-time="2026-12-05 19:55:39Z" end-time="2026-12-05 19:55:39Z" duration="0.011709" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1078" name="RightPrefab_ResolvesRealThumbChain_AndFourFingertips" fullname="Neuralife.VirtualHand.Tests.ElenaThumbOppositionTests.RightPrefab_ResolvesRealThumbChain_AndFourFingertips" methodname="RightPrefab_ResolvesRealThumbChain_AndFourFingertips" classname="Neuralife.VirtualHand.Tests.ElenaThumbOppositionTests" runstate="Runnable" seed="1635910610" result="Passed" start-time="2026-12-05 19:55:39Z" end-time="2026-12-05 19:55:39Z" duration="0.004830" asserts="0">
+                <properties />
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

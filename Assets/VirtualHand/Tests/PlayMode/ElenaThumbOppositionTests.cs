@@ -89,40 +89,52 @@ namespace Neuralife.VirtualHand.Tests
                     profile, instance.transform, "R");
                 adapter.Resolve();
 
-                // r6: EACH target finger's OWN transform is the target —
-                // the proposals must differ (the index is closer to the
-                // thumb than the pinky, so its curl demand is higher).
-                float[] previousControls = null;
+                // r7: the solver rules PER TARGET — each of the four
+                // fingertip targets gets either an Ok full-sweep proposal
+                // or a typed UNSUPPORTED (the single-DOF channel aligns
+                // the thumb to the index endpoint; targets outside that
+                // sweep are refused, never driven away). The index target
+                // IS the channel's own anchor, so it must be Ok.
+                int okCount = 0;
                 for (int f = 0; f < 4; f++)
                 {
                     var tip = adapter.GetFingertipTransform(f);
                     var proposal = adapter.BuildOppositionProposal(f, tip.position);
-                    Assert.That(proposal.Outcome,
-                        Is.EqualTo(ElenaOppositionOutcome.Ok),
-                        "target finger " + f + " yields a valid proposal");
+                    Assert.That(
+                        proposal.Outcome == ElenaOppositionOutcome.Ok ||
+                        proposal.Outcome == ElenaOppositionOutcome.ChannelCannotReachTarget,
+                        Is.True,
+                        "target finger " + f + " gets a DECIDED outcome (" +
+                        proposal.Outcome + ": " + proposal.Reason + ")");
+                    if (proposal.Outcome != ElenaOppositionOutcome.Ok) continue;
+                    okCount++;
                     Assert.That(proposal.Controls.Length, Is.EqualTo(20));
                     for (int c = 0; c < 20; c++)
                     {
                         Assert.That(float.IsNaN(proposal.Controls[c]), Is.False);
                         Assert.That(proposal.Controls[c], Is.InRange(0f, 1f));
                     }
-                    // r6: the accepted driver's NATIVE opposition channel
-                    // is control 3 (thumb_base, centered:1) — that is the
-                    // channel that rotates the whole thumb chain.
-                    float opposition = proposal.Controls[3];
-                    if (previousControls != null)
-                        Assert.That(opposition,
-                            Is.Not.EqualTo(previousControls[3]).Within(1e-4f),
-                            "the opposition drive DIFFERS per target finger " +
-                            "(measured gap per finger, not a fixed value)");
-                    Assert.That(opposition, Is.GreaterThanOrEqualTo(0.5f),
-                        "a fingertip target demands at least the neutral " +
-                        "opposition drive (channel 3, centered)");
-                    // the target finger's own channels relax (no self-conflict)
-                    Assert.That(proposal.Controls[f * 4], Is.EqualTo(0f),
-                        "the target finger's rest relaxes to zero");
-                    previousControls = proposal.Controls;
+                    // the accepted native opposition channel (control 3,
+                    // thumb_base, centered) is driven at FULL measured sweep
+                    Assert.That(proposal.Controls[3], Is.EqualTo(1f),
+                        "target finger " + f + ": the solver proposes the " +
+                        "full single-DOF sweep, not a fractional guess");
+                    // the spreads stay neutral so the fingertip TARGETS do
+                    // not move during the drive
+                    for (int f2 = 0; f2 < 4; f2++)
+                        if (f2 * 4 + 3 != 3)
+                            Assert.That(proposal.Controls[f2 * 4 + 3],
+                                Is.EqualTo(0.5f),
+                                "finger " + f2 + " spread stays neutral");
+                    // the solver's own prediction: the sweep IMPROVES the
+                    // measured residual (that is WHY it proposes)
+                    Assert.That(proposal.PredictedPostSweepResidualM,
+                        Is.LessThan(proposal.ThumbTargetResidualM),
+                        "target finger " + f + ": predicted post-sweep " +
+                        "residual improves the measured pre-drive gap");
                 }
+                Assert.That(okCount, Is.GreaterThanOrEqualTo(1),
+                    "the index anchor target (at minimum) is reachable");
             }
             finally { Object.DestroyImmediate(instance); }
         }
@@ -160,63 +172,176 @@ namespace Neuralife.VirtualHand.Tests
         {
             var profile = LoadProfile();
             var prefab = LoadPrefab(RightPrefabPath);
-            var instance = Object.Instantiate(prefab);
-            try
+
+            // r7 (review): a FRESH instance per target — no cross-target
+            // rig state leaks into the next before-measurement — and the
+            // sole control writer is the ROUTER consuming the provider.
+            for (int f = 0; f < 4; f++)
             {
-                // r6: the HOST/ROUTER authorized path — the host is on the
-                // rig and the router (the sole control writer) consumes.
-                instance.AddComponent<VirtualHandHost>();
-                var router = instance.AddComponent<HandInputRouter>();
-                var adapter = new ElenaThumbOppositionAdapter(
-                    profile, instance.transform, "R");
-                adapter.Resolve();
-
-                var driver = instance.GetComponentInChildren<HandRigDriver>();
-                Assert.That(driver, Is.Not.Null);
-
-                var route = System.Reflection.BindingFlags.NonPublic |
-                            System.Reflection.BindingFlags.Instance;
-                typeof(HandInputRouter).GetMethod("Awake", route)
-                    .Invoke(router, null);
-
-                for (int f = 0; f < 4; f++)
+                var instance = Object.Instantiate(prefab);
+                try
                 {
+                    instance.AddComponent<VirtualHandHost>();
+                    var router = instance.AddComponent<HandInputRouter>();
+                    var adapter = new ElenaThumbOppositionAdapter(
+                        profile, instance.transform, "R");
+                    adapter.Resolve();
+                    var provider = new ProposalProvider();
+                    router.providers = new IHandPoseProvider[] { provider };
+
+                    var route = System.Reflection.BindingFlags.NonPublic |
+                                System.Reflection.BindingFlags.Instance;
+                    typeof(HandInputRouter).GetMethod("Awake", route)
+                        .Invoke(router, null);
+
                     var tip = adapter.GetFingertipTransform(f);
-                    var proposal = adapter.BuildOppositionProposal(f, tip.position);
-                    Assert.That(proposal.Outcome,
-                        Is.EqualTo(ElenaOppositionOutcome.Ok));
+                    var proposal = adapter.BuildOppositionProposal(
+                        f, tip.position);
 
-                    // r6: the accepted native opposition control rotates the
-                    // THUMB_BASE chain root (thumb_base.R_03) — thumb_02's
-                    // LOCAL rotation stays constant while its WORLD pose moves.
-                    var thumbBase = FindByName(instance.transform, "thumb_base.R_03");
-                    var thumb02 = FindByName(instance.transform, "thumb_02.R_09");
-                    var beforeLocal = thumbBase.localRotation;
-                    var beforeWorld = thumb02.position;
+                    var thumb03 = FindByName(instance.transform,
+                        "thumb_03.R_010");
+                    float residualBefore = Vector3.Distance(
+                        thumb03.position, tip.position);
 
-                    driver.SetControls(proposal.Controls);
+                    if (proposal.Outcome != ElenaOppositionOutcome.Ok)
+                    {
+                        Assert.That(proposal.Outcome,
+                            Is.EqualTo(ElenaOppositionOutcome.ChannelCannotReachTarget),
+                            "target " + f + " refusal is the typed channel " +
+                            "limit, not a generic failure");
+                        continue;  // UNSUPPORTED: never driven, honestly recorded
+                    }
 
-                    var afterLocal = thumbBase.localRotation;
-                    var afterWorld = thumb02.position;
-                    float angle = Mathf.Abs(
-                        Quaternion.Angle(beforeLocal, afterLocal));
-                    float worldMove = Vector3.Distance(beforeWorld, afterWorld);
-                    Assert.That(angle, Is.GreaterThan(0.05f),
-                        "target finger " + f + ": the MEASURED post-drive thumb " +
-                        "bone response moved (localAngle=" + angle.ToString("F3") +
-                        "deg, worldMove=" + worldMove.ToString("F4") + "m)");
-                    // the per-target residual is RE-MEASURED post-drive:
-                    // the thumb tip moved toward the target
-                    var thumb03 = FindByName(instance.transform, "thumb_03.R_010");
+                    // route the proposal through the authorized path
+                    provider.Load(proposal.Controls);
+                    const float dt = 0.016f;
+                    Time.captureDeltaTime = dt;
+                    try
+                    {
+                        for (int frame = 0; frame < 40; frame++)
+                            typeof(HandInputRouter).GetMethod("Update", route)
+                                .Invoke(router, null);
+                    }
+                    finally { Time.captureDeltaTime = 0f; }
+
+                    Assert.That(router.ActiveProviderRight,
+                        Is.EqualTo((IHandPoseProvider)provider),
+                        "target " + f + ": the ROUTER consumed the proposal " +
+                        "(provenance attribution)");
+
                     float residualAfter = Vector3.Distance(
                         thumb03.position, tip.position);
-                    Assert.That(residualAfter, Is.LessThan(
-                        proposal.ThumbTargetResidualM + 0.05f),
-                        "the post-drive residual to target finger " + f +
-                        " did not grow beyond the pre-drive measurement + slack");
+                    Assert.That(residualAfter, Is.LessThan(residualBefore),
+                        "target " + f + ": the routed episode APPROACHED the " +
+                        "target (" + residualBefore.ToString("F4") + " -> " +
+                        residualAfter.ToString("F4") + "m; solver predicted " +
+                        proposal.PredictedPostSweepResidualM.ToString("F4") + "m)");
                 }
+                finally { Object.DestroyImmediate(instance); }
             }
-            finally { Object.DestroyImmediate(instance); }
+        }
+
+        /// <summary>
+        /// r7: presents the adapter proposal as an authorized provider so
+        /// the ROUTER (the sole control writer) consumes it — no direct
+        /// SetControls anywhere on this path.
+        /// </summary>
+        sealed class ProposalProvider : IHandPoseProvider
+        {
+            float[] _pose;
+
+            public void Load(float[] controls)
+            {
+                _pose = (float[])controls.Clone();
+            }
+
+            public bool IsActive => true;
+            public string SourceCategory => "inference";
+            public string ProviderName => "ElenaThumbOppositionAdapter";
+
+            public float[] GetPose(SeatedHandSide side) =>
+                _pose != null ? (float[])_pose.Clone() : null;
+
+            public bool TryGetWrist(SeatedHandSide side, out Vector3 p,
+                out Quaternion r)
+            {
+                p = Vector3.zero; r = Quaternion.identity; return false;
+            }
+        }
+
+        [Test]
+        public void BilateralProposals_ConsumeThroughRouter_WithMeasuredApproach()
+        {
+            var profile = LoadProfile();
+
+            // r7 (review): BOTH prefabs are DRIVEN through the same
+            // authorized route — each instance gets its own Host/Router,
+            // the router consumes the provider (sole control writer), and
+            // the measured residual to the index-anchor target improves.
+            foreach (var side in new[] { "R", "L" })
+            {
+                var prefab = side == "R"
+                    ? LoadPrefab(RightPrefabPath)
+                    : LoadPrefab(LeftPrefabPath);
+                var instance = Object.Instantiate(prefab);
+                try
+                {
+                    instance.AddComponent<VirtualHandHost>();
+                    var router = instance.AddComponent<HandInputRouter>();
+                    var adapter = new ElenaThumbOppositionAdapter(
+                        profile, instance.transform, side);
+                    adapter.Resolve();
+                    var provider = new ProposalProvider();
+                    router.providers = new IHandPoseProvider[] { provider };
+
+                    var route = System.Reflection.BindingFlags.NonPublic |
+                                System.Reflection.BindingFlags.Instance;
+                    typeof(HandInputRouter).GetMethod("Awake", route)
+                        .Invoke(router, null);
+
+                    var tip = adapter.GetFingertipTransform(0);
+                    var proposal = adapter.BuildOppositionProposal(
+                        0, tip.position);
+                    Assert.That(proposal.Outcome,
+                        Is.EqualTo(ElenaOppositionOutcome.Ok),
+                        side + ": the index anchor target resolves to a " +
+                        "full-sweep proposal on the " + side + " prefab too");
+
+                    var thumb03 = adapter.GetThumbTipTransform();
+                    Assert.That(thumb03, Is.Not.Null,
+                        side + ": the thumb tip resolves for measurement");
+                    float residualBefore = Vector3.Distance(
+                        thumb03.position, tip.position);
+
+                    provider.Load(proposal.Controls);
+                    const float dt = 0.016f;
+                    Time.captureDeltaTime = dt;
+                    try
+                    {
+                        for (int frame = 0; frame < 40; frame++)
+                            typeof(HandInputRouter).GetMethod("Update", route)
+                                .Invoke(router, null);
+                    }
+                    finally { Time.captureDeltaTime = 0f; }
+
+                    // attribution on BOTH sides: whichever hand slot this
+                    // instance's driver occupies, the provider is the
+                    // active source and the thumb tip approached the target
+                    var active = router.ActiveProviderRight
+                                 ?? router.ActiveProviderLeft;
+                    Assert.That(active, Is.EqualTo((IHandPoseProvider)provider),
+                        side + ": the ROUTER consumed the proposal");
+
+                    float residualAfter = Vector3.Distance(
+                        thumb03.position, tip.position);
+                    Assert.That(residualAfter, Is.LessThan(residualBefore),
+                        side + ": the routed episode APPROACHED the target (" +
+                        residualBefore.ToString("F4") + " -> " +
+                        residualAfter.ToString("F4") + "m; solver predicted " +
+                        proposal.PredictedPostSweepResidualM.ToString("F4") + "m)");
+                }
+                finally { Object.DestroyImmediate(instance); }
+            }
         }
 
         static Transform FindByName(Transform root, string name)

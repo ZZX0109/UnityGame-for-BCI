@@ -27,6 +27,7 @@ namespace Neuralife.VirtualHand.H02
         UnsupportedBoneMissing = 2,
         NonFiniteTarget = 3,
         OutOfReach = 4,
+        ChannelCannotReachTarget = 5,
     }
 
     /// <summary>
@@ -42,6 +43,10 @@ namespace Neuralife.VirtualHand.H02
         public string Reason;
         public float[] Controls;          // 20 channels, finite, 0..1
         public float ThumbTargetResidualM; // post-drive residual (diagnostic)
+        // r7: the solver's predicted post-sweep residual (the driver's own
+        // alignment math applied to the live rig) — the test asserts the
+        // routed drive matches this prediction.
+        public float PredictedPostSweepResidualM;
         public List<string> ResolvedBones = new List<string>();
     }
 
@@ -54,6 +59,8 @@ namespace Neuralife.VirtualHand.H02
         Transform _thumb01, _thumb02, _thumb03;
         readonly Transform[] _fingertips = new Transform[4];
         readonly string[] _fingerNames = { "index", "middle", "ring", "pinky" };
+        readonly Dictionary<string, Transform> _leaves =
+            new Dictionary<string, Transform>();
 
         public ElenaThumbOppositionAdapter(ElenaNativeRigProfile profile,
             Transform rigRoot, string side)
@@ -82,9 +89,11 @@ namespace Neuralife.VirtualHand.H02
                 return proposal;
             }
 
-            // leaf-name lookup over the actual prefab instance
-            var leafToTransform = new Dictionary<string, Transform>();
-            CollectLeaves(_rigRoot, leafToTransform);
+            // leaf-name lookup over the actual prefab instance (cached so
+            // the r7 solver can resolve the opposition kinematics)
+            _leaves.Clear();
+            CollectLeaves(_rigRoot, _leaves);
+            var leafToTransform = _leaves;
 
             Transform ResolveLeaf(string leaf)
             {
@@ -153,11 +162,11 @@ namespace Neuralife.VirtualHand.H02
         /// <summary>
         /// Builds the bounded 20-channel proposal for ONE declared target
         /// finger (index=0..pinky=3) at the given world position. r6: the
-        /// target finger MATTERS — the thumb curl is driven by the measured
-        /// gap to THAT finger's actual transform, and the four fingers
-        /// yield DIFFERENT proposals (verified by the tests). The fingertip
-        /// rests are the MEASURED per-target offsets, not a fixed constant.
-        /// Out-of-reach targets produce typed OutOfReach with NO controls.
+        /// target finger by mirroring the driver's own alignment math and
+        /// predicting the post-sweep residual. A target the single-DOF
+        /// channel cannot improve is refused typed
+        /// (ChannelCannotReachTarget) — never driven away from. An
+        /// out-of-reach target produces typed OutOfReach with NO controls.
         /// </summary>
         public ElenaOppositionProposal BuildOppositionProposal(
             int targetFinger, Vector3 targetPosition)
@@ -188,52 +197,79 @@ namespace Neuralife.VirtualHand.H02
                 return proposal;
             }
 
-            // bounded curl: the residual fraction shapes the thumb block,
-            // clamped to the normalized 0..1 ROM envelope. r6 (review):
-            // fingertip targets sit FARTHER than the thumb chain length
-            // (opposition is rotation + translation), so the mapping is
-            // curl = 1.5 - gap/chain: a gap at half the chain fully curls,
-            // a gap beyond 1.5 chains relaxes to zero — and the measured
-            // gap DIFFERS per target finger, so the curl differs too.
-            var controls = new float[20];
-            // r6 (review): the accepted driver's NATIVE opposition channel
-            // is control 3 (thumb_base binding, centered:1 in the profile
-            // asset) — it rotates the whole thumb_base chain toward the
-            // target. The demand is the RELATIVE opposition within this
-            // hand's own measured four-finger gap spread: closest finger =
-            // full drive, farthest = the mapped floor. No CMC DOF is
-            // invented: the channel exists in the accepted profile.
-            float gMin = float.PositiveInfinity, gMax = 0f;
-            for (int f = 0; f < 4; f++)
+            // r7 (review): a TARGET SOLVER, not a gap-relative heuristic.
+            // The accepted driver's native opposition channel has ONE degree
+            // of freedom: it rotates the thumb_base chain so the thumb
+            // endpoint aligns with the INDEX endpoint (the driver's own
+            // FromToRotation math at strength 1). The adapter mirrors that
+            // exact math to PREDICT the post-sweep thumb-tip position and
+            // proposes ONLY when the prediction improves the measured
+            // residual to THIS target — otherwise it refuses typed.
+            var thumbBase = FindKinematic("thumb_base", false);
+            var thumbEnd = FindKinematic("thumb_03", true);
+            var indexEnd = FindKinematic("index_03", true);
+            if (thumbBase == null || thumbBase.parent == null ||
+                thumbEnd == null || indexEnd == null)
             {
-                float g = Vector3.Distance(_thumb03.position,
-                    _fingertips[f].position);
-                if (g < gMin) gMin = g;
-                if (g > gMax) gMax = g;
+                proposal.Outcome = ElenaOppositionOutcome.UnsupportedBoneMissing;
+                proposal.Reason = "opposition-solver kinematics (thumb_base " +
+                    "chain / endpoint markers) absent from the real prefab";
+                return proposal;
             }
-            float span = Mathf.Max(gMax - gMin, 1e-4f);
-            float relative = 1f - Mathf.Clamp01((gap - gMin) / span);
-            float opposition = Mathf.Clamp01(
-                0.5f + 0.5f * relative);  // 0.5 = neutral (centered channel)
-            controls[3] = opposition;
-            controls[19] = 0f; // no invented CMC/spread DOF
-            // four fingertip rests: r6 — the MEASURED per-target offset. The
-            // target finger's own channels relax (no self-curl conflict); the
-            // others keep the same measured half-curl rest.
+
+            Transform basis = thumbBase.parent;
+            Vector3 pivot = thumbBase.localPosition;
+            Vector3 Local(Vector3 world) =>
+                basis.InverseTransformPoint(world) - pivot;
+            Vector3 thumbVector = Local(thumbEnd.position);
+            Vector3 indexVector = Local(indexEnd.position);
+            if (thumbVector.sqrMagnitude < 1e-8f ||
+                indexVector.sqrMagnitude < 1e-8f)
+            {
+                proposal.Outcome = ElenaOppositionOutcome.UnsupportedBoneMissing;
+                proposal.Reason = "degenerate opposition basis vectors";
+                return proposal;
+            }
+
+            Quaternion align = Quaternion.FromToRotation(
+                thumbVector, indexVector);
+            Vector3 predictedLocal = pivot + align * Local(_thumb03.position);
+            float predictedResidual = Vector3.Distance(
+                basis.TransformPoint(predictedLocal), targetPosition);
+
+            // measured tolerance: the sweep must IMPROVE the residual to
+            // this target. The channel aligns the thumb to the INDEX
+            // endpoint — a target outside that sweep (e.g. the pinky when
+            // the endpoint lands past it) is a typed UNSUPPORTED, never a
+            // drive that moves the thumb AWAY.
+            if (predictedResidual >= gap - 1e-4f)
+            {
+                proposal.Outcome = ElenaOppositionOutcome.ChannelCannotReachTarget;
+                proposal.Reason = "the native opposition channel's single DOF " +
+                    "aligns the thumb to the index endpoint; the predicted " +
+                    "post-sweep residual (" + predictedResidual.ToString("F4") +
+                    "m) does not improve the measured pre-drive residual (" +
+                    gap.ToString("F4") + "m) for target finger " +
+                    targetFinger + " (" + _fingerNames[targetFinger] + ")";
+                return proposal;
+            }
+
+            // the ONE honest proposal for this pose: the full measured
+            // sweep on the native opposition channel (centered 1.0), all
+            // curls at rest, the remaining spreads NEUTRAL (0.5 — a 0
+            // would command full negative splay and move the fingertip
+            // targets during the drive). No CMC DOF is invented (19 stays
+            // 0): the channel exists in the accepted profile and no other.
+            var controls = new float[20];
+            controls[3] = 1f;
             for (int f = 0; f < 4; f++)
             {
-                float rest = f == targetFinger ? 0f : 0.5f;
-                controls[f * 4 + 0] = rest;
-                controls[f * 4 + 1] = rest;
-                controls[f * 4 + 2] = rest;
-                // r6: channel 3 of the index group IS the accepted native
-                // opposition control (thumb_base, centered) — it was set
-                // above and must survive this rest loop.
-                if (f * 4 + 3 != 3)
-                    controls[f * 4 + 3] = 0f;
+                int spread = f * 4 + 3;
+                if (spread != 3) controls[spread] = 0.5f;
             }
             proposal.Controls = controls;
             proposal.ThumbTargetResidualM = gap;
+            proposal.PredictedPostSweepResidualM = predictedResidual;
             return proposal;
         }
 
@@ -244,6 +280,31 @@ namespace Neuralife.VirtualHand.H02
                 throw new ArgumentException("target finger must be 0..3",
                     nameof(targetFinger));
             return _fingertips[targetFinger];
+        }
+
+        /// <summary>The resolved thumb tip (the moving end of the opposition).</summary>
+        public Transform GetThumbTipTransform() => _thumb03;
+
+        /// <summary>
+        /// The thumb_base chain root the driver's native opposition channel
+        /// rotates (the driven bone, exposed for response assertions).
+        /// Requires Resolve() to have run (the leaf cache is warm).
+        /// </summary>
+        public Transform GetThumbBaseTransform() => FindKinematic("thumb_base", false);
+
+        /// <summary>
+        /// Leaf lookup with the side/opposite-suffix fallback, filtered on
+        /// the driver's _end marker convention (thumb_03.R_end vs the
+        /// thumb_03.R_010 chain bone).
+        /// </summary>
+        Transform FindKinematic(string chain, bool wantEndMarker)
+        {
+            foreach (var suffix in new[] { "." + _side, _side == "R" ? ".L" : ".R" })
+                foreach (var kv in _leaves)
+                    if (kv.Key.StartsWith(chain + suffix, StringComparison.Ordinal)
+                        && kv.Key.Contains("_end") == wantEndMarker)
+                        return kv.Value;
+            return null;
         }
 
         static bool IsFinite(Vector3 v) =>

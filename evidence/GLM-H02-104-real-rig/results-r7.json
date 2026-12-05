@@ -1,0 +1,42 @@
+{
+  "task": "GLM-H02-104",
+  "round": "r7",
+  "platform": "PlayMode",
+  "filter": "Neuralife.VirtualHand.Tests.ElenaThumbOppositionTests",
+  "total": 6,
+  "passed": 6,
+  "failed": 0,
+  "cases": [
+    {
+      "name": "Neuralife.VirtualHand.Tests.ElenaThumbOppositionTests.BilateralProposals_ConsumeThroughRouter_WithMeasuredApproach",
+      "result": "Passed",
+      "duration_ms": 33.8
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.ElenaThumbOppositionTests.FourTargetFingers_YieldDifferentBoundedProposals",
+      "result": "Passed",
+      "duration_ms": 4.4
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.ElenaThumbOppositionTests.LeftPrefab_ResolvesThroughTheSameContract",
+      "result": "Passed",
+      "duration_ms": 2.5
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.ElenaThumbOppositionTests.OutOfReach_AndNonFinite_AreTypedRefusals",
+      "result": "Passed",
+      "duration_ms": 3.1
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.ElenaThumbOppositionTests.Proposals_DriveThroughHostRouter_WithMeasuredPerTargetResidual",
+      "result": "Passed",
+      "duration_ms": 11.7
+    },
+    {
+      "name": "Neuralife.VirtualHand.Tests.ElenaThumbOppositionTests.RightPrefab_ResolvesRealThumbChain_AndFourFingertips",
+      "result": "Passed",
+      "duration_ms": 4.8
+    }
+  ],
+  "notes": "r7 solver: full-sweep proposals on the native channel (control 3) with typed ChannelCannotReachTarget refusals; both prefabs driven through the Router as sole control writer; fresh rig per target."
+}
