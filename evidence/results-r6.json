@@ -1,0 +1,29 @@
+{
+  "task": "GLM-H06-121",
+  "round": "r6",
+  "runs": [
+    {
+      "file": "targeted-r6.xml",
+      "total": 25,
+      "passed": 25,
+      "failed": 0
+    },
+    {
+      "file": "editmode-r6.xml",
+      "total": 738,
+      "passed": 738,
+      "failed": 0
+    }
+  ],
+  "receipt": {
+    "quartic_known_answer_NJS": 110.851,
+    "cubic_known_answer_NJS": 6.0,
+    "sampling_rates_verified": [
+      6,
+      9,
+      17,
+      "irregular"
+    ]
+  },
+  "notes": "r6 (hour06 review): the estimator is a QUINTIC (degree-5) polynomial least-squares fit over the sampled band with analytic jerk (jerk is a quadratic in u for a quintic; integral computed in closed form) \u2014 the review quartic counterexample (t-0.5)^4 is now reproduced EXACTLY (NJS=sqrt(12288)=110.85 at 9/17 samples and irregular timing; the r5 global cubic scored 0 because the quartic has zero cubic coefficient on symmetric sampling). The model name now matches the estimator (quintic IS the canonical minimum-jerk point-to-point model). Constant-velocity zero, duration/amplitude invariance, zero-ROM NaN semantics preserved (tests updated to the 6-sample quintic floor)."
+}

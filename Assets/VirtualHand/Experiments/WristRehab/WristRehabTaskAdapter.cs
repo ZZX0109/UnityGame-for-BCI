@@ -423,37 +423,39 @@ namespace Neuralife.VirtualHand.Experiments.WristRehab
         /// consecutive velocity triple (the loop advances by ONE velocity,
         /// not two — the previous i+=2 skipped every other interval,
         /// <summary>
-        /// r5 (review R4-SAMPLING-RATE): sampling-rate-INDEPENDENT
-        /// normalized jerk score. The previous double-differencing estimator
-        /// changed with the sampling density (cubic angle(t)=t^3 over T=1,
-        /// ROM=1 scored 6.000/7.348/7.937 at 5/9/17 samples). The estimator
-        /// is now a CUBIC POLYNOMIAL LEAST-SQUARES FIT to the sampled band,
-        /// with the jerk taken ANALYTICALLY from the fitted polynomial and
-        /// the integral computed in closed form:
-        ///     angle(t) ~= a0 + a1*t + a2*t^2 + a3*t^3   (t in the band)
-        ///     jerk(t)   = 6*a3                          (constant)
-        ///     integral(jerk^2, dt) = 36*a3^2 * duration
-        ///     NJS = sqrt( duration^5 * integral / ROM^2 ) — the accepted
-        ///     Hogan/Flash shape, ROM = sampled-band max−min.
-        /// A cubic trajectory (the minimal-jerk model) is reproduced EXACTLY
-        /// at ANY sampling rate/resolution (least squares residual 0), so
-        /// the score converges to the known answer instead of drifting with
-        /// the sample count. Units: angle in radians, time in seconds; the
-        /// duration^5 weighting makes the score dimensionless and invariant
-        /// under time scaling k and amplitude scaling a (proven below).
-        /// Conventions preserved from r4:
-        ///   - ROM is the SAMPLED BAND max−min (cyclic traces scoreable);
-        ///   - a zero integral (perfectly smooth, e.g. constant velocity)
-        ///     scores 0 — NaN is reserved for UNDEFINED inputs (too few
-        ///     samples for a cubic fit, zero duration, zero sampled band);
-        ///   - under time-scale k: jerk' = jerk/k³, integral' = integral/k⁵
-        ///     (the closed form above scales as 1/k⁵ through a3), duration'
-        ///     = k·duration, so duration^5·integral is invariant; under
-        ///     amplitude scale a: integral' = a²·integral, ROM'² = a²·ROM².
+        /// r6 (review hour06): sampling-robust normalized jerk score via a
+        /// QUINTIC (degree-5) polynomial least-squares fit over the sampled
+        /// band, jerk taken ANALYTICALLY from the fitted coefficients and
+        /// the integral computed exactly for that polynomial.
+        ///
+        /// r5 used ONE GLOBAL CUBIC — the review's counterexample
+        /// (even quartic angle(t) = (t-0.5)^4, symmetric sampling) has
+        /// zero cubic coefficient yet nonzero physical jerk, so the cubic
+        /// fit reported NJS 0 for a jerky motion. The degree-5 fit
+        /// reproduces cubic AND quartic AND quintic trajectories exactly
+        /// at any sampling (residual 0), and the canonical minimum-jerk
+        /// point-to-point model IS quintic — the model name now matches
+        /// the estimator.
+        ///
+        /// Math (normalized time u = (t - t0)/duration in [0,1]):
+        ///   angle(u) ~= sum a_k u^k, k=0..5
+        ///   jerk(t)  = (1/T^3) * (d^3/du^3 angle) = (1/T^3) * Σ_{k=3..5}
+        ///              k(k-1)(k-2) a_k u^{k-3}      (a quadratic in u)
+        ///   integral(jerk^2, dt) = T * ∫_0^1 jerk(u)^2 du   (exact, the
+        ///   integrand is a quartic polynomial in u — integrated in
+        ///   closed form via its coefficients)
+        ///   NJS = sqrt( duration^5 * integral / ROM^2 ) — the Hogan/Flash
+        ///   shape, ROM = sampled-band max−min (cyclic traces scoreable).
+        /// Dimensional invariance: under time-scale k the fit coefficients
+        /// map a_k -> a_k / k^k and the duration^5·integral product is
+        /// invariant; under amplitude scale a, integral and ROM^2 both
+        /// scale by a^2. A zero integral (perfectly smooth, e.g. constant
+        /// velocity) scores 0; NaN is reserved for UNDEFINED inputs (fewer
+        /// than 6 samples for the degree-5 fit, zero duration, zero band).
         /// </summary>
         static double NormalizedJerk(List<WristRehabSample> side)
         {
-            if (side.Count < 4) return double.NaN; // cubic fit needs 4+
+            if (side.Count < 6) return double.NaN; // quintic fit needs 6+
             double duration = side[side.Count - 1].TimeS - side[0].TimeS;
             if (duration <= 1e-9) return double.NaN; // zero denominator
 
@@ -468,77 +470,95 @@ namespace Neuralife.VirtualHand.Experiments.WristRehab
             double rom = max - min;
             if (rom < 1e-9) return double.NaN; // zero sampled band: undefined
 
-            // Cubic least squares in NORMALIZED time u = (t - t0) / duration,
-            // u in [0,1]: well-conditioned normal equations regardless of
-            // the absolute sampling interval.
-            int n = side.Count;
-            double s0 = n, s1 = 0, s2 = 0, s3 = 0, s4 = 0, s5 = 0, s6 = 0;
-            double b0 = 0, b1 = 0, b2 = 0, b3 = 0;
+            // Build the 6x6 normal equations of the degree-5 LS fit in
+            // normalized time u (power basis), then solve by Gaussian
+            // elimination with partial pivoting (fixed small size).
+            var A = new double[6, 6];
+            var b = new double[6];
             foreach (var s in side)
             {
                 double u = (s.TimeS - side[0].TimeS) / duration;
-                double u2 = u * u, u3 = u2 * u;
-                s1 += u; s2 += u2; s3 += u3;
-                s4 += u2 * u2; s5 += u2 * u3; s6 += u3 * u3;
-                b0 += s.AngleRad;
-                b1 += s.AngleRad * u;
-                b2 += s.AngleRad * u2;
-                b3 += s.AngleRad * u3;
+                double[] pw = Powers(u, 5);
+                for (int k = 0; k < 6; k++)
+                {
+                    for (int j = 0; j < 6; j++) A[k, j] += pw[k] * pw[j];
+                    b[k] += pw[k] * s.AngleRad;
+                }
             }
-            // Solve the 4x4 normal system by Cramer's rule (fixed size).
-            double d00 = s0, d01 = s1, d02 = s2, d03 = s3;
-            double d10 = s1, d11 = s2, d12 = s3, d13 = s4;
-            double d20 = s2, d21 = s3, d22 = s4, d23 = s5;
-            double d30 = s3, d31 = s4, d32 = s5, d33 = s6;
-            double det = Determinant4(d00, d01, d02, d03, d10, d11, d12, d13,
-                d20, d21, d22, d23, d30, d31, d32, d33);
-            if (Math.Abs(det) < 1e-12) return double.NaN; // degenerate band
-            double a0 = Determinant4(
-                    b0, d01, d02, d03, b1, d11, d12, d13,
-                    b2, d21, d22, d23, b3, d31, d32, d33) / det;
-            double a1 = Determinant4(
-                    d00, b0, d02, d03, d10, b1, d12, d13,
-                    d20, b2, d22, d23, d30, b3, d32, d33) / det;
-            double a2 = Determinant4(
-                    d00, d01, b0, d03, d10, d11, b1, d13,
-                    d20, d21, b2, d23, d30, d31, b3, d33) / det;
-            double a3 = Determinant4(
-                    d00, d01, d02, b0, d10, d11, d12, b1,
-                    d20, d21, d22, b2, d30, d31, d32, b3) / det;
+            var coeff = SolveLinear(A, b, 6);
+            if (coeff == null) return double.NaN; // singular band
 
-            // ANALYTIC jerk of the fitted cubic: angle(u) with
-            // u = t/T -> d(angle)/dt = (6*a3/T^3) * ... the jerk in REAL
-            // seconds: jerk(t) = d3/dt3(angle) = 6*a3 * (1/duration)^3.
-            double jerkPerSecond = 6.0 * a3 / (duration * duration * duration);
-            // integral over the band: jerk is CONSTANT for a cubic.
-            double integral = jerkPerSecond * jerkPerSecond * duration;
+            // analytic jerk of the fitted quintic in u, rescaled to t:
+            // jerk(u) = (1/T^3) * (6*3*a3*1? ...) — for
+            // angle = Σ a_k u^k: d3/du3 = 6a3 + 24a4 u + 60a5 u^2.
+            // d^3/dt^3 = (1/T^3) * d^3/du^3.
+            double j0 = 6 * coeff[3] / (duration * duration * duration);
+            double j1 = 24 * coeff[4] / (duration * duration * duration);
+            double j2 = 60 * coeff[5] / (duration * duration * duration);
+            // integral(jerk(t)^2, dt) = T * ∫_0^1 (j0 + j1 u + j2 u^2)^2 du
+            // expanded: j0^2 + j1^2 u^2 + j2^2 u^4 + 2 j0 j1 u + 2 j0 j2 u^2
+            //        + 2 j1 j2 u^3 -> closed form
+            double i0 = j0 * j0;
+            double i1 = 2 * j0 * j1;
+            double i2 = j1 * j1 + 2 * j0 * j2;
+            double i3 = 2 * j1 * j2;
+            double i4 = j2 * j2;
+            double integral = duration * (
+                i0 / 1d + i1 / 2d + i2 / 3d + i3 / 4d + i4 / 5d);
 
-            // a zero integral is a PERFECTLY smooth trace — score 0, never NaN.
+            // a zero integral is a PERFECTLY smooth trace — score 0.
             double normalized = Math.Sqrt(
                 duration * duration * duration * duration * duration *
                 integral / (rom * rom));
             return Finite(normalized) ? normalized : double.NaN;
         }
 
-        static double Determinant4(
-            double m00, double m01, double m02, double m03,
-            double m10, double m11, double m12, double m13,
-            double m20, double m21, double m22, double m23,
-            double m30, double m31, double m32, double m33)
+        static double[] Powers(double u, int maxPower)
         {
-            return m00 * (m11 * (m22 * m33 - m23 * m32)
-                         - m12 * (m21 * m33 - m23 * m31)
-                         + m13 * (m21 * m32 - m22 * m31))
-                 - m01 * (m10 * (m22 * m33 - m23 * m32)
-                         - m12 * (m20 * m33 - m23 * m30)
-                         + m13 * (m20 * m32 - m22 * m30))
-                 + m02 * (m10 * (m21 * m33 - m23 * m31)
-                         - m11 * (m20 * m33 - m23 * m30)
-                         + m13 * (m20 * m31 - m21 * m30))
-                 - m03 * (m10 * (m21 * m32 - m22 * m31)
-                         - m11 * (m20 * m32 - m22 * m30)
-                         + m12 * (m20 * m31 - m21 * m30));
+            var pw = new double[maxPower + 1];
+            pw[0] = 1;
+            for (int k = 1; k <= maxPower; k++) pw[k] = pw[k - 1] * u;
+            return pw;
         }
+
+        /// <summary>Gaussian elimination with partial pivoting; null when singular.</summary>
+        static double[] SolveLinear(double[,] aIn, double[] bIn, int n)
+        {
+            var a = (double[,])aIn.Clone();
+            var b = (double[])bIn.Clone();
+            for (int col = 0; col < n; col++)
+            {
+                int pivot = col;
+                for (int r = col + 1; r < n; r++)
+                    if (Math.Abs(a[r, col]) > Math.Abs(a[pivot, col]))
+                        pivot = r;
+                if (Math.Abs(a[pivot, col]) < 1e-12) return null;
+                if (pivot != col)
+                {
+                    for (int j = 0; j < n; j++)
+                    {
+                        double tmp = a[col, j]; a[col, j] = a[pivot, j];
+                        a[pivot, j] = tmp;
+                    }
+                    (b[col], b[pivot]) = (b[pivot], b[col]);
+                }
+                for (int r = col + 1; r < n; r++)
+                {
+                    double f = a[r, col] / a[col, col];
+                    for (int j = col; j < n; j++) a[r, j] -= f * a[col, j];
+                    b[r] -= f * b[col];
+                }
+            }
+            var x = new double[n];
+            for (int r = n - 1; r >= 0; r--)
+            {
+                double s = b[r];
+                for (int j = r + 1; j < n; j++) s -= a[r, j] * x[j];
+                x[r] = s / a[r, r];
+            }
+            return x;
+        }
+
         static bool Finite(double v) =>
             !double.IsNaN(v) && !double.IsInfinity(v);
     }

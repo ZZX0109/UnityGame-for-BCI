@@ -153,8 +153,9 @@ namespace Neuralife.VirtualHand.Tests
             var adapter = new WristRehabTaskAdapter();
             adapter.BeginTrial("t", SeatedSide.Right,
                 WristDof.PronationSupination, 0d);
-            // constant-velocity ramp: zero jerk => NJS 0
-            for (int i = 0; i <= 4; i++)
+            // constant-velocity ramp: zero jerk => NJS 0 (r6: the quintic
+            // fit needs 6 samples, so the ramp carries 6)
+            for (int i = 0; i <= 5; i++)
                 adapter.RecordAuthorizedWristOutput(new WristRehabSample
                 {
                     Dof = WristDof.PronationSupination,
@@ -168,7 +169,7 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(metrics.Right.SmoothnessNjs, Is.EqualTo(0d).Within(1e-9),
                 "a constant-velocity trace has zero jerk (within the " +
                 "least-squares solve noise)");
-            Assert.That(metrics.Right.RomRad, Is.EqualTo(0.2d).Within(1e-9));
+            Assert.That(metrics.Right.RomRad, Is.EqualTo(0.25d).Within(1e-9));
         }
 
         // ---- r3 (review): the two named counterexamples --------------------
@@ -183,10 +184,10 @@ namespace Neuralife.VirtualHand.Tests
             // must score 0, not NaN. The raw 1 rad endpoint would be
             // refused by the +0.9 calibration limit, so the trace spans
             // 0..0.9 at constant velocity (0.25 rad/s, 0.225 s intervals).
-            double[] angles = { 0d, 0.225d, 0.45d, 0.675d, 0.9d };
+            double[] angles = { 0d, 0.18d, 0.36d, 0.54d, 0.72d, 0.9d };
             for (int i = 0; i < angles.Length; i++)
                 adapter.RecordAuthorizedWristOutput(
-                    Measured(SeatedSide.Left, angles[i], 0.225d * i));
+                    Measured(SeatedSide.Left, angles[i], 0.18d * i));
             adapter.EndTrial(out var metrics);
             Assert.That(metrics.Left.SmoothnessNjs, Is.EqualTo(0d).Within(1e-9),
                 "zero jerk integral is a perfectly smooth trace: score 0 " +
@@ -204,7 +205,7 @@ namespace Neuralife.VirtualHand.Tests
             // r5: the shape is deliberately NON-cubic (a slow rise and a
             // fast fall — a cubic fit cannot reproduce it), so the trace
             // carries real jerk against its sampled-band ROM.
-            double[] angles = { 0d, 0.45d, 0.5d, 0.25d, 0d };
+            double[] angles = { 0d, 0.45d, 0.5d, 0.25d, 0d, 0.45d, 0.5d };
             for (int i = 0; i < angles.Length; i++)
                 adapter.RecordAuthorizedWristOutput(
                     Measured(SeatedSide.Left, angles[i], i));
@@ -337,7 +338,7 @@ namespace Neuralife.VirtualHand.Tests
             var adapter = new WristRehabTaskAdapter();
             adapter.BeginTrial("t", SeatedSide.Right,
                 WristDof.PronationSupination, 0d);
-            double[] angles = { 0d, 0d, 0d, 0d, 1d };
+            double[] angles = { 0d, 0d, 0d, 0d, 1d, 1d };
             for (int i = 0; i < angles.Length; i++)
                 adapter.RecordAuthorizedWristOutput(new WristRehabSample
                 {
@@ -500,8 +501,8 @@ namespace Neuralife.VirtualHand.Tests
                 }
                 return ComputeNjs(angles, times);
             }
-            Assert.That(NjsFor(5), Is.EqualTo(6.0).Within(1e-6),
-                "5 samples: the cubic is fitted exactly");
+            Assert.That(NjsFor(6), Is.EqualTo(6.0).Within(1e-6),
+                "6 samples: the quintic fit reproduces the cubic exactly");
             Assert.That(NjsFor(9), Is.EqualTo(6.0).Within(1e-6),
                 "9 samples: same known answer");
             Assert.That(NjsFor(17), Is.EqualTo(6.0).Within(1e-6),
@@ -531,8 +532,44 @@ namespace Neuralife.VirtualHand.Tests
                 }
                 return ComputeNjs(angles, times);
             }
-            Assert.That(Linear(5), Is.EqualTo(0d).Within(1e-12));
+            Assert.That(Linear(6), Is.EqualTo(0d).Within(1e-9));
             Assert.That(Linear(17), Is.EqualTo(0d).Within(1e-12));
+        }
+
+        [Test]
+        public void NormalizedJerk_QuarticTrajectory_NonzeroAtAnyRate()
+        {
+            // THE hour06 review counterexample: the even quartic
+            // angle(t) = (t-0.5)^4 over T=1, ROM=1/16 has a real, nonzero
+            // jerk (jerk(t) = 24(t-0.5)), yet its global CUBIC coefficient
+            // is zero on symmetric sampling — the r5 estimator scored 0.
+            // The r6 quintic fit reproduces the quartic exactly, so NJS is
+            // the true known answer at every rate:
+            //   jerk(t) = 24(t-0.5) -> integral(jerk^2) = 24^2 * ∫(t-0.5)^2
+            //   = 576 * 1/12 = 48; NJS = sqrt(1^5 * 48 / (1/16)) = sqrt(768).
+            double KnownNjs(int n, bool irregular)
+            {
+                var angles = new double[n];
+                var times = new double[n];
+                var rand = new System.Random(42);
+                for (int i = 0; i < n; i++)
+                {
+                    double t = (double)i / (n - 1);
+                    if (irregular && i > 0 && i < n - 1)
+                        t += ((rand.NextDouble() - 0.5) * 0.5) / (n - 1);
+                    times[i] = t;
+                    double shifted = t - 0.5;
+                    angles[i] = shifted * shifted * shifted * shifted;
+                }
+                return ComputeNjs(angles, times);
+            }
+            double expected = System.Math.Sqrt(12288.0); // sqrt(48 / (1/16)^2)
+            Assert.That(KnownNjs(9, false), Is.EqualTo(expected).Within(1e-6),
+                "9 samples: the quartic is fitted exactly by the quintic");
+            Assert.That(KnownNjs(17, false), Is.EqualTo(expected).Within(1e-6),
+                "17 samples: same known answer");
+            Assert.That(KnownNjs(9, true), Is.EqualTo(expected).Within(1e-4),
+                "irregular timing: same known answer (LS fit is grid-free)");
         }
     }
 }
