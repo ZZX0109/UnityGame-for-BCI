@@ -73,6 +73,29 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.That(p.deltaSelfIntersections, Is.EqualTo(0),
                     "no correction-introduced intersections for " +
                     p.side + "/" + p.posture);
+                // r17 (hour12): EVERY reviewer-oracle metric is asserted
+                // per entry, not just the gate's boolean - shrink, edge
+                // strain, area strain and seam each get an explicit bound
+                // so no single condition can be repackaged into a pass.
+                Assert.That(p.shrinkRatio, Is.GreaterThanOrEqualTo(0.95),
+                    "no global shrink for " + p.side + "/" + p.posture);
+                Assert.That(p.edgeStrainMax, Is.LessThanOrEqualTo(0.05),
+                    "edge strain within cap for " + p.side + "/" + p.posture);
+                Assert.That(p.areaStrainMax, Is.LessThanOrEqualTo(0.10),
+                    "area strain within cap for " + p.side + "/" + p.posture);
+                Assert.That(p.seamMax, Is.LessThanOrEqualTo(1e-4),
+                    "seam max displacement within cap for " +
+                    p.side + "/" + p.posture);
+                Assert.That(p.correctedSelfIntersections, Is.EqualTo(65),
+                    "corrected intersections equal the stock baseline for " +
+                    p.side + "/" + p.posture);
+                // The raw oracle verdict must be in the receipt verbatim:
+                // the oracle legitimately reports Fail on the absolute
+                // intersection count (stock asset); the gate rules on the
+                // delta. Both are visible, neither is rewritten.
+                Assert.That(p.oracleVerdict, Does.Contain("rawOracle="),
+                    "raw oracle verdict preserved for " +
+                    p.side + "/" + p.posture);
             }
         }
 
@@ -168,6 +191,10 @@ namespace Neuralife.VirtualHand.Tests
             public int correctedSelfIntersections;
             public int baselineSelfIntersections;
             public int deltaSelfIntersections;
+            public double seamMax;
+            public double shrinkRatio;
+            public double edgeStrainMax;
+            public double areaStrainMax;
         }
     }
 }

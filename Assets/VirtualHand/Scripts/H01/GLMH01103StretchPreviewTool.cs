@@ -40,6 +40,11 @@ namespace Neuralife.VirtualHand.H01.EditorTools
         public int CorrectedSelfIntersections;
         public int BaselineSelfIntersections;
         public int DeltaSelfIntersections;
+        // r17 (hour12): the full reviewer-oracle metric set, structured.
+        public double SeamMax;
+        public double ShrinkRatio;
+        public double EdgeStrainMax;
+        public double AreaStrainMax;
         public string Side;
     }
 
@@ -266,13 +271,22 @@ namespace Neuralife.VirtualHand.H01.EditorTools
                 Sha256 = shaAfter,
                 PngPathBefore = pngBefore.Replace('\\', '/'),
                 Sha256Before = shaBefore,
-                OracleVerdict = "Gate" + (gate.Pass ? "Pass" : "Fail"),
-                OracleFailures = gate.Pass ? new string[0]
-                    : new[] { "baseline-relative gate failed (see oracle text)" },
+                // r17 (hour12): the RAW oracle verdict travels verbatim
+                // into the receipt next to the gate ruling - the receipt
+                // reader sees both the oracle's own decision and the
+                // gate's baseline-relative one, with the full failures
+                // array; nothing is repackaged away.
+                OracleVerdict = "Gate" + (gate.Pass ? "Pass" : "Fail") +
+                    "|rawOracle=" + gate.OracleVerdict,
+                OracleFailures = gate.OracleFailures,
                 OraclePass = gate.Pass,
                 CorrectedSelfIntersections = gate.CorrectedIntersections,
                 BaselineSelfIntersections = gate.BaselineIntersections,
                 DeltaSelfIntersections = gate.Delta,
+                SeamMax = gate.SeamMax,
+                ShrinkRatio = gate.ShrinkRatio,
+                EdgeStrainMax = gate.EdgeStrainMax,
+                AreaStrainMax = gate.AreaStrainMax,
             };
         }
 
@@ -764,6 +778,10 @@ namespace Neuralife.VirtualHand.H01.EditorTools
                     .Append(", \"correctedSelfIntersections\": ").Append(r.CorrectedSelfIntersections)
                     .Append(", \"baselineSelfIntersections\": ").Append(r.BaselineSelfIntersections)
                     .Append(", \"deltaSelfIntersections\": ").Append(r.DeltaSelfIntersections)
+                    .Append(", \"seamMax\": ").Append(r.SeamMax.ToString("R", CultureInfo.InvariantCulture))
+                    .Append(", \"shrinkRatio\": ").Append(r.ShrinkRatio.ToString("R", CultureInfo.InvariantCulture))
+                    .Append(", \"edgeStrainMax\": ").Append(r.EdgeStrainMax.ToString("R", CultureInfo.InvariantCulture))
+                    .Append(", \"areaStrainMax\": ").Append(r.AreaStrainMax.ToString("R", CultureInfo.InvariantCulture))
                     .Append(", \"oracleFailures\": [");
                 if (r.OracleFailures != null)
                 {

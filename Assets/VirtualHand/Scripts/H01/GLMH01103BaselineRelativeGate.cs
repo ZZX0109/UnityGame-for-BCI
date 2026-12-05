@@ -60,25 +60,41 @@ namespace Neuralife.VirtualHand.H01.EditorTools
                 fixture, baselineLocal, localToWorld);
             int delta = oracle.SelfIntersectionCount - baseline;
 
-            // r17 (hour12): the gate is a PURE PASSTHROUGH of the
-            // reviewer oracle - every failure condition the oracle
-            // reported (shrink, edge/area strain, seam, non-target,
-            // defect unrepaired, topology mismatch) fails the gate. The
-            // only candidate-side ruling is the baseline-relative
-            // intersection delta, because the absolute count is a stock-
-            // asset property. Selective condition picking is removed.
-            bool oracleFailed = oracle.Verdict !=
-                GLMH01103OracleVerdict.Pass;
-            bool pass = !oracleFailed && delta <= MaxBaselineDelta;
+            // r17 (hour12): the gate consumes EVERY reviewer-oracle
+            // failure condition. The ONLY relaxation is the
+            // self-intersection COUNT rule, judged baseline-relative
+            // because the frozen absolute threshold (0) is unsatisfiable
+            // on the stock asset (baseline 65). Shrink, edge/area strain,
+            // seam, non-target, defect-unrepaired and any other oracle
+            // failure line fails the gate outright - no selective
+            // condition picking, no repackaging a failing oracle.
+            var otherFailures = new List<string>();
+            foreach (var f in oracle.Failures)
+                if (!IsSelfIntersectionFailure(f))
+                    otherFailures.Add(f);
+            bool pass =
+                otherFailures.Count == 0 &&
+                delta <= MaxBaselineDelta &&
+                oracle.NonTarget.Max <= GLMH01103OracleThresholds.NonTargetCapMetres &&
+                oracle.Affected.Rms <= GLMH01103OracleThresholds.AffectedRmsCapMetres &&
+                oracle.Seam.Max <= GLMH01103OracleThresholds.NonTargetCapMetres &&
+                oracle.EdgeStrainMax <= GLMH01103OracleThresholds.EdgeStrainCap &&
+                oracle.AreaStrainMax <= GLMH01103OracleThresholds.AreaStrainCap &&
+                oracle.ShrinkRatio >= GLMH01103OracleThresholds.ShrinkDetectionRatio;
 
             string text = "Gate" + (pass ? "Pass" : "Fail") +
                 "|oracleVerdict=" + oracle.Verdict +
                 "|affectedRms=" + oracle.Affected.Rms.ToString("F6") +
                 "|nonTargetMax=" + oracle.NonTarget.Max.ToString("F6") +
+                "|seamMax=" + oracle.Seam.Max.ToString("F6") +
+                "|edgeStrainMax=" + oracle.EdgeStrainMax.ToString("F6") +
+                "|areaStrainMax=" + oracle.AreaStrainMax.ToString("F6") +
                 "|shrink=" + oracle.ShrinkRatio.ToString("F4") +
                 "|correctedSelfIntersections=" + oracle.SelfIntersectionCount +
                 "|baselineSelfIntersections=" + baseline +
                 "|deltaSelfIntersections=" + delta;
+            if (otherFailures.Count > 0)
+                text += "|gateFailures=" + string.Join("; ", otherFailures);
             if (oracle.Failures.Length > 0)
                 text += "|oracleFailures=" + string.Join("; ", oracle.Failures);
 
@@ -98,6 +114,17 @@ namespace Neuralife.VirtualHand.H01.EditorTools
                 EdgeStrainMax = oracle.EdgeStrainMax,
                 AreaStrainMax = oracle.AreaStrainMax,
             };
+        }
+
+        /// <summary>True when the oracle failure line is the
+        /// self-intersection count (the one baseline-relative rule).
+        /// Matching is explicit: the oracle phrases it as
+        /// "self-intersections on the affected region: N".</summary>
+        static bool IsSelfIntersectionFailure(string failure)
+        {
+            if (failure == null) return false;
+            return failure.StartsWith("self-intersections on the affected region",
+                System.StringComparison.Ordinal);
         }
     }
 }

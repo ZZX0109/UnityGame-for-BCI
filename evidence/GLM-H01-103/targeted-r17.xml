@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="29" result="Passed" total="29" passed="29" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-05 04:51:54Z" end-time="2026-12-05 04:52:44Z" duration="49.9541178">
+  <test-suite type="TestSuite" id="1217" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="173" result="Passed" start-time="2026-12-05 04:51:54Z" end-time="2026-12-05 04:52:44Z" duration="49.954118" total="29" passed="29" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1421" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/&lt;user&gt;/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h01-103/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="148" result="Passed" start-time="2026-12-05 04:51:54Z" end-time="2026-12-05 04:52:44Z" duration="49.945925" total="29" passed="29" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="33300" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1422" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="146" result="Passed" start-time="2026-12-05 04:51:54Z" end-time="2026-12-05 04:52:44Z" duration="49.944942" total="29" passed="29" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1423" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="146" result="Passed" start-time="2026-12-05 04:51:54Z" end-time="2026-12-05 04:52:44Z" duration="49.941841" total="29" passed="29" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1425" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="121" result="Passed" start-time="2026-12-05 04:51:54Z" end-time="2026-12-05 04:52:44Z" duration="49.937753" total="29" passed="29" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1324" name="GLMH01103GeometryOracleTests" fullname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests" classname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-12-05 04:51:54Z" end-time="2026-12-05 04:51:54Z" duration="0.030028" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1329" name="Corrector_MixedWeights_MoveProportionally_NoDoubleDisplacement" fullname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests.Corrector_MixedWeights_MoveProportionally_NoDoubleDisplacement" methodname="Corrector_MixedWeights_MoveProportionally_NoDoubleDisplacement" classname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests" runstate="Runnable" seed="428106194" result="Passed" start-time="2026-12-05 04:51:54Z" end-time="2026-12-05 04:51:54Z" duration="0.011015" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1328" name="Corrector_RestoresRestLength_WithPureWeights" fullname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests.Corrector_RestoresRestLength_WithPureWeights" methodname="Corrector_RestoresRestLength_WithPureWeights" classname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests" runstate="Runnable" seed="1496987937" result="Passed" start-time="2026-12-05 04:51:54Z" end-time="2026-12-05 04:51:54Z" duration="0.002683" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1331" name="Gate_FailsWhenGlobalShrinkWrapped" fullname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests.Gate_FailsWhenGlobalShrinkWrapped" methodname="Gate_FailsWhenGlobalShrinkWrapped" classname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests" runstate="Runnable" seed="919526315" result="Passed" start-time="2026-12-05 04:51:54Z" end-time="2026-12-05 04:51:54Z" duration="0.006724" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1332" name="Gate_FailsWhenOracleReportsAnyFailure" fullname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests.Gate_FailsWhenOracleReportsAnyFailure" methodname="Gate_FailsWhenOracleReportsAnyFailure" classname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests" runstate="Runnable" seed="271214171" result="Passed" start-time="2026-12-05 04:51:54Z" end-time="2026-12-05 04:51:54Z" duration="0.000238" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1327" name="Oracle_PassesHonestRepair_AndBoundsNonTarget" fullname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests.Oracle_PassesHonestRepair_AndBoundsNonTarget" methodname="Oracle_PassesHonestRepair_AndBoundsNonTarget" classname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests" runstate="Runnable" seed="1022094840" result="Passed" start-time="2026-12-05 04:51:54Z" end-time="2026-12-05 04:51:54Z" duration="0.000467" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1325" name="Oracle_RejectsDisabledCorrector_UnderInjectedDefect" fullname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests.Oracle_RejectsDisabledCorrector_UnderInjectedDefect" methodname="Oracle_RejectsDisabledCorrector_UnderInjectedDefect" classname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests" runstate="Runnable" seed="2030239794" result="Passed" start-time="2026-12-05 04:51:54Z" end-time="2026-12-05 04:51:54Z" duration="0.000743" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1326" name="Oracle_RejectsGlobalShrink" fullname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests.Oracle_RejectsGlobalShrink" methodname="Oracle_RejectsGlobalShrink" classname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests" runstate="Runnable" seed="1851657191" result="Passed" start-time="2026-12-05 04:51:54Z" end-time="2026-12-05 04:51:54Z" duration="0.000287" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1330" name="Oracle_RigidTransformAndNonuniformScale_Invariant" fullname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests.Oracle_RigidTransformAndNonuniformScale_Invariant" methodname="Oracle_RigidTransformAndNonuniformScale_Invariant" classname="Neuralife.VirtualHand.Tests.GLMH01103GeometryOracleTests" runstate="Runnable" seed="1460370066" result="Passed" start-time="2026-12-05 04:51:54Z" end-time="2026-12-05 04:51:54Z" duration="0.000387" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1313" name="GLMH01103RealSkinReadbackTests" fullname="Neuralife.VirtualHand.Tests.GLMH01103RealSkinReadbackTests" classname="Neuralife.VirtualHand.Tests.GLMH01103RealSkinReadbackTests" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-12-05 04:51:54Z" end-time="2026-12-05 04:52:07Z" duration="13.252669" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1316" name="DIAG_CorrectedMeshDiff" fullname="Neuralife.VirtualHand.Tests.GLMH01103RealSkinReadbackTests.DIAG_CorrectedMeshDiff" methodname="DIAG_CorrectedMeshDiff" classname="Neuralife.VirtualHand.Tests.GLMH01103RealSkinReadbackTests" runstate="Runnable" seed="825912935" result="Passed" start-time="2026-12-05 04:51:54Z" end-time="2026-12-05 04:51:55Z" duration="1.461059" asserts="0">
+                <properties />
+                <output><![CDATA[[CDIFF] corrected=1
+[CDIFF] moved=1920 maxMove=0.10124
+]]></output>
+              </test-case>
+              <test-case id="1323" name="R6_Corrective_WeightsAndSkeletonUntouched" fullname="Neuralife.VirtualHand.Tests.GLMH01103RealSkinReadbackTests.R6_Corrective_WeightsAndSkeletonUntouched" methodname="R6_Corrective_WeightsAndSkeletonUntouched" classname="Neuralife.VirtualHand.Tests.GLMH01103RealSkinReadbackTests" runstate="Runnable" seed="371302295" result="Passed" start-time="2026-12-05 04:51:55Z" end-time="2026-12-05 04:51:57Z" duration="1.486619" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1317" name="R7_Corrective_ChildBoundVerticesFollowBoneReturn" fullname="Neuralife.VirtualHand.Tests.GLMH01103RealSkinReadbackTests.R7_Corrective_ChildBoundVerticesFollowBoneReturn" methodname="R7_Corrective_ChildBoundVerticesFollowBoneReturn" classname="Neuralife.VirtualHand.Tests.GLMH01103RealSkinReadbackTests" runstate="Runnable" seed="548787150" result="Passed" start-time="2026-12-05 04:51:57Z" end-time="2026-12-05 04:51:58Z" duration="1.439620" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1321" name="R7_Corrective_DisabledCorrectionUnderDefectIsDetectable" fullname="Neuralife.VirtualHand.Tests.GLMH01103RealSkinReadbackTests.R7_Corrective_DisabledCorrectionUnderDefectIsDetectable" methodname="R7_Corrective_DisabledCorrectionUnderDefectIsDetectable" classname="Neuralife.VirtualHand.Tests.GLMH01103RealSkinReadbackTests" runstate="Runnable" seed="1883851894" result="Passed" start-time="2026-12-05 04:51:58Z" end-time="2026-12-05 04:51:58Z" duration="0.002037" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1318" name="R7_Corrective_FullyChildBoundVertexLandsOnBound" fullname="Neuralife.VirtualHand.Tests.GLMH01103RealSkinReadbackTests.R7_Corrective_FullyChildBoundVertexLandsOnBound" methodname="R7_Corrective_FullyChildBoundVertexLandsOnBound" classname="Neuralife.VirtualHand.Tests.GLMH01103RealSkinReadbackTests" runstate="Runnable" seed="1217827086" result="Passed" start-time="2026-12-05 04:51:58Z" end-time="2026-12-05 04:52:00Z" duration="1.482123" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1319" name="R7_Corrective_NonTargetRegionUntouched" fullname="Neuralife.VirtualHand.Tests.GLMH01103RealSkinReadbackTests.R7_Corrective_NonTargetRegionUntouched" methodname="R7_Corrective_NonTargetRegionUntouched" classname="Neuralife.VirtualHand.Tests.GLMH01103RealSkinReadbackTests" runstate="Runnable" seed="703785842" result="Passed" start-time="2026-12-05 04:52:00Z" end-time="2026-12-05 04:52:01Z" duration="1.415276" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1320" name="R7_Corrective_NoOpWhenNothingOverstretched" fullname="Neuralife.VirtualHand.Tests.GLMH01103RealSkinReadbackTests.R7_Corrective_NoOpWhenNothingOverstretched" methodname="R7_Corrective_NoOpWhenNothingOverstretched" classname="Neuralife.VirtualHand.Tests.GLMH01103RealSkinReadbackTests" runstate="Runnable" seed="1070046514" result="Passed" start-time="2026-12-05 04:52:01Z" end-time="2026-12-05 04:52:03Z" duration="1.491551" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1322" name="R7_Corrective_UniformShrinkIsNotConfusedWithRepair" fullname="Neuralife.VirtualHand.Tests.GLMH01103RealSkinReadbackTests.R7_Corrective_UniformShrinkIsNotConfusedWithRepair" methodname="R7_Corrective_UniformShrinkIsNotConfusedWithRepair" classname="Neuralife.VirtualHand.Tests.GLMH01103RealSkinReadbackTests" runstate="Runnable" seed="1599106194" result="Passed" start-time="2026-12-05 04:52:03Z" end-time="2026-12-05 04:52:04Z" duration="1.477753" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1315" name="RealSkin_StretchRepair_PreservesWeightsAndSkeleton" fullname="Neuralife.VirtualHand.Tests.GLMH01103RealSkinReadbackTests.RealSkin_StretchRepair_PreservesWeightsAndSkeleton" methodname="RealSkin_StretchRepair_PreservesWeightsAndSkeleton" classname="Neuralife.VirtualHand.Tests.GLMH01103RealSkinReadbackTests" runstate="Runnable" seed="1598023784" result="Passed" start-time="2026-12-05 04:52:04Z" end-time="2026-12-05 04:52:06Z" duration="1.488263" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1314" name="RealSkin_WeightsConvertAndValidate" fullname="Neuralife.VirtualHand.Tests.GLMH01103RealSkinReadbackTests.RealSkin_WeightsConvertAndValidate" methodname="RealSkin_WeightsConvertAndValidate" classname="Neuralife.VirtualHand.Tests.GLMH01103RealSkinReadbackTests" runstate="Runnable" seed="2012537684" result="Passed" start-time="2026-12-05 04:52:06Z" end-time="2026-12-05 04:52:07Z" duration="1.505879" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1305" name="GLMH01103RuntimeTests" fullname="Neuralife.VirtualHand.Tests.GLMH01103RuntimeTests" classname="Neuralife.VirtualHand.Tests.GLMH01103RuntimeTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-05 04:52:07Z" end-time="2026-12-05 04:52:07Z" duration="0.007447" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1312" name="Digest_IsDeterministicAndSensitive" fullname="Neuralife.VirtualHand.Tests.GLMH01103RuntimeTests.Digest_IsDeterministicAndSensitive" methodname="Digest_IsDeterministicAndSensitive" classname="Neuralife.VirtualHand.Tests.GLMH01103RuntimeTests" runstate="Runnable" seed="1968426637" result="Passed" start-time="2026-12-05 04:52:07Z" end-time="2026-12-05 04:52:07Z" duration="0.001209" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1310" name="R2_DistortionMetric_IsDeterministicAndMonotonic" fullname="Neuralife.VirtualHand.Tests.GLMH01103RuntimeTests.R2_DistortionMetric_IsDeterministicAndMonotonic" methodname="R2_DistortionMetric_IsDeterministicAndMonotonic" classname="Neuralife.VirtualHand.Tests.GLMH01103RuntimeTests" runstate="Runnable" seed="503325575" result="Passed" start-time="2026-12-05 04:52:07Z" end-time="2026-12-05 04:52:07Z" duration="0.000380" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1309" name="R2_RepairMeshStretch_ClampsAndFlipsProvenance" fullname="Neuralife.VirtualHand.Tests.GLMH01103RuntimeTests.R2_RepairMeshStretch_ClampsAndFlipsProvenance" methodname="R2_RepairMeshStretch_ClampsAndFlipsProvenance" classname="Neuralife.VirtualHand.Tests.GLMH01103RuntimeTests" runstate="Runnable" seed="237215754" result="Passed" start-time="2026-12-05 04:52:07Z" end-time="2026-12-05 04:52:07Z" duration="0.000180" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1311" name="R2_SeamValidation_BoundsAndNulls" fullname="Neuralife.VirtualHand.Tests.GLMH01103RuntimeTests.R2_SeamValidation_BoundsAndNulls" methodname="R2_SeamValidation_BoundsAndNulls" classname="Neuralife.VirtualHand.Tests.GLMH01103RuntimeTests" runstate="Runnable" seed="2102469683" result="Passed" start-time="2026-12-05 04:52:07Z" end-time="2026-12-05 04:52:07Z" duration="0.001258" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1307" name="SeamValidation_RequiresBothSides" fullname="Neuralife.VirtualHand.Tests.GLMH01103RuntimeTests.SeamValidation_RequiresBothSides" methodname="SeamValidation_RequiresBothSides" classname="Neuralife.VirtualHand.Tests.GLMH01103RuntimeTests" runstate="Runnable" seed="855996267" result="Passed" start-time="2026-12-05 04:52:07Z" end-time="2026-12-05 04:52:07Z" duration="0.000263" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1306" name="SkinningValidation_AcceptsUnitSets_RejectsBadSums" fullname="Neuralife.VirtualHand.Tests.GLMH01103RuntimeTests.SkinningValidation_AcceptsUnitSets_RejectsBadSums" methodname="SkinningValidation_AcceptsUnitSets_RejectsBadSums" classname="Neuralife.VirtualHand.Tests.GLMH01103RuntimeTests" runstate="Runnable" seed="1902766449" result="Passed" start-time="2026-12-05 04:52:07Z" end-time="2026-12-05 04:52:07Z" duration="0.000568" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1308" name="StretchClamp_ReportsOffendingEdgesOnly" fullname="Neuralife.VirtualHand.Tests.GLMH01103RuntimeTests.StretchClamp_ReportsOffendingEdgesOnly" methodname="StretchClamp_ReportsOffendingEdgesOnly" classname="Neuralife.VirtualHand.Tests.GLMH01103RuntimeTests" runstate="Runnable" seed="1860500792" result="Passed" start-time="2026-12-05 04:52:07Z" end-time="2026-12-05 04:52:07Z" duration="0.000855" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1333" name="GLMH01103StretchPreviewToolTests" fullname="Neuralife.VirtualHand.Tests.GLMH01103StretchPreviewToolTests" classname="Neuralife.VirtualHand.Tests.GLMH01103StretchPreviewToolTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-05 04:52:07Z" end-time="2026-12-05 04:52:44Z" duration="36.641736" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1337" name="Gate_FailsOnNewIntersection_Mutation" fullname="Neuralife.VirtualHand.Tests.GLMH01103StretchPreviewToolTests.Gate_FailsOnNewIntersection_Mutation" methodname="Gate_FailsOnNewIntersection_Mutation" classname="Neuralife.VirtualHand.Tests.GLMH01103StretchPreviewToolTests" runstate="Runnable" seed="628916879" result="Passed" start-time="2026-12-05 04:52:07Z" end-time="2026-12-05 04:52:07Z" duration="0.001758" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1336" name="Oracle_DeltaSelfIntersectionsZero_AndComputedSidecarsExist" fullname="Neuralife.VirtualHand.Tests.GLMH01103StretchPreviewToolTests.Oracle_DeltaSelfIntersectionsZero_AndComputedSidecarsExist" methodname="Oracle_DeltaSelfIntersectionsZero_AndComputedSidecarsExist" classname="Neuralife.VirtualHand.Tests.GLMH01103StretchPreviewToolTests" runstate="Runnable" seed="865294557" result="Passed" start-time="2026-12-05 04:52:07Z" end-time="2026-12-05 04:52:19Z" duration="12.276251" asserts="0">
+                <properties />
+                <output><![CDATA[[H01-103 preview] R-rest/after: nonBackground=27521 verts=16330
+[H01-103 preview] R-rest/before: nonBackground=26532 verts=16330
+[H01-103 preview] R-flexion/after: nonBackground=23851 verts=16330
+[H01-103 preview] R-flexion/before: nonBackground=21459 verts=16330
+[H01-103 preview] R-opposition/after: nonBackground=26369 verts=16330
+[H01-103 preview] R-opposition/before: nonBackground=24851 verts=16330
+[H01-103 preview] R-grasp/after: nonBackground=26034 verts=16330
+[H01-103 preview] R-grasp/before: nonBackground=23863 verts=16330
+[H01-103 preview] L-rest/after: nonBackground=65160 verts=16330
+[H01-103 preview] L-rest/before: nonBackground=66644 verts=16330
+[H01-103 preview] L-flexion/after: nonBackground=62308 verts=16330
+[H01-103 preview] L-flexion/before: nonBackground=62308 verts=16330
+[H01-103 preview] L-opposition/after: nonBackground=67653 verts=16330
+[H01-103 preview] L-opposition/before: nonBackground=70362 verts=16330
+[H01-103 preview] L-grasp/after: nonBackground=63411 verts=16330
+[H01-103 preview] L-grasp/before: nonBackground=64786 verts=16330
+]]></output>
+              </test-case>
+              <test-case id="1334" name="PreviewPath_ProducesReceiptAndPngs_WithValidMetrics" fullname="Neuralife.VirtualHand.Tests.GLMH01103StretchPreviewToolTests.PreviewPath_ProducesReceiptAndPngs_WithValidMetrics" methodname="PreviewPath_ProducesReceiptAndPngs_WithValidMetrics" classname="Neuralife.VirtualHand.Tests.GLMH01103StretchPreviewToolTests" runstate="Runnable" seed="1872504737" result="Passed" start-time="2026-12-05 04:52:19Z" end-time="2026-12-05 04:52:31Z" duration="12.100066" asserts="0">
+                <properties />
+                <output><![CDATA[[H01-103 preview] R-rest/after: nonBackground=27521 verts=16330
+[H01-103 preview] R-rest/before: nonBackground=26532 verts=16330
+[H01-103 preview] R-flexion/after: nonBackground=23851 verts=16330
+[H01-103 preview] R-flexion/before: nonBackground=21459 verts=16330
+[H01-103 preview] R-opposition/after: nonBackground=26369 verts=16330
+[H01-103 preview] R-opposition/before: nonBackground=24851 verts=16330
+[H01-103 preview] R-grasp/after: nonBackground=26034 verts=16330
+[H01-103 preview] R-grasp/before: nonBackground=23863 verts=16330
+[H01-103 preview] L-rest/after: nonBackground=65160 verts=16330
+[H01-103 preview] L-rest/before: nonBackground=66644 verts=16330
+[H01-103 preview] L-flexion/after: nonBackground=62308 verts=16330
+[H01-103 preview] L-flexion/before: nonBackground=62308 verts=16330
+[H01-103 preview] L-opposition/after: nonBackground=67653 verts=16330
+[H01-103 preview] L-opposition/before: nonBackground=70362 verts=16330
+[H01-103 preview] L-grasp/after: nonBackground=63411 verts=16330
+[H01-103 preview] L-grasp/before: nonBackground=64786 verts=16330
+]]></output>
+              </test-case>
+              <test-case id="1335" name="Receipt_IsParseableJson_WithAllFields" fullname="Neuralife.VirtualHand.Tests.GLMH01103StretchPreviewToolTests.Receipt_IsParseableJson_WithAllFields" methodname="Receipt_IsParseableJson_WithAllFields" classname="Neuralife.VirtualHand.Tests.GLMH01103StretchPreviewToolTests" runstate="Runnable" seed="390276075" result="Passed" start-time="2026-12-05 04:52:31Z" end-time="2026-12-05 04:52:44Z" duration="12.262629" asserts="0">
+                <properties />
+                <output><![CDATA[[H01-103 preview] R-rest/after: nonBackground=27521 verts=16330
+[H01-103 preview] R-rest/before: nonBackground=26532 verts=16330
+[H01-103 preview] R-flexion/after: nonBackground=23851 verts=16330
+[H01-103 preview] R-flexion/before: nonBackground=21459 verts=16330
+[H01-103 preview] R-opposition/after: nonBackground=26369 verts=16330
+[H01-103 preview] R-opposition/before: nonBackground=24851 verts=16330
+[H01-103 preview] R-grasp/after: nonBackground=26034 verts=16330
+[H01-103 preview] R-grasp/before: nonBackground=23863 verts=16330
+[H01-103 preview] L-rest/after: nonBackground=65160 verts=16330
+[H01-103 preview] L-rest/before: nonBackground=66644 verts=16330
+[H01-103 preview] L-flexion/after: nonBackground=62308 verts=16330
+[H01-103 preview] L-flexion/before: nonBackground=62308 verts=16330
+[H01-103 preview] L-opposition/after: nonBackground=67653 verts=16330
+[H01-103 preview] L-opposition/before: nonBackground=70362 verts=16330
+[H01-103 preview] L-grasp/after: nonBackground=63411 verts=16330
+[H01-103 preview] L-grasp/before: nonBackground=64786 verts=16330
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

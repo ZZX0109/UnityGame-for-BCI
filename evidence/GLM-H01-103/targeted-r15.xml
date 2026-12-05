@@ -2,7 +2,7 @@
 <test-run id="2" testcasecount="20" result="Passed" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-05 02:21:57Z" end-time="2026-12-05 02:22:43Z" duration="46.3568689">
   <test-suite type="TestSuite" id="1214" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="170" result="Passed" start-time="2026-12-05 02:21:57Z" end-time="2026-12-05 02:22:43Z" duration="46.356869" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0">
     <properties />
-    <test-suite type="Assembly" id="1415" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/<user>/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h01-103/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="145" result="Passed" start-time="2026-12-05 02:21:57Z" end-time="2026-12-05 02:22:43Z" duration="46.349065" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <test-suite type="Assembly" id="1415" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/&lt;user&gt;/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h01-103/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="145" result="Passed" start-time="2026-12-05 02:21:57Z" end-time="2026-12-05 02:22:43Z" duration="46.349065" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0">
       <properties>
         <property name="_PID" value="35384" />
         <property name="_APPDOMAIN" value="Unity Child Domain" />
