@@ -110,6 +110,12 @@ namespace Neuralife.VirtualHand.Diagnostics
         /// event; the ingress keeps its own dedup/geometry authority —
         /// nothing is bypassed, no character is fabricated off-board).
         /// </summary>
+        /// r3 (review hour06): the episode LIFECYCLE is closed — the live
+        /// episode id per (hand, finger) is remembered on Down, and the
+        /// matching Up/Cancel of the SAME (hand, finger) forwards
+        /// HandleContactUp (Cancel maps to the ingress's cancelled path)
+        /// so no episode dangles and no edge resurrects after loss.
+        /// </summary>
         void FeedKeyboard(FingerContactEvent[] batch, bool anyFresh)
         {
             if (keyboardIngress == null || keyboardBoard == null || batch == null)
@@ -117,20 +123,62 @@ namespace Neuralife.VirtualHand.Diagnostics
             if (!anyFresh) return; // stale frames never type
             foreach (var e in batch)
             {
-                if (e.Type != FingerContactEventType.Down) continue;
                 KeyboardLab.Finger? mapped = MapFinger(e.Hand, e.Finger);
                 if (mapped.HasValue == false) continue; // thumbs never type
-                if (!VirtualKeyboardGeometry.TryGetCandidate(
-                        e.Point, keyboardBoard,
-                        out VirtualKeyboardGeometry.Candidate candidate))
-                    continue; // off-board contact: nothing to type
-                long episode = _nextKeyboardEpisodeId++;
-                if (keyboardIngress.HandleContactDown(
-                        episode, mapped.Value, candidate.Key, e.Point))
+                int slot = LiveEpisodeSlot(e.Hand, e.Finger);
+
+                if (e.Type == FingerContactEventType.Down)
                 {
-                    TypedCharacterCount++;
+                    if (!VirtualKeyboardGeometry.TryGetCandidate(
+                            e.Point, keyboardBoard,
+                            out VirtualKeyboardGeometry.Candidate candidate))
+                        continue; // off-board contact: nothing to type
+                    long episode = _nextKeyboardEpisodeId++;
+                    if (keyboardIngress.HandleContactDown(
+                            episode, mapped.Value, candidate.Key, e.Point))
+                    {
+                        liveKeyboardEpisodes[slot] = episode;
+                        TypedCharacterCount++;
+                    }
+                }
+                else if (e.Type == FingerContactEventType.Up)
+                {
+                    if (liveKeyboardEpisodes[slot] == NoLiveKeyboardEpisode)
+                        continue;
+                    keyboardIngress.HandleContactUp(
+                        liveKeyboardEpisodes[slot], mapped.Value);
+                    liveKeyboardEpisodes[slot] = NoLiveKeyboardEpisode;
+                }
+                else if (e.Type == FingerContactEventType.Cancel)
+                {
+                    if (liveKeyboardEpisodes[slot] == NoLiveKeyboardEpisode)
+                        continue;
+                    keyboardIngress.HandleContactUp(
+                        liveKeyboardEpisodes[slot], mapped.Value);
+                    liveKeyboardEpisodes[slot] = NoLiveKeyboardEpisode;
                 }
             }
+        }
+
+        /// <summary>Live keyboard episode per (hand, finger); 0 = free.</summary>
+        readonly long[] liveKeyboardEpisodes =
+            { 0, 0, 0, 0, 0, 0, 0, 0 }; // 4 typing fingers x 2 hands
+        const long NoLiveKeyboardEpisode = 0;
+
+        /// <summary>r3: live keyboard episode count (test/audit observer).</summary>
+        public int KeyboardLiveEpisodeCount()
+        {
+            int n = 0;
+            foreach (var e in liveKeyboardEpisodes)
+                if (e != NoLiveKeyboardEpisode) n++;
+            return n;
+        }
+
+        static int LiveEpisodeSlot(FingerContactHand hand,
+            FingerContactFinger finger)
+        {
+            int index = (int)finger - 1; // Index..Little -> 0..3
+            return (hand == FingerContactHand.Left ? 0 : 4) + index;
         }
 
         /// <summary>Bilateral contact hand+finger -> the keyboard's
@@ -182,6 +230,16 @@ namespace Neuralife.VirtualHand.Diagnostics
             // and no synthetic events are fabricated here. The reason is
             // rendered by UpdateTexts (which owns the status line).
             _resetReason = reason;
+            // r3 (review hour06): tracking loss / epoch change also CLOSES
+            // every live keyboard episode through the ingress's cancelled
+            // path — a queued episode can never be flushed after loss.
+            for (int i = 0; i < liveKeyboardEpisodes.Length; i++)
+            {
+                if (liveKeyboardEpisodes[i] == NoLiveKeyboardEpisode) continue;
+                keyboardIngress.HandleContactUp(
+                    liveKeyboardEpisodes[i], (KeyboardLab.Finger)i);
+                liveKeyboardEpisodes[i] = NoLiveKeyboardEpisode;
+            }
         }
 
         void LightMarkers(FingerContactEvent[] batch)

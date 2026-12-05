@@ -171,6 +171,88 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(_lab.statusText.text, Does.Contain("reset"));
         }
 
+        [UnityTest]
+        public IEnumerator SavedScene_DownThenUp_CommitsAndClosesEpisode()
+        {
+            // r3 (review hour06): the episode LIFECYCLE through the SAVED
+            // scene path — a confirmed Down opens, the confirmed Up COMMITS
+            // (the typed character lands in the final text) and the lab's
+            // live-episode slot frees; a second Down/Up types again (no
+            // dangling episode blocks it).
+            yield return SubmitConfirmedDown("A");
+            yield return null;
+            int typedAfterDown = _lab.TypedCharacterCount;
+            Assert.That(typedAfterDown, Is.GreaterThanOrEqualTo(1),
+                "the Down opened a live episode and typed");
+
+            yield return SubmitConfirmedUp();
+            yield return null;
+            yield return null;
+
+            Assert.That(_lab.keyboardIngress.Text.Length,
+                Is.GreaterThanOrEqualTo(typedAfterDown),
+                "the Up committed the held episode into the final text");
+            Assert.That(_lab.KeyboardLiveEpisodeCount(), Is.EqualTo(0),
+                "no episode stays live after Up (no dangling hold)");
+        }
+
+        [UnityTest]
+        public IEnumerator SavedScene_TrackingLoss_ClearsLiveEpisodes()
+        {
+            // r3 (review hour06): a queued episode can NEVER be flushed
+            // after loss — the reset path closes every live episode.
+            yield return SubmitConfirmedDown("A");
+            yield return null;
+            Assert.That(_lab.KeyboardLiveEpisodeCount(), Is.EqualTo(1),
+                "the Down leaves exactly one live episode");
+
+            _source.Running = false;
+            _clock.AdvanceBy(2.0);
+            yield return null;
+            yield return null;
+
+            Assert.That(_lab.KeyboardLiveEpisodeCount(), Is.EqualTo(0),
+                "tracking loss closes every live keyboard episode");
+        }
+
+        /// <summary>Feeds the confirmed EXIT sample for the same right-index
+        /// episode the Down opened (separation frame + exit threshold).</summary>
+        IEnumerator SubmitConfirmedUp()
+        {
+            // FSM contract: the FIRST out-of-zone sample only latches
+            // PendingUp (Held), the SECOND (ExitDebounceSamples=2) emits
+            // the Up — so the sequence is in-zone, out, out.
+            float[] dists = { -0.01f, 0.05f, 0.05f };
+            foreach (var d in dists)
+            {
+                RouteOneFrame();
+                yield return null; // the lab's own Update drains the batch
+                var sync = typeof(VirtualHandHost).GetMethod(
+                    "SynchronizeContacts", BindingFlags.NonPublic |
+                    BindingFlags.Instance);
+                sync.Invoke(_host, null);
+                Assert.IsTrue(_host.TryGetContactFrame(SeatedHandSide.Right,
+                    out _, out long epoch, out long revision),
+                    "precondition: a fresh authorized frame exists");
+                var sample = new FingerContactSample
+                {
+                    Hand = FingerContactHand.Right,
+                    Finger = FingerContactFinger.Index,
+                    ObjectId = 101,
+                    Region = FingerContactRegion.Tip,
+                    SignedDistance = d,
+                    Point = _lab.keyboardBoard != null
+                        ? _lab.keyboardBoard.TransformPoint(
+                            new Vector3(0.02f, 0.005f, 0f))
+                        : new Vector3(0.1f, 0.2f, 0.3f),
+                    Normal = Vector3.up,
+                    Valid = true,
+                    TruthSource = FingerContactTruthSource.EngineCollision,
+                };
+                _host.SubmitFingerContact(sample, epoch, revision);
+            }
+        }
+
         IEnumerator SubmitConfirmedDown(string key)
         {
             // the lab is a VIEW; the Host remains the sole contact authority.

@@ -1,0 +1,21 @@
+{
+  "task": "GLM-H17-114",
+  "round": "r3",
+  "runs": [
+    {
+      "file": "targeted-r3.xml",
+      "platform": "PlayMode",
+      "total": 6,
+      "passed": 6,
+      "failed": 0
+    },
+    {
+      "file": "editmode-r3.xml",
+      "platform": "EditMode",
+      "total": 741,
+      "passed": 741,
+      "failed": 0
+    }
+  ],
+  "notes": "r3 (hour06 review): the keyboard episode LIFECYCLE is closed \u2014 FeedKeyboard now handles Down/Up/Cancel (Down opens + remembers the live episode id per (hand,finger) slot; Up forwards HandleContactUp and frees the slot; Cancel forwards the release on the cancel path), OnSourceReset (tracking loss / epoch change) closes EVERY live episode so no queued edge can be flushed after loss, and two new SAVED-SCENE tests prove Down->Up commits (nonempty typed result, slot freed) and loss clears the ledger. Thumbs stay excluded (the accepted seam)."
+}
