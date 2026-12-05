@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="8" result="Passed" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-04 14:28:36Z" end-time="2026-12-04 14:28:36Z" duration="0.085555">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="79" result="Passed" start-time="2026-12-04 14:28:36Z" end-time="2026-12-04 14:28:36Z" duration="0.085555" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1102" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/&lt;user&gt;/Desktop/Neuralife-worktrees/VH72-dev-20261130/glm-h05-101/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="79" result="Passed" start-time="2026-12-04 14:28:36Z" end-time="2026-12-04 14:28:36Z" duration="0.079553" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="14612" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1103" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="75" result="Passed" start-time="2026-12-04 14:28:36Z" end-time="2026-12-04 14:28:36Z" duration="0.079124" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1104" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="75" result="Passed" start-time="2026-12-04 14:28:36Z" end-time="2026-12-04 14:28:36Z" duration="0.078977" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1105" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="60" result="Passed" start-time="2026-12-04 14:28:36Z" end-time="2026-12-04 14:28:36Z" duration="0.078651" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1006" name="GLMH05101RealElenaTests" fullname="Neuralife.VirtualHand.PlayTests.GLMH05101RealElenaTests" classname="Neuralife.VirtualHand.PlayTests.GLMH05101RealElenaTests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-12-04 14:28:36Z" end-time="2026-12-04 14:28:36Z" duration="0.077241" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1012" name="HandRigDriver_ProductionPath_IndexFlexionReachesClosedLocal_L" fullname="Neuralife.VirtualHand.PlayTests.GLMH05101RealElenaTests.HandRigDriver_ProductionPath_IndexFlexionReachesClosedLocal_L" methodname="HandRigDriver_ProductionPath_IndexFlexionReachesClosedLocal_L" classname="Neuralife.VirtualHand.PlayTests.GLMH05101RealElenaTests" runstate="Runnable" seed="1396763462" result="Passed" start-time="2026-12-04 14:28:36Z" end-time="2026-12-04 14:28:36Z" duration="0.027875" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1013" name="HandRigDriver_ProductionPath_IndexFlexionReachesClosedLocal_R" fullname="Neuralife.VirtualHand.PlayTests.GLMH05101RealElenaTests.HandRigDriver_ProductionPath_IndexFlexionReachesClosedLocal_R" methodname="HandRigDriver_ProductionPath_IndexFlexionReachesClosedLocal_R" classname="Neuralife.VirtualHand.PlayTests.GLMH05101RealElenaTests" runstate="Runnable" seed="269380387" result="Passed" start-time="2026-12-04 14:28:36Z" end-time="2026-12-04 14:28:36Z" duration="0.004284" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1014" name="HandRigDriver_WrongBindingInjection_MiddleFollowsIndexControl" fullname="Neuralife.VirtualHand.PlayTests.GLMH05101RealElenaTests.HandRigDriver_WrongBindingInjection_MiddleFollowsIndexControl" methodname="HandRigDriver_WrongBindingInjection_MiddleFollowsIndexControl" classname="Neuralife.VirtualHand.PlayTests.GLMH05101RealElenaTests" runstate="Runnable" seed="1032951047" result="Passed" start-time="2026-12-04 14:28:36Z" end-time="2026-12-04 14:28:36Z" duration="0.006979" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native spread MCP/end transforms are unavailable.
+[HandRigDriver] native profile active (68 bones, 19 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1007" name="RealElena_LGoldenTableOnRealBones" fullname="Neuralife.VirtualHand.PlayTests.GLMH05101RealElenaTests.RealElena_LGoldenTableOnRealBones" methodname="RealElena_LGoldenTableOnRealBones" classname="Neuralife.VirtualHand.PlayTests.GLMH05101RealElenaTests" runstate="Runnable" seed="820924034" result="Passed" start-time="2026-12-04 14:28:36Z" end-time="2026-12-04 14:28:36Z" duration="0.010490" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1009" name="RealElena_RetargetDeltaIsVisibleOnTheBone" fullname="Neuralife.VirtualHand.PlayTests.GLMH05101RealElenaTests.RealElena_RetargetDeltaIsVisibleOnTheBone" methodname="RealElena_RetargetDeltaIsVisibleOnTheBone" classname="Neuralife.VirtualHand.PlayTests.GLMH05101RealElenaTests" runstate="Runnable" seed="1862559715" result="Passed" start-time="2026-12-04 14:28:36Z" end-time="2026-12-04 14:28:36Z" duration="0.004685" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1008" name="RealElena_RGoldenTableOnRealBones" fullname="Neuralife.VirtualHand.PlayTests.GLMH05101RealElenaTests.RealElena_RGoldenTableOnRealBones" methodname="RealElena_RGoldenTableOnRealBones" classname="Neuralife.VirtualHand.PlayTests.GLMH05101RealElenaTests" runstate="Runnable" seed="844589489" result="Passed" start-time="2026-12-04 14:28:36Z" end-time="2026-12-04 14:28:36Z" duration="0.005419" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1011" name="RealElena_SingleJointRetarget_DoesNotCrosstalk" fullname="Neuralife.VirtualHand.PlayTests.GLMH05101RealElenaTests.RealElena_SingleJointRetarget_DoesNotCrosstalk" methodname="RealElena_SingleJointRetarget_DoesNotCrosstalk" classname="Neuralife.VirtualHand.PlayTests.GLMH05101RealElenaTests" runstate="Runnable" seed="2002155698" result="Passed" start-time="2026-12-04 14:28:36Z" end-time="2026-12-04 14:28:36Z" duration="0.005070" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1010" name="RealElena_WrongMappingInjection_IsCaughtByGoldenGate" fullname="Neuralife.VirtualHand.PlayTests.GLMH05101RealElenaTests.RealElena_WrongMappingInjection_IsCaughtByGoldenGate" methodname="RealElena_WrongMappingInjection_IsCaughtByGoldenGate" classname="Neuralife.VirtualHand.PlayTests.GLMH05101RealElenaTests" runstate="Runnable" seed="639274519" result="Passed" start-time="2026-12-04 14:28:36Z" end-time="2026-12-04 14:28:36Z" duration="0.005249" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L(Clone).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

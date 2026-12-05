@@ -1,0 +1,17 @@
+{
+  "task": "GLM-H05-101",
+  "round": "r5",
+  "command": "Unity.exe -batchmode -runTests -testPlatform PlayMode -testFilter Neuralife.VirtualHand.PlayTests.GLMH05101RealElenaTests -testResults .../glm-h05-101-r5.xml",
+  "version": "Unity 2022.3.62f3c1",
+  "started_utc": "2026-12-04 13:04:50Z",
+  "finished_utc": "2026-12-04 13:04:50Z",
+  "exit_code": 0,
+  "tests_total": 4,
+  "tests_passed": 4,
+  "tests_failed": 0,
+  "outcome": "passed",
+  "result": "Passed",
+  "platform": "PlayMode",
+  "xml": "evidence/unity-r5.xml",
+  "editmode_regression": "GLMH05101RuntimeTests 9/9 (evidence/unity-r3e.xml)"
+}

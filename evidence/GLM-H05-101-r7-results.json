@@ -1,0 +1,53 @@
+{
+  "task": "GLM-H05-101",
+  "round": "r7 hour22: wrong-binding injection through the PRODUCTION consumer (HandRigDriver.CacheBones + SetControls + ApplyNative); per-side production-path index-flexion gates on BOTH prefabs; previous golden/injection suite retained",
+  "platform": "EditMode + PlayMode",
+  "editmode": {
+    "total": 9,
+    "passed": 9
+  },
+  "playmode": {
+    "total": 8,
+    "passed": 8,
+    "cases": [
+      {
+        "name": "HandRigDriver_ProductionPath_IndexFlexionReachesClosedLocal_L",
+        "result": "Passed"
+      },
+      {
+        "name": "HandRigDriver_ProductionPath_IndexFlexionReachesClosedLocal_R",
+        "result": "Passed"
+      },
+      {
+        "name": "HandRigDriver_WrongBindingInjection_MiddleFollowsIndexControl",
+        "result": "Passed"
+      },
+      {
+        "name": "RealElena_LGoldenTableOnRealBones",
+        "result": "Passed"
+      },
+      {
+        "name": "RealElena_RetargetDeltaIsVisibleOnTheBone",
+        "result": "Passed"
+      },
+      {
+        "name": "RealElena_RGoldenTableOnRealBones",
+        "result": "Passed"
+      },
+      {
+        "name": "RealElena_SingleJointRetarget_DoesNotCrosstalk",
+        "result": "Passed"
+      },
+      {
+        "name": "RealElena_WrongMappingInjection_IsCaughtByGoldenGate",
+        "result": "Passed"
+      }
+    ]
+  },
+  "hour22_demands": [
+    "negative example injected into the REAL mapping consumption path: a tampered profile copy hijacks the index_01 row path onto the middle bone (middle row removed, binding table kept resolvable), driver.CacheBones() rebinds, driver.SetControls writes index flexion into the middle bone via ApplyNative; zero test-side Transform writes in that test",
+    "per-side asset path/bone mapping checks: HandRigDriver_ProductionPath_IndexFlexionReachesClosedLocal_L and _R instantiate each side, drive ONLY the index MCP control through SetControls, and require the index bone to land on the profile closedLocal (<=0.05 deg) while middle stays at baseline",
+    "the manual-write wrong-mapping test from r6 is retained as RealElena_WrongMappingInjection_IsCaughtByGoldenGate but is no longer the sole negative example"
+  ],
+  "receipt_source": "evidence/targeted.xml + evidence/real-elenapm.xml (NUnit XML, this run)"
+}

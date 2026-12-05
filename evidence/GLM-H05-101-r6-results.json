@@ -1,0 +1,43 @@
+{
+  "task": "GLM-H05-101",
+  "round": "r6 hour21: frozen offline golden table (asset-derived constants, zero compare-time derivation), per-side golden gates on BOTH prefabs, wrong-mapping injection through the production actuation path caught by the golden gate, single-joint crosstalk gate on served state AND real Transform",
+  "platform": "EditMode + PlayMode",
+  "editmode": {
+    "total": 9,
+    "passed": 9
+  },
+  "playmode": {
+    "total": 5,
+    "passed": 5,
+    "cases": [
+      {
+        "name": "RealElena_LGoldenTableOnRealBones",
+        "result": "Passed"
+      },
+      {
+        "name": "RealElena_RetargetDeltaIsVisibleOnTheBone",
+        "result": "Passed"
+      },
+      {
+        "name": "RealElena_RGoldenTableOnRealBones",
+        "result": "Passed"
+      },
+      {
+        "name": "RealElena_SingleJointRetarget_DoesNotCrosstalk",
+        "result": "Passed"
+      },
+      {
+        "name": "RealElena_WrongMappingInjection_IsCaughtByGoldenGate",
+        "result": "Passed"
+      }
+    ]
+  },
+  "golden_table_frozen_deg": {
+    "hand.R_02": 0.05,
+    "middle_01": 0.05,
+    "index_01": 0.05,
+    "thumb_base.R_03": 0.05
+  },
+  "per_side_identity": "both ElenaHand_L and ElenaHand_R instantiate the same glTF source model (guid d408a0916afd87c4ab831e603864d54e); the test asserts the profile openLocal still recomposes onto the frozen constants (asset-identity gate) and drives BOTH sides through the same golden gate",
+  "receipt_source": "evidence/targeted.xml + evidence/real-elenapm.xml (NUnit XML, this run)"
+}
