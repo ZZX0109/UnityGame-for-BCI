@@ -1,0 +1,2 @@
+H05-104: targets cleared — the lab stops proposing, the route falls back
+captured by GLM-H05-104 r9 PlayMode acceptance; software simulation only, no device/clinical validation

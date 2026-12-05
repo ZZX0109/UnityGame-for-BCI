@@ -1,0 +1,2 @@
+H05-104: two-fingertip combos (R: index+little, L: thumb+middle) routed through HandInputRouter; actual Elena bones driven; yellow spheres = fingertip targets
+captured by GLM-H05-104 r9 PlayMode acceptance; software simulation only, no device/clinical validation

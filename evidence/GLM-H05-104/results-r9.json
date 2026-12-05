@@ -1,0 +1,46 @@
+{
+  "task": "GLM-H05-104",
+  "round": "r9 (rework of r8 3aa495d)",
+  "title": "Real-Elena PlayMode acceptance: two-tip combos through the production Router move actual bones, with desktop captures",
+  "date": "2026-12-06",
+  "runner": "glm-5.3-flash (ZCode GLM-01 run)",
+  "baseline": "agent/glm-h05-104-target-lab@3aa495d; spec v1 sha-verified worktree",
+  "verdict": "DELIVERED — the v1 spec PlayMode/visual acceptance rows are now exercised by real tests and real captures",
+  "reviewFindingsAndResponses": [
+    {
+      "finding": "v1 acceptance requires actual Elena L/R prefab PlayMode; r8 shipped only Editor tests",
+      "response": "New FingertipTargetLabPlayModeTests (Assets/VirtualHand/Tests/PlayMode/, 4 tests): instantiates the REAL ElenaHand_L.prefab and ElenaHand_R.prefab in PlayMode with the accepted builder wiring (bridge as the router's registered provider, router's own Update as the single per-frame drive since r8, HandRigDriver endpoints from the prefabs themselves)."
+    },
+    {
+      "finding": "arbitrary two-tip combinations through the existing Router path",
+      "response": "TwoTipCombos_BothHands_BonesMoveThroughRouter drives asymmetric two-fingertip combos (R: index+little, L: thumb+middle) — nothing hardcoded — through bridge GetPose -> HandInputRouter.RouteInput provider branch -> driver.SmoothRoutedControls. Asserts ActiveProviderLeft/Right == bridge, ControlWrites >= 1 per side, and ACTUAL bone motion: index_01/thumb_base joint rotation > 2 deg AND index_03/middle_03 tip-bone world displacement > 2 mm. Zero test-side Transform writes."
+    },
+    {
+      "finding": "visible unscripted targets moving actual bones; left/right and non-target channels independent",
+      "response": "SidesAndNonTargetChannels_StayIndependent targets ONLY the right index: the left hand bones stay at baseline (< 0.002 m drift) and ControlWrites(Left) == 0, while the right index joint+tip move. ClearTargets_StopsProposals proves the route revokes the bridge when it stops proposing (ActiveProviderRight == null)."
+    },
+    {
+      "finding": "screenshot/capture and PlayMode evidence",
+      "response": "Three labeled desktop captures rendered synchronously through a RenderTexture (WaitForEndOfFrame never fires under batchmode): h05104-twotip-bones.png (both hands, 4 yellow target markers), h05104-independence.png (right-index-only), h05104-cleared.png (cleared state), each with a .txt sidecar carrying the SIMULATION-ONLY label."
+    },
+    {
+      "finding": "negative cases refuse correctly",
+      "response": "NonFiniteTarget_IsRefused: NaN and +Infinity targets throw ArgumentException and never enter the target set."
+    }
+  ],
+  "testRun": {
+    "playModeTargeted": "4/4 passed exit 0 (FingertipTargetLabPlayModeTests)",
+    "editmodeFullRegression": "768/768 passed exit 0 (full.xml/full.log in this directory)",
+    "artifacts": [
+      "evidence/GLM-H05-104/targeted-r9.xml",
+      "evidence/GLM-H05-104/targeted-r9.log",
+      "evidence/GLM-H05-104/full-r9.xml",
+      "evidence/GLM-H05-104/full-r9.log",
+      "evidence/GLM-H05-104/h05104-twotip-bones.png",
+      "evidence/GLM-H05-104/h05104-independence.png",
+      "evidence/GLM-H05-104/h05104-cleared.png"
+    ]
+  },
+  "userCapability": "A user can now open the FingertipTargetLab scene in PlayMode, drag any of the 10 fingertip handles, and see the REAL Elena hands' bones follow through the production router route — with per-target residual status on the lab canvas and desktop captures proving both-hands two-tip combos, side independence and the cleared fallback.",
+  "scopeHonesty": "Task-owned test file only; production scripts untouched (r8 wiring reused as-is). Captures are software-simulation desktop renders, labelled no-device/clinical-validation; left profile falls back to right-geometry provider exactly as the accepted builder does."
+}

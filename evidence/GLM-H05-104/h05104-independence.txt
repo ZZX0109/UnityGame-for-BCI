@@ -1,0 +1,2 @@
+H05-104: only the right index targeted — the left hand stays at baseline (side independence); yellow sphere = target
+captured by GLM-H05-104 r9 PlayMode acceptance; software simulation only, no device/clinical validation
