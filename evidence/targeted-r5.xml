@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="24" result="Passed" total="24" passed="24" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-05 21:43:05Z" end-time="2026-12-05 21:43:05Z" duration="0.0571723">
+  <test-suite type="TestSuite" id="1840" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="737" result="Passed" start-time="2026-12-05 21:43:05Z" end-time="2026-12-05 21:43:05Z" duration="0.057172" total="24" passed="24" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2663" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261206/glm-h06-121/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="687" result="Passed" start-time="2026-12-05 21:43:05Z" end-time="2026-12-05 21:43:05Z" duration="0.044015" total="24" passed="24" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="39976" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2664" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="685" result="Passed" start-time="2026-12-05 21:43:05Z" end-time="2026-12-05 21:43:05Z" duration="0.039675" total="24" passed="24" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2665" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="685" result="Passed" start-time="2026-12-05 21:43:05Z" end-time="2026-12-05 21:43:05Z" duration="0.035586" total="24" passed="24" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2667" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="660" result="Passed" start-time="2026-12-05 21:43:05Z" end-time="2026-12-05 21:43:05Z" duration="0.031428" total="24" passed="24" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2019" name="WristRehabTaskAdapterTests" fullname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests" classname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests" runstate="Runnable" testcasecount="24" result="Passed" start-time="2026-12-05 21:43:05Z" end-time="2026-12-05 21:43:05Z" duration="0.025676" total="24" passed="24" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2032" name="AssistanceProportion_BoundsRefused" fullname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests.AssistanceProportion_BoundsRefused" methodname="AssistanceProportion_BoundsRefused" classname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests" runstate="Runnable" seed="634350411" result="Passed" start-time="2026-12-05 21:43:05Z" end-time="2026-12-05 21:43:05Z" duration="0.006761" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2040" name="BeginTrial_SideArgument_IsValidatedAndSurfaced" fullname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests.BeginTrial_SideArgument_IsValidatedAndSurfaced" methodname="BeginTrial_SideArgument_IsValidatedAndSurfaced" classname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests" runstate="Runnable" seed="1263102984" result="Passed" start-time="2026-12-05 21:43:05Z" end-time="2026-12-05 21:43:05Z" duration="0.002381" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2021" name="BilateralRomSideDifference_BothSidesInOneTrial" fullname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests.BilateralRomSideDifference_BothSidesInOneTrial" methodname="BilateralRomSideDifference_BothSidesInOneTrial" classname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests" runstate="Runnable" seed="487501112" result="Passed" start-time="2026-12-05 21:43:05Z" end-time="2026-12-05 21:43:05Z" duration="0.001474" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2035" name="CalibrationLimits_CanBeTightened" fullname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests.CalibrationLimits_CanBeTightened" methodname="CalibrationLimits_CanBeTightened" classname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests" runstate="Runnable" seed="453817735" result="Passed" start-time="2026-12-05 21:43:05Z" end-time="2026-12-05 21:43:05Z" duration="0.000198" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2025" name="ClockRegressingWithinTrial_IsRefused" fullname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests.ClockRegressingWithinTrial_IsRefused" methodname="ClockRegressingWithinTrial_IsRefused" classname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests" runstate="Runnable" seed="1730238081" result="Passed" start-time="2026-12-05 21:43:05Z" end-time="2026-12-05 21:43:05Z" duration="0.000205" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2036" name="DofMismatch_IsRefused" fullname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests.DofMismatch_IsRefused" methodname="DofMismatch_IsRefused" classname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests" runstate="Runnable" seed="1813974177" result="Passed" start-time="2026-12-05 21:43:05Z" end-time="2026-12-05 21:43:05Z" duration="0.000143" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2034" name="EndTrialWithoutBegin_IsRefused" fullname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests.EndTrialWithoutBegin_IsRefused" methodname="EndTrialWithoutBegin_IsRefused" classname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests" runstate="Runnable" seed="52878792" result="Passed" start-time="2026-12-05 21:43:05Z" end-time="2026-12-05 21:43:05Z" duration="0.000072" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2039" name="InvalidSideEnumPayload_IsRefused" fullname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests.InvalidSideEnumPayload_IsRefused" methodname="InvalidSideEnumPayload_IsRefused" classname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests" runstate="Runnable" seed="813462774" result="Passed" start-time="2026-12-05 21:43:05Z" end-time="2026-12-05 21:43:05Z" duration="0.000306" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2020" name="KnownAnswer_Rom_Repetitions_Timing" fullname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests.KnownAnswer_Rom_Repetitions_Timing" methodname="KnownAnswer_Rom_Repetitions_Timing" classname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests" runstate="Runnable" seed="2126810030" result="Passed" start-time="2026-12-05 21:43:05Z" end-time="2026-12-05 21:43:05Z" duration="0.000262" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2027" name="KnownAnswer_Smoothness_ZeroForMonotoneSegments" fullname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests.KnownAnswer_Smoothness_ZeroForMonotoneSegments" methodname="KnownAnswer_Smoothness_ZeroForMonotoneSegments" classname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests" runstate="Runnable" seed="1400703622" result="Passed" start-time="2026-12-05 21:43:05Z" end-time="2026-12-05 21:43:05Z" duration="0.000134" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2023" name="ManualSource_ClaimingMeasured_IsRefused" fullname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests.ManualSource_ClaimingMeasured_IsRefused" methodname="ManualSource_ClaimingMeasured_IsRefused" classname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests" runstate="Runnable" seed="415254300" result="Passed" start-time="2026-12-05 21:43:05Z" end-time="2026-12-05 21:43:05Z" duration="0.000099" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2030" name="MissingSide_IsUnavailable_NeverZero" fullname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests.MissingSide_IsUnavailable_NeverZero" methodname="MissingSide_IsUnavailable_NeverZero" classname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests" runstate="Runnable" seed="1407417302" result="Passed" start-time="2026-12-05 21:43:05Z" end-time="2026-12-05 21:43:05Z" duration="0.000263" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2022" name="NoneSide_MeasuredSample_IsRefused" fullname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests.NoneSide_MeasuredSample_IsRefused" methodname="NoneSide_MeasuredSample_IsRefused" classname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests" runstate="Runnable" seed="1973149997" result="Passed" start-time="2026-12-05 21:43:05Z" end-time="2026-12-05 21:43:05Z" duration="0.000101" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2031" name="NonFinite_AndOutOfRange_AreRefused_TrialStaysAlive" fullname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests.NonFinite_AndOutOfRange_AreRefused_TrialStaysAlive" methodname="NonFinite_AndOutOfRange_AreRefused_TrialStaysAlive" classname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests" runstate="Runnable" seed="630528837" result="Passed" start-time="2026-12-05 21:43:05Z" end-time="2026-12-05 21:43:05Z" duration="0.000161" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2043" name="NormalizedJerk_ConstantVelocity_IsZeroAndSamplingStable" fullname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests.NormalizedJerk_ConstantVelocity_IsZeroAndSamplingStable" methodname="NormalizedJerk_ConstantVelocity_IsZeroAndSamplingStable" classname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests" runstate="Runnable" seed="610774675" result="Passed" start-time="2026-12-05 21:43:05Z" end-time="2026-12-05 21:43:05Z" duration="0.000166" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2042" name="NormalizedJerk_ConvergesToKnownAnswer_AtAnySamplingRate" fullname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests.NormalizedJerk_ConvergesToKnownAnswer_AtAnySamplingRate" methodname="NormalizedJerk_ConvergesToKnownAnswer_AtAnySamplingRate" classname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests" runstate="Runnable" seed="1859884478" result="Passed" start-time="2026-12-05 21:43:05Z" end-time="2026-12-05 21:43:05Z" duration="0.000707" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2037" name="NormalizedJerk_FiveFlatSamplesThenStep_IsNonZero" fullname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests.NormalizedJerk_FiveFlatSamplesThenStep_IsNonZero" methodname="NormalizedJerk_FiveFlatSamplesThenStep_IsNonZero" classname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests" runstate="Runnable" seed="211209802" result="Passed" start-time="2026-12-05 21:43:05Z" end-time="2026-12-05 21:43:05Z" duration="0.001561" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2038" name="NormalizedJerk_IsDimensionless_IndependOfDurationAndScale" fullname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests.NormalizedJerk_IsDimensionless_IndependOfDurationAndScale" methodname="NormalizedJerk_IsDimensionless_IndependOfDurationAndScale" classname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests" runstate="Runnable" seed="1519186719" result="Passed" start-time="2026-12-05 21:43:05Z" end-time="2026-12-05 21:43:05Z" duration="0.000222" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2041" name="NormalizedJerk_ZeroRomFlatTrace_IsUnavailableNotZero" fullname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests.NormalizedJerk_ZeroRomFlatTrace_IsUnavailableNotZero" methodname="NormalizedJerk_ZeroRomFlatTrace_IsUnavailableNotZero" classname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests" runstate="Runnable" seed="1101142227" result="Passed" start-time="2026-12-05 21:43:05Z" end-time="2026-12-05 21:43:05Z" duration="0.000110" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2024" name="RawSensor_ClaimingCommand_IsRefused" fullname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests.RawSensor_ClaimingCommand_IsRefused" methodname="RawSensor_ClaimingCommand_IsRefused" classname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests" runstate="Runnable" seed="339233188" result="Passed" start-time="2026-12-05 21:43:05Z" end-time="2026-12-05 21:43:05Z" duration="0.000133" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2029" name="Smoothness_CyclicTrace_ScoresOnSampledBand" fullname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests.Smoothness_CyclicTrace_ScoresOnSampledBand" methodname="Smoothness_CyclicTrace_ScoresOnSampledBand" classname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests" runstate="Runnable" seed="210944983" result="Passed" start-time="2026-12-05 21:43:05Z" end-time="2026-12-05 21:43:05Z" duration="0.001445" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2028" name="Smoothness_ExactConstantVelocity_ScoresZero_NotNaN" fullname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests.Smoothness_ExactConstantVelocity_ScoresZero_NotNaN" methodname="Smoothness_ExactConstantVelocity_ScoresZero_NotNaN" classname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests" runstate="Runnable" seed="1059174205" result="Passed" start-time="2026-12-05 21:43:05Z" end-time="2026-12-05 21:43:05Z" duration="0.000181" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2026" name="SplitProvenance_IsReported_NotAveraged" fullname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests.SplitProvenance_IsReported_NotAveraged" methodname="SplitProvenance_IsReported_NotAveraged" classname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests" runstate="Runnable" seed="483420164" result="Passed" start-time="2026-12-05 21:43:05Z" end-time="2026-12-05 21:43:05Z" duration="0.000178" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2033" name="ZeroDenominator_Clock_IsUnavailableNotCrash" fullname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests.ZeroDenominator_Clock_IsUnavailableNotCrash" methodname="ZeroDenominator_Clock_IsUnavailableNotCrash" classname="Neuralife.VirtualHand.Tests.WristRehabTaskAdapterTests" runstate="Runnable" seed="2123716898" result="Passed" start-time="2026-12-05 21:43:05Z" end-time="2026-12-05 21:43:05Z" duration="0.000148" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

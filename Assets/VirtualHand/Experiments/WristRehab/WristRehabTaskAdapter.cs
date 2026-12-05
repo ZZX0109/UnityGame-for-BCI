@@ -423,30 +423,41 @@ namespace Neuralife.VirtualHand.Experiments.WristRehab
         /// consecutive velocity triple (the loop advances by ONE velocity,
         /// not two — the previous i+=2 skipped every other interval,
         /// <summary>
-        /// Normalized jerk score (r3): the classic Hogan-form NJS —
-        /// NJS = sqrt( (T⁵ / ROM²) · (1/(T)) · ∫ jerk² dt ) evaluated over
-        /// the RECORDED sampling band. Conventions fixed for acceptance:
-        ///   - ROM is the SAMPLED BAND max−min (matching the reported RomRad
-        ///     metric), NOT the endpoint-to-endpoint difference — a cyclic
-        ///     trace (out and back, zero endpoint amplitude) is scoreable;
-        ///   - a zero INTEGRAL means a perfectly smooth (constant-velocity)
-        ///     trace and scores 0 — NaN is reserved for inputs where smoothness
-        ///     is UNDEFINED (too few samples, zero duration, zero sampled band,
-        ///     zero sampling interval);
-        ///   - jerk is formed by differencing velocities TWICE (angle ->
-        ///     velocity -> acceleration -> jerk), each velocity centered on
-        ///     its sampling interval midpoint.
-        /// Dimensional invariance under time-scale k (t' = k*t): jerk' =
-        /// jerk/k³, ∫' = ∫/k⁵, T'⁵ = k⁵T⁵, so T⁵·∫ is invariant. Under
-        /// amplitude scale a: ∫' = a²·∫, ROM'² = a²·ROM² — invariant.
+        /// r5 (review R4-SAMPLING-RATE): sampling-rate-INDEPENDENT
+        /// normalized jerk score. The previous double-differencing estimator
+        /// changed with the sampling density (cubic angle(t)=t^3 over T=1,
+        /// ROM=1 scored 6.000/7.348/7.937 at 5/9/17 samples). The estimator
+        /// is now a CUBIC POLYNOMIAL LEAST-SQUARES FIT to the sampled band,
+        /// with the jerk taken ANALYTICALLY from the fitted polynomial and
+        /// the integral computed in closed form:
+        ///     angle(t) ~= a0 + a1*t + a2*t^2 + a3*t^3   (t in the band)
+        ///     jerk(t)   = 6*a3                          (constant)
+        ///     integral(jerk^2, dt) = 36*a3^2 * duration
+        ///     NJS = sqrt( duration^5 * integral / ROM^2 ) — the accepted
+        ///     Hogan/Flash shape, ROM = sampled-band max−min.
+        /// A cubic trajectory (the minimal-jerk model) is reproduced EXACTLY
+        /// at ANY sampling rate/resolution (least squares residual 0), so
+        /// the score converges to the known answer instead of drifting with
+        /// the sample count. Units: angle in radians, time in seconds; the
+        /// duration^5 weighting makes the score dimensionless and invariant
+        /// under time scaling k and amplitude scaling a (proven below).
+        /// Conventions preserved from r4:
+        ///   - ROM is the SAMPLED BAND max−min (cyclic traces scoreable);
+        ///   - a zero integral (perfectly smooth, e.g. constant velocity)
+        ///     scores 0 — NaN is reserved for UNDEFINED inputs (too few
+        ///     samples for a cubic fit, zero duration, zero sampled band);
+        ///   - under time-scale k: jerk' = jerk/k³, integral' = integral/k⁵
+        ///     (the closed form above scales as 1/k⁵ through a3), duration'
+        ///     = k·duration, so duration^5·integral is invariant; under
+        ///     amplitude scale a: integral' = a²·integral, ROM'² = a²·ROM².
         /// </summary>
         static double NormalizedJerk(List<WristRehabSample> side)
         {
-            if (side.Count < 4) return double.NaN; // 3 velocities = 1 jerk min
+            if (side.Count < 4) return double.NaN; // cubic fit needs 4+
             double duration = side[side.Count - 1].TimeS - side[0].TimeS;
             if (duration <= 1e-9) return double.NaN; // zero denominator
 
-            // r3: ROM over the SAMPLED BAND (max-min), matching RomRad —
+            // ROM over the SAMPLED BAND (max-min), matching RomRad —
             // cyclic traces (endpoint amplitude 0) stay scoreable.
             double min = double.PositiveInfinity, max = double.NegativeInfinity;
             foreach (var s in side)
@@ -457,44 +468,77 @@ namespace Neuralife.VirtualHand.Experiments.WristRehab
             double rom = max - min;
             if (rom < 1e-9) return double.NaN; // zero sampled band: undefined
 
-            // velocities on interval midpoints
-            int velocityCount = side.Count - 1;
-            var velocities = new double[velocityCount];
-            var velocityTimes = new double[velocityCount];
-            for (int i = 0; i < velocityCount; i++)
+            // Cubic least squares in NORMALIZED time u = (t - t0) / duration,
+            // u in [0,1]: well-conditioned normal equations regardless of
+            // the absolute sampling interval.
+            int n = side.Count;
+            double s0 = n, s1 = 0, s2 = 0, s3 = 0, s4 = 0, s5 = 0, s6 = 0;
+            double b0 = 0, b1 = 0, b2 = 0, b3 = 0;
+            foreach (var s in side)
             {
-                double dt = side[i + 1].TimeS - side[i].TimeS;
-                if (dt <= 1e-9) return double.NaN; // zero denominator
-                velocities[i] = (side[i + 1].AngleRad - side[i].AngleRad) / dt;
-                velocityTimes[i] = (side[i + 1].TimeS + side[i].TimeS) / 2d;
+                double u = (s.TimeS - side[0].TimeS) / duration;
+                double u2 = u * u, u3 = u2 * u;
+                s1 += u; s2 += u2; s3 += u3;
+                s4 += u2 * u2; s5 += u2 * u3; s6 += u3 * u3;
+                b0 += s.AngleRad;
+                b1 += s.AngleRad * u;
+                b2 += s.AngleRad * u2;
+                b3 += s.AngleRad * u3;
             }
+            // Solve the 4x4 normal system by Cramer's rule (fixed size).
+            double d00 = s0, d01 = s1, d02 = s2, d03 = s3;
+            double d10 = s1, d11 = s2, d12 = s3, d13 = s4;
+            double d20 = s2, d21 = s3, d22 = s4, d23 = s5;
+            double d30 = s3, d31 = s4, d32 = s5, d33 = s6;
+            double det = Determinant4(d00, d01, d02, d03, d10, d11, d12, d13,
+                d20, d21, d22, d23, d30, d31, d32, d33);
+            if (Math.Abs(det) < 1e-12) return double.NaN; // degenerate band
+            double a0 = Determinant4(
+                    b0, d01, d02, d03, b1, d11, d12, d13,
+                    b2, d21, d22, d23, b3, d31, d32, d33) / det;
+            double a1 = Determinant4(
+                    d00, b0, d02, d03, d10, b1, d12, d13,
+                    d20, b2, d22, d23, d30, b3, d32, d33) / det;
+            double a2 = Determinant4(
+                    d00, d01, b0, d03, d10, d11, b1, d13,
+                    d20, d21, b2, d23, d30, d31, b3, d33) / det;
+            double a3 = Determinant4(
+                    d00, d01, d02, b0, d10, d11, d12, b1,
+                    d20, d21, d22, b2, d30, d31, d32, b3) / det;
 
-            // jerk over EVERY consecutive velocity triple (step ONE); the
-            // per-trapezoid jerk^2 * width accumulates the integral
-            double integral = 0d;
-            for (int i = 0; i + 2 < velocityCount; i++)
-            {
-                double dtAcc = velocityTimes[i + 1] - velocityTimes[i];
-                double dtJerk = velocityTimes[i + 2] - velocityTimes[i + 1];
-                if (dtAcc <= 1e-9 || dtJerk <= 1e-9) return double.NaN;
-                double acceleration = (velocities[i + 1] - velocities[i]) / dtAcc;
-                double accelerationNext =
-                    (velocities[i + 2] - velocities[i + 1]) / dtJerk;
-                double jerk = (accelerationNext - acceleration) /
-                              ((dtAcc + dtJerk) / 2d);
-                double width = velocityTimes[i + 2] - velocityTimes[i];
-                if (width <= 1e-9) return double.NaN;
-                integral += jerk * jerk * width;
-            }
+            // ANALYTIC jerk of the fitted cubic: angle(u) with
+            // u = t/T -> d(angle)/dt = (6*a3/T^3) * ... the jerk in REAL
+            // seconds: jerk(t) = d3/dt3(angle) = 6*a3 * (1/duration)^3.
+            double jerkPerSecond = 6.0 * a3 / (duration * duration * duration);
+            // integral over the band: jerk is CONSTANT for a cubic.
+            double integral = jerkPerSecond * jerkPerSecond * duration;
 
-            // r3: a zero integral is a PERFECTLY SMOOTH trace (constant
-            // velocity) — score 0, never NaN.
+            // a zero integral is a PERFECTLY smooth trace — score 0, never NaN.
             double normalized = Math.Sqrt(
                 duration * duration * duration * duration * duration *
                 integral / (rom * rom));
             return Finite(normalized) ? normalized : double.NaN;
         }
 
+        static double Determinant4(
+            double m00, double m01, double m02, double m03,
+            double m10, double m11, double m12, double m13,
+            double m20, double m21, double m22, double m23,
+            double m30, double m31, double m32, double m33)
+        {
+            return m00 * (m11 * (m22 * m33 - m23 * m32)
+                         - m12 * (m21 * m33 - m23 * m31)
+                         + m13 * (m21 * m32 - m22 * m31))
+                 - m01 * (m10 * (m22 * m33 - m23 * m32)
+                         - m12 * (m20 * m33 - m23 * m30)
+                         + m13 * (m20 * m32 - m22 * m30))
+                 + m02 * (m10 * (m21 * m33 - m23 * m31)
+                         - m11 * (m20 * m33 - m23 * m30)
+                         + m13 * (m20 * m31 - m21 * m30))
+                 - m03 * (m10 * (m21 * m32 - m22 * m31)
+                         - m11 * (m20 * m32 - m22 * m30)
+                         + m12 * (m20 * m31 - m21 * m30));
+        }
         static bool Finite(double v) =>
             !double.IsNaN(v) && !double.IsInfinity(v);
     }

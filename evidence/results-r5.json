@@ -1,0 +1,29 @@
+{
+  "task": "GLM-H06-121",
+  "round": "r5",
+  "runs": [
+    {
+      "file": "targeted-r5.xml",
+      "total": 24,
+      "passed": 24,
+      "failed": 0
+    },
+    {
+      "file": "editmode-r5.xml",
+      "total": 737,
+      "passed": 737,
+      "failed": 0
+    }
+  ],
+  "receipt": {
+    "cubic_known_answer_NJS": 6.0,
+    "sampling_rates_verified": [
+      5,
+      9,
+      17,
+      "irregular-7"
+    ],
+    "constant_velocity_NJS": 0.0
+  },
+  "notes": "r5 (R4-SAMPLING-RATE): the NJS estimator is now a cubic polynomial least-squares fit over the sampled band (normalized time), with the jerk taken ANALYTICALLY from the fitted coefficients (jerk = 6*a3/duration^3, constant for a cubic) and the integral in closed form (jerk^2*duration). The R4 counterexample (cubic angle t^3, T=1, ROM=1 -> exact NJS 6.0) is a known-answer test passing at 5/9/17 samples AND irregular timing; constant velocity scores 0 at any rate; duration/amplitude-scale invariance preserved; zero-ROM/short-band NaN semantics preserved. Comment and code now state the SAME formula."
+}

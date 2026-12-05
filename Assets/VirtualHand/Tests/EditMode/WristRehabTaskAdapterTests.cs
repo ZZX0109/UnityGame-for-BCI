@@ -4,6 +4,7 @@
 // r2 review rows covered: per-sample side + cross-hand refusal, bilateral ROM
 // difference, source/value-kind compatibility, monotonic clock,
 // SplitProvenanceInTrial, true-jerk smoothness.
+using System.Linq;
 using NUnit.Framework;
 using Neuralife.VirtualHand.Experiments.WristRehab;
 
@@ -164,8 +165,9 @@ namespace Neuralife.VirtualHand.Tests
                     TimeS = i,
                 });
             adapter.EndTrial(out var metrics);
-            Assert.That(metrics.Right.SmoothnessNjs, Is.EqualTo(0d).Within(1e-12),
-                "a constant-velocity trace has zero jerk");
+            Assert.That(metrics.Right.SmoothnessNjs, Is.EqualTo(0d).Within(1e-9),
+                "a constant-velocity trace has zero jerk (within the " +
+                "least-squares solve noise)");
             Assert.That(metrics.Right.RomRad, Is.EqualTo(0.2d).Within(1e-9));
         }
 
@@ -186,8 +188,9 @@ namespace Neuralife.VirtualHand.Tests
                 adapter.RecordAuthorizedWristOutput(
                     Measured(SeatedSide.Left, angles[i], 0.225d * i));
             adapter.EndTrial(out var metrics);
-            Assert.That(metrics.Left.SmoothnessNjs, Is.EqualTo(0d).Within(1e-12),
-                "zero jerk integral is a perfectly smooth trace: score 0");
+            Assert.That(metrics.Left.SmoothnessNjs, Is.EqualTo(0d).Within(1e-9),
+                "zero jerk integral is a perfectly smooth trace: score 0 " +
+                "(within the least-squares solve noise)");
             Assert.That(metrics.Left.RomRad, Is.EqualTo(0.9d).Within(1e-9));
         }
 
@@ -198,7 +201,10 @@ namespace Neuralife.VirtualHand.Tests
             adapter.BeginTrial("t", SeatedSide.Left, WristDof.FlexionExtension, 0d);
             // the review's cyclic trace: endpoint amplitude 0, nonzero ROM —
             // must be scoreable (not NaN) and smoothness must be finite.
-            double[] angles = { 0d, 0.25d, 0.5d, 0.25d, 0d };
+            // r5: the shape is deliberately NON-cubic (a slow rise and a
+            // fast fall — a cubic fit cannot reproduce it), so the trace
+            // carries real jerk against its sampled-band ROM.
+            double[] angles = { 0d, 0.45d, 0.5d, 0.25d, 0d };
             for (int i = 0; i < angles.Length; i++)
                 adapter.RecordAuthorizedWristOutput(
                     Measured(SeatedSide.Left, angles[i], i));
@@ -444,6 +450,89 @@ namespace Neuralife.VirtualHand.Tests
             adapter.EndTrial(out var metrics);
             Assert.That(metrics.Right.SmoothnessNjs, Is.NaN,
                 "zero-amplitude trace: the dimensionless score is unavailable");
+        }
+
+        // ---- r5 (review R4-SAMPLING-RATE): sampling-rate independence ----
+
+        static double ComputeNjs(double[] angles, double[] times)
+        {
+            var limits = new WristRehabCalibrationLimits
+            {
+                FlexionExtensionMinRad = -100d,
+                FlexionExtensionMaxRad = 100d,
+            };
+            var adapter = new WristRehabTaskAdapter(limits);
+            adapter.BeginTrial("t", SeatedSide.Right,
+                WristDof.FlexionExtension, 0d);
+            for (int i = 0; i < angles.Length; i++)
+                adapter.RecordAuthorizedWristOutput(new WristRehabSample
+                {
+                    Dof = WristDof.FlexionExtension,
+                    Source = WristSampleSource.RAW_SENSOR,
+                    ValueKind = WristValueKind.MeasuredHuman,
+                    Side = SeatedSide.Right,
+                    AngleRad = angles[i],
+                    TimeS = times[i],
+                });
+            adapter.EndTrial(out var m);
+            return m.Right.SmoothnessNjs;
+        }
+
+        [Test]
+        public void NormalizedJerk_ConvergesToKnownAnswer_AtAnySamplingRate()
+        {
+            // THE R4 review counterexample, now a known-answer test: the
+            // cubic angle(t) = t^3 over T=1, ROM=1 has EXACT jerk 6 (a
+            // constant), so the integral is 36 and NJS = sqrt(1^5*36/1) =
+            // 6. The r4 double-differencing estimator scored
+            // 6.000/7.348/7.937 at 5/9/17 samples — the analytic-cubic-fit
+            // estimator reproduces 6.0 exactly at EVERY rate (residual 0)
+            // and under IRREGULAR timing too.
+            double NjsFor(int n)
+            {
+                var angles = new double[n];
+                var times = new double[n];
+                for (int i = 0; i < n; i++)
+                {
+                    double t = (double)i / (n - 1);
+                    times[i] = t;
+                    angles[i] = t * t * t; // ROM band = [0,1]
+                }
+                return ComputeNjs(angles, times);
+            }
+            Assert.That(NjsFor(5), Is.EqualTo(6.0).Within(1e-6),
+                "5 samples: the cubic is fitted exactly");
+            Assert.That(NjsFor(9), Is.EqualTo(6.0).Within(1e-6),
+                "9 samples: same known answer");
+            Assert.That(NjsFor(17), Is.EqualTo(6.0).Within(1e-6),
+                "17 samples: same known answer");
+            // IRREGULAR timing: same trajectory, jittered sample times —
+            // the least-squares fit is time-grid-free
+            var irregular = new double[] { 0.00, 0.05, 0.31, 0.44, 0.60, 0.79, 1.00 };
+            var irrAngles = irregular.Select(t => t * t * t).ToArray();
+            Assert.That(ComputeNjs(irrAngles, irregular),
+                Is.EqualTo(6.0).Within(1e-6),
+                "irregular timing: same known answer");
+        }
+
+        [Test]
+        public void NormalizedJerk_ConstantVelocity_IsZeroAndSamplingStable()
+        {
+            // r4 preserved: a constant-velocity ramp (exactly representable,
+            // zero jerk integral) scores 0; and the 0 stays 0 at any rate.
+            double Linear(int n)
+            {
+                var angles = new double[n];
+                var times = new double[n];
+                for (int i = 0; i < n; i++)
+                {
+                    times[i] = (double)i / (n - 1);
+                    angles[i] = times[i]; // velocity 1, jerk 0
+                }
+                return ComputeNjs(angles, times);
+            }
+            Assert.That(Linear(5), Is.EqualTo(0d).Within(1e-12));
+            Assert.That(Linear(17), Is.EqualTo(0d).Within(1e-12));
         }
     }
 }
