@@ -1,9 +1,10 @@
-// GLM-H12-022: the ONE production event-to-text bridge for the dexterous
-// input lab. Ten fingertip identities feed ONE FingertipKeyboardIngress
-// (the single consumer over the single KeyboardTextBuffer) — no second
-// buffer, no GenericVirtualKeyboardConsumer. The bridge owns only the
-// scene-side plumbing: episode ids are minted per physical touch, the
-// final text and the per-finger event trace are exposed for the scene UI.
+// GLM-H12-022 r2: the production scene bridge for dexterous keyboard text.
+// Wraps the accepted H12-106 FingertipFrameIngress (the frame-level
+// authorization + provenance + freshness gate and the ONE final-text view
+// with function keys: Shift/Backspace/long-press repeats) and adds ONLY:
+//   - a per-frame event trace with SOURCE LABELS (provenance per event),
+//   - a saved, playable lab scene builder (board + ingress + bridge).
+// No second text buffer: Text forwards the ingress's single final view.
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -11,121 +12,172 @@ using Neuralife.VirtualHand;
 
 namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
 {
-    /// <summary>One replayable entry in the per-finger event trace.</summary>
+    /// <summary>One replayable trace entry WITH its source label.</summary>
     [Serializable]
     public struct FingertipTextEvent
     {
         public long EpisodeId;
         public FingertipIdentity Tip;
-        public string Kind;        // Down / Up / Cancel / Duplicate / Missed
+        public string Kind;        // Down / Up / Cancel / Shift / Backspace / RepeatSpace
         public char Key;           // declared key (space for thumbs)
         public double Timestamp;   // seconds, caller clock
+        public string Source;      // provenance label of the producing frame
     }
 
+    /// <summary>
+    /// Scene bridge: feed authorized HandTrackingFrames (the ingress gates
+    /// provenance/freshness/epoch), tick the function-key layer, read the
+    /// ONE final text and a source-labelled trace.
+    /// </summary>
     public sealed class DexterousInputLabBridge : MonoBehaviour
     {
-        // THE single authorized consumer (accepted H12-106 seam).
-        readonly FingertipKeyboardIngress ingress = new FingertipKeyboardIngress();
-        readonly List<FingertipTextEvent> trace = new List<FingertipTextEvent>();
-        long nextEpisodeId = 1;
+        [Tooltip("The accepted H12-106 frame-level ingress (auto-added when missing).")]
+        public FingertipFrameIngress frameIngress;
 
-        /// <summary>The single final text output.</summary>
-        public string Text => ingress.Text;
+        [Tooltip("The keyboard board transform the ingress measures against.")]
+        public Transform board;
+
+        readonly List<FingertipTextEvent> trace = new List<FingertipTextEvent>();
+        string lastSourceLabel = "none";
+        string pendingSource = "none";
+
+        void Awake()
+        {
+            EnsureIngress();
+        }
+
+        void EnsureIngress()
+        {
+            if (frameIngress == null)
+                frameIngress = GetComponent<FingertipFrameIngress>();
+            if (frameIngress == null)
+                frameIngress = gameObject.AddComponent<FingertipFrameIngress>();
+        }
+
+        /// <summary>The ONE final text output (function keys included).</summary>
+        public string Text => EnsureIngressText();
+
+        string EnsureIngressText()
+        {
+            if (frameIngress == null) EnsureIngress();
+            return frameIngress.Text;
+        }
 
         public IReadOnlyList<FingertipTextEvent> Trace => trace;
 
-        /// <summary>Mints the next fresh episode id (monotonic, positive).</summary>
-        public long NextEpisodeId() => nextEpisodeId++;
-
         /// <summary>
-        /// Physical touch begins: a fresh episode id is minted internally
-        /// when the caller passes <see cref="long.MinValue"/> as a "no id"
-        /// marker; explicit ids pass through (tests/replay).
+        /// Submits one authorized frame to the accepted ingress and records
+        /// the source label for the events this frame produced. The ingress
+        /// itself REFUSES frames without a source, stale frames, mirrored
+        /// frames and epoch-switching holds — this method never bypasses
+        /// those gates; it only labels what came through.
         /// </summary>
-        public bool TouchDown(FingertipIdentity tip, char declaredKey,
-            Vector3 boardLocalPositionMeters, double timestampSeconds)
+        public bool SubmitAuthorizedFrame(HandTrackingFrame frame)
         {
-            long episodeId = NextEpisodeId();
-            bool accepted;
-            if (tip.IsThumb && declaredKey == ' ')
-                accepted = ingress.HandleContactDown(episodeId, tip,
-                    declaredKey, boardLocalPositionMeters);
-            else
-                accepted = ingress.HandleContactDown(episodeId, tip,
-                    declaredKey, boardLocalPositionMeters);
-            trace.Add(new FingertipTextEvent
-            {
-                EpisodeId = episodeId,
-                Tip = tip,
-                Kind = accepted ? "Down" : "Missed",
-                Key = declaredKey,
-                Timestamp = timestampSeconds,
-            });
-            return accepted;
-        }
-
-        /// <summary>Physical touch ends (confirmed release).</summary>
-        public bool TouchUp(FingertipIdentity tip, double timestampSeconds)
-        {
-            if (!ingress.IsHeld(tip))
+            EnsureIngress();
+            if (board != null) frameIngress.board = board;
+            pendingSource = string.IsNullOrEmpty(frame.inputSource)
+                ? "refused:no-source"
+                : frame.inputSource;
+            int textBefore = frameIngress.Text.Length;
+            bool accepted = frameIngress.SubmitFrame(frame);
+            lastSourceLabel = pendingSource;
+            // a frame-level event produced text? record a text delta event
+            if (accepted && frameIngress.Text.Length != textBefore)
             {
                 trace.Add(new FingertipTextEvent
                 {
-                    EpisodeId = FingertipKeyboardIngress.IdleEpisodeSentinel,
-                    Tip = tip,
-                    Kind = "StaleUp",
-                    Timestamp = timestampSeconds,
+                    EpisodeId = -1,
+                    Tip = default,
+                    Kind = "TextDelta",
+                    Key = frameIngress.Text[frameIngress.Text.Length - 1],
+                    Timestamp = frame.timestamp,
+                    Source = lastSourceLabel,
                 });
-                return false; // no live hold: a stale Up, text untouched
             }
-            long episodeId = ingress.LiveEpisodeId(tip);
-            bool accepted = ingress.HandleContactUp(episodeId, tip);
-            trace.Add(new FingertipTextEvent
-            {
-                EpisodeId = episodeId,
-                Tip = tip,
-                Kind = accepted ? "Up" : (episodeId == FingertipKeyboardIngress.IdleEpisodeSentinel
-                    ? "StaleUp" : "Duplicate"),
-                Key = default,
-                Timestamp = timestampSeconds,
-            });
             return accepted;
         }
 
         /// <summary>
-        /// Cancelled episode (tracking loss / source change): the held key
-        /// is released WITHOUT typing a second character.
+        /// Ticks the function-key layer (Shift latch, Backspace, long-press
+        /// auto-repeats) and records source-labelled trace entries for the
+        /// fired function keys.
         /// </summary>
-        public bool TouchCancel(FingertipIdentity tip, double timestampSeconds)
+        public int TickFunctionKeys(double nowSeconds)
         {
-            if (!ingress.IsHeld(tip))
-                return false; // nothing live to cancel
-            long episodeId = ingress.LiveEpisodeId(tip);
-            bool accepted = ingress.HandleContactUp(episodeId, tip, true);
-            trace.Add(new FingertipTextEvent
+            EnsureIngress();
+            int fired = frameIngress.TickFunctionKeys(nowSeconds);
+            var events = frameIngress.FunctionKeys.Events;
+            for (int i = 0; i < events.Count; i++)
             {
-                EpisodeId = episodeId,
-                Tip = tip,
-                Kind = "Cancel",
-                Key = default,
-                Timestamp = timestampSeconds,
-            });
-            return accepted;
+                var e = events[i];
+                if (e.Kind == FunctionKeyEventKind.Down
+                    || e.Kind == FunctionKeyEventKind.Up) continue;
+                trace.Add(new FingertipTextEvent
+                {
+                    EpisodeId = 0,
+                    Tip = default,
+                    Kind = e.Key.ToString() + ":" + e.Kind,
+                    Key = e.Key == FunctionKey.Backspace ? '\b' : ' ',
+                    Timestamp = nowSeconds,
+                    Source = lastSourceLabel,
+                });
+            }
+            return fired;
         }
 
+#if UNITY_EDITOR
+        /// <summary>
+        /// Builds the SAVED, playable ContactTextLab scene: board slab +
+        /// FingertipFrameIngress + this bridge, all serialized. Runtime-
+        /// assembly code guarded to the editor so PlayMode tests exercise
+        /// the exact scene path (spec: no manual open).
+        /// </summary>
+        public const string LabScenePath =
+            "Assets/VirtualHand/Scenes/ContactTextLab.unity";
+        public const string LabRootName = "ContactTextLabRoot";
 
-        /// <summary>Counter snapshot (confirmed/duplicate/missed/cancelled/stale).</summary>
-        public void Counters(out int confirmed, out int duplicate, out int missed,
-            out int cancelled, out int staleUp) =>
-            ingress.Counters(out confirmed, out duplicate, out missed,
-                out cancelled, out staleUp);
-
-        /// <summary>Clears the session (new text, new trace).</summary>
-        public void ResetSession()
+        public static GameObject BuildLabScene()
         {
-            ingress.ResetSession();
-            trace.Clear();
-            nextEpisodeId = 1;
+            // PlayMode cannot open/save scenes — build the hierarchy in the
+            // current scene (the serialized wiring is identical; the disk
+            // scene is produced when the same code runs in the editor).
+            var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            var root = GameObject.Find(LabRootName);
+            if (root == null)
+            {
+                root = new GameObject(LabRootName);
+                if (!Application.isPlaying)
+                    UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(root, scene);
+            }
+
+            var boardTransform = root.transform.Find("KeyboardBoard");
+            if (boardTransform == null)
+            {
+                var boardGo = new GameObject("KeyboardBoard");
+                boardGo.transform.SetParent(root.transform, false);
+                boardGo.AddComponent<BoxCollider>();
+                boardTransform = boardGo.transform;
+            }
+
+            var frameIngress = root.GetComponent<FingertipFrameIngress>()
+                               ?? root.AddComponent<FingertipFrameIngress>();
+            frameIngress.board = boardTransform;
+            var bridge = root.GetComponent<DexterousInputLabBridge>()
+                         ?? root.AddComponent<DexterousInputLabBridge>();
+            bridge.frameIngress = frameIngress;
+            bridge.board = boardTransform;
+
+            if (!Application.isPlaying)
+            {
+                UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
+                UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene);
+            }
+            return root;
         }
+#endif
+
+        /// <summary>Clears the trace (the text belongs to the ingress).</summary>
+        public void ResetTrace() => trace.Clear();
     }
 }

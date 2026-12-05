@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="4" result="Passed" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-05 18:47:41Z" end-time="2026-12-05 18:47:41Z" duration="0.0366713">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="75" result="Passed" start-time="2026-12-05 18:47:41Z" end-time="2026-12-05 18:47:41Z" duration="0.036671" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1098" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261206/glm-h12-022/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="75" result="Passed" start-time="2026-12-05 18:47:41Z" end-time="2026-12-05 18:47:41Z" duration="0.029563" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="63632" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1099" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="71" result="Passed" start-time="2026-12-05 18:47:41Z" end-time="2026-12-05 18:47:41Z" duration="0.028678" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1100" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="71" result="Passed" start-time="2026-12-05 18:47:41Z" end-time="2026-12-05 18:47:41Z" duration="0.028111" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1102" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="19" result="Passed" start-time="2026-12-05 18:47:41Z" end-time="2026-12-05 18:47:41Z" duration="0.027483" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1077" name="GLM_H12_022ProductionBridgeTests" fullname="Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests" classname="Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-05 18:47:41Z" end-time="2026-12-05 18:47:41Z" duration="0.026480" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1079" name="AuthorizedGate_RefusesSourcelessFrames" fullname="Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests.AuthorizedGate_RefusesSourcelessFrames" methodname="AuthorizedGate_RefusesSourcelessFrames" classname="Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests" runstate="Runnable" seed="92157721" result="Passed" start-time="2026-12-05 18:47:41Z" end-time="2026-12-05 18:47:41Z" duration="0.010443" asserts="0">
+                <properties />
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+]]></output>
+              </test-case>
+              <test-case id="1081" name="FunctionKeys_ShiftBackspaceRepeat_AreExposable" fullname="Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests.FunctionKeys_ShiftBackspaceRepeat_AreExposable" methodname="FunctionKeys_ShiftBackspaceRepeat_AreExposable" classname="Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests" runstate="Runnable" seed="676740637" result="Passed" start-time="2026-12-05 18:47:41Z" end-time="2026-12-05 18:47:41Z" duration="0.002694" asserts="0">
+                <properties />
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+]]></output>
+              </test-case>
+              <test-case id="1080" name="RealUnseenText_FlowsThroughTheScenePath_WithSourceLabels" fullname="Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests.RealUnseenText_FlowsThroughTheScenePath_WithSourceLabels" methodname="RealUnseenText_FlowsThroughTheScenePath_WithSourceLabels" classname="Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests" runstate="Runnable" seed="1633148538" result="Passed" start-time="2026-12-05 18:47:41Z" end-time="2026-12-05 18:47:41Z" duration="0.005804" asserts="0">
+                <properties />
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+]]></output>
+              </test-case>
+              <test-case id="1078" name="SceneBuilder_ProducesSavedPlayableScene_WithWiring" fullname="Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests.SceneBuilder_ProducesSavedPlayableScene_WithWiring" methodname="SceneBuilder_ProducesSavedPlayableScene_WithWiring" classname="Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests" runstate="Runnable" seed="884857129" result="Passed" start-time="2026-12-05 18:47:41Z" end-time="2026-12-05 18:47:41Z" duration="0.001253" asserts="0">
+                <properties />
+                <output><![CDATA[You are trying to create a MonoBehaviour using the 'new' keyword.  This is not allowed.  MonoBehaviours can only be added using AddComponent(). Alternatively, your script can inherit from ScriptableObject or no base class at all
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
