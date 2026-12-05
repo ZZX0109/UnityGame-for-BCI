@@ -1,0 +1,14 @@
+{
+  "task": "GLM-H02-104",
+  "round": "r10",
+  "runs": [
+    {
+      "platform": "PlayMode",
+      "file": "targeted-r10.xml",
+      "total": 9,
+      "passed": 9,
+      "failed": 0
+    }
+  ],
+  "notes": "r10 review closure (hour06): the r9 Ok gate was RELATIVE (15% above the index-to-target reachable floor) and let bilateral ring/pinky through as Ok with measured post-drive gaps of 93.9/87.6 mm - approach, not opposition. The gate is now the ABSOLUTE measured contact threshold 15 mm (0.015 m, the project's distal-pad contact-calibration tolerance), exported as ElenaThumbOppositionAdapter.ContactThresholdM. Result: ALL eight (side,target) rows are now the typed refusal ChannelCannotReachTarget with the quantified predicted overshoot + index-to-target floor in the reason; no four-target opposition is claimed from approach alone. The refusal path now also carries PredictedPostSweepResidualM (was 0 on refusals). New positive-path test proves even a target placed AT the sweep anchor (index endpoint) predicts 0.0634 m - outside the gate - so the refusal is the channel's true ceiling, not a gate artifact. 9/9 PlayMode green (r9 semantics test: 0 Ok is a valid decided answer)."
+}

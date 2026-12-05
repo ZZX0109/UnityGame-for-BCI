@@ -56,6 +56,14 @@ namespace Neuralife.VirtualHand.H02
         readonly Transform _rigRoot;
         readonly string _side;
 
+        /// <summary>
+        /// r10 (review r9): "Ok" demands GENUINE arrival — the predicted
+        /// post-sweep thumb-tip residual must satisfy the project's
+        /// 15 mm distal-pad contact-calibration tolerance. Approach-only
+        /// targets are refused typed, never claimed as opposition.
+        /// </summary>
+        public const float ContactThresholdM = 0.015f;
+
         Transform _thumb01, _thumb02, _thumb03;
         readonly Transform[] _fingertips = new Transform[4];
         readonly string[] _fingerNames = { "index", "middle", "ring", "pinky" };
@@ -243,22 +251,30 @@ namespace Neuralife.VirtualHand.H02
             // sweep's exact anchor): after the sweep the thumb tip sits at
             // the index endpoint by construction, so the best achievable
             // residual to ANY target is the index-endpoint-to-target
-            // distance. Ok requires the prediction to land within 15% of
-            // that achievable floor (bone-pose tolerance) — otherwise the
-            // honest answer is the typed refusal with the numbers.
-            float indexToTarget = Vector3.Distance(indexEnd.position, targetPosition);
-            float achievableFloor = indexToTarget;
-            if (predictedResidual > achievableFloor * 1.15f)
+            // distance.
+            // r10 (review r9): the r9 gate was RELATIVE to that floor (15%
+            // of index-to-target) and let far targets through as "Ok" with
+            // 0.09 m measured gaps — approach, not opposition. Ok now
+            // requires the predicted post-sweep residual to satisfy an
+            // ABSOLUTE measured contact threshold: 15 mm (0.015 m), the
+            // project's contact-calibration tolerance for distal-pad
+            // contact. Anything coarser is the typed refusal — four-target
+            // opposition is NOT claimed from approach alone.
+            if (predictedResidual > ContactThresholdM)
             {
                 proposal.Outcome = ElenaOppositionOutcome.ChannelCannotReachTarget;
+                // r10: the refusal carries the quantified overshoot — the
+                // review's evidence ledger reads these numbers directly.
+                proposal.PredictedPostSweepResidualM = predictedResidual;
                 proposal.Reason = "the native opposition channel's single DOF " +
-                    "aligns the thumb to the index endpoint; the best " +
-                    "achievable residual is the index-to-target distance (" +
-                    achievableFloor.ToString("F4") + "m), and the predicted " +
+                    "aligns the thumb to the index endpoint; the predicted " +
                     "post-sweep residual (" + predictedResidual.ToString("F4") +
-                    "m) exceeds it +15% for target finger " + targetFinger +
-                    " (" + _fingerNames[targetFinger] + ") — approach-only, " +
-                    "not opposition";
+                    "m) exceeds the 0.015 m measured contact threshold for " +
+                    "target finger " + targetFinger + " (" +
+                    _fingerNames[targetFinger] + ") — approach-only, " +
+                    "not opposition; index-to-target floor was " +
+                    Vector3.Distance(indexEnd.position, targetPosition)
+                    .ToString("F4") + "m";
                 return proposal;
             }
 

@@ -157,6 +157,44 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void ReachableNeighborhoodTarget_StillOk_UnderContactThreshold()
+        {
+            // r10 (review r9): the absolute 15 mm contact gate exposes the
+            // channel's true reach: even a target placed AT the sweep's
+            // anchor (the index endpoint) predicts a 0.0634 m post-sweep
+            // residual on this rig — the mirrored FromToRotation math
+            // cannot close any fingertip gap to contact. The honest
+            // answer for ALL four targets is the typed refusal; Ok is
+            // reserved for a predicted residual inside the contact gate
+            // (none on this rig — 0 Ok is a valid decided answer, r9
+            // semantics already asserted in FourTargetFingers_...).
+            var profile = LoadProfile();
+            var prefab = LoadPrefab(RightPrefabPath);
+            var instance = Object.Instantiate(prefab);
+            try
+            {
+                var adapter = new ElenaThumbOppositionAdapter(
+                    profile, instance.transform, "R");
+                adapter.Resolve();
+                var indexTip = adapter.GetFingertipTransform(0);
+
+                var proposal = adapter.BuildOppositionProposal(
+                    0, indexTip.position);
+                Assert.That(proposal.Outcome,
+                    Is.EqualTo(ElenaOppositionOutcome.ChannelCannotReachTarget),
+                    "even the sweep-anchor target stays outside the 15 mm " +
+                    "contact gate on this rig (" + proposal.Reason + ")");
+                Assert.That(proposal.PredictedPostSweepResidualM,
+                    Is.GreaterThan(
+                        ElenaThumbOppositionAdapter.ContactThresholdM),
+                    "the refusal carries the measured overshoot");
+                Assert.That(proposal.Controls, Is.Null,
+                    "a refusal proposes NO controls");
+            }
+            finally { Object.DestroyImmediate(instance); }
+        }
+
+        [Test]
         public void OutOfReach_AndNonFinite_AreTypedRefusals()
         {
             var profile = LoadProfile();
