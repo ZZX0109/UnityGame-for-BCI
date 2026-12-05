@@ -1,0 +1,34 @@
+{
+  "task": "GLM-H08-102",
+  "title": "ten-finger hysteresis — rework 3 (non-emitting filter, single transition source)",
+  "generatedAt": "2026-12-02T00:55+08:00",
+  "testRuns": [
+    {
+      "platform": "EditMode (targeted)",
+      "filter": "Neuralife.VirtualHand.Tests.GLMH08102Tests",
+      "resultsXml": "Logs/glm-h08-102-r3-results.xml",
+      "resultsXmlSha256": "d6d984322020bca3b390f2976f676de80d4f8123e68ae2706df909deee6e6896",
+      "total": 8, "passed": 8, "failed": 0, "exitCode": 0
+    },
+    {
+      "platform": "EditMode (full suite, regression)",
+      "resultsXml": "Logs/glm-h08-102-r3-full.xml",
+      "resultsXmlSha256": "409f21bdcae0372c96b9f39d95f5313c6e9582ce460c25f92d0dff455a3b7f0d",
+      "total": 424, "passed": 424, "failed": 0, "exitCode": 0
+    }
+  ],
+  "architecture": {
+    "before": "HysteresisSupervisor contained its own per-finger episode bookkeeping AND generated Down/Held/Up/Cancel events — a second transition source beside FingerContactStateMachine",
+    "after": "GLMH08102Runtime is a NON-EMITTING admission filter: frame identity, hysteresis bands, enter-debounce counting and the neighbour guard produce sample verdicts only; the canonical FingerContactStateMachine generates every confirmed transition (including Cancel(ObjectSwitch) and invalid-tracking Cancel paths, which it already owns)"
+  },
+  "cases": [
+    { "name": "FilterAdmits_StaleAndSameTimestampSamples_AreRefused", "result": "Passed" },
+    { "name": "OldInvalidSample_CannotCancelNewerEpisode", "result": "Passed" },
+    { "name": "ValidEpisode_ProducesDownHeldUp_FromTheStateMachineOnly", "result": "Passed" },
+    { "name": "ObjectSwitch_ProducesCanonicalCancelObjectSwitch", "result": "Passed" },
+    { "name": "InvalidSampleDuringEpisode_MachineEmitsCancelNotGhostUp", "result": "Passed" },
+    { "name": "NeighbourGuard_RefusesSecondFingerOnNearbyObjectId", "result": "Passed" },
+    { "name": "FilterNeverGeneratesEvents_OnlyTheStateMachineDoes", "result": "Passed" },
+    { "name": "TwoFingers_IndependentEpisodes_OneSourceOfTransitions", "result": "Passed" }
+  ]
+}

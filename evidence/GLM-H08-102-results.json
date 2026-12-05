@@ -1,0 +1,105 @@
+{
+  "task": "GLM-H08-102",
+  "test_platform": "EditMode",
+  "filter": "Neuralife.VirtualHand.Tests.GLMH08102Tests",
+  "unity": "2022.3.62f3c1",
+  "unity_exit_code": 0,
+  "total": 16,
+  "passed": 16,
+  "failed": 0,
+  "baseline": "8c053ab (accepted R15 integration descendant)",
+  "metrics": {
+    "per_finger_terminal_exactly_once": true,
+    "simultaneous_ten_finger_fire": true,
+    "zero_ghost_or_duplicate_terminals": true,
+    "spatial_temporal_hysteresis": true,
+    "neighbour_mistouch_guard_with_persistence": true,
+    "loss_cancel_exactly_once_frozen_clock": true
+  },
+  "cases": [
+    {
+      "name": "CancelAll_ExactlyOneCancelPerEpisode_PendingCandidatesSilent",
+      "result": "Passed",
+      "duration_ms": "0.011468"
+    },
+    {
+      "name": "Constructor_GuardsHysteresisAndSide",
+      "result": "Passed",
+      "duration_ms": "0.001929"
+    },
+    {
+      "name": "CrossedHandSample_IsTypedRefused",
+      "result": "Passed",
+      "duration_ms": "0.000239"
+    },
+    {
+      "name": "DifferentObjectObservation_ProducesUpForEpisodeObject_ThenFreshCandidate",
+      "result": "Passed",
+      "duration_ms": "0.000320"
+    },
+    {
+      "name": "Hysteresis_BoundaryChatter_DoesNotChatterTerminals",
+      "result": "Passed",
+      "duration_ms": "0.000250"
+    },
+    {
+      "name": "Hysteresis_EnterThenExit_ProducesExactlyOneDownOneUp",
+      "result": "Passed",
+      "duration_ms": "0.000433"
+    },
+    {
+      "name": "InvalidAndStaleInput_TypedRefusal_NoStateChange",
+      "result": "Passed",
+      "duration_ms": "0.000146"
+    },
+    {
+      "name": "InvalidSample_SafeCancel_BeforeChronologicalRefusalPaths",
+      "result": "Passed",
+      "duration_ms": "0.000109"
+    },
+    {
+      "name": "InvalidSample_TerminatesEpisodeWithCancel_NamingEpisodeObject",
+      "result": "Passed",
+      "duration_ms": "0.000133"
+    },
+    {
+      "name": "NeighbourGuard_AdjacentObjectWhileNeighbourActive_IsRefusedAsMisTouch",
+      "result": "Passed",
+      "duration_ms": "0.000308"
+    },
+    {
+      "name": "NeighbourGuard_SameObjectMultiFingerGrip_IsAlwaysAllowed",
+      "result": "Passed",
+      "duration_ms": "0.000113"
+    },
+    {
+      "name": "Provenance_PreservedFromSample",
+      "result": "Passed",
+      "duration_ms": "0.000100"
+    },
+    {
+      "name": "SameTimestampDuplicate_NeverAdvancesDebounce",
+      "result": "Passed",
+      "duration_ms": "0.000092"
+    },
+    {
+      "name": "StaleInvalidSample_CannotCancelNewerHold",
+      "result": "Passed",
+      "duration_ms": "0.000130"
+    },
+    {
+      "name": "TemporalDebounce_TransientBlip_ClearsSilently_NoGhostUp",
+      "result": "Passed",
+      "duration_ms": "0.000111"
+    },
+    {
+      "name": "TenFingers_SimultaneousDown_EachExactlyOnce_WithGlobalSequence",
+      "result": "Passed",
+      "duration_ms": "0.001139"
+    }
+  ],
+  "results_xml_sha256": "0ff92523380ec9a3cdf6fa4a969f447d7d5b174917a9d45458297840a22cb7a9",
+  "generated_at": "2026-12-02T21:20:00+08:00",
+  "rework1": "Review r1 fixes: (1) FingerContactSample.Valid is checked before any state update - an invalid sample safely terminates a live episode with a typed Cancel naming the EPISODE object (inference provenance, last-good-frame time) and is otherwise a typed refusal; (2) frame identity is a strictly newer timestamp - a same-timestamp duplicate is refused as a duplicate frame and can no longer advance debounce toward a Down; (3) object identity discipline - while an episode is active, an observation naming a different object emits exactly one Up for the EPISODE object (inference provenance, never a Held or terminal naming B) and the B observation becomes a fresh debounce candidate from the next sample",
+  "rework2": "Review r2 fixes: (1) chronological frame identity is checked BEFORE the invalid-sample branch, so an old invalid sample is refused as a stale frame and can never cancel a newer hold (StaleInvalidSample_CannotCancelNewerHold); (2) an observation naming a different object while an episode is active now emits the canonical Cancel(ObjectSwitch) of the accepted FingerContactStateMachine instead of a plain Up (DifferentObjectObservation_ test updated, CancelReason asserted); (3) current invalid samples still safe-Cancel the live episode (InvalidSample_SafeCancel_BeforeChronologicalRefusalPaths); the accepted FingerContactStateMachine itself remains untouched (shared owner read-only) - the supervisor consumes its frozen sample/event surface"
+}
