@@ -1,0 +1,28 @@
+{
+  "task": "GLM-H08-111",
+  "round": "r5 (rework of r4 313d270)",
+  "title": "Per-member contact point selection: the command acts at a finger that is still confirmed",
+  "date": "2026-12-06",
+  "runner": "glm-5.3-flash (ZCode GLM-01 run)",
+  "baseline": "agent/glm-h08-111-push-slide@313d270 (r4)",
+  "verdict": "DELIVERED — the review's multi-contact departure scenario is fixed and regression-tested",
+  "reviewFindingsAndResponses": [
+    {
+      "finding": "r4 stores one global _activeContactPoint: Down Index A, Down Middle B, Up/Cancel Middle leaves Index confirmed yet cmd.Position still B, applying force at the released finger; 20/20 tests miss multi-contact departure. Need per-active-member point selection.",
+      "response": "NonGraspMotionProcessor now keeps a PER-MEMBER table (hand, finger) -> {Point, Normal, Sequence} alongside the confirmed-membership sets. Down/Held(Contact, gated) store the member's own geometry; Up/Cancel remove the member entry together with the membership so a lifted finger's stale point can never steer. TryGetActiveGeometry picks the LATEST-SEQUENCE confirmed member's point/normal for every command (Push/Slide/Pull). Five new tests pin the review scenario exactly: (1) MultiContact_SecondFingerLifts_FirstFingersPointSteers (Down A, Down B, Up Middle -> Position==A), (2) MultiContact_LatestConfirmedMemberSteers, (3) BimanualContacts_PointsNeverSpliced (left point takes over after right lifts), (4) HeldFromConfirmedMember_RefreshesOnlyItsOwnPoint, (5) LastMemberLifts_EpisodeTerminates_AtOwnPoint."
+    }
+  ],
+  "testRun": {
+    "playModeTargeted": "25/25 passed exit 0 (NonGraspMotionProcessorTests, 20 existing + 5 new)",
+    "fullPlayModeRegression": "142 total, 125 passed, 17 failed — ALL 17 pre-existing on the r4 BASELINE (PlayModeTaskTests/R20DemoIntegration/R19InHandManipulation/R12FirstPerson SetUp: 'Demo must be registered in Build Settings' — Demo.unity was removed from build settings by commit 1e8a244 before this round). Baseline isolation proven: the same filter fails identically with the r5 changes stashed (baseline-isolation-r4.xml). NonGrasp tests all pass.",
+    "artifacts": [
+      "evidence/GLM-H08-111-targeted-r5.xml",
+      "evidence/GLM-H08-111-targeted-r5.log",
+      "evidence/GLM-H08-111-fullplaymode-r5.xml",
+      "evidence/GLM-H08-111-fullplaymode-r5.log",
+      "evidence/GLM-H08-111-baseline-isolation-r4.xml"
+    ]
+  },
+  "userCapability": "With two fingers confirmed on the object (e.g. index and middle), lifting one no longer leaves the push/slide/pull force acting at the lifted finger's last touch point — the force now follows the freshest still-confirmed touch, so an AddForceAtPosition seam applies torque at a contact that physically exists.",
+  "scopeHonesty": "Task-owned files only (NonGraspMotionProcessor + its tests). No ownership claim, all commands SIMULATED provenance; the 17 full-run failures are pre-existing scene-registration infrastructure, evidenced by baseline isolation."
+}

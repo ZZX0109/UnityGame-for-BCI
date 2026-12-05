@@ -505,5 +505,167 @@ namespace Neuralife.VirtualHand.Tests
             }
             finally { UnityEngine.Object.DestroyImmediate(go); }
         }
+
+        // ---- r5 (review): per-member contact point selection ------------
+
+        [Test]
+        public void MultiContact_SecondFingerLifts_FirstFingersPointSteers()
+        {
+            // THE review scenario: Down Index @A, Down Middle @B, Up Middle.
+            // Index is still confirmed — the command must act at A (index's
+            // own point), NOT at the lifted middle's B. r4 applied B.
+            var profile = new NonGraspMotionTargetProfile(1);
+            var p = new NonGraspMotionProcessor(profile);
+            var pointA = new Vector3(1f, 0f, 0f);
+            var pointB = new Vector3(2f, 0f, 0f);
+            p.ConsumeAuthorizedEvents(new[]
+            {
+                Ev(FingerContactEventType.Down, FingerContactHand.Right,
+                    FingerContactFinger.Index, 1, Vector3.up, 1.0, pointA),
+            });
+            p.ConsumeAuthorizedEvents(new[]
+            {
+                Ev(FingerContactEventType.Down, FingerContactHand.Right,
+                    FingerContactFinger.Middle, 1, Vector3.up, 2.0, pointB),
+            });
+            p.ConsumeAuthorizedEvents(new[]
+            {
+                Ev(FingerContactEventType.Up, FingerContactHand.Right,
+                    FingerContactFinger.Middle, 1, Vector3.up, 3.0, pointB),
+            });
+
+            p.SetUserDisplacement(Vector3.up * 0.01f);
+            var cmd = p.Step(NonGraspMotionKind.Push, null);
+            Assert.That(cmd.Refusal, Is.EqualTo(NonGraspMotionRefusal.None));
+            Assert.That(cmd.Position, Is.EqualTo(pointA),
+                "the surviving index member's OWN point steers, not the "
+                + "lifted middle's stale position");
+        }
+
+        [Test]
+        public void MultiContact_LatestConfirmedMemberSteers()
+        {
+            // Both fingers confirmed: the LATEST confirmed touch (Middle @B,
+            // later sequence) steers the command.
+            var profile = new NonGraspMotionTargetProfile(1);
+            var p = new NonGraspMotionProcessor(profile);
+            var pointA = new Vector3(1f, 0f, 0f);
+            var pointB = new Vector3(2f, 0f, 0f);
+            p.ConsumeAuthorizedEvents(new[]
+            {
+                Ev(FingerContactEventType.Down, FingerContactHand.Right,
+                    FingerContactFinger.Index, 1, Vector3.up, 1.0, pointA),
+            });
+            p.ConsumeAuthorizedEvents(new[]
+            {
+                Ev(FingerContactEventType.Down, FingerContactHand.Right,
+                    FingerContactFinger.Middle, 1, Vector3.up, 2.0, pointB),
+            });
+
+            p.SetUserDisplacement(Vector3.up * 0.01f);
+            var cmd = p.Step(NonGraspMotionKind.Push, null);
+            Assert.That(cmd.Position, Is.EqualTo(pointB),
+                "the freshest confirmed member steers the application point");
+        }
+
+        [Test]
+        public void BimanualContacts_PointsNeverSpliced()
+        {
+            // Left and right index both confirmed: each stores its OWN
+            // point; the right (later sequence) steers, and after the right
+            // lifts the left's own point takes over.
+            var profile = new NonGraspMotionTargetProfile(1);
+            var p = new NonGraspMotionProcessor(profile);
+            var pointR = new Vector3(1f, 0f, 0f);
+            var pointL = new Vector3(-1f, 0f, 0f);
+            p.ConsumeAuthorizedEvents(new[]
+            {
+                Ev(FingerContactEventType.Down, FingerContactHand.Left,
+                    FingerContactFinger.Index, 1, Vector3.up, 1.0, pointL),
+            });
+            p.ConsumeAuthorizedEvents(new[]
+            {
+                Ev(FingerContactEventType.Down, FingerContactHand.Right,
+                    FingerContactFinger.Index, 1, Vector3.up, 2.0, pointR),
+            });
+
+            p.SetUserDisplacement(Vector3.up * 0.01f);
+            var cmd = p.Step(NonGraspMotionKind.Push, null);
+            Assert.That(cmd.Position, Is.EqualTo(pointR),
+                "the later (right) member steers while both are confirmed");
+
+            p.ConsumeAuthorizedEvents(new[]
+            {
+                Ev(FingerContactEventType.Up, FingerContactHand.Right,
+                    FingerContactFinger.Index, 1, Vector3.up, 3.0, pointR),
+            });
+            p.SetUserDisplacement(Vector3.up * 0.01f);
+            cmd = p.Step(NonGraspMotionKind.Push, null);
+            Assert.That(cmd.Position, Is.EqualTo(pointL),
+                "after the right lifts, the left member's own point takes over");
+        }
+
+        [Test]
+        public void HeldFromConfirmedMember_RefreshesOnlyItsOwnPoint()
+        {
+            // Held from the confirmed index refreshes index's point; the
+            // other confirmed finger's entry stays untouched, and the
+            // latest-sequence member (index) steers.
+            var profile = new NonGraspMotionTargetProfile(1);
+            var p = new NonGraspMotionProcessor(profile);
+            var pointA = new Vector3(1f, 0f, 0f);
+            var pointB = new Vector3(2f, 0f, 0f);
+            var pointB2 = new Vector3(2f, 1f, 0f);
+            p.ConsumeAuthorizedEvents(new[]
+            {
+                Ev(FingerContactEventType.Down, FingerContactHand.Right,
+                    FingerContactFinger.Index, 1, Vector3.up, 1.0, pointA),
+            });
+            p.ConsumeAuthorizedEvents(new[]
+            {
+                Ev(FingerContactEventType.Down, FingerContactHand.Right,
+                    FingerContactFinger.Middle, 1, Vector3.up, 2.0, pointB),
+            });
+            p.ConsumeAuthorizedEvents(new[]
+            {
+                Ev(FingerContactEventType.Held, FingerContactHand.Right,
+                    FingerContactFinger.Index, 1, Vector3.up, 3.0, pointB2),
+            });
+
+            p.SetUserDisplacement(Vector3.up * 0.01f);
+            var cmd = p.Step(NonGraspMotionKind.Push, null);
+            Assert.That(cmd.Position, Is.EqualTo(pointB2),
+                "the Held refresh moved ONLY the index member's own point, "
+                + "which now steers by sequence");
+        }
+
+        [Test]
+        public void LastMemberLifts_EpisodeTerminates_AtOwnPoint()
+        {
+            // Single member: its own point steers, and after its Up the
+            // next step terminates with zero force.
+            var profile = new NonGraspMotionTargetProfile(1);
+            var p = new NonGraspMotionProcessor(profile);
+            var pointA = new Vector3(1f, 0f, 0f);
+            p.ConsumeAuthorizedEvents(new[]
+            {
+                Ev(FingerContactEventType.Down, FingerContactHand.Right,
+                    FingerContactFinger.Index, 1, Vector3.up, 1.0, pointA),
+            });
+            p.SetUserDisplacement(Vector3.up * 0.01f);
+            var cmd = p.Step(NonGraspMotionKind.Push, null);
+            Assert.That(cmd.Position, Is.EqualTo(pointA));
+
+            p.ConsumeAuthorizedEvents(new[]
+            {
+                Ev(FingerContactEventType.Up, FingerContactHand.Right,
+                    FingerContactFinger.Index, 1, Vector3.up, 2.0, pointA),
+            });
+            p.SetUserDisplacement(Vector3.up * 0.01f);
+            cmd = p.Step(NonGraspMotionKind.Push, null);
+            Assert.That(cmd.Terminates, Is.True,
+                "the episode ends within one step of the last Up");
+            Assert.That(cmd.Force, Is.EqualTo(Vector3.zero));
+        }
     }
 }

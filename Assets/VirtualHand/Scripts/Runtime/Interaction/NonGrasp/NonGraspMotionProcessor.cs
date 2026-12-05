@@ -96,17 +96,31 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
     /// <summary>
     /// Computes bounded non-grasp motion commands from the contact feed.
     /// One processor instance owns ONE object id and ONE contact episode.
+    /// r5 (review): the contact point and normal are stored PER CONFIRMED
+    /// MEMBER (hand, finger) — a global single point applied the force at
+    /// a finger that had already lifted whenever a second finger confirmed
+    /// after the first and then departed.
     /// </summary>
     public sealed class NonGraspMotionProcessor
     {
+        /// <summary>One confirmed member's latest known contact geometry.</summary>
+        struct MemberContact
+        {
+            public Vector3 Point;
+            public Vector3 Normal;
+            public ulong Sequence;
+        }
+
         readonly NonGraspMotionTargetProfile _profile;
         readonly Dictionary<FingerContactHand, HashSet<FingerContactFinger>> _contacts =
             new Dictionary<FingerContactHand, HashSet<FingerContactFinger>>();
+        readonly Dictionary<FingerContactHand,
+            Dictionary<FingerContactFinger, MemberContact>> _memberContacts =
+            new Dictionary<FingerContactHand,
+                Dictionary<FingerContactFinger, MemberContact>>();
 
         Vector3 _lastDisplacement;
         bool _hasDisplacement;
-        Vector3 _activeNormal = Vector3.zero;
-        Vector3 _activeContactPoint = Vector3.zero;
         bool _hasContact;
         ulong _lastSequence;
         bool _hasSequence;
@@ -122,6 +136,10 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
                     nameof(profile));
             _contacts[FingerContactHand.Left] = new HashSet<FingerContactFinger>();
             _contacts[FingerContactHand.Right] = new HashSet<FingerContactFinger>();
+            _memberContacts[FingerContactHand.Left] =
+                new Dictionary<FingerContactFinger, MemberContact>();
+            _memberContacts[FingerContactHand.Right] =
+                new Dictionary<FingerContactFinger, MemberContact>();
         }
 
         public int ObjectId => _profile.ObjectId;
@@ -169,46 +187,77 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
                     // pre-debounce detection and must never qualify)
                     _contacts[e.Hand].Add(e.Finger);
                     _hasContact = true;
-                    _activeNormal = Normalized(e.Normal);
-                    // r4 (review): the ACTUAL contact point flows into the
-                    // command so an AddForceAtPosition seam applies the
-                    // force at the contact, not the world origin
-                    _activeContactPoint = e.Point;
+                    StoreMember(e);
                     break;
                 case FingerContactEventType.Held:
-                    // r3 (review): Held refreshes the normal ONLY when the
+                    // r3 (review): Held refreshes the geometry ONLY when the
                     // emitting finger itself holds a CONFIRMED membership -
                     // a Held from a finger that never confirmed Down (or
                     // already lifted) must not steer this object's forces.
                     if (_contacts[e.Hand].Contains(e.Finger))
-                    {
-                        _activeNormal = Normalized(e.Normal);
-                        _activeContactPoint = e.Point;
-                    }
+                        StoreMember(e);
                     break;
                 case FingerContactEventType.Contact:
                     // r2 (review): raw detection BEFORE debounce — it must
                     // NOT establish contact or re-arm an ended episode.
                     // r3 (review): the same per-finger confirmed-membership
                     // gate applies - an unconfirmed finger on the same
-                    // object must never overwrite the confirmed normal used
-                    // by StepPush/Slide (force direction changes without a
-                    // confirmed Down are refused).
+                    // object must never overwrite the confirmed geometry.
                     if (_contacts[e.Hand].Contains(e.Finger))
-                    {
-                        _activeNormal = Normalized(e.Normal);
-                        _activeContactPoint = e.Point;
-                    }
+                        StoreMember(e);
                     break;
                 case FingerContactEventType.Up:
                     _contacts[e.Hand].Remove(e.Finger);
+                    _memberContacts[e.Hand].Remove(e.Finger);
                     if (TotalContacts() == 0) EndEpisode();
                     break;
                 case FingerContactEventType.Cancel:
                     _contacts[e.Hand].Remove(e.Finger);
+                    _memberContacts[e.Hand].Remove(e.Finger);
                     if (TotalContacts() == 0) EndEpisode();
                     break;
             }
+        }
+
+        /// <summary>r5: the member's own latest point/normal (sequence-stamped).</summary>
+        void StoreMember(FingerContactEvent e)
+        {
+            _memberContacts[e.Hand][e.Finger] = new MemberContact
+            {
+                Point = e.Point,
+                Normal = Normalized(e.Normal),
+                Sequence = e.Sequence,
+            };
+        }
+
+        /// <summary>
+        /// r5: the active contact geometry for the next command — picked
+        /// from the CONFIRMED members only, latest sequence first (the
+        /// freshest confirmed touch steers; a lifted finger's stale point
+        /// is never used because its member entry is removed on Up/Cancel).
+        /// </summary>
+        bool TryGetActiveGeometry(out Vector3 point, out Vector3 normal)
+        {
+            point = Vector3.zero;
+            normal = Vector3.zero;
+            ulong bestSequence = 0;
+            bool any = false;
+            foreach (var handPair in _memberContacts)
+            {
+                foreach (var member in handPair.Value)
+                {
+                    if (!_contacts[handPair.Key].Contains(member.Key))
+                        continue;
+                    if (!any || member.Value.Sequence > bestSequence)
+                    {
+                        bestSequence = member.Value.Sequence;
+                        point = member.Value.Point;
+                        normal = member.Value.Normal;
+                        any = true;
+                    }
+                }
+            }
+            return any;
         }
 
         static Vector3 Normalized(Vector3 n) =>
@@ -221,8 +270,8 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
         void EndEpisode()
         {
             _hasContact = false;
-            _activeNormal = Vector3.zero;
-            _activeContactPoint = Vector3.zero;
+            _memberContacts[FingerContactHand.Left].Clear();
+            _memberContacts[FingerContactHand.Right].Clear();
             _hasDisplacement = false;
         }
 
@@ -301,12 +350,13 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
         NonGraspMotionCommand StepPush(Vector3 displacement, NonGraspMotionCommand cmd)
         {
             cmd.Kind = NonGraspMotionKind.Push;
-            if (_activeNormal.sqrMagnitude < 1e-6f)
+            if (!TryGetActiveGeometry(out Vector3 point, out Vector3 normalRaw) ||
+                normalRaw.sqrMagnitude < 1e-6f)
             {
                 cmd.Refusal = NonGraspMotionRefusal.DegenerateNormal;
                 return cmd;
             }
-            Vector3 normal = _activeNormal.normalized;
+            Vector3 normal = normalRaw.normalized;
             float drive = Vector3.Dot(displacement, normal);
             if (drive <= 0f)
             {
@@ -317,29 +367,30 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
             float magnitude = Mathf.Min(
                 drive * NormalGainPerMeter, _profile.MaxForceN);
             cmd.Force = normal * magnitude;
-            // r4 (review): apply at the CONFIRMED contact point, not the
-            // world origin (origin application creates wrong torque)
-            cmd.Position = _activeContactPoint;
+            // r5 (review): apply at the latest CONFIRMED member's contact
+            // point — never at a lifted finger's stale position
+            cmd.Position = point;
             return cmd;
         }
 
         NonGraspMotionCommand StepSlide(Vector3 displacement, NonGraspMotionCommand cmd)
         {
             cmd.Kind = NonGraspMotionKind.Slide;
-            if (_activeNormal.sqrMagnitude < 1e-6f)
+            if (!TryGetActiveGeometry(out Vector3 point, out Vector3 normalRaw) ||
+                normalRaw.sqrMagnitude < 1e-6f)
             {
                 cmd.Refusal = NonGraspMotionRefusal.DegenerateNormal;
                 return cmd;
             }
-            Vector3 normal = _activeNormal.normalized;
+            Vector3 normal = normalRaw.normalized;
             // tangent-plane projection: the normal component is STRIPPED,
             // never allowed to sneak a push through the slide path
             Vector3 tangent = displacement - Vector3.Dot(displacement, normal) * normal;
             float magnitude = Mathf.Min(
                 tangent.magnitude * TangentGainPerMeter, _profile.MaxForceN);
             cmd.Force = tangent.normalized * magnitude;
-            // r4 (review): apply at the CONFIRMED contact point
-            cmd.Position = _activeContactPoint;
+            // r5: apply at the latest CONFIRMED member's contact point
+            cmd.Position = point;
             return cmd;
         }
 
@@ -372,10 +423,9 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
                 Mathf.Abs(along) * PullGainPerMeter, _profile.MaxPullForceN);
             // pull follows the SIGNED axis: pushing back returns the drawer
             cmd.Force = axis * (Mathf.Sign(along) * magnitude);
-            // r4 (review): apply at the CONFIRMED contact point
-            cmd.Position = _activeContactPoint;
-            return cmd;
-        }
+            // r5: apply at the latest CONFIRMED member's contact point
+            TryGetActiveGeometry(out cmd.Position, out _);
+            return cmd;        }
 
         /// <summary>
         /// Gating helper: dynamic rigidbodies accept forces, kinematic or

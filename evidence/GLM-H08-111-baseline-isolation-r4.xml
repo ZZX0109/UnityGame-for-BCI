@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="9" result="Failed(Child)" total="9" passed="0" failed="9" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-05 18:25:30Z" end-time="2026-12-05 18:25:30Z" duration="0.0295335">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="137" result="Failed" site="Child" start-time="2026-12-05 18:25:30Z" end-time="2026-12-05 18:25:30Z" duration="0.029534" total="9" passed="0" failed="9" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1172" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/user/Desktop/Neuralife-worktrees/VH72-dev-20261205/glm-h08-111/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="137" result="Failed" site="Child" start-time="2026-12-05 18:25:30Z" end-time="2026-12-05 18:25:30Z" duration="0.022356" total="9" passed="0" failed="9" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="7164" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1173" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="133" result="Failed" site="Child" start-time="2026-12-05 18:25:30Z" end-time="2026-12-05 18:25:30Z" duration="0.021551" total="9" passed="0" failed="9" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1174" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="133" result="Failed" site="Child" start-time="2026-12-05 18:25:30Z" end-time="2026-12-05 18:25:30Z" duration="0.021067" total="9" passed="0" failed="9" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1176" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="98" result="Failed" site="Child" start-time="2026-12-05 18:25:30Z" end-time="2026-12-05 18:25:30Z" duration="0.020265" total="9" passed="0" failed="9" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1108" name="PlayModeTaskTests" fullname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests" classname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests" runstate="Runnable" testcasecount="9" result="Failed" site="Child" start-time="2026-12-05 18:25:30Z" end-time="2026-12-05 18:25:30Z" duration="0.018627" total="9" passed="0" failed="9" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1115" name="Carry_CompletesWithContinuousRestInsideDropZone" fullname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests.Carry_CompletesWithContinuousRestInsideDropZone" methodname="Carry_CompletesWithContinuousRestInsideDropZone" classname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests" runstate="Runnable" seed="1141534723" result="Failed" start-time="2026-12-05 18:25:30Z" end-time="2026-12-05 18:25:30Z" duration="0.009711" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[SetUp :   Demo must be registered in Build Settings; regenerate the scene first.
+  Expected: not null
+  But was:  null
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.PlayTests.PlayModeTaskTests+<LoadSavedDemo>d__1.MoveNext () [0x00032] in C:\Users\user\Desktop\Neuralife-worktrees\VH72-dev-20261205\glm-h08-111\Assets\VirtualHand\Tests\PlayMode\PlayModeTaskTests.cs:24
+at UnityEngine.TestTools.BeforeAfterTestCommandBase`1+<ExecuteEnumerable>d__15[T].MoveNext () [0x00134] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Commands\BeforeAfterTestCommandBase.cs:129
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[Scene 'Demo' couldn't be loaded because it has not been added to the build settings or the AssetBundle has not been loaded.
+To add a scene to the build settings use the menu File->Build Settings...
+]]></output>
+              </test-case>
+              <test-case id="1112" name="GloveReplay_IdentifiesAssistedDisplayAndRestoresPreview" fullname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests.GloveReplay_IdentifiesAssistedDisplayAndRestoresPreview" methodname="GloveReplay_IdentifiesAssistedDisplayAndRestoresPreview" classname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests" runstate="Runnable" seed="374371619" result="Failed" start-time="2026-12-05 18:25:30Z" end-time="2026-12-05 18:25:30Z" duration="0.000475" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[SetUp :   Demo must be registered in Build Settings; regenerate the scene first.
+  Expected: not null
+  But was:  null
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.PlayTests.PlayModeTaskTests+<LoadSavedDemo>d__1.MoveNext () [0x00032] in C:\Users\user\Desktop\Neuralife-worktrees\VH72-dev-20261205\glm-h08-111\Assets\VirtualHand\Tests\PlayMode\PlayModeTaskTests.cs:24
+at UnityEngine.TestTools.BeforeAfterTestCommandBase`1+<ExecuteEnumerable>d__15[T].MoveNext () [0x00134] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Commands\BeforeAfterTestCommandBase.cs:129
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[Scene 'Demo' couldn't be loaded because it has not been added to the build settings or the AssetBundle has not been loaded.
+To add a scene to the build settings use the menu File->Build Settings...
+]]></output>
+              </test-case>
+              <test-case id="1116" name="Handoff_LToR_TransfersOwnershipWithoutDrop" fullname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests.Handoff_LToR_TransfersOwnershipWithoutDrop" methodname="Handoff_LToR_TransfersOwnershipWithoutDrop" classname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests" runstate="Runnable" seed="1279496839" result="Failed" start-time="2026-12-05 18:25:30Z" end-time="2026-12-05 18:25:30Z" duration="0.000329" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[SetUp :   Demo must be registered in Build Settings; regenerate the scene first.
+  Expected: not null
+  But was:  null
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.PlayTests.PlayModeTaskTests+<LoadSavedDemo>d__1.MoveNext () [0x00032] in C:\Users\user\Desktop\Neuralife-worktrees\VH72-dev-20261205\glm-h08-111\Assets\VirtualHand\Tests\PlayMode\PlayModeTaskTests.cs:24
+at UnityEngine.TestTools.BeforeAfterTestCommandBase`1+<ExecuteEnumerable>d__15[T].MoveNext () [0x00134] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Commands\BeforeAfterTestCommandBase.cs:129
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[Scene 'Demo' couldn't be loaded because it has not been added to the build settings or the AssetBundle has not been loaded.
+To add a scene to the build settings use the menu File->Build Settings...
+]]></output>
+              </test-case>
+              <test-case id="1117" name="Handoff_RToL_TransfersOwnershipWithoutDrop" fullname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests.Handoff_RToL_TransfersOwnershipWithoutDrop" methodname="Handoff_RToL_TransfersOwnershipWithoutDrop" classname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests" runstate="Runnable" seed="101975192" result="Failed" start-time="2026-12-05 18:25:30Z" end-time="2026-12-05 18:25:30Z" duration="0.000360" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[SetUp :   Demo must be registered in Build Settings; regenerate the scene first.
+  Expected: not null
+  But was:  null
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.PlayTests.PlayModeTaskTests+<LoadSavedDemo>d__1.MoveNext () [0x00032] in C:\Users\user\Desktop\Neuralife-worktrees\VH72-dev-20261205\glm-h08-111\Assets\VirtualHand\Tests\PlayMode\PlayModeTaskTests.cs:24
+at UnityEngine.TestTools.BeforeAfterTestCommandBase`1+<ExecuteEnumerable>d__15[T].MoveNext () [0x00134] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Commands\BeforeAfterTestCommandBase.cs:129
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[Scene 'Demo' couldn't be loaded because it has not been added to the build settings or the AssetBundle has not been loaded.
+To add a scene to the build settings use the menu File->Build Settings...
+]]></output>
+              </test-case>
+              <test-case id="1114" name="ManualPinch_BothHandsHaveOpposingPadContact" fullname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests.ManualPinch_BothHandsHaveOpposingPadContact" methodname="ManualPinch_BothHandsHaveOpposingPadContact" classname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests" runstate="Runnable" seed="1753954732" result="Failed" start-time="2026-12-05 18:25:30Z" end-time="2026-12-05 18:25:30Z" duration="0.000344" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[SetUp :   Demo must be registered in Build Settings; regenerate the scene first.
+  Expected: not null
+  But was:  null
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.PlayTests.PlayModeTaskTests+<LoadSavedDemo>d__1.MoveNext () [0x00032] in C:\Users\user\Desktop\Neuralife-worktrees\VH72-dev-20261205\glm-h08-111\Assets\VirtualHand\Tests\PlayMode\PlayModeTaskTests.cs:24
+at UnityEngine.TestTools.BeforeAfterTestCommandBase`1+<ExecuteEnumerable>d__15[T].MoveNext () [0x00134] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Commands\BeforeAfterTestCommandBase.cs:129
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[Scene 'Demo' couldn't be loaded because it has not been added to the build settings or the AssetBundle has not been loaded.
+To add a scene to the build settings use the menu File->Build Settings...
+]]></output>
+              </test-case>
+              <test-case id="1113" name="RealReplay_CarriesAndHandsOffThroughSavedButtons" fullname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests.RealReplay_CarriesAndHandsOffThroughSavedButtons" methodname="RealReplay_CarriesAndHandsOffThroughSavedButtons" classname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests" runstate="Runnable" seed="1284067092" result="Failed" start-time="2026-12-05 18:25:30Z" end-time="2026-12-05 18:25:30Z" duration="0.000295" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[SetUp :   Demo must be registered in Build Settings; regenerate the scene first.
+  Expected: not null
+  But was:  null
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.PlayTests.PlayModeTaskTests+<LoadSavedDemo>d__1.MoveNext () [0x00032] in C:\Users\user\Desktop\Neuralife-worktrees\VH72-dev-20261205\glm-h08-111\Assets\VirtualHand\Tests\PlayMode\PlayModeTaskTests.cs:24
+at UnityEngine.TestTools.BeforeAfterTestCommandBase`1+<ExecuteEnumerable>d__15[T].MoveNext () [0x00134] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Commands\BeforeAfterTestCommandBase.cs:129
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[Scene 'Demo' couldn't be loaded because it has not been added to the build settings or the AssetBundle has not been loaded.
+To add a scene to the build settings use the menu File->Build Settings...
+]]></output>
+              </test-case>
+              <test-case id="1110" name="SavedDemo_NativeSpreadMovesOnlyItsFingerInBothDirections" fullname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests.SavedDemo_NativeSpreadMovesOnlyItsFingerInBothDirections" methodname="SavedDemo_NativeSpreadMovesOnlyItsFingerInBothDirections" classname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests" runstate="Runnable" seed="2013717724" result="Failed" start-time="2026-12-05 18:25:30Z" end-time="2026-12-05 18:25:30Z" duration="0.000291" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[SetUp :   Demo must be registered in Build Settings; regenerate the scene first.
+  Expected: not null
+  But was:  null
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.PlayTests.PlayModeTaskTests+<LoadSavedDemo>d__1.MoveNext () [0x00032] in C:\Users\user\Desktop\Neuralife-worktrees\VH72-dev-20261205\glm-h08-111\Assets\VirtualHand\Tests\PlayMode\PlayModeTaskTests.cs:24
+at UnityEngine.TestTools.BeforeAfterTestCommandBase`1+<ExecuteEnumerable>d__15[T].MoveNext () [0x00134] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Commands\BeforeAfterTestCommandBase.cs:129
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[Scene 'Demo' couldn't be loaded because it has not been added to the build settings or the AssetBundle has not been loaded.
+To add a scene to the build settings use the menu File->Build Settings...
+]]></output>
+              </test-case>
+              <test-case id="1111" name="SavedDemo_PlaysEachGloveClipOnNativeHands" fullname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests.SavedDemo_PlaysEachGloveClipOnNativeHands" methodname="SavedDemo_PlaysEachGloveClipOnNativeHands" classname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests" runstate="Runnable" seed="679364589" result="Failed" start-time="2026-12-05 18:25:30Z" end-time="2026-12-05 18:25:30Z" duration="0.000310" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[SetUp :   Demo must be registered in Build Settings; regenerate the scene first.
+  Expected: not null
+  But was:  null
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.PlayTests.PlayModeTaskTests+<LoadSavedDemo>d__1.MoveNext () [0x00032] in C:\Users\user\Desktop\Neuralife-worktrees\VH72-dev-20261205\glm-h08-111\Assets\VirtualHand\Tests\PlayMode\PlayModeTaskTests.cs:24
+at UnityEngine.TestTools.BeforeAfterTestCommandBase`1+<ExecuteEnumerable>d__15[T].MoveNext () [0x00134] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Commands\BeforeAfterTestCommandBase.cs:129
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[Scene 'Demo' couldn't be loaded because it has not been added to the build settings or the AssetBundle has not been loaded.
+To add a scene to the build settings use the menu File->Build Settings...
+]]></output>
+              </test-case>
+              <test-case id="1109" name="SavedScene_WiringSurvivesPlayMode" fullname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests.SavedScene_WiringSurvivesPlayMode" methodname="SavedScene_WiringSurvivesPlayMode" classname="Neuralife.VirtualHand.PlayTests.PlayModeTaskTests" runstate="Runnable" seed="48681599" result="Failed" start-time="2026-12-05 18:25:30Z" end-time="2026-12-05 18:25:30Z" duration="0.000296" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[SetUp :   Demo must be registered in Build Settings; regenerate the scene first.
+  Expected: not null
+  But was:  null
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.PlayTests.PlayModeTaskTests+<LoadSavedDemo>d__1.MoveNext () [0x00032] in C:\Users\user\Desktop\Neuralife-worktrees\VH72-dev-20261205\glm-h08-111\Assets\VirtualHand\Tests\PlayMode\PlayModeTaskTests.cs:24
+at UnityEngine.TestTools.BeforeAfterTestCommandBase`1+<ExecuteEnumerable>d__15[T].MoveNext () [0x00134] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Commands\BeforeAfterTestCommandBase.cs:129
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[Scene 'Demo' couldn't be loaded because it has not been added to the build settings or the AssetBundle has not been loaded.
+To add a scene to the build settings use the menu File->Build Settings...
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
