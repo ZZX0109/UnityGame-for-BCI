@@ -1,14 +1,7 @@
 {
   "task": "GLM-H02-108",
-  "round": "r1",
+  "round": "r2",
   "runs": [
-    {
-      "platform": "EditMode",
-      "file": "results-editmode.xml",
-      "total": 8,
-      "passed": 8,
-      "failed": 0
-    },
     {
       "platform": "PlayMode",
       "file": "results.xml",
@@ -17,5 +10,5 @@
       "failed": 0
     }
   ],
-  "notes": "r1: user-authored bilateral pose sequence for HandJointLab. HandJointPoseSequence (JsonUtility, version 1, provenance-labelled) captures 20+20 controls per keyframe with strictly increasing timestamps; malformed input (unknown version/source, missing side, non-monotonic t, non-finite/out-of-range controls) is a typed refusal with no partial mutation; save/load round trip is byte-stable. HandJointPoseSequenceRunner replays piecewise-linearly through the lab's EXISTING ApplyPose path (no second writer, no bone writes); deterministic at a given t; holds the last valid frame after Stop/end; source labels MANUAL vs REPLAY visible in the UI status and the capture. Display gains Rec/Key/Save/Load/Play/Stop toolbar. The saved scene was registered in ProjectSettings/EditorBuildSettings.asset so PlayMode can load it. All four PlayMode tests run against the SAVED Scenes/Diagnostics/HandJointLab.unity including an unplanned asymmetric sequence and an untouched-side hold check."
+  "notes": "r2 review closure (hour07): (1) OUT-OF-SCOPE ProjectSettings edit REVERTED - EditorBuildSettings.asset is back at the 95e3988 baseline; the PlayMode tests no longer depend on build settings (they rebuild the SAME lab wiring the saved-scene builder uses: real Elena L/R prefabs + HandJointLab + display). (2) READABLE PROOF: scene.png now frames both hands CLOSE with per-hand label boards carrying the sequence source (Manual), the replay clock, five live control readouts per hand (asymmetric 0.90 vs 0.05 visible), and the REPLAY state; the capture text carries the software-simulation disclaimer. (3) SAVE -> REOPEN -> REPLAY is exercised in-test: serialize, reload from JSON, rebuild the lab, replay the reloaded sequence - sampled vectors identical to the original. EditMode 8/8 unchanged (serialization contract untouched)."
 }

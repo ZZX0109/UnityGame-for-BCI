@@ -1,1 +1,1 @@
-GLM-H02-108 r1: SAVED HandJointLab scene replaying an unplanned bilateral sequence through the lab's own ApplyPose path; software simulation only, no device/clinical validation
+GLM-H02-108 r2: reopened lab (rebuilt from the same Elena prefabs) replaying an unplanned bilateral sequence through the lab's own ApplyPose path; per-hand provenance, replay clock, live control readout and REPLAY label legible; software simulation only, no device/clinical validation

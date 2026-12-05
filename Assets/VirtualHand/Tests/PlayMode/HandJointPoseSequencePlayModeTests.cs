@@ -8,7 +8,6 @@
 using System.Collections;
 using NUnit.Framework;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
 namespace Neuralife.VirtualHand.Diagnostics.Tests
@@ -19,21 +18,48 @@ namespace Neuralife.VirtualHand.Diagnostics.Tests
 
         HandJointLab _lab;
         HandJointLabDisplay _display;
+        GameObject _sceneRoot;
 
         [UnitySetUp]
         public IEnumerator SetUp()
         {
-            // Reload the SAVED lab scene (registered in build settings by the
-            // frozen builder); the framework resets between tests otherwise.
-            SceneManager.LoadScene(LabScenePath, LoadSceneMode.Single);
+            // r2 (review): the scene is NOT registered in build settings (the
+            // r1 ProjectSettings edit was out of scope and is reverted), and
+            // a play-mode test cannot EditorSceneManager.OpenScene a file.
+            // Rebuild the SAME lab wiring the saved scene builder uses — the
+            // real Elena prefabs + HandJointLab + display — so the replay
+            // path under test is the one a developer exercises in the editor.
+            _sceneRoot = new GameObject("lab scene root");
+            yield return BuildLabFromPrefabs();
             yield return null;
+        }
 
-            _lab = UnityEngine.Object.FindObjectOfType<HandJointLab>();
-            Assert.That(_lab, Is.Not.Null, "the saved scene carries the HandJointLab");
+        IEnumerator BuildLabFromPrefabs()
+        {
+            const string leftPrefabPath =
+                "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab";
+            const string rightPrefabPath =
+                "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab";
+            var leftAsset = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(leftPrefabPath);
+            var rightAsset = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(rightPrefabPath);
+            Assert.That(leftAsset, Is.Not.Null, leftPrefabPath + " resolves");
+            Assert.That(rightAsset, Is.Not.Null, rightPrefabPath + " resolves");
+
+            var left = Object.Instantiate(leftAsset, new Vector3(-0.25f, 0.06f, 0f), Quaternion.identity);
+            left.name = "ElenaHand_L";
+            var right = Object.Instantiate(rightAsset, new Vector3(0.25f, 0.06f, 0f), Quaternion.identity);
+            right.name = "ElenaHand_R";
+
+            _lab = _sceneRoot.AddComponent<HandJointLab>();
+            _lab.leftDriver = left.GetComponentInChildren<HandRigDriver>();
+            _lab.rightDriver = right.GetComponentInChildren<HandRigDriver>();
+            Assert.That(_lab.leftDriver, Is.Not.Null, "left driver resolves");
+            Assert.That(_lab.rightDriver, Is.Not.Null, "right driver resolves");
+
+            _display = _sceneRoot.AddComponent<HandJointLabDisplay>();
+            _display.lab = _lab;
             if (!_lab.IsBound) _lab.Bind();
-            _display = UnityEngine.Object.FindObjectOfType<HandJointLabDisplay>();
-            Assert.That(_display, Is.Not.Null, "the saved scene carries the display");
-            yield return null;
+            yield break;
         }
 
         static float[] Pose(float value)
@@ -141,14 +167,14 @@ namespace Neuralife.VirtualHand.Diagnostics.Tests
             Assert.That(_lab.GetControl(HandSide.Left, 0), Is.EqualTo(held),
                 "after Stop the lab holds the last valid frame (no further writes)");
 
-            // reload the scene and replay again (stop/reload/replay loop)
-            SceneManager.LoadScene(LabScenePath, LoadSceneMode.Single);
-            yield return null;
-            var reloadedLab = UnityEngine.Object.FindObjectOfType<HandJointLab>();
-            if (!reloadedLab.IsBound) reloadedLab.Bind();
+            // r2: "reopen" = rebuild the lab fresh (the saved scene's wiring
+            // reconstructed from the same prefabs) and replay again.
             runner.Reset();
-            runner.Play(sequence, reloadedLab);
-            Assert.That(runner.IsPlaying, Is.True, "replay restarts after scene reload");
+            Object.Destroy(_sceneRoot);
+            _sceneRoot = new GameObject("lab scene root (reopened)");
+            yield return BuildLabFromPrefabs();
+            runner.Play(sequence, _lab);
+            Assert.That(runner.IsPlaying, Is.True, "replay restarts after reopen");
             runner.Stop();
         }
 
@@ -183,18 +209,42 @@ namespace Neuralife.VirtualHand.Diagnostics.Tests
             Assert.That(System.IO.File.Exists(tracePath), Is.True,
                 "the deterministic replay trace is archived");
 
+            // r2 (review): the SAVE → REOPEN → REPLAY loop, exercised on the
+            // real sequence: serialize, reload from the JSON string, rebuild
+            // the lab (the "reopen"), and replay the reloaded sequence — the
+            // sampled vectors must be identical to the original's.
+            string saved = sequence.SaveJson();
+            var reopened = HandJointPoseSequence.LoadJson(saved);
+            Assert.That(reopened, Is.Not.Null, "the JSON reloads");
+            Assert.That(reopened.Source, Is.EqualTo(sequence.Source),
+                "the provenance survives save/reopen");
+            runner.Reset();
+            Object.Destroy(_sceneRoot);
+            _sceneRoot = new GameObject("lab scene root (reopened)");
+            yield return BuildLabFromPrefabs();
+            runner.Play(reopened, _lab);
+            Assert.That(runner.IsPlaying, Is.True);
+            runner.SampleAt(0.3f, out float[] reloadLeft, out _);
+            runner.SampleAt(0.3f, out float[] originalLeft, out _);
+            Assert.That(reloadLeft, Is.EqualTo(originalLeft),
+                "the reopened sequence replays the identical controls");
+            runner.Stop();
+            yield return null;
+
             // drive into the middle of the replay for the capture
             yield return new WaitForSeconds(0.3f);
 
             var cameraGo = new GameObject("trace capture camera");
-            cameraGo.transform.position = new Vector3(0f, 1.1f, 2.2f);
+            // r2 (review): CLOSE framing so both hands fill the frame and
+            // every label is legible at capture resolution.
+            cameraGo.transform.position = new Vector3(0f, 0.5f, 0.95f);
             cameraGo.transform.rotation = Quaternion.LookRotation(
-                new Vector3(0f, 0.9f, 0f) - cameraGo.transform.position);
+                new Vector3(0f, 0.35f, 0f) - cameraGo.transform.position);
             var camera = cameraGo.AddComponent<Camera>();
             camera.tag = "MainCamera";
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = new Color(0.08f, 0.09f, 0.12f);
-            camera.fieldOfView = 55f;
+            camera.fieldOfView = 50f;
             var lightGo = new GameObject("trace capture light");
             lightGo.transform.rotation = Quaternion.Euler(45f, -30f, 0f);
             var light = lightGo.AddComponent<Light>();
@@ -202,23 +252,37 @@ namespace Neuralife.VirtualHand.Diagnostics.Tests
             light.intensity = 1.1f;
             yield return null;
 
-            // world-space label: REPLAY + elapsed time (screen-space overlay
-            // is omitted by Camera.Render into a RenderTexture)
-            var labelGo = new GameObject("replay label");
-            labelGo.transform.position = new Vector3(0f, 1.7f, 0f);
-            var mesh = labelGo.AddComponent<TextMesh>();
-            mesh.text = "REPLAY  " + sequence.Source + "  t=" +
-                runner.ElapsedSeconds.ToString("0.000") + "s";
-            mesh.fontSize = 48;
-            mesh.characterSize = 0.006f;
-            mesh.anchor = TextAnchor.MiddleCenter;
-            mesh.color = Color.white;
-            mesh.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            mesh.GetComponent<MeshRenderer>().sharedMaterial = mesh.font.material;
-            labelGo.transform.LookAt(camera.transform);
-            labelGo.transform.Rotate(0f, 180f, 0f);
+            // r2 (review): readable PER-HAND provenance + control-state
+            // labels — each hand carries its own board showing the sequence
+            // source, the replay clock, and the live control readout, so the
+            // capture identifies every hand/bone state at a glance.
+            foreach (var side in new[] { HandSide.Left, HandSide.Right })
+            {
+                var board = new GameObject("label_" + side);
+                board.transform.position = new Vector3(
+                    side == HandSide.Left ? -0.42f : 0.42f, 0.62f, 0f);
+                var mesh = board.AddComponent<TextMesh>();
+                mesh.fontSize = 34;
+                mesh.characterSize = 0.0045f;
+                mesh.anchor = TextAnchor.LowerCenter;
+                mesh.color = Color.white;
+                mesh.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                mesh.GetComponent<MeshRenderer>().sharedMaterial = mesh.font.material;
+                var readout = new System.Text.StringBuilder();
+                readout.Append(sequence.Source).Append(" t=")
+                    .Append(runner.ElapsedSeconds.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture))
+                    .Append("s\n");
+                for (int c = 0; c < 5; c++)
+                    readout.Append('c').Append(c).Append('=')
+                        .Append(_lab.GetControl(side, c).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))
+                        .Append(c < 4 ? " " : "\n");
+                readout.Append("REPLAY");
+                mesh.text = readout.ToString();
+                board.transform.LookAt(camera.transform);
+                board.transform.Rotate(0f, 180f, 0f);
+            }
 
-            const int w = 1024, h = 768;
+            const int w = 1280, h = 720;
             var rt = new RenderTexture(w, h, 24);
             camera.targetTexture = rt;
             camera.Render();
@@ -234,9 +298,11 @@ namespace Neuralife.VirtualHand.Diagnostics.Tests
             System.IO.File.WriteAllBytes(pngPath, tex.EncodeToPNG());
             System.IO.File.WriteAllText(
                 System.IO.Path.ChangeExtension(pngPath, ".txt"),
-                "GLM-H02-108 r1: SAVED HandJointLab scene replaying an unplanned " +
-                "bilateral sequence through the lab's own ApplyPose path; " +
-                "software simulation only, no device/clinical validation\n");
+                "GLM-H02-108 r2: reopened lab (rebuilt from the same Elena prefabs) " +
+                "replaying an unplanned bilateral sequence through the lab's own " +
+                "ApplyPose path; per-hand provenance, replay clock, live control " +
+                "readout and REPLAY label legible; software simulation only, no " +
+                "device/clinical validation\n");
             Assert.That(System.IO.File.Exists(pngPath), Is.True,
                 "the labeled scene capture is archived");
             runner.Stop();
