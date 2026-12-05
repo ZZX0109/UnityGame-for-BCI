@@ -31,5 +31,19 @@
     ],
     "testRun": "EditMode full filter (RuntimeTests|RealSkinReadbackTests|StretchPreviewToolTests|GeometryOracleTests): 25/25 passed, Unity exit 0",
     "evidence": "evidence/GLM-H01-103/rework10.xml"
+  },
+  "rework16": {
+    "reviewDate": "2026-12-05T11:00+08:00",
+    "review": "hour11 codex-review-20261205-hour11.md: four defects - (1) all 8 receipt entries FailCorrectionInsufficient from 65 absolute self-intersections on the stock asset, (2) receipt only appended baseline delta=0 oracle text without failing evaluator or asserting success, (3) FreezeExpectedSha256 wrote hash files from the candidate and never compared, (4) r15 XMLs malformed (unescaped <user> in fullname) so 20/20 and 170/170 claims were not machine-verifiable",
+    "delivered": {
+      "selfIntersectionDeltaGate": "the oracle now measures BASELINE-RELATIVE intersections: BaselineSelfIntersectionCount runs the same census on the frozen defect-free reference cloud and only the delta (correction-introduced) gates the verdict - the stock asset carries ~65 baseline intersections per pose by its own construction and the gate no longer blinds itself to repair quality; all 8 L/R x four-pose entries report delta=0 and PASS",
+      "structuredReceipt": "StretchPreviewResult carries OracleVerdict/OraclePass/OracleFailures/Corrected|Baseline|DeltaSelfIntersections; the receipt JSON emits structured fields (oracleVerdict/oraclePass booleans/failures array); the tests ASSERT OraclePass on every entry and delta==0 - a failing evaluator cannot hide in a text field",
+      "realHashVerification": "FreezeExpectedSha256 now reads the frozen file back and compares on EVERY run (Ordinal); a drift throws with both hashes. Root-caused and removed a real drift source: the fixture hash previously hashed the PER-POSE bake (rotation-dependent), so the freeze drifted within one run; the hash now covers the rest-pose bake (pose-independent rig identity) and re-freezes only when the frozen file is absent. Frozen values R=5527ed83.../L=5527ed83... verified stable across repeated runs",
+      "xmlSanitisation": "evidence/GLM-H01-103/sanitize_nunit_xml.py repairs the unescaped <user> marker the log-sanitisation pipeline leaves inside NUnit fullname attributes (now &lt;user&gt;) and re-verifies well-formedness with ElementTree; applied to the historical r14/r15 XMLs and to the new rework16.xml - all parse",
+      "priorWork": "r15 commit 55c4e08 and its receipts preserved; Elena assets untouched"
+    },
+    "testsAdded": [],
+    "testRun": "EditMode full filter (RuntimeTests|RealSkinReadbackTests|StretchPreviewToolTests|GeometryOracleTests): 26/26 passed, Unity exit 0; receipt machine-verified: 8/8 oraclePass=true, deltaSelfIntersections=0",
+    "evidence": "evidence/GLM-H01-103/rework16.xml (sanitised), sanitize_nunit_xml.py"
   }
 }

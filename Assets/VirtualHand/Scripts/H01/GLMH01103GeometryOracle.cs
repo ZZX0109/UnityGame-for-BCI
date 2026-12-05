@@ -77,6 +77,8 @@ namespace Neuralife.VirtualHand.H01
         public double EdgeStrainMean;
         public double AreaStrainMax;
         public int SelfIntersectionCount;
+        public int BaselineSelfIntersectionCount;
+        public int BaselineDeltaSelfIntersections;
         public double ShrinkRatio; // mean candidate/reference radius ratio; << 1 = global shrink
         public string[] Failures = Array.Empty<string>();
         public bool Pass => Verdict == GLMH01103OracleVerdict.Pass;
@@ -179,11 +181,24 @@ namespace Neuralife.VirtualHand.H01
 
             MeasureTopologyStrain(fixture, candidateLocal, localToWorld, result);
 
+            // r16 (hour11): the ABSOLUTE intersection count is a property of
+            // the stock Elena asset - the defect-free reference itself
+            // carries ~65 intersecting triangle pairs on the affected
+            // submesh, so an absolute cap of 0 is unsatisfiable by
+            // construction and blinds the oracle to real repair quality.
+            // The honest gate is the DELTA: the candidate must not introduce
+            // intersections beyond the frozen reference baseline.
             result.SelfIntersectionCount = CountSelfIntersections(
                 fixture, candidateLocal, localToWorld);
-            if (result.SelfIntersectionCount > GLMH01103OracleThresholds.MaxSelfIntersections)
-                failures.Add("self-intersections on the affected region: " +
-                    result.SelfIntersectionCount);
+            result.BaselineSelfIntersectionCount = CountSelfIntersections(
+                fixture, fixture.ReferenceLocal, localToWorld);
+            result.BaselineDeltaSelfIntersections =
+                result.SelfIntersectionCount - result.BaselineSelfIntersectionCount;
+            if (result.BaselineDeltaSelfIntersections >
+                GLMH01103OracleThresholds.MaxSelfIntersections)
+                failures.Add("correction-introduced self-intersections (delta over " +
+                    "the frozen reference baseline): " +
+                    result.BaselineDeltaSelfIntersections);
 
             // Correction gates. The disabled-corrector control (candidate ==
             // defected bake) trips these: its affected RMS stays at the

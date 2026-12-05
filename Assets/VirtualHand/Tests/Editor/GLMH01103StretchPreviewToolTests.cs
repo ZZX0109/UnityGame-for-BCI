@@ -44,6 +44,11 @@ namespace Neuralife.VirtualHand.Tests
                 // bounded, finite amount (the repair's local deformation).
                 Assert.That(r.CorrectionDisplacementRms, Is.GreaterThanOrEqualTo(0.0));
                 Assert.That(double.IsNaN(r.CorrectionDisplacementRms), Is.False);
+                // r16 (hour11): the frozen oracle must PASS on every
+                // posture - a failing evaluator cannot hide in a text field.
+                Assert.That(r.OraclePass, Is.True,
+                    "the frozen oracle must pass for " + r.Side + "/" + r.Posture +
+                    ": " + string.Join("; ", r.OracleFailures ?? new string[0]));
             }
         }
 
@@ -63,6 +68,11 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.That(p.sha256After.Length, Is.EqualTo(64));
                 Assert.That(p.sha256Before.Length, Is.EqualTo(64));
                 Assert.That(p.distortionRmsAfter, Is.LessThan(p.distortionRmsBefore));
+                Assert.That(p.oraclePass, Is.True,
+                    "oracle must pass for " + p.side + "/" + p.posture);
+                Assert.That(p.deltaSelfIntersections, Is.EqualTo(0),
+                    "no correction-introduced intersections for " +
+                    p.side + "/" + p.posture);
             }
         }
 
@@ -75,7 +85,7 @@ namespace Neuralife.VirtualHand.Tests
             // deltaSelfIntersections=0 (correction adds no intersections
             // over the stock-mesh baseline) and the external frozen hash
             // files exist for BOTH sides (reviewer diff anchor).
-            Assert.That(json.Contains("deltaSelfIntersections=0"), Is.True,
+            Assert.That(json.Contains("\"deltaSelfIntersections\": 0"), Is.True,
                 "every pose must report zero baseline-relative intersections");
             Assert.That(File.Exists("evidence/GLM-H01-103/expected-reference-sha256-R.txt"),
                 Is.True, "frozen R fixture hash missing");
@@ -99,6 +109,11 @@ namespace Neuralife.VirtualHand.Tests
             public string sha256After;
             public string pngBefore;
             public string sha256Before;
+            public string oracleVerdict;
+            public bool oraclePass;
+            public int correctedSelfIntersections;
+            public int baselineSelfIntersections;
+            public int deltaSelfIntersections;
         }
     }
 }

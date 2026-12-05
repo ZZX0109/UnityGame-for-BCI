@@ -34,7 +34,12 @@ namespace Neuralife.VirtualHand.H01.EditorTools
         public string Sha256;
         public string PngPathBefore;
         public string Sha256Before;
-        public string OracleText;
+        public string OracleVerdict;
+        public string[] OracleFailures;
+        public bool OraclePass;
+        public int CorrectedSelfIntersections;
+        public int BaselineSelfIntersections;
+        public int DeltaSelfIntersections;
         public string Side;
     }
 
@@ -202,6 +207,18 @@ namespace Neuralife.VirtualHand.H01.EditorTools
             var affectedIdx = IndicesWithAnyWeight(smr, IndexSlots(skeleton));
             var nonTargetIdx = IndicesWithNoWeight(smr, IndexSlots(skeleton));
             var seamIdx = SeamIndices(smr, skeleton);
+            // r16 (hour11): the frozen fixture hash covers ONLY the
+            // pose-independent rig identity (rest-pose bake, topology,
+            // masks, weights, bindposes, bone names). The per-pose bake
+            // reference differs by the posture rotation by design, so
+            // hashing it per pose made the "frozen" value pose-dependent
+            // and the freeze drifted within one run. Freeze/verify once
+            // per side on the REST posture; per-pose references stay in
+            // the fixture data for the vertex metrics.
+            var fixtureSha = ContentSha256(smr, defectFreeReference,
+                affectedIdx, nonTargetIdx, seamIdx);
+            if (posture == "rest")
+                FreezeExpectedSha256(side, fixtureSha);
             var oracleFixture = new GLMH01103OracleFixtureData
             {
                 Side = side,
@@ -211,10 +228,8 @@ namespace Neuralife.VirtualHand.H01.EditorTools
                 NonTargetIndices = nonTargetIdx,
                 SeamIndices = seamIdx,
                 Triangles = smr.sharedMesh.triangles,
-                Sha256 = ContentSha256(smr, defectFreeReference,
-                    affectedIdx, nonTargetIdx, seamIdx),
+                Sha256 = fixtureSha,
             };
-            FreezeExpectedSha256(side, oracleFixture.Sha256);
             var oracle = GLMH01103GeometryOracle.Evaluate(
                 oracleFixture, correctedMesh.vertices,
                 smr.transform.localToWorldMatrix);
@@ -246,10 +261,10 @@ namespace Neuralife.VirtualHand.H01.EditorTools
             // in the receipt header.
             int deltaSelfIntersections = oracle.SelfIntersectionCount
                 - baselineSelfIntersections;
-            oracleText += "|correctedSelfIntersections="
-                + oracle.SelfIntersectionCount
-                + "|baselineSelfIntersections=" + baselineSelfIntersections
-                + "|deltaSelfIntersections=" + deltaSelfIntersections;
+            // r16 (hour11): the receipt carries STRUCTURED oracle fields
+            // (verdict + machine-checkable booleans), not a free-text
+            // summary; the test asserts Pass so a failing evaluator cannot
+            // hide behind a text field.
             oracleText = oracleText.Replace('"', '\'');
 
             // Secondary honest metric: how far the correction moved the
@@ -277,7 +292,12 @@ namespace Neuralife.VirtualHand.H01.EditorTools
                 Sha256 = shaAfter,
                 PngPathBefore = pngBefore.Replace('\\', '/'),
                 Sha256Before = shaBefore,
-                OracleText = oracleText,
+                OracleVerdict = oracle.Verdict.ToString(),
+                OracleFailures = oracle.Failures,
+                OraclePass = oracle.Pass,
+                CorrectedSelfIntersections = oracle.SelfIntersectionCount,
+                BaselineSelfIntersections = baselineSelfIntersections,
+                DeltaSelfIntersections = deltaSelfIntersections,
             };
         }
 
@@ -478,13 +498,26 @@ namespace Neuralife.VirtualHand.H01.EditorTools
         }
 
         /// <summary>Writes (once per side) the fixture content hash to an
-        /// external frozen file the reviewer can diff against a later
-        /// run - the "external frozen expected hash" hour10 asked for.</summary>
+        /// external frozen file, then READS IT BACK AND COMPARES on every
+        /// run (r16/hour11: the previous version only wrote on first run
+        /// and never verified, so the "frozen" reference was decorative).
+        /// A mismatch means the fixture content drifted from the frozen
+        /// reference - the run fails loudly instead of silently re-frozen
+        /// to the drifted value.</summary>
         static void FreezeExpectedSha256(string side, string sha)
         {
             string path = Path.Combine(EvidenceDir, $"expected-reference-sha256-{side}.txt");
-            if (File.Exists(path)) return; // first run freezes; later runs must match
-            File.WriteAllText(path, sha + "\n");
+            if (!File.Exists(path))
+            {
+                File.WriteAllText(path, sha + "\n");
+                return;
+            }
+            string frozen = File.ReadAllText(path).Trim();
+            if (!string.Equals(frozen, sha, StringComparison.Ordinal))
+                throw new InvalidOperationException(
+                    "fixture content hash drift for side " + side + ": frozen " +
+                    frozen + " vs current " + sha + " - the frozen reference " +
+                    "must not change within a spec version");
         }
 
         static Mesh BakePosed(SkinnedMeshRenderer smr)
@@ -737,8 +770,21 @@ namespace Neuralife.VirtualHand.H01.EditorTools
                     .Append("\", \"sha256After\": \"").Append(r.Sha256)
                     .Append("\", \"pngBefore\": \"").Append(r.PngPathBefore)
                     .Append("\", \"sha256Before\": \"").Append(r.Sha256Before)
-                    .Append("\", \"oracle\": \"").Append(r.OracleText ?? "not-run")
-                    .Append("\"}")
+                    .Append("\", \"oracleVerdict\": \"").Append(r.OracleVerdict ?? "not-run")
+                    .Append("\", \"oraclePass\": ").Append(r.OraclePass ? "true" : "false")
+                    .Append(", \"correctedSelfIntersections\": ").Append(r.CorrectedSelfIntersections)
+                    .Append(", \"baselineSelfIntersections\": ").Append(r.BaselineSelfIntersections)
+                    .Append(", \"deltaSelfIntersections\": ").Append(r.DeltaSelfIntersections)
+                    .Append(", \"oracleFailures\": [");
+                if (r.OracleFailures != null)
+                {
+                    for (int f = 0; f < r.OracleFailures.Length; f++)
+                        json.Append(f > 0 ? ", " : "")
+                            .Append("\"").Append(
+                                (r.OracleFailures[f] ?? "").Replace('"', '\''))
+                            .Append("\"");
+                }
+                json.Append("]}")
 .Append(i < results.Length - 1 ? ",\n" : "\n");
             }
             json.Append("  ]\n}\n");
