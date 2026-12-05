@@ -247,6 +247,55 @@ namespace Neuralife.VirtualHand.Tests
 
         // ---- unit: non-finite input refused --------------------------------
 
+        // ---- r2 (review): Contact is raw pre-debounce ----------------------
+
+        [Test]
+        public void ContactTypeAlone_NeverQualifiesForForce()
+        {
+            var profile = new NonGraspMotionTargetProfile(1);
+            var p = new NonGraspMotionProcessor(profile);
+            // a raw Contact event (debounce pending) is NOT a Down
+            p.ConsumeAuthorizedEvents(new[]
+            {
+                Ev(FingerContactEventType.Contact, FingerContactHand.Right,
+                    FingerContactFinger.Index, 1, Vector3.up, 1.0),
+            });
+            Assert.That(p.HasActiveContact, Is.False,
+                "raw pre-debounce Contact must not establish contact");
+            p.SetUserDisplacement(Vector3.up * 0.01f);
+            var cmd = p.Step(NonGraspMotionKind.Push, null);
+            Assert.That(cmd.Terminates, Is.True,
+                "without a Down the episode never started");
+            Assert.That(cmd.Force, Is.EqualTo(Vector3.zero),
+                "no force may be issued before the confirmed Down");
+        }
+
+        // ---- r2 (review): displacement is consumed -------------------------
+
+        [Test]
+        public void Displacement_IsConsumedByStep_NoRepeatedFreeForce()
+        {
+            var profile = new NonGraspMotionTargetProfile(1);
+            var p = ProcessorWithContact(profile, out var normal);
+            p.SetUserDisplacement(normal * 0.01f);
+            var first = p.Step(NonGraspMotionKind.Push, null);
+            Assert.That(first.Force.magnitude, Is.GreaterThan(0f),
+                "precondition: the first step applies the bounded force");
+
+            // NO new displacement: the stale delta must not drive again
+            var second = p.Step(NonGraspMotionKind.Push, null);
+            Assert.That(second.Force, Is.EqualTo(Vector3.zero),
+                "one user delta drives at most one command");
+            Assert.That(second.Terminates, Is.False,
+                "the episode is still alive, just not fed");
+
+            // fresh displacement re-arms exactly one more command
+            p.SetUserDisplacement(normal * 0.01f);
+            var third = p.Step(NonGraspMotionKind.Push, null);
+            Assert.That(third.Force.magnitude, Is.GreaterThan(0f),
+                "fresh user motion produces force again");
+        }
+
         [Test]
         public void NonFiniteDisplacement_IsRefused()
         {
@@ -295,9 +344,13 @@ namespace Neuralife.VirtualHand.Tests
             var go = new GameObject("obj");
             try
             {
+                // r2: each physics step needs its own fresh displacement
+                // (a delta is consumed by the step that uses it)
                 p.SetUserDisplacement(normal * 0.02f + Vector3.forward * 0.02f);
                 var push = p.Step(NonGraspMotionKind.Push, go.transform);
+                p.SetUserDisplacement(normal * 0.02f + Vector3.forward * 0.02f);
                 var slide = p.Step(NonGraspMotionKind.Slide, go.transform);
+                p.SetUserDisplacement(normal * 0.02f + Vector3.forward * 0.02f);
                 var pull = p.Step(NonGraspMotionKind.ConstrainedPull, go.transform);
 
                 Assert.That(push.Kind, Is.EqualTo(NonGraspMotionKind.Push));

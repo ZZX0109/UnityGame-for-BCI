@@ -164,15 +164,29 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
             switch (e.Type)
             {
                 case FingerContactEventType.Down:
-                case FingerContactEventType.Held:
-                case FingerContactEventType.Contact:
+                    // the ONLY confirmed-contact entry (r2: Contact is raw
+                    // pre-debounce detection and must never qualify)
                     _contacts[e.Hand].Add(e.Finger);
                     _hasContact = true;
-                    // a DEGENERATE normal invalidates the cached one: the
-                    // push path must refuse rather than reuse a stale normal
                     _activeNormal = e.Normal.sqrMagnitude > 1e-6f
                         ? e.Normal.normalized
                         : Vector3.zero;
+                    break;
+                case FingerContactEventType.Held:
+                    // Held is a confirmed continuation: refresh the normal
+                    _activeNormal = e.Normal.sqrMagnitude > 1e-6f
+                        ? e.Normal.normalized
+                        : Vector3.zero;
+                    break;
+                case FingerContactEventType.Contact:
+                    // r2 (review): raw detection BEFORE debounce — it must
+                    // NOT establish contact or re-arm an ended episode. It
+                    // may only refresh the normal while a confirmed contact
+                    // is already active.
+                    if (_hasContact)
+                        _activeNormal = e.Normal.sqrMagnitude > 1e-6f
+                            ? e.Normal.normalized
+                            : Vector3.zero;
                     break;
                 case FingerContactEventType.Up:
                     _contacts[e.Hand].Remove(e.Finger);
@@ -224,6 +238,9 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
         /// <summary>
         /// Computes THIS physics step's bounded command for the requested
         /// motion kind against the object transform (for local-axis pulls).
+        /// The recorded displacement is CONSUMED: one user delta drives at
+        /// most one bounded command — a later tick without fresh input
+        /// emits nothing (r2: no force without new user motion).
         /// Returns a terminating zero command when the episode is over.
         /// </summary>
         public NonGraspMotionCommand Step(NonGraspMotionKind kind, Transform objectTransform)
@@ -240,6 +257,8 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
             }
 
             Vector3 displacement = _lastDisplacement;
+            _hasDisplacement = false; // r2: consume — no repeated free force
+            _lastDisplacement = Vector3.zero;
             if (displacement.sqrMagnitude < 1e-12f)
             {
                 cmd.Refusal = NonGraspMotionRefusal.None;
