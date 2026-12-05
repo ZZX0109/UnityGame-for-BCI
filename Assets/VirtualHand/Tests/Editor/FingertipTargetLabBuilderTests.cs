@@ -25,6 +25,20 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.That(bridge.Left, Is.Not.Null, "the left lab is bound");
                 Assert.That(bridge.Right, Is.Not.Null, "the right lab is bound");
 
+                // r7: the PRODUCTION router is in the scene and the bridge
+                // is a registered provider (the review's headline finding).
+                var router = root.GetComponent<HandInputRouter>();
+                Assert.That(router, Is.Not.Null,
+                    "the production HandInputRouter is present in the scene");
+                Assert.That(router.providers,
+                    Does.Contain((IHandPoseProvider)bridge),
+                    "the bridge is registered as a router provider");
+                var runner = root.GetComponent<FingertipTargetLabRunner>();
+                Assert.That(runner, Is.Not.Null, "the runner is present");
+                Assert.That(runner.Router, Is.EqualTo(router),
+                    "the runner drives the production router");
+                Assert.That(runner.Bridge, Is.EqualTo(bridge));
+
                 // 5 draggable handles per hand
                 Assert.That(
                     root.transform.childCount, Is.GreaterThanOrEqualTo(10),

@@ -116,6 +116,18 @@ namespace Neuralife.VirtualHand.EditorTools
                          ?? root.AddComponent<FingertipTargetLabRunner>();
             runner.Bridge = bridge;
 
+            // r7: the PRODUCTION router lives on the root, binds both hand
+            // drivers (left prefab is mirrored, right is not) and polls the
+            // bridge as a registered provider. The runner drives it every
+            // frame — no second control writer is created anywhere.
+            var router = root.GetComponent<HandInputRouter>()
+                         ?? root.AddComponent<HandInputRouter>();
+            var registered = new System.Collections.Generic.List<IHandPoseProvider>();
+            if (router.providers != null) registered.AddRange(router.providers);
+            if (!registered.Contains(bridge)) registered.Add(bridge);
+            router.providers = registered.ToArray();
+            runner.Router = router;
+
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             return root;
