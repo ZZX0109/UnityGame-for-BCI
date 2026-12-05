@@ -1,0 +1,33 @@
+{
+ "task": "GLM-H12-022",
+ "run": "r3 (review rework: committed scene, watermark trace, honest deltas)",
+ "generated_at": "2026-12-06T03:44:48+08:00",
+ "test_filter": "Neuralife.VirtualHand.Tests.GLM_H12_022ProductionBridgeTests",
+ "platform": "PlayMode",
+ "unity": "2022.3.62f3c1",
+ "total": "4",
+ "passed": "4",
+ "failed": "0",
+ "cases": [
+  {
+   "name": "AuthorizedGate_RefusesSourcelessFrames",
+   "result": "Passed",
+   "duration_ms": 9.7
+  },
+  {
+   "name": "FunctionKeys_ShiftBackspaceRepeat_AreExposable",
+   "result": "Passed",
+   "duration_ms": 2.49
+  },
+  {
+   "name": "RealUnseenText_FlowsThroughTheScenePath_WithSourceLabels",
+   "result": "Passed",
+   "duration_ms": 5.1
+  },
+  {
+   "name": "SceneBuilder_ProducesSavedPlayableScene_WithWiring",
+   "result": "Passed",
+   "duration_ms": 2.26
+  }
+ ]
+}

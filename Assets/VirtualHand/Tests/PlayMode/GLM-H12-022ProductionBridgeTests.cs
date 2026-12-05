@@ -68,13 +68,19 @@ namespace Neuralife.VirtualHand.Tests
                     "the accepted frame ingress is in the saved scene");
                 Assert.That(root.GetComponent<FingertipFrameIngress>().board,
                     Is.Not.Null, "the board is bound (no manual open needed)");
-                // the lab scene path is the saved-scene contract; in
-                // PlayMode the builder cannot call SaveScene, so the disk
-                // artifact is produced by the SAME code path when the
-                // editor menu runs — assert the path constant so the
-                // contract cannot drift
-                Assert.That(DexterousInputLabBridge.LabScenePath,
-                    Is.EqualTo("Assets/VirtualHand/Scenes/ContactTextLab.unity"));
+                // r3: the COMMITTED scene asset exists on disk and its
+                // YAML serializes the wiring (git ls-files provable)
+                var asset = UnityEditor.AssetDatabase.LoadAssetAtPath<
+                    UnityEditor.SceneAsset>(DexterousInputLabBridge.LabScenePath);
+                Assert.That(asset, Is.Not.Null,
+                    "ContactTextLab.unity is a committed scene asset");
+                var yaml = System.IO.File.ReadAllText(System.IO.Path.Combine(
+                    UnityEngine.Application.dataPath,
+                    "VirtualHand/Scenes/ContactTextLab.unity"));
+                Assert.That(yaml, Does.Contain("ContactTextLabRoot"),
+                    "the scene YAML carries the lab root");
+                Assert.That(yaml, Does.Contain("KeyboardBoard"),
+                    "the scene YAML carries the bound board");
             }
             finally
             {

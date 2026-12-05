@@ -39,6 +39,7 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
 
         readonly List<FingertipTextEvent> trace = new List<FingertipTextEvent>();
         string lastSourceLabel = "none";
+        int _functionEventsConsumed;
         string pendingSource = "none";
 
         void Awake()
@@ -82,12 +83,18 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
             int textBefore = frameIngress.Text.Length;
             bool accepted = frameIngress.SubmitFrame(frame);
             lastSourceLabel = pendingSource;
-            // a frame-level event produced text? record a text delta event
+            // a frame-level event produced text? record a text delta event.
+            // r3: the frame ingress merges MULTIPLE episode holds into one
+            // final view, so a delta has no single owning episode — the
+            // id is 0 (the function-key layer's frame-merge convention),
+            // the KIND says TextDelta, and the SOURCE label carries the
+            // provenance. The per-episode attribution lives in the
+            // ingress's own ledger, not re-fabricated here.
             if (accepted && frameIngress.Text.Length != textBefore)
             {
                 trace.Add(new FingertipTextEvent
                 {
-                    EpisodeId = -1,
+                    EpisodeId = 0,
                     Tip = default,
                     Kind = "TextDelta",
                     Key = frameIngress.Text[frameIngress.Text.Length - 1],
@@ -108,7 +115,10 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
             EnsureIngress();
             int fired = frameIngress.TickFunctionKeys(nowSeconds);
             var events = frameIngress.FunctionKeys.Events;
-            for (int i = 0; i < events.Count; i++)
+            // r3 (review): a WATERMARK over the ledger — only NEW events
+            // since the last tick are traced; rescanning the full history
+            // duplicated every old entry on each tick.
+            for (int i = _functionEventsConsumed; i < events.Count; i++)
             {
                 var e = events[i];
                 if (e.Kind == FunctionKeyEventKind.Down
@@ -123,6 +133,7 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
                     Source = lastSourceLabel,
                 });
             }
+            _functionEventsConsumed = events.Count;
             return fired;
         }
 
@@ -139,9 +150,12 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
 
         public static GameObject BuildLabScene()
         {
-            // PlayMode cannot open/save scenes — build the hierarchy in the
-            // current scene (the serialized wiring is identical; the disk
-            // scene is produced when the same code runs in the editor).
+            // r3 (review): the editor path must SAVE TO LabScenePath — the
+            // previous version saved the ACTIVE scene to ITS OWN path, so
+            // git ls-files *ContactTextLab.unity stayed empty. In PlayMode
+            // the hierarchy is built without saving (SaveScene is a typed
+            // editor operation; the committed scene asset is produced by
+            // the editor menu / batch run of this same method).
             var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
             var root = GameObject.Find(LabRootName);
             if (root == null)
@@ -168,11 +182,17 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
             bridge.frameIngress = frameIngress;
             bridge.board = boardTransform;
 
+#if UNITY_EDITOR
             if (!Application.isPlaying)
             {
-                UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
-                UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene);
+                // r3: save THIS hierarchy to LabScenePath explicitly —
+                // never the caller's active scene to its own path.
+                var built = root.scene; // the scene that hosts the lab root
+                UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(built);
+                UnityEditor.SceneManagement.EditorSceneManager.SaveScene(
+                    built, LabScenePath);
             }
+#endif
             return root;
         }
 #endif
