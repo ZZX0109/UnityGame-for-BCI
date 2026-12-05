@@ -507,6 +507,13 @@ namespace Neuralife.VirtualHand.H01
                 ResolveDelta(b, skeleton, deltaWorld, hasDelta, deltaResolved, resolved);
 
             // Pass 4: world deltas -> renderer-local directions.
+            // hour08 KNOWN LIMITATION (documented, gate kept): requiring
+            // hasDelta[b] zeroes pure-descendant slots (three-bone
+            // counterexample). Enabling resolved[b] alone rigidly carries
+            // descendants and produced 65 self-intersections on the real
+            // affected region at the 1.5x defect (oracle-detected) — the
+            // inherited-delta blend needs its own counterexample-driven
+            // round before it can ship.
             var worldToLocal = renderer.transform.worldToLocalMatrix;
             var deltaLocal = new UnityEngine.Vector3[skeleton.Length];
             for (int b = 0; b < skeleton.Length; b++)

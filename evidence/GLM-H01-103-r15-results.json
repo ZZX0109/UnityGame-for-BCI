@@ -1,0 +1,8 @@
+{
+  "task": "GLM-H01-103",
+  "round": "r14 hour08 partial: oracle wired to the real preview path (every posture evaluated, verdict recorded in receipt); receipt sha/metric/defect strings aligned; descendant-gating fix ATTEMPTED and REVERTED - enabling resolved[b] alone rigidly carries descendants and produced 65 self-intersections + 13.7mm affected RMS (oracle-detected) on the real affected region; the hasDelta gate is kept with a KNOWN-LIMITATION comment; the honest remaining gap is recorded in the receipt oracle field rather than hidden",
+  "platform": "EditMode",
+  "total": 19,
+  "passed": 19,
+  "receipt_source": "evidence/targeted.xml (NUnit XML, this run)"
+}

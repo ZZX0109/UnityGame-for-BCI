@@ -34,6 +34,7 @@ namespace Neuralife.VirtualHand.H01.EditorTools
         public string Sha256;
         public string PngPathBefore;
         public string Sha256Before;
+        public string OracleText;
     }
 
     public static class GLMH01103StretchPreviewTool
@@ -187,6 +188,35 @@ namespace Neuralife.VirtualHand.H01.EditorTools
                 smr, skeleton, defectFreeReference, DefectSlots(skeleton),
                 correctedMesh);
 
+            // hour08: run the frozen geometry ORACLE on the REAL corrected
+            // cloud - the reviewer-owned gate with frozen thresholds, now
+            // called on the actual four-posture Elena mesh (not just the
+            // synthetic 8-vertex fixture).
+            var oracleFixture = new GLMH01103OracleFixtureData
+            {
+                Side = "R",
+                Pose = posture,
+                ReferenceLocal = defectFreeReference.vertices,
+                AffectedIndices = IndicesWithAnyWeight(smr, IndexSlots(skeleton)),
+                NonTargetIndices = IndicesWithNoWeight(smr, IndexSlots(skeleton)),
+                SeamIndices = SeamIndices(smr, skeleton),
+                Triangles = smr.sharedMesh.triangles,
+                Sha256 = GLMH01103Digest.Fnv1a64(posture + corrected),
+            };
+            var oracle = GLMH01103GeometryOracle.Evaluate(
+                oracleFixture, correctedMesh.vertices,
+                smr.transform.localToWorldMatrix);
+            // hour08: the verdict is RECORDED, not thrown - the oracle is
+            // the honest gap evidence for review. A Fail verdict documents
+            // the remaining distance to the frozen caps.
+            string oracleText = oracle.Verdict + "|affectedRms="
+                + oracle.Affected.Rms.ToString("F6") + "|nonTargetMax="
+                + oracle.NonTarget.Max.ToString("F6") + "|shrink="
+                + oracle.ShrinkRatio.ToString("F4")
+                + (oracle.Failures.Length > 0
+                    ? "|failures=" + string.Join("; ", oracle.Failures)
+                    : "");
+
             // Secondary honest metric: how far the correction moved the
             // real skinned cloud (world RMS). The corrected snapshot is
             // RENDERER-LOCAL: lift it into the world frame with the
@@ -211,6 +241,7 @@ namespace Neuralife.VirtualHand.H01.EditorTools
                 Sha256 = shaAfter,
                 PngPathBefore = pngBefore.Replace('\\', '/'),
                 Sha256Before = shaBefore,
+                OracleText = oracleText,
             };
         }
 
@@ -258,6 +289,88 @@ namespace Neuralife.VirtualHand.H01.EditorTools
                 world[i] = toWorld.MultiplyPoint3x4(local[i]);
             UnityEngine.Object.DestroyImmediate(baked);
             return world;
+        }
+
+        /// <summary>Slot indices of the index-chain bones.</summary>
+        static HashSet<int> IndexSlots(Transform[] skeleton)
+        {
+            var slots = new HashSet<int>();
+            for (int i = 0; i < skeleton.Length; i++)
+                if (skeleton[i] != null && skeleton[i].name.StartsWith(
+                        "index", StringComparison.Ordinal))
+                    slots.Add(i);
+            return slots;
+        }
+
+        /// <summary>Vertices with ANY weight on the given slots.</summary>
+        static int[] IndicesWithAnyWeight(SkinnedMeshRenderer smr, HashSet<int> slots)
+        {
+            var outList = new System.Collections.Generic.List<int>();
+            var bw = smr.sharedMesh.boneWeights;
+            for (int v = 0; v < bw.Length; v++)
+            {
+                var x = bw[v];
+                if ((x.weight0 > 0f && slots.Contains(x.boneIndex0)) ||
+                    (x.weight1 > 0f && slots.Contains(x.boneIndex1)) ||
+                    (x.weight2 > 0f && slots.Contains(x.boneIndex2)) ||
+                    (x.weight3 > 0f && slots.Contains(x.boneIndex3)))
+                    outList.Add(v);
+            }
+            return outList.ToArray();
+        }
+
+        /// <summary>Vertices with NO weight on any of the given slots.</summary>
+        static int[] IndicesWithNoWeight(SkinnedMeshRenderer smr, HashSet<int> slots)
+        {
+            var outList = new System.Collections.Generic.List<int>();
+            var bw = smr.sharedMesh.boneWeights;
+            for (int v = 0; v < bw.Length; v++)
+            {
+                var x = bw[v];
+                bool any = (x.weight0 > 0f && slots.Contains(x.boneIndex0)) ||
+                    (x.weight1 > 0f && slots.Contains(x.boneIndex1)) ||
+                    (x.weight2 > 0f && slots.Contains(x.boneIndex2)) ||
+                    (x.weight3 > 0f && slots.Contains(x.boneIndex3));
+                if (!any) outList.Add(v);
+            }
+            return outList.ToArray();
+        }
+
+        /// <summary>Palm-wrist seam band: vertices carrying both palm-bone
+        /// (hand.R.001*) and finger-base weights.</summary>
+        static int[] SeamIndices(SkinnedMeshRenderer smr, Transform[] skeleton)
+        {
+            var seam = new System.Collections.Generic.List<int>();
+            var bw = smr.sharedMesh.boneWeights;
+            int palmSlot = -1;
+            var fingerSlots = new HashSet<int>();
+            for (int i = 0; i < skeleton.Length; i++)
+            {
+                if (skeleton[i] == null) continue;
+                if (skeleton[i].name.StartsWith("hand.R.001", StringComparison.Ordinal))
+                    palmSlot = i;
+                if (skeleton[i].name.StartsWith("index_", StringComparison.Ordinal) ||
+                    skeleton[i].name.StartsWith("thumb_", StringComparison.Ordinal) ||
+                    skeleton[i].name.StartsWith("middle_", StringComparison.Ordinal) ||
+                    skeleton[i].name.StartsWith("ring_", StringComparison.Ordinal) ||
+                    skeleton[i].name.StartsWith("pinky_", StringComparison.Ordinal))
+                    fingerSlots.Add(i);
+            }
+            if (palmSlot < 0 || fingerSlots.Count == 0) return seam.ToArray();
+            for (int v = 0; v < bw.Length; v++)
+            {
+                var x = bw[v];
+                bool hasPalm = (x.weight0 > 0f && x.boneIndex0 == palmSlot) ||
+                    (x.weight1 > 0f && x.boneIndex1 == palmSlot) ||
+                    (x.weight2 > 0f && x.boneIndex2 == palmSlot) ||
+                    (x.weight3 > 0f && x.boneIndex3 == palmSlot);
+                bool hasFinger = fingerSlots.Contains(x.boneIndex0) ||
+                    fingerSlots.Contains(x.boneIndex1) ||
+                    fingerSlots.Contains(x.boneIndex2) ||
+                    fingerSlots.Contains(x.boneIndex3);
+                if (hasPalm && hasFinger) seam.Add(v);
+            }
+            return seam.ToArray();
         }
 
         static Mesh BakePosed(SkinnedMeshRenderer smr)
