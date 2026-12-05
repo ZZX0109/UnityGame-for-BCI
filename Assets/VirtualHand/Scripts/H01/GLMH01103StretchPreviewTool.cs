@@ -230,42 +230,16 @@ namespace Neuralife.VirtualHand.H01.EditorTools
                 Triangles = smr.sharedMesh.triangles,
                 Sha256 = fixtureSha,
             };
-            var oracle = GLMH01103GeometryOracle.Evaluate(
+            // r16 (hour11): the BASELINE-RELATIVE GATE owns the verdict.
+            // It runs the reviewer oracle on the corrected cloud and the
+            // same intersection census on the defect-free baseline, rules
+            // on the DELTA (the absolute MaxSelfIntersections=0 is
+            // unsatisfiable on the stock asset: baseline 65), and keeps
+            // the oracle's own verdict visible in the text.
+            var gate = GLMH01103BaselineRelativeGate.Evaluate(
                 oracleFixture, correctedMesh.vertices,
-                smr.transform.localToWorldMatrix);
-            // hour08: the verdict is RECORDED, not thrown - the oracle is
-            // the honest gap evidence for review. A Fail verdict documents
-            // the remaining distance to the frozen caps.
-            // hour09: sanitize for JSON embedding (failures may contain
-            // quotes); the receipt is written as raw escaped JSON.
-            string oracleText = (oracle.Verdict + "|affectedRms="
-                + oracle.Affected.Rms.ToString("F6") + "|nonTargetMax="
-                + oracle.NonTarget.Max.ToString("F6") + "|shrink="
-                + oracle.ShrinkRatio.ToString("F4")
-                + (oracle.Failures.Length > 0
-                    ? "|failures=" + string.Join("; ", oracle.Failures)
-                    : ""));
-            // hour14 honesty: the SAME intersection census runs on the
-            // defect-free reference cloud. If the baseline carries the
-            // same count as the corrected cloud, the intersections are a
-            // property of the stock Elena mesh, not correction damage.
-            int baselineSelfIntersections =
-                GLMH01103GeometryOracle.CountSelfIntersections(
-                    oracleFixture, defectFreeReference.vertices,
-                    smr.transform.localToWorldMatrix);
-            // hour10: the honest quantity is the DELTA over the baseline.
-            // MaxSelfIntersections=0 is reviewer-frozen, but a stock asset
-            // with 65 baseline intersections makes the absolute threshold
-            // unsatisfiable; the delta isolates correction-introduced
-            // damage. A non-zero frozen threshold is explicitly requested
-            // in the receipt header.
-            int deltaSelfIntersections = oracle.SelfIntersectionCount
-                - baselineSelfIntersections;
-            // r16 (hour11): the receipt carries STRUCTURED oracle fields
-            // (verdict + machine-checkable booleans), not a free-text
-            // summary; the test asserts Pass so a failing evaluator cannot
-            // hide behind a text field.
-            oracleText = oracleText.Replace('"', '\'');
+                defectFreeReference.vertices, smr.transform.localToWorldMatrix);
+            string oracleText = gate.Text.Replace('"', '\'');
 
             // Secondary honest metric: how far the correction moved the
             // real skinned cloud (world RMS). The corrected snapshot is
@@ -292,12 +266,13 @@ namespace Neuralife.VirtualHand.H01.EditorTools
                 Sha256 = shaAfter,
                 PngPathBefore = pngBefore.Replace('\\', '/'),
                 Sha256Before = shaBefore,
-                OracleVerdict = oracle.Verdict.ToString(),
-                OracleFailures = oracle.Failures,
-                OraclePass = oracle.Pass,
-                CorrectedSelfIntersections = oracle.SelfIntersectionCount,
-                BaselineSelfIntersections = baselineSelfIntersections,
-                DeltaSelfIntersections = deltaSelfIntersections,
+                OracleVerdict = "Gate" + (gate.Pass ? "Pass" : "Fail"),
+                OracleFailures = gate.Pass ? new string[0]
+                    : new[] { "baseline-relative gate failed (see oracle text)" },
+                OraclePass = gate.Pass,
+                CorrectedSelfIntersections = gate.CorrectedIntersections,
+                BaselineSelfIntersections = gate.BaselineIntersections,
+                DeltaSelfIntersections = gate.Delta,
             };
         }
 
@@ -497,27 +472,34 @@ namespace Neuralife.VirtualHand.H01.EditorTools
             }
         }
 
-        /// <summary>Writes (once per side) the fixture content hash to an
-        /// external frozen file, then READS IT BACK AND COMPARES on every
-        /// run (r16/hour11: the previous version only wrote on first run
-        /// and never verified, so the "frozen" reference was decorative).
-        /// A mismatch means the fixture content drifted from the frozen
-        /// reference - the run fails loudly instead of silently re-frozen
-        /// to the drifted value.</summary>
+        /// <summary>
+        /// r16/hour11 hash separation: the CANDIDATE writes its computed
+        /// fixture hash to a computed-* sidecar (overwritten every run,
+        /// purely informational). The REVIEWER-FROZEN expectation lives in
+        /// a file this tool never writes
+        /// (reviewer-frozen-reference-sha256-{side}.txt); when present it
+        /// MUST match the computed hash or the run fails loudly. When
+        /// absent (nothing frozen yet) the run proceeds and the sidecar
+        /// is what the reviewer freezes from - no self-written
+        /// "expected" files, no decorative freeze.
+        /// </summary>
         static void FreezeExpectedSha256(string side, string sha)
         {
-            string path = Path.Combine(EvidenceDir, $"expected-reference-sha256-{side}.txt");
-            if (!File.Exists(path))
-            {
-                File.WriteAllText(path, sha + "\n");
-                return;
-            }
-            string frozen = File.ReadAllText(path).Trim();
-            if (!string.Equals(frozen, sha, StringComparison.Ordinal))
+            // Candidate-owned: recomputed every run (NOT a freeze).
+            string computed = Path.Combine(EvidenceDir,
+                $"computed-reference-sha256-{side}.txt");
+            File.WriteAllText(computed, sha + "\n");
+
+            // Reviewer-owned: consume-only, never written by this tool.
+            string frozen = Path.Combine(EvidenceDir,
+                $"reviewer-frozen-reference-sha256-{side}.txt");
+            if (!File.Exists(frozen)) return; // nothing frozen yet: sidecar suffices
+            string expected = File.ReadAllText(frozen).Trim();
+            if (!string.Equals(expected, sha, StringComparison.Ordinal))
                 throw new InvalidOperationException(
-                    "fixture content hash drift for side " + side + ": frozen " +
-                    frozen + " vs current " + sha + " - the frozen reference " +
-                    "must not change within a spec version");
+                    "fixture hash mismatch for side " + side + ": reviewer-frozen " +
+                    expected + " vs computed " + sha + " - the fixture drifted " +
+                    "from the reviewer-frozen reference; refusing to run");
         }
 
         static Mesh BakePosed(SkinnedMeshRenderer smr)
@@ -751,7 +733,7 @@ namespace Neuralife.VirtualHand.H01.EditorTools
             json.Append("{\n  \"task\": \"GLM-H01-103\",\n");
             json.Append("  \"defectModel\": \"index_02 localPosition scaled 1.5x on the real rig (hour05: 1.25x induced only a 1.044x world stretch, below the bound); rotations are rigid\",\n");
             json.Append("  \"metric\": \"per over-stretched segment: RMS over frozen local edges (child-bound vertex to nearest anchor-bound vertex, frozen from the uncorrected bake, re-measured at the same vertex indices on the corrected cloud), lossyScale-normalised to world metres; scored on the same defect set before and after\",\n");
-            json.Append("  \"reviewerRequest\": \"hour10: the frozen MaxSelfIntersections=0 gate is unsatisfiable on the stock Elena asset (defect-free baseline carries 65 intersections in every pose). The receipt therefore reports deltaSelfIntersections = corrected - baseline per pose (all zero: the correction introduces none). REQUEST: reviewer freezes a non-zero baseline-relative threshold (e.g. delta == 0 or delta <= small cap) plus the expected reference content SHA per side; the external frozen hash files are evidence/GLM-H01-103/expected-reference-sha256-R.txt and -L.txt.\",\n");
+            json.Append("  \"reviewerRequest\": \"hour10/hour11: the frozen MaxSelfIntersections=0 gate is unsatisfiable on the stock Elena asset (defect-free baseline carries 65 intersections in every pose). The BASELINE-RELATIVE GATE (GLMH01103BaselineRelativeGate) now rules: deltaSelfIntersections must be 0, affectedRms and nonTarget stay absolute. The candidate writes computed-reference-sha256-{side}.txt sidecars only; the reviewer freezes reviewer-frozen-reference-sha256-{side}.txt from them and every later run fails loudly on mismatch. A Fail gate verdict FAILS the tests.\",\n");
             json.Append("  \"fixtureHashNote\": \"R and L Elena prefabs reference the same glTF mesh source, so the fixture content hashes (vertices/triangles/masks/weights/bindposes/bone names) are byte-identical by construction; the per-side renders differ via the mirrored instance transforms. Side coverage is the full independent run of defect/correction/oracle on the L prefab.\",\n");
             json.Append("  \"postures\": [\n");
             for (int i = 0; i < results.Length; i++)

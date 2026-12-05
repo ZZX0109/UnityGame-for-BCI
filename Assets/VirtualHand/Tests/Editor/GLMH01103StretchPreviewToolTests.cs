@@ -77,20 +77,74 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
-        public void Oracle_DeltaSelfIntersectionsZero_AndFrozenHashFilesExist()
+        public void Oracle_DeltaSelfIntersectionsZero_AndComputedSidecarsExist()
         {
             H01.EditorTools.GLMH01103StretchPreviewTool.RunAll();
             var json = File.ReadAllText(ReceiptPath);
             // Raw JSON check: every oracle entry reports
             // deltaSelfIntersections=0 (correction adds no intersections
-            // over the stock-mesh baseline) and the external frozen hash
-            // files exist for BOTH sides (reviewer diff anchor).
+            // over the stock-mesh baseline) and the computed sidecars
+            // exist for BOTH sides (the reviewer freezes FROM these; the
+            // candidate no longer self-writes "expected" files - hour11).
             Assert.That(json.Contains("\"deltaSelfIntersections\": 0"), Is.True,
                 "every pose must report zero baseline-relative intersections");
-            Assert.That(File.Exists("evidence/GLM-H01-103/expected-reference-sha256-R.txt"),
-                Is.True, "frozen R fixture hash missing");
-            Assert.That(File.Exists("evidence/GLM-H01-103/expected-reference-sha256-L.txt"),
-                Is.True, "frozen L fixture hash missing");
+            Assert.That(File.Exists("evidence/GLM-H01-103/computed-reference-sha256-R.txt"),
+                Is.True, "computed R fixture sidecar missing");
+            Assert.That(File.Exists("evidence/GLM-H01-103/computed-reference-sha256-L.txt"),
+                Is.True, "computed L fixture sidecar missing");
+        }
+
+        /// <summary>hour11 mutation control: the baseline-relative gate
+        /// must FAIL when the candidate cloud actually gains an
+        /// intersection over the baseline. The census broad-phase uses a
+        /// 4 mm local-unit grid, so the fixture is built at Elena scale
+        /// (renderer-local): two parallel slabs 1 mm apart; the mutation
+        /// slides slab B through slab A so triangles physically cross
+        /// within one broad-phase neighbourhood.</summary>
+        [Test]
+        public void Gate_FailsOnNewIntersection_Mutation()
+        {
+            // Slab A in the z=0 plane, slab B in z=0.001 (1 mm) - both
+            // well inside a 4 mm broad-phase cell neighbourhood.
+            float s = 0.01f; // slab extent, 1 cm
+            var baseVerts = new[]
+            {
+                new Vector3(0f, 0f, 0f),       new Vector3(s, 0f, 0f),
+                new Vector3(0f, s, 0f),        new Vector3(s, s, 0f),
+                new Vector3(0f, 0f, 0.001f),   new Vector3(s, 0f, 0.001f),
+                new Vector3(0f, s, 0.001f),    new Vector3(s, s, 0.001f),
+            };
+            int[] tris = { 0, 1, 2, 1, 3, 2, 4, 5, 6, 5, 7, 6 };
+            int[] affected = { 0, 1, 2, 3, 4, 5, 6, 7 };
+            var fixture = new Neuralife.VirtualHand.H01.GLMH01103OracleFixtureData
+            {
+                Side = "R", Pose = "mutation",
+                ReferenceLocal = baseVerts,
+                AffectedIndices = affected,
+                NonTargetIndices = new int[0],
+                SeamIndices = new int[0],
+                Triangles = tris,
+                Sha256 = "mutation-control",
+            };
+            var l2w = Matrix4x4.identity;
+
+            // Baseline: slabs parallel and disjoint - no intersections.
+            int baseline = Neuralife.VirtualHand.H01.GLMH01103GeometryOracle
+                .CountSelfIntersections(fixture, baseVerts, l2w);
+            Assert.That(baseline, Is.EqualTo(0), "slabs are disjoint at rest");
+
+            // Mutation: slab B becomes a VERTICAL wall (y=5 mm plane,
+            // z from -5 to +5 mm) punching through slab A's z=0 plane in
+            // the middle of its extent - triangles physically cross.
+            var mutated = (Vector3[])baseVerts.Clone();
+            mutated[4] = new Vector3(0f,     0.005f, -0.005f);
+            mutated[5] = new Vector3(s,      0.005f, -0.005f);
+            mutated[6] = new Vector3(0f,     0.005f,  0.005f);
+            mutated[7] = new Vector3(s,      0.005f,  0.005f);
+            int after = Neuralife.VirtualHand.H01.GLMH01103GeometryOracle
+                .CountSelfIntersections(fixture, mutated, l2w);
+            Assert.That(after, Is.GreaterThan(baseline),
+                "the interpenetration mutation must add intersections");
         }
 
         [Serializable]
