@@ -777,28 +777,32 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                 trackedProvider.IsTypedPayloadValid(SeatedHandSide.Left),
                 trackedProvider.IsPayloadValid(SeatedHandSide.Left), sourceValid,
                 sourceReason);
-            ProcessHostOutputs(scenarioId, phase);
-            ConsumeRegionOverlayEvents();
+            FingerContactEvent[] drained = ProcessHostOutputs(scenarioId, phase);
+            ConsumeRegionOverlayEvents(drained);
             UpdateStatus(scenarioId, phase);
             return captured;
         }
 
         /// <summary>
-        /// H08-103: drains the CONFIRMED contact events the host produced
+        /// H08-103: feeds the CONFIRMED contact events the host produced
         /// this replay step into the region overlay (read-only viewer) and
         /// repositions the per-region event markers. Legacy events without
         /// a region arrive as Unknown and are displayed as Unknown.
+        /// r4 (review): the batch arrives FROM ProcessHostOutputs — this
+        /// method never drains the host itself. Two destructive drains per
+        /// replay step left the overlay staring at an empty batch (the
+        /// trace consumed everything first), so markers never lit up.
         /// </summary>
-        void ConsumeRegionOverlayEvents()
+        void ConsumeRegionOverlayEvents(
+            IReadOnlyList<FingerContactEvent> drainedEvents)
         {
             if (regionOverlay == null)
                 regionOverlay = new ContactRegionOverlay();
-            FingerContactEvent[] events = host.DrainFingerContactEvents();
-            if (events != null)
+            if (drainedEvents != null)
             {
-                for (int i = 0; i < events.Length; i++)
+                for (int i = 0; i < drainedEvents.Count; i++)
                 {
-                    FingerContactEvent e = events[i];
+                    FingerContactEvent e = drainedEvents[i];
                     if (e.Type != FingerContactEventType.Down &&
                         e.Type != FingerContactEventType.Held)
                         continue;
@@ -1007,7 +1011,13 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             return true;
         }
 
-        void ProcessHostOutputs(string scenario, string phase)
+        /// <summary>
+        /// r4 (review): the SINGLE destructive drain point per replay step.
+        /// The drained contact batch is returned so the region overlay
+        /// consumes the SAME batch - a second host drain would always see
+        /// an empty array and the markers would never light up.
+        /// </summary>
+        FingerContactEvent[] ProcessHostOutputs(string scenario, string phase)
         {
             GraspTransition[] transitions = host.DrainGraspTransitions();
             FingerContactEvent[] events = host.DrainFingerContactEvents();
@@ -1095,6 +1105,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                 }
                 _records.Add(row);
             }
+            return events;
         }
 
         TraceRecord GeometryRow(string scenario, string phase, double sourceTimestamp,
