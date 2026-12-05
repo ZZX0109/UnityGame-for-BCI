@@ -73,6 +73,16 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
         public LineRenderer[] contactNormalLines = Array.Empty<LineRenderer>();
         public TextMesh statusText;
 
+        [Header("Region overlay (H08-103)")]
+        [Tooltip("Read-only region-coverage overlay consuming the H08-101 sidecar and the confirmed event regions.")]
+        public ContactRegionOverlay regionOverlay;
+        [Tooltip("Sidecar JSON path for the LEFT hand (Assets-relative, TextAsset or file).")]
+        public string leftRegionSidecarPath = "Assets/VirtualHand/Experiments/ContactGrasp/left-region-map.json";
+        [Tooltip("Sidecar JSON path for the RIGHT hand.")]
+        public string rightRegionSidecarPath = "Assets/VirtualHand/Experiments/ContactGrasp/right-region-map.json";
+        [Tooltip("Optional per-hand markers repositioned to the latest per-region event point (5 regions max each).")]
+        public Transform[] regionEventMarkers = Array.Empty<Transform>();
+
         [Serializable]
         public sealed class TraceRecord
         {
@@ -520,7 +530,59 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             _replayContactEligibilityMasks[1] = 0x1f;
             _replayContactTargetObjectIds[0] = 0;
             _replayContactTargetObjectIds[1] = 0;
+            LoadRegionOverlay();
             _initialized = true;
+        }
+
+        /// <summary>
+        /// H08-103: loads the accepted H08-101 sidecars into the overlay
+        /// (TextAsset first, then a plain file read). Missing sidecars are
+        /// tolerated: the overlay then runs legacy-only (Unknown regions),
+        /// which is the honest display for a hand without sidecar data.
+        /// </summary>
+        void LoadRegionOverlay()
+        {
+            if (regionOverlay == null)
+                regionOverlay = new ContactRegionOverlay();
+            TryLoadSidecar(FingerContactHand.Left, leftRegionSidecarPath);
+            TryLoadSidecar(FingerContactHand.Right, rightRegionSidecarPath);
+        }
+
+        void TryLoadSidecar(FingerContactHand hand, string assetPath)
+        {
+            if (string.IsNullOrEmpty(assetPath))
+                return;
+            string json = null;
+            var textAsset = Resources.Load<TextAsset>(ResourcesRelative(assetPath));
+            if (textAsset != null)
+                json = textAsset.text;
+            else if (File.Exists(assetPath))
+                json = File.ReadAllText(assetPath);
+            else
+            {
+                string absolute = Path.GetFullPath(Path.Combine(
+                    Application.dataPath, "..", assetPath));
+                if (File.Exists(absolute))
+                    json = File.ReadAllText(absolute);
+            }
+            if (json == null)
+            {
+                Debug.LogWarning("[ContactGraspLab] region sidecar missing for " +
+                    hand + ": " + assetPath + " (legacy Unknown display)");
+                return;
+            }
+            regionOverlay.TryLoadSidecar(hand, json);
+        }
+
+        static string ResourcesRelative(string assetPath)
+        {
+            const string resourcesPrefix = "Assets/VirtualHand/Resources/";
+            if (assetPath.StartsWith(resourcesPrefix, StringComparison.Ordinal))
+            {
+                string relative = assetPath.Substring(resourcesPrefix.Length);
+                return relative.Substring(0, relative.Length - ".json".Length);
+            }
+            return null;
         }
 
         /// <summary>
@@ -716,8 +778,59 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                 trackedProvider.IsPayloadValid(SeatedHandSide.Left), sourceValid,
                 sourceReason);
             ProcessHostOutputs(scenarioId, phase);
+            ConsumeRegionOverlayEvents();
             UpdateStatus(scenarioId, phase);
             return captured;
+        }
+
+        /// <summary>
+        /// H08-103: drains the CONFIRMED contact events the host produced
+        /// this replay step into the region overlay (read-only viewer) and
+        /// repositions the per-region event markers. Legacy events without
+        /// a region arrive as Unknown and are displayed as Unknown.
+        /// </summary>
+        void ConsumeRegionOverlayEvents()
+        {
+            if (regionOverlay == null)
+                regionOverlay = new ContactRegionOverlay();
+            FingerContactEvent[] events = host.DrainFingerContactEvents();
+            if (events != null)
+            {
+                for (int i = 0; i < events.Length; i++)
+                {
+                    FingerContactEvent e = events[i];
+                    if (e.Type != FingerContactEventType.Down &&
+                        e.Type != FingerContactEventType.Held)
+                        continue;
+                    regionOverlay.AddEventObservation(e.Hand, e.Finger,
+                        e.Region, e.Point, e.Normal);
+                }
+            }
+            RenderRegionOverlay();
+        }
+
+        void RenderRegionOverlay()
+        {
+            if (regionEventMarkers == null || regionEventMarkers.Length == 0)
+                return;
+            // marker convention: index = (int)hand * 8 + (int)region, one
+            // slot per FingerContactRegion value per hand — the marker is
+            // ACTIVE only for regions with a confirmed event this replay.
+            var active = new HashSet<int>();
+            foreach (ContactRegionObservation obs in regionOverlay.Observations)
+            {
+                if (obs.EventRegion == FingerContactRegion.Unknown)
+                    continue; // legacy Unknown has no marker slot to light up
+                active.Add((int)obs.Hand * 8 + (int)obs.EventRegion);
+            }
+            for (int i = 0; i < regionEventMarkers.Length && i < 16; i++)
+            {
+                if (regionEventMarkers[i] == null)
+                    continue;
+                bool shouldBeActive = active.Contains(i);
+                if (regionEventMarkers[i].gameObject.activeSelf != shouldBeActive)
+                    regionEventMarkers[i].gameObject.SetActive(shouldBeActive);
+            }
         }
 
         public string BuildNdjson()

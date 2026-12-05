@@ -1,0 +1,53 @@
+{
+ "task": "GLM-H08-103",
+ "run": "r2 (review rework: driver wiring + trace-replay consumption + markers)",
+ "generated_at": "2026-12-06T00:43:11+08:00",
+ "test_filter": "Neuralife.VirtualHand.Tests.ContactRegionLabTests",
+ "platform": "PlayMode",
+ "unity": "2022.3.62f3c1",
+ "total": "8",
+ "passed": "8",
+ "failed": "0",
+ "cases": [
+  {
+   "name": "ConfirmedEvents_AggregatePerRegion_WithExplicitDenominators",
+   "result": "Passed",
+   "duration_ms": 10.78
+  },
+  {
+   "name": "Driver_EventConsumption_FeedsOverlay_AndLightsMarkers",
+   "result": "Passed",
+   "duration_ms": 1.13
+  },
+  {
+   "name": "Driver_LoadsSidecars_InInitializeToleratingMissing",
+   "result": "Passed",
+   "duration_ms": 5.1
+  },
+  {
+   "name": "EstimatedAndConfirmedStayExplicitlySeparate",
+   "result": "Passed",
+   "duration_ms": 0.54
+  },
+  {
+   "name": "LegacyEventsWithoutRegion_ShowUnknown_NeverFabricated",
+   "result": "Passed",
+   "duration_ms": 0.39
+  },
+  {
+   "name": "ResetObservations_ClearsCounts_KeepsSidecar",
+   "result": "Passed",
+   "duration_ms": 0.42
+  },
+  {
+   "name": "Sidecar_Malformed_IsRejectedWithoutMutation",
+   "result": "Passed",
+   "duration_ms": 0.78
+  },
+  {
+   "name": "Sidecar_ParsesDeterministically_AndCounts",
+   "result": "Passed",
+   "duration_ms": 0.16
+  }
+ ]
+}

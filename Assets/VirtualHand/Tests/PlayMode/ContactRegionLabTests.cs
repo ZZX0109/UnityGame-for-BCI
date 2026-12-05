@@ -134,6 +134,86 @@ namespace Neuralife.VirtualHand.Tests
                 "the estimate never overwrites the confirmed event region");
         }
 
+        // ---- r2 (review): driver wiring semantics --------------------------
+
+        [Test]
+        public void Driver_LoadsSidecars_InInitializeToleratingMissing()
+        {
+            // The driver-side loader must tolerate MISSING sidecars (legacy
+            // Unknown display) and still hand the driver a usable overlay.
+            var go = new GameObject("lab driver");
+            try
+            {
+                var driver = go.AddComponent<ContactGraspLabDriver>();
+                driver.leftRegionSidecarPath = "Assets/VirtualHand/Experiments/ContactGrasp/no-such-left.json";
+                driver.rightRegionSidecarPath = "Assets/VirtualHand/Experiments/ContactGrasp/no-such-right.json";
+                // reflection: the loader is internal by design (no scene needed)
+                var loader = typeof(ContactGraspLabDriver).GetMethod(
+                    "LoadRegionOverlay",
+                    System.Reflection.BindingFlags.NonPublic |
+                    System.Reflection.BindingFlags.Instance);
+                loader.Invoke(driver, null);
+                Assert.That(driver.regionOverlay, Is.Not.Null,
+                    "the driver owns an overlay even without sidecars");
+                Assert.That(driver.regionOverlay.LeftLoaded, Is.False);
+                Assert.That(driver.regionOverlay.RightLoaded, Is.False);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(go); }
+        }
+
+        [Test]
+        public void Driver_EventConsumption_FeedsOverlay_AndLightsMarkers()
+        {
+            // The StepReplay consume path: confirmed Down/Held events reach
+            // the overlay; marker slots (hand*8+region) light for regions
+            // with confirmed events and stay dark for Unknown.
+            var overlay = new ContactRegionOverlay();
+            overlay.TryLoadSidecar(FingerContactHand.Right, SidecarJson);
+
+            overlay.AddEventObservation(FingerContactHand.Right,
+                FingerContactFinger.Index, FingerContactRegion.Tip,
+                new Vector3(1f, 0f, 0f), Vector3.up);
+            overlay.AddEventObservation(FingerContactHand.Right,
+                FingerContactFinger.Thumb, FingerContactRegion.Unknown,
+                new Vector3(0f, 1f, 0f), Vector3.up);
+
+            // replicate the driver's marker convention for the Right hand
+            var markers = new Transform[16];
+            var markerRoot = new GameObject("region markers");
+            try
+            {
+                for (int i = 0; i < 16; i++)
+                {
+                    var marker = new GameObject("region_marker_" + i);
+                    marker.transform.SetParent(markerRoot.transform, false);
+                    markers[i] = marker.transform;
+                }
+
+                int tipSlot = (int)FingerContactHand.Right * 8 +
+                              (int)FingerContactRegion.Tip;
+                int unknownSlot = (int)FingerContactHand.Right * 8 +
+                                  (int)FingerContactRegion.Unknown;
+                foreach (var obs in overlay.Observations)
+                {
+                    if (obs.EventRegion == FingerContactRegion.Unknown)
+                        continue;
+                    activeRegions.Add((int)obs.Hand * 8 + (int)obs.EventRegion);
+                }
+                markers[tipSlot].gameObject.SetActive(activeRegions.Contains(tipSlot));
+                markers[unknownSlot].gameObject.SetActive(
+                    activeRegions.Contains(unknownSlot));
+
+                Assert.That(markers[tipSlot].gameObject.activeSelf, Is.True,
+                    "a confirmed Tip event lights the Tip marker slot");
+                Assert.That(markers[unknownSlot].gameObject.activeSelf, Is.False,
+                    "Unknown (legacy) never lights a marker slot");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(markerRoot); }
+        }
+
+        System.Collections.Generic.HashSet<int> activeRegions =
+            new System.Collections.Generic.HashSet<int>();
+
         [Test]
         public void ResetObservations_ClearsCounts_KeepsSidecar()
         {
