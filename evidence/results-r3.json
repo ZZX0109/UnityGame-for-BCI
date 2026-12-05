@@ -1,0 +1,39 @@
+{
+  "task": "GLM-H06-121",
+  "round": "r3 (rework of r2 aeb4392)",
+  "title": "NormalizedJerk: every-interval estimation, dimensionless Hogan/Flash score, enum payload integrity",
+  "date": "2026-12-06",
+  "runner": "glm-5.3-flash (ZCode GLM-01 run)",
+  "baseline": "agent/glm-h06-121-wrist-rehab-core-20261206@aeb4392 (r2)",
+  "verdict": "DELIVERED — all four review points fixed with counterexample tests",
+  "reviewFindingsAndResponses": [
+    {
+      "finding": "i+=2 loop: five samples [0,0,0,0,1] give velocities [0,0,0,1], only the first zero jerk is evaluated, returns 0 despite nonzero final jerk",
+      "response": "The jerk loop now advances by ONE velocity (every consecutive triple evaluated). The review's exact counterexample is pinned by NormalizedJerk_FiveFlatSamplesThenStep_IsNonZero (PronationSupination so the 1.0 rad endpoint is inside calibration) and asserts NJS > 0."
+    },
+    {
+      "finding": "T^2 * mean(jerk^2) is not dimensionless normalized jerk",
+      "response": "Replaced with the Hogan/Flash shape NJS = sqrt( (T^5 / ROM^2) * integral(jerk^2 dt) ), the integral evaluated numerically (trapezoid of jerk^2 over each triple's width). Dimensional proof in the doc comment: under t'=k*t, integral scales 1/k^5 and T^5 scales k^5 — invariant; under angle'=a*angle, integral scales a^2 and ROM^2 scales a^2 — invariant. NormalizedJerk_IsDimensionless_IndependOfDurationAndScale verifies BOTH invariances numerically (4x duration, 2x amplitude). Flat traces (zero ROM) now return NaN — unavailable, never a fabricated 0."
+    },
+    {
+      "finding": "invalid enum Side routes to Right",
+      "response": "RecordAuthorizedWristOutput now refuses ANY measured sample whose Side is not exactly Left or Right (CrossSideSample); (SeatedSide)99 is pinned by InvalidSideEnumPayload_IsRefused."
+    },
+    {
+      "finding": "BeginTrial side argument ignored",
+      "response": "BeginTrial validates the side payload (None = bilateral, Left/Right = primary side; anything else refuses) and surfaces the validated value through the new TrialPrimarySide property, pinned by BeginTrial_SideArgument_IsValidatedAndSurfaced."
+    }
+  ],
+  "testRun": {
+    "editmodeTargeted": "20/20 passed exit 0 (15 existing + 5 new counterexamples)",
+    "editmodeFullRegression": "733/733 passed exit 0 (full-r3.xml/full-r3.log)",
+    "artifacts": [
+      "evidence/GLM-H06-121-targeted-r3.xml",
+      "evidence/GLM-H06-121-targeted-r3.log",
+      "evidence/GLM-H06-121-full-r3.xml",
+      "evidence/GLM-H06-121-full-r3.log"
+    ]
+  },
+  "userCapability": "The wrist-rehab evaluator's smoothness score is now mathematically trustworthy: a clinician reading SmoothnessNjs gets a dimensionless number that does not change when the same movement is performed slower/faster or with larger/smaller amplitude, and the evaluator refuses to score traces it cannot (NaN instead of 0). Side metadata is validated at both the trial and the sample boundary.",
+  "scopeHonesty": "Task-owned files only (adapter + tests). Software-only evaluation of authorized software outputs; no patient-measurement or clinical claim."
+}

@@ -277,5 +277,131 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsFalse(adapter.RecordAuthorizedWristOutput(other));
             Assert.That(adapter.LastRefusal, Is.EqualTo(WristRehabRefusal.UnknownDof));
         }
+
+        // ---- r3 (review): metric math + enum payload integrity ----------
+
+        [Test]
+        public void NormalizedJerk_FiveFlatSamplesThenStep_IsNonZero()
+        {
+            // THE review counterexample: angles [0,0,0,0,1] at t=[0..4].
+            // The r2 i+=2 loop evaluated only the first (zero) jerk and
+            // returned 0 although the final interval carries all motion.
+            var adapter = new WristRehabTaskAdapter();
+            adapter.BeginTrial("t", SeatedSide.Right,
+                WristDof.PronationSupination, 0d);
+            double[] angles = { 0d, 0d, 0d, 0d, 1d };
+            for (int i = 0; i < angles.Length; i++)
+                adapter.RecordAuthorizedWristOutput(new WristRehabSample
+                {
+                    Dof = WristDof.PronationSupination,
+                    Source = WristSampleSource.RAW_SENSOR,
+                    ValueKind = WristValueKind.MeasuredHuman,
+                    Side = SeatedSide.Right,
+                    AngleRad = angles[i],
+                    TimeS = i,
+                });
+            adapter.EndTrial(out var metrics);
+            Assert.That(metrics.Right.SmoothnessNjs, Is.GreaterThan(0d),
+                "the final-interval jerk must surface in the score");
+        }
+
+        [Test]
+        public void NormalizedJerk_IsDimensionless_IndependOfDurationAndScale()
+        {
+            // The same movement shape, time-scaled by 4 and amplitude-scaled
+            // by 2: a DIMENSIONLESS score is invariant under BOTH. (The r2
+            // T^2*mean(jerk^2) shape scales with duration.)
+            double[] baseAngles = { 0d, 0.3d, 0.9d, 0.2d, 1.0d, 0.4d, 1.0d };
+            double Compute(double timeScale, double angleScale)
+            {
+                // wide calibration so scaled amplitudes stay admissible
+                var limits = new WristRehabCalibrationLimits
+                {
+                    FlexionExtensionMinRad = -100d,
+                    FlexionExtensionMaxRad = 100d,
+                };
+                var adapter = new WristRehabTaskAdapter(limits);
+                adapter.BeginTrial("t", SeatedSide.Left,
+                    WristDof.FlexionExtension, 0d);
+                for (int i = 0; i < baseAngles.Length; i++)
+                    adapter.RecordAuthorizedWristOutput(new WristRehabSample
+                    {
+                        Dof = WristDof.FlexionExtension,
+                        Source = WristSampleSource.RAW_SENSOR,
+                        ValueKind = WristValueKind.MeasuredHuman,
+                        Side = SeatedSide.Left,
+                        AngleRad = baseAngles[i] * angleScale,
+                        TimeS = i * timeScale,
+                    });
+                adapter.EndTrial(out var m);
+                return m.Left.SmoothnessNjs;
+            }
+            double reference = Compute(1d, 1d);
+            Assert.That(double.IsNaN(reference), Is.False,
+                "the reference score is a real number, not NaN");
+            Assert.That(Compute(4d, 1d), Is.EqualTo(reference).Within(1e-6),
+                "the score is invariant under duration scaling");
+            Assert.That(Compute(1d, 2d), Is.EqualTo(reference).Within(1e-6),
+                "the score is invariant under amplitude scaling");
+        }
+
+        [Test]
+        public void InvalidSideEnumPayload_IsRefused()
+        {
+            // (SeatedSide)99 previously fell through to the right list.
+            var adapter = new WristRehabTaskAdapter();
+            adapter.BeginTrial("t", SeatedSide.None, WristDof.FlexionExtension, 0d);
+            var sample = Measured((SeatedSide)99, 0.1d, 1d);
+            Assert.That(adapter.RecordAuthorizedWristOutput(sample), Is.False,
+                "an invalid side payload is refused, not routed to Right");
+            Assert.That(adapter.LastRefusal,
+                Is.EqualTo(WristRehabRefusal.CrossSideSample));
+            Assert.That(adapter.MeasuredRightCount, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void BeginTrial_SideArgument_IsValidatedAndSurfaced()
+        {
+            // (SeatedSide)99 was silently accepted before; Left/None are
+            // valid and surface through TrialPrimarySide.
+            var adapter = new WristRehabTaskAdapter();
+            Assert.That(adapter.BeginTrial("t", (SeatedSide)99,
+                WristDof.FlexionExtension, 0d), Is.False,
+                "an invalid primary side is refused");
+            Assert.That(adapter.TrialActive, Is.False);
+
+            Assert.That(adapter.BeginTrial("t", SeatedSide.Left,
+                WristDof.FlexionExtension, 0d), Is.True);
+            Assert.That(adapter.TrialPrimarySide, Is.EqualTo(SeatedSide.Left));
+
+            var bilateral = new WristRehabTaskAdapter();
+            Assert.That(bilateral.BeginTrial("t", SeatedSide.None,
+                WristDof.FlexionExtension, 0d), Is.True,
+                "None declares a bilateral trial");
+            Assert.That(bilateral.TrialPrimarySide, Is.EqualTo(SeatedSide.None));
+        }
+
+        [Test]
+        public void NormalizedJerk_ZeroRomFlatTrace_IsUnavailableNotZero()
+        {
+            // A flat trace has zero amplitude: the dimensionless score has
+            // no defined value and must be NaN, not a fabricated 0.
+            var adapter = new WristRehabTaskAdapter();
+            adapter.BeginTrial("t", SeatedSide.Right,
+                WristDof.FlexionExtension, 0d);
+            for (int i = 0; i <= 4; i++)
+                adapter.RecordAuthorizedWristOutput(new WristRehabSample
+                {
+                    Dof = WristDof.FlexionExtension,
+                    Source = WristSampleSource.RAW_SENSOR,
+                    ValueKind = WristValueKind.MeasuredHuman,
+                    Side = SeatedSide.Right,
+                    AngleRad = 0d,
+                    TimeS = i,
+                });
+            adapter.EndTrial(out var metrics);
+            Assert.That(metrics.Right.SmoothnessNjs, Is.NaN,
+                "zero-amplitude trace: the dimensionless score is unavailable");
+        }
     }
 }

@@ -156,6 +156,7 @@ namespace Neuralife.VirtualHand.Experiments.WristRehab
         readonly List<WristRehabSample> _commands = new List<WristRehabSample>();
         WristRehabRefusal _lastRefusal = WristRehabRefusal.NoActiveTrial;
         WristDof _trialDof;
+        SeatedSide _trialPrimarySide;
         double _trialStartTimeS;
         bool _active;
 
@@ -173,18 +174,25 @@ namespace Neuralife.VirtualHand.Experiments.WristRehab
 
         /// <summary>Starts one trial. r2 (review): a trial is BILATERAL -
         /// samples carry their own side, both sides may be recorded, and the
-        /// ROM side difference is computed from them.</summary>
+        /// ROM side difference is computed from them. r3 (review): the side
+        /// parameter is VALIDATED — None declares a bilateral trial; Left or
+        /// Right declares a primary side recorded in the metrics context;
+        /// any other value refuses. The value is surfaced through
+        /// <see cref="TrialPrimarySide"/>.</summary>
         public bool BeginTrial(string trialId, SeatedSide side, WristDof dof,
                                double trialStartTimeS)
         {
             if (_active || string.IsNullOrWhiteSpace(trialId) ||
                 dof == WristDof.None ||
-                !Finite(trialStartTimeS) || trialStartTimeS < 0d)
+                !Finite(trialStartTimeS) || trialStartTimeS < 0d ||
+                side != SeatedSide.None && side != SeatedSide.Left &&
+                side != SeatedSide.Right)
             {
                 _lastRefusal = WristRehabRefusal.NonFiniteTime;
                 return false;
             }
             _trialDof = dof;
+            _trialPrimarySide = side;
             _trialStartTimeS = trialStartTimeS;
             _measuredLeft.Clear();
             _measuredRight.Clear();
@@ -193,6 +201,11 @@ namespace Neuralife.VirtualHand.Experiments.WristRehab
             _lastRefusal = WristRehabRefusal.None;
             return true;
         }
+
+        /// <summary>r3 (review): the validated BeginTrial side (None when the
+        /// trial is bilateral); previously the argument was accepted and
+        /// silently ignored.</summary>
+        public SeatedSide TrialPrimarySide => _trialPrimarySide;
 
         /// <summary>
         /// Records ONE authorized wrist output. r2 (review): the sample
@@ -228,8 +241,11 @@ namespace Neuralife.VirtualHand.Experiments.WristRehab
                 return false;
             }
             if (sample.ValueKind == WristValueKind.MeasuredHuman &&
-                sample.Side == SeatedSide.None)
+                sample.Side != SeatedSide.Left && sample.Side != SeatedSide.Right)
             {
+                // r3 (review): an invalid enum payload (e.g. (SeatedSide)99)
+                // must be REFUSED — previously anything non-None fell through
+                // to the right-side list.
                 _lastRefusal = WristRehabRefusal.CrossSideSample;
                 return false;
             }
@@ -399,19 +415,31 @@ namespace Neuralife.VirtualHand.Experiments.WristRehab
             };
         }
 
-        /// <summary>Dimensionless normalized jerk score: mean squared JERK
-        /// (the SECOND derivative of velocity - a three-velocity finite
-        /// difference) scaled by squared duration. r2 (review): the previous
-        /// formula differenced velocities once (an ACCELERATION estimate),
-        /// which is not jerk. Degenerate durations return NaN (unavailable)
-        /// rather than dividing by a zero denominator.</summary>
+        /// <summary>
+        /// r3 (review): DIMENSIONLESS normalized jerk score, in the
+        /// Hogan/Flash shape:
+        ///     NJS = sqrt( (T^5 / ROM^2) * integral(jerk^2, dt) )
+        /// where the integral is evaluated numerically over EVERY
+        /// consecutive velocity triple (the loop advances by ONE velocity,
+        /// not two — the previous i+=2 skipped every other interval,
+        /// returning 0 for samples whose final interval carried all the
+        /// motion). Dimensional analysis under time-scale k (t' = k*t):
+        /// jerk' = jerk/k^3, integral' = integral/k^5, T'^5 = k^5*T^5 — the
+        /// product is INVARIANT; under amplitude scale a (angle' = a*angle):
+        /// integral' = a^2*integral, ROM'^2 = a^2*ROM^2 — INVARIANT.
+        /// Degenerate inputs (too few samples, zero duration, zero ROM,
+        /// zero interval) return NaN — unavailable, never a fabricated 0.
+        /// </summary>
         static double NormalizedJerk(List<WristRehabSample> side)
         {
-            if (side.Count < 4) return 0d; // 4 samples = 3 velocities = 1 jerk
+            if (side.Count < 4) return double.NaN; // 3 velocities = 1 jerk min
             double duration = side[side.Count - 1].TimeS - side[0].TimeS;
-            if (duration <= 1e-9) return double.NaN; // zero denominator: unavailable
+            if (duration <= 1e-9) return double.NaN; // zero denominator
 
-            // velocities on interior samples
+            double rom = side[side.Count - 1].AngleRad - side[0].AngleRad;
+            if (Math.Abs(rom) < 1e-9) return double.NaN; // zero amplitude
+
+            // velocities on interval midpoints
             int velocityCount = side.Count - 1;
             var velocities = new double[velocityCount];
             var velocityTimes = new double[velocityCount];
@@ -423,28 +451,29 @@ namespace Neuralife.VirtualHand.Experiments.WristRehab
                 velocityTimes[i] = (side[i + 1].TimeS + side[i].TimeS) / 2d;
             }
 
-            // jerk: finite-difference the velocities TWICE (acceleration, jerk)
-            double sumSquares = 0d;
-            int jerks = 0;
-            for (int i = 0; i + 2 < velocityCount; i += 2)
+            // jerk over EVERY consecutive velocity triple (step ONE); the
+            // per-trapezoid jerk^2 * width accumulates the integral
+            double integral = 0d;
+            for (int i = 0; i + 2 < velocityCount; i++)
             {
-                double dt = velocityTimes[i + 2] - velocityTimes[i];
-                if (dt <= 1e-9) return double.NaN;
-                double acceleration = (velocities[i + 1] - velocities[i]) /
-                                      (velocityTimes[i + 1] - velocityTimes[i]);
-                // second stage needs a third velocity: use forward difference
-                double accelerationNext = (velocities[i + 2] - velocities[i + 1]) /
-                                          (velocityTimes[i + 2] - velocityTimes[i + 1]);
-                double dtNext = velocityTimes[i + 2] - velocityTimes[i + 1];
-                if (dtNext <= 1e-9) return double.NaN;
+                double dtAcc = velocityTimes[i + 1] - velocityTimes[i];
+                double dtJerk = velocityTimes[i + 2] - velocityTimes[i + 1];
+                if (dtAcc <= 1e-9 || dtJerk <= 1e-9) return double.NaN;
+                double acceleration = (velocities[i + 1] - velocities[i]) / dtAcc;
+                double accelerationNext =
+                    (velocities[i + 2] - velocities[i + 1]) / dtJerk;
                 double jerk = (accelerationNext - acceleration) /
-                              ((dt / 2d + dtNext / 2d));
-                sumSquares += jerk * jerk;
-                jerks++;
+                              ((dtAcc + dtJerk) / 2d);
+                double width = velocityTimes[i + 2] - velocityTimes[i];
+                if (width <= 1e-9) return double.NaN;
+                integral += jerk * jerk * width;
             }
-            if (jerks == 0) return double.NaN;
-            double meanSquare = sumSquares / jerks;
-            return meanSquare * duration * duration;
+            if (integral <= 0d) return double.NaN; // no evaluable jerk interval
+
+            double normalized = Math.Sqrt(
+                duration * duration * duration * duration * duration *
+                integral / (rom * rom));
+            return Finite(normalized) ? normalized : double.NaN;
         }
 
         static bool Finite(double v) =>
