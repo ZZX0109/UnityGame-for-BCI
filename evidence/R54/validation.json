@@ -7,7 +7,7 @@
   "worktree": "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261206\\codex-upper-limb-core-r2",
   "baseCommit": "7fc65ef0cd11e90e97f70109282f7595e28aaaee",
   "sourceCommit": "1627d9e0cf237e22ea55d52ec6c99a20f3cd65f7",
-  "documentationCommit": "ff2b095da8a40e3de949ab11f40d3a4e95335d56",
+  "documentationCommit": "eeb617047858fb8aebc50e96a7193bb32c940c7d",
   "changedFiles": [
     "Assets/VirtualHand/Tests/PlayMode/UpperLimbCorePlayModeTests.cs",
     "docs/UPPER_LIMB_CORE.md"
@@ -220,6 +220,6 @@
     "scene-recovery-v4-analysis.json": "AE693D4AEB2E0013118934BCC6C9B3335531EEE4F06A3DD3CC966764274CC1DF",
     "scene-recovery-runtime.json": "E679D5D7620DB5CB9BD53C7C02FD30F78445769B0199145DDD79284339889A09",
     "wrist-palm-seam-runtime.json": "2C6767EDA689557BD7D4B6CF466C13F6A08981B5D60B3BCCBC2BD8A5B02319D5",
-    "source-diff.patch": "F9F94ED2C09D13E60C6F124219EFA5DEED62259ECB0C7518FE40A270CF343834"
+    "source-diff.patch": "2AF8B596794280888B29FF42ECBF7F912834B2CD70464DFDD5A58F0D398B6200"
   }
 }
