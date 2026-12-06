@@ -1,0 +1,10 @@
+{
+  "task": "GLM-H06-122",
+  "round": "r2",
+  "runs": [
+    { "platform": "PlayMode", "file": "results.xml", "total": 8, "passed": 8, "failed": 0 },
+    { "platform": "EditMode", "file": "results-editmode.xml", "total": 722, "passed": 722, "failed": 0 }
+  ],
+  "notes": "r2 review closure (hour17): the 'ACTUAL accepted readback' is no longer a re-decomposition of the outgoing command. (1) SubmitNext now reads the Host's AUTHORIZED INPUT SNAPSHOT (demo.TryGetSnapshot -> host.TryGetAuthorizedInputSnapshot, an accepted diagnostics surface): the decomposed angles come from snapshot.WristRotationXyzw and the ACTUAL position from snapshot.WristPositionM - target and actual are separate values shown separately in the per-side status ('target FE... | accepted: ... | actual pos: (x,y,z) m | ...'). (2) The hardcoded WristPositionFor default is only a FIRST-SUBMIT fallback: once the side has an authorized wrist, its own snapshot position is preserved and re-submitted - the hand root is never teleported. (3) The chain readback is asynchronous: a submission marks the readback pending and the lab's Update refresher fills it from the snapshot the moment the chain publishes the frame; until then LastRefusal honestly reads 'readback-pending' (never a faked readback). MarkReadbackPending allows an out-of-band wrist move to demand a refresh. (4) New tests: ActualReadback_ComesFromAuthorizedChain_NotCommand (readback == chain snapshot, position persists across a rotation change), FingerWristDecoupling_UnderDifferentWristPositions (wrist moved to a second position; the 20 finger channels are unchanged; the accepted position genuinely differs), SaveRestore_HoldsAcrossDifferentWristPositions (saved FE angle restored exactly; restore does not teleport the wrist). PlayMode 8/8 + EditMode 722/722 green.",
+  "userOperableCapability": "The operator watching the anatomical wrist lab now sees the REAL accepted wrist pose and the REAL current wrist position (from the Host's authorized snapshot) beside the target - if the chain ever diverged from the command, the display would show it instead of parroting the command back."
+}

@@ -42,6 +42,11 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
             public double PronationSupDeg;
             public AnatomicalWristMotionMapper Mapper;
             public AnatomicalWristPose? LastAccepted;
+            // r2 (review hour17): the ACTUAL readback source - the wrist
+            // position the authorized chain accepted, shown separately
+            // from any commanded/hardcoded value
+            public Vector3? LastActualPositionM;
+            public bool ReadbackPending;
             public string LastRefusal = "none";
         }
 
@@ -160,20 +165,33 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
                 // (ArgumentOutOfRangeException on violation) — surface it
                 // as a typed refusal instead of an exception.
                 Quaternion command = s.Mapper.ComposeCommand(pose);
-                // the wrist POSITION stays wherever the demo session has
-                // it: SubmitWrist preserves the side's channels, and the
-                // lab has no business moving the hand's root.
+                // the wrist POSITION comes from the Host's authorized snapshot
+                // (r2, review hour17): if the side already has an authorized
+                // wrist, keep ITS position - the lab must not teleport the
+                // hand root to a hardcoded spot
+                var position = WristPositionFor(_nextSide);
+                if (demo.TryGetSnapshot(_nextSide, out var snapshot) &&
+                    snapshot.Active && snapshot.HasWrist)
+                    position = snapshot.WristPositionM;
                 bool ok = demo.SubmitWrist(
-                    Hand(_nextSide), WristPositionFor(_nextSide), command);
+                    Hand(_nextSide), position, command);
                 if (!ok)
                 {
                     s.LastRefusal = "submit-wrist-refused";
                     return false;
                 }
                 _sequence++;
-                // the ACTUAL accepted readback: decompose what was accepted
-                s.LastAccepted = s.Mapper.DecomposePose(command);
-                s.LastRefusal = "none";
+                // r2 (review hour17): the ACTUAL readback comes from the
+                // AUTHORIZED SNAPSHOT on the Host's input chain - the same
+                // values the routed frame carries - not from re-decomposing
+                // the outgoing command. The snapshot may publish a frame
+                // LATER (the chain is asynchronous), so a missing wrist in
+                // this exact frame only marks the readback pending: the
+                // Update refresher fills it in as soon as the chain
+                // publishes, and a MISMATCH then shows as a difference.
+                s.ReadbackPending = true;
+                RefreshReadback(_nextSide, s);
+                s.LastRefusal = s.LastAccepted != null ? "none" : "readback-pending";
                 return true;
             }
             catch (ArgumentOutOfRangeException ex)
@@ -251,6 +269,15 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
         public AnatomicalWristPose? AcceptedReadback(SeatedHandSide side) =>
             Side(side).LastAccepted;
 
+        /// <summary>
+        /// r2 (review hour17): the ACTUAL wrist position the authorized
+        /// chain accepted (nullable — null before the first accepted
+        /// submission). Read from the Host snapshot, NOT from the command
+        /// the lab sent, so target and actual are separate values.
+        /// </summary>
+        public Vector3? ActualPositionReadback(SeatedHandSide side) =>
+            Side(side).LastActualPositionM;
+
         public string LastRefusal(SeatedHandSide side) =>
             Side(side).LastRefusal;
 
@@ -281,7 +308,36 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
                 if (_display == null) return;
                 EnsureDisplayFacing(t);
             }
+            RefreshAllReadbacks();
             _display.text = ReadableStatus();
+        }
+
+        /// <summary>
+        /// r2: fills the pending readbacks from the AUTHORIZED SNAPSHOT as
+        /// soon as the chain publishes the accepted frame. Until then the
+        /// refusal string honestly says "readback-pending" - the lab never
+        /// passes the outgoing command off as the chain's answer.
+        /// </summary>
+        public void MarkReadbackPending(SeatedHandSide side) =>
+            Side(side).ReadbackPending = true;
+
+        public void RefreshAllReadbacks()
+        {
+            RefreshReadback(SeatedHandSide.Left, Side(SeatedHandSide.Left));
+            RefreshReadback(SeatedHandSide.Right, Side(SeatedHandSide.Right));
+        }
+
+        void RefreshReadback(SeatedHandSide side, SideState s)
+        {
+            if (!s.ReadbackPending) return;
+            if (demo == null ||
+                !demo.TryGetSnapshot(side, out var snap) ||
+                !snap.Active || !snap.HasWrist)
+                return; // stays pending; never fake the readback
+            s.LastAccepted = s.Mapper.DecomposePose(snap.WristRotationXyzw);
+            s.LastActualPositionM = snap.WristPositionM;
+            s.ReadbackPending = false;
+            s.LastRefusal = "none";
         }
 
         /// <summary>
@@ -308,11 +364,18 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
                     acc.Value.PronationSupinationRad * 180.0 / Math.PI,
                     acc.Value.ResidualRad)
                 : "none yet";
+            // r2 (review hour17): the ACTUAL position comes from the
+            // authorized chain snapshot, shown SEPARATELY from the target
+            var pos = s.LastActualPositionM;
+            string actualPos = pos != null
+                ? string.Format("({0:F3}, {1:F3}, {2:F3}) m",
+                    pos.Value.x, pos.Value.y, pos.Value.z)
+                : "none yet";
             return string.Format(
                 "{0}: target FE {1:F1} RU {2:F1} PS {3:F1} deg | accepted: {4} " +
-                "| axes: {5} | refusal: {6}",
+                "| actual pos: {5} | axes: {6} | refusal: {7}",
                 side, s.FlexionExtDeg, s.RadialUlnarDeg, s.PronationSupDeg,
-                accepted, AxisProvenance(side), s.LastRefusal);
+                accepted, actualPos, AxisProvenance(side), s.LastRefusal);
         }
     }
 }

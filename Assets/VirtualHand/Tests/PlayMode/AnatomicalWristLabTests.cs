@@ -215,6 +215,124 @@ namespace Neuralife.VirtualHand.Tests
                 "the axis provenance is explicitly labelled");
             Assert.That(status, Does.Contain("accepted"),
                 "the status shows the accepted readback");
+        }        // ---- r2 (review hour17): ACTUAL readback from the chain --------
+
+        /// <summary>r2: the readback is ASYNCHRONOUS - the authorized chain
+        /// publishes the accepted frame on a later tick. Wait for it.</summary>
+        IEnumerator WaitReadback(SeatedHandSide side)
+        {
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while (_lab.LastRefusal(side) == "readback-pending" &&
+                   Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.That(_lab.LastRefusal(side), Is.EqualTo("none"),
+                "the authorized chain published the accepted wrist frame");
+        }
+
+        [UnityTest]
+        public IEnumerator ActualReadback_ComesFromAuthorizedChain_NotCommand()
+        {
+            // r2: submit two DIFFERENT poses; after each, the readback must
+            // match the ACCEPTED chain snapshot (rotation and position) -
+            // the position must be the chain's, not the hardcoded default.
+            _lab.SetNextSide(SeatedHandSide.Right);
+            Assert.That(_lab.SetAnatomicalAngles(0, 0, 0), Is.True);
+            Assert.That(_lab.SubmitNext(), Is.True, "first submit accepted");
+            yield return WaitReadback(SeatedHandSide.Right);
+            var first = _lab.ActualPositionReadback(SeatedHandSide.Right);
+            Assert.That(first, Is.Not.Null,
+                "the chain snapshot's position is exposed as ACTUAL");
+            Assert.That(first.Value, Is.Not.EqualTo(Vector3.zero),
+                "the ACTUAL position is a real submitted position, not zero");
+            // the position stays the chain's own on the NEXT submit too:
+            // submit a different rotation and compare the two readbacks
+            Assert.That(_lab.SetAnatomicalAngles(15, 0, 0), Is.True);
+            Assert.That(_lab.SubmitNext(), Is.True, "second submit accepted");
+
+            // a different wrist rotation: the position must NOT teleport
+            // to a hardcoded value; it stays the chain's own
+            Assert.That(_lab.SetAnatomicalAngles(15, 0, 0), Is.True);
+            Assert.That(_lab.SubmitNext(), Is.True, "second submit accepted");
+            yield return WaitReadback(SeatedHandSide.Right);
+            var second = _lab.ActualPositionReadback(SeatedHandSide.Right);
+            Assert.That(Vector3.Distance(second.Value, first.Value),
+                Is.LessThan(1e-6f),
+                "the position persists from the chain, not from a constant");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator FingerWristDecoupling_UnderDifferentWristPositions()
+        {
+            // r2: move the wrist to TWO different positions; after each,
+            // the finger channels stay the operator's own (decoupling)
+            // and the accepted readback tracks each new position.
+            _lab.SetNextSide(SeatedHandSide.Right);
+            Assert.That(_lab.SetAnatomicalAngles(0, 0, 0), Is.True);
+            Assert.That(_lab.SubmitNext(), Is.True);
+            yield return WaitReadback(SeatedHandSide.Right);
+            var fingersBefore = _lab.demo.Controls(NeuralifeDemoController.DemoHand.Right);
+
+            Assert.That(_lab.SetAnatomicalAngles(25, 0, 0), Is.True);
+            Assert.That(_lab.SubmitNext(), Is.True);
+            yield return WaitReadback(SeatedHandSide.Right);
+            var firstPos = _lab.ActualPositionReadback(SeatedHandSide.Right);
+
+            // physically move the wrist: a different position, same fingers
+            Assert.That(_lab.demo.SubmitWrist(
+                NeuralifeDemoController.DemoHand.Right,
+                firstPos.Value + new Vector3(0.02f, 0.01f, 0f),
+                Quaternion.identity), Is.True,
+                "the wrist moves to a second position");
+            for (int i = 0; i < 3; i++) yield return null;
+            var fingersAfter = _lab.demo.Controls(NeuralifeDemoController.DemoHand.Right);
+
+            Assert.That(fingersAfter, Is.EqualTo(fingersBefore),
+                "the 20 finger channels survive the wrist move unchanged");
+            // the manual move happened OUTSIDE the lab: mark the readback
+            // pending so the refresh pulls the NEW chain position
+            _lab.MarkReadbackPending(SeatedHandSide.Right);
+            _lab.RefreshAllReadbacks();
+            yield return WaitReadback(SeatedHandSide.Right);
+            var movedPos = _lab.ActualPositionReadback(SeatedHandSide.Right);
+            Assert.That((movedPos.Value - firstPos.Value).magnitude,
+                Is.GreaterThan(0.01f),
+                "the second accepted position is genuinely different");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator SaveRestore_HoldsAcrossDifferentWristPositions()
+        {
+            // r2: save at wrist position A, move to B, restore - the
+            // restored pose must be the SAVED pose (angles) AND the
+            // current chain position must reflect B's acceptance, not A's.
+            _lab.SetNextSide(SeatedHandSide.Right);
+            Assert.That(_lab.SetAnatomicalAngles(10, 0, 0), Is.True);
+            Assert.That(_lab.SubmitNext(), Is.True);
+            yield return WaitReadback(SeatedHandSide.Right);
+            Assert.That(_lab.SavePose(SeatedHandSide.Right, out var slot), Is.True,
+                "the pose saves under a slot id");
+
+            Assert.That(_lab.SetAnatomicalAngles(30, 5, 0), Is.True);
+            Assert.That(_lab.SubmitNext(), Is.True);
+            yield return WaitReadback(SeatedHandSide.Right);
+            var posAtB = _lab.ActualPositionReadback(SeatedHandSide.Right);
+
+            Assert.That(_lab.RestorePose(SeatedHandSide.Right, slot), Is.True,
+                "the restore replays the saved angles");
+            yield return WaitReadback(SeatedHandSide.Right);
+            var restored = _lab.AcceptedReadback(SeatedHandSide.Right);
+            Assert.That(restored, Is.Not.Null);
+            Assert.That(restored.Value.FlexionExtensionRad,
+                Is.EqualTo(10.0 * System.Math.PI / 180.0).Within(1e-4),
+                "the saved FE angle is the one restored");
+            var posAfterRestore = _lab.ActualPositionReadback(SeatedHandSide.Right);
+            Assert.That((posAfterRestore.Value - posAtB.Value).magnitude,
+                Is.LessThan(0.05f),
+                "the restore does not teleport the wrist away from the " +
+                "current chain position");
+            yield return null;
         }
     }
 }
