@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using Neuralife.VirtualHand.H06;
 using Neuralife.VirtualHand.Experiments.ContactGrasp;
 using Neuralife.VirtualHand.Interaction;
 using Neuralife.VirtualHand.Interaction.Grasp.Physics;
@@ -48,6 +49,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public AuthorizedHandInputGrant ManualGrant => _grant;
 
         VirtualHandHost _host;
+        ControllerHandPair _controllerPair;
         PhysicalGraspLabDriver _physicalLab;
         InHandManipulationLabDriver _stage2;
         PhysicalGraspExecutor _executor;
@@ -69,16 +71,29 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         readonly Quaternion[] _wristRotations =
             { Quaternion.identity, Quaternion.identity };
         readonly bool[] _wristSetPerSide = new bool[2];
+        // H06-111 software-reference calibrations. These remain separate per
+        // hand and are serialized so a future validated forearm adapter can
+        // replace the axes/neutral without changing the authorized write path.
+        // The current Elena prefab has no forearm bone, so these values are
+        // never labeled as anatomical measurements.
+        [SerializeField] AnatomicalWristCalibration _leftWristCalibration =
+            AnatomicalWristCalibration.Neutral(WristSide.Left);
+        [SerializeField] AnatomicalWristCalibration _rightWristCalibration =
+            AnatomicalWristCalibration.Neutral(WristSide.Right);
+        readonly AnatomicalWristMotionMapper[] _wristMappers =
+            new AnatomicalWristMotionMapper[2];
+        readonly string[] _wristMapperErrors = new string[2];
         // r5 (hour15-recheck): the sliders edit a DRAFT, never the accepted
         // cache — StreamHeldPose re-submits the cache every frame, so a
         // slider drag without Apply must not surface in the authorized path.
         // Only SubmitWrist's accept branch writes the cache.
         readonly Vector3[] _draftWristPositions = new Vector3[2];
-        readonly Quaternion[] _draftWristRotations =
-            { Quaternion.identity, Quaternion.identity };
+        readonly AnatomicalWristPose[] _draftWristChannels =
+            new AnatomicalWristPose[2];
         int _lastSubmitFrame = -1;
         int _heldFrames;
         bool _manualAuthorizedThisMode;
+        Vector2 _demoPanelScroll;
         string _status = "loading lab scene";
 
         static float[] OpenControls()
@@ -91,6 +106,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         IEnumerator Start()
         {
+            InitializeWristMappers();
             if (FindObjectOfType<PhysicalGraspLabDriver>(true) == null)
             {
                 var load = SceneManager.LoadSceneAsync(LabScenePath, LoadSceneMode.Additive);
@@ -99,6 +115,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     _status = "lab scene load failed: " + LabScenePath;
                     yield break;
                 }
+
                 while (!load.isDone)
                     yield return null;
             }
@@ -116,6 +133,32 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             ApplyDemoPresentation();
             EnterMode(_startMode);
+        }
+
+        void InitializeWristMappers()
+        {
+            InitializeWristMapper(0, _leftWristCalibration, WristSide.Left);
+            InitializeWristMapper(1, _rightWristCalibration, WristSide.Right);
+        }
+
+        void InitializeWristMapper(int slot, AnatomicalWristCalibration calibration,
+                                   WristSide expectedSide)
+        {
+            _wristMappers[slot] = null;
+            _wristMapperErrors[slot] = null;
+            if (calibration.Side != expectedSide)
+            {
+                _wristMapperErrors[slot] = "calibration side does not match this hand";
+                return;
+            }
+            if (!AnatomicalWristMotionMapper.ValidateCalibration(calibration))
+            {
+                _wristMapperErrors[slot] =
+                    "invalid calibration: require finite neutral and orthogonal unit axes";
+                return;
+            }
+            _wristMappers[slot] = new AnatomicalWristMotionMapper(
+                calibration, AnatomicalWristMotionMapper.ProvenanceSoftwareReference);
         }
 
         /// <summary>
@@ -171,6 +214,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public bool CacheChain()
         {
             _host = FindObjectOfType<VirtualHandHost>(true);
+            _controllerPair = FindObjectOfType<ControllerHandPair>(true);
             _physicalLab = FindObjectOfType<PhysicalGraspLabDriver>(true);
             _executor = FindObjectOfType<PhysicalGraspExecutor>(true);
             if (_host == null || _physicalLab == null || _executor == null)
@@ -290,8 +334,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // into the next mode's Apply.
             _draftWristPositions[0] = Vector3.zero;
             _draftWristPositions[1] = Vector3.zero;
-            _draftWristRotations[0] = Quaternion.identity;
-            _draftWristRotations[1] = Quaternion.identity;
+            _draftWristChannels[0] = default;
+            _draftWristChannels[1] = default;
             Array.Copy(OpenControls(), _leftControls, 20);
             Array.Copy(OpenControls(), _rightControls, 20);
 
@@ -448,6 +492,97 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             return true;
         }
 
+        /// <summary>
+        /// Composes the per-side H06-111 channels in the explicit software
+        /// reference frame used by this hand-only rig. The current prefab has
+        /// no forearm bone, so this is not a measured anatomical calibration;
+        /// the software forearm frame is assumed aligned with tracking-origin
+        /// local coordinates.
+        /// </summary>
+        public bool TryComposeAnatomicalWristRotation(
+            DemoHand hand, AnatomicalWristPose channels,
+            out Quaternion rotation, out AnatomicalWristPose reconstructed,
+            out string refusal)
+        {
+            rotation = Quaternion.identity;
+            reconstructed = default;
+            refusal = null;
+            int slot = hand == DemoHand.Left ? 0 : hand == DemoHand.Right ? 1 : -1;
+            if (slot < 0)
+            {
+                refusal = "hand must be Left or Right";
+                return false;
+            }
+            var mapper = _wristMappers[slot];
+            if (mapper == null)
+            {
+                refusal = _wristMapperErrors[slot] ?? "wrist mapper is not initialized";
+                return false;
+            }
+            try
+            {
+                rotation = mapper.ComposeCommand(channels);
+                reconstructed = mapper.DecomposePose(rotation);
+                if (!reconstructed.IsWithinRom(AnatomicalWristMotionMapper.RomLimitRad))
+                {
+                    rotation = Quaternion.identity;
+                    refusal = "reconstructed pose exceeded the software bound or residual tolerance";
+                    return false;
+                }
+                return true;
+            }
+            catch (ArgumentException exception)
+            {
+                rotation = Quaternion.identity;
+                refusal = exception.Message;
+                return false;
+            }
+        }
+
+        /// <summary>Maps PS/FE/RU and submits through the existing authorized wrist ingress.</summary>
+        public bool SubmitAnatomicalWrist(
+            DemoHand hand, Vector3 positionM, AnatomicalWristPose channels,
+            out AnatomicalWristPose reconstructed, out string refusal)
+        {
+            if (!TryComposeAnatomicalWristRotation(hand, channels, out var rotation,
+                    out reconstructed, out refusal))
+                return false;
+            if (SubmitWrist(hand, positionM, rotation))
+                return true;
+            refusal = "authorized Host/Router wrist submit was refused";
+            return false;
+        }
+
+        public string WristCalibrationProvenance(DemoHand hand)
+        {
+            int slot = hand == DemoHand.Left ? 0 : hand == DemoHand.Right ? 1 : -1;
+            if (slot < 0)
+                return "invalid hand";
+            return _wristMappers[slot]?.Provenance ??
+                   (_wristMapperErrors[slot] ?? "uninitialized");
+        }
+
+        public AnatomicalWristCalibration WristCalibration(DemoHand hand) =>
+            hand == DemoHand.Left ? _leftWristCalibration : _rightWristCalibration;
+
+        public bool TryGetDisplayedWristPose(DemoHand hand, out Pose trackingLocalPose,
+                                             out ControllerHandPair.PoseSource source)
+        {
+            trackingLocalPose = default;
+            source = ControllerHandPair.PoseSource.Hidden;
+            if (_controllerPair == null)
+                return false;
+            var wrist = hand == DemoHand.Left ? _controllerPair.leftWrist :
+                        hand == DemoHand.Right ? _controllerPair.rightWrist : null;
+            if (wrist == null || wrist.trackingSpace == null)
+                return false;
+            source = hand == DemoHand.Left ? _controllerPair.LeftSource : _controllerPair.RightSource;
+            trackingLocalPose = new Pose(
+                wrist.trackingSpace.InverseTransformPoint(wrist.transform.position),
+                Quaternion.Inverse(wrist.trackingSpace.rotation) * wrist.transform.rotation);
+            return true;
+        }
+
         /// <summary>Diagnostics only: how many frames the held pose streamed.</summary>
         public int HeldFrames => _heldFrames;
         public long LaneEpoch => _epoch;
@@ -484,14 +619,6 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         // demands a strictly increasing timestamp. Fold the monotonic revision
         // into sub-millisecond space instead of dropping one of the two frames.
         static double StampFor(long revision) => Time.unscaledTime + revision * 1e-6;
-
-        /// <summary>Folds a 0..360 Euler readback to 0..360 for slider round-trips.</summary>
-        static float NormalizeAngle(float degrees)
-        {
-            float value = degrees % 360f;
-            if (value < 0f) value += 360f;
-            return value;
-        }
 
         void StreamHeldPose(SeatedHandSide side, float[] controls)
         {
@@ -595,6 +722,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             GUI.skin = GUI.skin ?? GUI.skin;
             GUILayout.BeginArea(new Rect(8f, 8f, 430f, Screen.height - 16f));
+            _demoPanelScroll = GUILayout.BeginScrollView(_demoPanelScroll);
             GUILayout.BeginVertical("box");
             GUILayout.Label("Neuralife R20 · Unified Technical Demo", GUI.skin.box);
             GUILayout.Label("Mode: " + CurrentMode + (LabReady ? "" : " [lab not loaded]"));
@@ -617,6 +745,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
             DrawStatePanel();
             GUILayout.EndVertical();
+            GUILayout.EndScrollView();
             GUILayout.EndArea();
         }
 
@@ -633,37 +762,102 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 if (GUILayout.Button("Apply " + hand + " 20 channels"))
                     SubmitManual(hand, controls);
 
-                // GLM-H06-110: per-side wrist editing (was one shared set of
-                // sliders feeding both hands). Rework adds the three rotation
-                // axes and a neutral reset per side.
-                // r5 (hour15-recheck): sliders edit the DRAFT; the label and
-                // the held stream reflect the ACCEPTED cache, which only
-                // SubmitWrist's accept branch writes.
+                // GLM-H06-111: the panel edits calibrated PS/FE/RU channels,
+                // not Euler angles. These per-side defaults are an explicit
+                // software reference because this prefab has no forearm bone.
+                // Sliders edit the DRAFT; only an accepted Host submit changes
+                // the wrist cache streamed on later frames.
                 int slot = hand == DemoHand.Left ? 0 : 1;
-                GUILayout.Label(hand + " wrist (m, side-specific" +
+                GUILayout.Label(hand + " wrist (m; side-specific" +
                                 (_wristSetPerSide[slot] ? ", set)" : ", unset)"));
                 _draftWristPositions[slot] = new Vector3(
                     GUILayout.HorizontalSlider(_draftWristPositions[slot].x, -0.2f, 0.2f, GUILayout.Width(200f)),
                     GUILayout.HorizontalSlider(_draftWristPositions[slot].y, -0.2f, 0.2f, GUILayout.Width(200f)),
                     GUILayout.HorizontalSlider(_draftWristPositions[slot].z, -0.2f, 0.2f, GUILayout.Width(200f)));
-                Vector3 euler = _draftWristRotations[slot].eulerAngles;
-                _draftWristRotations[slot] = Quaternion.Euler(
-                    GUILayout.HorizontalSlider(NormalizeAngle(euler.x), 0f, 360f, GUILayout.Width(200f)),
-                    GUILayout.HorizontalSlider(NormalizeAngle(euler.y), 0f, 360f, GUILayout.Width(200f)),
-                    GUILayout.HorizontalSlider(NormalizeAngle(euler.z), 0f, 360f, GUILayout.Width(200f)));
-                if (GUILayout.Button("Apply " + hand + " wrist pose"))
-                    SubmitWrist(hand, _draftWristPositions[slot], _draftWristRotations[slot]);
+
+                var calibration = hand == DemoHand.Left
+                    ? _leftWristCalibration : _rightWristCalibration;
+                GUILayout.Label("Calibration: " + WristCalibrationProvenance(hand) +
+                    " · forearm frame assumed aligned with tracking origin; not clinical data");
+                GUILayout.Label("PS axis " + calibration.TwistAxis +
+                    " · FE axis " + calibration.FlexionAxis +
+                    " · RU axis Cross(PS,FE)");
+                GUILayout.Label("Neutral local rotation: " + calibration.NeutralLocal);
+                float softwareLimitDegrees =
+                    (float)(AnatomicalWristMotionMapper.RomLimitRad * Mathf.Rad2Deg);
+                var draft = _draftWristChannels[slot];
+                GUILayout.Label("PS (deg; configured twist axis): " +
+                    (draft.PronationSupinationRad * Mathf.Rad2Deg).ToString("F1"));
+                draft.PronationSupinationRad = GUILayout.HorizontalSlider(
+                    (float)(draft.PronationSupinationRad * Mathf.Rad2Deg),
+                    -softwareLimitDegrees, softwareLimitDegrees, GUILayout.Width(300f)) * Mathf.Deg2Rad;
+                GUILayout.Label("FE (deg): " +
+                    (draft.FlexionExtensionRad * Mathf.Rad2Deg).ToString("F1"));
+                draft.FlexionExtensionRad = GUILayout.HorizontalSlider(
+                    (float)(draft.FlexionExtensionRad * Mathf.Rad2Deg),
+                    -softwareLimitDegrees, softwareLimitDegrees, GUILayout.Width(300f)) * Mathf.Deg2Rad;
+                GUILayout.Label("RU (deg): " +
+                    (draft.RadialUlnarRad * Mathf.Rad2Deg).ToString("F1"));
+                draft.RadialUlnarRad = GUILayout.HorizontalSlider(
+                    (float)(draft.RadialUlnarRad * Mathf.Rad2Deg),
+                    -softwareLimitDegrees, softwareLimitDegrees, GUILayout.Width(300f)) * Mathf.Deg2Rad;
+                draft.ResidualRad = 0.0;
+                _draftWristChannels[slot] = draft;
+
+                bool draftValid = TryComposeAnatomicalWristRotation(hand, draft,
+                    out _, out var reconstructed, out var mappingRefusal);
+                if (draftValid)
+                {
+                    GUILayout.Label("Reconstructed PS/FE/RU (deg): " +
+                        (reconstructed.PronationSupinationRad * Mathf.Rad2Deg).ToString("F1") + " / " +
+                        (reconstructed.FlexionExtensionRad * Mathf.Rad2Deg).ToString("F1") + " / " +
+                        (reconstructed.RadialUlnarRad * Mathf.Rad2Deg).ToString("F1") +
+                        " · residual " + (reconstructed.ResidualRad * Mathf.Rad2Deg).ToString("F4") + " deg");
+                    GUILayout.Label("Software channel bound: ±" + softwareLimitDegrees.ToString("F0") +
+                        " deg per channel; not a clinical ROM limit.");
+                    if (GUILayout.Button("Apply " + hand + " PS/FE/RU wrist pose"))
+                    {
+                        if (!SubmitAnatomicalWrist(hand, _draftWristPositions[slot], draft,
+                                out _, out var refusal))
+                            _status = "wrist refused: " + refusal;
+                    }
+                }
+                else
+                {
+                    GUILayout.Label("Anatomical mapping disabled: " + mappingRefusal);
+                }
+                if (_wristSetPerSide[slot] && _wristMappers[slot] != null)
+                {
+                    try
+                    {
+                        var accepted = _wristMappers[slot].DecomposePose(_wristRotations[slot]);
+                        GUILayout.Label("Accepted cache PS/FE/RU (deg): " +
+                            (accepted.PronationSupinationRad * Mathf.Rad2Deg).ToString("F1") + " / " +
+                            (accepted.FlexionExtensionRad * Mathf.Rad2Deg).ToString("F1") + " / " +
+                            (accepted.RadialUlnarRad * Mathf.Rad2Deg).ToString("F1") +
+                            " · residual " + (accepted.ResidualRad * Mathf.Rad2Deg).ToString("F4") + " deg");
+                    }
+                    catch (ArgumentException exception)
+                    {
+                        GUILayout.Label("Accepted cache is outside the software mapping bound: " +
+                                        exception.Message);
+                    }
+                }
+                if (TryGetDisplayedWristPose(hand, out var applied, out var poseSource))
+                    GUILayout.Label("Displayed wrist Transform: " + poseSource +
+                        " · tracking-local p=" + applied.position + " q=" + applied.rotation);
+                else
+                    GUILayout.Label("Displayed wrist Transform: unavailable");
                 if (GUILayout.Button("Reset " + hand + " wrist to neutral"))
                 {
-                    // r3 (hour11 review): a wrist reset must clear ONLY the
-                    // wrist channels - the fingers keep their current
-                    // values (SubmitWrist re-uses the CURRENT finger
-                    // controls on the same authorized frame).
-                    // r5: the draft moves to neutral and the submit decides;
-                    // the accepted cache changes only if the host accepts.
+                    // Zero anatomical channels compose the configured neutral.
+                    // SubmitWrist re-uses the current finger state and still
+                    // commits only if the Host accepts the frame.
                     _draftWristPositions[slot] = Vector3.zero;
-                    _draftWristRotations[slot] = Quaternion.identity;
-                    SubmitWrist(hand, Vector3.zero, Quaternion.identity);
+                    _draftWristChannels[slot] = default;
+                    if (!SubmitAnatomicalWrist(hand, Vector3.zero, default,
+                            out _, out var refusal))
+                        _status = "wrist neutral refused: " + refusal;
                 }
             }
             if (GUILayout.Button("Natural / open pose"))

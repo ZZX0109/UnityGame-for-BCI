@@ -6,6 +6,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using Neuralife.VirtualHand.H06;
 using Neuralife.VirtualHand.Experiments.PhysicalGrasp;
 using Neuralife.VirtualHand.Interaction.Grasp.Physics;
 
@@ -574,6 +575,117 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(rightManual.WristPositionM, Is.EqualTo(rightPosition).Within(1e-4f));
             Assert.That(Quaternion.Angle(rightManual.WristRotationXyzw, rightRotation),
                 Is.LessThan(1e-3f));
+        }
+
+        [UnityTest]
+        public IEnumerator R7_AnatomicalWristChannelsUseH06MapperAndAuthorizedLane()
+        {
+            yield return LoadHub();
+            var controller = UnityEngine.Object.FindAnyObjectByType<NeuralifeDemoController>();
+            Assert.That(controller.EnterMode(NeuralifeDemoController.DemoMode.JointControl), Is.True);
+
+            Assert.That(controller.WristCalibrationProvenance(
+                NeuralifeDemoController.DemoHand.Left),
+                Is.EqualTo(AnatomicalWristMotionMapper.ProvenanceSoftwareReference));
+            Assert.That(controller.WristCalibrationProvenance(
+                NeuralifeDemoController.DemoHand.Right),
+                Is.EqualTo(AnatomicalWristMotionMapper.ProvenanceSoftwareReference));
+            Assert.That(controller.WristCalibration(NeuralifeDemoController.DemoHand.Left).Side,
+                Is.EqualTo(WristSide.Left));
+            Assert.That(controller.WristCalibration(NeuralifeDemoController.DemoHand.Right).Side,
+                Is.EqualTo(WristSide.Right));
+
+            var leftChannels = new AnatomicalWristPose
+            {
+                PronationSupinationRad = 0.21,
+                FlexionExtensionRad = -0.17,
+                RadialUlnarRad = 0.11,
+                ResidualRad = 0.0,
+            };
+            var rightChannels = new AnatomicalWristPose
+            {
+                PronationSupinationRad = -0.12,
+                FlexionExtensionRad = 0.19,
+                RadialUlnarRad = -0.08,
+                ResidualRad = 0.0,
+            };
+            var leftPosition = new Vector3(0.014f, 0.004f, -0.003f);
+            var rightPosition = new Vector3(-0.011f, 0.002f, 0.006f);
+
+            Assert.That(controller.SubmitAnatomicalWrist(
+                NeuralifeDemoController.DemoHand.Left, leftPosition, leftChannels,
+                out var leftReconstructed, out var leftRefusal), Is.True, leftRefusal);
+            Assert.That(controller.SubmitAnatomicalWrist(
+                NeuralifeDemoController.DemoHand.Right, rightPosition, rightChannels,
+                out var rightReconstructed, out var rightRefusal), Is.True, rightRefusal);
+            Assert.That(leftReconstructed.ResidualRad, Is.LessThan(1e-3));
+            Assert.That(rightReconstructed.ResidualRad, Is.LessThan(1e-3));
+
+            Assert.That(controller.TryGetSnapshot(SeatedHandSide.Left, out var leftSnapshot), Is.True);
+            Assert.That(controller.TryGetSnapshot(SeatedHandSide.Right, out var rightSnapshot), Is.True);
+            var leftManual = leftSnapshot.Lanes.First(l => l.Source == AuthorizedHandInputSource.Manual);
+            var rightManual = rightSnapshot.Lanes.First(l => l.Source == AuthorizedHandInputSource.Manual);
+            Assert.That(leftManual.HasWrist, Is.True);
+            Assert.That(rightManual.HasWrist, Is.True);
+            Assert.That(leftManual.WristPositionM, Is.EqualTo(leftPosition).Within(1e-4f));
+            Assert.That(rightManual.WristPositionM, Is.EqualTo(rightPosition).Within(1e-4f));
+
+            Assert.That(controller.TryComposeAnatomicalWristRotation(
+                NeuralifeDemoController.DemoHand.Left, leftChannels,
+                out var expectedLeftRotation, out _, out leftRefusal), Is.True, leftRefusal);
+            Assert.That(controller.TryComposeAnatomicalWristRotation(
+                NeuralifeDemoController.DemoHand.Right, rightChannels,
+                out var expectedRightRotation, out _, out rightRefusal), Is.True, rightRefusal);
+            Assert.That(Quaternion.Angle(leftManual.WristRotationXyzw, expectedLeftRotation),
+                Is.LessThan(1e-3f));
+            Assert.That(Quaternion.Angle(rightManual.WristRotationXyzw, expectedRightRotation),
+                Is.LessThan(1e-3f));
+            Assert.That(Quaternion.Angle(expectedLeftRotation, expectedRightRotation),
+                Is.GreaterThan(1f), "left/right channels remain independent");
+
+            yield return WaitFor(() =>
+            {
+                return controller.TryGetSnapshot(SeatedHandSide.Left, out var currentLeft) &&
+                       currentLeft.HasWrist &&
+                       controller.TryGetSnapshot(SeatedHandSide.Right, out var currentRight) &&
+                       currentRight.HasWrist;
+            }, 2f);
+            Assert.That(controller.TryGetSnapshot(SeatedHandSide.Left, out leftSnapshot), Is.True);
+            Assert.That(controller.TryGetSnapshot(SeatedHandSide.Right, out rightSnapshot), Is.True);
+            Assert.That(leftSnapshot.HasWrist, Is.True, "router publishes the mapped left wrist");
+            Assert.That(rightSnapshot.HasWrist, Is.True, "router publishes the mapped right wrist");
+            var pair = UnityEngine.Object.FindAnyObjectByType<ControllerHandPair>();
+            Assert.That(pair, Is.Not.Null, "the authored wrist presenter is present");
+            pair.ApplyBeforeRenderWristSamples(default, default);
+            Assert.That(controller.TryGetDisplayedWristPose(
+                NeuralifeDemoController.DemoHand.Left, out var displayedLeft, out var leftSource), Is.True);
+            Assert.That(controller.TryGetDisplayedWristPose(
+                NeuralifeDemoController.DemoHand.Right, out var displayedRight, out var rightSource), Is.True);
+            Assert.That(leftSource, Is.EqualTo(ControllerHandPair.PoseSource.Tracked));
+            Assert.That(rightSource, Is.EqualTo(ControllerHandPair.PoseSource.Tracked));
+            Assert.That(Vector3.Distance(displayedLeft.position, leftPosition), Is.LessThan(1e-4f));
+            Assert.That(Vector3.Distance(displayedRight.position, rightPosition), Is.LessThan(1e-4f));
+            Assert.That(Quaternion.Angle(displayedLeft.rotation, expectedLeftRotation),
+                Is.LessThan(1e-3f));
+            Assert.That(Quaternion.Angle(displayedRight.rotation, expectedRightRotation),
+                Is.LessThan(1e-3f));
+
+            Assert.That(controller.TryGetSnapshot(SeatedHandSide.Left, out leftSnapshot), Is.True);
+            leftManual = leftSnapshot.Lanes.First(l => l.Source == AuthorizedHandInputSource.Manual);
+            long acceptedLeftRevision = leftManual.Revision;
+            var invalidChannels = leftChannels;
+            invalidChannels.FlexionExtensionRad = double.NaN;
+            Assert.That(controller.SubmitAnatomicalWrist(
+                NeuralifeDemoController.DemoHand.Left, Vector3.one, invalidChannels,
+                out _, out var invalidRefusal), Is.False);
+            Assert.That(invalidRefusal, Is.Not.Empty,
+                "non-finite anatomical input is refused before authorized ingress");
+            Assert.That(controller.TryGetSnapshot(SeatedHandSide.Left, out leftSnapshot), Is.True);
+            leftManual = leftSnapshot.Lanes.First(l => l.Source == AuthorizedHandInputSource.Manual);
+            Assert.That(leftManual.Revision, Is.EqualTo(acceptedLeftRevision));
+            Assert.That(leftManual.WristPositionM, Is.EqualTo(leftPosition).Within(1e-4f));
+            Assert.That(Quaternion.Angle(leftManual.WristRotationXyzw, expectedLeftRotation),
+                Is.LessThan(1e-3f), "refusal leaves accepted left wrist unchanged");
         }
     }
 }
