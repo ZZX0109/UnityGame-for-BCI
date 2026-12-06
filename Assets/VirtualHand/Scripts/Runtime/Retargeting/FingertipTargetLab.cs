@@ -276,38 +276,34 @@ namespace Neuralife.VirtualHand
             if (digit < 0 || digit > 4)
                 throw new ArgumentOutOfRangeException(nameof(digit));
             TryReadCurrentControls(out var currentControls);
-            Vector3 endOffsetWorld = _tipBones != null
-                ? _tipBones[digit].position - _distalBones[digit].position
-                : Vector3.zero;
             if (_provider.UsesNativeProfileControlSpace)
             {
                 Vector3 startWorld = _frame.TransformPoint(
-                    _provider.PredictedFlexTipPositionRoot(
+                    _provider.PredictedFlexEndpointPositionRoot(
                         digit, currentControls, 0f));
-                if (pullWorldM <= 0f) return startWorld + endOffsetWorld;
+                if (pullWorldM <= 0f) return startWorld;
 
                 Vector3 fullyFlexedWorld = _frame.TransformPoint(
-                    _provider.PredictedFlexTipPositionRoot(
+                    _provider.PredictedFlexEndpointPositionRoot(
                         digit, currentControls, 1f));
                 float fullDistance = Vector3.Distance(startWorld, fullyFlexedWorld);
-                if (fullDistance <= pullWorldM) return fullyFlexedWorld + endOffsetWorld;
+                if (fullDistance <= pullWorldM) return fullyFlexedWorld;
 
                 float low = 0f, high = 1f;
                 for (int i = 0; i < 28; i++)
                 {
                     float blend = (low + high) * 0.5f;
                     Vector3 candidate = _frame.TransformPoint(
-                        _provider.PredictedFlexTipPositionRoot(
+                        _provider.PredictedFlexEndpointPositionRoot(
                             digit, currentControls, blend));
                     if (Vector3.Distance(startWorld, candidate) < pullWorldM)
                         low = blend;
                     else
                         high = blend;
                 }
-                Vector3 pulledDistalWorld = _frame.TransformPoint(
-                    _provider.PredictedFlexTipPositionRoot(
+                return _frame.TransformPoint(
+                    _provider.PredictedFlexEndpointPositionRoot(
                         digit, currentControls, (low + high) * 0.5f));
-                return pulledDistalWorld + endOffsetWorld;
             }
 
             Vector3 curlDirWorld = _frame.TransformVector(
@@ -464,19 +460,13 @@ namespace Neuralife.VirtualHand
             var targets = new List<FingertipIkTarget>();
             foreach (var kv in _targets)
             {
-                // The accepted IK provider solves the distal bone origin.
-                // Shift the actual tip goal by the current end-node offset;
-                // polling this provider each Router frame closes that offset
-                // as the distal chain rotates.
-                int digit = kv.Key;
-                Vector3 solverGoalWorld = kv.Value;
-                if (_tipBones != null)
-                {
-                    Vector3 endOffsetWorld = _tipBones[digit].position -
-                                             _distalBones[digit].position;
-                    solverGoalWorld -= endOffsetWorld;
-                }
-                Vector3 solverFrame = _frame.InverseTransformPoint(solverGoalWorld);
+                // Native-profile mode solves the same terminal marker that
+                // users manipulate. Legacy mode keeps distal-bone targets.
+                Vector3 goalWorld = kv.Value;
+                if (!_provider.UsesNativeProfileControlSpace && _tipBones != null)
+                    goalWorld -= _tipBones[kv.Key].position -
+                                 _distalBones[kv.Key].position;
+                Vector3 solverFrame = _frame.InverseTransformPoint(goalWorld);
                 targets.Add(new FingertipIkTarget
                 { Digit = kv.Key, Position = solverFrame });
             }

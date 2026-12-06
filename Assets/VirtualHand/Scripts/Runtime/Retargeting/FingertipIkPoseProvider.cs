@@ -103,6 +103,21 @@ namespace Neuralife.VirtualHand.H05
     /// </summary>
     public sealed class FingertipIkPoseProvider
     {
+        sealed class NativeRigCalibration
+        {
+            public Vector3[] EndOffsetRootOpen;
+            public Vector3[] BasePivotRootOpen;
+            public Vector3[] BaseAxisRootOpen;
+            public int[] BaseControlChannel;
+            public float[] BaseMaxRad;
+            public float[] BaseControlOpen;
+            public float[] BaseControlClosed;
+            public Vector3 PalmPivotRootOpen;
+            public Vector3 PalmAxisRootOpen;
+            public float PalmFlexAngleRad;
+            public float[] OpenControls;
+        }
+
         public const string DataContract = "neuralife.virtual-hand.joint-frame/1.0.0";
 
         const float DefaultDamping = 1e-2f;
@@ -127,6 +142,7 @@ namespace Neuralife.VirtualHand.H05
         readonly float[] _controlOpen, _controlClosed;
         readonly bool _nativeProfileControlSpace;
         readonly bool _coupleSameControlDofs;
+        readonly NativeRigCalibration _nativeCalibration;
 
         // Per-chain fixed geometry (frozen prefab bind localPositions).
         readonly Vector3[][] _chainLocalPos; // per chain: bind localPositions
@@ -145,7 +161,8 @@ namespace Neuralife.VirtualHand.H05
             int[] dofDigit, int[] dofChainIndex, int[] dofAxis,
             FingertipIkRom rom, Vector3[] dofFlexAxisRootOpen,
             int[] dofControlChannel, float[] controlOpen, float[] controlClosed,
-            bool nativeProfileControlSpace, string side,
+            bool nativeProfileControlSpace, NativeRigCalibration nativeCalibration,
+            string side,
             float toleranceM, int maxIterations, float damping, float reachMarginM)
         {
             _chainLocalPos = chainLocalPos;
@@ -162,6 +179,7 @@ namespace Neuralife.VirtualHand.H05
             _controlClosed = controlClosed;
             _nativeProfileControlSpace = nativeProfileControlSpace;
             _coupleSameControlDofs = nativeProfileControlSpace;
+            _nativeCalibration = nativeCalibration;
             _dofCount = dofDigit.Length;
             _side = side;
             _toleranceM = toleranceM;
@@ -191,9 +209,27 @@ namespace Neuralife.VirtualHand.H05
             if (!_nativeProfileControlSpace)
                 return _tipBindWorld[digit];
             var prm = ParametersForDigit(digit, currentControls20);
+            var solved = DofsForDigit(digit);
+            var controls = ControlsForParameters(currentControls20, prm, solved);
             var positions = AllocPositions();
-            ForwardKinematics(prm, positions);
+            ForwardKinematics(prm, positions, new Vector3[5], controls);
             return positions[digit][_tipIndex[digit]];
+        }
+
+        /// <summary>Current calibrated terminal marker in solver space.</summary>
+        public Vector3 PredictedEndpointPositionRoot(
+            int digit, float[] currentControls20)
+        {
+            if (digit < 0 || digit > 4)
+                throw new ArgumentOutOfRangeException(nameof(digit));
+            if (!_nativeProfileControlSpace)
+                return _tipBindWorld[digit];
+            var prm = ParametersForDigit(digit, currentControls20);
+            var solved = DofsForDigit(digit);
+            var controls = ControlsForParameters(currentControls20, prm, solved);
+            var endpoints = new Vector3[5];
+            ForwardKinematics(prm, AllocPositions(), endpoints, controls);
+            return endpoints[digit];
         }
 
         /// <summary>
@@ -203,10 +239,26 @@ namespace Neuralife.VirtualHand.H05
         public Vector3 PredictedFlexTipPositionRoot(
             int digit, float[] currentControls20, float closureBlend)
         {
+            var controls = ControlsAtFlexBlend(
+                digit, currentControls20, closureBlend);
+            return PredictedTipPositionRoot(digit, controls);
+        }
+
+        /// <summary>Predicted terminal marker after a forward flexion blend.</summary>
+        public Vector3 PredictedFlexEndpointPositionRoot(
+            int digit, float[] currentControls20, float closureBlend)
+        {
+            var controls = ControlsAtFlexBlend(
+                digit, currentControls20, closureBlend);
+            return PredictedEndpointPositionRoot(digit, controls);
+        }
+
+        float[] ControlsAtFlexBlend(
+            int digit, float[] currentControls20, float closureBlend)
+        {
             if (digit < 0 || digit > 4)
                 throw new ArgumentOutOfRangeException(nameof(digit));
-            if (!_nativeProfileControlSpace)
-                return _tipBindWorld[digit];
+            if (!_nativeProfileControlSpace) return currentControls20;
             if (!IsFinite(closureBlend) || closureBlend < 0f || closureBlend > 1f)
                 throw new ArgumentOutOfRangeException(nameof(closureBlend));
             if (currentControls20 != null && currentControls20.Length != 20)
@@ -216,7 +268,7 @@ namespace Neuralife.VirtualHand.H05
 
             var controls = currentControls20 != null
                 ? (float[])currentControls20.Clone()
-                : new float[20];
+                : (float[])_nativeCalibration.OpenControls.Clone();
             var visitedChannels = new HashSet<int>();
             for (int dof = 0; dof < _dofCount; dof++)
             {
@@ -232,7 +284,7 @@ namespace Neuralife.VirtualHand.H05
                 controls[channel] = Mathf.Lerp(
                     start, _controlClosed[dof], closureBlend);
             }
-            return PredictedTipPositionRoot(digit, controls);
+            return controls;
         }
 
         /// <summary>
@@ -246,15 +298,18 @@ namespace Neuralife.VirtualHand.H05
                 throw new ArgumentOutOfRangeException(nameof(digit));
             if (!_nativeProfileControlSpace) return Vector3.down;
             var prm = ParametersForDigit(digit, currentControls20);
+            var solved = DofsForDigit(digit);
+            var controls = ControlsForParameters(currentControls20, prm, solved);
             var positions = AllocPositions();
-            ForwardKinematics(prm, positions);
+            var endpoints = new Vector3[5];
+            ForwardKinematics(prm, positions, endpoints, controls);
             var target = new FingertipIkTarget
             {
                 Digit = digit,
-                Position = positions[digit][_tipIndex[digit]],
+                Position = endpoints[digit],
             };
-            float[][] jacobian = BuildJacobian(positions,
-                new[] { target }, prm);
+            float[][] jacobian = BuildJacobian(
+                positions, endpoints, new[] { target }, prm, controls, solved);
             Vector3 direction = Vector3.zero;
             Vector3 largestColumn = Vector3.zero;
             for (int dof = 0; dof < _dofCount; dof++)
@@ -270,6 +325,14 @@ namespace Neuralife.VirtualHand.H05
             return direction.sqrMagnitude > 1e-10f
                 ? direction.normalized
                 : Vector3.zero;
+        }
+
+        HashSet<int> DofsForDigit(int digit)
+        {
+            var solved = new HashSet<int>();
+            for (int dof = 0; dof < _dofCount; dof++)
+                if (_dofDigit[dof] == digit) solved.Add(dof);
+            return solved;
         }
 
         float[] ParametersForDigit(int digit, float[] currentControls20)
@@ -428,6 +491,7 @@ namespace Neuralife.VirtualHand.H05
             var dofControlChannel = new int[dofDigit.Count];
             var controlOpen = new float[dofDigit.Count];
             var controlClosed = new float[dofDigit.Count];
+            NativeRigCalibration nativeCalibration = null;
             if (useNativeProfileControlSpace)
             {
                 if (rom != null)
@@ -439,6 +503,119 @@ namespace Neuralife.VirtualHand.H05
                     throw new ArgumentException(
                         "native profile control space requires 20 open and fist controls",
                         nameof(profile));
+
+                nativeCalibration = new NativeRigCalibration
+                {
+                    EndOffsetRootOpen = new Vector3[5],
+                    BasePivotRootOpen = new Vector3[5],
+                    BaseAxisRootOpen = new Vector3[5],
+                    BaseControlChannel = new int[5],
+                    BaseMaxRad = new float[5],
+                    BaseControlOpen = new float[5],
+                    BaseControlClosed = new float[5],
+                    OpenControls = (float[])profile.openControls.Clone(),
+                };
+                for (int digit = 0; digit < 5; digit++)
+                {
+                    string endName = fingers[digit] + "_03.R_end";
+                    var endBone = FindNativeBone(profile, endName)
+                        ?? throw new ArgumentException(
+                            $"native profile is missing terminal marker {endName}",
+                            nameof(profile));
+                    Transform endTransform = FindByLeaf(resolved, Leaf(endBone.path))
+                        ?? throw new ArgumentException(
+                            $"prefab is missing terminal marker {endBone.path}",
+                            nameof(profile));
+                    nativeCalibration.EndOffsetRootOpen[digit] =
+                        resolved.InverseTransformPoint(endTransform.position) -
+                        tipBindWorld[digit];
+                    chainReachM[digit] +=
+                        nativeCalibration.EndOffsetRootOpen[digit].magnitude;
+
+                    string baseName = digit == 0
+                        ? "thumb_base" : fingers[digit] + "_base";
+                    var baseBone = FindNativeBone(profile, baseName)
+                        ?? throw new ArgumentException(
+                            $"native profile is missing base joint {baseName}",
+                            nameof(profile));
+                    ResolveNativeRotationInRoot(
+                        baseBone, resolved,
+                        out nativeCalibration.BaseAxisRootOpen[digit],
+                        out float baseAngleRad);
+                    Transform baseTransform = FindByLeaf(resolved, Leaf(baseBone.path));
+                    nativeCalibration.BasePivotRootOpen[digit] =
+                        resolved.InverseTransformPoint(baseTransform.position);
+                    int baseControl =
+                        HandRigDriver.NativeFlexControlForName(baseBone.name);
+                    if (baseControl < 0 || baseControl >= 20)
+                        throw new ArgumentException(
+                            $"native profile has no base control for {baseBone.name}",
+                            nameof(profile));
+                    float baseOpen = profile.openControls[baseControl];
+                    float baseClosed = profile.fistControls[baseControl];
+                    if (!IsFinite(baseOpen) || !IsFinite(baseClosed) ||
+                        baseOpen < 0f || baseOpen > 1f ||
+                        baseClosed < 0f || baseClosed > 1f ||
+                        Mathf.Abs(baseClosed - baseOpen) < 1e-6f)
+                        throw new ArgumentException(
+                            $"native base channel {baseControl} has an invalid open/fist range",
+                            nameof(profile));
+                    float baseControlDelta = baseClosed - baseOpen;
+                    if (baseControlDelta < 0f)
+                    {
+                        nativeCalibration.BaseAxisRootOpen[digit] =
+                            -nativeCalibration.BaseAxisRootOpen[digit];
+                        baseControlDelta = -baseControlDelta;
+                    }
+                    nativeCalibration.BaseControlChannel[digit] = baseControl;
+                    nativeCalibration.BaseControlOpen[digit] = baseOpen;
+                    nativeCalibration.BaseControlClosed[digit] = baseClosed;
+                    nativeCalibration.BaseMaxRad[digit] =
+                        baseAngleRad * baseControlDelta;
+                }
+
+                ElenaNativeRigProfile.NativeBone palmBone = null;
+                foreach (var candidate in profile.bones)
+                    if (candidate != null &&
+                        HandRigDriver.NativeFlexControlForName(candidate.name) == -2)
+                    {
+                        palmBone = candidate;
+                        break;
+                    }
+                if (palmBone == null)
+                    throw new ArgumentException(
+                        "native profile has no shared palm-closure joint",
+                        nameof(profile));
+                ResolveNativeRotationInRoot(
+                    palmBone, resolved,
+                    out nativeCalibration.PalmAxisRootOpen,
+                    out nativeCalibration.PalmFlexAngleRad);
+                Transform palmTransform = FindByLeaf(resolved, Leaf(palmBone.path));
+                nativeCalibration.PalmPivotRootOpen =
+                    resolved.InverseTransformPoint(palmTransform.position);
+
+                // MCP flex also moves each finger root through the base and
+                // shared palm joints. Keep that motion inside the geometric
+                // reach bound before certifying a target unreachable.
+                for (int digit = 0; digit < 5; digit++)
+                {
+                    Vector3 chainRoot = chainLocalPos[digit][0];
+                    float baseRadius = Vector3.Distance(
+                        chainRoot, nativeCalibration.BasePivotRootOpen[digit]);
+                    float palmRadius = Vector3.Distance(
+                        chainRoot, nativeCalibration.PalmPivotRootOpen);
+                    if (digit == 0)
+                    {
+                        // The thumb base is not parented to hand.R.001.
+                        chainReachM[digit] += 2f * baseRadius;
+                    }
+                    else
+                    {
+                        // Base movement is at most 2*baseRadius. Palm
+                        // movement is at most 2*(palmRadius + 2*baseRadius).
+                        chainReachM[digit] += 6f * baseRadius + 2f * palmRadius;
+                    }
+                }
 
                 rom = new FingertipIkRom
                 {
@@ -466,31 +643,9 @@ namespace Neuralife.VirtualHand.H05
                             $"native flex channel {control} has an invalid open/fist range",
                             nameof(profile));
 
-                    Quaternion delta = Quaternion.Inverse(nativeBone.openLocal) *
-                                       nativeBone.closedLocal;
-                    if (Quaternion.Dot(delta, Quaternion.identity) < 0f)
-                        delta = new Quaternion(-delta.x, -delta.y, -delta.z, -delta.w);
-                    delta = delta.normalized;
-                    delta.ToAngleAxis(out float angleDeg, out Vector3 localAxis);
-                    if (!IsFinite(angleDeg) || !IsFinite(localAxis) ||
-                        localAxis.sqrMagnitude < 1e-8f)
-                        throw new ArgumentException(
-                            $"native profile has an invalid flex rotation for {nativeBone.name}",
-                            nameof(profile));
-
-                    Transform joint = FindByLeaf(resolved, Leaf(nativeBone.path))
-                        ?? throw new ArgumentException(
-                            $"prefab is missing native flex joint {nativeBone.path}");
-                    if (joint.parent == null)
-                        throw new ArgumentException(
-                            $"native flex joint has no parent frame: {nativeBone.path}");
-                    Vector3 axisInParentOpen = nativeBone.openLocal * localAxis;
-                    Vector3 axisRootOpen = resolved.InverseTransformDirection(
-                        joint.parent.TransformDirection(axisInParentOpen)).normalized;
-                    if (!IsFinite(axisRootOpen) || axisRootOpen.sqrMagnitude < 1e-8f)
-                        throw new ArgumentException(
-                            $"native profile has an invalid root-frame flex axis for {nativeBone.name}",
-                            nameof(profile));
+                    ResolveNativeRotationInRoot(
+                        nativeBone, resolved,
+                        out Vector3 axisRootOpen, out float angleRad);
 
                     dofFlexAxisRootOpen[dof] = axisRootOpen;
                     dofControlChannel[dof] = control;
@@ -503,7 +658,7 @@ namespace Neuralife.VirtualHand.H05
                         dofFlexAxisRootOpen[dof] = -axisRootOpen;
                         controlDelta = -controlDelta;
                     }
-                    rom.MaxRad[dof] = angleDeg * controlDelta * Mathf.Deg2Rad;
+                    rom.MaxRad[dof] = angleRad * controlDelta;
                     if (!IsFinite(rom.MaxRad[dof]) || rom.MaxRad[dof] <= 1e-6f)
                         throw new ArgumentException(
                             $"native profile has no usable flex range for {nativeBone.name}",
@@ -538,7 +693,8 @@ namespace Neuralife.VirtualHand.H05
                 dofDigit.ToArray(), dofChainIndex.ToArray(), dofAxis.ToArray(),
                 rom, dofFlexAxisRootOpen, dofControlChannel, controlOpen,
                 controlClosed, useNativeProfileControlSpace,
-                side, toleranceM, maxIterations, damping, reachMarginM);
+                nativeCalibration, side, toleranceM, maxIterations,
+                damping, reachMarginM);
             provider._rigRoot = resolved;
             provider._tipBindWorld = tipBindWorld; // hour17 r2: frozen tip world positions
             return provider;
@@ -565,6 +721,47 @@ namespace Neuralife.VirtualHand.H05
             return null;
         }
 
+        static ElenaNativeRigProfile.NativeBone FindNativeBone(
+            ElenaNativeRigProfile profile, string semanticName)
+        {
+            foreach (var bone in profile.bones)
+                if (bone != null &&
+                    (ElenaNativeRigProfile.MatchesBone(bone.name, semanticName) ||
+                     ElenaNativeRigProfile.MatchesBone(Leaf(bone.path), semanticName)))
+                    return bone;
+            return null;
+        }
+
+        static void ResolveNativeRotationInRoot(
+            ElenaNativeRigProfile.NativeBone nativeBone, Transform resolved,
+            out Vector3 axisRootOpen, out float angleRad)
+        {
+            Quaternion delta = Quaternion.Inverse(nativeBone.openLocal) *
+                               nativeBone.closedLocal;
+            if (Quaternion.Dot(delta, Quaternion.identity) < 0f)
+                delta = new Quaternion(-delta.x, -delta.y, -delta.z, -delta.w);
+            delta = delta.normalized;
+            delta.ToAngleAxis(out float angleDeg, out Vector3 localAxis);
+            if (!IsFinite(angleDeg) || !IsFinite(localAxis) ||
+                localAxis.sqrMagnitude < 1e-8f)
+                throw new ArgumentException(
+                    $"native profile has an invalid flex rotation for {nativeBone.name}");
+
+            Transform joint = FindByLeaf(resolved, Leaf(nativeBone.path))
+                ?? throw new ArgumentException(
+                    $"prefab is missing native flex joint {nativeBone.path}");
+            if (joint.parent == null)
+                throw new ArgumentException(
+                    $"native flex joint has no parent frame: {nativeBone.path}");
+            Vector3 axisInParentOpen = nativeBone.openLocal * localAxis;
+            axisRootOpen = resolved.InverseTransformDirection(
+                joint.parent.TransformDirection(axisInParentOpen)).normalized;
+            if (!IsFinite(axisRootOpen) || axisRootOpen.sqrMagnitude < 1e-8f)
+                throw new ArgumentException(
+                    $"native profile has an invalid root-frame flex axis for {nativeBone.name}");
+            angleRad = angleDeg * Mathf.Deg2Rad;
+        }
+
         // ---- forward kinematics (bind-frame, fixed lengths) -------------
 
         /// <summary>
@@ -573,16 +770,79 @@ namespace Neuralife.VirtualHand.H05
         /// cached bind offset rotated by the accumulated chain rotation,
         /// never scaled. The chain root is the origin.
         /// </summary>
-        void ForwardKinematics(float[] prm, Vector3[][] outPositions)
+        float[] ControlsForParameters(
+            float[] currentControls20, float[] prm, HashSet<int> solvedDofs)
         {
+            if (!_nativeProfileControlSpace) return currentControls20;
+            var controls = currentControls20 != null
+                ? (float[])currentControls20.Clone()
+                : (float[])_nativeCalibration.OpenControls.Clone();
+            for (int dof = 0; dof < _dofCount; dof++)
+            {
+                if (solvedDofs != null && !solvedDofs.Contains(dof)) continue;
+                float span = _maxRad[dof] - _minRad[dof];
+                float normalized = span > 1e-9f
+                    ? Mathf.Clamp01((prm[dof] - _minRad[dof]) / span)
+                    : 0f;
+                controls[ChannelOf(dof)] = Mathf.Lerp(
+                    _controlOpen[dof], _controlClosed[dof], normalized);
+            }
+            return controls;
+        }
+
+        float NativePalmWeight(float[] controls)
+        {
+            if (!_nativeProfileControlSpace || controls == null) return 0f;
+            return (Mathf.Clamp01(controls[4]) + Mathf.Clamp01(controls[8]) +
+                    Mathf.Clamp01(controls[12]) + Mathf.Clamp01(controls[16])) * 0.25f;
+        }
+
+        float NativeBaseWeight(int digit, float[] controls)
+        {
+            if (!_nativeProfileControlSpace || controls == null) return 0f;
+            int channel = _nativeCalibration.BaseControlChannel[digit];
+            float span = _nativeCalibration.BaseControlClosed[digit] -
+                         _nativeCalibration.BaseControlOpen[digit];
+            return Mathf.Abs(span) < 1e-6f ? 0f : Mathf.Clamp01(
+                (controls[channel] - _nativeCalibration.BaseControlOpen[digit]) / span);
+        }
+
+        void ForwardKinematics(
+            float[] prm, Vector3[][] outPositions, Vector3[] outEndpoints,
+            float[] controls)
+        {
+            Quaternion palm = Quaternion.identity;
+            if (_nativeProfileControlSpace)
+                palm = Quaternion.AngleAxis(
+                    _nativeCalibration.PalmFlexAngleRad * NativePalmWeight(controls) *
+                    Mathf.Rad2Deg,
+                    _nativeCalibration.PalmAxisRootOpen);
             for (int digit = 0; digit < 5; digit++)
             {
                 Vector3[] pos = outPositions[digit];
-                pos[0] = _chainLocalPos[digit][0];
+                Quaternion acc = Quaternion.identity;
+                if (_nativeProfileControlSpace)
+                {
+                    Quaternion digitPalm = digit == 0
+                        ? Quaternion.identity : palm;
+                    Vector3 pivot = _nativeCalibration.BasePivotRootOpen[digit];
+                    Quaternion baseRotation = Quaternion.AngleAxis(
+                        _nativeCalibration.BaseMaxRad[digit] *
+                        NativeBaseWeight(digit, controls) * Mathf.Rad2Deg,
+                        _nativeCalibration.BaseAxisRootOpen[digit]);
+                    Vector3 baseRoot = pivot +
+                        baseRotation * (_chainLocalPos[digit][0] - pivot);
+                    pos[0] = _nativeCalibration.PalmPivotRootOpen +
+                        digitPalm * (baseRoot - _nativeCalibration.PalmPivotRootOpen);
+                    acc = digitPalm * baseRotation;
+                }
+                else
+                {
+                    pos[0] = _chainLocalPos[digit][0];
+                }
                 // Each segment rotates around its own parent joint. Native
                 // axes are stored in the open rig-root frame; postmultiplying
                 // each delta carries descendant axes through their ancestors.
-                Quaternion acc = Quaternion.identity;
                 for (int k = 1; k < pos.Length; k++)
                 {
                     if (k == 1)
@@ -595,6 +855,11 @@ namespace Neuralife.VirtualHand.H05
                     Vector3 offset = _chainLocalPos[digit][k] - _chainLocalPos[digit][k - 1];
                     pos[k] = pos[k - 1] + acc * offset;
                 }
+                if (outEndpoints != null)
+                    outEndpoints[digit] = pos[_tipIndex[digit]] +
+                        acc * (_nativeCalibration != null
+                            ? _nativeCalibration.EndOffsetRootOpen[digit]
+                            : Vector3.zero);
             }
         }
 
@@ -751,11 +1016,14 @@ namespace Neuralife.VirtualHand.H05
             }
 
             var positions = AllocPositions();
+            var endpoints = new Vector3[5];
             var result = new FingertipIkResult();
             var tips = new FingertipIkTipResult[targets.Count];
 
-            ForwardKinematics(prm, positions);
-            float bestResidual = MaxResidual(positions, targets);
+            float[] poseControls = ControlsForParameters(
+                currentControls20, prm, solvedChannels);
+            ForwardKinematics(prm, positions, endpoints, poseControls);
+            float bestResidual = MaxResidual(endpoints, targets);
             float[] best = (float[])prm.Clone();
 
             bool anyCertified = false;
@@ -820,7 +1088,8 @@ namespace Neuralife.VirtualHand.H05
 
                 foreach (var start in starts)
                 {
-                    var outcome = RunDls(start, targets);
+                    var outcome = RunDls(
+                        start, targets, currentControls20, solvedChannels);
                     if (outcome.residual <= _toleranceM)
                     {
                         best = outcome.prm;
@@ -838,7 +1107,9 @@ namespace Neuralife.VirtualHand.H05
             }
 
             // ---- final measurement on the BEST pose ----------------------
-            ForwardKinematics(best, positions);
+            poseControls = ControlsForParameters(
+                currentControls20, best, solvedChannels);
+            ForwardKinematics(best, positions, endpoints, poseControls);
 
             for (int i = 0; i < targets.Count; i++)
             {
@@ -848,9 +1119,9 @@ namespace Neuralife.VirtualHand.H05
                 var tipResult = new FingertipIkTipResult
                 {
                     Digit = t.Digit,
-                    AchievedPosition = positions[t.Digit][_tipIndex[t.Digit]],
+                    AchievedPosition = endpoints[t.Digit],
                     ResidualM = Vector3.Distance(
-                        positions[t.Digit][_tipIndex[t.Digit]], t.Position),
+                        endpoints[t.Digit], t.Position),
                 };
                 if (certified)
                 {
@@ -905,13 +1176,17 @@ namespace Neuralife.VirtualHand.H05
         /// improving steps advance the iterate; a spent model bumps the
         /// Levenberg-Marquardt damping and retries the same pose.</summary>
         (float[] prm, float residual, int iterations) RunDls(
-            float[] start, IList<FingertipIkTarget> targets)
+            float[] start, IList<FingertipIkTarget> targets,
+            float[] currentControls20, HashSet<int> solvedChannels)
         {
             var prm = (float[])start.Clone();
             Project(prm);
             var positions = AllocPositions();
-            ForwardKinematics(prm, positions);
-            float bestResidual = MaxResidual(positions, targets);
+            var endpoints = new Vector3[5];
+            float[] poseControls = ControlsForParameters(
+                currentControls20, prm, solvedChannels);
+            ForwardKinematics(prm, positions, endpoints, poseControls);
+            float bestResidual = MaxResidual(endpoints, targets);
             float[] best = (float[])prm.Clone();
             float damping = _damping;
             int iterations = 0;
@@ -919,15 +1194,19 @@ namespace Neuralife.VirtualHand.H05
             for (int iter = 0; iter < _maxIterations; iter++)
             {
                 iterations = iter + 1;
-                ForwardKinematics(prm, positions);
-                float[][] columns = BuildJacobian(positions, targets, prm);
+                poseControls = ControlsForParameters(
+                    currentControls20, prm, solvedChannels);
+                ForwardKinematics(prm, positions, endpoints, poseControls);
+                float[][] columns = BuildJacobian(
+                    positions, endpoints, targets, prm,
+                    poseControls, solvedChannels);
 
                 int m = targets.Count * 3;
                 var residual = new float[m];
                 int w = 0;
                 foreach (var t in targets)
                 {
-                    Vector3 err = positions[t.Digit][_tipIndex[t.Digit]] - t.Position;
+                    Vector3 err = endpoints[t.Digit] - t.Position;
                     residual[w++] = err.x; residual[w++] = err.y; residual[w++] = err.z;
                 }
 
@@ -950,6 +1229,7 @@ namespace Neuralife.VirtualHand.H05
                 var candidate = (float[])prm.Clone();
                 for (int c = 0; c < _dofCount; c++)
                 {
+                    if (!solvedChannels.Contains(c)) continue;
                     if (_coupleSameControlDofs && !IsRepresentativeDof(c))
                         continue;
                     float dq = 0f;
@@ -958,8 +1238,10 @@ namespace Neuralife.VirtualHand.H05
                 }
                 Project(candidate);
 
-                ForwardKinematics(candidate, positions);
-                float trial = MaxResidual(positions, targets);
+                poseControls = ControlsForParameters(
+                    currentControls20, candidate, solvedChannels);
+                ForwardKinematics(candidate, positions, endpoints, poseControls);
+                float trial = MaxResidual(endpoints, targets);
                 if (trial >= bestResidual)
                 {
                     // Levenberg-Marquardt: a spent model means too little
@@ -978,27 +1260,44 @@ namespace Neuralife.VirtualHand.H05
             return (best, bestResidual, iterations);
         }
 
-        float MaxResidual(Vector3[][] positions, IList<FingertipIkTarget> targets)
+        float MaxResidual(Vector3[] endpoints, IList<FingertipIkTarget> targets)
         {
             float max = 0f;
             foreach (var t in targets)
             {
-                float d = Vector3.Distance(
-                    positions[t.Digit][_tipIndex[t.Digit]], t.Position);
+                float d = Vector3.Distance(endpoints[t.Digit], t.Position);
                 if (d > max) max = d;
             }
             return max;
         }
 
         float[][] BuildJacobian(
-            Vector3[][] positions, IList<FingertipIkTarget> targets, float[] prm)
+            Vector3[][] positions, Vector3[] endpoints,
+            IList<FingertipIkTarget> targets, float[] prm,
+            float[] controls, HashSet<int> solvedChannels)
         {
             int m = targets.Count * 3;
             var columns = new float[_dofCount][];
             var currentAxes = new Vector3[_dofCount];
+            Quaternion palm = Quaternion.identity;
+            if (_nativeProfileControlSpace)
+                palm = Quaternion.AngleAxis(
+                    _nativeCalibration.PalmFlexAngleRad * NativePalmWeight(controls) *
+                    Mathf.Rad2Deg,
+                    _nativeCalibration.PalmAxisRootOpen);
             for (int digit = 0; digit < 5; digit++)
             {
-                Quaternion acc = Quaternion.identity;
+                Quaternion digitPalm = digit == 0
+                    ? Quaternion.identity : palm;
+                Quaternion acc = digitPalm;
+                if (_nativeProfileControlSpace)
+                {
+                    Quaternion baseRotation = Quaternion.AngleAxis(
+                        _nativeCalibration.BaseMaxRad[digit] *
+                        NativeBaseWeight(digit, controls) * Mathf.Rad2Deg,
+                        _nativeCalibration.BaseAxisRootOpen[digit]);
+                    acc = digitPalm * baseRotation;
+                }
                 for (int k = 1; k < _chainLocalPos[digit].Length; k++)
                 {
                     int dof = IndexOfDof(digit, k, 0);
@@ -1012,11 +1311,12 @@ namespace Neuralife.VirtualHand.H05
             for (int c = 0; c < _dofCount; c++)
             {
                 columns[c] = new float[m];
+                if (!solvedChannels.Contains(c)) continue;
                 if (_coupleSameControlDofs && !IsRepresentativeDof(c))
                     continue;
                 int digit = _dofDigit[c];
-                Vector3 tip = positions[digit][_tipIndex[digit]];
-                Vector3 derivative = Vector3.zero;
+                int channel = _dofControlChannel[c];
+                var derivatives = new Vector3[targets.Count];
                 float representativeSpan = _maxRad[c] - _minRad[c];
                 for (int member = 0; member < _dofCount; member++)
                 {
@@ -1028,7 +1328,7 @@ namespace Neuralife.VirtualHand.H05
 
                     int chainIndex = _dofChainIndex[member];
                     Vector3 pivot = positions[digit][chainIndex - 1];
-                    Vector3 r = tip - pivot;
+                    Vector3 r = endpoints[digit] - pivot;
                     Vector3 axis = _dofAxis[member] == 2
                         ? Vector3.up : currentAxes[member];
                     Vector3 memberDerivative = Vector3.Cross(axis, r);
@@ -1036,11 +1336,64 @@ namespace Neuralife.VirtualHand.H05
                         representativeSpan > 1e-9f)
                         memberDerivative *=
                             (_maxRad[member] - _minRad[member]) / representativeSpan;
-                    derivative += memberDerivative;
+                    for (int t = 0; t < targets.Count; t++)
+                        if (targets[t].Digit == digit)
+                            derivatives[t] += memberDerivative;
                 }
+
+                if (_nativeProfileControlSpace)
+                {
+                    // The native base bone shares the MCP flex channel with
+                    // the first chain joint, so that channel moves the chain
+                    // root and also rotates the first segment.
+                    if (_nativeCalibration.BaseControlChannel[digit] == channel &&
+                        representativeSpan > 1e-9f)
+                    {
+                        Quaternion digitPalm = digit == 0
+                            ? Quaternion.identity : palm;
+                        Vector3 basePivot = _nativeCalibration.PalmPivotRootOpen +
+                            digitPalm * (_nativeCalibration.BasePivotRootOpen[digit] -
+                                         _nativeCalibration.PalmPivotRootOpen);
+                        Vector3 baseAxis = digitPalm *
+                            _nativeCalibration.BaseAxisRootOpen[digit];
+                        Vector3 baseDerivative = Vector3.Cross(
+                            baseAxis, endpoints[digit] - basePivot) *
+                            (_nativeCalibration.BaseMaxRad[digit] /
+                             representativeSpan);
+                        for (int t = 0; t < targets.Count; t++)
+                            if (targets[t].Digit == digit)
+                                derivatives[t] += baseDerivative;
+                    }
+
+                    // hand.R.001 follows the mean of the four MCP controls.
+                    // Each targeted MCP therefore moves every target chain
+                    // through the shared palm transform.
+                    if (channel == 4 || channel == 8 ||
+                        channel == 12 || channel == 16)
+                    {
+                        float controlDelta = _controlClosed[c] - _controlOpen[c];
+                        float palmWeightDerivative = representativeSpan > 1e-9f
+                            ? controlDelta / (4f * representativeSpan)
+                            : 0f;
+                        Vector3 palmDerivativeAxis =
+                            _nativeCalibration.PalmAxisRootOpen;
+                        for (int t = 0; t < targets.Count; t++)
+                        {
+                            if (targets[t].Digit == 0) continue;
+                            Vector3 palmDerivative = Vector3.Cross(
+                                palmDerivativeAxis,
+                                endpoints[targets[t].Digit] -
+                                _nativeCalibration.PalmPivotRootOpen) *
+                                (_nativeCalibration.PalmFlexAngleRad *
+                                 palmWeightDerivative);
+                            derivatives[t] += palmDerivative;
+                        }
+                    }
+                }
+
                 for (int t = 0; t < targets.Count; t++)
                 {
-                    if (targets[t].Digit != digit) continue;
+                    Vector3 derivative = derivatives[t];
                     columns[c][t * 3 + 0] = derivative.x;
                     columns[c][t * 3 + 1] = derivative.y;
                     columns[c][t * 3 + 2] = derivative.z;

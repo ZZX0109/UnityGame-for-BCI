@@ -249,7 +249,30 @@ namespace Neuralife.VirtualHand.Tests
                     useNativeProfileControlSpace: true);
 
                 var open = (float[])profile.openControls.Clone();
-                Vector3 openIndexTip = provider.TipBindPosition(1);
+                Vector3 openIndexTip = provider.PredictedEndpointPositionRoot(1, open);
+                Transform indexEnd = null;
+                foreach (var child in instance.GetComponentsInChildren<Transform>(true))
+                    if (ElenaNativeRigProfile.MatchesBone(
+                            child.name, "index_03.R_end"))
+                    {
+                        indexEnd = child;
+                        break;
+                    }
+                Assert.That(indexEnd, Is.Not.Null,
+                    "the native fingertip marker is present in the prefab");
+                Vector3 capturedOpenEnd = provider.SolverFrame.InverseTransformPoint(
+                    indexEnd.position);
+                Assert.That(Vector3.Distance(openIndexTip, capturedOpenEnd),
+                    Is.LessThan(1e-5f),
+                    "calibrated open FK matches the actual terminal marker");
+                Vector3 openThumbEnd = provider.PredictedEndpointPositionRoot(0, open);
+                var indexMcpClosed = (float[])open.Clone();
+                indexMcpClosed[4] = profile.fistControls[4];
+                Vector3 thumbWithIndexMcpClosed =
+                    provider.PredictedEndpointPositionRoot(0, indexMcpClosed);
+                Assert.That(Vector3.Distance(openThumbEnd, thumbWithIndexMcpClosed),
+                    Is.LessThan(1e-6f),
+                    "the shared non-thumb palm joint does not move the thumb");
                 var result = provider.SolveTargets(
                     new[] { Target(1, openIndexTip.x, openIndexTip.y, openIndexTip.z) },
                     open);
