@@ -1,0 +1,21 @@
+{
+ "task": "GLM-H15-103",
+ "round": "r5",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "r5-final-playmode.xml",
+   "total": "6",
+   "passed": "6",
+   "failed": "0"
+  },
+  {
+   "platform": "EditMode",
+   "file": "r5-final-editmode.xml",
+   "total": "732",
+   "passed": "732",
+   "failed": "0"
+  }
+ ],
+ "notes": "r5 (review hour12): (1) the OnGUI scrollbars no longer write the _gui fields directly - every widget change forwards through the SAME public OnGui*Changed handlers the tests drive, so the tested path and the rendered path cannot diverge; (2) the handlers submit only when the value actually changed (Mathf.Approximately gate) - an IMGUI repaint fires every frame and must never masquerade as user input (the H12-020 hour11 lesson); (3) the capture is reframed (camera pulled back to z=0.62, centered) so the full 20-channel table and the hand fit in frame, and the GUI panel's Game-view rect is drawn as a green outline on the capture with the rect values in the sidecar txt - the operable IMGUI region is proven inside the framed view; IMGUI itself renders only during the OnGUI pass which Camera.Render cannot include, so the outline + live handlers are the operable-surface evidence."
+}

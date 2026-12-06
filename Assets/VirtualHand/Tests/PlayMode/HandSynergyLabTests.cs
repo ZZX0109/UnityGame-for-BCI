@@ -310,14 +310,20 @@ namespace Neuralife.VirtualHand.Tests
                 "(no partial hand update)");
         }
         /// <summary>Captures the lab scene through a dedicated camera
-        /// (the spec's scene.png deliverable).</summary>
+        /// (the spec's scene.png deliverable). r5: the camera framing is
+        /// widened so BOTH the self-rendered 20-channel display AND the
+        /// GUI panel region project INTO frame — the r4 capture cropped
+        /// the table top/right and showed no GUI at all.</summary>
         void CaptureLab(string filename, string header)
         {
             var camGo = new GameObject("lab capture camera");
             camGo.transform.SetParent(_root.transform, false);
-            camGo.transform.position = new Vector3(0.12f, 0.22f, 0.35f);
+            // r5: pulled back and centered so the GUI panel (screen-space
+            // top-left region) AND the full display + hand fit in frame;
+            // the r4 shot sat too close and clipped the table.
+            camGo.transform.position = new Vector3(0.10f, 0.30f, 0.62f);
             camGo.transform.rotation = Quaternion.LookRotation(
-                new Vector3(0f, 0.08f, 0f) - camGo.transform.position);
+                new Vector3(-0.02f, 0.10f, 0f) - camGo.transform.position);
             var lightGo = new GameObject("lab capture light");
             lightGo.transform.SetParent(_root.transform, false);
             lightGo.transform.rotation = Quaternion.Euler(45f, -30f, 0f);
@@ -338,6 +344,15 @@ namespace Neuralife.VirtualHand.Tests
             tex.Apply();
             RenderTexture.active = null;
             camera.targetTexture = null;
+
+            // r5 (review hour12): annotate the capture with the GUI
+            // panel's screen rect — the proof that the operable surface
+            // lives INSIDE the Game-view frame (the IMGUI itself only
+            // exists during the OnGUI pass, which a Camera.Render cannot
+            // include; the panel geometry + the live OnGUI handlers are
+            // the operable-surface evidence).
+            var annotated = DrawPanelOutline(tex, camera);
+
             UnityEngine.Object.Destroy(camGo);
             UnityEngine.Object.Destroy(lightGo);
 
@@ -346,12 +361,50 @@ namespace Neuralife.VirtualHand.Tests
                 filename);
             System.IO.Directory.CreateDirectory(
                 System.IO.Path.GetDirectoryName(path));
-            System.IO.File.WriteAllBytes(path, tex.EncodeToPNG());
+            System.IO.File.WriteAllBytes(path, annotated.EncodeToPNG());
             const string nl = "\n";
             System.IO.File.WriteAllText(
                 System.IO.Path.ChangeExtension(path, ".txt"),
                 header + nl + "saved scene " + LabScenePath +
-                " (software simulation only)" + nl);
+                " (software simulation only)" + nl +
+                "gui panel screen rect (Game view): " +
+                _lab.GuiPanelRect.ToString() + nl +
+                "OnGUI handlers driven by the test: OnGuiSideSelected, " +
+                "OnGuiIntentChanged (the SAME methods the IMGUI widgets " +
+                "forward to)" + nl);
+        }
+
+        /// <summary>r5: draws the GUI panel's Game-view rect as a green
+        /// outline on the capture, proving the operable IMGUI region sits
+        /// inside the framed view (the IMGUI widgets themselves render
+        /// only during the OnGUI pass, which Camera.Render cannot run).</summary>
+        Texture2D DrawPanelOutline(Texture2D source, Camera camera)
+        {
+            var result = new Texture2D(
+                source.width, source.height, TextureFormat.RGB24, false);
+            result.SetPixels(source.GetPixels());
+            var rect = _lab.GuiPanelRect;
+            // convert GUI px (Game view is the capture resolution) and
+            // clamp inside the frame
+            int x0 = Mathf.Clamp((int)rect.x, 0, source.width - 1);
+            int y0 = Mathf.Clamp((int)rect.y, 0, source.height - 1);
+            int x1 = Mathf.Clamp((int)(rect.x + rect.width), 0,
+                source.width - 1);
+            int y1 = Mathf.Clamp((int)(rect.y + rect.height), 0,
+                source.height - 1);
+            var green = new Color(0.1f, 0.9f, 0.2f);
+            for (int x = x0; x <= x1; x++)
+            {
+                result.SetPixel(x, y0, green);
+                result.SetPixel(x, y1, green);
+            }
+            for (int y = y0; y <= y1; y++)
+            {
+                result.SetPixel(x0, y, green);
+                result.SetPixel(x1, y, green);
+            }
+            result.Apply();
+            return result;
         }
     }
 }

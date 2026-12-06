@@ -462,20 +462,33 @@ namespace Neuralife.VirtualHand.Experiments.Synergy
             GUILayout.BeginArea(_guiRect);
             GUILayout.Label("Hand Synergy Lab (operable)", GUI.skin.box);
 
+            // r5 (review hour12): the scrollbars NO LONGER write the _gui
+            // fields directly — every widget change forwards through the
+            // SAME public handlers the tests drive, so the tested path and
+            // the rendered path cannot diverge again. The handlers only
+            // SUBMIT when the value actually changed (an IMGUI repaint
+            // fires every frame; H12-020's hour11 row shows why repaint-
+            // counting must never masquerade as user input).
             GUILayout.Label("user intent axis: " +
                 _guiIntent.ToString("F2"));
-            _guiIntent = GUILayout.HorizontalScrollbar(
+            var newIntent = GUILayout.HorizontalScrollbar(
                 _guiIntent, 0.05f, 0f, 1f);
+            if (!Mathf.Approximately(newIntent, _guiIntent))
+                OnGuiIntentChanged(newIntent);
 
             GUILayout.Label("assistance axis: " +
                 _guiAssist.ToString("F2"));
-            _guiAssist = GUILayout.HorizontalScrollbar(
+            var newAssist = GUILayout.HorizontalScrollbar(
                 _guiAssist, 0.05f, 0f, 1f);
+            if (!Mathf.Approximately(newAssist, _guiAssist))
+                OnGuiAssistChanged(newAssist);
 
             GUILayout.Label("authority: " +
                 _guiAuthority.ToString("F2"));
-            _guiAuthority = GUILayout.HorizontalScrollbar(
+            var newAuthority = GUILayout.HorizontalScrollbar(
                 _guiAuthority, 0.05f, 0f, 1f);
+            if (!Mathf.Approximately(newAuthority, _guiAuthority))
+                OnGuiAuthorityChanged(newAuthority);
 
             GUILayout.BeginHorizontal();
             if (GUILayout.Toggle(_guiSide == SeatedHandSide.Left,
