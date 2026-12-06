@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="4" result="Passed" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-06 19:39:28Z" end-time="2026-12-06 19:39:28Z" duration="0.0418506">
+  <test-suite type="TestSuite" id="1816" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="713" result="Passed" start-time="2026-12-06 19:39:28Z" end-time="2026-12-06 19:39:28Z" duration="0.041851" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2615" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/_codex-anatomical-lab-recheck-20261207/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="663" result="Passed" start-time="2026-12-06 19:39:28Z" end-time="2026-12-06 19:39:28Z" duration="0.033070" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="74632" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2616" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="661" result="Passed" start-time="2026-12-06 19:39:28Z" end-time="2026-12-06 19:39:28Z" duration="0.032581" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2617" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="661" result="Passed" start-time="2026-12-06 19:39:28Z" end-time="2026-12-06 19:39:28Z" duration="0.029662" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2619" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="636" result="Passed" start-time="2026-12-06 19:39:28Z" end-time="2026-12-06 19:39:28Z" duration="0.026619" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1912" name="AnatomicalHandResponseLabTests" fullname="Neuralife.VirtualHand.Tests.AnatomicalHandResponseLabTests" classname="Neuralife.VirtualHand.Tests.AnatomicalHandResponseLabTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-06 19:39:28Z" end-time="2026-12-06 19:39:28Z" duration="0.022520" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="ParameterizedMethod" id="1917" name="CompareMeshPoints_RejectsMismatchedOrOutOfRangeTopology" fullname="Neuralife.VirtualHand.Tests.AnatomicalHandResponseLabTests.CompareMeshPoints_RejectsMismatchedOrOutOfRangeTopology" classname="Neuralife.VirtualHand.Tests.AnatomicalHandResponseLabTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-06 19:39:28Z" end-time="2026-12-06 19:39:28Z" duration="0.012293" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1915" name="CompareMeshPoints_RejectsMismatchedOrOutOfRangeTopology(2)" fullname="Neuralife.VirtualHand.Tests.AnatomicalHandResponseLabTests.CompareMeshPoints_RejectsMismatchedOrOutOfRangeTopology(2)" methodname="CompareMeshPoints_RejectsMismatchedOrOutOfRangeTopology" classname="Neuralife.VirtualHand.Tests.AnatomicalHandResponseLabTests" runstate="Runnable" seed="2131313821" result="Passed" start-time="2026-12-06 19:39:28Z" end-time="2026-12-06 19:39:28Z" duration="0.007212" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1916" name="CompareMeshPoints_RejectsMismatchedOrOutOfRangeTopology(3)" fullname="Neuralife.VirtualHand.Tests.AnatomicalHandResponseLabTests.CompareMeshPoints_RejectsMismatchedOrOutOfRangeTopology(3)" methodname="CompareMeshPoints_RejectsMismatchedOrOutOfRangeTopology" classname="Neuralife.VirtualHand.Tests.AnatomicalHandResponseLabTests" runstate="Runnable" seed="899106656" result="Passed" start-time="2026-12-06 19:39:28Z" end-time="2026-12-06 19:39:28Z" duration="0.000071" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-case id="1913" name="CompareMeshPoints_ReportsVertexMotionAndBoundaryStrain" fullname="Neuralife.VirtualHand.Tests.AnatomicalHandResponseLabTests.CompareMeshPoints_ReportsVertexMotionAndBoundaryStrain" methodname="CompareMeshPoints_ReportsVertexMotionAndBoundaryStrain" classname="Neuralife.VirtualHand.Tests.AnatomicalHandResponseLabTests" runstate="Runnable" seed="474614784" result="Passed" start-time="2026-12-06 19:39:28Z" end-time="2026-12-06 19:39:28Z" duration="0.004169" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1914" name="CompareMeshPoints_RigidTranslationDoesNotInventEdgeOrAreaStrain" fullname="Neuralife.VirtualHand.Tests.AnatomicalHandResponseLabTests.CompareMeshPoints_RigidTranslationDoesNotInventEdgeOrAreaStrain" methodname="CompareMeshPoints_RigidTranslationDoesNotInventEdgeOrAreaStrain" classname="Neuralife.VirtualHand.Tests.AnatomicalHandResponseLabTests" runstate="Runnable" seed="829947685" result="Passed" start-time="2026-12-06 19:39:28Z" end-time="2026-12-06 19:39:28Z" duration="0.001668" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

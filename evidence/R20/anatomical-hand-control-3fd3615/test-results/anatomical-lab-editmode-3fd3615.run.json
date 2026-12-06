@@ -1,0 +1,11 @@
+{
+  "tag": "anatomical-lab-editmode-3fd3615",
+  "platform": "EditMode",
+  "assembly": "Neuralife.VirtualHand.Tests",
+  "filter": "AnatomicalHandResponseLabTests",
+  "xml": "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\_codex-anatomical-lab-recheck-20261207\\evidence\\R20\\test-results\\anatomical-lab-editmode-3fd3615.xml",
+  "log": "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\_codex-anatomical-lab-recheck-20261207\\evidence\\R20\\test-results\\anatomical-lab-editmode-3fd3615.log",
+  "exitCode": 0,
+  "startedLocal": "2026-12-07T03:38:40+08:00",
+  "finishedLocal": "2026-12-07T03:39:29+08:00"
+}

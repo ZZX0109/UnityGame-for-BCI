@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-06 19:40:17Z" end-time="2026-12-06 19:40:21Z" duration="3.6681679">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="118" result="Passed" start-time="2026-12-06 19:40:17Z" end-time="2026-12-06 19:40:21Z" duration="3.668168" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1153" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/_codex-anatomical-lab-recheck-20261207/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="118" result="Passed" start-time="2026-12-06 19:40:17Z" end-time="2026-12-06 19:40:21Z" duration="3.660682" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="59880" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1154" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="114" result="Passed" start-time="2026-12-06 19:40:17Z" end-time="2026-12-06 19:40:21Z" duration="3.660213" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1155" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="114" result="Passed" start-time="2026-12-06 19:40:17Z" end-time="2026-12-06 19:40:21Z" duration="3.660045" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1157" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="99" result="Passed" start-time="2026-12-06 19:40:17Z" end-time="2026-12-06 19:40:21Z" duration="3.659767" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1029" name="AnatomicalHandResponseLabPlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.AnatomicalHandResponseLabPlayModeTests" classname="Neuralife.VirtualHand.PlayTests.AnatomicalHandResponseLabPlayModeTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-06 19:40:17Z" end-time="2026-12-06 19:40:21Z" duration="3.658194" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1030" name="LabCapturesRoutedElenaResponseWithoutAddingAWriter" fullname="Neuralife.VirtualHand.PlayTests.AnatomicalHandResponseLabPlayModeTests.LabCapturesRoutedElenaResponseWithoutAddingAWriter" methodname="LabCapturesRoutedElenaResponseWithoutAddingAWriter" classname="Neuralife.VirtualHand.PlayTests.AnatomicalHandResponseLabPlayModeTests" runstate="Runnable" seed="149907506" result="Passed" start-time="2026-12-06 19:40:17Z" end-time="2026-12-06 19:40:21Z" duration="3.652069" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+BASELINE_JSON=C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\Neuralife\AnatomicalHandLab\20261206T194017812Z-a014294d068f48b4a5963a47d168d720.json
+POSE_JSON=C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\Neuralife\AnatomicalHandLab\20261206T194018946Z-2e7954f343fc44e5a40fd685c7957a95.json
+LEFT_RAW_MESH=20261206T194018946Z-2e7954f343fc44e5a40fd685c7957a95-Left.meshbin SHA256=186259fc9d859f9066023179d069848e9d01bfb8218d1ffdfb650bab11467bb4 vertices=16330 triangles=28994 displacementRmsM=0.0008203156 edgeStrainP95=0.02572403
+RIGHT_RAW_MESH=20261206T194018946Z-2e7954f343fc44e5a40fd685c7957a95-Right.meshbin SHA256=e7205de47672722ac7a8d3a337e9b5969bc00c7e4d320bd4dedf28a8f970faba vertices=16330 triangles=28994 displacementRmsM=0
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
