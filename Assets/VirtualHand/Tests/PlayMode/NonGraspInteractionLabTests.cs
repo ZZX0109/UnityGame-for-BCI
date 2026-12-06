@@ -91,6 +91,10 @@ namespace Neuralife.VirtualHand.Tests
             _router.ConfigureTrackedReplay(_provider, left, right);
             _host.SetTrackedSource(_source, trustedDevice: false);
             _host.AuthorizeDeterministicReplayContacts(true);
+            // r5 (review hour13): the GUI's lost-tracking button REALLY
+            // stops the tracked source — the callback is the device
+            // integration seam (the fake source's Running flag here).
+            _runner.SourceStoppedCallback = () => { _source.Running = false; };
             yield return null;
             yield return null;
         }
@@ -287,26 +291,33 @@ namespace Neuralife.VirtualHand.Tests
         [UnityTest]
         public IEnumerator OnGuiChain_ProducesConfirmedEvents_AtUnforeseenPositions()
         {
-            // r4 (review hour12): the user-operable input chain. The
-            // runner's OnGUI panel submits positioned samples through
-            // host.SubmitFingerContact — the SAME production path the
-            // tests' own ConfirmDownAt uses — and the confirmed batch is
-            // the only thing the processors ever see. Driven at an
-            // UNFORESEEN position.
+            // r5 (review hour13): the test drives the RUNNER's PUBLIC GUI
+            // handlers — the exact methods the OnGUI buttons forward to —
+            // NOT the test-private ConfirmDownAt helper. The chain:
+            // target pick -> confirm contact (3 FSM samples) -> confirmed
+            // batch -> press, at an UNFORESEEN position; then the GUI
+            // lost-tracking button REALLY stops the source.
             PlaceObjectsUnforeseen(
                 new Vector3(1.4f, 0.5f, -0.3f), Vector3.zero, Vector3.zero);
             yield return null;
 
-            // the GUI chain: separate, in-zone, in-zone (3 samples) then
-            // the press fires through the confirmed batch
-            yield return ConfirmDownAt(PressObjectId(),
-                new Vector3(1.4f, 0.5f, -0.3f));
+            _runner.OnGuiTargetSelected(PressObjectId());
+            yield return null;
+            _runner.OnGuiConfirmContactClicked(); // separation frame
+            yield return null;
+            _runner.OnGuiConfirmContactClicked(); // in-zone 1
+            yield return null;
+            _runner.OnGuiConfirmContactClicked(); // in-zone 2 -> Down
+            yield return null;
             Assert.That(_runner.pressProcessor.IsPressed, Is.True,
-                "the GUI operable chain pressed the button at an " +
+                "the GUI handler chain pressed the button at an " +
                 "unforeseen position through the Host's FSM");
 
-            // the real-loss terminal from the GUI chain kills the hold
-            _source.Running = false;
+            // the GUI lost-tracking button REALLY stops the source
+            _runner.OnGuiLostTrackingClicked();
+            Assert.That(_source.Running, Is.False,
+                "the lost-tracking button stops the tracked source " +
+                "(real loss, not a fake invalid sample)");
             _clock.AdvanceBy(2.0);
             yield return null;
             yield return null;

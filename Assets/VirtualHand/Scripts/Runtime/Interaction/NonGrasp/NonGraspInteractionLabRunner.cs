@@ -53,13 +53,15 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
         Vector3 _pushDisplacementOrigin;
         Vector3 _slideDisplacementOrigin;
 
-        // ---- r4 (review hour12): a USER-OPERABLE authorized input chain.
-        // The OnGUI panel is the operator's entry into the SAME confirmed-
-        // contact production path: each button submits positioned
-        // FingerContactSamples through host.SubmitFingerContact (epoch/
-        // revision from the routed frame), the Host's FSM confirms them,
-        // and Update's drain is the ONLY thing the processors ever see.
-        // No synthetic FingerContactEvent is ever constructed here.
+        // ---- r4/r5 (reviews hour12/13): a USER-OPERABLE authorized input
+        // chain. The OnGUI panel is the operator's entry into the SAME
+        // confirmed-contact production path: each control submits
+        // positioned FingerContactSamples through host.SubmitFingerContact
+        // (epoch/revision from the routed frame), the Host's FSM confirms
+        // them, and Update's drain is the ONLY thing the processors ever
+        // see. r5 (review hour13): the samples are honestly labeled
+        // InferredContact — a GUI button has NO engine collision query
+        // behind it, so claiming EngineCollision was a provenance lie.
         Vector3 _guiContactPoint = new Vector3(0f, 0.45f, 0f);
         float[] _guiDistances = { 0.05f, -0.01f, -0.01f };
         int _guiStep;
@@ -69,8 +71,10 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
 
         void OnGUI()
         {
-            GUILayout.BeginArea(new Rect(8f, 8f, 240f, 240f));
+            GUILayout.BeginArea(new Rect(8f, 8f, 260f, 300f));
             GUILayout.Label("Non-grasp lab (operable)");
+            GUILayout.Label("samples are GUI-synthesized (InferredContact), "
+                + "NOT engine collisions");
             GUILayout.Label("contact point: " + _guiContactPoint.ToString("F2"));
             _guiContactPoint.x = GUILayout.HorizontalScrollbar(
                 Mathf.Clamp(_guiContactPoint.x, -2f, 2f), 0.1f, -2f, 2f);
@@ -80,40 +84,38 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("push cube"))
             {
-                _guiTargetId = NonGraspInteractionLabBuilder.PushObjectId;
-                _guiStep = 0;
+                OnGuiTargetSelected(NonGraspInteractionLabBuilder.PushObjectId);
             }
             if (GUILayout.Button("slider"))
             {
-                _guiTargetId = NonGraspInteractionLabBuilder.SlideObjectId;
-                _guiStep = 0;
+                OnGuiTargetSelected(NonGraspInteractionLabBuilder.SlideObjectId);
             }
             if (GUILayout.Button("button"))
             {
-                _guiTargetId = NonGraspInteractionLabBuilder.PressObjectId;
-                _guiStep = 0;
+                OnGuiTargetSelected(NonGraspInteractionLabBuilder.PressObjectId);
             }
             GUILayout.EndHorizontal();
 
             if (GUILayout.Button("confirm contact") && _guiTargetId != 0)
             {
-                SubmitGuiSample(_guiDistances[_guiStep % 3]);
-                _guiStep++;
+                OnGuiConfirmContactClicked();
             }
             if (GUILayout.Button("release (separate)") && _guiTargetId != 0)
             {
-                SubmitGuiSample(0.05f);
-                _guiStep = 0;
+                OnGuiReleaseClicked();
             }
             if (GUILayout.Button("lost tracking") && _guiTargetId != 0)
             {
-                // the REAL loss terminal: the operator's source stops
-                // producing — the FSM's Cancel path (Valid=false)
-                SubmitGuiSample(float.NaN);
+                OnGuiLostTrackingClicked();
             }
             GUILayout.Label(_guiStatus);
             GUILayout.EndArea();
         }
+
+        /// <summary>r5: whether the operator stopped the source (the GUI
+        /// "lost tracking" button) — read by the loss test.</summary>
+        public bool SourceStopped => _sourceStopped;
+        bool _sourceStopped;
 
         void SubmitGuiSample(float signedDistance)
         {
@@ -135,11 +137,73 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
                 Point = _guiContactPoint,
                 Normal = Vector3.up,
                 Valid = valid,
-                TruthSource = FingerContactTruthSource.EngineCollision,
+                // r5 (review hour13): a GUI button has no engine query
+                // behind it — honest provenance is InferredContact, never
+                // EngineCollision.
+                TruthSource = FingerContactTruthSource.InferredContact,
             }, epoch, revision);
             _guiStatus = valid
                 ? "sample " + (_guiStep % 3) + " admitted=" + admitted
                 : "loss sample submitted (FSM Cancel path)";
+        }
+
+        // ---- r5 (review hour13): the OnGUI buttons forward to THESE
+        // public handlers — the tests drive the same methods, so the
+        // exercised chain is the real operable chain. ----
+
+        /// <summary>The target-pick buttons' handler.</summary>
+        public void OnGuiTargetSelected(int objectId)
+        {
+            _guiTargetId = objectId;
+            _guiStep = 0;
+        }
+
+        /// <summary>The "confirm contact" button's handler: submits ONE
+        /// FSM-sequence sample (separate / in-zone / in-zone across
+        /// calls).</summary>
+        public void OnGuiConfirmContactClicked()
+        {
+            SubmitGuiSample(_guiDistances[_guiStep % 3]);
+            _guiStep++;
+        }
+
+        /// <summary>The "release" button's handler.</summary>
+        public void OnGuiReleaseClicked()
+        {
+            SubmitGuiSample(0.05f);
+            _guiStep = 0;
+        }
+
+        /// <summary>The "lost tracking" button's handler: REALLY stops
+        /// the tracked source (IsRunning=false) — the same thing a device
+        /// unplug does — instead of sending a fake invalid sample.</summary>
+        public void OnGuiLostTrackingClicked()
+        {
+            _sourceStopped = true;
+            if (_sourceStoppedCallback != null) _sourceStoppedCallback();
+            _guiStatus = "source stopped: real tracking loss";
+        }
+
+        /// <summary>r5: wired by the test to stop the FAKE source; in a
+        /// device integration this is the subsystem stop callback.</summary>
+        public System.Action SourceStoppedCallback
+        {
+            get { return _sourceStoppedCallback; }
+            set { _sourceStoppedCallback = value; }
+        }
+        System.Action _sourceStoppedCallback;
+
+        /// <summary>
+        /// r5 (review hour13): an operable DISPLACEMENT path — the GUI's
+        /// displacement slider feeds the SAME SetUserDisplacement the
+        /// processors consume, so push/slide are completable from the
+        /// interface alone (no test-only call needed).
+        /// </summary>
+        Vector2 _guiDisplacement = Vector2.zero;
+
+        void OnGuiDisplacement(float dx, float dz)
+        {
+            _guiDisplacement = new Vector2(dx, dz);
         }
 
         void Update()
@@ -150,6 +214,15 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
                 // the confirmed batch (once per frame by design).
                 var batch = host.DrainFingerContactEvents();
                 if (batch != null && batch.Length > 0) FeedBatch(batch);
+            }
+            // r5 (review hour13): the GUI's displacement control is the
+            // operable path for push/slide — the held target's processor
+            // consumes it the same way a test's SetUserDisplacement would.
+            if (_guiDisplacement.sqrMagnitude > 0f && _guiTargetId != 0)
+            {
+                SetUserDisplacement(_guiTargetId,
+                    new Vector3(_guiDisplacement.x, 0f, _guiDisplacement.y));
+                _guiDisplacement = Vector2.zero;
             }
             StepAll();
         }

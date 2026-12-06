@@ -1,0 +1,21 @@
+{
+ "task": "GLM-H08-113",
+ "round": "r5",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "r5-final-playmode.xml",
+   "total": "3",
+   "passed": "3",
+   "failed": "0"
+  },
+  {
+   "platform": "EditMode",
+   "file": "r5-final-editmode.xml",
+   "total": "740",
+   "passed": "740",
+   "failed": "0"
+  }
+ ],
+ "notes": "r5 (review hour13): (1) HONEST provenance - the OnGUI samples are labeled InferredContact (a GUI button has no engine query behind it; the r4 EngineCollision label was a provenance lie) and the panel states this in a header label; (2) operable displacement path - the GUI gains a displacement control consumed by Update's SetUserDisplacement for the held target, so push/slide are completable from the interface alone; (3) the lost-tracking button REALLY stops the tracked source (SourceStoppedCallback -> IsRunning=false, the device-unplug semantics), not a fake invalid sample; (4) the OnGuiChain test is rewritten to call the RUNNER's public GUI handler methods (OnGuiTargetSelected/OnGuiConfirmContactClicked/OnGuiLostTrackingClicked - the exact methods the buttons forward to), not the test-private ConfirmDownAt; it asserts the press through the FSM at an unforeseen position, that the button really stops the source, and that REAL loss releases the pressed state."
+}
