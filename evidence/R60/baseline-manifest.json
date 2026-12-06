@@ -1,0 +1,147 @@
+{
+  "task": "Neuralife Upper Limb A; R60 seated/standing-aware arm startup",
+  "worktree": {
+    "path": "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\Game03-upper-limb-r60-standing-startup-20261207",
+    "branch": "codex/upper-limb-game03-r60-standing-startup",
+    "baseCommit": "bdf5d85cb548c2a9437ca7f776a3eeffbc621010",
+    "cleanAtCreation": true,
+    "createdAtLocal": "2026-12-07 02:46:28 +08:00"
+  },
+  "references": {
+    "r59Commit": "bdf5d85cb548c2a9437ca7f776a3eeffbc621010",
+    "r59Implementation": "67869702ce553a0006c043de2cd84825a0d914b3",
+    "game03Base": "50a69610f9e31c1f588e11db49360a1c883a38ef",
+    "r20": "a0fb6473cadd44de2255b57c502783893540dea2",
+    "protectedDirtyIntegrationWorktreeHead": "b8fbd433c06519ba95c3847d489f25c5e634d4ac"
+  },
+  "governance": {
+    "blackboardSha256": "4B3FA39CF7E0D4D35D66E515FDF7FA397255B2EB75AE75E12E8FE7C1110D5212",
+    "readyQueueSha256": "EA3D3193E5863EF1C39EAB6EDF92AEA87D8F5E073C616519FE588043FF1198E4",
+    "formalScheduler": "SAFE_STOP",
+    "formalCycleStarted": false,
+    "localManualDevelopment": "active user goal, isolated worktree only"
+  },
+  "ownership": {
+    "owned": [
+      "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs (R60 mode-aware idle pose initialization)",
+      "Assets/VirtualHand/Tests/PlayMode/UpperLimbR60PostureStartupTests.cs*",
+      "evidence/R60/**"
+    ],
+    "protected": [
+      "Assets/StreetCrossing/Resources/FirstPersonFullBody.prefab",
+      "Assets/StreetCrossing/Scenes/StreetCrossingScene.unity",
+      "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab",
+      "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab",
+      "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab",
+      "Assets/VirtualHand/Models/FullBody/neutral_adult_avatar.fbx",
+      "Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs",
+      "Assets/VirtualHand/Scripts/Runtime/Input/HandInputRouter.cs",
+      "Assets/VirtualHand/Scripts/Runtime/Input/IHandPoseProvider.cs",
+      "Assets/VirtualHand/Scripts/Runtime/Input/ControllerGripPoseProvider.cs",
+      "Assets/VirtualHand/Scripts/Runtime/Body/ElenaWristAligner.cs"
+    ]
+  },
+  "protectedAssetIdentities": [
+    {
+      "path": "Assets/StreetCrossing/Resources/FirstPersonFullBody.prefab",
+      "sha256": "C891D5049174726D9404972FAEC8E3F7FA11DE485AC72BE5C3C196ACF51507DC",
+      "guid": "a48935113e7af7840b0d62fac438835e"
+    },
+    {
+      "path": "Assets/StreetCrossing/Scenes/StreetCrossingScene.unity",
+      "sha256": "31EFA6E1CD53A7EE3ADB98D2CFABF1B8D5A160CEFA07E23D81C7E47FF44EC219",
+      "guid": "a4bd782e05635156889fb9f1f8c3a9a9"
+    },
+    {
+      "path": "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab",
+      "sha256": "5FC52C133B72EC7695EF59C9D4166F39D152A9CF84B0A6615EB94AAA172351E6",
+      "guid": "714ae2fc76729e34b82899778196734d"
+    },
+    {
+      "path": "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab",
+      "sha256": "7F68D05E21CC7328574F220DE51426C69F6E9BE1340DA19D6758CCEAF36F7DBB",
+      "guid": "eb7b1c39537c77148bc2751297aee97d"
+    },
+    {
+      "path": "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab",
+      "sha256": "52A339AD6D84186FDE728AB7D48C05848110716C4375BA7A10E444C9AE3A9905",
+      "guid": "aa867d323980c1349a248d1d48339d3f"
+    },
+    {
+      "path": "Assets/VirtualHand/Models/FullBody/neutral_adult_avatar.fbx",
+      "sha256": "96F985BC1E4597F4437802A3629A4FEEA9511B2035A23AD29E4576743BAB870A",
+      "guid": "bc0657080d058d74da38d7d00f7cb258"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs",
+      "sha256": "95022FC9A1051702997F0362F0E869B72889A99A2B7A5CB89FB806AE3E79D70A",
+      "guid": "c7e730ab17a89cb48a858e714b1c7051"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Input/HandInputRouter.cs",
+      "sha256": "638E612878AB14CEAD8CF840C003A27509719883E15845E96A8779D2C7808E0C",
+      "guid": "b393d3b6efe89ff4694dd89f6c48c4bc"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Input/IHandPoseProvider.cs",
+      "sha256": "8BF0F913E7BAF97C587F842D2BE69427B706D3CE863417B40D4FB15F0C4C64E7",
+      "guid": "0f7e2fbab8c3c8543aa5f0a58eeceaa5"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Input/ControllerGripPoseProvider.cs",
+      "sha256": "8C2E0501C2EF95F3D1DBC2CC548FAA8B8C180911D4B287E7938A1791A07A3A69",
+      "guid": "b18a2199b2155324d877ff2c29bfad0d"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Body/ElenaWristAligner.cs",
+      "sha256": "09B68B0001CBD82B3603B6BEA6A19E69ED3CA2C19F471CF433CB546919CD8E33",
+      "guid": "f3d1fef9062507f44a646d1923d1bb8f"
+    }
+  ],
+  "guidInventory": {
+    "metaCount": 735,
+    "uniqueCount": 735,
+    "duplicateCount": 0,
+    "duplicates": []
+  },
+  "implementationCommit": "f074b2d3ab5e9ebb75e8a204927706b8dde3d6c2",
+  "verification": {
+    "unityVersion": "2022.3.62f3c1",
+    "editMode": {
+      "result": "Passed",
+      "total": 10,
+      "passed": 10,
+      "failed": 0,
+      "xml": "evidence/R60/editmode-body-pose-tests.xml"
+    },
+    "r60PlayMode": {
+      "result": "Passed",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "xml": "evidence/R60/playmode-tests.xml",
+      "runtimeEvidence": "evidence/R60/standing-startup-runtime.json"
+    },
+    "r59RegressionPlayMode": {
+      "result": "Passed",
+      "total": 5,
+      "passed": 5,
+      "failed": 0,
+      "xml": "evidence/R60/R59-regression-playmode-tests.xml"
+    },
+    "r58RegressionPlayMode": {
+      "result": "Passed",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "xml": "evidence/R60/R58-regression-playmode-tests.xml"
+    },
+    "protectedAssetHashComparison": {
+      "result": "Passed",
+      "unchanged": 11,
+      "total": 11
+    },
+    "gitDiffCheck": "Passed"
+  },
+  "productionBoundary": "No changes to scene/prefab/Host/Router/Elena assets; no push, merge, REVIEW_PENDING submission, or formal-cycle activation."
+}

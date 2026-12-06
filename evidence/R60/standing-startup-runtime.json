@@ -1,0 +1,11 @@
+{
+    "baselineCommit": "bdf5d85cb548c2a9437ca7f776a3eeffbc621010",
+    "unityVersion": "2022.3.62f3c1",
+    "simulatedSoftwareOnly": true,
+    "startupPose": "Standing",
+    "leftInputMoveM": 0.13829143345355988,
+    "rightOppositeDriftM": 0.0,
+    "seatedAndStandingModesRestored": true,
+    "leftUpperLengthErrorM": 0.0,
+    "leftForearmLengthErrorM": 0.0
+}
