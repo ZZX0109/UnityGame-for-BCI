@@ -359,6 +359,160 @@ namespace Neuralife.VirtualHand.Tests
             return n;
         }
 
+        /// <summary>r7 (review hour15): the THREE GUI handlers repeated
+        /// for the next target id — the FSM contract (separate, in-zone,
+        /// in-zone) driven ONLY by OnGuiConfirmContactClicked, with a
+        /// routed frame between clicks (the same thing the OnGUI
+        /// screen-space flow produces across frames).</summary>
+        IEnumerator GuiConfirmDown(int objectId)
+        {
+            _runner.OnGuiTargetSelected(objectId);
+            for (int i = 0; i < 3; i++)
+            {
+                yield return RoutedFrame();
+                _runner.OnGuiConfirmContactClicked();
+                yield return RoutedFrame();
+            }
+        }
+
+        /// <summary>r7: close the CURRENT episode the GUI way — TWO
+        /// separated samples (the FSM's exit debounce), both on the
+        /// still-selected object id, exactly what SendTerminal does with
+        /// the same object id.</summary>
+        IEnumerator GuiRelease()
+        {
+            _runner.OnGuiReleaseClicked();
+            yield return RoutedFrame();
+            _runner.OnGuiReleaseClicked();
+            yield return RoutedFrame();
+        }
+
+        [UnityTest]
+        public IEnumerator OnGuiChain_FullThreeOperations_SamePathInferredContact()
+        {
+            // r7 (review hour15): press, push and slide all through the
+            // GUI's OWN InferredContact entry (OnGuiTargetSelected ->
+            // OnGuiConfirmContactClicked x3 -> OnGuiDisplacement drag),
+            // with NO ConfirmDownAt/SendTerminal EngineCollision
+            // injection anywhere in this test. The spec artifacts are
+            // produced here: the ordered contact-motion trace JSON
+            // (ExportTrace) and the before/after scene captures.
+            PlaceObjectsUnforeseen(
+                new Vector3(-1.2f, 0.5f, 0.3f),   // push cube
+                new Vector3(0.1f, 0.2f, -0.6f),   // slider
+                new Vector3(0.9f, 0.5f, 0.7f));   // button
+            yield return RoutedFrame();
+            var evidenceDir = System.IO.Path.Combine(
+                Application.dataPath, "..", "evidence", "GLM-H08-113");
+            System.IO.Directory.CreateDirectory(evidenceDir);
+            CaptureScene(System.IO.Path.Combine(
+                evidenceDir, "scene-r7-before.png"));
+
+            // ---- PRESS (GUI only) ----
+            yield return GuiConfirmDown(PressObjectId());
+            Assert.That(_runner.pressProcessor.IsPressed, Is.True,
+                "GUI InferredContact chain pressed the button");
+
+            // ---- PUSH (GUI only): close the press episode, confirm on
+            // the cube, drag +Y (the contact normal), assert the REAL
+            // cube moved ----
+            yield return GuiRelease();
+            yield return GuiConfirmDown(PushObjectId());
+            Assert.That(_runner.pushProcessor.IsOwner, Is.False,
+                "non-grasp lab: never a grasp owner");
+            var pushBefore = _runner.pushBody.position;
+            _runner.OnGuiDisplacement(0f, 0.04f, 0f);
+            yield return null;                       // Update consumes it
+            _runner.StepAll();
+            yield return new WaitForFixedUpdate();
+            yield return new WaitForFixedUpdate();
+            float pushMove = Vector3.Distance(
+                _runner.pushBody.position, pushBefore);
+            Assert.That(pushMove, Is.GreaterThan(0.0005f),
+                "the GUI InferredContact chain pushed the REAL cube (" +
+                pushMove.ToString("F4") + " m)");
+
+            // ---- SLIDE (GUI only): close the push episode, confirm on
+            // the slider, drag along the tangent (+X) ----
+            yield return GuiRelease();
+            yield return GuiConfirmDown(SlideObjectId());
+            var slideBefore = _runner.slideBody.position;
+            _runner.OnGuiDisplacement(0.15f, 0f, 0f);
+            yield return null;
+            _runner.StepAll();
+            yield return new WaitForFixedUpdate();
+            yield return new WaitForFixedUpdate();
+            float slideMove = Vector3.Distance(
+                _runner.slideBody.position, slideBefore);
+            Assert.That(slideMove, Is.GreaterThan(0.0005f),
+                "the GUI InferredContact chain slid the REAL slider (" +
+                slideMove.ToString("F4") + " m)");
+
+            // ---- spec artifacts: ordered trace JSON + after capture ----
+            var jsonPath = System.IO.Path.Combine(
+                evidenceDir, "contact-motion-trace.json");
+            System.IO.File.WriteAllText(jsonPath, _runner.ExportTrace());
+            CaptureScene(System.IO.Path.Combine(
+                evidenceDir, "scene-r7-after.png"));
+
+            // every GUI contact sample in the trace is marked as such
+            // (honest provenance), the motion commands carry the bounded
+            // forces, and the entries are time-ordered
+            var traceText = System.IO.File.ReadAllText(jsonPath);
+            Assert.That(traceText.Contains("gui-contact-sample"), Is.True,
+                "the trace records the GUI contact samples");
+            Assert.That(traceText.Contains("gui-displacement"), Is.True,
+                "the trace records the GUI displacement drags");
+            Assert.That(traceText.Contains("\"action\":\"push\""), Is.True,
+                "the trace records the push motion command");
+            Assert.That(traceText.Contains("\"graspOwner\":false"),
+                Is.True, "never a grasp owner anywhere in the trace");
+        }
+
+        /// <summary>r7: capture the SAVED scene to a PNG with a TEMP
+        /// camera that FRAMES THE THREE TARGETS (the review rejected the
+        /// r6-style Camera.main capture: after the operations the pushed
+        /// free body can drift right past the fixed camera, filling the
+        /// frame with one cube face). The temp camera looks at the
+        /// bounding sphere of push/slider/button from +Z above, so the
+        /// whole operable lab stays readable wherever the objects drifted.</summary>
+        void CaptureScene(string absolutePath)
+        {
+            var targets = new Transform[] {
+                _runner.pushBody.transform,
+                _runner.slideBody.transform,
+                GameObject.Find("PressButton").transform };
+            var center = Vector3.zero;
+            foreach (var t in targets) center += t.position;
+            center /= targets.Length;
+            float radius = 0.5f;
+            foreach (var t in targets)
+                radius = Mathf.Max(radius, Vector3.Distance(center, t.position) + 0.3f);
+
+            var camGo = new GameObject("r7-capture-cam");
+            var cam = camGo.AddComponent<Camera>();
+            camGo.transform.position = center + new Vector3(0f, radius * 0.7f, radius * 2.2f);
+            camGo.transform.rotation = Quaternion.LookRotation(
+                center - camGo.transform.position, Vector3.up);
+            var distance = radius / Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad)
+                           + radius;
+            camGo.transform.position = center +
+                camGo.transform.rotation * new Vector3(0f, 0f, -distance);
+
+            var tex = RenderTexture.GetTemporary(800, 600, 24);
+            cam.targetTexture = tex;
+            cam.Render();
+            RenderTexture.active = tex;
+            var png = new Texture2D(800, 600, TextureFormat.RGB24, false);
+            png.ReadPixels(new Rect(0, 0, 800, 600), 0, 0);
+            png.Apply();
+            RenderTexture.active = null;
+            System.IO.File.WriteAllBytes(absolutePath, png.EncodeToPNG());
+            Object.Destroy(png);
+            RenderTexture.ReleaseTemporary(tex);
+            Object.Destroy(camGo);
+        }
+
         int PushObjectId() => NonGraspInteractionLabBuilder.PushObjectId;
         int SlideObjectId() => NonGraspInteractionLabBuilder.SlideObjectId;
         int PressObjectId() =>

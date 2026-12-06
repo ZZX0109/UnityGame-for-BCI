@@ -181,6 +181,20 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
             _guiStatus = valid
                 ? "sample " + (_guiStep % 3) + " admitted=" + admitted
                 : "loss sample submitted (FSM Cancel path)";
+            // r7 (review hour15): the ordered contact trace records the
+            // OPERATOR's GUI input too — signed distance in metres, and
+            // the honest InferredContact provenance of the GUI entry.
+            Trace.Add(new NonGraspTraceEntry
+            {
+                Time = Math.Round(Time.timeAsDouble, 4),
+                Finger = "Right/Index",
+                Region = "Tip",
+                ObjectId = _guiTargetId.ToString(),
+                Action = "gui-contact-sample",
+                DisplacementM = signedDistance.ToString("F3"),
+                SimulatedForceN = "-",
+                GraspOwner = false,
+            });
         }
 
         // ---- r5 (review hour13): the OnGUI buttons forward to THESE
@@ -253,6 +267,21 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
         public void OnGuiDisplacement(float dx, float dy, float dz)
         {
             _guiDisplacement += new Vector3(dx, dy, dz);
+            // r7 (review hour15): record the operator's drag delta in the
+            // same ordered trace (the displacement BEFORE the bounded
+            // force command it produces).
+            Trace.Add(new NonGraspTraceEntry
+            {
+                Time = Math.Round(Time.timeAsDouble, 4),
+                Finger = "Right/Index",
+                Region = "-",
+                ObjectId = _guiTargetId.ToString(),
+                Action = "gui-displacement",
+                DisplacementM = "(" + dx.ToString("F3") + ", " +
+                    dy.ToString("F3") + ", " + dz.ToString("F3") + ")",
+                SimulatedForceN = "-",
+                GraspOwner = false,
+            });
         }
 
         /// <summary>
@@ -426,6 +455,47 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
                     GraspOwner = processor.IsOwner, // always false
                 });
             }
+        }
+
+        /// <summary>r7 (review hour15): the ordered interaction trace as
+        /// JSON — the spec artifact contact-motion-trace.json. Entries are
+        /// time-ordered (appends only), each carrying the honest
+        /// provenance of its input (gui-contact-sample /
+        /// gui-displacement / push / slide motion commands with the
+        /// bounded force numbers) and GraspOwner=false everywhere.</summary>
+        public string ExportTrace()
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.Append("{\"objectIdProfile\":{\"push\":");
+            sb.Append(NonGraspInteractionLabBuilder.PushObjectId);
+            sb.Append(",\"slide\":");
+            sb.Append(NonGraspInteractionLabBuilder.SlideObjectId);
+            sb.Append(",\"press\":");
+            sb.Append(NonGraspInteractionLabBuilder.PressObjectId);
+            sb.Append("},\"provenance\":\"gui samples are ");
+            sb.Append("InferredContact (no engine query behind a GUI ");
+            sb.Append("button); motion commands are the accepted ");
+            sb.Append("processors' bounded forces\",\"entries\":[");
+            for (int i = 0; i < Trace.Count; i++)
+            {
+                var t = Trace[i];
+                if (i > 0) sb.Append(',');
+                sb.Append("{\"time\":").Append(t.Time.ToString(
+                    System.Globalization.CultureInfo.InvariantCulture));
+                sb.Append(",\"finger\":\"").Append(t.Finger).Append('"');
+                sb.Append(",\"region\":\"").Append(t.Region).Append('"');
+                sb.Append(",\"objectId\":").Append(t.ObjectId);
+                sb.Append(",\"action\":\"").Append(t.Action).Append('"');
+                sb.Append(",\"displacementM\":\"").Append(t.DisplacementM)
+                    .Append('"');
+                sb.Append(",\"simulatedForceN\":\"").Append(t.SimulatedForceN)
+                    .Append('"');
+                sb.Append(",\"graspOwner\":").Append(t.GraspOwner
+                    ? "true" : "false");
+                sb.Append('}');
+            }
+            sb.Append("]}");
+            return sb.ToString();
         }
 
         /// <summary>

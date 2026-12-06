@@ -1,0 +1,20 @@
+{
+  "task": "GLM-H08-113",
+  "round": "r7",
+  "generated_utc": "2026-12-06T07:44:01.424720+00:00",
+  "suites": [
+    {
+      "name": "playmode_targeted",
+      "total": 4,
+      "passed": 4,
+      "failed": 0,
+      "sha256": "8150ec2bc2443aa1"
+    }
+  ],
+  "spec_artifacts": [
+    "evidence/GLM-H08-113/contact-motion-trace.json",
+    "evidence/GLM-H08-113/scene-r7-before.png",
+    "evidence/GLM-H08-113/scene-r7-after.png"
+  ],
+  "hour15_rework_closure": "same-path GUI InferredContact test (no ConfirmDownAt/SendTerminal in the new test) + ordered contact-motion trace + before/after scene captures with a target-framing camera"
+}
