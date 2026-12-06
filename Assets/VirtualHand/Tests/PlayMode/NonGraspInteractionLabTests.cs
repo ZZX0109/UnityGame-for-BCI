@@ -25,18 +25,35 @@ namespace Neuralife.VirtualHand.Tests
         [UnitySetUp]
         public IEnumerator SetUp()
         {
-            // r1: the lab hierarchy is assembled IN PLACE (the PlayMode
-            // branch of Build — NewScene/SaveScene are editor-only ops).
-            // The committed scene asset + its build-settings registration
-            // are produced by the editor menu path of the same method.
-            NonGraspInteractionLabBuilder.Build();
+            // r2 (review hour08): the SAVED scene asset is the thing under
+            // test — LoadScene(Single) re-opens exactly what a user gets.
+            UnityEngine.SceneManagement.SceneManager.LoadScene(
+                NonGraspInteractionLabBuilder.ScenePath,
+                UnityEngine.SceneManagement.LoadSceneMode.Single);
             yield return null;
+            yield return null;
+            yield return null;
+            var active = UnityEngine.SceneManagement.SceneManager
+                .GetActiveScene();
             _root = GameObject.Find(
                 NonGraspInteractionLabBuilder.RootName);
+            if (_root == null)
+            {
+                // Find misses objects in some test-domain states; scan the
+                // active scene's roots directly (path already asserted).
+                foreach (var go in active.GetRootGameObjects())
+                    if (go.name == NonGraspInteractionLabBuilder.RootName)
+                        _root = go;
+            }
             Assert.That(_root, Is.Not.Null,
-                "the saved NonGraspInteractionLab scene loads");
+                "the lab root survives the scene load (active scene: " +
+                active.path + "; objects: " +
+                active.rootCount + ")");
             _runner = _root.GetComponent<NonGraspInteractionLabRunner>();
             Assert.That(_runner, Is.Not.Null);
+            // r2: processors are plain C# objects — NOT serialized in the
+            // scene; the reopened scene rebuilds them deterministically.
+            _runner.EnsureProcessors();
             Assert.That(_runner.pushProcessor, Is.Not.Null);
             Assert.That(_runner.slideProcessor, Is.Not.Null);
             Assert.That(_runner.pressProcessor, Is.Not.Null);

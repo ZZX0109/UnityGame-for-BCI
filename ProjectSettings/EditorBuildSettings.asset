@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/VirtualHand/Scenes/Diagnostics/NonGraspInteractionLab.unity
+    guid: 7a3a61c394dbfbe4fb6f73bc3cf80ea8
+  - enabled: 1
     path: Assets/VirtualHand/Scenes/NeuralifeDemoHub.unity
     guid: 7c226611bc6af1e41975c89fc795faae
   - enabled: 1

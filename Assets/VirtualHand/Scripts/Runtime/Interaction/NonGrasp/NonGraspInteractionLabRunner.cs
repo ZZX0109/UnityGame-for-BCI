@@ -66,6 +66,33 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
         }
 
         /// <summary>
+        /// r2 (review hour08): the processors are PLAIN C# objects (not
+        /// UnityEngine.Object) — a saved scene cannot serialize them.
+        /// After the saved NonGraspInteractionLab.unity loads, this
+        /// deterministically rebuilds the SAME profiles the builder used
+        /// (push 201 free body, slide 202 constrained to +X, button 203
+        /// one-finger poke) so the reopened scene runs without any editor
+        /// assembly step. Idempotent.
+        /// </summary>
+        public void EnsureProcessors()
+        {
+            if (pushProcessor == null)
+                pushProcessor = new NonGraspMotionProcessor(
+                    new NonGraspMotionTargetProfile(NonGraspInteractionLabBuilder.PushObjectId));
+            if (slideProcessor == null)
+                slideProcessor = new NonGraspMotionProcessor(
+                    new NonGraspMotionTargetProfile(NonGraspInteractionLabBuilder.SlideObjectId)
+                    {
+                        LocalPullAxis = Vector3.right,
+                        PullAxisTolerance = 0.5f,
+                    });
+            if (pressProcessor == null)
+                pressProcessor = new PressPokeProcessor(
+                    new NonGraspActionTarget(NonGraspInteractionLabBuilder.PressObjectId,
+                        requiredFingerCount: 1));
+        }
+
+        /// <summary>
         /// r1: steps BOTH motion processors (bounded force -> the target's
         /// own Rigidbody) and refreshes the trace. Called by Update after
         /// the batch drain and by the acceptance tests after injecting an
