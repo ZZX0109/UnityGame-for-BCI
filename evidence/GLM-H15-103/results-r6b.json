@@ -1,0 +1,14 @@
+{
+ "task": "GLM-H15-103",
+ "round": "r6b",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "r6b-final-playmode.xml",
+   "total": "6",
+   "passed": "6",
+   "failed": "0"
+  }
+ ],
+ "notes": "r6b: the r6 commit failed to stage the regenerated capture because the collateral-revert (git checkout -- evidence/) ran after the copy and restored the old blob. Process fix verified: suite re-run 6/6, the capture's blob hash CHANGES versus HEAD (9db651f -> 3232484), pixel checks confirm the green GUI panel outline in the top-left region (190 sampled hits) and table rows present in the bottom-right (61 non-background hits). Staged individually; no code changes."
+}

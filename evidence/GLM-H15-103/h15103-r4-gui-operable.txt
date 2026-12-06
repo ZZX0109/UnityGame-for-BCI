@@ -1,3 +1,5 @@
 HandSynergyLab r4: REAL GUI handlers drive both hands; panel rect (x:8.00, y:8.00, width:260.00, height:190.00) sized for the Game view; self-rendered 20-channel four-way display offset clear of the hand; text=[synergy lab  seq 2  side Left  authority 1.00
 ch | user_only...]
 saved scene Assets/VirtualHand/Scenes/Diagnostics/HandSynergyLab.unity (software simulation only)
+gui panel screen rect (Game view): (x:8.00, y:8.00, width:260.00, height:190.00)
+OnGUI handlers driven by the test: OnGuiSideSelected, OnGuiIntentChanged (the SAME methods the IMGUI widgets forward to)
