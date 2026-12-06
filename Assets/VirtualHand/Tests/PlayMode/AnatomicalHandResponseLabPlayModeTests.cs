@@ -347,6 +347,44 @@ namespace Neuralife.VirtualHand.PlayTests
 
             Assert.That(lab.TryCapturePose(out string posePath), Is.True, lab.Status);
             TestContext.WriteLine("SYNERGY_POSE_JSON=" + posePath);
+            yield return new WaitForEndOfFrame();
+            Texture2D sceneScreenshot = ScreenCapture.CaptureScreenshotAsTexture();
+            Assert.That(sceneScreenshot, Is.Not.Null, "the running Elena scene must produce a GameView screenshot");
+            try
+            {
+                Color32[] pixels = sceneScreenshot.GetPixels32();
+                int minLuma = 255;
+                int maxLuma = 0;
+                int opaquePixels = 0;
+                for (int pixelIndex = 0; pixelIndex < pixels.Length; pixelIndex++)
+                {
+                    Color32 pixel = pixels[pixelIndex];
+                    if (pixel.a == 0)
+                        continue;
+                    int luma = (pixel.r * 299 + pixel.g * 587 + pixel.b * 114) / 1000;
+                    minLuma = Mathf.Min(minLuma, luma);
+                    maxLuma = Mathf.Max(maxLuma, luma);
+                    opaquePixels++;
+                }
+
+                Assert.That(sceneScreenshot.width, Is.GreaterThanOrEqualTo(640));
+                Assert.That(sceneScreenshot.height, Is.GreaterThanOrEqualTo(360));
+                Assert.That(opaquePixels, Is.GreaterThan(sceneScreenshot.width * sceneScreenshot.height / 4),
+                    "the screenshot must contain a rendered scene rather than a blank frame");
+                Assert.That(maxLuma - minLuma, Is.GreaterThan(24),
+                    "the screenshot must contain visible contrast");
+                string screenshotPath = Path.ChangeExtension(posePath, ".png");
+                File.WriteAllBytes(screenshotPath, sceneScreenshot.EncodeToPNG());
+                Assert.That(File.Exists(screenshotPath), Is.True);
+                TestContext.WriteLine("SCENE_SCREENSHOT_PNG=" + screenshotPath);
+                TestContext.WriteLine("SCENE_SCREENSHOT_SIZE=" + sceneScreenshot.width + "x" +
+                                      sceneScreenshot.height + "; luma=" + minLuma + ".." + maxLuma);
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(sceneScreenshot);
+            }
+
             var pose = JsonUtility.FromJson<AnatomicalHandResponseLab.CaptureBundle>(File.ReadAllText(posePath));
             Assert.That(pose.schema, Is.EqualTo("neuralife.anatomical-hand.response.v3"));
             Assert.That(pose.evidenceGrade, Is.EqualTo("SOFTWARE_REAL_ELENA_SCENE"));
