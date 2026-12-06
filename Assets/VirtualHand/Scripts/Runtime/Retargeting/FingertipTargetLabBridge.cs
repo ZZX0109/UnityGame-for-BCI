@@ -145,13 +145,18 @@ namespace Neuralife.VirtualHand
 
             // The left profile asset may not exist in this baseline; the
             // builder already solved that by binding the right geometry to
-            // the left rig instance (the real left prefab). Same rule here.
+            // the left rig instance. Search only that hand, but calculate in
+            // its unscaled outer frame so mirrored points and axes agree.
             var leftProfile = LoadProfileFromPath(LeftProfilePath);
             var leftProvider = leftProfile != null
                 ? FingertipIkPoseProvider.BuildFromProfile(leftProfile, leftRoot, "L", null,
-                    useNativeProfileControlSpace: true)
+                    useNativeProfileControlSpace: true,
+                    solverFrameOverride: leftRoot.parent,
+                    mirrorAxesInSolverFrame: true)
                 : FingertipIkPoseProvider.BuildFromProfile(rightProfile, leftRoot, "L", null,
-                    useNativeProfileControlSpace: true);
+                    useNativeProfileControlSpace: true,
+                    solverFrameOverride: leftRoot.parent,
+                    mirrorAxesInSolverFrame: true);
             _left = new FingertipTargetLab(leftProvider, "L", leftRoot,
                 leftDriver, leftDistal, leftTips);
         }

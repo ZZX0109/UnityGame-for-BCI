@@ -221,7 +221,10 @@ namespace Neuralife.VirtualHand.PlayTests
             var driver = handRoot.GetComponentInChildren<HandRigDriver>(true);
             return FingertipIkPoseProvider.BuildFromProfile(
                 driver.nativeProfile, handRoot.transform, side, null,
-                useNativeProfileControlSpace: true);
+                useNativeProfileControlSpace: true,
+                solverFrameOverride: side == "L"
+                    ? handRoot.transform.parent : null,
+                mirrorAxesInSolverFrame: side == "L");
         }
 
         static Vector3 PredictNativeEndpointWorld(

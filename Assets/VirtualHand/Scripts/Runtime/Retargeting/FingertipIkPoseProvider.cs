@@ -422,7 +422,9 @@ namespace Neuralife.VirtualHand.H05
             int maxIterations = DefaultMaxIterations,
             float damping = DefaultDamping,
             float reachMarginM = DefaultReachMarginM,
-            bool useNativeProfileControlSpace = false)
+            bool useNativeProfileControlSpace = false,
+            Transform solverFrameOverride = null,
+            bool mirrorAxesInSolverFrame = false)
         {
             if (profile == null || profile.bones == null || profile.bones.Length == 0)
                 throw new ArgumentException("profile must declare bones", nameof(profile));
@@ -441,6 +443,8 @@ namespace Neuralife.VirtualHand.H05
                 // its parent so every chain bone stays visible
                 resolved = rigRoot.parent != null ? rigRoot.parent : rigRoot;
             }
+            Transform coordinateFrame = solverFrameOverride != null
+                ? solverFrameOverride : resolved;
 
             string[] fingers = { "thumb", "index", "middle", "ring", "pinky" };
             var chainLocalPos = new Vector3[5][];
@@ -467,7 +471,7 @@ namespace Neuralife.VirtualHand.H05
                     // position into the rig-root frame gives one coherent
                     // frame where differences ARE the fixed segment vectors.
                     chainLocalPos[digit][k] =
-                        resolved.InverseTransformPoint(bone.position);
+                        coordinateFrame.InverseTransformPoint(bone.position);
                 }
                 tipIndex[digit] = boneIndexes[digit].Length - 1;
                 float reach = 0f;
@@ -554,7 +558,7 @@ namespace Neuralife.VirtualHand.H05
                             $"prefab is missing terminal marker {endBone.path}",
                             nameof(profile));
                     nativeCalibration.EndOffsetRootOpen[digit] =
-                        resolved.InverseTransformPoint(endTransform.position) -
+                        coordinateFrame.InverseTransformPoint(endTransform.position) -
                         tipBindWorld[digit];
                     chainReachM[digit] +=
                         nativeCalibration.EndOffsetRootOpen[digit].magnitude;
@@ -566,12 +570,14 @@ namespace Neuralife.VirtualHand.H05
                             $"native profile is missing base joint {baseName}",
                             nameof(profile));
                     ResolveNativeRotationInRoot(
-                        baseBone, resolved,
-                        out nativeCalibration.BaseAxisRootOpen[digit],
+                        baseBone, resolved, coordinateFrame,
+                        out Vector3 baseAxisRootOpen,
                         out float baseAngleRad);
+                    nativeCalibration.BaseAxisRootOpen[digit] = MirrorSolverAxis(
+                        baseAxisRootOpen, mirrorAxesInSolverFrame);
                     Transform baseTransform = FindByLeaf(resolved, Leaf(baseBone.path));
                     nativeCalibration.BasePivotRootOpen[digit] =
-                        resolved.InverseTransformPoint(baseTransform.position);
+                        coordinateFrame.InverseTransformPoint(baseTransform.position);
                     int baseControl =
                         HandRigDriver.NativeFlexControlForName(baseBone.name);
                     if (baseControl < 0 || baseControl >= 20)
@@ -614,12 +620,14 @@ namespace Neuralife.VirtualHand.H05
                         "native profile has no shared palm-closure joint",
                         nameof(profile));
                 ResolveNativeRotationInRoot(
-                    palmBone, resolved,
-                    out nativeCalibration.PalmAxisRootOpen,
+                    palmBone, resolved, coordinateFrame,
+                    out Vector3 palmAxisRootOpen,
                     out nativeCalibration.PalmFlexAngleRad);
+                nativeCalibration.PalmAxisRootOpen = MirrorSolverAxis(
+                    palmAxisRootOpen, mirrorAxesInSolverFrame);
                 Transform palmTransform = FindByLeaf(resolved, Leaf(palmBone.path));
                 nativeCalibration.PalmPivotRootOpen =
-                    resolved.InverseTransformPoint(palmTransform.position);
+                    coordinateFrame.InverseTransformPoint(palmTransform.position);
 
                 // MCP flex also moves each finger root through the base and
                 // shared palm joints. Keep that motion inside the geometric
@@ -671,10 +679,11 @@ namespace Neuralife.VirtualHand.H05
                             nameof(profile));
 
                     ResolveNativeRotationInRoot(
-                        nativeBone, resolved,
+                        nativeBone, resolved, coordinateFrame,
                         out Vector3 axisRootOpen, out float angleRad);
 
-                    dofFlexAxisRootOpen[dof] = axisRootOpen;
+                    dofFlexAxisRootOpen[dof] = MirrorSolverAxis(
+                        axisRootOpen, mirrorAxesInSolverFrame);
                     dofControlChannel[dof] = control;
                     controlOpen[dof] = open;
                     controlClosed[dof] = closed;
@@ -682,7 +691,7 @@ namespace Neuralife.VirtualHand.H05
                     float controlDelta = closed - open;
                     if (controlDelta < 0f)
                     {
-                        dofFlexAxisRootOpen[dof] = -axisRootOpen;
+                        dofFlexAxisRootOpen[dof] = -dofFlexAxisRootOpen[dof];
                         controlDelta = -controlDelta;
                     }
                     rom.MaxRad[dof] = angleRad * controlDelta;
@@ -722,7 +731,7 @@ namespace Neuralife.VirtualHand.H05
                 controlClosed, useNativeProfileControlSpace,
                 nativeCalibration, side, toleranceM, maxIterations,
                 damping, reachMarginM);
-            provider._rigRoot = resolved;
+            provider._rigRoot = coordinateFrame;
             provider._tipBindWorld = tipBindWorld; // hour17 r2: frozen tip world positions
             return provider;
         }
@@ -760,7 +769,8 @@ namespace Neuralife.VirtualHand.H05
         }
 
         static void ResolveNativeRotationInRoot(
-            ElenaNativeRigProfile.NativeBone nativeBone, Transform resolved,
+            ElenaNativeRigProfile.NativeBone nativeBone, Transform searchRoot,
+            Transform coordinateFrame,
             out Vector3 axisRootOpen, out float angleRad)
         {
             Quaternion delta = Quaternion.Inverse(nativeBone.openLocal) *
@@ -774,19 +784,26 @@ namespace Neuralife.VirtualHand.H05
                 throw new ArgumentException(
                     $"native profile has an invalid flex rotation for {nativeBone.name}");
 
-            Transform joint = FindByLeaf(resolved, Leaf(nativeBone.path))
+            Transform joint = FindByLeaf(searchRoot, Leaf(nativeBone.path))
                 ?? throw new ArgumentException(
                     $"prefab is missing native flex joint {nativeBone.path}");
             if (joint.parent == null)
                 throw new ArgumentException(
                     $"native flex joint has no parent frame: {nativeBone.path}");
             Vector3 axisInParentOpen = nativeBone.openLocal * localAxis;
-            axisRootOpen = resolved.InverseTransformDirection(
+            axisRootOpen = coordinateFrame.InverseTransformDirection(
                 joint.parent.TransformDirection(axisInParentOpen)).normalized;
             if (!IsFinite(axisRootOpen) || axisRootOpen.sqrMagnitude < 1e-8f)
                 throw new ArgumentException(
                     $"native profile has an invalid root-frame flex axis for {nativeBone.name}");
             angleRad = angleDeg * Mathf.Deg2Rad;
+        }
+
+        static Vector3 MirrorSolverAxis(Vector3 axis, bool mirror)
+        {
+            return mirror
+                ? new Vector3(axis.x, -axis.y, -axis.z)
+                : axis;
         }
 
         // ---- forward kinematics (bind-frame, fixed lengths) -------------
