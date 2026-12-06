@@ -1,0 +1,14 @@
+{
+ "task": "GLM-H08-113",
+ "round": "r2",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "nongrasp-r5-targeted.xml",
+   "total": 3,
+   "passed": 3,
+   "failed": 0
+  }
+ ],
+ "notes": "r2 review closure (hour08): the spec-required saved NonGraspInteractionLab.unity is COMMITTED (Scenes/Diagnostics/, build-settings registered on disk) and the PlayMode tests re-open it with LoadScene(Single) - push/slide/press acceptance runs against the reopened asset with real authorized contact input. The processors are plain C# objects a scene cannot serialize; the runner rebuilds the same deterministic builder profiles (push 201 / slide 202 +X / button 203) via EnsureProcessors() after load. Suite 3/3 PlayMode green (confirmed twice: the first 3/3 run generated the committed scene pipeline; this rerun re-proved it for the evidence file)."
+}
