@@ -6,6 +6,7 @@ using System.IO;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 using Neuralife.VirtualHand.Body;
@@ -96,7 +97,10 @@ namespace Neuralife.VirtualHand.PlayTests
             };
 
             yield return RunMidlineCrossing(SeatedHandSide.Left, evidence.left);
+            evidence.leftVisualScreenshotPath = CaptureRuntimeScreenshot("left-cross-midline.png");
             yield return RunMidlineCrossing(SeatedHandSide.Right, evidence.right);
+            evidence.bilateralVisualScreenshotPath = CaptureRuntimeScreenshot("bilateral-cross-midline.png");
+            evidence.graphicsDeviceType = SystemInfo.graphicsDeviceType.ToString();
 
             WriteEvidence("midline-runtime.json", JsonUtility.ToJson(evidence, true));
         }
@@ -555,6 +559,102 @@ namespace Neuralife.VirtualHand.PlayTests
             return IsFinite(pose.position) && IsFinite(pose.rotation);
         }
 
+        string CaptureRuntimeScreenshot(string fileName)
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
+                return string.Empty;
+
+            const int width = 1280;
+            const int height = 720;
+            Transform bodySpace = _controller.bodySpace;
+            Renderer[] subjectRenderers = _root.GetComponentsInChildren<Renderer>(false);
+            bool hasSubjectBounds = false;
+            Bounds subjectBounds = default;
+            foreach (Renderer subjectRenderer in subjectRenderers)
+            {
+                if (!subjectRenderer || !subjectRenderer.enabled)
+                    continue;
+                if (!hasSubjectBounds)
+                {
+                    subjectBounds = subjectRenderer.bounds;
+                    hasSubjectBounds = true;
+                }
+                else
+                {
+                    subjectBounds.Encapsulate(subjectRenderer.bounds);
+                }
+            }
+            Assert.IsTrue(hasSubjectBounds, "The saved body and hands produced no visible renderer bounds.");
+
+            Vector3 viewCenter = subjectBounds.center - bodySpace.up * 0.12f;
+            GameObject cameraObject = new GameObject("R64 evidence camera");
+            GameObject lightObject = new GameObject("R64 evidence light");
+            var camera = cameraObject.AddComponent<Camera>();
+            var light = lightObject.AddComponent<Light>();
+            var renderTexture = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32);
+            Texture2D image = null;
+            RenderTexture previousActive = RenderTexture.active;
+            try
+            {
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = new Color(0.08f, 0.10f, 0.14f, 1f);
+                camera.fieldOfView = 40f;
+                camera.aspect = width / (float)height;
+                camera.nearClipPlane = 0.05f;
+                camera.farClipPlane = 20f;
+                camera.cullingMask = ~0;
+                camera.targetTexture = renderTexture;
+                float verticalDistance = subjectBounds.extents.y / Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad * 0.5f);
+                float horizontalDistance = subjectBounds.extents.x /
+                    (Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad * 0.5f) * camera.aspect);
+                float cameraDistance = Mathf.Max(2.7f, verticalDistance, horizontalDistance) * 1.12f;
+                camera.transform.position = viewCenter + bodySpace.rotation * new Vector3(1.3f, 0.45f, cameraDistance);
+                camera.transform.rotation = Quaternion.LookRotation(
+                    viewCenter - camera.transform.position, bodySpace.up);
+
+                light.type = LightType.Directional;
+                light.intensity = 1.25f;
+                light.transform.rotation = Quaternion.LookRotation(-bodySpace.forward, bodySpace.up);
+
+                camera.Render();
+                RenderTexture.active = renderTexture;
+                image = new Texture2D(width, height, TextureFormat.RGB24, false);
+                image.ReadPixels(new Rect(0, 0, width, height), 0, 0, false);
+                image.Apply(false, false);
+
+                Color32 background = image.GetPixel(0, 0);
+                Color32[] pixels = image.GetPixels32();
+                int foregroundSamples = 0;
+                for (int i = 0; i < pixels.Length; i += 64)
+                {
+                    Color32 pixel = pixels[i];
+                    if (Mathf.Abs(pixel.r - background.r) > 12 ||
+                        Mathf.Abs(pixel.g - background.g) > 12 ||
+                        Mathf.Abs(pixel.b - background.b) > 12)
+                        foregroundSamples++;
+                }
+                Assert.That(foregroundSamples, Is.GreaterThan(100),
+                    "The runtime camera rendered only its clear color; the saved body was not visible.");
+
+                string directory = Path.GetFullPath(Path.Combine(
+                    Application.dataPath, "..", "evidence", "R64", "visuals"));
+                Directory.CreateDirectory(directory);
+                string fullPath = Path.Combine(directory, fileName);
+                File.WriteAllBytes(fullPath, image.EncodeToPNG());
+                return Path.Combine("evidence", "R64", "visuals", fileName).Replace('\\', '/');
+            }
+            finally
+            {
+                RenderTexture.active = previousActive;
+                camera.targetTexture = null;
+                renderTexture.Release();
+                if (image) Object.DestroyImmediate(image);
+                Object.DestroyImmediate(renderTexture);
+                Object.DestroyImmediate(cameraObject);
+                Object.DestroyImmediate(lightObject);
+            }
+        }
+
         void SetSpatialTarget(SeatedHandSide side, Transform target)
         {
             if (side == SeatedHandSide.Left) _controller.leftSpatialTarget = target;
@@ -646,6 +746,9 @@ namespace Neuralife.VirtualHand.PlayTests
         public float positionToleranceM;
         public float orientationToleranceDeg;
         public float minimumCrossMidlineDepthM;
+        public string graphicsDeviceType;
+        public string leftVisualScreenshotPath;
+        public string bilateralVisualScreenshotPath;
         public R64MidlineSideEvidence left;
         public R64MidlineSideEvidence right;
     }
