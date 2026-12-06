@@ -263,6 +263,32 @@ namespace Neuralife.VirtualHand
             return heldByFinger.Remove(finger);
         }
 
+        /// <summary>
+        /// GLM-H17-114 r4 (review hour07): CANCEL is a distinct terminal, not
+        /// a disguised Up — a terminal the system closes itself (tracking
+        /// loss, host taking the contact away) releases the finger's hold
+        /// and is counted in cancelledCount. The typed text stays
+        /// append-only (the Down legitimately typed its character; Cancel
+        /// releases the hold, it does not rewrite history).
+        /// </summary>
+        public bool Cancel(KeyboardLab.Finger finger, long episodeId)
+        {
+            char held;
+            if (!heldByFinger.TryGetValue(finger, out held))
+            {
+                return false;
+            }
+            long liveEpisode;
+            if (!fingerLiveEpisode.TryGetValue(finger, out liveEpisode) || liveEpisode != episodeId)
+            {
+                staleUpCount++;
+                return false;
+            }
+            cancelledCount++;
+            fingerLiveEpisode.Remove(finger);
+            return heldByFinger.Remove(finger);
+        }
+
         public bool Backspace()
         {
             if (typed.Length == 0)

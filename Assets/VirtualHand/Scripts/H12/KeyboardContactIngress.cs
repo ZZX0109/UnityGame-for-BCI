@@ -123,6 +123,29 @@ namespace Neuralife.VirtualHand
             return buffer.Up(finger, episodeId);
         }
 
+        /// <summary>
+        /// GLM-H17-114 r4 (review hour07): handles a CANCELLED contact
+        /// terminal as its own path — a terminal the system closes itself
+        /// (tracking loss, epoch change, host reclaiming the contact).
+        /// Distinct from a normal Up: only the live episode's Cancel
+        /// releases the hold, and the ingress's cancelledCount is
+        /// incremented (Up never touches it), so receipts can prove the
+        /// two terminals were routed differently.
+        /// </summary>
+        public bool HandleContactCancel(long episodeId, KeyboardLab.Finger finger)
+        {
+            long liveId;
+            if (!liveEpisodes.TryGetValue(finger, out liveId) || liveId != episodeId)
+            {
+                staleUpCount++;
+                return false;
+            }
+            liveEpisodes.Remove(finger);
+            bool released = buffer.Cancel(finger, episodeId);
+            if (released) cancelledCount++;
+            return released;
+        }
+
         /// <summary>Typed diagnostic counters for the machine-readable receipt.</summary>
         public void Counters(out int confirmed, out int duplicate, out int missed, out int cancelled, out int staleUp)
         {
