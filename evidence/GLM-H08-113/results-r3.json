@@ -1,0 +1,21 @@
+{
+ "task": "GLM-H08-113",
+ "round": "r3",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "r3-final-playmode.xml",
+   "total": "2",
+   "passed": "2",
+   "failed": "0"
+  },
+  {
+   "platform": "EditMode",
+   "file": "r3-final-editmode.xml",
+   "total": "740",
+   "passed": "740",
+   "failed": "0"
+  }
+ ],
+ "notes": "r3 (review hour10): (1) the runtime injection seam is GONE from the public surface - NonGraspInteractionLabRunner.RunProcessorFeed is now internal (reachable only by the test assembly through the project's existing InternalsVisibleTo('Neuralife.VirtualHand.PlayTests')); the ONLY production feed is the Host's confirmed batch drained in Update. (2) The PlayMode tests no longer fabricate FingerContactEvents: they arm the saved scene's own Host with the declared synthetic tracked source through the public ConfigureTrackedReplay seam (Elena L/R rigs with correct mirror flags), then produce every interaction END-TO-END - host.SubmitFingerContact with epoch/revision from TryGetContactFrame, NeedsSeparation cleared, two in-zone frames confirming Down, exit debounce for the terminal - and the runner drains the CONFIRMED batch. (3) Press/push/slide all fire at UNPRESEEN placements, and the tracking-loss counterexample proves the FSM-closed episode emits no late force command."
+}

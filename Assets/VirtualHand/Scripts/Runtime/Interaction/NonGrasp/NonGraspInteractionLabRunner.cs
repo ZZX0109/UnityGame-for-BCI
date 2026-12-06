@@ -192,14 +192,15 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
         }
 
         /// <summary>
-        /// r1 (test seam): routes ONE event to the processor owning the
-        /// object id — the same dispatch rule FeedBatch's per-object fan-
-        /// out follows, exposed so acceptance tests can inject authorized
-        /// events deterministically without synthesizing the whole frame
-        /// pipeline. The press processor also consumes through its own
-        /// ConsumeAuthorizedEvents (pre-validated, watermarked).
+        /// r3 (review hour10): RESTRICTED injection seam. This was public,
+        /// which let ANY runtime code drive the accepted processors with
+        /// fabricated events outside the Host's sole contact authority.
+        /// Now internal: reachable only by the test assembly through the
+        /// project's InternalsVisibleTo — production callers have no
+        /// access, and the ONLY production feed is the Host's confirmed
+        /// batch drained in Update.
         /// </summary>
-        public void RunProcessorFeed(int objectId, FingerContactEvent e)
+        internal void RunProcessorFeed(int objectId, FingerContactEvent e)
         {
             var single = new FingerContactEvent[] { e };
             if (pressProcessor != null && pressProcessor.ObjectId == objectId)
