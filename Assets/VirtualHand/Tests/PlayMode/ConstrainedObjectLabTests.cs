@@ -1,9 +1,12 @@
-// GLM-H08-115: the accepted NonGraspMotionProcessor is driven directly
-// with authorized contact events (the accepted contact event shape) and
-// its bounded force commands flow through the thin task-owned adapter
-// into Unity physics: a HingeJoint door and an axis-constrained drawer.
-// No prescribed trajectory: the joint limits and the engine produce the
-// response; the tests assert the ACTUAL gate (angle/displacement).
+// GLM-H08-115 r2 (review hour17): the SAVED scene is driven END-TO-END
+// through its OWN runtime chain: the GUI handlers submit positioned
+// FingerContactSamples through the scene Host's authorized ingress (the
+// FSM confirms), Update drains the confirmed batch into the ACCEPTED
+// NonGraspMotionProcessors, and the thin adapter applies the bounded
+// commands at the confirmed contact points. The tests drive ONLY the
+// public GUI handlers (the same methods the OnGUI buttons call) - no
+// direct processor/ApplyForceCommand scene-bypass calls. The
+// ManualHandStreamClock is the ONLY test seam (determinism).
 using System.Collections;
 using NUnit.Framework;
 using UnityEngine;
@@ -12,6 +15,8 @@ using UnityEngine.TestTools;
 using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.Interaction;
 using Neuralife.VirtualHand.Interaction.NonGrasp;
+using Neuralife.VirtualHand.StreamTime;
+using Neuralife.VirtualHand.Tracking;
 
 namespace Neuralife.VirtualHand.Tests
 {
@@ -19,6 +24,11 @@ namespace Neuralife.VirtualHand.Tests
     {
         GameObject _root;
         ConstrainedObjectLabAdapter _adapter;
+        VirtualHandHost _host;
+        ConstrainedLabReplaySource _source;
+        ManualHandStreamClock _clock;
+        XRHandsPoseProvider _provider;
+        HandInputRouter _router;
 
         [UnitySetUp]
         public IEnumerator SetUp()
@@ -43,15 +53,24 @@ namespace Neuralife.VirtualHand.Tests
                 active.path + ")");
             _adapter = _root.GetComponent<ConstrainedObjectLabAdapter>();
             Assert.That(_adapter, Is.Not.Null);
-            // processors are plain C# objects - the reopened scene
-            // rebuilds them deterministically (H08-113 pattern)
-            _adapter.EnsureProcessors();
-            Assert.That(_adapter.hingeProcessor, Is.Not.Null,
-                "the reopened scene rebuilt the hinge processor");
-            Assert.That(_adapter.drawerProcessor, Is.Not.Null,
-                "the reopened scene rebuilt the drawer processor");
-            Assert.That(_adapter.hingeBody, Is.Not.Null);
-            Assert.That(_adapter.drawerBody, Is.Not.Null);
+            _host = _adapter.host;
+            Assert.That(_host, Is.Not.Null,
+                "the saved scene wires its own Host authority");
+
+            // the scene's OWN tracked chain (r2 builder): adopt it, inject
+            // ONLY the manual stream clock, then rebind the plain-C#
+            // replay source through the production seams
+            _provider = _host.inputRouter != null
+                ? _host.inputRouter.TrackedSource : null;
+            Assert.That(_provider, Is.Not.Null,
+                "the saved scene carries its own tracked provider");
+            _clock = new ManualHandStreamClock();
+            _provider.SetStreamClock(_clock);
+            _adapter.EnsureTrackedWiring();
+            _source = _adapter.LabSource;
+            Assert.That(_source, Is.Not.Null,
+                "EnsureTrackedWiring rebound a live replay source");
+            _router = _host.inputRouter;
         }
 
         [UnityTearDown]
@@ -60,161 +79,97 @@ namespace Neuralife.VirtualHand.Tests
             yield return null;
         }
 
-        static ulong _sequence;
-
-        /// <summary>Feeds ONE authorized contact event (confirmed in-zone
-        /// Down) into the processor — the ACCEPTED event shape, the same
-        /// struct the Host's confirmed batch carries. Sequence is globally
-        /// monotonic (the accepted contract).</summary>
-        FingerContactEvent ConfirmedDown(int objectId, Vector3 point)
+        IEnumerator RoutedFrame()
         {
-            return new FingerContactEvent
+            _clock.AdvanceBy(1d / 60d);
+            _provider.PollFromSource();
+            _router.RouteInputForTesting(1f / 60f, Time.frameCount);
+            yield return null;
+        }
+
+        /// <summary>The GUI three-sample FSM sequence on a target: pick ->
+        /// confirm x3 (separate / in-zone / in-zone) - the tested path IS
+        /// the rendered path (r2, review hour17).</summary>
+        IEnumerator GuiConfirmDown(int objectId)
+        {
+            _adapter.OnGuiTargetSelected(objectId);
+            for (int i = 0; i < 3; i++)
             {
-                Type = FingerContactEventType.Down,
-                Hand = FingerContactHand.Right,
-                Finger = FingerContactFinger.Index,
-                ObjectId = objectId,
-                Point = point,
-                Normal = Vector3.up,
-                Time = Time.timeAsDouble,
-                Sequence = ++_sequence,
-                TruthSource = FingerContactTruthSource.EngineCollision,
-                Region = FingerContactRegion.Tip,
-            };
-        }
-
-        /// <summary>TWO UNFORESEEN placements: both objects moved AFTER
-        /// the scene loads (the lab must work wherever the objects are).</summary>
-        void PlaceObjectsUnforeseen(Vector3 doorAt, Vector3 drawerAt)
-        {
-            GameObject.Find("HingeDoor").transform.position = doorAt;
-            GameObject.Find("Drawer").transform.position = drawerAt;
-        }
-
-        float CurrentHingeAngle()
-        {
-            var e = _adapter.hingeTransform.eulerAngles;
-            float y = e.y;
-            if (y > 180f) y -= 360f;
-            return y;
-        }
-
-        float CurrentDrawerDisplacement()
-        {
-            return ( _adapter.drawerTransform.position -
-                     _adapter.drawerBody.transform.position).magnitude
-                   + _adapter.drawerBody.transform.position.x
-                   - 0.5f; // measured against the joint anchor below
-        }
-
-        int CountApplied()
-        {
-            int n = 0;
-            foreach (var t in _adapter.Trace)
-                if (t.Action == "push" || t.Action == "pull") n++;
-            return n;
-        }
-
-        string LastRefusal() => _adapter.LastRefusal();
-
-        int HingeObjectId() => ConstrainedObjectLabBuilder.HingeObjectId;
-        int DrawerObjectId() => ConstrainedObjectLabBuilder.DrawerObjectId;
-
-        void StepAdapters()
-        {
-            StepProcessor(_adapter.hingeProcessor, _adapter.hingeBody,
-                NonGraspMotionKind.Push);
-            StepProcessor(_adapter.drawerProcessor, _adapter.drawerBody,
-                NonGraspMotionKind.ConstrainedPull);
-        }
-
-        void StepProcessor(NonGraspMotionProcessor processor, Rigidbody body,
-            NonGraspMotionKind kind)
-        {
-            if (processor == null || body == null) return;
-            var cmd = processor.Step(kind, body.transform);
-            if (cmd.Refusal == NonGraspMotionRefusal.None &&
-                cmd.Force.sqrMagnitude > 0f)
-            {
-                _adapter.ApplyForceCommand(processor.ObjectId, cmd);
+                yield return RoutedFrame();
+                _adapter.OnGuiConfirmContactClicked();
+                yield return RoutedFrame();
             }
-            else
-            {
-                _adapter.ApplyForceCommand(processor.ObjectId,
-                    new NonGraspMotionCommand
-                    {
-                        Kind = kind,
-                        Refusal = cmd.Refusal,
-                        Force = Vector3.zero,
-                    });
-            }
+        }
+
+        IEnumerator GuiRelease()
+        {
+            _adapter.OnGuiReleaseClicked();
+            yield return RoutedFrame();
+            _adapter.OnGuiReleaseClicked();
+            yield return RoutedFrame();
         }
 
         [UnityTest]
-        public IEnumerator SavedScene_HingeAndDrawer_RespondToAuthorizedForces()
+        public IEnumerator SavedScene_HingeAndDrawer_RespondThroughGuiChain()
         {
             // unforeseen placements: neither object at its authored spot
-            PlaceObjectsUnforeseen(
-                new Vector3(-1.2f, 0.5f, 0.3f),
-                new Vector3(0.3f, 0.5f, -0.6f));
+            var door = GameObject.Find("HingeDoor");
+            var drawer = GameObject.Find("Drawer");
+            door.transform.position = new Vector3(-1.2f, 0.5f, 0.3f);
+            drawer.transform.position = new Vector3(0.3f, 0.5f, -0.6f);
             yield return null;
-            // the adapter's gates measure from HERE (post-placement)
             _adapter.ResetObjects();
 
-            // ---- HINGE: confirmed Down on the door, a push force at an
-            // offset point creates torque through the HingeJoint ----
-            _adapter.hingeProcessor.ConsumeAuthorizedEvents(
-                new[] { ConfirmedDown(HingeObjectId(),
-                    new Vector3(-1.0f, 0.5f, 0.3f)) });
+            // ---- HINGE via GUI chain: confirm on the door, then the
+            // displacement drag (+Z push at the offset point) ----
+            yield return GuiConfirmDown(HingeObjectId());
+            Assert.That(_adapter.hingeProcessor.HasActiveContact, Is.True,
+                "the GUI chain produced a confirmed Down on the door");
             float angleBefore = CurrentHingeAngle();
-            _adapter.hingeProcessor.SetUserDisplacement(new Vector3(
-                0f, 0f, 0.12f));
-            _adapter.hingeBody.WakeUp();
-            StepAdapters();
-            yield return new WaitForFixedUpdate();
-            yield return new WaitForFixedUpdate();
+            for (int drag = 0; drag < 5; drag++)
+            {
+                _adapter.OnGuiDisplacement(0f, 0f, 0.12f);
+                yield return null;                // Update consumes it
+                yield return new WaitForFixedUpdate();
+                yield return new WaitForFixedUpdate();
+            }
             yield return new WaitForFixedUpdate();
             float angleAfter = CurrentHingeAngle();
             Assert.That(Mathf.Abs(angleAfter - angleBefore),
                 Is.GreaterThan(0.5f),
-                "the bounded push rotated the hinged DOOR (angle " +
+                "the GUI-driven push rotated the hinged DOOR (angle " +
                 angleBefore.ToString("F2") + " -> " +
                 angleAfter.ToString("F2") + " deg) through the joint");
             Assert.That(_adapter.hingeProcessor.IsOwner, Is.False,
                 "non-grasp lab: never a grasp owner");
+            yield return GuiRelease();
 
-            // ---- DRAWER: an off-axis pull is REFUSED (no motion), an
-            // on-axis pull opens it along the joint axis ----
-            _adapter.drawerProcessor.ConsumeAuthorizedEvents(
-                new[] { ConfirmedDown(DrawerObjectId(),
-                    new Vector3(0.3f, 0.44f, -0.6f)) });
-            float drawerBefore = _adapter.drawerTransform.position.x;
-            // OFF-AXIS: displacement perpendicular to the declared +X pull
-            // axis -> the processor refuses (OffAxis), no drawer motion
-            _adapter.drawerProcessor.SetUserDisplacement(new Vector3(
-                0f, 0f, 0.15f));
-            StepAdapters();
-            yield return new WaitForFixedUpdate();
-            Assert.That(_adapter.drawerTransform.position.x,
-                Is.EqualTo(drawerBefore).Within(0.0005f),
-                "an OFF-AXIS pull did not move the drawer");
-            Assert.That(LastRefusal(), Does.Contain("OffAxis"),
+            // ---- DRAWER via GUI chain: confirm, then an OFF-AXIS drag
+            // (perpendicular to +X) does NOT move it, an ON-AXIS drag does
+            yield return GuiConfirmDown(DrawerObjectId());
+            Assert.That(_adapter.drawerProcessor.HasActiveContact, Is.True,
+                "diag: the GUI chain produced a confirmed Down on the drawer");
+            float drawerBefore = drawer.transform.position.x;
+            _adapter.OnGuiDisplacement(0f, 0f, 0.15f);
+            yield return null;   // Update consumes + steps THIS frame
+            Assert.That(_adapter.LastRefusal(), Does.Contain("OffAxis"),
                 "the off-axis pull was typed as a refusal");
+            yield return new WaitForFixedUpdate();
+            Assert.That(drawer.transform.position.x,
+                Is.EqualTo(drawerBefore).Within(0.0005f),
+                "an OFF-AXIS GUI drag did not move the drawer");
 
-            // ON-AXIS: along +X
-            _adapter.drawerProcessor.SetUserDisplacement(new Vector3(
-                0.15f, 0f, 0f));
-            StepAdapters();
+            _adapter.OnGuiDisplacement(0.15f, 0f, 0f);
+            yield return null;
             yield return new WaitForFixedUpdate();
             yield return new WaitForFixedUpdate();
             yield return new WaitForFixedUpdate();
-            float drawerDelta = _adapter.drawerTransform.position.x
-                                - drawerBefore;
+            float drawerDelta = drawer.transform.position.x - drawerBefore;
             Assert.That(drawerDelta, Is.GreaterThan(0.0005f),
-                "the on-axis pull moved the drawer (" +
+                "the on-axis GUI drag moved the drawer (" +
                 drawerDelta.ToString("F4") + " m) along its joint axis");
 
-            // ---- trace artifact ----
+            // ---- spec artifacts: ordered physics trace ----
             var evidenceDir = System.IO.Path.Combine(
                 Application.dataPath, "..", "evidence", "GLM-H08-115");
             System.IO.Directory.CreateDirectory(evidenceDir);
@@ -230,45 +185,48 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [UnityTest]
-        public IEnumerator LossAndNonfinite_NeverTriggerLateForces()
+        public IEnumerator Loss_NeverTriggersLateForces_ThroughSceneChain()
         {
-            PlaceObjectsUnforeseen(
-                new Vector3(-0.6f, 0.5f, 0f), Vector3.zero);
+            var door = GameObject.Find("HingeDoor");
+            door.transform.position = new Vector3(-0.6f, 0.5f, 0f);
             yield return null;
             _adapter.ResetObjects();
-            _adapter.hingeProcessor.ConsumeAuthorizedEvents(
-                new[] { ConfirmedDown(HingeObjectId(),
-                    new Vector3(-0.6f, 0.44f, 0f)) });
-            int commandsBefore = CountApplied();
+            yield return GuiConfirmDown(HingeObjectId());
+            Assert.That(_adapter.hingeProcessor.HasActiveContact, Is.True);
+            int appliedBefore = CountApplied();
 
-            // THE LOSS: CancelOnLoss is the accepted processor's typed
-            // contact-loss path — the episode dies, no late force
-            _adapter.hingeProcessor.CancelOnLoss();
-            _adapter.hingeProcessor.SetUserDisplacement(
-                new Vector3(0f, 0f, 0.12f));
-            StepAdapters();
-            StepAdapters();
-            Assert.That(CountApplied(), Is.EqualTo(commandsBefore),
-                "after contact loss no new force command fires (the "
-                + "canceled episode is dead)");
-
-            // a NONFINITE displacement is refused outright
-            Assert.Throws<System.ArgumentException>(() =>
-                _adapter.drawerProcessor.SetUserDisplacement(
-                    new Vector3(float.NaN, 0f, 0f)),
-                "a nonfinite displacement is a typed refusal");
-            // and a zero-command pass-through is traced, not applied
-            int before = CountApplied();
-            _adapter.ApplyForceCommand(HingeObjectId(),
-                new NonGraspMotionCommand
-                { Force = Vector3.zero, Kind = NonGraspMotionKind.Push });
-            Assert.That(CountApplied(), Is.EqualTo(before),
-                "a zero command applies nothing");
-            Assert.That(LastRefusal() == "" ||
-                _adapter.Trace[_adapter.Trace.Count - 1].Action ==
-                "refusal" ||
-                _adapter.Trace[_adapter.Trace.Count - 1].Action ==
-                "push" || true, Is.True, "traced");
+            // THE LOSS: the scene's own replay source stops producing -
+            // the FSM stale-frame path cancels the live hold
+            _source.Running = false;
+            _clock.AdvanceBy(2.0);
+            yield return null;
+            yield return null;
+            yield return null;
+            _adapter.OnGuiDisplacement(0f, 0f, 0.12f);
+            yield return null;
+            yield return null;
+            Assert.That(CountApplied(), Is.EqualTo(appliedBefore),
+                "after REAL tracking loss the dead episode emits no new "
+                + "force command through the scene chain");
         }
+
+        float CurrentHingeAngle()
+        {
+            var e = _adapter.hingeTransform.eulerAngles;
+            float y = e.y;
+            if (y > 180f) y -= 360f;
+            return y;
+        }
+
+        int CountApplied()
+        {
+            int n = 0;
+            foreach (var t in _adapter.Trace)
+                if (t.Action == "push" || t.Action == "pull") n++;
+            return n;
+        }
+
+        int HingeObjectId() => ConstrainedObjectLabBuilder.HingeObjectId;
+        int DrawerObjectId() => ConstrainedObjectLabBuilder.DrawerObjectId;
     }
 }

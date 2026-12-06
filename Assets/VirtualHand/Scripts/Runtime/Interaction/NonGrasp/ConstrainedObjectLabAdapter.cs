@@ -10,9 +10,48 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Neuralife.VirtualHand.Tracking;
 
 namespace Neuralife.VirtualHand.Interaction.NonGrasp
 {
+    /// <summary>
+    /// r2: the lab's OWN declared synthetic tracked source - 26 canonical
+    /// joints at a fixed valid pose, a new timestamp (and therefore a new
+    /// revision) on every read so per-finger sample gates stay live.
+    /// Honest provenance: a replay label, never a device claim.
+    /// </summary>
+    public sealed class ConstrainedLabReplaySource : ITrackedJointEpochSource
+    {
+        public bool Running = true;
+        double _timestamp;
+
+        public double Timestamp => _timestamp;
+        public bool IsRunning => Running;
+        public string TrackingOriginId => "constrained-lab-origin";
+        public string InputSource => "replay";
+        public long GetSourceEpoch(SeatedHandSide side) => 1;
+
+        public bool TryGetJoints(SeatedHandSide side,
+                                 out TrackedJointSample[] samples)
+        {
+            if (!Running) { samples = null; return false; }
+            _timestamp += 1d / 60d;
+            samples = new TrackedJointSample[26];
+            for (int i = 0; i < 26; i++)
+            {
+                samples[i] = new TrackedJointSample
+                {
+                    JointId = i + 1,
+                    Pose = new Pose(new Vector3(
+                        side == SeatedHandSide.Left ? -0.08f : 0.08f,
+                        0.03f, 0f), Quaternion.identity),
+                    IsValid = true,
+                };
+            }
+            return true;
+        }
+    }
+
     /// <summary>One ordered physics-response record (machine-readable
     /// trace for the spec artifact physics-trace.json).</summary>
     [Serializable]
@@ -29,6 +68,10 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
 
     public class ConstrainedObjectLabAdapter : MonoBehaviour
     {
+        [Tooltip("The scene's own contact authority (sole authority) — " +
+            "the ONLY production feed: Update drains its confirmed batch.")]
+        public VirtualHandHost host;
+
         [Tooltip("The accepted processor driving the hinged object.")]
         public NonGraspMotionProcessor hingeProcessor;
 
@@ -83,6 +126,179 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
             ResetObjects();
         }
 
+        // ---- r2 (review hour17): the OPERATOR's GUI entry into the SAME
+        // confirmed-contact production path. The buttons submit
+        // positioned FingerContactSamples through host.SubmitFingerContact
+        // (honest InferredContact provenance — no engine query behind a
+        // GUI button), the Host FSM confirms them, and Update's drain is
+        // the ONLY thing the processors ever see. The displacement drag
+        // feeds SetUserDisplacement via the accumulated delta.
+        Vector3 _guiContactPoint = new Vector3(0f, 0.44f, 0f);
+        float[] _guiDistances = { 0.05f, -0.01f, -0.01f };
+        int _guiStep;
+        int _guiTargetId;
+        Vector3 _guiDisplacement = Vector3.zero;
+        string _guiStatus = "pick a target, then press 'confirm contact' "
+            + "3x, then drag the displacement";
+
+        void OnGUI()
+        {
+            GUILayout.BeginArea(new Rect(8f, 8f, 280f, 420f));
+            GUILayout.Label("Constrained-object lab (operable)");
+            GUILayout.Label("samples are GUI-synthesized (InferredContact)");
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("door"))
+                OnGuiTargetSelected(ConstrainedObjectLabBuilder.HingeObjectId);
+            if (GUILayout.Button("drawer"))
+                OnGuiTargetSelected(ConstrainedObjectLabBuilder.DrawerObjectId);
+            GUILayout.EndHorizontal();
+            GUILayout.Label("contact point: " + _guiContactPoint.ToString("F2"));
+            _guiContactPoint.x = GUILayout.HorizontalScrollbar(
+                Mathf.Clamp(_guiContactPoint.x, -2f, 2f), 0.1f, -2f, 2f);
+            _guiContactPoint.z = GUILayout.HorizontalScrollbar(
+                Mathf.Clamp(_guiContactPoint.z, -2f, 2f), 0.1f, -2f, 2f);
+            if (_guiTargetId != 0 &&
+                GUILayout.Button("confirm contact"))
+                OnGuiConfirmContactClicked();
+            if (_guiTargetId != 0 && GUILayout.Button("release"))
+                OnGuiReleaseClicked();
+            GUILayout.Label("displacement drag (X/Y/Z)");
+            _guiDisplacement += new Vector3(
+                GUILayout.HorizontalScrollbar(0f, 0.02f, -0.3f, 0.3f),
+                GUILayout.VerticalScrollbar(0f, 0.02f, -0.3f, 0.3f),
+                GUILayout.HorizontalScrollbar(0f, 0.02f, -0.3f, 0.3f));
+            GUILayout.Label(_guiStatus);
+            GUILayout.EndArea();
+        }
+
+        /// <summary>The target-pick buttons' handler (r2).</summary>
+        public void OnGuiTargetSelected(int objectId)
+        {
+            _guiTargetId = objectId;
+            _guiStep = 0;
+            _guiDisplacement = Vector3.zero; // a target switch drops any
+            // pending drag delta (it belonged to the previous target)
+        }
+
+        /// <summary>The "confirm contact" button's handler: submits ONE
+        /// FSM-sequence sample (separate / in-zone / in-zone across
+        /// calls) through the Host's authorized ingress (r2).</summary>
+        public void OnGuiConfirmContactClicked()
+        {
+            SubmitGuiSample(_guiDistances[_guiStep % 3]);
+            _guiStep++;
+        }
+
+        /// <summary>The "release" button's handler (r2).</summary>
+        public void OnGuiReleaseClicked()
+        {
+            SubmitGuiSample(0.05f);
+            _guiStep = 0;
+        }
+
+        void SubmitGuiSample(float signedDistance)
+        {
+            if (host == null) return;
+            EnsureTrackedWiring();
+            if (!host.TryGetContactFrame(SeatedHandSide.Right,
+                    out _, out long epoch, out long revision))
+            {
+                _guiStatus = "no routed frame: tracking is down";
+                return;
+            }
+            bool admitted = host.SubmitFingerContact(new FingerContactSample
+            {
+                Hand = FingerContactHand.Right,
+                Finger = FingerContactFinger.Index,
+                ObjectId = _guiTargetId,
+                Region = FingerContactRegion.Tip,
+                SignedDistance = signedDistance,
+                Point = _guiContactPoint,
+                Normal = Vector3.up,
+                Valid = true,
+                TruthSource = FingerContactTruthSource.InferredContact,
+            }, epoch, revision);
+            _guiStatus = "sample " + ((_guiStep + 2) % 3) +
+                " admitted=" + admitted;
+        }
+
+        /// <summary>The GUI displacement drag handler — the accumulated
+        /// world delta is consumed by Update into SetUserDisplacement on
+        /// the held target (r2).</summary>
+        public void OnGuiDisplacement(float dx, float dy, float dz)
+        {
+            _guiDisplacement += new Vector3(dx, dy, dz);
+        }
+
+        /// <summary>
+        /// r2 (review hour17): the saved scene carries its OWN real
+        /// tracked-source chain (router + provider + rigs). This lazy,
+        /// idempotent wiring rebinds the non-serializable replay source
+        /// through the production seams whenever the attached source is
+        /// missing — the pure scene is operable WITHOUT any test
+        /// injection. An already-live chain is adopted untouched.
+        /// </summary>
+        public void EnsureTrackedWiring()
+        {
+            EnsureProcessors();
+            if (host == null) return;
+            var provider = host.inputRouter != null
+                ? host.inputRouter.TrackedSource : null;
+            if (provider == null) return; // no chain in this scene
+            if (host.AttachedTrackedSource != null) return; // live already
+            _labSource = new ConstrainedLabReplaySource();
+            provider.SetSource(_labSource);
+            host.SetTrackedSource(_labSource, trustedDevice: false);
+            host.AuthorizeDeterministicReplayContacts(true);
+        }
+
+        ConstrainedLabReplaySource _labSource;
+
+        /// <summary>r2: the scene's own live replay source (null until
+        /// EnsureTrackedWiring rebinds it after a scene reload).</summary>
+        public ConstrainedLabReplaySource LabSource => _labSource;
+
+        void Update()
+        {
+            if (host != null)
+            {
+                // the Host is the SOLE contact authority: drain EXACTLY
+                // the confirmed batch once per frame
+                var batch = host.DrainFingerContactEvents();
+                if (batch != null && batch.Length > 0)
+                {
+                    if (hingeProcessor != null)
+                        hingeProcessor.ConsumeAuthorizedEvents(batch);
+                    if (drawerProcessor != null)
+                        drawerProcessor.ConsumeAuthorizedEvents(batch);
+                }
+            }
+            // the GUI drag is the operable path for hinge/drawer motion
+            if (_guiDisplacement.sqrMagnitude > 0f && _guiTargetId != 0)
+            {
+                if (hingeProcessor != null &&
+                    hingeProcessor.ObjectId == _guiTargetId)
+                    hingeProcessor.SetUserDisplacement(_guiDisplacement);
+                if (drawerProcessor != null &&
+                    drawerProcessor.ObjectId == _guiTargetId)
+                    drawerProcessor.SetUserDisplacement(_guiDisplacement);
+                _guiDisplacement = Vector3.zero;
+            }
+            // step both processors and apply their commands — the SAME
+            // adapter seam, driven by the scene's own frame loop
+            StepAdapter(hingeProcessor, hingeBody, NonGraspMotionKind.Push);
+            StepAdapter(drawerProcessor, drawerBody,
+                NonGraspMotionKind.ConstrainedPull);
+        }
+
+        void StepAdapter(NonGraspMotionProcessor processor, Rigidbody body,
+            NonGraspMotionKind kind)
+        {
+            if (processor == null || body == null) return;
+            var cmd = processor.Step(kind, body.transform);
+            ApplyForceCommand(processor.ObjectId, cmd);
+        }
+
         /// <summary>ResetObjects: the trace gates (hinge angle, drawer
         /// displacement) are measured from HERE — after any test moved the
         /// objects to unforeseen placements.</summary>
@@ -105,11 +321,14 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
         public string ApplyForceCommand(int objectId, NonGraspMotionCommand cmd)
         {
             // a zero command is the processor's typed refusal carrier —
-            // record WHICH refusal it was (OffAxis, NoContact, ...)
+            // record typed refusals (OffAxis, NoContact, ...); the
+            // per-frame None-zero stream (episode idle) is NOT traced
+            // (it would drown the real refusals in noise)
             if (cmd.Force == Vector3.zero)
             {
-                string zeroRefusal = cmd.Refusal == NonGraspMotionRefusal.None
-                    ? "zero-command" : cmd.Refusal.ToString();
+                if (cmd.Refusal == NonGraspMotionRefusal.None)
+                    return "zero-command";
+                string zeroRefusal = cmd.Refusal.ToString();
                 Trace.Add(Make(objectId, "refusal", "0",
                     CurrentGate(objectId), zeroRefusal));
                 return zeroRefusal;

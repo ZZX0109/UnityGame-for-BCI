@@ -93,6 +93,52 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
             adapter.hingeTransform = doorGo.transform;
             adapter.drawerTransform = drawerGo.transform;
 
+            // r2 (review hour17): the scene carries its OWN contact
+            // authority chain (Host + router + provider + Elena rigs,
+        // all production seams) so the saved scene is operable from
+            // authorized contact alone - no test injection.
+            var hostGo = new GameObject("Host");
+            hostGo.transform.SetParent(root.transform, false);
+            var host = hostGo.AddComponent<VirtualHandHost>();
+            var router = root.GetComponent<HandInputRouter>()
+                         ?? root.AddComponent<HandInputRouter>();
+            host.inputRouter = router;
+            var providerGo = root.transform.Find("TrackedProvider")?.gameObject;
+            if (providerGo == null)
+            {
+                providerGo = new GameObject("TrackedProvider");
+                providerGo.transform.SetParent(root.transform, false);
+            }
+            var provider = providerGo.GetComponent<XRHandsPoseProvider>()
+                           ?? providerGo.AddComponent<XRHandsPoseProvider>();
+            HandRigDriver rigLeft = null, rigRight = null;
+            foreach (var driver in root.GetComponentsInChildren<HandRigDriver>(true))
+            {
+                if (driver.IsMirrored) rigLeft = driver;
+                else rigRight = driver;
+            }
+            if (rigLeft == null || rigRight == null)
+            {
+                foreach (var prefabName in new[] { "ElenaHand_L", "ElenaHand_R" })
+                {
+                    var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
+                        "Assets/VirtualHand/Prefabs/ElenaFF/" + prefabName + ".prefab");
+                    if (prefab == null) continue;
+                    var rig = (GameObject)UnityEditor.PrefabUtility.InstantiatePrefab(
+                        prefab, root.transform.gameObject.scene);
+                    rig.name = prefabName;
+                    rig.transform.SetParent(root.transform, false);
+                }
+                foreach (var driver in root.GetComponentsInChildren<HandRigDriver>(true))
+                {
+                    if (driver.IsMirrored) rigLeft = driver;
+                    else rigRight = driver;
+                }
+            }
+            if (rigLeft != null && rigRight != null)
+                router.ConfigureTrackedReplay(provider, rigLeft, rigRight);
+            adapter.host = host;
+
             // ---- capture camera + light (scene legibility)
             var camGo = new GameObject("MainCamera");
             camGo.transform.SetParent(root.transform, false);

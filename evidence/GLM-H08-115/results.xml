@@ -1,30 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
-<test-run id="2" testcasecount="2" result="Passed" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-06 08:55:26Z" end-time="2026-12-06 08:55:27Z" duration="0.6460154">
-  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="144" result="Passed" start-time="2026-12-06 08:55:26Z" end-time="2026-12-06 08:55:27Z" duration="0.646015" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+<test-run id="2" testcasecount="2" result="Passed" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-06 09:57:23Z" end-time="2026-12-06 09:57:24Z" duration="0.9808458">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="144" result="Passed" start-time="2026-12-06 09:57:23Z" end-time="2026-12-06 09:57:24Z" duration="0.980846" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
     <properties />
-    <test-suite type="Assembly" id="1180" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261206/glm-h08-115/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="144" result="Passed" start-time="2026-12-06 08:55:26Z" end-time="2026-12-06 08:55:27Z" duration="0.609277" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <test-suite type="Assembly" id="1180" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261206/glm-h08-115/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="144" result="Passed" start-time="2026-12-06 09:57:23Z" end-time="2026-12-06 09:57:24Z" duration="0.942246" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
       <properties>
-        <property name="_PID" value="46792" />
+        <property name="_PID" value="61972" />
         <property name="_APPDOMAIN" value="Unity Child Domain" />
         <property name="platform" value="PlayMode" />
       </properties>
-      <test-suite type="TestSuite" id="1181" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="140" result="Passed" start-time="2026-12-06 08:55:26Z" end-time="2026-12-06 08:55:27Z" duration="0.602274" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <test-suite type="TestSuite" id="1181" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="140" result="Passed" start-time="2026-12-06 09:57:23Z" end-time="2026-12-06 09:57:24Z" duration="0.934013" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
         <properties />
-        <test-suite type="TestSuite" id="1182" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="140" result="Passed" start-time="2026-12-06 08:55:26Z" end-time="2026-12-06 08:55:27Z" duration="0.598866" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <test-suite type="TestSuite" id="1182" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="140" result="Passed" start-time="2026-12-06 09:57:24Z" end-time="2026-12-06 09:57:24Z" duration="0.929817" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
           <properties />
-          <test-suite type="TestSuite" id="1183" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="42" result="Passed" start-time="2026-12-06 08:55:26Z" end-time="2026-12-06 08:55:27Z" duration="0.595891" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <test-suite type="TestSuite" id="1183" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="42" result="Passed" start-time="2026-12-06 09:57:24Z" end-time="2026-12-06 09:57:24Z" duration="0.925977" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
             <properties />
-            <test-suite type="TestFixture" id="1006" name="ConstrainedObjectLabTests" fullname="Neuralife.VirtualHand.Tests.ConstrainedObjectLabTests" classname="Neuralife.VirtualHand.Tests.ConstrainedObjectLabTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-06 08:55:27Z" end-time="2026-12-06 08:55:27Z" duration="0.587843" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <test-suite type="TestFixture" id="1006" name="ConstrainedObjectLabTests" fullname="Neuralife.VirtualHand.Tests.ConstrainedObjectLabTests" classname="Neuralife.VirtualHand.Tests.ConstrainedObjectLabTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-06 09:57:24Z" end-time="2026-12-06 09:57:24Z" duration="0.919895" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
               <properties />
-              <test-case id="1008" name="LossAndNonfinite_NeverTriggerLateForces" fullname="Neuralife.VirtualHand.Tests.ConstrainedObjectLabTests.LossAndNonfinite_NeverTriggerLateForces" methodname="LossAndNonfinite_NeverTriggerLateForces" classname="Neuralife.VirtualHand.Tests.ConstrainedObjectLabTests" runstate="Runnable" seed="72658019" result="Passed" start-time="2026-12-06 08:55:27Z" end-time="2026-12-06 08:55:27Z" duration="0.233903" asserts="0">
+              <test-case id="1008" name="Loss_NeverTriggersLateForces_ThroughSceneChain" fullname="Neuralife.VirtualHand.Tests.ConstrainedObjectLabTests.Loss_NeverTriggersLateForces_ThroughSceneChain" methodname="Loss_NeverTriggersLateForces_ThroughSceneChain" classname="Neuralife.VirtualHand.Tests.ConstrainedObjectLabTests" runstate="Runnable" seed="379216515" result="Passed" start-time="2026-12-06 09:57:24Z" end-time="2026-12-06 09:57:24Z" duration="0.387849" asserts="0">
                 <properties>
                   <property name="_JOINTYPE" value="UnityCombinatorial" />
                 </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
               </test-case>
-              <test-case id="1007" name="SavedScene_HingeAndDrawer_RespondToAuthorizedForces" fullname="Neuralife.VirtualHand.Tests.ConstrainedObjectLabTests.SavedScene_HingeAndDrawer_RespondToAuthorizedForces" methodname="SavedScene_HingeAndDrawer_RespondToAuthorizedForces" classname="Neuralife.VirtualHand.Tests.ConstrainedObjectLabTests" runstate="Runnable" seed="875530887" result="Passed" start-time="2026-12-06 08:55:27Z" end-time="2026-12-06 08:55:27Z" duration="0.344384" asserts="0">
+              <test-case id="1007" name="SavedScene_HingeAndDrawer_RespondThroughGuiChain" fullname="Neuralife.VirtualHand.Tests.ConstrainedObjectLabTests.SavedScene_HingeAndDrawer_RespondThroughGuiChain" methodname="SavedScene_HingeAndDrawer_RespondThroughGuiChain" classname="Neuralife.VirtualHand.Tests.ConstrainedObjectLabTests" runstate="Runnable" seed="2034479131" result="Passed" start-time="2026-12-06 09:57:24Z" end-time="2026-12-06 09:57:24Z" duration="0.521221" asserts="0">
                 <properties>
                   <property name="_JOINTYPE" value="UnityCombinatorial" />
                 </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
               </test-case>
             </test-suite>
           </test-suite>
