@@ -1,0 +1,15 @@
+{
+  "task": "GLM-H08-114",
+  "round": "r1",
+  "runs": [
+    {
+      "platform": "PlayMode",
+      "file": "results.xml",
+      "total": 4,
+      "passed": 4,
+      "failed": 0
+    }
+  ],
+  "notes": "r1 (fresh task, spec v1): ElenaEngineContactAdapter joins the ACCEPTED ElenaSkinContactSampler to the single Host contact authority behind an ENGINE-TRUTH GATE. TryBuildVerifiedSample: sampler analytic projection at the CURRENT routed (epoch, revision) is by itself only InferredContact; a real Unity physics query (sceneCollider.ClosestPoint probe or Physics.OverlapSphere over probeRadiusM+probePenetrationM against matching-object-id colliders) decides promotion to EngineCollision; near misses and out-of-reach samples stay inference and are never submitted. SubmitCurrentFrame resolves the current Host frame identity, submits ONLY engine-verified samples through host.SubmitFingerContact (epoch/revision passed verbatim; Host remains the sole authority). CancelOnLoss: loss expressed by not submitting + typed diagnostic trail. Tests (PlayMode, real Elena prefabs, TWO sides, UNFORESEEN object positions): EngineOverlap (object at the hand promotes and submits), NearMiss (declared collider NOT overlapping = typed no_engine_overlap; out-of-reach = sampler_invalid; both stay InferredContact, InferenceOnlyCount=2, submit=0), BothSides (independent left/right engine truth, id-preserving), Loss (source stopped -> submit=0, cancel trail). Fixture leak fixed with DestroyImmediate teardown + objectId allow-list. PlayMode 4/4 green (results.xml).",
+  "userOperableCapability": "A developer drops ElenaEngineContactAdapter next to each Elena sampler and binds the target; only physically overlapping objects grant contact events through the Host, so downstream grasp/non-grasp consumers receive contacts that are measured engine truth rather than analytic inference, and near misses can never trigger a false grip."
+}
