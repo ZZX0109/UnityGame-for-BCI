@@ -12,7 +12,7 @@ namespace Neuralife.VirtualHand
         public Transform trackingOrigin;
         [Tooltip("Seated body midline: position is a point on the plane and right is its normal.")]
         public Transform sagittalPlane;
-        public enum PoseSource { Hidden, Controller, Mirror }
+        public enum PoseSource { Hidden, Controller, Mirror, Provider }
         public PoseSource LeftSource { get; private set; }
         public PoseSource RightSource { get; private set; }
 
@@ -34,6 +34,7 @@ namespace Neuralife.VirtualHand
         private bool hasSavedSeatedSettings;
         private float leftPhysicalGrip, rightPhysicalGrip;
         private double samplesAt = double.NegativeInfinity;
+        HandInputRouter _inputRouter;
 
         public bool TryGetPhysicalGrip(SeatedHandSide side, float maxAgeSeconds, out float grip)
         {
@@ -52,6 +53,11 @@ namespace Neuralife.VirtualHand
             SeatedHandSettings.PreferencesChanged += OnSeatedHandPreferencesChanged;
             ApplySavedSeatedSettings();
             Application.onBeforeRender += Refresh;
+        }
+
+        void Awake()
+        {
+            _inputRouter = GetComponentInParent<HandInputRouter>();
         }
 
         void OnDisable()
@@ -96,24 +102,37 @@ namespace Neuralife.VirtualHand
         {
             if (!wrist) return PoseSource.Hidden;
             wrist.trackingSpace = origin;
+            if (TryGetRoutedProvider(side, out IHandPoseProvider routedProvider))
+            {
+                bool displayed = ShouldDisplayHand(side);
+                if (!TryApplyProviderWrist(side, routedProvider, origin, wrist, displayed))
+                    wrist.ApplyTrackedPose(sample.pose, sample.tracked && displayed);
+                return PoseSource.Provider;
+            }
             // A pending mirror is updated directly below. Avoid deactivating then reactivating its mesh every frame.
             if (displayMode == SeatedHandDisplayMode.Mirror && sagittalPlane && origin &&
                 operatingHand != SeatedHandSide.Unspecified && side != operatingHand) return PoseSource.Hidden;
             if (!wrist.ApplyTrackedPose(sample.pose, sample.tracked && ShouldDisplayHand(side))) return PoseSource.Hidden;
-            ApplyGrip(side, hand, controls, sample.grip);
+            ApplyGrip(side, side, hand, controls, sample.grip);
             return PoseSource.Controller;
         }
 
         PoseSource RenderMirror(SeatedHandSide side, FirstPersonWrist source, float grip, Transform origin, FirstPersonWrist target, HandRigDriver hand, float[] controls)
         {
             if (!target) return PoseSource.Hidden;
+            if (TryGetRoutedProvider(side, out IHandPoseProvider routedProvider))
+            {
+                target.trackingSpace = origin;
+                if (TryApplyProviderWrist(side, routedProvider, origin, target, ShouldDisplayHand(side)))
+                    return PoseSource.Provider;
+            }
             var localWrist = new Pose(origin.InverseTransformPoint(source.transform.position),
                 Quaternion.Inverse(origin.rotation) * source.transform.rotation);
             if (ContralateralWristPoseMath.TryDeriveFromTrackedOperatingWrist(localWrist, true, grip, operatingHand, side,
                 origin.InverseTransformPoint(sagittalPlane.position), origin.InverseTransformDirection(sagittalPlane.right),
                 out var pose, out var derivedGrip, out _) && target.ApplyMirroredWristPose(pose))
             {
-                ApplyGrip(SeatedHandSide.Unspecified, hand, controls, derivedGrip);
+                ApplyGrip(side, SeatedHandSide.Unspecified, hand, controls, derivedGrip);
                 return PoseSource.Mirror;
             }
             target.ApplyTrackedPose(Pose.identity, false);
@@ -203,16 +222,41 @@ namespace Neuralife.VirtualHand
             return new GripSample { pose = new Pose(position, rotation), tracked = true, grip = Mathf.Clamp01(grip) };
         }
 
-        void ApplyGrip(SeatedHandSide side, HandRigDriver hand, float[] controls, float grip)
+        bool TryGetRoutedProvider(SeatedHandSide side, out IHandPoseProvider provider)
+        {
+            provider = null;
+            if (!_inputRouter || !_inputRouter.isActiveAndEnabled)
+                return false;
+            provider = side == SeatedHandSide.Left
+                ? _inputRouter.ActiveProviderLeft : _inputRouter.ActiveProviderRight;
+            return provider != null && HandRigDriver.IsValidControlArray(provider.GetPose(side));
+        }
+
+        static bool TryApplyProviderWrist(
+            SeatedHandSide side, IHandPoseProvider provider, Transform origin,
+            FirstPersonWrist wrist, bool displayed)
+        {
+            if (provider == null || !origin || !wrist ||
+                !provider.TryGetWrist(side, out Vector3 worldPosition, out Quaternion worldRotation))
+                return false;
+            var localPose = new Pose(
+                origin.InverseTransformPoint(worldPosition),
+                Quaternion.Inverse(origin.rotation) * worldRotation);
+            return wrist.ApplyRigPose(localPose, displayed);
+        }
+
+        void ApplyGrip(SeatedHandSide targetSide, SeatedHandSide presetSide,
+                       HandRigDriver hand, float[] controls, float grip)
         {
             if (!hand) return;
+            if (TryGetRoutedProvider(targetSide, out _)) return;
             var open = hand.ProfileOpen;
             var closed = hand.ProfileFist;
             if (open == null || closed == null) return;
             for (int i = 0; i < controls.Length; i++)
             {
                 float blend = grip;
-                if (side != SeatedHandSide.Unspecified && side == pointingDisplayPresetSide)
+                if (presetSide != SeatedHandSide.Unspecified && presetSide == pointingDisplayPresetSide)
                 {
                     int finger = i / 4;
                     int channel = i % 4;

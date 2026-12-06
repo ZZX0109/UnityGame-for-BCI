@@ -13,7 +13,7 @@ namespace Neuralife.VirtualHand.Body
     /// </summary>
     [AddComponentMenu("Neuralife/Virtual Hand/Body/Full Body Pose Controller")]
     [DisallowMultipleComponent]
-    public sealed class FullBodyPoseController : MonoBehaviour
+    public sealed partial class FullBodyPoseController : MonoBehaviour
     {
         public const string PoseLeftArmForward = "LeftArmForward";
         public const string PoseRightArmForward = "RightArmForward";
@@ -117,6 +117,7 @@ namespace Neuralife.VirtualHand.Body
 
             if (_currentPoseName != resolved)
                 _hasLeftPreviousElbow = _hasRightPreviousElbow = false;
+            InvalidateUpperLimbGeometry();
             _currentPoseName = resolved;
             // A pose switch is a mode boundary for tracked input too: the old
             // tracked elbow hint belongs to the previous session's hemisphere.
@@ -487,8 +488,10 @@ namespace Neuralife.VirtualHand.Body
                 return false;
             float k = 1f - Mathf.Exp(-deltaTime / 0.15f);
             Transform space = bodySpace != null ? bodySpace : transform;
-            BlendArm(SeatedHandSide.Left, _leftSolution, leftElbow, leftWrist, k, space);
-            BlendArm(SeatedHandSide.Right, _rightSolution, rightElbow, rightWrist, k, space);
+            if (!_leftContinuousControlActive)
+                BlendArm(SeatedHandSide.Left, _leftSolution, leftElbow, leftWrist, k, space);
+            if (!_rightContinuousControlActive)
+                BlendArm(SeatedHandSide.Right, _rightSolution, rightElbow, rightWrist, k, space);
             return true;
         }
 

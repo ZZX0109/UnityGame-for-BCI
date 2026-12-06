@@ -25,6 +25,10 @@ namespace Neuralife.VirtualHand
         public bool ApplyTrackedPose(Pose localPose, bool tracked)
             => ApplyPose(localPose, tracked, true);
 
+        /// <summary>Applies an already calibrated anatomical wrist pose without grip offsets.</summary>
+        internal bool ApplyRigPose(Pose localPose, bool tracked)
+            => ApplyPose(localPose, tracked, false);
+
         // The operating wrist has already been calibrated before it is reflected.
         internal bool ApplyMirroredWristPose(Pose localPose)
             => ApplyPose(localPose, true, false);
