@@ -1,8 +1,12 @@
 #if UNITY_EDITOR
 using System.Collections;
+using System.IO;
 using System.Linq;
+using System.Reflection;
 using Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab;
+using Neuralife.VirtualHand.Experiments.DexterousInputLab;
 using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Interaction.Geometry;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -18,7 +22,7 @@ namespace Neuralife.VirtualHand.PlayTests
 
         [UnityTest]
         [Category("CODEXH12005")]
-        public IEnumerator IntegratedSceneHasOneSharedHostChainAndSingleDrainPerFrame()
+        public IEnumerator IntegratedSceneHasOneSharedHostChainAndSupportsLabModesAndViews()
         {
             EditorSceneManager.LoadSceneInPlayMode(ScenePath,
                 new LoadSceneParameters(LoadSceneMode.Single));
@@ -26,7 +30,10 @@ namespace Neuralife.VirtualHand.PlayTests
             yield return null;
 
             HostContactBatchRouter router = Object.FindObjectOfType<HostContactBatchRouter>(true);
+            IntegratedDexterousInputLabDriver driver =
+                Object.FindObjectOfType<IntegratedDexterousInputLabDriver>(true);
             Assert.That(router, Is.Not.Null);
+            Assert.That(driver, Is.Not.Null);
             Assert.That(router.host, Is.Not.Null);
             Assert.That(router.inputRouter, Is.Not.Null);
             Assert.That(router.keyboard, Is.Not.Null);
@@ -37,20 +44,800 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(router.keyboardTargetDescriptors.Length, Is.EqualTo(30));
             Assert.That(router.piano.KeyMap.Count, Is.EqualTo(24));
 
+            driver.SetView(true);
+            Assert.That(driver.firstPersonCamera.enabled, Is.True);
+            Assert.That(driver.externalCamera.enabled, Is.False);
+            driver.SetView(false);
+            Assert.That(driver.firstPersonCamera.enabled, Is.False);
+            Assert.That(driver.externalCamera.enabled, Is.True);
+            driver.SetMode(DexterousInputLabMode.Piano);
+            Assert.That(router.Mode, Is.EqualTo(DexterousInputLabMode.Piano));
+            driver.SetMode(DexterousInputLabMode.FreePractice);
+            Assert.That(router.Mode, Is.EqualTo(DexterousInputLabMode.FreePractice));
+            driver.SetMode(DexterousInputLabMode.Keyboard);
+            Assert.That(router.Mode, Is.EqualTo(DexterousInputLabMode.Keyboard));
+
             int before = router.DrainCalls;
             yield return null;
             Assert.That(router.DrainCalls - before, Is.EqualTo(1));
             Assert.That(Object.FindObjectsOfType<HostContactBatchRouter>(true).Length, Is.EqualTo(1));
+            Assert.That(driver.SoftwareReplayContactAuthorized, Is.True,
+                driver.SoftwareReplayContactRefusal);
+            Assert.That(router.host.TryGetContactFrame(Neuralife.VirtualHand.SeatedHandSide.Left,
+                out _, out _, out _), Is.True);
+            Assert.That(router.host.TryGetContactFrame(Neuralife.VirtualHand.SeatedHandSide.Right,
+                out _, out _, out _), Is.True);
+            Assert.That(router.SubmitAttempts, Is.GreaterThan(0));
             Assert.That(router.ActiveObjectByActor.Count, Is.Zero);
-
-            // The scene's software Replay pose source is deliberately not
-            // promoted to contact authority while the admin boundary request
-            // is open. Record the real scene limitation instead of treating
-            // empty host batches as a successful typing/piano trial.
-            Assert.That(router.MissingFrameCount, Is.GreaterThan(0));
-            Assert.That(router.SubmitAttempts, Is.Zero);
-            Assert.That(router.DrainedEventCount, Is.Zero);
             Assert.That(router.keyboard.Text, Is.Empty);
+        }
+
+        [UnityTest]
+        [Category("CODEXH12005")]
+        public IEnumerator UserControlledArbitraryFingerTypesSpatialTargetAndReleases()
+        {
+            EditorSceneManager.LoadSceneInPlayMode(ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            yield return null;
+            yield return null;
+
+            HostContactBatchRouter router = Object.FindObjectOfType<HostContactBatchRouter>(true);
+            IntegratedDexterousInputLabDriver driver =
+                Object.FindObjectOfType<IntegratedDexterousInputLabDriver>(true);
+            Assert.That(driver, Is.Not.Null);
+            Assert.That(router, Is.Not.Null);
+            Assert.That(driver.SoftwareReplayContactAuthorized, Is.True,
+                driver.SoftwareReplayContactRefusal);
+
+            KeyboardTargetDescriptor q = router.keyboardTargetDescriptors.Single(x => x.Label == "Q");
+            GraspGeometryTarget target = router.targets.Single(x => x != null &&
+                x.objectId == q.ObjectId);
+            Assert.That(target, Is.Not.Null);
+
+            InteractiveHandPoseController.HandControls right = driver.softwarePoseSource.right;
+            driver.SetView(false);
+            driver.referenceText = "q";
+            driver.BeginTrial();
+            for (int i = 0; i < 4 && !driver.TrialStarted; i++) yield return null;
+            Assert.That(driver.TrialStarted, Is.True, "keyboard trial clock did not start");
+            SetFingerPoseAtTarget(right, driver.softwarePoseSource.boardFrame,
+                target, FingerContactHand.Right, FingerContactFinger.Middle, true);
+            for (int i = 0; i < 4; i++) yield return null;
+
+            Assert.That(target.TryProject(target.transform.position,
+                out GraspGeometryTarget.Projection centerProjection), Is.True);
+            Assert.That(centerProjection.SignedDistanceM, Is.LessThanOrEqualTo(-0.005f),
+                "the selected keyboard target must have enough authored depth for the frozen contact enter threshold");
+            Vector3 contactPoint = target.transform.position;
+            Vector3 startPoint = contactPoint + centerProjection.SurfaceNormalWorld * 0.04f;
+            ElenaSkinContactSampler sampler = router.handSamplers[(int)FingerContactHand.Right];
+            yield return MoveFingerTipToPoint(right, driver.softwarePoseSource.boardFrame,
+                sampler, FingerContactFinger.Middle, startPoint);
+
+            Assert.That(sampler.TryGetTipTransform(FingerContactFinger.Middle,
+                out Transform alignedTip, out _), Is.True);
+            Assert.That(Vector3.Distance(alignedTip.position, startPoint), Is.LessThan(0.01f),
+                "software source did not align its actual Elena fingertip with the selected target approach point");
+
+            for (int step = 1; step <= 4; step++)
+            {
+                Vector3 nextPoint = Vector3.Lerp(startPoint, contactPoint, step / 4f);
+                yield return MoveFingerTipToPoint(right, driver.softwarePoseSource.boardFrame,
+                    sampler, FingerContactFinger.Middle, nextPoint);
+            }
+            for (int i = 0; i < 8; i++) yield return null;
+
+            bool hasTip = router.handSamplers[(int)FingerContactHand.Right].TryGetTipTransform(
+                FingerContactFinger.Middle, out Transform liveTip, out _);
+            GraspGeometryTarget.Projection liveProjection = default;
+            bool hasProjection = hasTip && target.TryProject(liveTip.position, out liveProjection);
+            string traceSummary = string.Join(";", router.keyboard.Trace.Select(x =>
+                x.Kind + "/" + x.Target + "/" + x.RefusalReason + "/" + x.InputSource));
+            object contactSide = typeof(VirtualHandHost).GetField("_rightContact",
+                BindingFlags.Instance | BindingFlags.NonPublic).GetValue(router.host);
+            bool[] needsSeparation = (bool[])contactSide.GetType().GetField("NeedsSeparation").GetValue(contactSide);
+            long[] lastSamples = (long[])contactSide.GetType().GetField("LastSample").GetValue(contactSide);
+            object contactMachine = typeof(VirtualHandHost).GetField("_contacts",
+                BindingFlags.Instance | BindingFlags.NonPublic).GetValue(router.host);
+            float enterThreshold = (float)contactMachine.GetType().GetField("EnterThreshold").GetValue(contactMachine);
+            string nearbyTargets = string.Join(",", router.targets.Where(candidate => candidate != null &&
+                candidate.TryProject(liveTip.position, out var candidateProjection) &&
+                candidateProjection.SignedDistanceM < 0.05f).Select(candidate =>
+                candidate.objectId + ":" +
+                (candidate.TryProject(liveTip.position, out var candidateProjection)
+                    ? candidateProjection.SignedDistanceM.ToString("R") : "invalid")));
+            Assert.That(router.keyboard.Text, Is.EqualTo("q"),
+                "submit=" + router.SubmitAttempts + ",hostRefused=" + router.HostSubmitRefusals +
+                ",drained=" + router.DrainedEventCount + ",missing=" + router.MissingFrameCount +
+                ",lastRefusal=" + router.LastRefusal + ",hasTip=" + hasTip +
+                ",tip=" + (hasTip ? liveTip.position.ToString("F4") : "none") +
+                ",projection=" + (hasProjection ? liveProjection.SignedDistanceM.ToString("F4") : "none") +
+                ",projectionExact=" + (hasProjection ? liveProjection.SignedDistanceM.ToString("R") : "none") +
+                ",threshold=" + enterThreshold.ToString("R") + ",nearTargets=" + nearbyTargets +
+                ",needsSeparation=" + needsSeparation[(int)FingerContactFinger.Middle] +
+                ",lastSample=" + lastSamples[(int)FingerContactFinger.Middle] +
+                ",target=" + target.transform.position.ToString("F4") +
+                ",frameWrist=" + driver.trackedProvider.GetFrame(Neuralife.VirtualHand.SeatedHandSide.Right).wristPosition.ToString("F4") +
+                ",wristTransform=" + router.inputRouter.controllerPair.rightWrist.transform.position.ToString("F4") +
+                ",rigRoot=" + sampler.handDriver.transform.position.ToString("F4") +
+                ",rightSource=" + router.inputRouter.controllerPair.RightSource +
+                ",leftSource=" + router.inputRouter.controllerPair.LeftSource +
+                ",trace=" + traceSummary);
+            FingertipTextEvent down = router.keyboard.Trace.First(x => x.Kind == "Down");
+            Assert.That(down.Tip.Side, Is.EqualTo(FingertipIdentity.HandSide.Right));
+            Assert.That(down.Tip.Finger, Is.EqualTo(FingertipIdentity.Kind.Middle));
+            Assert.That(down.Target, Is.EqualTo("Q"));
+            Assert.That(down.InputSource, Is.EqualTo("replay"));
+            Assert.That(down.PoseControlSource, Is.EqualTo("software_replay_slider_control"));
+            Assert.That(down.IsMeasured, Is.False);
+            Assert.That(down.TruthSource, Is.EqualTo(FingerContactTruthSource.InferredContact.ToString()));
+
+            for (int i = 0; i < 2; i++) yield return null;
+            string screenshotPath = SaveCameraEvidence(driver.externalCamera,
+                "r21-keyboard-spatial-contact.png");
+            TestContext.Progress.WriteLine("RuntimeScreenshot=" + screenshotPath +
+                "; graphics=" + SystemInfo.graphicsDeviceType);
+
+            for (int step = 1; step <= 4; step++)
+            {
+                Vector3 nextPoint = Vector3.Lerp(contactPoint, startPoint, step / 4f);
+                yield return MoveFingerTipToPoint(right, driver.softwarePoseSource.boardFrame,
+                    sampler, FingerContactFinger.Middle, nextPoint);
+            }
+            for (int i = 0; i < 8; i++) yield return null;
+            Assert.That(router.keyboard.ActiveEpisodeCount, Is.Zero);
+            Assert.That(router.keyboard.Trace.Any(x => x.Kind == "Up"), Is.True,
+                "release did not produce Up; active=" + router.keyboard.ActiveEpisodeCount +
+                ",hostEvents=" + router.DrainedEventCount + ",activeActors=" +
+                router.ActiveObjectByActor.Count + ",trace=" + string.Join(";",
+                    router.keyboard.Trace.Select(x => x.Kind + "/" + x.RefusalReason + "/" + x.Target)));
+            driver.EndTrial();
+            SaveSessionEvidence(driver, "r21-keyboard-spatial-input.json");
+        }
+
+        [UnityTest]
+        [Category("CODEXH12005")]
+        public IEnumerator SpatialShiftAndLetterUseTwoIndependentFingerEpisodes()
+        {
+            EditorSceneManager.LoadSceneInPlayMode(ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            yield return null;
+            yield return null;
+
+            HostContactBatchRouter router = Object.FindObjectOfType<HostContactBatchRouter>(true);
+            IntegratedDexterousInputLabDriver driver =
+                Object.FindObjectOfType<IntegratedDexterousInputLabDriver>(true);
+            Assert.That(router, Is.Not.Null);
+            Assert.That(driver, Is.Not.Null);
+            Assert.That(driver.SoftwareReplayContactAuthorized, Is.True,
+                driver.SoftwareReplayContactRefusal);
+
+            KeyboardTargetDescriptor shiftDescriptor = router.keyboardTargetDescriptors
+                .Single(x => x.Label == "Shift");
+            KeyboardTargetDescriptor aDescriptor = router.keyboardTargetDescriptors
+                .Single(x => x.Label == "A");
+            GraspGeometryTarget shiftTarget = router.targets.Single(x => x != null &&
+                x.objectId == shiftDescriptor.ObjectId);
+            GraspGeometryTarget aTarget = router.targets.Single(x => x != null &&
+                x.objectId == aDescriptor.ObjectId);
+            Assert.That(shiftTarget.TryProject(shiftTarget.transform.position, out var shiftCenter), Is.True);
+            Assert.That(aTarget.TryProject(aTarget.transform.position, out var aCenter), Is.True);
+            Assert.That(shiftCenter.SignedDistanceM, Is.LessThanOrEqualTo(-0.005f));
+            Assert.That(aCenter.SignedDistanceM, Is.LessThanOrEqualTo(-0.005f));
+
+            driver.SetView(false);
+            driver.referenceText = "A";
+            driver.BeginTrial();
+            for (int i = 0; i < 4 && !driver.TrialStarted; i++) yield return null;
+            Assert.That(driver.TrialStarted, Is.True, "keyboard trial clock did not start");
+            Vector3 shiftPoint = shiftTarget.transform.position;
+            Vector3 shiftApproach = shiftPoint + shiftCenter.SurfaceNormalWorld * 0.04f;
+            Vector3 aPoint = aTarget.transform.position;
+            Vector3 aApproach = aPoint + aCenter.SurfaceNormalWorld * 0.04f;
+            InteractiveHandPoseController.HandControls left = driver.softwarePoseSource.left;
+            InteractiveHandPoseController.HandControls right = driver.softwarePoseSource.right;
+            ElenaSkinContactSampler leftSampler = router.handSamplers[(int)FingerContactHand.Left];
+            ElenaSkinContactSampler rightSampler = router.handSamplers[(int)FingerContactHand.Right];
+
+            SetFingerPoseAtTarget(left, driver.softwarePoseSource.boardFrame,
+                shiftTarget, FingerContactHand.Left, FingerContactFinger.Thumb, true);
+            for (int i = 0; i < 4; i++) yield return null;
+            yield return MoveFingerTipToPoint(left, driver.softwarePoseSource.boardFrame,
+                leftSampler, FingerContactFinger.Thumb, shiftApproach);
+            for (int step = 1; step <= 4; step++)
+            {
+                Vector3 nextPoint = Vector3.Lerp(shiftApproach, shiftPoint, step / 4f);
+                yield return MoveFingerTipToPoint(left, driver.softwarePoseSource.boardFrame,
+                    leftSampler, FingerContactFinger.Thumb, nextPoint);
+            }
+            for (int i = 0; i < 8; i++) yield return null;
+            Assert.That(driver.keyboard.IsShiftHeld, Is.True,
+                "actual left-thumb contact with the Shift target did not latch Shift");
+            Assert.That(driver.keyboard.ActiveEpisodeCount, Is.EqualTo(1));
+
+            SetFingerPoseAtTarget(right, driver.softwarePoseSource.boardFrame,
+                aTarget, FingerContactHand.Right, FingerContactFinger.Little, true);
+            for (int i = 0; i < 4; i++) yield return null;
+            yield return MoveFingerTipToPoint(right, driver.softwarePoseSource.boardFrame,
+                rightSampler, FingerContactFinger.Little, aApproach);
+            for (int step = 1; step <= 4; step++)
+            {
+                Vector3 nextPoint = Vector3.Lerp(aApproach, aPoint, step / 4f);
+                yield return MoveFingerTipToPoint(right, driver.softwarePoseSource.boardFrame,
+                    rightSampler, FingerContactFinger.Little, nextPoint);
+            }
+            for (int i = 0; i < 8; i++) yield return null;
+
+            Assert.That(driver.keyboard.Text, Is.EqualTo("A"));
+            Assert.That(driver.keyboard.ActiveEpisodeCount, Is.EqualTo(2));
+            FingertipTextEvent shiftDown = driver.keyboard.Trace.Single(x =>
+                x.Kind == "Down" && x.Target == "Shift");
+            FingertipTextEvent letterDown = driver.keyboard.Trace.Single(x =>
+                x.Kind == "Down" && x.Target == "A");
+            Assert.That(shiftDown.Tip.Side, Is.EqualTo(FingertipIdentity.HandSide.Left));
+            Assert.That(shiftDown.Tip.Finger, Is.EqualTo(FingertipIdentity.Kind.Thumb));
+            Assert.That(letterDown.Tip.Side, Is.EqualTo(FingertipIdentity.HandSide.Right));
+            Assert.That(letterDown.Tip.Finger, Is.EqualTo(FingertipIdentity.Kind.Pinky));
+            Assert.That(letterDown.Key, Is.EqualTo('A'));
+            Assert.That(letterDown.InputSource, Is.EqualTo("replay"));
+            Assert.That(letterDown.IsMeasured, Is.False);
+            string screenshotPath = SaveCameraEvidence(driver.externalCamera,
+                "r21-keyboard-shift-combo.png");
+            TestContext.Progress.WriteLine("ShiftComboScreenshot=" + screenshotPath);
+
+            for (int step = 1; step <= 4; step++)
+            {
+                Vector3 nextPoint = Vector3.Lerp(aPoint, aApproach, step / 4f);
+                yield return MoveFingerTipToPoint(right, driver.softwarePoseSource.boardFrame,
+                    rightSampler, FingerContactFinger.Little, nextPoint);
+            }
+            for (int i = 0; i < 8; i++) yield return null;
+            Assert.That(driver.keyboard.IsShiftHeld, Is.True,
+                "releasing the letter finger must leave the separate Shift episode latched");
+
+            for (int step = 1; step <= 4; step++)
+            {
+                Vector3 nextPoint = Vector3.Lerp(shiftPoint, shiftApproach, step / 4f);
+                yield return MoveFingerTipToPoint(left, driver.softwarePoseSource.boardFrame,
+                    leftSampler, FingerContactFinger.Thumb, nextPoint);
+            }
+            for (int i = 0; i < 8; i++) yield return null;
+            Assert.That(driver.keyboard.IsShiftHeld, Is.False);
+            Assert.That(driver.keyboard.ActiveEpisodeCount, Is.Zero);
+            Assert.That(driver.keyboard.Trace.Count(x => x.Kind == "Up"), Is.EqualTo(2));
+            driver.EndTrial();
+            SaveSessionEvidence(driver, "r21-keyboard-shift-chord.json");
+        }
+
+        [UnityTest]
+        [Category("CODEXH12005")]
+        public IEnumerator AllTenFingerIdentitiesCanTypeTheSameSpatialKey()
+        {
+            EditorSceneManager.LoadSceneInPlayMode(ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            yield return null;
+            yield return null;
+
+            HostContactBatchRouter router = Object.FindObjectOfType<HostContactBatchRouter>(true);
+            IntegratedDexterousInputLabDriver driver =
+                Object.FindObjectOfType<IntegratedDexterousInputLabDriver>(true);
+            Assert.That(router, Is.Not.Null);
+            Assert.That(driver, Is.Not.Null);
+            Assert.That(driver.SoftwareReplayContactAuthorized, Is.True,
+                driver.SoftwareReplayContactRefusal);
+
+            driver.SetView(false);
+            driver.referenceText = string.Concat(Enumerable.Repeat("q", 10));
+            driver.BeginTrial();
+            for (int i = 0; i < 4 && !driver.TrialStarted; i++) yield return null;
+            Assert.That(driver.TrialStarted, Is.True, "keyboard trial clock did not start");
+
+            FingerContactHand[] hands = { FingerContactHand.Left, FingerContactHand.Right };
+            FingerContactFinger[] fingers = {
+                FingerContactFinger.Thumb, FingerContactFinger.Index,
+                FingerContactFinger.Middle, FingerContactFinger.Ring,
+                FingerContactFinger.Little,
+            };
+            foreach (FingerContactHand hand in hands)
+            foreach (FingerContactFinger finger in fingers)
+                yield return TapKeyboardTarget(driver, router, "Q", hand, finger);
+
+            FingertipTextEvent[] downs = driver.keyboard.Trace
+                .Where(x => x.Kind == "Down" && x.Applied && x.Target == "Q").ToArray();
+            Assert.That(downs.Length, Is.EqualTo(10));
+            Assert.That(downs.Select(x => x.Tip.ChannelId).Distinct().Count(), Is.EqualTo(10));
+            Assert.That(driver.keyboard.Text, Is.EqualTo(new string('q', 10)));
+            Assert.That(driver.keyboard.ActiveEpisodeCount, Is.Zero);
+            driver.EndTrial();
+            SaveSessionEvidence(driver, "r21-ten-finger-identities.json");
+        }
+
+        [UnityTest]
+        [Category("CODEXH12005")]
+        public IEnumerator SpatialFunctionKeysAppendDeleteRepeatAndConfirm()
+        {
+            EditorSceneManager.LoadSceneInPlayMode(ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            yield return null;
+            yield return null;
+
+            HostContactBatchRouter router = Object.FindObjectOfType<HostContactBatchRouter>(true);
+            IntegratedDexterousInputLabDriver driver =
+                Object.FindObjectOfType<IntegratedDexterousInputLabDriver>(true);
+            Assert.That(router, Is.Not.Null);
+            Assert.That(driver, Is.Not.Null);
+            Assert.That(driver.SoftwareReplayContactAuthorized, Is.True,
+                driver.SoftwareReplayContactRefusal);
+            driver.SetView(false);
+            driver.referenceText = "q\n";
+            driver.BeginTrial();
+            for (int i = 0; i < 4 && !driver.TrialStarted; i++) yield return null;
+            Assert.That(driver.TrialStarted, Is.True, "keyboard trial clock did not start");
+
+            yield return TapKeyboardTarget(driver, router, "Q",
+                FingerContactHand.Right, FingerContactFinger.Index);
+            yield return TapKeyboardTarget(driver, router, "Space",
+                FingerContactHand.Right, FingerContactFinger.Index);
+            yield return TapKeyboardTarget(driver, router, "A",
+                FingerContactHand.Right, FingerContactFinger.Index);
+            yield return TapKeyboardTarget(driver, router, "A",
+                FingerContactHand.Right, FingerContactFinger.Index);
+            yield return TapKeyboardTarget(driver, router, "Backspace",
+                FingerContactHand.Right, FingerContactFinger.Index,
+                waitForBackspaceAutoRepeat: true);
+            yield return TapKeyboardTarget(driver, router, "Enter",
+                FingerContactHand.Right, FingerContactFinger.Index);
+
+            Assert.That(driver.keyboard.Text, Is.EqualTo("q\n"));
+            Assert.That(driver.keyboard.Trace.Any(x => x.Kind == "Down" && x.Target == "Space" && x.Applied), Is.True);
+            Assert.That(driver.keyboard.Trace.Any(x => x.Kind == "Backspace:LongPressFired" && x.Applied), Is.True);
+            Assert.That(driver.keyboard.Trace.Any(x => x.Kind == "Backspace:AutoRepeat" && x.Applied), Is.True);
+            Assert.That(driver.keyboard.FunctionEvents.Any(x =>
+                x.Key == Neuralife.VirtualHand.FunctionKey.Enter &&
+                x.Kind == Neuralife.VirtualHand.FunctionKeyEventKind.Down), Is.True);
+            Assert.That(driver.keyboard.ActiveEpisodeCount, Is.Zero);
+            driver.EndTrial();
+            SaveSessionEvidence(driver, "r21-keyboard-function-keys.json");
+        }
+
+        [UnityTest]
+        [Category("CODEXH12005")]
+        public IEnumerator UserControlledArbitraryFingerPlaysPianoNoteAndReleases()
+        {
+            EditorSceneManager.LoadSceneInPlayMode(ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            yield return null;
+            yield return null;
+
+            HostContactBatchRouter router = Object.FindObjectOfType<HostContactBatchRouter>(true);
+            IntegratedDexterousInputLabDriver driver =
+                Object.FindObjectOfType<IntegratedDexterousInputLabDriver>(true);
+            Assert.That(driver, Is.Not.Null);
+            Assert.That(router, Is.Not.Null);
+            Assert.That(driver.SoftwareReplayContactAuthorized, Is.True,
+                driver.SoftwareReplayContactRefusal);
+            Assert.That(driver.piano, Is.Not.Null);
+
+            driver.SetView(false);
+            driver.SetMode(DexterousInputLabMode.Piano);
+            for (int i = 0; i < 4; i++) yield return null;
+            driver.BeginTrial();
+            for (int i = 0; i < 4 && !driver.TrialStarted; i++) yield return null;
+            Assert.That(driver.TrialStarted, Is.True, "piano trial clock did not start");
+
+            int noteObjectId = driver.piano.KeyMap.Single(x => x.Value == "C4").Key;
+            GraspGeometryTarget target = router.targets.Single(x => x != null &&
+                x.objectId == noteObjectId);
+            Assert.That(target, Is.Not.Null);
+            Assert.That(target.TryProject(target.transform.position,
+                out GraspGeometryTarget.Projection centerProjection), Is.True);
+            Assert.That(centerProjection.SignedDistanceM, Is.LessThanOrEqualTo(-0.005f));
+
+            InteractiveHandPoseController.HandControls left = driver.softwarePoseSource.left;
+            ElenaSkinContactSampler sampler = router.handSamplers[(int)FingerContactHand.Left];
+            Vector3 contactPoint = target.transform.position;
+            Vector3 startPoint = contactPoint + centerProjection.SurfaceNormalWorld * 0.04f;
+            SetFingerPoseAtTarget(left, driver.softwarePoseSource.boardFrame,
+                target, FingerContactHand.Left, FingerContactFinger.Ring, true);
+            for (int i = 0; i < 4; i++) yield return null;
+            yield return MoveFingerTipToPoint(left, driver.softwarePoseSource.boardFrame,
+                sampler, FingerContactFinger.Ring, startPoint);
+            for (int step = 1; step <= 4; step++)
+            {
+                Vector3 nextPoint = Vector3.Lerp(startPoint, contactPoint, step / 4f);
+                yield return MoveFingerTipToPoint(left, driver.softwarePoseSource.boardFrame,
+                    sampler, FingerContactFinger.Ring, nextPoint);
+            }
+            for (int i = 0; i < 8; i++) yield return null;
+
+            Assert.That(driver.piano.Player.OnsetCount, Is.EqualTo(1),
+                "the spatial piano touch did not produce one accepted note onset; router=" +
+                router.LastRefusal + ",drained=" + router.DrainedEventCount +
+                ",activeNotes=" + driver.piano.Player.SummaryLine());
+            Assert.That(driver.piano.Player.IsNoteActive("C4"), Is.True);
+            AudioSource c4Voice = driver.piano.GetComponentsInChildren<AudioSource>()
+                .Single(x => x.clip != null && x.clip.name == "DexterousPiano_C4");
+            Assert.That(c4Voice.isPlaying, Is.True,
+                "accepted spatial C4 contact did not start the software piano voice");
+            string pianoScreenshot = SaveCameraEvidence(driver.externalCamera,
+                "r21-piano-spatial-contact.png");
+            Assert.That(pianoScreenshot, Is.Not.Empty);
+            PianoContactPlayer.NoteEvent noteOn = driver.piano.Player.Ledger.Single(
+                x => x.Kind == PianoContactPlayer.TerminalKind.NoteOn);
+            Assert.That(noteOn.ObjectId, Is.EqualTo(noteObjectId));
+            Assert.That(noteOn.Hand, Is.EqualTo(FingerContactHand.Left));
+            Assert.That(noteOn.Finger, Is.EqualTo(FingerContactFinger.Ring));
+            Assert.That(noteOn.TruthSource, Is.EqualTo(FingerContactTruthSource.InferredContact));
+            Assert.That(noteOn.InputSource, Is.EqualTo("replay"));
+            Assert.That(noteOn.PoseControlSource, Is.EqualTo("software_replay_slider_control"));
+            Assert.That(noteOn.IsMeasured, Is.False);
+            Assert.That(driver.piano.RawEventCount, Is.GreaterThan(0));
+
+            for (int step = 1; step <= 4; step++)
+            {
+                Vector3 nextPoint = Vector3.Lerp(contactPoint, startPoint, step / 4f);
+                yield return MoveFingerTipToPoint(left, driver.softwarePoseSource.boardFrame,
+                    sampler, FingerContactFinger.Ring, nextPoint);
+            }
+            for (int i = 0; i < 8; i++) yield return null;
+
+            Assert.That(driver.piano.Player.TerminalCount, Is.EqualTo(1));
+            Assert.That(driver.piano.Player.IsNoteActive("C4"), Is.False);
+            PianoContactPlayer.NoteEvent noteOff = driver.piano.Player.Ledger.Single(
+                x => x.Kind == PianoContactPlayer.TerminalKind.NoteOff);
+            Assert.That(noteOff.DurationSeconds, Is.GreaterThan(0d));
+            Assert.That(driver.piano.Player.RawInput.Any(x =>
+                x.Type == FingerContactEventType.Up && x.Applied), Is.True);
+            driver.EndTrial();
+            SaveSessionEvidence(driver, "r21-piano-single-note.json");
+        }
+
+        [UnityTest]
+        [Category("CODEXH12005")]
+        public IEnumerator RepeatedSpatialPianoContactsRecordInterstrikeTiming()
+        {
+            EditorSceneManager.LoadSceneInPlayMode(ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            yield return null;
+            yield return null;
+
+            HostContactBatchRouter router = Object.FindObjectOfType<HostContactBatchRouter>(true);
+            IntegratedDexterousInputLabDriver driver =
+                Object.FindObjectOfType<IntegratedDexterousInputLabDriver>(true);
+            Assert.That(router, Is.Not.Null);
+            Assert.That(driver, Is.Not.Null);
+            Assert.That(driver.SoftwareReplayContactAuthorized, Is.True,
+                driver.SoftwareReplayContactRefusal);
+            driver.SetView(false);
+            driver.SetMode(DexterousInputLabMode.Piano);
+            for (int i = 0; i < 4; i++) yield return null;
+            driver.BeginTrial();
+            for (int i = 0; i < 4 && !driver.TrialStarted; i++) yield return null;
+            Assert.That(driver.TrialStarted, Is.True, "piano trial clock did not start");
+
+            int c4ObjectId = driver.piano.KeyMap.Single(x => x.Value == "C4").Key;
+            GraspGeometryTarget c4 = router.targets.Single(x => x != null &&
+                x.objectId == c4ObjectId);
+            yield return TapSpatialTarget(driver, router, c4,
+                FingerContactHand.Left, FingerContactFinger.Ring);
+            yield return null;
+            yield return TapSpatialTarget(driver, router, c4,
+                FingerContactHand.Left, FingerContactFinger.Ring);
+
+            PianoContactPlayer.NoteEvent[] onsets = driver.piano.Player.Ledger
+                .Where(x => x.Kind == PianoContactPlayer.TerminalKind.NoteOn).ToArray();
+            Assert.That(onsets.Length, Is.EqualTo(2));
+            Assert.That(onsets.All(x => x.Note == "C4"), Is.True);
+            Assert.That(onsets.All(x => x.Hand == FingerContactHand.Left &&
+                x.Finger == FingerContactFinger.Ring), Is.True);
+            Assert.That(onsets[1].RepeatIntervalSeconds, Is.GreaterThan(0d));
+            Assert.That(driver.piano.Player.Ledger.Count(x =>
+                x.Kind == PianoContactPlayer.TerminalKind.NoteOff), Is.EqualTo(2));
+            Assert.That(driver.piano.Player.IsNoteActive("C4"), Is.False);
+            driver.EndTrial();
+            SaveSessionEvidence(driver, "r21-piano-repeated-note.json");
+        }
+
+        [UnityTest]
+        [Category("CODEXH12005")]
+        public IEnumerator TwoHandsPlayConcurrentPianoChordFromSpatialContacts()
+        {
+            EditorSceneManager.LoadSceneInPlayMode(ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            yield return null;
+            yield return null;
+
+            HostContactBatchRouter router = Object.FindObjectOfType<HostContactBatchRouter>(true);
+            IntegratedDexterousInputLabDriver driver =
+                Object.FindObjectOfType<IntegratedDexterousInputLabDriver>(true);
+            Assert.That(router, Is.Not.Null);
+            Assert.That(driver, Is.Not.Null);
+            Assert.That(driver.piano, Is.Not.Null);
+            Assert.That(driver.SoftwareReplayContactAuthorized, Is.True,
+                driver.SoftwareReplayContactRefusal);
+            driver.SetMode(DexterousInputLabMode.Piano);
+            for (int i = 0; i < 4; i++) yield return null;
+            driver.BeginTrial();
+            for (int i = 0; i < 4 && !driver.TrialStarted; i++) yield return null;
+            Assert.That(driver.TrialStarted, Is.True, "piano trial clock did not start");
+
+            int c4Id = driver.piano.KeyMap.Single(x => x.Value == "C4").Key;
+            int e4Id = driver.piano.KeyMap.Single(x => x.Value == "E4").Key;
+            GraspGeometryTarget c4 = router.targets.Single(x => x != null && x.objectId == c4Id);
+            GraspGeometryTarget e4 = router.targets.Single(x => x != null && x.objectId == e4Id);
+            Assert.That(c4.TryProject(c4.transform.position, out var c4Center), Is.True);
+            Assert.That(e4.TryProject(e4.transform.position, out var e4Center), Is.True);
+            Assert.That(c4Center.SignedDistanceM, Is.LessThanOrEqualTo(-0.005f));
+            Assert.That(e4Center.SignedDistanceM, Is.LessThanOrEqualTo(-0.005f));
+
+            Vector3 c4Point = c4.transform.position;
+            Vector3 e4Point = e4.transform.position;
+            Vector3 c4Approach = c4Point + c4Center.SurfaceNormalWorld * 0.04f;
+            Vector3 e4Approach = e4Point + e4Center.SurfaceNormalWorld * 0.04f;
+            InteractiveHandPoseController.HandControls right = driver.softwarePoseSource.right;
+            InteractiveHandPoseController.HandControls left = driver.softwarePoseSource.left;
+            ElenaSkinContactSampler rightSampler = router.handSamplers[(int)FingerContactHand.Right];
+            ElenaSkinContactSampler leftSampler = router.handSamplers[(int)FingerContactHand.Left];
+            SetFingerPoseAtTarget(right, driver.softwarePoseSource.boardFrame,
+                c4, FingerContactHand.Right, FingerContactFinger.Middle, true);
+            SetFingerPoseAtTarget(left, driver.softwarePoseSource.boardFrame,
+                e4, FingerContactHand.Left, FingerContactFinger.Ring, true);
+            for (int i = 0; i < 4; i++) yield return null;
+            yield return MoveFingerTipToPoint(right, driver.softwarePoseSource.boardFrame,
+                rightSampler, FingerContactFinger.Middle, c4Approach);
+            yield return MoveFingerTipToPoint(left, driver.softwarePoseSource.boardFrame,
+                leftSampler, FingerContactFinger.Ring, e4Approach);
+
+            yield return MoveTwoFingerTipsToPoints(
+                right, rightSampler, FingerContactFinger.Middle, c4Point,
+                left, leftSampler, FingerContactFinger.Ring, e4Point,
+                driver.softwarePoseSource.boardFrame);
+            for (int i = 0; i < 8; i++) yield return null;
+
+            Assert.That(driver.piano.Player.OnsetCount, Is.EqualTo(2),
+                "both actual fingertip contacts must create one piano onset each; " +
+                driver.piano.Player.SummaryLine());
+            Assert.That(driver.piano.Player.IsNoteActive("C4"), Is.True);
+            Assert.That(driver.piano.Player.IsNoteActive("E4"), Is.True);
+            PianoContactPlayer.NoteEvent[] onsets = driver.piano.Player.Ledger
+                .Where(x => x.Kind == PianoContactPlayer.TerminalKind.NoteOn)
+                .OrderBy(x => x.TimeSeconds).ToArray();
+            Assert.That(onsets.Length, Is.EqualTo(2));
+            Assert.That(onsets.Select(x => x.Note), Is.EquivalentTo(new[] { "C4", "E4" }));
+            Assert.That(onsets.Any(x => x.Hand == FingerContactHand.Right &&
+                x.Finger == FingerContactFinger.Middle), Is.True);
+            Assert.That(onsets.Any(x => x.Hand == FingerContactHand.Left &&
+                x.Finger == FingerContactFinger.Ring), Is.True);
+            Assert.That(onsets.All(x => x.TruthSource == FingerContactTruthSource.InferredContact &&
+                x.InputSource == "replay" && x.PoseControlSource == "software_replay_slider_control" &&
+                !x.IsMeasured), Is.True);
+            Assert.That(onsets[1].TimeSeconds - onsets[0].TimeSeconds, Is.LessThan(0.12d));
+            Assert.That(onsets[1].OverlapsHeldNote, Is.True);
+
+            yield return MoveTwoFingerTipsToPoints(
+                right, rightSampler, FingerContactFinger.Middle, c4Approach,
+                left, leftSampler, FingerContactFinger.Ring, e4Approach,
+                driver.softwarePoseSource.boardFrame);
+            for (int i = 0; i < 8; i++) yield return null;
+            Assert.That(driver.piano.Player.TerminalCount, Is.EqualTo(2));
+            Assert.That(driver.piano.Player.IsNoteActive("C4"), Is.False);
+            Assert.That(driver.piano.Player.IsNoteActive("E4"), Is.False);
+            Assert.That(driver.piano.Player.Ledger.Count(x =>
+                x.Kind == PianoContactPlayer.TerminalKind.NoteOff), Is.EqualTo(2));
+            driver.EndTrial();
+            SaveSessionEvidence(driver, "r21-piano-bimanual-chord.json");
+        }
+
+        private static void SetFingerPoseAtTarget(
+            InteractiveHandPoseController.HandControls controls, Transform board,
+            GraspGeometryTarget target, FingerContactHand hand,
+            FingerContactFinger finger, bool aboveSurface)
+        {
+            int fingerIndex = (int)finger;
+            float[] offsets = { -0.038f, -0.022f, -0.007f, 0.009f, 0.025f };
+            float mirror = hand == FingerContactHand.Left ? -1f : 1f;
+            Quaternion wristRotation = board.rotation * Quaternion.Euler(90f, 0f, 0f);
+            Vector3 desiredTip = target.transform.TransformPoint(new Vector3(0f,
+                target.boxSizeM.y * 0.5f - 0.008f, 0f));
+            if (aboveSurface) desiredTip += target.transform.up * 0.04f;
+
+            Vector3 lateral = wristRotation * Vector3.right * offsets[fingerIndex] * mirror;
+            Vector3 thumbOffset = fingerIndex == 0
+                ? wristRotation * Vector3.right * -0.018f * mirror
+                : Vector3.zero;
+            Vector3 wristWorld = desiredTip - wristRotation * Vector3.forward * 0.115f -
+                lateral - thumbOffset;
+
+            for (int i = 0; i < 5; i++) controls.SetCurl(i, 1f);
+            controls.SetCurl(fingerIndex, 0f);
+            controls.wristLocalEuler = new Vector3(90f, 0f, 0f);
+            controls.wristLocalPosition = board.InverseTransformPoint(wristWorld);
+        }
+
+        private static IEnumerator TapKeyboardTarget(
+            IntegratedDexterousInputLabDriver driver, HostContactBatchRouter router,
+            string label, FingerContactHand hand, FingerContactFinger finger,
+            bool waitForBackspaceAutoRepeat = false)
+        {
+            KeyboardTargetDescriptor descriptor = router.keyboardTargetDescriptors
+                .Single(x => x.Label == label);
+            GraspGeometryTarget target = router.targets.Single(x => x != null &&
+                x.objectId == descriptor.ObjectId);
+            yield return TapSpatialTarget(driver, router, target, hand, finger,
+                waitForBackspaceAutoRepeat);
+        }
+
+        private static IEnumerator TapSpatialTarget(
+            IntegratedDexterousInputLabDriver driver, HostContactBatchRouter router,
+            GraspGeometryTarget target, FingerContactHand hand, FingerContactFinger finger,
+            bool waitForBackspaceAutoRepeat = false)
+        {
+            Assert.That(target.TryProject(target.transform.position, out var projection), Is.True);
+            Assert.That(projection.SignedDistanceM, Is.LessThanOrEqualTo(-0.005f));
+
+            InteractiveHandPoseController.HandControls controls = hand == FingerContactHand.Left
+                ? driver.softwarePoseSource.left : driver.softwarePoseSource.right;
+            ElenaSkinContactSampler sampler = router.handSamplers[(int)hand];
+            Vector3 point = target.transform.position;
+            Vector3 approach = point + projection.SurfaceNormalWorld * 0.04f;
+            SetFingerPoseAtTarget(controls, driver.softwarePoseSource.boardFrame,
+                target, hand, finger, true);
+            for (int i = 0; i < 4; i++) yield return null;
+            yield return MoveFingerTipToPoint(controls, driver.softwarePoseSource.boardFrame,
+                sampler, finger, approach);
+            for (int step = 1; step <= 4; step++)
+                yield return MoveFingerTipToPoint(controls, driver.softwarePoseSource.boardFrame,
+                    sampler, finger, Vector3.Lerp(approach, point, step / 4f));
+            for (int i = 0; i < 8; i++) yield return null;
+
+            if (waitForBackspaceAutoRepeat)
+            {
+                double deadline = Time.realtimeSinceStartupAsDouble + 2d;
+                while (!driver.keyboard.Trace.Any(x => x.Kind == "Backspace:AutoRepeat") &&
+                    Time.realtimeSinceStartupAsDouble < deadline)
+                    yield return null;
+                Assert.That(driver.keyboard.Trace.Any(x => x.Kind == "Backspace:LongPressFired"), Is.True,
+                    "Backspace did not cross its configured long-press threshold");
+                Assert.That(driver.keyboard.Trace.Any(x => x.Kind == "Backspace:AutoRepeat"), Is.True,
+                    "Backspace did not repeat while the spatial contact remained held");
+            }
+
+            for (int step = 1; step <= 4; step++)
+                yield return MoveFingerTipToPoint(controls, driver.softwarePoseSource.boardFrame,
+                    sampler, finger, Vector3.Lerp(point, approach, step / 4f));
+            for (int i = 0; i < 8; i++) yield return null;
+        }
+
+        private static IEnumerator MoveFingerTipToPoint(
+            InteractiveHandPoseController.HandControls controls, Transform board,
+            ElenaSkinContactSampler sampler, FingerContactFinger finger, Vector3 desiredWorldPosition)
+        {
+            for (int correctionIndex = 0; correctionIndex < 24; correctionIndex++)
+            {
+                Assert.That(sampler.TryGetTipTransform(finger,
+                    out Transform tip, out _), Is.True);
+                Vector3 error = desiredWorldPosition - tip.position;
+                if (error.magnitude <= 0.000002f) yield break;
+                controls.wristLocalPosition += board.InverseTransformVector(error);
+                for (int settle = 0; settle < 3; settle++) yield return null;
+            }
+        }
+
+        private static IEnumerator MoveTwoFingerTipsToPoints(
+            InteractiveHandPoseController.HandControls firstControls,
+            ElenaSkinContactSampler firstSampler, FingerContactFinger firstFinger,
+            Vector3 firstPoint,
+            InteractiveHandPoseController.HandControls secondControls,
+            ElenaSkinContactSampler secondSampler, FingerContactFinger secondFinger,
+            Vector3 secondPoint, Transform board)
+        {
+            for (int correctionIndex = 0; correctionIndex < 24; correctionIndex++)
+            {
+                Assert.That(firstSampler.TryGetTipTransform(firstFinger,
+                    out Transform firstTip, out _), Is.True);
+                Assert.That(secondSampler.TryGetTipTransform(secondFinger,
+                    out Transform secondTip, out _), Is.True);
+                Vector3 firstError = firstPoint - firstTip.position;
+                Vector3 secondError = secondPoint - secondTip.position;
+                bool firstAligned = firstError.magnitude <= 0.000002f;
+                bool secondAligned = secondError.magnitude <= 0.000002f;
+                if (firstAligned && secondAligned) yield break;
+                if (!firstAligned)
+                    firstControls.wristLocalPosition += board.InverseTransformVector(firstError);
+                if (!secondAligned)
+                    secondControls.wristLocalPosition += board.InverseTransformVector(secondError);
+                for (int settle = 0; settle < 3; settle++) yield return null;
+            }
+        }
+
+        private static void SaveSessionEvidence(
+            IntegratedDexterousInputLabDriver driver, string evidenceName)
+        {
+            string exportedPath = driver.ExportNow();
+            Assert.That(File.Exists(exportedPath), Is.True,
+                "lab export was not written: " + exportedPath);
+            string exportedJson = File.ReadAllText(exportedPath);
+            Assert.That(exportedJson, Does.Contain("\"trial_started\":true"));
+            Assert.That(exportedJson, Does.Contain("\"trial_ended\":true"));
+            bool keyboardMode = driver.contactRouter == null ||
+                driver.contactRouter.Mode == DexterousInputLabMode.Keyboard;
+            Assert.That(exportedJson, Does.Contain(keyboardMode
+                ? "\"metrics_applicable\":true"
+                : "\"metrics_applicable\":false"));
+            if (keyboardMode)
+            {
+                Assert.That(exportedJson, Does.Contain("\"cer\":0"));
+                Assert.That(exportedJson, Does.Contain("\"wpm_status\":\"available\""));
+            }
+            else
+            {
+                Assert.That(exportedJson, Does.Contain("\"cer_status\":\"not_applicable_mode\""));
+                Assert.That(exportedJson, Does.Contain("\"wpm_status\":\"not_applicable_mode\""));
+            }
+            CopyEvidenceFile(exportedPath, evidenceName);
+        }
+
+        private static void CopyEvidenceFile(string sourcePath, string evidenceName)
+        {
+            string projectRoot = Directory.GetParent(Application.dataPath).FullName;
+            string evidenceDirectory = Path.Combine(projectRoot, "evidence", "CODEX-H12-005");
+            Directory.CreateDirectory(evidenceDirectory);
+            string destinationPath = Path.Combine(evidenceDirectory, evidenceName);
+            File.Copy(sourcePath, destinationPath, true);
+            Assert.That(new FileInfo(destinationPath).Length, Is.GreaterThan(0L),
+                "evidence copy is empty: " + destinationPath);
+        }
+
+        private static string SaveCameraEvidence(Camera camera, string evidenceName)
+        {
+            if (camera == null ||
+                SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
+                return string.Empty;
+
+            const int width = 1280;
+            const int height = 720;
+            RenderTexture previousTarget = camera.targetTexture;
+            RenderTexture previousActive = RenderTexture.active;
+            float previousAspect = camera.aspect;
+            float previousFieldOfView = camera.fieldOfView;
+            var renderTarget = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32);
+            var image = new Texture2D(width, height, TextureFormat.RGB24, false);
+            try
+            {
+                camera.targetTexture = renderTarget;
+                camera.aspect = width / (float)height;
+                camera.fieldOfView = Mathf.Min(previousFieldOfView, 38f);
+                camera.Render();
+                RenderTexture.active = renderTarget;
+                image.ReadPixels(new Rect(0, 0, width, height), 0, 0, false);
+                image.Apply(false, false);
+
+                string projectRoot = Directory.GetParent(Application.dataPath).FullName;
+                string evidenceDirectory = Path.Combine(projectRoot, "evidence", "CODEX-H12-005");
+                Directory.CreateDirectory(evidenceDirectory);
+                string destinationPath = Path.Combine(evidenceDirectory, evidenceName);
+                File.WriteAllBytes(destinationPath, image.EncodeToPNG());
+                Assert.That(new FileInfo(destinationPath).Length, Is.GreaterThan(1024L),
+                    "runtime camera capture is unexpectedly small: " + destinationPath);
+                return destinationPath;
+            }
+            finally
+            {
+                camera.targetTexture = previousTarget;
+                camera.aspect = previousAspect;
+                camera.fieldOfView = previousFieldOfView;
+                RenderTexture.active = previousActive;
+                Object.Destroy(image);
+                renderTarget.Release();
+                Object.Destroy(renderTarget);
+            }
         }
     }
 }

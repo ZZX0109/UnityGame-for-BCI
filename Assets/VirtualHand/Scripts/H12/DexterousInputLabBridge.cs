@@ -3,7 +3,10 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using UnityEngine;
+using UnityEngine.SceneManagement;
+using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Tracking;
 
 namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
 {
@@ -136,6 +139,53 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
         public string LastRefusal => lastRefusal;
         public bool IsShiftHeld { get { EnsureRuntime(); return functions.IsShiftHeld; } }
         public int ActiveEpisodeCount => activeByActor.Count;
+        public const string IntegratedLabScenePath =
+            "Assets/VirtualHand/Experiments/DexterousInputLab/Scenes/DexterousInputLab.unity";
+
+        /// <summary>
+        /// Enables the Host's existing deterministic replay contact gate only
+        /// for this saved lab scene and the exact active, non-measured replay
+        /// source supplied by its scene driver. Replay events remain software
+        /// input; this does not grant device or external-truth authority.
+        /// </summary>
+        public bool ConfigureSoftwareReplayContactAuthority(VirtualHandHost host,
+            XRHandsPoseProvider provider, ITrackedJointEpochSource replaySource,
+            bool authorized, out string refusal)
+        {
+            refusal = string.Empty;
+            if (host == null)
+            {
+                refusal = "host_unavailable";
+                return false;
+            }
+
+            if (!authorized)
+            {
+                host.AuthorizeDeterministicReplayContacts(false);
+                return true;
+            }
+
+            if (host.gameObject.scene.path != IntegratedLabScenePath ||
+                provider == null || replaySource == null ||
+                !provider.isActiveAndEnabled || !replaySource.IsRunning ||
+                provider.AttachedSourceIsMeasured ||
+                !ReferenceEquals(provider.AttachedSource, replaySource) ||
+                !string.Equals(provider.SourceCategory, "replay", StringComparison.Ordinal) ||
+                !string.Equals(replaySource.InputSource, "replay", StringComparison.Ordinal) ||
+                string.IsNullOrWhiteSpace(replaySource.TrackingOriginId) ||
+                double.IsNaN(replaySource.Timestamp) || double.IsInfinity(replaySource.Timestamp) ||
+                replaySource.GetSourceEpoch(SeatedHandSide.Left) < 0 ||
+                replaySource.GetSourceEpoch(SeatedHandSide.Right) < 0)
+            {
+                host.AuthorizeDeterministicReplayContacts(false);
+                refusal = "software_replay_source_not_current_or_lab_scene";
+                return false;
+            }
+
+            host.AuthorizeDeterministicReplayContacts(true);
+            return true;
+        }
+
         public int CandidateCount
         {
             get
@@ -456,14 +506,15 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
         /// Full trace export. CER and WPM remain null until their required
         /// denominators exist; no simulation metric is labelled as clinical.
         /// </summary>
-        public string ExportTrace(string referenceText, string finalText, double elapsedSeconds)
+        public string ExportTrace(string referenceText, string finalText, double elapsedSeconds,
+            bool metricsApplicable = true)
         {
             EnsureRuntime();
             bool referenceProvided = referenceText != null;
             referenceText = referenceText ?? string.Empty;
             finalText = finalText ?? sharedText.Text;
-            bool hasReference = referenceText.Length > 0;
-            bool hasElapsed = IsFinite(elapsedSeconds) && elapsedSeconds > 0d;
+            bool hasReference = metricsApplicable && referenceText.Length > 0;
+            bool hasElapsed = metricsApplicable && IsFinite(elapsedSeconds) && elapsedSeconds > 0d;
             int cerEditDistance = hasReference
                 ? EditDistance(referenceText, finalText)
                 : 0;
@@ -489,9 +540,9 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
             double kspc = hasCommittedCharacters
                 ? (double)keyActivationCount / finalText.Length
                 : double.NaN;
-            string cerStatus = hasReference ? "available" :
+            string cerStatus = !metricsApplicable ? "not_applicable_mode" : hasReference ? "available" :
                 referenceProvided ? "unavailable_empty_reference" : "unavailable_missing_reference";
-            string wpmStatus = hasElapsed ? "available" :
+            string wpmStatus = !metricsApplicable ? "not_applicable_mode" : hasElapsed ? "available" :
                 IsFinite(elapsedSeconds) ? "unavailable_nonpositive_clock" : "unavailable_invalid_clock";
             string kspcStatus = hasCommittedCharacters
                 ? "available" : "unavailable_zero_committed_characters";
@@ -526,6 +577,7 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
 
             var json = new StringBuilder(4096);
             json.Append("{\"schema\":\"neuralife.dexterous-input/1\"")
+                .Append(",\"metrics_applicable\":").Append(metricsApplicable ? "true" : "false")
                 .Append(",\"reference_text\":\"").Append(JsonEscape(referenceText)).Append("\"")
                 .Append(",\"final_text\":\"").Append(JsonEscape(finalText)).Append("\"")
                 .Append(",\"elapsed_seconds\":").Append(NumberOrNull(elapsedSeconds))

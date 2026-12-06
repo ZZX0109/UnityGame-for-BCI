@@ -350,7 +350,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.013, y: 0.01, z: 0.072}
+  boxSizeM: {x: 0.013, y: 0.012, z: 0.072}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -364,7 +364,7 @@ Transform:
   m_GameObject: {fileID: 46194005}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.077, y: -0.005, z: 0.018}
+  m_LocalPosition: {x: -0.077, y: -0.006, z: 0.018}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -397,7 +397,7 @@ Transform:
   m_GameObject: {fileID: 49052046}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.16525, y: -0.005, z: 0.0275}
+  m_LocalPosition: {x: 0.16525, y: -0.006, z: 0.0275}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -421,7 +421,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.01, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -666,7 +666,7 @@ Transform:
   m_GameObject: {fileID: 92021405}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.017, y: 0.01, z: 0.017}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -912,7 +912,7 @@ Transform:
   m_GameObject: {fileID: 125155387}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.013, y: 0.01, z: 0.072}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -996,7 +996,7 @@ Transform:
   m_GameObject: {fileID: 127054251}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.02, y: 0.01, z: 0.108}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -1162,7 +1162,7 @@ Transform:
   m_GameObject: {fileID: 137195879}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.0275, y: -0.005, z: 0.0084999995}
+  m_LocalPosition: {x: 0.0275, y: -0.006, z: 0.0084999995}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -1186,7 +1186,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.01, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -1225,7 +1225,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.013, y: 0.01, z: 0.072}
+  boxSizeM: {x: 0.013, y: 0.012, z: 0.072}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -1239,7 +1239,7 @@ Transform:
   m_GameObject: {fileID: 143145902}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.231, y: -0.005, z: 0.018}
+  m_LocalPosition: {x: -0.231, y: -0.006, z: 0.018}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -1533,7 +1533,7 @@ Transform:
   m_GameObject: {fileID: 158090749}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.09875, y: -0.005, z: 0.0465}
+  m_LocalPosition: {x: 0.09875, y: -0.006, z: 0.0465}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -1557,7 +1557,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.01, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -1727,7 +1727,7 @@ Transform:
   m_GameObject: {fileID: 185270052}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.02, y: 0.01, z: 0.108}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -1810,7 +1810,7 @@ Transform:
   m_GameObject: {fileID: 195176813}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.0655, y: -0.005, z: 0.0084999995}
+  m_LocalPosition: {x: 0.0655, y: -0.006, z: 0.0084999995}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -1834,7 +1834,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.01, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -1963,7 +1963,7 @@ Transform:
   m_GameObject: {fileID: 202062643}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.017, y: 0.01, z: 0.017}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -2047,7 +2047,7 @@ Transform:
   m_GameObject: {fileID: 210772058}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.017, y: 0.01, z: 0.017}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -2399,7 +2399,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.013, y: 0.01, z: 0.072}
+  boxSizeM: {x: 0.013, y: 0.012, z: 0.072}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -2413,7 +2413,7 @@ Transform:
   m_GameObject: {fileID: 240344345}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.121, y: -0.005, z: 0.018}
+  m_LocalPosition: {x: -0.121, y: -0.006, z: 0.018}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -2572,7 +2572,7 @@ Transform:
   m_GameObject: {fileID: 257296370}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.017, y: 0.01, z: 0.017}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -2663,7 +2663,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.02, y: 0.01, z: 0.108}
+  boxSizeM: {x: 0.02, y: 0.012, z: 0.108}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -2677,7 +2677,7 @@ Transform:
   m_GameObject: {fileID: 280206938}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.253, y: -0.005, z: 0}
+  m_LocalPosition: {x: -0.253, y: -0.006, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -2710,7 +2710,7 @@ Transform:
   m_GameObject: {fileID: 285747554}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.055, y: -0.005, z: 0.08}
+  m_LocalPosition: {x: -0.055, y: -0.006, z: 0.08}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -2734,7 +2734,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.047, y: 0.01, z: 0.018}
+  boxSizeM: {x: 0.047, y: 0.012, z: 0.018}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -3185,7 +3185,7 @@ Transform:
   m_GameObject: {fileID: 346087005}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.017, y: 0.01, z: 0.017}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -3529,7 +3529,7 @@ Transform:
   m_GameObject: {fileID: 386708310}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.07975, y: -0.005, z: 0.0465}
+  m_LocalPosition: {x: 0.07975, y: -0.006, z: 0.0465}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -3553,7 +3553,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.01, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -3592,7 +3592,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.02, y: 0.01, z: 0.108}
+  boxSizeM: {x: 0.02, y: 0.012, z: 0.108}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -3606,7 +3606,7 @@ Transform:
   m_GameObject: {fileID: 388852819}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.121, y: -0.005, z: 0}
+  m_LocalPosition: {x: 0.121, y: -0.006, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -3818,7 +3818,7 @@ Transform:
   m_GameObject: {fileID: 434319344}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.02, y: 0.01, z: 0.108}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -4082,7 +4082,7 @@ Transform:
   m_GameObject: {fileID: 474114879}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.013, y: 0.01, z: 0.072}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -4249,7 +4249,7 @@ Transform:
   m_GameObject: {fileID: 499480782}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.017, y: 0.01, z: 0.017}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -4688,7 +4688,7 @@ Transform:
   m_GameObject: {fileID: 516644569}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.01325, y: -0.005, z: 0.0275}
+  m_LocalPosition: {x: 0.01325, y: -0.006, z: 0.0275}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -4712,7 +4712,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.01, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -4825,7 +4825,7 @@ Transform:
   m_GameObject: {fileID: 522037588}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.017, y: 0.01, z: 0.017}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -4992,7 +4992,7 @@ Transform:
   m_GameObject: {fileID: 523380445}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.013, y: 0.01, z: 0.072}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -5350,7 +5350,7 @@ Transform:
   m_GameObject: {fileID: 561919467}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.1415, y: -0.005, z: 0.0084999995}
+  m_LocalPosition: {x: 0.1415, y: -0.006, z: 0.0084999995}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -5374,7 +5374,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.01, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -5413,7 +5413,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.013, y: 0.01, z: 0.072}
+  boxSizeM: {x: 0.013, y: 0.012, z: 0.072}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -5427,7 +5427,7 @@ Transform:
   m_GameObject: {fileID: 577110027}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.187, y: -0.005, z: 0.018}
+  m_LocalPosition: {x: 0.187, y: -0.006, z: 0.018}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -5632,7 +5632,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.02, y: 0.01, z: 0.108}
+  boxSizeM: {x: 0.02, y: 0.012, z: 0.108}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -5646,7 +5646,7 @@ Transform:
   m_GameObject: {fileID: 603744931}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.099, y: -0.005, z: 0}
+  m_LocalPosition: {x: -0.099, y: -0.006, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -5680,7 +5680,7 @@ Transform:
   m_GameObject: {fileID: 604886009}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.013, y: 0.01, z: 0.072}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -5771,7 +5771,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.02, y: 0.01, z: 0.108}
+  boxSizeM: {x: 0.02, y: 0.012, z: 0.108}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -5785,7 +5785,7 @@ Transform:
   m_GameObject: {fileID: 633770572}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.011, y: -0.005, z: 0}
+  m_LocalPosition: {x: -0.011, y: -0.006, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -6243,7 +6243,7 @@ Transform:
   m_GameObject: {fileID: 673428264}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.04175, y: -0.005, z: 0.0465}
+  m_LocalPosition: {x: 0.04175, y: -0.006, z: 0.0465}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -6267,7 +6267,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.01, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -6393,7 +6393,7 @@ Transform:
   m_GameObject: {fileID: 691458935}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.02, y: 0.01, z: 0.108}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -6477,7 +6477,7 @@ Transform:
   m_GameObject: {fileID: 705015392}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.02, y: 0.01, z: 0.108}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -6658,7 +6658,7 @@ Transform:
   m_GameObject: {fileID: 709852298}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.017, y: 0.01, z: 0.017}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -6789,7 +6789,7 @@ Transform:
   m_GameObject: {fileID: 735286303}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.02, y: 0.01, z: 0.108}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -6880,7 +6880,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.02, y: 0.01, z: 0.108}
+  boxSizeM: {x: 0.02, y: 0.012, z: 0.108}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -6894,7 +6894,7 @@ Transform:
   m_GameObject: {fileID: 766135650}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.16499999, y: -0.005, z: 0}
+  m_LocalPosition: {x: 0.16499999, y: -0.006, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -7025,7 +7025,7 @@ Transform:
   m_GameObject: {fileID: 787449787}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.02, y: 0.01, z: 0.108}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -7190,7 +7190,7 @@ Transform:
   m_GameObject: {fileID: 793103469}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.013, y: 0.01, z: 0.072}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -7915,7 +7915,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.013, y: 0.01, z: 0.072}
+  boxSizeM: {x: 0.013, y: 0.012, z: 0.072}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -7929,7 +7929,7 @@ Transform:
   m_GameObject: {fileID: 836028659}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.077, y: -0.005, z: 0.018}
+  m_LocalPosition: {x: 0.077, y: -0.006, z: 0.018}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -8141,7 +8141,7 @@ Transform:
   m_GameObject: {fileID: 865798985}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.017, y: 0.01, z: 0.017}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -8225,7 +8225,7 @@ Transform:
   m_GameObject: {fileID: 874094100}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.017, y: 0.01, z: 0.017}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -8743,7 +8743,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.013, y: 0.01, z: 0.072}
+  boxSizeM: {x: 0.013, y: 0.012, z: 0.072}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -8757,7 +8757,7 @@ Transform:
   m_GameObject: {fileID: 913333185}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.033, y: -0.005, z: 0.018}
+  m_LocalPosition: {x: 0.033, y: -0.006, z: 0.018}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -8798,7 +8798,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.013, y: 0.01, z: 0.072}
+  boxSizeM: {x: 0.013, y: 0.012, z: 0.072}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -8812,7 +8812,7 @@ Transform:
   m_GameObject: {fileID: 923284390}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.033, y: -0.005, z: 0.018}
+  m_LocalPosition: {x: -0.033, y: -0.006, z: 0.018}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -9023,7 +9023,7 @@ Transform:
   m_GameObject: {fileID: 955388340}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.1035, y: -0.005, z: 0.0084999995}
+  m_LocalPosition: {x: 0.1035, y: -0.006, z: 0.0084999995}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -9047,7 +9047,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.01, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -9250,7 +9250,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.02, y: 0.01, z: 0.108}
+  boxSizeM: {x: 0.02, y: 0.012, z: 0.108}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -9264,7 +9264,7 @@ Transform:
   m_GameObject: {fileID: 992529201}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.011, y: -0.005, z: 0}
+  m_LocalPosition: {x: 0.011, y: -0.006, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -9305,7 +9305,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.013, y: 0.01, z: 0.072}
+  boxSizeM: {x: 0.013, y: 0.012, z: 0.072}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -9319,7 +9319,7 @@ Transform:
   m_GameObject: {fileID: 1001776022}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.231, y: -0.005, z: 0.018}
+  m_LocalPosition: {x: 0.231, y: -0.006, z: 0.018}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -9612,7 +9612,7 @@ Transform:
   m_GameObject: {fileID: 1050180978}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.017, y: 0.01, z: 0.017}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -9939,7 +9939,7 @@ Transform:
   m_GameObject: {fileID: 1090385834}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.017, y: 0.01, z: 0.017}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -10023,7 +10023,7 @@ Transform:
   m_GameObject: {fileID: 1094250165}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.017, y: 0.01, z: 0.017}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -10472,7 +10472,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.02, y: 0.01, z: 0.108}
+  boxSizeM: {x: 0.02, y: 0.012, z: 0.108}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -10486,7 +10486,7 @@ Transform:
   m_GameObject: {fileID: 1125105995}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.20899999, y: -0.005, z: 0}
+  m_LocalPosition: {x: -0.20899999, y: -0.006, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -10520,7 +10520,7 @@ Transform:
   m_GameObject: {fileID: 1128493056}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.013, y: 0.01, z: 0.072}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -10604,7 +10604,7 @@ Transform:
   m_GameObject: {fileID: 1130785451}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.105, y: 0.01, z: 0.018}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -10792,7 +10792,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.013, y: 0.01, z: 0.072}
+  boxSizeM: {x: 0.013, y: 0.012, z: 0.072}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -10806,7 +10806,7 @@ Transform:
   m_GameObject: {fileID: 1144634232}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.143, y: -0.005, z: 0.018}
+  m_LocalPosition: {x: 0.143, y: -0.006, z: 0.018}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -10921,7 +10921,7 @@ Transform:
   m_GameObject: {fileID: 1156522251}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.02, y: 0.01, z: 0.108}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -11169,7 +11169,7 @@ Transform:
   m_GameObject: {fileID: 1188865206}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.02, y: 0.01, z: 0.108}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -11253,7 +11253,7 @@ Transform:
   m_GameObject: {fileID: 1191097789}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.017, y: 0.01, z: 0.017}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -11474,7 +11474,7 @@ Transform:
   m_GameObject: {fileID: 1237714035}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.017, y: 0.01, z: 0.017}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -11833,7 +11833,7 @@ Transform:
   m_GameObject: {fileID: 1250332312}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.017, y: 0.01, z: 0.017}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -12013,7 +12013,7 @@ Transform:
   m_GameObject: {fileID: 1266178673}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.14625, y: -0.005, z: 0.0275}
+  m_LocalPosition: {x: 0.14625, y: -0.006, z: 0.0275}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -12037,7 +12037,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.01, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -12312,7 +12312,7 @@ Transform:
   m_GameObject: {fileID: 1303599156}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.017, y: 0.01, z: 0.017}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -12559,7 +12559,7 @@ Transform:
   m_GameObject: {fileID: 1321382877}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.0465, y: -0.005, z: 0.0084999995}
+  m_LocalPosition: {x: 0.0465, y: -0.006, z: 0.0084999995}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -12583,7 +12583,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.01, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -12614,7 +12614,7 @@ Transform:
   m_GameObject: {fileID: 1327358651}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.07025, y: -0.005, z: 0.0275}
+  m_LocalPosition: {x: 0.07025, y: -0.006, z: 0.0275}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -12638,7 +12638,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.01, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -12753,7 +12753,7 @@ Transform:
   m_GameObject: {fileID: 1348241061}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.02, y: 0.01, z: 0.108}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -12941,7 +12941,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.02, y: 0.01, z: 0.108}
+  boxSizeM: {x: 0.02, y: 0.012, z: 0.108}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -12955,7 +12955,7 @@ Transform:
   m_GameObject: {fileID: 1351199281}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.20899999, y: -0.005, z: 0}
+  m_LocalPosition: {x: 0.20899999, y: -0.006, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -13069,7 +13069,7 @@ Transform:
   m_GameObject: {fileID: 1351957184}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.1605, y: -0.005, z: 0.0084999995}
+  m_LocalPosition: {x: 0.1605, y: -0.006, z: 0.0084999995}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -13093,7 +13093,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.01, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -13125,7 +13125,7 @@ Transform:
   m_GameObject: {fileID: 1352513459}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.044, y: 0.01, z: 0.018}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -13291,7 +13291,7 @@ Transform:
   m_GameObject: {fileID: 1358648226}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.1795, y: -0.005, z: 0.0084999995}
+  m_LocalPosition: {x: 0.1795, y: -0.006, z: 0.0084999995}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -13315,7 +13315,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.01, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -13888,7 +13888,7 @@ Transform:
   m_GameObject: {fileID: 1371033795}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.02275, y: -0.005, z: 0.0465}
+  m_LocalPosition: {x: 0.02275, y: -0.006, z: 0.0465}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -13912,7 +13912,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.01, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -13944,7 +13944,7 @@ Transform:
   m_GameObject: {fileID: 1382153331}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.013, y: 0.01, z: 0.072}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -14035,7 +14035,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.013, y: 0.01, z: 0.072}
+  boxSizeM: {x: 0.013, y: 0.012, z: 0.072}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -14049,7 +14049,7 @@ Transform:
   m_GameObject: {fileID: 1387083426}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.187, y: -0.005, z: 0.018}
+  m_LocalPosition: {x: -0.187, y: -0.006, z: 0.018}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -14847,7 +14847,7 @@ Transform:
   m_GameObject: {fileID: 1455851204}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.0845, y: -0.005, z: 0.0084999995}
+  m_LocalPosition: {x: 0.0845, y: -0.006, z: 0.0084999995}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -14871,7 +14871,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.01, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -15000,7 +15000,7 @@ Transform:
   m_GameObject: {fileID: 1477892441}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.017, y: 0.01, z: 0.017}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -15277,7 +15277,7 @@ Transform:
   m_GameObject: {fileID: 1483356062}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.11775, y: -0.005, z: 0.0465}
+  m_LocalPosition: {x: 0.11775, y: -0.006, z: 0.0465}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -15301,7 +15301,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.01, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -15756,7 +15756,7 @@ Transform:
   m_GameObject: {fileID: 1500510700}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.017, y: 0.01, z: 0.017}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -15840,7 +15840,7 @@ Transform:
   m_GameObject: {fileID: 1504893408}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.02, y: 0.01, z: 0.108}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -15924,7 +15924,7 @@ Transform:
   m_GameObject: {fileID: 1517368487}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.017, y: 0.01, z: 0.017}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -16217,7 +16217,7 @@ Transform:
   m_GameObject: {fileID: 1528500693}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.047, y: 0.01, z: 0.018}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -16341,7 +16341,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.02, y: 0.01, z: 0.108}
+  boxSizeM: {x: 0.02, y: 0.012, z: 0.108}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -16355,7 +16355,7 @@ Transform:
   m_GameObject: {fileID: 1553396812}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.143, y: -0.005, z: 0}
+  m_LocalPosition: {x: -0.143, y: -0.006, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -16396,7 +16396,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.02, y: 0.01, z: 0.108}
+  boxSizeM: {x: 0.02, y: 0.012, z: 0.108}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -16410,7 +16410,7 @@ Transform:
   m_GameObject: {fileID: 1561641961}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.253, y: -0.005, z: 0}
+  m_LocalPosition: {x: 0.253, y: -0.006, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -16451,7 +16451,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.02, y: 0.01, z: 0.108}
+  boxSizeM: {x: 0.02, y: 0.012, z: 0.108}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -16465,7 +16465,7 @@ Transform:
   m_GameObject: {fileID: 1568586268}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.055, y: -0.005, z: 0}
+  m_LocalPosition: {x: 0.055, y: -0.006, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -17006,7 +17006,7 @@ Transform:
   m_GameObject: {fileID: 1681823734}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.12725, y: -0.005, z: 0.0275}
+  m_LocalPosition: {x: 0.12725, y: -0.006, z: 0.0275}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -17030,7 +17030,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.01, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -17062,7 +17062,7 @@ Transform:
   m_GameObject: {fileID: 1705415824}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.017, y: 0.01, z: 0.017}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -17146,7 +17146,7 @@ Transform:
   m_GameObject: {fileID: 1721881335}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.017, y: 0.01, z: 0.017}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -17334,7 +17334,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.02, y: 0.01, z: 0.108}
+  boxSizeM: {x: 0.02, y: 0.012, z: 0.108}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -17348,7 +17348,7 @@ Transform:
   m_GameObject: {fileID: 1727267732}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.16499999, y: -0.005, z: 0}
+  m_LocalPosition: {x: -0.16499999, y: -0.006, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -17381,7 +17381,7 @@ Transform:
   m_GameObject: {fileID: 1731896258}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.10825, y: -0.005, z: 0.0275}
+  m_LocalPosition: {x: 0.10825, y: -0.006, z: 0.0275}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -17405,7 +17405,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.01, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -17437,7 +17437,7 @@ Transform:
   m_GameObject: {fileID: 1743768805}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.013, y: 0.01, z: 0.072}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -17604,7 +17604,7 @@ Transform:
   m_GameObject: {fileID: 1760919214}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.02, y: 0.01, z: 0.108}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -17688,7 +17688,7 @@ Transform:
   m_GameObject: {fileID: 1772214533}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.013, y: 0.01, z: 0.072}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -17868,7 +17868,7 @@ Transform:
   m_GameObject: {fileID: 1786432581}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.05125, y: -0.005, z: 0.0275}
+  m_LocalPosition: {x: 0.05125, y: -0.006, z: 0.0275}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -17892,7 +17892,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.01, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -18184,7 +18184,7 @@ Transform:
   m_GameObject: {fileID: 1813794851}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.06075, y: -0.005, z: 0.0465}
+  m_LocalPosition: {x: 0.06075, y: -0.006, z: 0.0465}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -18208,7 +18208,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.01, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -18239,7 +18239,7 @@ Transform:
   m_GameObject: {fileID: 1820372669}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.1225, y: -0.005, z: 0.0084999995}
+  m_LocalPosition: {x: 0.1225, y: -0.006, z: 0.0084999995}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -18263,7 +18263,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.01, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -18295,7 +18295,7 @@ Transform:
   m_GameObject: {fileID: 1835650752}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.017, y: 0.01, z: 0.017}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -18475,7 +18475,7 @@ Transform:
   m_GameObject: {fileID: 1841083686}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.03225, y: -0.005, z: 0.0275}
+  m_LocalPosition: {x: 0.03225, y: -0.006, z: 0.0275}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -18499,7 +18499,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.01, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -18627,7 +18627,7 @@ Transform:
   m_GameObject: {fileID: 1863900421}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.251, y: -0.005, z: 0.027}
+  m_LocalPosition: {x: 0.251, y: -0.006, z: 0.027}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -18651,7 +18651,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.044, y: 0.01, z: 0.018}
+  boxSizeM: {x: 0.044, y: 0.012, z: 0.018}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -18682,7 +18682,7 @@ Transform:
   m_GameObject: {fileID: 1868479278}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.13675, y: -0.005, z: 0.0465}
+  m_LocalPosition: {x: 0.13675, y: -0.006, z: 0.0465}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -18706,7 +18706,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.01, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -18863,7 +18863,7 @@ Transform:
   m_GameObject: {fileID: 1882489534}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.08925, y: -0.005, z: 0.0275}
+  m_LocalPosition: {x: 0.08925, y: -0.006, z: 0.0275}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -18887,7 +18887,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.01, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -19031,7 +19031,7 @@ Transform:
   m_GameObject: {fileID: 1909374038}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.251, y: -0.005, z: 0.003}
+  m_LocalPosition: {x: 0.251, y: -0.006, z: 0.003}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -19055,7 +19055,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.044, y: 0.01, z: 0.018}
+  boxSizeM: {x: 0.044, y: 0.012, z: 0.018}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -19086,7 +19086,7 @@ Transform:
   m_GameObject: {fileID: 1926793351}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.0084999995, y: -0.005, z: 0.0084999995}
+  m_LocalPosition: {x: 0.0084999995, y: -0.006, z: 0.0084999995}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -19110,7 +19110,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.017, y: 0.01, z: 0.017}
+  boxSizeM: {x: 0.017, y: 0.012, z: 0.017}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -19331,7 +19331,7 @@ Transform:
   m_GameObject: {fileID: 1940540181}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.044, y: 0.01, z: 0.018}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -19868,7 +19868,7 @@ Transform:
   m_GameObject: {fileID: 2002277091}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.013, y: 0.01, z: 0.072}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -19952,7 +19952,7 @@ Transform:
   m_GameObject: {fileID: 2008277551}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.02, y: 0.01, z: 0.108}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -20198,7 +20198,7 @@ Transform:
   m_GameObject: {fileID: 2027237525}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.02, y: 0.01, z: 0.108}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -20460,7 +20460,7 @@ Transform:
   m_GameObject: {fileID: 2042519849}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.017, y: 0.01, z: 0.017}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -20648,7 +20648,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.02, y: 0.01, z: 0.108}
+  boxSizeM: {x: 0.02, y: 0.012, z: 0.108}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -20662,7 +20662,7 @@ Transform:
   m_GameObject: {fileID: 2072509833}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.099, y: -0.005, z: 0}
+  m_LocalPosition: {x: 0.099, y: -0.006, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -20793,7 +20793,7 @@ Transform:
   m_GameObject: {fileID: 2100031409}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.017, y: 0.01, z: 0.017}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -21192,7 +21192,7 @@ Transform:
   m_GameObject: {fileID: 2122018139}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.113, y: -0.005, z: 0.08}
+  m_LocalPosition: {x: 0.113, y: -0.006, z: 0.08}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -21216,7 +21216,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.105, y: 0.01, z: 0.018}
+  boxSizeM: {x: 0.105, y: 0.012, z: 0.018}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -21410,7 +21410,7 @@ Transform:
   m_GameObject: {fileID: 2128062484}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.001, z: 0}
   m_LocalScale: {x: 0.017, y: 0.01, z: 0.017}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -21598,7 +21598,7 @@ MonoBehaviour:
   shape: 1
   geometryVersion: neuralife.grasp-target/1.0.0
   sphereRadiusM: 0.03
-  boxSizeM: {x: 0.02, y: 0.01, z: 0.108}
+  boxSizeM: {x: 0.02, y: 0.012, z: 0.108}
   cylinderRadiusM: 0.02
   cylinderHeightM: 0.08
   planeSizeM: {x: 0.1, y: 0.1}
@@ -21612,7 +21612,7 @@ Transform:
   m_GameObject: {fileID: 2141828396}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.055, y: -0.005, z: 0}
+  m_LocalPosition: {x: -0.055, y: -0.006, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:

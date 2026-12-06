@@ -4,6 +4,7 @@ using System.IO;
 using System.Text;
 using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.Experiments.DexterousInputLab;
+using Neuralife.VirtualHand.Tracking;
 using UnityEngine;
 
 namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
@@ -58,6 +59,8 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         public string LastScreenshotPath => _lastScreenshotPath;
         public string UiError => _uiError;
         public int ExportCount => _exportCount;
+        public bool SoftwareReplayContactAuthorized { get; private set; }
+        public string SoftwareReplayContactRefusal { get; private set; } = string.Empty;
 
         private void Awake()
         {
@@ -65,12 +68,37 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             if (trackedProvider != null && softwarePoseSource != null &&
                 trackedProvider.AttachedSource == null)
                 trackedProvider.SetSource(softwarePoseSource);
+            RefreshSoftwareReplayContactAuthority();
             ApplyView();
         }
 
         private void Update()
         {
+            RefreshSoftwareReplayContactAuthority();
             RefreshKeyboardFeedback();
+        }
+
+        private void OnDisable()
+        {
+            if (keyboard != null && host != null)
+                keyboard.ConfigureSoftwareReplayContactAuthority(host, trackedProvider,
+                    softwarePoseSource, false, out _);
+            SoftwareReplayContactAuthorized = false;
+        }
+
+        private void RefreshSoftwareReplayContactAuthority()
+        {
+            if (keyboard == null || host == null)
+            {
+                SoftwareReplayContactAuthorized = false;
+                SoftwareReplayContactRefusal = "lab_consumer_or_host_unavailable";
+                return;
+            }
+
+            SoftwareReplayContactAuthorized = keyboard.ConfigureSoftwareReplayContactAuthority(
+                host, trackedProvider, softwarePoseSource, true,
+                out string refusal);
+            SoftwareReplayContactRefusal = refusal;
         }
 
         private void LateUpdate()
@@ -156,8 +184,10 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             double end = _trialEnded ? _trialEndTime : Time.realtimeSinceStartupAsDouble;
             double elapsed = _trialStarted || _trialEnded
                 ? Math.Max(0d, end - _trialStartTime) : double.NaN;
+            bool keyboardMetricsApplicable = contactRouter == null ||
+                contactRouter.Mode == DexterousInputLabMode.Keyboard;
             string textJson = keyboard.ExportTrace(referenceText,
-                keyboard.Text, elapsed);
+                keyboard.Text, elapsed, keyboardMetricsApplicable);
             string pianoJson = piano.ExportTrace();
             var document = new StringBuilder(textJson.Length + pianoJson.Length + 320)
                 .Append("{\"schema\":\"neuralife.dexterous-input-lab/1\"")
@@ -168,6 +198,13 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                 .Append(",\"trial_ended\":").Append(_trialEnded ? "true" : "false")
                 .Append(",\"elapsed_seconds\":").Append(NumberOrNull(elapsed))
                 .Append(",\"pose_source\":\"").Append(Escape(PoseSourceLabel())).Append("\"")
+                .Append(",\"contact_authority\":\"")
+                .Append(SoftwareReplayContactAuthorized ? "software_replay" :
+                    trackedProvider != null && trackedProvider.SourceCategory == "device"
+                        ? "trusted_device" : "unavailable")
+                .Append("\"")
+                .Append(",\"contact_authority_refusal\":\"")
+                .Append(Escape(SoftwareReplayContactRefusal)).Append("\"")
                 .Append(",\"measured_device_input\":")
                 .Append(trackedProvider != null && trackedProvider.SourceCategory == "device" ? "true" : "false")
                 .Append(",\"automatic_assistance_active\":false")
@@ -260,6 +297,8 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                 GUILayout.TextArea(keyboard.Text, GUILayout.Height(48));
             }
             string status = contactRouter.Mode + " · " + _view + " · " + PoseSourceLabel();
+            if (SoftwareReplayContactAuthorized)
+                status += " · software contact";
             if (_trialStarted)
             {
                 double end = _trialEnded ? _trialEndTime : Time.realtimeSinceStartupAsDouble;

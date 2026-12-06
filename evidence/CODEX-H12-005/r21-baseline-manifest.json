@@ -1,0 +1,311 @@
+{
+  "task_id": "CODEX-H12-005",
+  "recorded_at": "2026-12-07 Asia/Shanghai",
+  "worktree": "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\codex-h12-005-r21-20261207",
+  "branch": "codex/h12-005-r21-20261207",
+  "base_sha": "a6dca7cee0e91fe4f3ac79532394edae5ee8ebd0",
+  "authorized_r20_baseline_sha": "a0fb6473cadd44de2255b57c502783893540dea2",
+  "prior_task_head_sha": "a6dca7cee0e91fe4f3ac79532394edae5ee8ebd0",
+  "accepted_source_shas": {
+    "h12_103": "3d327bd3952801664aade7cb69acd7c0a9715809",
+    "h12_106": "fefa2f442d4fde8c1df495d267d15ae08acf07c6",
+    "h12_151": "45afe8860903eca80546eae08fc5dd6597301ca3",
+    "h12_022": "f50280b581b775012a13b53b06b45be8b2b461d2",
+    "h12_020_reference_only": "832d683172ab9a169a92723bcdaf0e5e4e051ed3",
+    "h12_105_reference_only": "5d77a1418bda2953caacec7895ca68a5861a2d0d"
+  },
+  "formal_cycle": "SAFE_STOP",
+  "admin_task_mapping": {
+    "id": "CODEX-H12-005",
+    "state": "BLOCKED",
+    "version": 4,
+    "updated_at": "2026-12-06T19:51:05+08:00"
+  },
+  "ownership": {
+    "allowed": [
+      "Assets/VirtualHand/Scripts/H12/DexterousInputLabBridge.cs",
+      "Assets/VirtualHand/Experiments/ContactGrasp/DexterousInputLab/IntegratedDexterousInputLabDriver.cs",
+      "Assets/VirtualHand/Experiments/ContactGrasp/DexterousInputLab/HostContactBatchRouter.cs",
+      "Assets/VirtualHand/Tests/PlayMode/CODEXH12005ScenePlayModeTests.cs",
+      "Assets/VirtualHand/Experiments/DexterousInputLab/Scenes/DexterousInputLab.unity"
+    ],
+    "protected": [
+      "Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs",
+      "Assets/VirtualHand/Scripts/Runtime/Input/HandInputRouter.cs",
+      "Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs",
+      "Assets/VirtualHand/Scripts/Runtime/Interaction/FingerContactStateMachine.cs",
+      "Assets/VirtualHand/Scripts/Runtime/Interaction/FingerContactEvent.cs",
+      "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab",
+      "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab",
+      "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab"
+    ],
+    "single_contact_state_machine": "VirtualHandHost.FingerContactStateMachine",
+    "single_host_drain_consumer": "HostContactBatchRouter",
+    "single_keyboard_text_consumer": "DexterousInputLabBridge"
+  },
+  "files": [
+    {
+      "path": "Assets/VirtualHand/Scripts/H12/DexterousInputLabBridge.cs",
+      "guid": "c6155cbf80d154c42be366889a77c42e",
+      "meta_sha256": "bd2429a03e992ef83c813a1e3d736e5823c3c5d8eb55de34c0c95298f082cbb4",
+      "role": "allowed_task_file",
+      "base_sha256": "c9f18f03a8e09aad3eb7b849171b0f05767ee453188733c5e712e8de818ceb93",
+      "base_git_blob": "16ab686d0c91bb10938d9f680548e1705841fe53",
+      "current_sha256": "6ef78e19c00d6fcbf0f5c77d51fc81fc2726fb1fcda6a6885c06564f4b5ac2ef",
+      "meta_base_sha256": "bd2429a03e992ef83c813a1e3d736e5823c3c5d8eb55de34c0c95298f082cbb4",
+      "meta_unchanged": true
+    },
+    {
+      "path": "Assets/VirtualHand/Experiments/ContactGrasp/DexterousInputLab/IntegratedDexterousInputLabDriver.cs",
+      "guid": "6e489dea2b594ced919c01ad390f00e0",
+      "meta_sha256": "86187adae56d0cc9b2000f26092b534b26233fb9f1ee30ffea934efc14a7095b",
+      "role": "allowed_task_file",
+      "base_sha256": "8d95e13ee3d7296452cc8eef54c35f3ad84f59d4b02745ad08412e6a9d0bc6b1",
+      "base_git_blob": "77da40c379ec36936c8c7396e5eb316c58bf89e1",
+      "current_sha256": "c4b2fd158cf11c71ac4b2c8528fb4ef1584b469d35d2f18724393bbfcf069a0a",
+      "meta_base_sha256": "86187adae56d0cc9b2000f26092b534b26233fb9f1ee30ffea934efc14a7095b",
+      "meta_unchanged": true
+    },
+    {
+      "path": "Assets/VirtualHand/Experiments/ContactGrasp/DexterousInputLab/HostContactBatchRouter.cs",
+      "guid": "25239e72852242dfa2e40154f0416591",
+      "meta_sha256": "837f9b0524687c40a3ab72529da5cb3321026c053235bfca24793ee7feedcec1",
+      "role": "allowed_task_file",
+      "base_sha256": "7c877b7d9d51fcd08aec036a81822f728e7a232f2e889124d972385e87928b4f",
+      "base_git_blob": "84bb91f645f98543062d5e7fb0b6306147ac12c9",
+      "current_sha256": "7c877b7d9d51fcd08aec036a81822f728e7a232f2e889124d972385e87928b4f",
+      "meta_base_sha256": "837f9b0524687c40a3ab72529da5cb3321026c053235bfca24793ee7feedcec1",
+      "meta_unchanged": true
+    },
+    {
+      "path": "Assets/VirtualHand/Tests/PlayMode/CODEXH12005ScenePlayModeTests.cs",
+      "guid": "c7f81d359a0e47f8a44cba5551200501",
+      "meta_sha256": "42a180d1c6ad8df77a4d8da8365c9600d156c9a3a9d3b8582fa88e9a9960d69a",
+      "role": "allowed_task_file",
+      "base_sha256": "f7f4eff76ba3a3ad4c3377e51e0774d45c55a33bc3aa22ca5dcb7a4f5da1118a",
+      "base_git_blob": "c93a7ca04fd07a606a1d7e43a44036b831f1a47b",
+      "current_sha256": "df451d3adbc7369a5632988493e3d73a240fef6cdcd8453ec6bce02961bc39f4",
+      "meta_base_sha256": "42a180d1c6ad8df77a4d8da8365c9600d156c9a3a9d3b8582fa88e9a9960d69a",
+      "meta_unchanged": true
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs",
+      "guid": "c7e730ab17a89cb48a858e714b1c7051",
+      "meta_sha256": "45980274a7bc60371c79600d43378b2105c767d0193bafa2f5e0bd30027e9070",
+      "role": "protected_file",
+      "base_sha256": "8590f06bfe63bbe54d8d5d4fcd57d5fab4e6a60bccf812a6388a8099f80caaa9",
+      "base_git_blob": "b659eb2fe30e04d4dc2e04d10729fe68cee916ea",
+      "current_sha256": "8590f06bfe63bbe54d8d5d4fcd57d5fab4e6a60bccf812a6388a8099f80caaa9",
+      "meta_base_sha256": "45980274a7bc60371c79600d43378b2105c767d0193bafa2f5e0bd30027e9070",
+      "meta_unchanged": true
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Input/HandInputRouter.cs",
+      "guid": "b393d3b6efe89ff4694dd89f6c48c4bc",
+      "meta_sha256": "3ddd2208e9bf6354fb004515b944525330dce5884ec6dc5268fe3f1e2096deeb",
+      "role": "protected_file",
+      "base_sha256": "5e84dc59dcfe7a4a72a7a2519baedd6ffc3e4210d9ecece4ef41a56b8e196e31",
+      "base_git_blob": "9390208ce888095176a58330a4b23680b70f560f",
+      "current_sha256": "5e84dc59dcfe7a4a72a7a2519baedd6ffc3e4210d9ecece4ef41a56b8e196e31",
+      "meta_base_sha256": "3ddd2208e9bf6354fb004515b944525330dce5884ec6dc5268fe3f1e2096deeb",
+      "meta_unchanged": true
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs",
+      "guid": "bbb18b175f55a4f4986a980237ceb7a8",
+      "meta_sha256": "5705b7a130a450fb9d76ab7ce00052f89fbf19f73737abf17fd0f6929f3bc02a",
+      "role": "protected_file",
+      "base_sha256": "a0669aaaaf37c4711e693f0d6ed29b07ef5556a8cead10ea80b2c0e1af2c5059",
+      "base_git_blob": "32bfc301ab455808d780efe25d8c019c933d413a",
+      "current_sha256": "a0669aaaaf37c4711e693f0d6ed29b07ef5556a8cead10ea80b2c0e1af2c5059",
+      "meta_base_sha256": "5705b7a130a450fb9d76ab7ce00052f89fbf19f73737abf17fd0f6929f3bc02a",
+      "meta_unchanged": true
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Interaction/FingerContactStateMachine.cs",
+      "guid": "753c4152e5670064f82fa0368f4ec8b7",
+      "meta_sha256": "c1e67c46bf70e920a278213c8949a5484ee11a4c7f093b52ff4ee359f3d6d1f0",
+      "role": "protected_file",
+      "base_sha256": "8d6601dd8e62500e3cc40f7125b07958431941c95f311450aa733a6cc75d6034",
+      "base_git_blob": "af97975c83bdf38ccab55cc1fa9de52036d72808",
+      "current_sha256": "8d6601dd8e62500e3cc40f7125b07958431941c95f311450aa733a6cc75d6034",
+      "meta_base_sha256": "c1e67c46bf70e920a278213c8949a5484ee11a4c7f093b52ff4ee359f3d6d1f0",
+      "meta_unchanged": true
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Interaction/FingerContactEvent.cs",
+      "guid": "58edf7efdc575d545bb04666c6863e5d",
+      "meta_sha256": "0dbf5feb2e1582f50991adc8d9ce65d9ffe9b79d79be3ca14b6b6a03d3519f1b",
+      "role": "protected_file",
+      "base_sha256": "f1746b3cb346c5926484f46701ca8d7991c564615a53a5fc8a50fd2a27021584",
+      "base_git_blob": "e9888c300e401be34028bc702c5f44324baf00c7",
+      "current_sha256": "f1746b3cb346c5926484f46701ca8d7991c564615a53a5fc8a50fd2a27021584",
+      "meta_base_sha256": "0dbf5feb2e1582f50991adc8d9ce65d9ffe9b79d79be3ca14b6b6a03d3519f1b",
+      "meta_unchanged": true
+    },
+    {
+      "path": "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab",
+      "guid": "714ae2fc76729e34b82899778196734d",
+      "meta_sha256": "f658e44361cb61cde32ce75942f3de01af5cb942fdae016bf6adcf6e7550fd90",
+      "role": "protected_file",
+      "base_sha256": "5fc52c133b72ec7695ef59c9d4166f39d152a9cf84b0a6615eb94aaa172351e6",
+      "base_git_blob": "a0f47ee84465221cf2999b58e8b9767983a22f52",
+      "current_sha256": "5fc52c133b72ec7695ef59c9d4166f39d152a9cf84b0a6615eb94aaa172351e6",
+      "meta_base_sha256": "f658e44361cb61cde32ce75942f3de01af5cb942fdae016bf6adcf6e7550fd90",
+      "meta_unchanged": true
+    },
+    {
+      "path": "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab",
+      "guid": "eb7b1c39537c77148bc2751297aee97d",
+      "meta_sha256": "0e2bec594e1c04b4e60ac235408c4bdc5584e8fc6261b0b147bd0dce4f51fcd0",
+      "role": "protected_file",
+      "base_sha256": "7f68d05e21cc7328574f220de51426c69f6e9be1340da19d6758cceaf36f7dbb",
+      "base_git_blob": "f5d40d4e9fc2931cf0756fc57b5bf63a4ca6b0a7",
+      "current_sha256": "7f68d05e21cc7328574f220de51426c69f6e9be1340da19d6758cceaf36f7dbb",
+      "meta_base_sha256": "0e2bec594e1c04b4e60ac235408c4bdc5584e8fc6261b0b147bd0dce4f51fcd0",
+      "meta_unchanged": true
+    },
+    {
+      "path": "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab",
+      "guid": "aa867d323980c1349a248d1d48339d3f",
+      "meta_sha256": "1fcf0466a33b4baa7f09ef2b73637615314ab6e5d589e2dce109441d63e58f10",
+      "role": "protected_file",
+      "base_sha256": "102241bdf56bb22c274e693afff45b7ddf3915730f4a8ba4b02d9ff7811dc349",
+      "base_git_blob": "6a966ae8fd0e29105114f11b9d73fdb1a16d12c2",
+      "current_sha256": "102241bdf56bb22c274e693afff45b7ddf3915730f4a8ba4b02d9ff7811dc349",
+      "meta_base_sha256": "1fcf0466a33b4baa7f09ef2b73637615314ab6e5d589e2dce109441d63e58f10",
+      "meta_unchanged": true
+    }
+  ],
+  "asset_changes": [
+    {
+      "guid": "5053926e37dd97a4fa50a582b95bf0e9",
+      "base_sha256": "ca658e5e47c0bdfe431534efbf0514716bed167f568d654439bd2c6426f4622e",
+      "meta_sha256": "a9ac52636cf4dddf2bae66acb322bb69af9097efd26d75da55bb6a28a2aea9cb",
+      "change": "Increase hidden analytic keyboard/piano contact depth from 10 mm to 12 mm; move each key target down 1 mm and its visual child up 1 mm, preserving visible key world transforms and the top contact plane.",
+      "path": "Assets/VirtualHand/Experiments/DexterousInputLab/Scenes/DexterousInputLab.unity",
+      "base_git_blob": "8b3a2ed741c429eff1f01f29266d881403e0c457",
+      "current_sha256": "c99624e60ad8749189d9bcb05750f28e0e64e2c57776a4c0d2830f28797c94af",
+      "meta_unchanged": true
+    }
+  ],
+  "scene_asset": {
+    "path": "Assets/VirtualHand/Experiments/DexterousInputLab/Scenes/DexterousInputLab.unity",
+    "guid": "5053926e37dd97a4fa50a582b95bf0e9",
+    "base_sha256": "ca658e5e47c0bdfe431534efbf0514716bed167f568d654439bd2c6426f4622e",
+    "base_git_blob": "8b3a2ed741c429eff1f01f29266d881403e0c457",
+    "current_sha256": "c99624e60ad8749189d9bcb05750f28e0e64e2c57776a4c0d2830f28797c94af",
+    "meta_sha256": "a9ac52636cf4dddf2bae66acb322bb69af9097efd26d75da55bb6a28a2aea9cb",
+    "meta_unchanged": true,
+    "meta_base_sha256": "a9ac52636cf4dddf2bae66acb322bb69af9097efd26d75da55bb6a28a2aea9cb"
+  },
+  "evidence": [
+    {
+      "path": "evidence/CODEX-H12-005/r21-integrated-playmode-r12.xml",
+      "sha256": "df7a12f1840f83dea32b212d6bd94a65016c4af4201e851119081756b183ef01",
+      "bytes": 11569
+    },
+    {
+      "path": "evidence/CODEX-H12-005/r21-keyboard-spatial-contact.png",
+      "sha256": "558fde048489bdf1573043160addc90b48fe948982b00240324a7c78b55d3002",
+      "bytes": 131703
+    },
+    {
+      "path": "evidence/CODEX-H12-005/r21-keyboard-shift-combo.png",
+      "sha256": "c48964f6b680b635b32e9573f31be85df8a68a6efeb07b6db7fe244739d00102",
+      "bytes": 108486
+    },
+    {
+      "path": "evidence/CODEX-H12-005/r21-piano-spatial-contact.png",
+      "sha256": "fdc8b39824923221f8e76d04c329a5d061335b88d5ee5003b9a4b6fa02068862",
+      "bytes": 125451
+    },
+    {
+      "path": "evidence/CODEX-H12-005/r21-keyboard-spatial-input.json",
+      "sha256": "a40e8069e5aea5670ae0973e38b633cdc6abcf121a51dedd1782c8522a577779",
+      "bytes": 15777
+    },
+    {
+      "path": "evidence/CODEX-H12-005/r21-keyboard-shift-chord.json",
+      "sha256": "ed337c141ebb80ce95f3d30a28e57ec2a86d1ac48893f5f03c91d956b5b4956e",
+      "bytes": 266071
+    },
+    {
+      "path": "evidence/CODEX-H12-005/r21-ten-finger-identities.json",
+      "sha256": "2442ff6193d7ceb905b25e25e00254c628db7c8e40b183437e7fa92b1b114d57",
+      "bytes": 121584
+    },
+    {
+      "path": "evidence/CODEX-H12-005/r21-keyboard-function-keys.json",
+      "sha256": "d0c765ec517afc610517fd57b76264ca28cf74408a9b6b2fd6dc9a3e90c036b6",
+      "bytes": 1183899
+    },
+    {
+      "path": "evidence/CODEX-H12-005/r21-piano-single-note.json",
+      "sha256": "698a3632b78731d717c237a43fcde4f06b987d7b5ce91bb2484977c625ce27d9",
+      "bytes": 30050
+    },
+    {
+      "path": "evidence/CODEX-H12-005/r21-piano-repeated-note.json",
+      "sha256": "cc0a3e4f91dd9d36a9a3110df9b25ec2cc68bf31c3549e7bb7e9e54f483af806",
+      "bytes": 51973
+    },
+    {
+      "path": "evidence/CODEX-H12-005/r21-piano-bimanual-chord.json",
+      "sha256": "1a612d99c7e9981d9f2e3e0431280053b7b9f5337b672d116f8d15396f66c428",
+      "bytes": 91544
+    }
+  ],
+  "audit_notes": [
+    "Frozen project baseline is a6dca7cee0e91fe4f3ac79532394edae5ee8ebd0; authorized R20 reference is a0fb6473cadd44de2255b57c502783893540dea2.",
+    "All 8 protected runtime/prefab files and their .meta files match the frozen base byte-for-byte; their GUIDs are recorded above.",
+    "The DexterousInputLab scene is the only serialized asset changed. Its .meta file and GUID are unchanged.",
+    "54 hidden analytic contact targets were increased from 10 mm to 12 mm. Each parent target moves down 1 mm and its one visible child moves up 1 mm, retaining child world position and the target top plane.",
+    "No shared Host, Router, rig driver, contact FSM, contact event, Elena prefab or other workspace was edited.",
+    "All captured contact input is unmeasured software replay. It does not constitute device, human, clinical or rehabilitation evidence.",
+    "At baseline, formal CODEX-H12-005 mapping was BLOCKED v4 and formal cycle was SAFE_STOP; no gateway submission or cycle transition was made."
+  ],
+  "verification": {
+    "path": "evidence/CODEX-H12-005/r21-integrated-playmode-r12.xml",
+    "result": "Passed",
+    "total": "8",
+    "passed": "8",
+    "failed": "0",
+    "skipped": "0",
+    "cases": [
+      {
+        "name": "AllTenFingerIdentitiesCanTypeTheSameSpatialKey",
+        "result": "Passed"
+      },
+      {
+        "name": "IntegratedSceneHasOneSharedHostChainAndSupportsLabModesAndViews",
+        "result": "Passed"
+      },
+      {
+        "name": "RepeatedSpatialPianoContactsRecordInterstrikeTiming",
+        "result": "Passed"
+      },
+      {
+        "name": "SpatialFunctionKeysAppendDeleteRepeatAndConfirm",
+        "result": "Passed"
+      },
+      {
+        "name": "SpatialShiftAndLetterUseTwoIndependentFingerEpisodes",
+        "result": "Passed"
+      },
+      {
+        "name": "TwoHandsPlayConcurrentPianoChordFromSpatialContacts",
+        "result": "Passed"
+      },
+      {
+        "name": "UserControlledArbitraryFingerPlaysPianoNoteAndReleases",
+        "result": "Passed"
+      },
+      {
+        "name": "UserControlledArbitraryFingerTypesSpatialTargetAndReleases",
+        "result": "Passed"
+      }
+    ]
+  },
+  "evidence_count": 11
+}
