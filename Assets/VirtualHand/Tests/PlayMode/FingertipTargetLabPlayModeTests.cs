@@ -177,13 +177,18 @@ namespace Neuralife.VirtualHand.PlayTests
             return controls;
         }
 
-        static Vector3 PredictNativeEndpointWorld(
-            GameObject handRoot, string side, int digit, float[] controls)
+        static FingertipIkPoseProvider BuildNativePredictionProvider(
+            GameObject handRoot, string side)
         {
             var driver = handRoot.GetComponentInChildren<HandRigDriver>(true);
-            var provider = FingertipIkPoseProvider.BuildFromProfile(
+            return FingertipIkPoseProvider.BuildFromProfile(
                 driver.nativeProfile, handRoot.transform, side, null,
                 useNativeProfileControlSpace: true);
+        }
+
+        static Vector3 PredictNativeEndpointWorld(
+            FingertipIkPoseProvider provider, int digit, float[] controls)
+        {
             return provider.SolverFrame.TransformPoint(
                 provider.PredictedEndpointPositionRoot(digit, controls));
         }
@@ -329,12 +334,14 @@ namespace Neuralife.VirtualHand.PlayTests
             const float flexBlend = 0.2f;
             var rightControls = ControlsForDigitsAtBlend(_right, flexBlend, 1, 2);
             var leftControls = ControlsForDigitsAtBlend(_left, flexBlend, 2);
+            var rightPrediction = BuildNativePredictionProvider(_right, "R");
+            var leftPrediction = BuildNativePredictionProvider(_left, "L");
             Vector3 rTarget = PredictNativeEndpointWorld(
-                _right, "R", 1, rightControls);
+                rightPrediction, 1, rightControls);
             Vector3 rMiddleTarget = PredictNativeEndpointWorld(
-                _right, "R", 2, rightControls);
+                rightPrediction, 2, rightControls);
             Vector3 lTarget = PredictNativeEndpointWorld(
-                _left, "L", 2, leftControls);
+                leftPrediction, 2, leftControls);
             rIndexHandle.ApplyPosition(rTarget);
             rMiddleHandle.ApplyPosition(rMiddleTarget);
             lMiddleHandle.ApplyPosition(lTarget);
@@ -494,6 +501,13 @@ namespace Neuralife.VirtualHand.PlayTests
             float rIndexSolverResidual = SolverResidualOf(_bridge.Right, 1);
             float rMiddleSolverResidual = SolverResidualOf(_bridge.Right, 2);
             float lSolverResidual = SolverResidualOf(_bridge.Left, 2);
+            var leftDriver = _left.GetComponentInChildren<HandRigDriver>(true);
+            Vector3 leftModelAtAcceptedControls = PredictNativeEndpointWorld(
+                leftPrediction, 2, leftDriver.LastControls);
+            float leftModelActualError = Vector3.Distance(
+                leftModelAtAcceptedControls, lMiddleTip.position);
+            float leftModelTargetError = Vector3.Distance(
+                leftModelAtAcceptedControls, lTarget);
             Debug.Log(string.Format(CultureInfo.InvariantCulture,
                 "[H05-104] scene=FingertipTargetLab " +
                 "r_index_actual_error_m={0:F6} r_middle_actual_error_m={1:F6} " +
@@ -503,14 +517,23 @@ namespace Neuralife.VirtualHand.PlayTests
                 "l_middle_tip_motion_m={8:F6} r_index_rotation_deg={9:F3} " +
                 "r_middle_rotation_deg={10:F3} l_middle_rotation_deg={11:F3} " +
                 "right_router_writes={12} left_router_writes={13} " +
-                "right_bridge_attributed={14} left_bridge_attributed={15}",
+                "right_bridge_attributed={14} left_bridge_attributed={15} " +
+                "l_middle_model_actual_error_m={16:F6} " +
+                "l_middle_model_target_error_m={17:F6} " +
+                "l_c8_expected={18:F6} l_c8_applied={19:F6} " +
+                "l_c9_expected={20:F6} l_c9_applied={21:F6} " +
+                "l_c10_expected={22:F6} l_c10_applied={23:F6}",
                 rResidual, rMiddleResidual, lResidual, rIndexSolverResidual,
                 rMiddleSolverResidual, lSolverResidual, rTipMoved, rMiddleTipMoved,
                 lTipMoved, rIndexRot, rMiddleRot, lMiddleRot,
                 _router.ControlWrites(SeatedHandSide.Right),
                 _router.ControlWrites(SeatedHandSide.Left),
                 _router.ActiveProviderRight == (IHandPoseProvider)_bridge,
-                _router.ActiveProviderLeft == (IHandPoseProvider)_bridge));
+                _router.ActiveProviderLeft == (IHandPoseProvider)_bridge,
+                leftModelActualError, leftModelTargetError,
+                leftControls[8], leftDriver.LastControls[8],
+                leftControls[9], leftDriver.LastControls[9],
+                leftControls[10], leftDriver.LastControls[10]));
             Assert.That(rResidual, Is.LessThan(0.002f),
                 "the right index target is REACHED by the solver (residual " +
                 rResidual.ToString("F4") + " m; the r11 mismatch was the " +
