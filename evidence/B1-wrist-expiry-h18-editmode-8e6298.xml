@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="16" result="Passed" total="16" passed="16" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-06 22:25:57Z" end-time="2026-12-06 22:25:57Z" duration="0.062212">
+  <test-suite type="TestSuite" id="1827" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="725" result="Passed" start-time="2026-12-06 22:25:57Z" end-time="2026-12-06 22:25:57Z" duration="0.062212" total="16" passed="16" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2637" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/B1-wrist-expiry-regression/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="675" result="Passed" start-time="2026-12-06 22:25:57Z" end-time="2026-12-06 22:25:57Z" duration="0.039386" total="16" passed="16" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="41568" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2638" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="673" result="Passed" start-time="2026-12-06 22:25:57Z" end-time="2026-12-06 22:25:57Z" duration="0.037673" total="16" passed="16" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2639" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="673" result="Passed" start-time="2026-12-06 22:25:57Z" end-time="2026-12-06 22:25:57Z" duration="0.033898" total="16" passed="16" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2641" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="648" result="Passed" start-time="2026-12-06 22:25:57Z" end-time="2026-12-06 22:25:57Z" duration="0.030025" total="16" passed="16" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2264" name="GLM_H18_024Tests" fullname="Neuralife.VirtualHand.Tests.GLM_H18_024Tests" classname="Neuralife.VirtualHand.Tests.GLM_H18_024Tests" runstate="Runnable" testcasecount="16" result="Passed" start-time="2026-12-06 22:25:57Z" end-time="2026-12-06 22:25:57Z" duration="0.024030" total="16" passed="16" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2279" name="Comparator_NullClock_AndBadTimeout_RefusedAtConstruction" fullname="Neuralife.VirtualHand.Tests.GLM_H18_024Tests.Comparator_NullClock_AndBadTimeout_RefusedAtConstruction" methodname="Comparator_NullClock_AndBadTimeout_RefusedAtConstruction" classname="Neuralife.VirtualHand.Tests.GLM_H18_024Tests" runstate="Runnable" seed="1809816868" result="Passed" start-time="2026-12-06 22:25:57Z" end-time="2026-12-06 22:25:57Z" duration="0.007173" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2280" name="Comparator_SystemClockController_TimeoutAlsoWorks" fullname="Neuralife.VirtualHand.Tests.GLM_H18_024Tests.Comparator_SystemClockController_TimeoutAlsoWorks" methodname="Comparator_SystemClockController_TimeoutAlsoWorks" classname="Neuralife.VirtualHand.Tests.GLM_H18_024Tests" runstate="Runnable" seed="1596190456" result="Passed" start-time="2026-12-06 22:25:57Z" end-time="2026-12-06 22:25:57Z" duration="0.002526" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2276" name="FaultRecovery_AfterTimeout_RequiresExplicitReset" fullname="Neuralife.VirtualHand.Tests.GLM_H18_024Tests.FaultRecovery_AfterTimeout_RequiresExplicitReset" methodname="FaultRecovery_AfterTimeout_RequiresExplicitReset" classname="Neuralife.VirtualHand.Tests.GLM_H18_024Tests" runstate="Runnable" seed="129123487" result="Passed" start-time="2026-12-06 22:25:57Z" end-time="2026-12-06 22:25:57Z" duration="0.002257" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2278" name="FaultReset_MutatedTimeout_NullifiesDetection" fullname="Neuralife.VirtualHand.Tests.GLM_H18_024Tests.FaultReset_MutatedTimeout_NullifiesDetection" methodname="FaultReset_MutatedTimeout_NullifiesDetection" classname="Neuralife.VirtualHand.Tests.GLM_H18_024Tests" runstate="Runnable" seed="1863570917" result="Passed" start-time="2026-12-06 22:25:57Z" end-time="2026-12-06 22:25:57Z" duration="0.000112" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2277" name="FaultReset_ResetDropsEverything_AndIsIndependentlyLogged" fullname="Neuralife.VirtualHand.Tests.GLM_H18_024Tests.FaultReset_ResetDropsEverything_AndIsIndependentlyLogged" methodname="FaultReset_ResetDropsEverything_AndIsIndependentlyLogged" classname="Neuralife.VirtualHand.Tests.GLM_H18_024Tests" runstate="Runnable" seed="1034347583" result="Passed" start-time="2026-12-06 22:25:57Z" end-time="2026-12-06 22:25:57Z" duration="0.000665" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2275" name="FaultTimeout_Boundary_NonStrictInsideWindow" fullname="Neuralife.VirtualHand.Tests.GLM_H18_024Tests.FaultTimeout_Boundary_NonStrictInsideWindow" methodname="FaultTimeout_Boundary_NonStrictInsideWindow" classname="Neuralife.VirtualHand.Tests.GLM_H18_024Tests" runstate="Runnable" seed="1599945246" result="Passed" start-time="2026-12-06 22:25:57Z" end-time="2026-12-06 22:25:57Z" duration="0.000107" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2274" name="FaultTimeout_NoCallback_DetectedByPollOnly" fullname="Neuralife.VirtualHand.Tests.GLM_H18_024Tests.FaultTimeout_NoCallback_DetectedByPollOnly" methodname="FaultTimeout_NoCallback_DetectedByPollOnly" classname="Neuralife.VirtualHand.Tests.GLM_H18_024Tests" runstate="Runnable" seed="1308319262" result="Passed" start-time="2026-12-06 22:25:57Z" end-time="2026-12-06 22:25:57Z" duration="0.000131" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2270" name="ManualClock_LongPause_MonotonicityPreserved" fullname="Neuralife.VirtualHand.Tests.GLM_H18_024Tests.ManualClock_LongPause_MonotonicityPreserved" methodname="ManualClock_LongPause_MonotonicityPreserved" classname="Neuralife.VirtualHand.Tests.GLM_H18_024Tests" runstate="Runnable" seed="1455530873" result="Passed" start-time="2026-12-06 22:25:57Z" end-time="2026-12-06 22:25:57Z" duration="0.000070" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2266" name="ManualClock_NonFiniteValues_Refused" fullname="Neuralife.VirtualHand.Tests.GLM_H18_024Tests.ManualClock_NonFiniteValues_Refused" methodname="ManualClock_NonFiniteValues_Refused" classname="Neuralife.VirtualHand.Tests.GLM_H18_024Tests" runstate="Runnable" seed="1277157332" result="Passed" start-time="2026-12-06 22:25:57Z" end-time="2026-12-06 22:25:57Z" duration="0.000361" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2265" name="ManualClock_ReversalRefused_SameTimestampNoOp" fullname="Neuralife.VirtualHand.Tests.GLM_H18_024Tests.ManualClock_ReversalRefused_SameTimestampNoOp" methodname="ManualClock_ReversalRefused_SameTimestampNoOp" classname="Neuralife.VirtualHand.Tests.GLM_H18_024Tests" runstate="Runnable" seed="1959940839" result="Passed" start-time="2026-12-06 22:25:57Z" end-time="2026-12-06 22:25:57Z" duration="0.000175" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2272" name="NominalMatrix_OpenTouchClose_NoTerminalWithoutPoll" fullname="Neuralife.VirtualHand.Tests.GLM_H18_024Tests.NominalMatrix_OpenTouchClose_NoTerminalWithoutPoll" methodname="NominalMatrix_OpenTouchClose_NoTerminalWithoutPoll" classname="Neuralife.VirtualHand.Tests.GLM_H18_024Tests" runstate="Runnable" seed="1369847806" result="Passed" start-time="2026-12-06 22:25:57Z" end-time="2026-12-06 22:25:57Z" duration="0.000332" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2273" name="NominalMatrix_SecondSegment_NoCrossSegmentState" fullname="Neuralife.VirtualHand.Tests.GLM_H18_024Tests.NominalMatrix_SecondSegment_NoCrossSegmentState" methodname="NominalMatrix_SecondSegment_NoCrossSegmentState" classname="Neuralife.VirtualHand.Tests.GLM_H18_024Tests" runstate="Runnable" seed="73392567" result="Passed" start-time="2026-12-06 22:25:57Z" end-time="2026-12-06 22:25:57Z" duration="0.000119" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2271" name="SystemClock_ReadsAreMonotonic" fullname="Neuralife.VirtualHand.Tests.GLM_H18_024Tests.SystemClock_ReadsAreMonotonic" methodname="SystemClock_ReadsAreMonotonic" classname="Neuralife.VirtualHand.Tests.GLM_H18_024Tests" runstate="Runnable" seed="62404855" result="Passed" start-time="2026-12-06 22:25:57Z" end-time="2026-12-06 22:25:57Z" duration="0.002171" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2267" name="TerminalUniqueness_TimeoutThenReset_OneTerminalOnly" fullname="Neuralife.VirtualHand.Tests.GLM_H18_024Tests.TerminalUniqueness_TimeoutThenReset_OneTerminalOnly" methodname="TerminalUniqueness_TimeoutThenReset_OneTerminalOnly" classname="Neuralife.VirtualHand.Tests.GLM_H18_024Tests" runstate="Runnable" seed="138509199" result="Passed" start-time="2026-12-06 22:25:57Z" end-time="2026-12-06 22:25:57Z" duration="0.000131" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2268" name="TryClose_DropsPreviousSegmentTiming" fullname="Neuralife.VirtualHand.Tests.GLM_H18_024Tests.TryClose_DropsPreviousSegmentTiming" methodname="TryClose_DropsPreviousSegmentTiming" classname="Neuralife.VirtualHand.Tests.GLM_H18_024Tests" runstate="Runnable" seed="1699362860" result="Passed" start-time="2026-12-06 22:25:57Z" end-time="2026-12-06 22:25:57Z" duration="0.000121" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2269" name="TryOpen_EmptyOrNullIds_Refused" fullname="Neuralife.VirtualHand.Tests.GLM_H18_024Tests.TryOpen_EmptyOrNullIds_Refused" methodname="TryOpen_EmptyOrNullIds_Refused" classname="Neuralife.VirtualHand.Tests.GLM_H18_024Tests" runstate="Runnable" seed="2070779025" result="Passed" start-time="2026-12-06 22:25:57Z" end-time="2026-12-06 22:25:57Z" duration="0.000128" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

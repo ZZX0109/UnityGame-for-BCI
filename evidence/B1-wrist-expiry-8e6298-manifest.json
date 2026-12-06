@@ -1,0 +1,55 @@
+{
+  "task": "B1 routed wrist expiry regression",
+  "tested_source_commit": "8e6298f0a7576ef9bb97c23be379184996dabc56",
+  "implementation_commit": "611a4146f3a250dfe1fb59433e686d1897bedd13",
+  "production_base": "a0fb6473cadd44de2255b57c502783893540dea2",
+  "unity": "2022.3.62f3c1",
+  "evidence_level": "Synthetic replay fixture; no physical device",
+  "tests": [
+    {
+      "platform": "PlayMode",
+      "filter": "Neuralife.VirtualHand.PlayTests.R12FirstPersonRuntimeTests.ExpiredTrackedWrist_DoesNotReuseCachedFinalLane",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "xml": "evidence/B1-wrist-expiry-8e6298.xml",
+      "log": "evidence/B1-wrist-expiry-8e6298.log"
+    },
+    {
+      "platform": "EditMode",
+      "filter": "Neuralife.VirtualHand.Tests.GLM_H18_024Tests",
+      "total": 16,
+      "passed": 16,
+      "failed": 0,
+      "xml": "evidence/B1-wrist-expiry-h18-editmode-8e6298.xml",
+      "log": "evidence/B1-wrist-expiry-h18-editmode-8e6298.log",
+      "scope": "Segment timeout state machine; complementary to routed-wrist PlayMode test"
+    }
+  ],
+  "discarded_attempts": [
+    {
+      "filter": "Neuralife.VirtualHand.Tests.GLM-H18-024Tests",
+      "disposition": "discarded: incorrect class name, no tests executed",
+      "platform": "EditMode",
+      "total": 0
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "evidence/B1-wrist-expiry-8e6298.xml",
+      "sha256": "B94B3961AD2D0071783AED24442A2448DD8609E945C1D280583823C54415075D"
+    },
+    {
+      "path": "evidence/B1-wrist-expiry-8e6298.log",
+      "sha256": "AB2DE4E0D1AC12B74335990F84A1A9784736B2E58868994C86BFF0EB4A7C584F"
+    },
+    {
+      "path": "evidence/B1-wrist-expiry-h18-editmode-8e6298.xml",
+      "sha256": "91A3FBEB6BB9C60C4973D78D829CECA5A610F861CDFD492A4158F119C7F87158"
+    },
+    {
+      "path": "evidence/B1-wrist-expiry-h18-editmode-8e6298.log",
+      "sha256": "2AA43986850A4296CF3653D8E01EB278FFFB7BB05513F10E59AE9F103A109A76"
+    }
+  ]
+}
