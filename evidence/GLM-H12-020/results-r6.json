@@ -1,0 +1,15 @@
+{
+  "task": "GLM-H12-020",
+  "round": "r6",
+  "runs": [
+    {
+      "platform": "PlayMode",
+      "file": "results.xml",
+      "total": 12,
+      "passed": 12,
+      "failed": 0
+    }
+  ],
+  "notes": "r6 review closure (hour14): the saved-scene UI could not type a space - OnGUI did (_uiKey ?? '').Trim() so a single space became an empty string and was refused, and no test exercised the GUI path. Fix: (1) Press-key keeps a SINGLE character verbatim (space included; Trim only applies to longer input, which stays guarded before [0]); space is submitted case-free, letters go upper-grid. (2) The button logic is extracted into public GUI handlers - OnGuiKeyField/OnGuiReferenceField/OnGuiSideSelected/OnGuiTipSelected/OnGuiBeginTrial/OnGuiPressKey/OnGuiFinish - the OnGUI controls forward to the same methods (H15-103 r6 accepted pattern: the tested path IS the rendered path). (3) OnGuiPressKey issues strictly increasing event times by anchoring on the last issued GUI time (a fresh Time baseline per click could run backwards past the previous Up and trip the monotonic gate). (4) GuiPath_TypesFreeText_WithSpaces drives ONLY the public handlers: Index types 'h','i', Thumb types ' ', Index types 'h','i' -> CommittedText 'hi hi', CER 0.0 - the saved scene's user entry produces free text with word gaps. PlayMode 12/12 green (results.xml).",
+  "userOperableCapability": "In the saved DexterousInputLab scene a user types free text WITH spaces entirely through the GUI panel (key field accepts a single space, thumb tip presses it), via the same Begin/Press-key/Finish buttons scored by CER/WPM/KSPC."
+}

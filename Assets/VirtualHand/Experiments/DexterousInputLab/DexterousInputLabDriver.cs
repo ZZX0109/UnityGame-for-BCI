@@ -390,6 +390,82 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
         /// field, Begin/Finish/Reset and a Press-key button. A user runs a
         /// complete scored trial in the saved scene without test code.
         /// </summary>
+        /// <summary>
+        /// r6: public GUI field handlers - the test drives the SAME methods
+        /// the OnGUI controls invoke (the H15-103 r6 accepted pattern: the
+        /// tested path IS the rendered path).
+        /// </summary>
+        public void OnGuiKeyField(string text) { _uiKey = text; }
+
+        public void OnGuiReferenceField(string text) { _uiReference = text; }
+
+        public void OnGuiSideSelected(string side) { _uiSide = side; }
+
+        public void OnGuiTipSelected(string tip)
+        {
+            var tips = new[] { "Thumb", "Index", "Middle", "Ring", "Pinky" };
+            AssertTipName(tip);
+            _uiTip = tip;
+        }
+
+        static void AssertTipName(string tip)
+        {
+            if (System.Array.IndexOf(
+                    new[] { "Thumb", "Index", "Middle", "Ring", "Pinky" }, tip) < 0)
+                throw new ArgumentException(
+                    "tip must be Thumb/Index/Middle/Ring/Pinky", nameof(tip));
+        }
+
+        public void OnGuiBeginTrial() { BeginTextTrial(_uiReference); }
+
+        public void OnGuiFinish()
+        {
+            var metrics = ExportMetrics();
+            Debug.Log("[DexterousInputLabDriver] CER=" + metrics.Cer.ToString("0.00") +
+                      " WPM=" + metrics.Wpm.ToString("0.0") + " KSPC=" + metrics.Kspc.ToString("0.00") +
+                      " committed='" + metrics.Committed + "'");
+        }
+
+        double _lastGuiEventTime = double.NegativeInfinity;
+
+        /// <summary>
+        /// r6 (review hour14): the Press-key button's handler, extracted so
+        /// the test drives the SAME GUI path a user clicks (no API-only
+        /// shortcut). r6 semantics: a SINGLE space survives - the thumb
+        /// channel types it through the accepted runtime, so the saved
+        /// scene can produce free text with word gaps. Anything longer
+        /// than one character (or empty) is guarded BEFORE indexing [0].
+        /// </summary>
+        public void OnGuiPressKey()
+        {
+            var rawKey = _uiKey ?? "";
+            var keyText = rawKey.Length == 1 ? rawKey : rawKey.Trim();
+            if (keyText.Length != 1)
+            {
+                Debug.Log("[DexterousInputLabDriver] type exactly one key");
+                return;
+            }
+            var side = _uiSide == "Left" ? SeatedHandSide.Left : SeatedHandSide.Right;
+            var tipSide = _uiSide == "Left"
+                ? FingertipIdentity.HandSide.Left : FingertipIdentity.HandSide.Right;
+            var tipKind = (FingertipIdentity.Kind)System.Array.IndexOf(
+                new[] { "Thumb", "Index", "Middle", "Ring", "Pinky" }, _uiTip);
+            var tip = new FingertipIdentity(tipSide, tipKind);
+            // consecutive clicks must issue strictly increasing times: the
+            // previous Up lands +0.05 after ITS Down, so a fresh
+            // Time.timeAsDouble baseline could run BACKWARDS - anchor on
+            // the last issued GUI time instead
+            double clock = Math.Max(
+                Time.timeAsDouble + 1.0, _lastGuiEventTime + 0.1);
+            _lastGuiEventTime = clock + 0.05;
+            // space has no case: submit as-is, letters go upper-grid
+            var key = keyText[0] == ' '
+                ? ' '
+                : char.ToUpperInvariant(keyText[0]);
+            SubmitManualKey(side, tip, "Down", key, clock);
+            SubmitManualKey(side, tip, "Up", key, clock + 0.05);
+        }
+
         private void OnGUI()
         {
             if (_uiStyle == null)
@@ -420,38 +496,11 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
 
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Begin trial", GUILayout.Width(90f)))
-                BeginTextTrial(_uiReference);
+                OnGuiBeginTrial();
             if (_trialActive && GUILayout.Button("Press key", GUILayout.Width(80f)))
-            {
-                // r3 (review hour11): the editable key field can be emptied
-                // (or hold multiple characters) — guard BEFORE indexing [0].
-                var keyText = (_uiKey ?? "").Trim();
-                if (keyText.Length != 1)
-                {
-                    Debug.Log("[DexterousInputLabDriver] type exactly one key");
-                }
-                else
-                {
-                    var side = _uiSide == "Left" ? SeatedHandSide.Left : SeatedHandSide.Right;
-                    var tipSide = _uiSide == "Left"
-                        ? FingertipIdentity.HandSide.Left : FingertipIdentity.HandSide.Right;
-                    var tipKind = (FingertipIdentity.Kind)System.Array.IndexOf(
-                        new[] { "Thumb", "Index", "Middle", "Ring", "Pinky" }, _uiTip);
-                    var tip = new FingertipIdentity(tipSide, tipKind);
-                    double clock = Time.timeAsDouble + 1.0;
-                    SubmitManualKey(side, tip, "Down",
-                        char.ToUpperInvariant(keyText[0]), clock);
-                    SubmitManualKey(side, tip, "Up",
-                        char.ToUpperInvariant(keyText[0]), clock + 0.05);
-                }
-            }
+                OnGuiPressKey();
             if (GUILayout.Button("Finish", GUILayout.Width(60f)))
-            {
-                var metrics = ExportMetrics();
-                Debug.Log("[DexterousInputLabDriver] CER=" + metrics.Cer.ToString("0.00") +
-                    " WPM=" + metrics.Wpm.ToString("0.0") + " KSPC=" + metrics.Kspc.ToString("0.00") +
-                    " committed='" + metrics.Committed + "'");
-            }
+                OnGuiFinish();
             GUILayout.EndHorizontal();
 
             GUILayout.Label("committed: '" + CommittedText + "'", _uiStyle);

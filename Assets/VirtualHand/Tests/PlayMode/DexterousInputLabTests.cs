@@ -474,5 +474,58 @@ namespace Neuralife.VirtualHand.Tests
             driver.ResetTrial();
             yield return null;
         }
+
+        [UnityTest]
+        public IEnumerator GuiPath_TypesFreeText_WithSpaces()
+        {
+            // r6 (review hour14): the GUI ITSELF must be able to produce
+            // free text with spaces in the saved scene. This test drives
+            // ONLY the public GUI handlers (the same methods the OnGUI
+            // buttons invoke) - no direct SubmitManualKey calls.
+            DexterousInputLabBridge bridge;
+            var driver = NewDriverWithBridge(out bridge);
+
+            driver.OnGuiReferenceField("hi hi");
+            driver.OnGuiBeginTrial();
+
+            // the user types the letters of the first "hi" via Press key
+            driver.OnGuiTipSelected("Index");
+            foreach (var ch in "hi")
+            {
+                driver.OnGuiKeyField(char.ToUpperInvariant(ch).ToString());
+                driver.OnGuiPressKey();
+                yield return null;
+            }
+            Assert.That(driver.CommittedText, Is.EqualTo("hi"),
+                "letters land through the GUI path");
+
+            // then ONE space via the thumb - a single-space key field
+            // must survive (the hour14 Trim() bug made it an empty string)
+            driver.OnGuiTipSelected("Thumb");
+            driver.OnGuiKeyField(" ");
+            driver.OnGuiPressKey(); // Down+Up pair through the GUI handler
+            yield return null;
+            Assert.That(driver.CommittedText, Is.EqualTo("hi "),
+                "the GUI pressed a single space through the thumb channel");
+
+            // and the second "hi" through the Index tip again
+            driver.OnGuiTipSelected("Index");
+            foreach (var ch in "hi")
+            {
+                driver.OnGuiKeyField(char.ToUpperInvariant(ch).ToString());
+                driver.OnGuiPressKey();
+                yield return null;
+            }
+
+            Assert.That(driver.CommittedText, Is.EqualTo("hi hi"),
+                "the full free text with word gap came through the GUI");
+
+            // finish the trial and confirm the scored metrics saw it all
+            driver.OnGuiFinish();
+            Assert.That(driver.ExportMetrics().Cer, Is.EqualTo(0f).Within(1e-5f),
+                "the GUI-typed 'hi hi' matches the declared reference");
+            driver.ResetTrial();
+            yield return null;
+        }
     }
 }
