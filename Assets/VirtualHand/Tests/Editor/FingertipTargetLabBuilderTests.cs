@@ -160,8 +160,18 @@ namespace Neuralife.VirtualHand.Tests
                     handle.ApplyPosition(bridge.Right.CurlPlaneTargetWorld(1, 0.002f));
                     Assert.That(bridge.Right.Targets.ContainsKey(1),
                         "the lazily-resolved handle must reach its rebuilt lab");
-                    Assert.That(bridge.GetPose(SeatedHandSide.Right), Is.Not.Null,
-                        "a set target must emit a proposal through the route");
+                    var proposal = bridge.GetPose(SeatedHandSide.Right);
+                    var solved = bridge.Right.LastResult;
+                    string solveDetail = solved == null
+                        ? "LastResult=null"
+                        : "allReached=" + solved.AllReached +
+                          " iterations=" + solved.IterationsUsed +
+                          " digit=" + solved.Tips[0].Digit +
+                          " residual=" + solved.Tips[0].ResidualM.ToString("F5") +
+                          " refusal=" + solved.Tips[0].Refusal;
+                    Assert.That(proposal, Is.Not.Null,
+                        "a set target must emit a proposal through the route; " +
+                        solveDetail);
                 }
                 finally
                 {
