@@ -104,6 +104,42 @@ namespace Neuralife.VirtualHand.PlayTests
         }
 
         [UnityTest]
+        public IEnumerator ExpiredTrackedWrist_DoesNotReuseCachedFinalLane()
+        {
+            using var h = new StandardHands();
+            yield return null;
+            h.Host.SetTrackedSource(h.Source);
+            h.Source.Emit(1, left: true);
+            h.Tick();
+            h.Router.RouteInput(.016f);
+
+            Assert.That(h.Router.TryGetRoutedWristPose(
+                SeatedHandSide.Left, out var fresh), Is.True,
+                "a current tracked sample is available to presentation");
+            Assert.That(fresh.Source, Is.EqualTo(AuthorizedHandInputSource.Replay),
+                "the replay source identity survives wrist routing");
+            Assert.That(fresh.Measured, Is.False,
+                "a replay wrist is not promoted to measured tracking");
+            Assert.That(h.Router.TryGetAuthorizedInputSnapshot(
+                SeatedHandSide.Left, out var beforeExpiry), Is.True);
+            Assert.That(beforeExpiry.HasWrist, Is.True,
+                "the router has published the wrist to its final lane");
+
+            // No provider poll or Router tick runs between this timeout and
+            // the presentation query. This is the race the before-render path
+            // must handle: the authorized final lane still contains a cached
+            // pose, but its tracked source no longer owns a fresh segment.
+            h.Clock.Advance(.251);
+            Assert.That(h.Router.TryGetAuthorizedInputSnapshot(
+                SeatedHandSide.Left, out var cached), Is.True);
+            Assert.That(cached.HasWrist, Is.True,
+                "the negative case still has a stale cached final-lane wrist");
+            Assert.That(h.Router.TryGetRoutedWristPose(
+                SeatedHandSide.Left, out _), Is.False,
+                "an expired tracked wrist must not be resurrected from the final lane");
+        }
+
+        [UnityTest]
         public IEnumerator MeasuredContactOnlyCancelsOnceAndRequiresSeparationAfterLoss()
         {
             using var h = new StandardHands();
