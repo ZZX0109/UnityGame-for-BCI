@@ -195,12 +195,375 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(traceLines.Count, Is.GreaterThan(0), "The actual scene emitted no v4 trace records.");
         }
 
+        [UnityTest]
+        public IEnumerator ActualSceneRejectsNonFiniteJointTargetThenRecoversWithoutPoseCorruption()
+        {
+            yield return EditorSceneManager.LoadSceneInPlayMode(
+                ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+
+            BilateralUpperLimbController controller = null;
+            for (int i = 0; i < 180 && !controller; i++)
+            {
+                controller = Object.FindObjectOfType<BilateralUpperLimbController>();
+                if (!controller) yield return null;
+            }
+            Assert.That(controller, Is.Not.Null, "The saved UpperLimbLab scene did not load its controller.");
+
+            for (int i = 0; i < 180 && !controller.IsReady; i++)
+                yield return null;
+            Assert.That(controller.IsReady, Is.True, controller.LastAdmissionError);
+            FullBodyPoseController body = controller.bodyController;
+            Assert.That(body, Is.Not.Null);
+
+            var traceLines = new List<string>();
+            var controlEvents = new List<UpperLimbControlEvent>();
+            System.Action<UpperLimbMotionFrame> captureFrame = frame =>
+            {
+                if (frame.schemaVersion >= 4)
+                    traceLines.Add(JsonUtility.ToJson(frame));
+            };
+            System.Action<UpperLimbControlEvent> captureEvent = controlEvent =>
+            {
+                controlEvents.Add(controlEvent);
+                traceLines.Add(JsonUtility.ToJson(controlEvent));
+            };
+            controller.MotionFrameProduced += captureFrame;
+            controller.ControlEventProduced += captureEvent;
+            yield return null;
+
+            UpperLimbJointAngles beforeRejectedInput = controller.LeftCurrent;
+            Vector3 elbowBeforeRejectedInput = UpperLimbCoordinateFrames.WorldToBodyPosition(
+                controller.bodySpace, body.leftElbow.position);
+            Vector3 wristBeforeRejectedInput = UpperLimbCoordinateFrames.WorldToBodyPosition(
+                controller.bodySpace, body.leftWrist.position);
+            Quaternion upperArmBeforeRejectedInput = UpperLimbCoordinateFrames.WorldToBodyRotation(
+                controller.bodySpace, body.leftUpperArm.rotation);
+            Quaternion forearmBeforeRejectedInput = UpperLimbCoordinateFrames.WorldToBodyRotation(
+                controller.bodySpace, body.leftElbow.rotation);
+
+            UpperLimbJointAngles invalidTarget = beforeRejectedInput;
+            invalidTarget.shoulderFlexionDeg = float.NaN;
+            bool invalidAccepted = controller.TrySetJointAngles(
+                SeatedHandSide.Left, invalidTarget, out _, out _);
+
+            bool remainedStableDuringRejection = true;
+            for (int i = 0; i < 6; i++)
+            {
+                yield return null;
+                remainedStableDuringRejection &=
+                    Vector3.Distance(elbowBeforeRejectedInput,
+                        UpperLimbCoordinateFrames.WorldToBodyPosition(controller.bodySpace, body.leftElbow.position)) < 0.0001f &&
+                    Vector3.Distance(wristBeforeRejectedInput,
+                        UpperLimbCoordinateFrames.WorldToBodyPosition(controller.bodySpace, body.leftWrist.position)) < 0.0001f &&
+                    Quaternion.Angle(upperArmBeforeRejectedInput,
+                        UpperLimbCoordinateFrames.WorldToBodyRotation(controller.bodySpace, body.leftUpperArm.rotation)) < 0.01f &&
+                    Quaternion.Angle(forearmBeforeRejectedInput,
+                        UpperLimbCoordinateFrames.WorldToBodyRotation(controller.bodySpace, body.leftElbow.rotation)) < 0.01f;
+            }
+
+            UpperLimbJointAngles validTarget = beforeRejectedInput;
+            validTarget.shoulderFlexionDeg = 4f;
+            bool validAccepted = controller.TrySetJointAngles(
+                SeatedHandSide.Left, validTarget, out _, out _);
+
+            UpperLimbMotionFrame recoveredFrame = default;
+            bool recoveredAndSettled = false;
+            for (int i = 0; i < 1200; i++)
+            {
+                yield return null;
+                bool hasFrame = controller.TryGetMotionFrame(SeatedHandSide.Left, out recoveredFrame) &&
+                    recoveredFrame.schemaVersion == 4 && recoveredFrame.hasKinematicReferencePose;
+                recoveredAndSettled = hasFrame && IsSettled(recoveredFrame, validTarget);
+                if (recoveredAndSettled) break;
+            }
+
+            controller.MotionFrameProduced -= captureFrame;
+            controller.ControlEventProduced -= captureEvent;
+            SaveTrace(traceLines, "evidence/R54/scene-recovery-v4.ndjson");
+
+            int rejectedCount = 0;
+            int recoveredCount = 0;
+            float recoveredUpperArmRotationDeg = Quaternion.Angle(
+                upperArmBeforeRejectedInput,
+                UpperLimbCoordinateFrames.WorldToBodyRotation(controller.bodySpace, body.leftUpperArm.rotation));
+            UpperLimbControlEvent rejectedEvent = default;
+            UpperLimbControlEvent recoveredEvent = default;
+            foreach (UpperLimbControlEvent controlEvent in controlEvents)
+            {
+                if (controlEvent.eventKind == UpperLimbControlEventKind.InputRejected)
+                {
+                    rejectedCount++;
+                    rejectedEvent = controlEvent;
+                }
+                else if (controlEvent.eventKind == UpperLimbControlEventKind.InputRecovered)
+                {
+                    recoveredCount++;
+                    recoveredEvent = controlEvent;
+                }
+            }
+
+            Assert.That(invalidAccepted, Is.False, "A NaN joint target was accepted.");
+            Assert.That(remainedStableDuringRejection, Is.True,
+                "A rejected target changed the actual left arm pose while input was faulted.");
+            Assert.That(validAccepted, Is.True, controller.LastAdmissionError);
+            Assert.That(recoveredAndSettled, Is.True,
+                $"The valid post-rejection target did not settle; output={recoveredFrame.finalOutputAngles.shoulderFlexionDeg:F2}, " +
+                $"target={validTarget.shoulderFlexionDeg:F2}, error='{controller.LastAdmissionError}'.");
+            Assert.That(recoveredUpperArmRotationDeg, Is.GreaterThan(0.5f),
+                "The accepted recovery target settled in telemetry but did not move the bound upper-arm bone.");
+            Assert.That(controller.LastAdmissionError, Is.Empty,
+                "The controller retained its prior rejection after accepting valid input.");
+            Assert.That(rejectedCount, Is.EqualTo(1));
+            Assert.That(recoveredCount, Is.EqualTo(1));
+            Assert.That(rejectedEvent.side, Is.EqualTo(SeatedHandSide.Left));
+            Assert.That(recoveredEvent.side, Is.EqualTo(SeatedHandSide.Left));
+            Assert.That(rejectedEvent.accepted, Is.False);
+            Assert.That(recoveredEvent.accepted, Is.True);
+            Assert.That(double.IsNaN(rejectedEvent.timestampS) || double.IsInfinity(rejectedEvent.timestampS), Is.False);
+            Assert.That(double.IsNaN(recoveredEvent.timestampS) || double.IsInfinity(recoveredEvent.timestampS), Is.False);
+            Assert.That(recoveredEvent.timestampS, Is.GreaterThan(rejectedEvent.timestampS),
+                "Recovery must be recorded after the rejected input.");
+            Assert.That(traceLines.Count, Is.GreaterThan(0), "The recovery scene emitted no trace records.");
+        }
+
+        [UnityTest]
+        public IEnumerator ActualSceneMeasuresCalibratedWristPalmSeamAfterBilateralMotion()
+        {
+            yield return EditorSceneManager.LoadSceneInPlayMode(
+                ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+
+            BilateralUpperLimbController controller = null;
+            for (int i = 0; i < 180 && !controller; i++)
+            {
+                controller = Object.FindObjectOfType<BilateralUpperLimbController>();
+                if (!controller) yield return null;
+            }
+            Assert.That(controller, Is.Not.Null, "The saved UpperLimbLab scene did not load its controller.");
+
+            for (int i = 0; i < 180 && !controller.IsReady; i++)
+                yield return null;
+            Assert.That(controller.IsReady, Is.True, controller.LastAdmissionError);
+            FullBodyPoseController body = controller.bodyController;
+            Assert.That(body, Is.Not.Null);
+
+            UpperLimbJointAngles leftTarget = controller.LeftCurrent;
+            UpperLimbJointAngles rightTarget = controller.RightCurrent;
+            leftTarget.shoulderFlexionDeg = 8f;
+            rightTarget.shoulderFlexionDeg = 8f;
+            bool commandAccepted = controller.TrySetBilateralJointAngles(
+                leftTarget, rightTarget, out _, out _);
+
+            bool bothSettled = false;
+            UpperLimbMotionFrame leftFrame = default;
+            UpperLimbMotionFrame rightFrame = default;
+            for (int i = 0; commandAccepted && i < 1200; i++)
+            {
+                yield return null;
+                bool hasLeft = controller.TryGetMotionFrame(SeatedHandSide.Left, out leftFrame) &&
+                    leftFrame.schemaVersion == 4 && leftFrame.hasKinematicReferencePose;
+                bool hasRight = controller.TryGetMotionFrame(SeatedHandSide.Right, out rightFrame) &&
+                    rightFrame.schemaVersion == 4 && rightFrame.hasKinematicReferencePose;
+                bothSettled = hasLeft && hasRight && IsSettled(leftFrame, leftTarget) &&
+                    IsSettled(rightFrame, rightTarget);
+                if (bothSettled) break;
+            }
+
+            var evidence = new WristPalmPairEvidence
+            {
+                schemaVersion = 1,
+                scene = ScenePath,
+                provenance = "Simulated controller targets; no measured participant or device input.",
+                positionalToleranceSource = "The serialized ElenaWristAligner tolerance on each actual hand instance.",
+                rotationalToleranceSource = "10 degrees, matching the existing GLM-H06-021 MeasureAlignerChain software regression; not a clinical threshold.",
+                bilateralTargetsAccepted = commandAccepted,
+                bilateralTargetsSettled = bothSettled
+            };
+            if (commandAccepted && bothSettled)
+            {
+                evidence.left = MeasureWristPalmSeam(body, SeatedHandSide.Left);
+                evidence.right = MeasureWristPalmSeam(body, SeatedHandSide.Right);
+            }
+            evidence.passed = commandAccepted && bothSettled && evidence.left != null &&
+                evidence.right != null && evidence.left.passed && evidence.right.passed;
+            SaveJson("evidence/R54/wrist-palm-seam-runtime.json", evidence);
+
+            Assert.That(commandAccepted, Is.True, controller.LastAdmissionError);
+            Assert.That(bothSettled, Is.True, "Both bilateral shoulder-flexion targets must settle before seam measurement.");
+            Assert.That(evidence.left, Is.Not.Null, "No calibrated Elena wrist aligner was found for the left hand.");
+            Assert.That(evidence.right, Is.Not.Null, "No calibrated Elena wrist aligner was found for the right hand.");
+            Assert.That(evidence.left.passed, Is.True,
+                evidence.left.code + " " + evidence.left.detail);
+            Assert.That(evidence.right.passed, Is.True,
+                evidence.right.code + " " + evidence.right.detail);
+        }
+
         static void SaveTrace(List<string> traceLines)
         {
+            SaveTrace(traceLines, "evidence/R54/scene-bilateral-motion-v4.ndjson");
+        }
+
+        static void SaveTrace(List<string> traceLines, string relativePath)
+        {
             string projectRoot = Directory.GetParent(Application.dataPath).FullName;
-            string tracePath = Path.Combine(projectRoot, "evidence", "R53", "scene-motion-v4.ndjson");
+            string tracePath = Path.Combine(projectRoot,
+                relativePath.Replace('/', Path.DirectorySeparatorChar));
             Directory.CreateDirectory(Path.GetDirectoryName(tracePath));
             File.WriteAllLines(tracePath, traceLines);
+        }
+
+        static void SaveJson(string relativePath, object value)
+        {
+            string projectRoot = Directory.GetParent(Application.dataPath).FullName;
+            string path = Path.Combine(projectRoot,
+                relativePath.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            File.WriteAllText(path, JsonUtility.ToJson(value, true));
+        }
+
+        static WristPalmSeamEvidence MeasureWristPalmSeam(
+            FullBodyPoseController body, SeatedHandSide side)
+        {
+            if (!body.TryGetUpperLimbGeometry(side, out UpperLimbArmGeometry geometry))
+                return new WristPalmSeamEvidence { side = side.ToString(), code = "INVALID_GEOMETRY" };
+
+            ElenaWristAligner aligner = null;
+            foreach (ElenaWristAligner candidate in body.GetComponentsInChildren<ElenaWristAligner>(true))
+                if (candidate && candidate.isLeft == (side == SeatedHandSide.Left))
+                {
+                    aligner = candidate;
+                    break;
+                }
+            if (!aligner)
+                return new WristPalmSeamEvidence { side = side.ToString(), code = "MISSING_ALIGNER" };
+
+            Transform wrist = side == SeatedHandSide.Left ? body.leftWrist : body.rightWrist;
+            string suffix = side == SeatedHandSide.Left ? "_l" : "_r";
+            Transform bodyMiddle = FindExact(wrist, "middle_01" + suffix);
+            Transform bodyIndex = FindExact(wrist, "index_01" + suffix);
+            Transform handLandmark = FindFirstExact(aligner.transform,
+                side == SeatedHandSide.Left ? "hand.L_02" : "hand.R_02",
+                side == SeatedHandSide.Left ? "hand.R_02" : "hand.L_02");
+            Transform handMiddle = FindExact(aligner.transform, "middle_01.R_025");
+            Transform handIndex = FindExact(aligner.transform, "index_01.R_017");
+            if (!wrist || !bodyMiddle || !bodyIndex || !handLandmark || !handMiddle || !handIndex)
+                return new WristPalmSeamEvidence { side = side.ToString(), code = "MISSING_CALIBRATION_LANDMARK" };
+
+            Transform bodySpace = body.bodySpace ? body.bodySpace : body.transform;
+            Vector3 measuredWristBodyM = UpperLimbCoordinateFrames.WorldToBodyPosition(
+                bodySpace, wrist.position);
+            bool solverAccepted = SeatedArmSolver.TrySolve(
+                geometry.shoulderPositionBodyM, measuredWristBodyM,
+                geometry.upperArmLengthM, geometry.forearmLengthM,
+                side, geometry.stableElbowPoleBody, out SeatedArmSolver.Solution solution) &&
+                solution.IsValid && solution.IsReachable;
+            if (!solverAccepted)
+                return new WristPalmSeamEvidence
+                {
+                    side = side.ToString(),
+                    code = "SOLVER_REFUSED",
+                    upperArmLengthM = geometry.upperArmLengthM,
+                    forearmLengthM = geometry.forearmLengthM,
+                    measuredWristWorldM = wrist.position,
+                    shoulderPositionBodyM = geometry.shoulderPositionBodyM,
+                    measuredWristBodyM = measuredWristBodyM
+                };
+
+            float positionalToleranceM = aligner.toleranceMeters;
+            const float rotationalToleranceDeg = 10f;
+            bool alignerAccepted = aligner.AlignNow();
+            Quaternion expectedPalmFrame = WristArmInvariantHarness.PalmFrame(
+                wrist.position, bodyMiddle.position, bodyIndex.position);
+            Quaternion measuredPalmFrame = WristArmInvariantHarness.PalmFrame(
+                handLandmark.position, handMiddle.position, handIndex.position);
+            Vector3 solvedWristWorldM = UpperLimbCoordinateFrames.BodyToWorldPosition(
+                bodySpace, solution.SolvedWristPositionMeters);
+            float positionalResidualM = Vector3.Distance(handLandmark.position, solvedWristWorldM);
+            float rotationalResidualDeg = WristArmInvariantHarness.QuaternionAngleDeg(
+                expectedPalmFrame, measuredPalmFrame);
+            bool positionalOk = positionalResidualM <= positionalToleranceM;
+            bool rotationalOk = rotationalResidualDeg <= rotationalToleranceDeg;
+            bool passed = alignerAccepted && positionalOk && rotationalOk;
+            string code = !alignerAccepted ? WristArmInvariantHarness.AlignerRefused :
+                !positionalOk ? WristArmInvariantHarness.SeamDiscontinuous :
+                !rotationalOk ? WristArmInvariantHarness.RotationalSeamExceeded : WristArmInvariantHarness.Ok;
+            string detail = string.Format(
+                System.Globalization.CultureInfo.InvariantCulture,
+                "actual aligner chain: positional seam {0:0.0000} m (tol {1:0.0000} m), rotational seam {2:0.00} deg (tol {3:0.00} deg)",
+                positionalResidualM, positionalToleranceM, rotationalResidualDeg, rotationalToleranceDeg);
+
+            return new WristPalmSeamEvidence
+            {
+                side = side.ToString(),
+                passed = passed,
+                code = code,
+                detail = detail,
+                alignerAccepted = alignerAccepted,
+                solverAccepted = solverAccepted,
+                positionalResidualM = positionalResidualM,
+                rotationalResidualDeg = rotationalResidualDeg,
+                positionalToleranceM = positionalToleranceM,
+                rotationalToleranceDeg = rotationalToleranceDeg,
+                upperArmLengthM = geometry.upperArmLengthM,
+                forearmLengthM = geometry.forearmLengthM,
+                measuredWristWorldM = wrist.position,
+                fittedPalmLandmarkWorldM = handLandmark.position,
+                shoulderPositionBodyM = geometry.shoulderPositionBodyM,
+                measuredWristBodyM = measuredWristBodyM,
+                solvedWristBodyM = solution.SolvedWristPositionMeters
+            };
+        }
+
+        static Transform FindExact(Transform root, string exactName)
+        {
+            if (!root) return null;
+            foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
+                if (child.name == exactName) return child;
+            return null;
+        }
+
+        static Transform FindFirstExact(Transform root, string firstName, string fallbackName)
+        {
+            Transform found = FindExact(root, firstName);
+            return found ? found : FindExact(root, fallbackName);
+        }
+
+        [System.Serializable]
+        sealed class WristPalmPairEvidence
+        {
+            public int schemaVersion;
+            public string scene;
+            public string provenance;
+            public string positionalToleranceSource;
+            public string rotationalToleranceSource;
+            public bool bilateralTargetsAccepted;
+            public bool bilateralTargetsSettled;
+            public bool passed;
+            public WristPalmSeamEvidence left;
+            public WristPalmSeamEvidence right;
+        }
+
+        [System.Serializable]
+        sealed class WristPalmSeamEvidence
+        {
+            public string side;
+            public bool passed;
+            public string code;
+            public string detail;
+            public bool solverAccepted;
+            public bool alignerAccepted;
+            public float positionalResidualM;
+            public float rotationalResidualDeg;
+            public float positionalToleranceM;
+            public float rotationalToleranceDeg;
+            public float upperArmLengthM;
+            public float forearmLengthM;
+            public Vector3 measuredWristWorldM;
+            public Vector3 fittedPalmLandmarkWorldM;
+            public Vector3 shoulderPositionBodyM;
+            public Vector3 measuredWristBodyM;
+            public Vector3 solvedWristBodyM;
         }
 
         static void AssertVectorClose(Vector3 expected, Vector3 actual, float toleranceMeters)
