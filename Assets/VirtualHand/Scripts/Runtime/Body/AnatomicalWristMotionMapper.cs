@@ -117,6 +117,15 @@ namespace Neuralife.VirtualHand.H06
             if (!pose.IsWithinRom(RomLimitRad))
                 throw new ArgumentOutOfRangeException(nameof(pose),
                     "anatomical channels must stay inside the ROM cone with a tiny residual");
+            return ComposeUnchecked(pose);
+        }
+
+        // Readback reconstruction must remain available when a valid pose is
+        // outside the command ROM. ComposeCommand is the public command gate;
+        // this helper exists only so DecomposePose can calculate an honest
+        // residual for an out-of-ROM measurement instead of throwing.
+        Quaternion ComposeUnchecked(AnatomicalWristPose pose)
+        {
             Vector3 twistAxis = _calibration.TwistAxis.normalized;
             Vector3 flexionAxis = _calibration.FlexionAxis.normalized;
             Vector3 radialUlnarAxis = Vector3.Cross(twistAxis, flexionAxis).normalized;
@@ -202,7 +211,7 @@ namespace Neuralife.VirtualHand.H06
                 FlexionExtensionRad = feFinal,
                 RadialUlnarRad = ruFinal,
             };
-            Quaternion recomposed = ComposeCommand(new AnatomicalWristPose
+            Quaternion recomposed = ComposeUnchecked(new AnatomicalWristPose
             {
                 PronationSupinationRad = psDeg,
                 FlexionExtensionRad = feFinal,

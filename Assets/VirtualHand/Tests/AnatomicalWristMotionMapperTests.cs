@@ -128,6 +128,31 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void OutOfRomCurrentRotation_IsReportedWithoutThrowing()
+        {
+            var mapper = new AnatomicalWristMotionMapper(Cal(),
+                AnatomicalWristMotionMapper.ProvenanceBone);
+            double limit = AnatomicalWristMotionMapper.RomLimitRad;
+
+            // Readback is allowed to describe a measured pose outside the
+            // software command ROM; the caller can then reject it using the
+            // channel bounds while retaining the reconstruction residual.
+            var flexion = mapper.DecomposePose(
+                Quaternion.AngleAxis(160f, Vector3.forward));
+            Assert.AreEqual(160.0 * Mathf.Deg2Rad,
+                flexion.FlexionExtensionRad, 1e-4);
+            Assert.That(flexion.ResidualRad, Is.LessThan(1e-3));
+            Assert.IsFalse(flexion.IsWithinRom(limit));
+
+            var deviation = mapper.DecomposePose(
+                Quaternion.AngleAxis(160f, Vector3.down));
+            Assert.AreEqual(160.0 * Mathf.Deg2Rad,
+                deviation.RadialUlnarRad, 1e-4);
+            Assert.That(deviation.ResidualRad, Is.LessThan(1e-3));
+            Assert.IsFalse(deviation.IsWithinRom(limit));
+        }
+
+        [Test]
         public void CalibrationValidation_RejectsBadAxes()
         {
             var good = Cal();
