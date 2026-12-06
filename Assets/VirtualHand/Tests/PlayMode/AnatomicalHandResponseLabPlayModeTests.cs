@@ -354,14 +354,28 @@ namespace Neuralife.VirtualHand.PlayTests
             var screenshotTarget = new RenderTexture(screenshotWidth, screenshotHeight, 24,
                 RenderTextureFormat.ARGB32);
             Texture2D sceneScreenshot = null;
+            var evidenceKeyObject = new GameObject("Temporary Evidence Key Light");
+            var evidenceFillObject = new GameObject("Temporary Evidence Fill Light");
+            Light evidenceKey = evidenceKeyObject.AddComponent<Light>();
+            evidenceKey.type = LightType.Directional;
+            evidenceKey.intensity = 1.2f;
+            evidenceKey.shadows = LightShadows.None;
+            evidenceKey.transform.rotation = Quaternion.Euler(35f, -28f, 0f);
+            Light evidenceFill = evidenceFillObject.AddComponent<Light>();
+            evidenceFill.type = LightType.Directional;
+            evidenceFill.intensity = 0.55f;
+            evidenceFill.shadows = LightShadows.None;
+            evidenceFill.transform.rotation = Quaternion.Euler(20f, 145f, 0f);
             RenderTexture previousActiveTarget = RenderTexture.active;
             RenderTexture previousCameraTarget = sceneCamera.targetTexture;
             float previousCameraAspect = sceneCamera.aspect;
+            float previousCameraFieldOfView = sceneCamera.fieldOfView;
             try
             {
                 screenshotTarget.Create();
                 sceneCamera.targetTexture = screenshotTarget;
                 sceneCamera.aspect = screenshotWidth / (float)screenshotHeight;
+                sceneCamera.fieldOfView = 38f;
                 sceneCamera.Render();
                 RenderTexture.active = screenshotTarget;
                 sceneScreenshot = new Texture2D(screenshotWidth, screenshotHeight, TextureFormat.RGB24, false);
@@ -386,6 +400,8 @@ namespace Neuralife.VirtualHand.PlayTests
                 Assert.That(sceneScreenshot.height, Is.EqualTo(screenshotHeight));
                 Assert.That(opaquePixels, Is.GreaterThan(sceneScreenshot.width * sceneScreenshot.height / 4),
                     "the screenshot must contain a rendered scene rather than a blank frame");
+                Assert.That(maxLuma, Is.GreaterThan(100),
+                    "the scene camera capture must render the anatomy with readable lighting");
                 Assert.That(maxLuma - minLuma, Is.GreaterThan(24),
                     "the screenshot must contain visible contrast");
                 string screenshotPath = Path.ChangeExtension(posePath, ".png");
@@ -394,15 +410,19 @@ namespace Neuralife.VirtualHand.PlayTests
                 TestContext.WriteLine("SCENE_SCREENSHOT_PNG=" + screenshotPath);
                 TestContext.WriteLine("SCENE_SCREENSHOT_SIZE=" + sceneScreenshot.width + "x" +
                                       sceneScreenshot.height + "; luma=" + minLuma + ".." + maxLuma);
+                TestContext.WriteLine("SCENE_SCREENSHOT_CAPTURE=main-camera;temporary-neutral-key-fill;fov=38");
             }
             finally
             {
                 sceneCamera.targetTexture = previousCameraTarget;
                 sceneCamera.aspect = previousCameraAspect;
+                sceneCamera.fieldOfView = previousCameraFieldOfView;
                 RenderTexture.active = previousActiveTarget;
                 screenshotTarget.Release();
                 UnityEngine.Object.Destroy(sceneScreenshot);
                 UnityEngine.Object.Destroy(screenshotTarget);
+                UnityEngine.Object.Destroy(evidenceKeyObject);
+                UnityEngine.Object.Destroy(evidenceFillObject);
             }
 
             var pose = JsonUtility.FromJson<AnatomicalHandResponseLab.CaptureBundle>(File.ReadAllText(posePath));
