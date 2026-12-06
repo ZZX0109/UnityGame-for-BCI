@@ -12,6 +12,7 @@
 // GetControl.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using Neuralife.VirtualHand.Diagnostics;
 
@@ -198,6 +199,13 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// <summary>r2: repetitions the OBSERVED hand output tracked.</summary>
         public int ObservedSuccesses { get; private set; }
 
+        /// <summary>r5: the CURRENT target vector, exposed read-only so
+        /// the on-scene UI (and tests driving the UI path) can track it —
+        /// the same vector RecordObservedPose scores against.</summary>
+        public float[] CurrentTargetForDisplay() => CurrentTarget();
+
+        public float TargetTolerance => targetTolerance;
+
         float[] CurrentTarget()
         {
             float phaseLength = 60f / _cadence;
@@ -361,19 +369,60 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     GUILayout.HorizontalSlider(_guiChannel, 0f, 19f,
                         GUILayout.Width(280f)), 0f, 19f);
                 int ch = Mathf.RoundToInt(_guiChannel);
+                var key = (_guiSide, ch);
+                if (!_guiValues.TryGetValue(key, out float guiValue))
+                    _guiValues[key] = 0f; // a NEW slider starts at 0
+                guiValue = _guiValues[key];
                 GUILayout.Label("channel " + ch + " = " +
-                    lab.GetControl(_guiSide, ch).ToString("F2"), _uiStyle);
+                    guiValue.ToString("F2"), _uiStyle);
                 float v = GUILayout.HorizontalSlider(
-                    lab.GetControl(_guiSide, ch), 0f, 1f,
-                    GUILayout.Width(280f));
-                ApplyObservedControl(_guiSide, ch, v);
+                    guiValue, 0f, 1f, GUILayout.Width(280f));
+                ApplyObservedControlViaGui(_guiSide, ch, v);
             }
             GUILayout.Label(State + "  counted=" + CountedRepetitions, _uiStyle);
             GUILayout.EndVertical();
         }
 
+        /// <summary>
+        /// r5 (review hour12): the OnGUI slider-apply path, extracted so
+        /// the repaint guard is TESTABLE. OnGUI repaints many times per
+        /// second; without a delta guard the unconditional apply
+        /// incremented UiAppliedControlChanges on every repaint even when
+        /// the slider never moved. Count ONLY REAL user changes: the
+        /// (side, channel) pair must carry a NEW value different from the
+        /// last applied one, and lab.SetControl is authoritative about
+        /// whether anything changed.
+        /// </summary>
+        public void ApplyObservedControlViaGui(HandSide side, int channel,
+            float value)
+        {
+            if (lab == null || !lab.IsBound ||
+                _state != SessionState.Running) return;
+            var key = (side, channel);
+            if (!_guiValues.TryGetValue(key, out float baseline))
+                _guiValues[key] = 0f;
+            if (Mathf.Approximately(baseline, value)) return; // repaint
+            if (ApplyObservedControl(side, channel, value))
+                _guiValues[key] = value; // ONLY a real change updates state
+        }
+
+        /// <summary>r5 test seam: N simulated OnGUI repaints with the
+        /// current GUI state — with unchanged values the count must not
+        /// move.</summary>
+        public void SimulateOnGuiRepaints(int n)
+        {
+            for (int i = 0; i < n; i++)
+                foreach (var key in _guiValues.Keys.ToList())
+                    ApplyObservedControlViaGui(key.Item1, key.Item2,
+                        _guiValues[key]);
+        }
+
         HandSide _guiSide = HandSide.Right;
         float _guiChannel;
+        // r5: last applied value per (side, channel) — the repaint guard's
+        // baseline map (a repaint with an unchanged slider applies nothing)
+        readonly Dictionary<(HandSide, int), float> _guiValues =
+            new Dictionary<(HandSide, int), float>();
 
         /// <summary>r4: how many observed-input changes the UI applied on
         /// the current session (test-visible proof that the OnGUI bank is

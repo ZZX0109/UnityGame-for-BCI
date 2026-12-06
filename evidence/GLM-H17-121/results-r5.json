@@ -1,0 +1,14 @@
+{
+ "task": "GLM-H17-121",
+ "round": "r5",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "targeted-r5.xml",
+   "total": 9,
+   "passed": 9,
+   "failed": 0
+  }
+ ],
+ "notes": "r5 review closure (hour12): (1) REPAINT GUARD - the OnGUI bank no longer applies (and counts) on every repaint: the slider apply path is extracted into ApplyObservedControlViaGui, which the GUI state (_guiValues per (side,channel)) gates - only a REAL value change reaches lab.SetControl and the counter; SimulateOnGuiRepaints(10) with unchanged values adds ZERO (asserted). (2) The GUI owns its slider state (no lab feedback loop - the target-only playback cannot fabricate user changes). (3) UI-DRIVEN NONZERO session: the test tracks the controller's own target vector (CurrentTargetForDisplay, the same vector the scoring reads) through the UI path until a repetition completes - CountedRepetitions>0 and ObservedSuccesses>0 asserted - then an idle session adds ZERO changes (snapshot assertion). (4) Readable capture h17121-r4-ui-driven-scene.png shows MANUAL counted=1, UI changes=14284 (real tracking changes), both hands, yaw-180 board. Suite 9/9 PlayMode green."
+}

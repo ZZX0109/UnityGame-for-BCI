@@ -328,6 +328,13 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 Is.EqualTo(4),
                 "every UI slider change is applied through the authorized " +
                 "path and counted");
+
+            // r5 (review hour12): REPAINTS with unchanged values must NOT
+            // count — the OnGUI bank only counts REAL user changes.
+            _controller.SimulateOnGuiRepaints(10);
+            Assert.That(_controller.UiAppliedControlChanges,
+                Is.EqualTo(4),
+                "ten repaints with unchanged slider values add ZERO count");
             Assert.That(_lab.GetControl(Diagnostics.HandSide.Left, 0),
                 Is.EqualTo(0.8f).Within(0.01f),
                 "the LEFT hand channel moved through the UI path");
@@ -335,22 +342,60 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 Is.EqualTo(0.4f).Within(0.01f),
                 "the RIGHT hand channel 19 moved through the UI path");
 
-            // the tracked hand FOLLOWS what the user typed (success case)
-            yield return new WaitForSeconds(0.3f);
+            // the tracked hand FOLLOWS what the user typed: keep driving
+            // the pattern's channels through the UI bank for TWO FULL
+            // target cycles (hook_fist, 60 cpm -> 1 s per cycle) so the
+            // closing AND holding phases are both observed -> a real,
+            // user-typed SUCCESS (nonzero counted state).
+            float elapsed = 0f;
+            var pattern = profile.Pattern;
+            int safety = 0;
+            while (_controller.CountedRepetitions == 0 && elapsed < 8f &&
+                   safety++ < 2000)
+            {
+                // track the CONTROLLER's own target vector through the UI
+                // bank (the same vector the scoring reads) — the honest
+                // "user follows the target" path with no test-side clock
+                var target = _controller.CurrentTargetForDisplay();
+                for (int i = 0; i < pattern.Channels.Count; i++)
+                {
+                    _controller.ApplyObservedControlViaGui(
+                        Diagnostics.HandSide.Right, pattern.Channels[i],
+                        target[i]);
+                }
+                yield return null;
+                elapsed += Time.unscaledDeltaTime;
+            }
+            Assert.That(_controller.CountedRepetitions, Is.GreaterThan(0),
+                "the UI-driven tracking produced a completed repetition " +
+                "(elapsed=" + elapsed.ToString("F2") +
+                "s; uiChanges=" + _controller.UiAppliedControlChanges +
+                "; state=" + _controller.State + ")");
             _controller.FinishSession();
             var trace = _controller.ExportTraceJson();
             Assert.That(trace, Does.Contain("MANUAL"),
                 "the UI-driven session keeps the MANUAL provenance");
 
             // the failure counterexample: with the user idle the hand does
-            // NOT track (a UI-driven non-follow is the honest failure)
+            // NOT track (a UI-driven non-follow is the honest failure).
+            // Snapshot the counter AROUND the idle session: an idle user
+            // moves no sliders, so the count must not move either.
+            int beforeIdle = _controller.UiAppliedControlChanges;
             _controller.SelectPatternById("hook_fist");
             _controller.StartSession();
-            yield return new WaitForSeconds(0.5f);
+            yield return new WaitForSeconds(1.6f);
             _controller.FinishSession();
             Assert.That(_controller.UiAppliedControlChanges,
-                Is.EqualTo(4),
-                "an idle user adds NO UI changes (the non-follow case)");
+                Is.EqualTo(beforeIdle),
+                "an idle session adds NO UI changes (repaints with " +
+                "unchanged slider values are not user changes)");
+
+            Assert.That(_controller.CountedRepetitions, Is.GreaterThan(0),
+                "the UI-driven session completed at least one target " +
+                "cycle (nonzero counted state on the capture)");
+            Assert.That(_controller.ObservedSuccesses, Is.GreaterThan(0),
+                "the UI-driven session recorded at least one observed " +
+                "success (non-preset, user-typed)");
 
             // r4: UNIQUE filename — the r3 evidence was clobbered because
             // the later test wrote the same scene.png. Write this test's
