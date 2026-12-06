@@ -247,6 +247,8 @@ namespace Neuralife.VirtualHand.Tests
                 var provider = FingertipIkPoseProvider.BuildFromProfile(
                     profile, instance.transform, "R", null,
                     useNativeProfileControlSpace: true);
+                Assert.That(provider.DofCount, Is.EqualTo(15),
+                    "native FK includes three flex joints for each of five digits");
 
                 var open = (float[])profile.openControls.Clone();
                 Vector3 openIndexTip = provider.PredictedEndpointPositionRoot(1, open);
@@ -280,6 +282,14 @@ namespace Neuralife.VirtualHand.Tests
                     "the native open controls reproduce the captured bind target");
                 Assert.That(result.Controls[4], Is.EqualTo(profile.openControls[4]).Within(1e-5f));
                 Assert.That(result.Controls[5], Is.EqualTo(profile.openControls[5]).Within(1e-5f));
+                Assert.That(result.Controls[6], Is.EqualTo(profile.openControls[6]).Within(1e-5f));
+                var distalFlex = (float[])open.Clone();
+                distalFlex[6] = Mathf.Lerp(
+                    profile.openControls[6], profile.fistControls[6], 0.2f);
+                Assert.That(Vector3.Distance(openIndexTip,
+                    provider.PredictedEndpointPositionRoot(1, distalFlex)),
+                    Is.GreaterThan(0.001f),
+                    "the native DIP channel moves the terminal fingertip marker");
             }
             finally { UnityEngine.Object.DestroyImmediate(instance); }
         }

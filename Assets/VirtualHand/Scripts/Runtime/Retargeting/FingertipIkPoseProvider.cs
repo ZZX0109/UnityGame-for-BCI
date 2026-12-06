@@ -467,12 +467,11 @@ namespace Neuralife.VirtualHand.H05
                 tipBindWorld[digit] =
                     chainLocalPos[digit][chainLocalPos[digit].Length - 1];
 
-            // DOF table: each solved segment is rotated by its parent
-            // bone (the chain's _01/_02 joint). No separate spread DOF: at the
-            // straight rest pose a spread column is DEGENERATE (axis y ×
-            // r ∥ x keeps a zero x-component in the Gram matrix, observed
-            // y ~ 5e2 and a frozen DOF), so off-plane targets are reached
-            // from bent restart poses instead (DS-H05-022 restart pattern).
+            // DOF table: each chain segment is rotated by its parent
+            // (_01/_02); native mode adds the terminal _03 rotation for its
+            // marker offset. No separate spread DOF: at the straight rest
+            // pose a spread column is degenerate (axis y × r ∥ x), so
+            // off-plane targets use bent restart poses instead.
             var dofDigit = new List<int>();
             var dofChainIndex = new List<int>();
             var dofAxis = new List<int>();
@@ -483,6 +482,18 @@ namespace Neuralife.VirtualHand.H05
                 {
                     dofDigit.Add(digit);
                     dofChainIndex.Add(k);
+                    dofAxis.Add(0);
+                }
+            }
+            if (useNativeProfileControlSpace)
+            {
+                // The terminal _03 bone does not move its own origin, but
+                // its native flex channel rotates the fingertip end marker.
+                // Give that distal rotation an explicit endpoint DOF.
+                for (int digit = 0; digit < 5; digit++)
+                {
+                    dofDigit.Add(digit);
+                    dofChainIndex.Add(chainLocalPos[digit].Length);
                     dofAxis.Add(0);
                 }
             }
@@ -768,7 +779,8 @@ namespace Neuralife.VirtualHand.H05
         /// Chain-frame positions of every chain bone under the DOF
         /// parameters. Bone lengths are FIXED: each child offset is the
         /// cached bind offset rotated by the accumulated chain rotation,
-        /// never scaled. The chain root is the origin.
+        /// never scaled. Native mode also applies the terminal _03 DOF to
+        /// the end-marker offset after the last bone origin.
         /// </summary>
         float[] ControlsForParameters(
             float[] currentControls20, float[] prm, HashSet<int> solvedDofs)
@@ -856,10 +868,18 @@ namespace Neuralife.VirtualHand.H05
                     pos[k] = pos[k - 1] + acc * offset;
                 }
                 if (outEndpoints != null)
+                {
+                    Quaternion endpointRotation = acc;
+                    int terminalDof = IndexOfDof(digit, pos.Length, 0);
+                    if (terminalDof >= 0)
+                        endpointRotation = endpointRotation * Quaternion.AngleAxis(
+                            prm[terminalDof] * Mathf.Rad2Deg,
+                            _dofFlexAxisRootOpen[terminalDof]);
                     outEndpoints[digit] = pos[_tipIndex[digit]] +
-                        acc * (_nativeCalibration != null
+                        endpointRotation * (_nativeCalibration != null
                             ? _nativeCalibration.EndOffsetRootOpen[digit]
                             : Vector3.zero);
+                }
             }
         }
 
@@ -1307,6 +1327,11 @@ namespace Neuralife.VirtualHand.H05
                         prm[dof] * Mathf.Rad2Deg,
                         _dofFlexAxisRootOpen[dof]);
                 }
+                int terminalDof = IndexOfDof(
+                    digit, _chainLocalPos[digit].Length, 0);
+                if (terminalDof >= 0)
+                    currentAxes[terminalDof] =
+                        acc * _dofFlexAxisRootOpen[terminalDof];
             }
             for (int c = 0; c < _dofCount; c++)
             {

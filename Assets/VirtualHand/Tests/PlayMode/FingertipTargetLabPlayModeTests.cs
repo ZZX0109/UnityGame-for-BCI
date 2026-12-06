@@ -168,7 +168,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 ? (float[])driver.LastControls.Clone()
                 : (float[])profile.openControls.Clone();
             foreach (int digit in digits)
-                for (int withinDigit = 0; withinDigit < 2; withinDigit++)
+                for (int withinDigit = 0; withinDigit < 3; withinDigit++)
                 {
                     int channel = digit * 4 + withinDigit;
                     controls[channel] = Mathf.Lerp(
