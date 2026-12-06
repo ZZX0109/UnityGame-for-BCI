@@ -165,22 +165,33 @@ namespace Neuralife.VirtualHand.Rehabilitation
         static long _orderSeq;
 
         /// <summary>
-        /// r2 (review hour17): registers ONE real active-patient input
-        /// event on the mirror's target side — source MANUAL, side
-        /// explicit, timestamped now. This — and ONLY this — restores
-        /// voluntary scoring for the excluded side, until the next mirror
-        /// write revokes it again. A persistent flag can no longer open
-        /// the gate: every restoration is an event, and every mirror
-        /// write closes it.
+        /// r3 (review hour18): registers ONE real active-patient input
+        /// event on the mirror's target side — and PROVES it: the live
+        /// target-side controls must have MOVED since the last mirror
+        /// write (a bare method call with no target-hand movement is
+        /// typed-refused and cannot un-exclude the side). Source-side
+        /// must be the mirror's target side. This — and ONLY a passing
+        /// event — restores voluntary scoring for the excluded side,
+        /// until the next mirror write revokes it again.
         /// </summary>
         public bool RegisterActivePatientInput(HandSide side)
         {
             if (MirrorAdapter == null) return false; // no mirror: normal
                                                      // scoring needs no event
             if (side != MirrorAdapter.TargetSide) return false;
+            // r3: no verified target-hand movement since the last mirror
+            // write => the "event" is not real patient input; a mirrored
+            // pose left on the bones must NOT be scored as active
+            if (MirrorAdapter.TargetSideMovedSinceLastWrite() != true)
+            {
+                _trace.Add("ACTIVE_PATIENT refused side=" + side +
+                    " reason=no-target-motion-since-last-mirror-write" +
+                    " seq=" + _orderSeq);
+                return false;
+            }
             _activePatientInputSeq = ++_orderSeq;
             _trace.Add("ACTIVE_PATIENT input side=" + side + " seq=" +
-                _activePatientInputSeq);
+                _activePatientInputSeq + " verified=moved-since-last-write");
             return true;
         }
 

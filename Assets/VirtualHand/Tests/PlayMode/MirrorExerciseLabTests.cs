@@ -239,11 +239,24 @@ namespace Neuralife.VirtualHand.Rehabilitation
             Assert.That(_controller.VoluntaryExcludedSide(),
                 Is.EqualTo(_mirror.TargetSide),
                 "the mirror's target side starts excluded");
+
+            // ...the mirror writes first — the bare call without target
+            // motion is now refused (r3 counterexample path)...
+            Assert.That(_mirror.ApplyMirroredPose(), Is.True);
+            Assert.That(_controller.RegisterActivePatientInput(
+                _mirror.TargetSide), Is.False,
+                "registration WITHOUT real target-side movement is refused");
+
+            // ...the patient REALLY moves the target hand (a channel the
+            // mirror did not leave there)...
+            float mirrored = _lab.GetControl(_mirror.TargetSide, 4);
+            _lab.SetControl(_mirror.TargetSide, 4,
+                mirrored > 0.5f ? mirrored - 0.4f : mirrored + 0.4f);
+
+            // ...and THEN a registered event restores scoring...
             Assert.That(_controller.RegisterActivePatientInput(
                 _mirror.TargetSide), Is.True,
-                "a real input event on the target side registers");
-
-            // ...a registered event restores scoring...
+                "a real input event WITH target-side movement registers");
             Assert.That(_controller.VoluntaryExcludedSide(), Is.Null,
                 "a registered active-patient input event restores " +
                 "voluntary scoring");
@@ -256,7 +269,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 "the next mirror write REVOKES the eligibility — a " +
                 "mirrored pose can never ride on a previous event");
 
-            // a fresh event restores it again; wrong side refuses
+            // a fresh event (with fresh target-side movement) restores it
+            // again; the wrong side refuses
+            mirrored = _lab.GetControl(_mirror.TargetSide, 5);
+            _lab.SetControl(_mirror.TargetSide, 5,
+                mirrored > 0.5f ? mirrored - 0.4f : mirrored + 0.4f);
             Assert.That(_controller.RegisterActivePatientInput(
                 _mirror.TargetSide), Is.True);
             Assert.That(_controller.VoluntaryExcludedSide(), Is.Null,
@@ -275,6 +292,60 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 Is.EqualTo(_mirror.TargetSide),
                 "mirror-only animation counts zero voluntary successes, " +
                 "every write, every cycle");
+        }
+
+        [UnityTest]
+        public IEnumerator RegisterWithoutTargetMotion_NeverUnExcludes()
+        {
+            // r3 (review hour18) counterexample: calling the registration
+            // method while the target hand has NOT moved since the last
+            // mirror write must NOT restore scoring — the mirrored pose
+            // still sitting on the bones cannot be scored as active.
+            _mirror.SelectOperatingSide(HandSide.Right);
+            _controller.SelectPattern(MirrorProfile(RehabSide.Right),
+                HandExercisePattern.FlatHand());
+            _controller.StartSession();
+            yield return null;
+
+            // mirror writes a pose onto the target side bones
+            for (int i = 0; i < 20; i++) _lab.SetControl(HandSide.Left, i, 0.7f);
+            Assert.That(_mirror.ApplyMirroredPose(), Is.True);
+            Assert.That(_controller.VoluntaryExcludedSide(),
+                Is.EqualTo(_mirror.TargetSide));
+
+            // the bare registration attempt — no target-hand movement —
+            Assert.That(_controller.RegisterActivePatientInput(
+                _mirror.TargetSide), Is.False,
+                "a registered METHOD CALL without target motion is refused");
+            Assert.That(_controller.VoluntaryExcludedSide(),
+                Is.EqualTo(_mirror.TargetSide),
+                "the exclusion STANDS: the mirrored pose left on the " +
+                "target bones is not scored as voluntary movement");
+
+            // even 10 frames later, no movement means no qualification
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.That(_controller.RegisterActivePatientInput(
+                _mirror.TargetSide), Is.False,
+                "still refused after idle frames — no movement, no event");
+            Assert.That(_controller.VoluntaryExcludedSide(),
+                Is.EqualTo(_mirror.TargetSide),
+                "the patient cannot conjure eligibility out of inactivity");
+
+            // genuine target-side movement is what qualifies
+            float v = _lab.GetControl(_mirror.TargetSide, 6);
+            _lab.SetControl(_mirror.TargetSide, 6,
+                v > 0.5f ? v - 0.4f : v + 0.4f);
+            Assert.That(_controller.RegisterActivePatientInput(
+                _mirror.TargetSide), Is.True,
+                "real target-side movement qualifies the event");
+            Assert.That(_controller.VoluntaryExcludedSide(), Is.Null,
+                "genuine movement restores scoring");
+
+            // and the next mirror write revokes it again
+            Assert.That(_mirror.ApplyMirroredPose(), Is.True);
+            Assert.That(_controller.VoluntaryExcludedSide(),
+                Is.EqualTo(_mirror.TargetSide),
+                "the mirror write re-excludes — event-per-write forever");
         }
 
         [UnityTest]

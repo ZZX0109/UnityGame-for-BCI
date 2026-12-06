@@ -55,6 +55,38 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// </summary>
         public event System.Action TargetSideWritten;
 
+        /// <summary>
+        /// r3 (review hour18): the exact 20-channel vector the LAST mirror
+        /// write left on the target side. Active-patient registration is
+        /// granted ONLY when the live target-side controls differ from
+        /// this — real movement, not a bare method call.
+        /// </summary>
+        readonly float[] _lastWrittenTarget = new float[ChannelCount];
+
+        /// <summary>True once a mirror write has produced a reference
+        /// vector (before that, registration cannot verify movement).</summary>
+        public bool HasWrittenTarget { get; private set; }
+
+        /// <summary>
+        /// r3 (review hour18): true when the live target-side control
+        /// vector differs from what the last mirror write left there —
+        /// i.e. the target hand actually MOVED after the mirror wrote it.
+        /// At least one channel must differ beyond a float-noise floor
+        /// so 1e-4 jitter cannot qualify.
+        /// </summary>
+        public bool TargetSideMovedSinceLastWrite()
+        {
+            if (!HasWrittenTarget) return false;
+            for (int i = 0; i < ChannelCount; i++)
+            {
+                float live = lab.GetControl(TargetSide, i);
+                if (float.IsNaN(live) || float.IsInfinity(live)) continue;
+                if (Mathf.Abs(live - _lastWrittenTarget[i]) > 1e-4f)
+                    return true;
+            }
+            return false;
+        }
+
         /// <summary>True after SelectOperatingSide/ResetMirror until the
         /// next mapping update — side swaps clear stale derived state.</summary>
         public bool TargetSideClean { get; private set; }
@@ -120,6 +152,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
             for (int i = 0; i < ChannelCount; i++)
                 lab.SetControl(TargetSide, i, values[i]);
 
+            // r3: remember EXACTLY what the mirror left on the target side
+            // — registration compares live controls against this reference
+            Array.Copy(values, _lastWrittenTarget, ChannelCount);
+            HasWrittenTarget = true;
+
             MirrorUpdatesApplied++;
             TargetSideClean = false;
             LastRefusal = "none";
@@ -140,6 +177,9 @@ namespace Neuralife.VirtualHand.Rehabilitation
         {
             MirrorUpdatesApplied = 0;
             TargetSideClean = true;
+            // r3: a reset wipes the movement reference too — a stale
+            // "last written" vector must not qualify future registrations
+            HasWrittenTarget = false;
             _trace.Add("RESET");
         }
 
