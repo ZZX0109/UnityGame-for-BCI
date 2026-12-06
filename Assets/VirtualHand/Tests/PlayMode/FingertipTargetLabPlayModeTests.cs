@@ -564,7 +564,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 NativeExpectedLocalRotation(leftProfile, "middle_03",
                     leftDriver.LastControls[10]), lMiddle03.localRotation);
             float leftPalmRotationError = Quaternion.Angle(
-                NativeExpectedLocalRotation(leftProfile, "hand.R.001",
+                NativeExpectedLocalRotation(leftProfile, "hand.R.001_011",
                     expectedPalmWeight), lPalm.localRotation);
             float leftModelActualError = Vector3.Distance(
                 leftModelAtAcceptedControls, lMiddleTip.position);
