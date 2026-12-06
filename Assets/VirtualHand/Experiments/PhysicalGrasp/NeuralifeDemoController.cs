@@ -381,13 +381,20 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 controls20.Length != 20)
                 return false;
             var side = hand == DemoHand.Left ? SeatedHandSide.Left : SeatedHandSide.Right;
+            int wristSlot = hand == DemoHand.Left ? 0 : 1;
             var controls = (float[])controls20.Clone();
             _revision++;
             var frame = new AuthorizedHandInputFrame(side, AuthorizedHandInputSource.Manual,
-                ManualSourceId, _epoch, _revision, StampFor(_revision), controls);
+                ManualSourceId, _epoch, _revision, StampFor(_revision), controls,
+                hasWrist: _wristSetPerSide[wristSlot],
+                wristPositionM: _wristPositions[wristSlot],
+                wristRotationXyzw: _wristRotations[wristSlot]);
             // r5: same commit-after-accept discipline as SubmitWrist — the
-            // finger caches feed StreamHeldPose, so a refused manual submit
-            // must not leave unauthorized controls cached either.
+            // finger and wrist caches feed this full side frame, so a refused
+            // manual submit must not leave unauthorized state cached either.
+            // Including the last accepted wrist here prevents a finger-only
+            // UI update from clearing that side's wrist until the held stream
+            // gets its next turn.
             bool accepted = _host.TrySubmitAuthorizedInput(_grant, in frame, out var decision)
                 && decision.Accepted;
             if (!accepted)

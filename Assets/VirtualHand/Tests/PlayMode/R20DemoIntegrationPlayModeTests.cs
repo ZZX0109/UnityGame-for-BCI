@@ -523,5 +523,57 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(Quaternion.Angle(manual.WristRotationXyzw, Quaternion.Euler(10f, 35f, 5f)),
                 Is.LessThan(1e-3f), "held-stream carries the accepted wrist rotation");
         }
+
+        [UnityTest]
+        public IEnumerator R6_ManualFingerSubmitCarriesAcceptedWristImmediatelyPerSide()
+        {
+            yield return LoadHub();
+            var controller = UnityEngine.Object.FindAnyObjectByType<NeuralifeDemoController>();
+            Assert.That(controller.EnterMode(NeuralifeDemoController.DemoMode.JointControl), Is.True);
+
+            var leftPosition = new Vector3(0.012f, 0.003f, -0.004f);
+            var leftRotation = Quaternion.Euler(12f, 24f, -6f);
+            var rightPosition = new Vector3(-0.018f, 0.006f, 0.002f);
+            var rightRotation = Quaternion.Euler(-8f, -31f, 9f);
+            Assert.That(controller.SubmitWrist(NeuralifeDemoController.DemoHand.Left,
+                leftPosition, leftRotation), Is.True);
+            Assert.That(controller.SubmitWrist(NeuralifeDemoController.DemoHand.Right,
+                rightPosition, rightRotation), Is.True);
+
+            var leftFingers = Enumerable.Repeat(0.37f, 20).ToArray();
+            var rightFingers = Enumerable.Repeat(0.68f, 20).ToArray();
+            Assert.That(controller.SubmitManual(NeuralifeDemoController.DemoHand.Left,
+                leftFingers), Is.True);
+
+            // Inspect synchronously, before another Update can repair the
+            // frame through StreamHeldPose. The accepted left finger frame
+            // must carry the prior left wrist and leave the right lane intact.
+            Assert.That(controller.TryGetSnapshot(SeatedHandSide.Left, out var left), Is.True);
+            Assert.That(controller.TryGetSnapshot(SeatedHandSide.Right, out var right), Is.True);
+            var leftManual = left.Lanes.First(l => l.Source == AuthorizedHandInputSource.Manual);
+            var rightManual = right.Lanes.First(l => l.Source == AuthorizedHandInputSource.Manual);
+            Assert.That(leftManual.Controls20, Is.EqualTo(leftFingers));
+            Assert.That(leftManual.HasWrist, Is.True,
+                "same-frame finger submit retains the accepted left wrist");
+            Assert.That(leftManual.WristPositionM, Is.EqualTo(leftPosition).Within(1e-4f));
+            Assert.That(Quaternion.Angle(leftManual.WristRotationXyzw, leftRotation),
+                Is.LessThan(1e-3f));
+            Assert.That(rightManual.HasWrist, Is.True,
+                "left finger submit does not clear the right wrist lane");
+            Assert.That(rightManual.WristPositionM, Is.EqualTo(rightPosition).Within(1e-4f));
+            Assert.That(Quaternion.Angle(rightManual.WristRotationXyzw, rightRotation),
+                Is.LessThan(1e-3f));
+
+            Assert.That(controller.SubmitManual(NeuralifeDemoController.DemoHand.Right,
+                rightFingers), Is.True);
+            Assert.That(controller.TryGetSnapshot(SeatedHandSide.Right, out right), Is.True);
+            rightManual = right.Lanes.First(l => l.Source == AuthorizedHandInputSource.Manual);
+            Assert.That(rightManual.Controls20, Is.EqualTo(rightFingers));
+            Assert.That(rightManual.HasWrist, Is.True,
+                "same-frame finger submit retains the accepted right wrist");
+            Assert.That(rightManual.WristPositionM, Is.EqualTo(rightPosition).Within(1e-4f));
+            Assert.That(Quaternion.Angle(rightManual.WristRotationXyzw, rightRotation),
+                Is.LessThan(1e-3f));
+        }
     }
 }
