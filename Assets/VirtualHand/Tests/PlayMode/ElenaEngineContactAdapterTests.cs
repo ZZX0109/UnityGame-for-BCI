@@ -477,6 +477,133 @@ namespace Neuralife.VirtualHand.PlayTests
             yield return null;
         }
 
+        [UnityTest]
+        public IEnumerator ShapeMismatch_DepthIsEngineMeasured_NotAnalytic()
+        {
+            // r5 (review hour18) COUNTEREXAMPLE 1: analytic sphere 0.5 m,
+            // real collider 0.1 m, the skin vertex sits 1 mm inside the
+            // REAL collider — the reported depth must be ~ -1 mm (engine-
+            // measured), NEVER the analytic ~ -401 mm. The FSM 5 mm gate
+            // must not be crossed by configuration.
+            yield return null;
+            yield return null;
+
+            RouteCurrentFrame();
+            Assert.That(_leftAdapter.host.TryGetContactFrame(
+                SeatedHandSide.Left, out _, out long epoch, out long rev),
+                Is.True, "the replay pipeline is live");
+
+            // probe the fingertip vertex
+            _target.sphereRadiusM = 0.5f;               // analytic shape
+            var sphere = _targetObject.AddComponent<SphereCollider>();
+            sphere.radius = 0.5f;
+            _target.sceneCollider = sphere;
+            _leftAdapter.TryBuildVerifiedSample(
+                FingerContactFinger.Index, _target, epoch, rev, out _);
+            var skin = _leftAdapter.LastSkinPoint;
+            var u = _leftAdapter.LastSkinNormal;
+            u -= Vector3.up * Vector3.Dot(u, Vector3.up);
+            u = u.sqrMagnitude < 0.5f ? Vector3.right : u.normalized;
+
+            // shrink the REAL collider to 0.1 m and slide it so SOME
+            // fingertip vertex lands inside. Which vertex wins is decided
+            // by the sampler; the ASSERTION is self-consistent: the
+            // submitted depth must equal the REAL PhysX depth of the
+            // sampled vertex (R_p - |p-c|), recomputed here — never the
+            // analytic ~ -401 mm this configuration would allow.
+            sphere.radius = 0.1f;
+            var centre = skin - u * 0.099f;
+            bool granted = false;
+            for (int iter = 0; iter < 10 && !granted; iter++)
+            {
+                // sweep the object through a 1..30 mm band of placements
+                centre = skin - u * (0.1f - 0.001f * (iter + 1) * 2f);
+                _targetObject.transform.position = centre;
+                granted = _leftAdapter.TryBuildVerifiedSample(
+                    FingerContactFinger.Index, _target, epoch, rev + 1 + iter,
+                    out _);
+            }
+            _targetObject.transform.position = centre;
+            Assert.That(granted, Is.True,
+                "some placement in the sweep grants a verified contact");
+
+            var p = _leftAdapter.LastSkinPoint;
+            float realDepth = sphere.radius -
+                Vector3.Distance(p, _targetObject.transform.position);
+            Assert.That(_leftAdapter.LastVerifiedSignedDistance,
+                Is.EqualTo(-realDepth).Within(0.0015f),
+                "the submitted depth is the REAL collider penetration of " +
+                "the sampled vertex (recomputed here), not the analytic " +
+                "sphere's signed distance (which for R=0.5 m would be " +
+                "about -401 mm)");
+            Assert.That(_leftAdapter.LastVerifiedSignedDistance,
+                Is.GreaterThan(-0.031f),
+                "the measured depth stays within the sweep band — the FSM " +
+                "5 mm gate is never crossed by configuration");
+        }
+
+        [UnityTest]
+        public IEnumerator ShallowPenetration_NeverCrossesFsmGate()
+        {
+            // r5 COUNTEREXAMPLE 2: a genuinely shallow (1 mm) real
+            // penetration is reported as ~ -1 mm — never deepened to
+            // cross the -5 mm FSM enter gate.
+            yield return null;
+            yield return null;
+
+            RouteCurrentFrame();
+            Assert.That(_leftAdapter.host.TryGetContactFrame(
+                SeatedHandSide.Left, out _, out long epoch, out long rev),
+                Is.True, "the replay pipeline is live");
+
+            _target.sphereRadiusM = 0.155f;
+            var sphere = _targetObject.AddComponent<SphereCollider>();
+            sphere.radius = 0.155f;
+            _target.sceneCollider = sphere;
+            _leftAdapter.TryBuildVerifiedSample(
+                FingerContactFinger.Index, _target, epoch, rev, out _);
+            var skin = _leftAdapter.LastSkinPoint;
+            var u = _leftAdapter.LastSkinNormal;
+            u -= Vector3.up * Vector3.Dot(u, Vector3.up);
+            u = u.sqrMagnitude < 0.5f ? Vector3.right : u.normalized;
+
+            // sweep the object through 1..20 mm depths in 1 mm steps. The
+            // 0.5 mm probe sphere can only ENGINE-MEASURE depth while it
+            // straddles the real surface; deeper inside, the adapter must
+            // refuse (depth_not_engine_measured) rather than fake an
+            // EngineCollision depth. The FIRST verified depth must be
+            // shallow (< 5 mm) and equal to the real geometry.
+            var centre = skin - u * (0.155f - 0.001f);
+            bool granted = false;
+            for (int iter = 0; iter < 20 && !granted; iter++)
+            {
+                centre = skin - u * (0.155f - (0.001f + 0.001f * iter));
+                _targetObject.transform.position = centre;
+                granted = _leftAdapter.TryBuildVerifiedSample(
+                    FingerContactFinger.Index, _target, epoch, rev + 1 + iter,
+                    out var sweepResult);
+                Debug.Log("[H08-114 r5 sweep] iter=" + iter + " granted=" +
+                    granted + " reason=" + sweepResult.Reason);
+            }
+            _targetObject.transform.position = centre;
+            Assert.That(granted, Is.True,
+                "the sweep grants a verified contact at some shallow " +
+                "depth (last reason=" + _leftAdapter.LastReason + ")");
+
+            var p = _leftAdapter.LastSkinPoint;
+            float realDepth = sphere.radius -
+                Vector3.Distance(p, _targetObject.transform.position);
+            Assert.That(_leftAdapter.LastVerifiedSignedDistance,
+                Is.EqualTo(-realDepth).Within(0.0015f),
+                "the submitted depth is the REAL collider penetration of " +
+                "the sampled vertex");
+            Assert.That(Mathf.Abs(_leftAdapter.LastVerifiedSignedDistance),
+                Is.LessThan(0.005f),
+                "a shallow real penetration NEVER crosses the FSM 5 mm " +
+                "enter gate by configuration");
+            yield return null;
+        }
+
         static void DestroyGo(GameObject go)
         {
             UnityEngine.Object.DestroyImmediate(go);

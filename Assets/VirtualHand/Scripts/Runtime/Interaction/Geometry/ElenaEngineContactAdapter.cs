@@ -48,6 +48,40 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
         /// exit-ray direction the depth measurement runs along).</summary>
         public Vector3 LastSkinNormal { get; private set; }
 
+        /// <summary>r5 diagnostic: the last typed refusal/confirm reason
+        /// (surfaced for tests and the scene UI).</summary>
+        public string LastReason { get; private set; } = "none";
+
+        /// <summary>
+        /// r5: a tiny measurement sphere, created lazily on a dedicated
+        /// child GameObject, used as the probe shape for
+        /// Physics.ComputePenetration against the real target collider.
+        /// The child lives on the Ignore Raycast layer and its collider
+        /// stays enabled (ComputePenetration is a pure geometric query,
+        /// but a disabled collider is not guaranteed to answer).
+        /// </summary>
+        SphereCollider ProbeSphere
+        {
+            get
+            {
+                if (_probeSphere == null)
+                {
+                    var go = new GameObject("h08114-probe-sphere");
+                    go.layer = 2; // Ignore Raycast: never hits other queries
+                    go.transform.SetParent(gameObject.transform, false);
+                    _probeSphere = go.AddComponent<SphereCollider>();
+                }
+                return _probeSphere;
+            }
+        }
+        SphereCollider _probeSphere;
+
+        void OnDestroy()
+        {
+            if (_probeSphere != null)
+                Destroy(_probeSphere.gameObject);
+        }
+
         /// <summary>
         /// Result of one verification attempt: the (possibly promoted) sample
         /// plus the typed reason it did or did not count as engine truth.
@@ -80,6 +114,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             if (sampler == null || host == null || target == null)
             {
                 result.Reason = "adapter_not_bound";
+                LastReason = result.Reason;
                 return false;
             }
             if (epoch <= 0 || revision <= 0)
@@ -100,6 +135,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 !samples[(int)finger].Valid)
             {
                 result.Reason = "sampler_invalid";
+                LastReason = result.Reason;
                 // an out-of-reach object is the same verdict as a near miss:
                 // the analytic projection exists but grants nothing
                 InferenceOnlyCount++;
@@ -136,11 +172,13 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             float gap = Vector3.Distance(closest, skinPoint);
             float insideDepth;
             Vector3 normal;
-            if (gap > 1e-9f)
+            if (gap > 0.0005f)
             {
                 // the engine says the skin point sits OUTSIDE the solid by
-                // `gap` metres: however small, that is an outside miss -
-                // no sign rewriting, no contact
+                // more than the measurement tolerance: an outside miss —
+                // no sign rewriting, no contact. (Sub-tolerance gaps are
+                // floating-point surface contact: ComputePenetration below
+                // measures their true ~zero depth honestly.)
                 result.Reason = "outside_near_miss";
                 result.Sample.SignedDistance = gap; // honest positive gap
                 InferenceOnlyCount++;
@@ -149,26 +187,20 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
 
             // the engine confirms the skin point overlaps the real collider.
             //
-            // r4 (review hour17): the DEPTH/NORMAL are the ANALYTIC
-            // projection's own geometric truth — the sampler already
-            // computed the signed distance to the configured surface and
-            // its exact world normal. r3's exit Raycast was unsound
-            // twice over: Unity never casts against a collider's
-            // backface from inside, so the ray ALWAYS missed and the
-            // code submitted -(probePenetrationM + 0) — the configured
-            // probe offset masquerading as a measured depth, plus an
-            // analytic skin normal instead of a surface normal. The fix
-            // is to stop pretending the ray measures anything:
+            // r5 (review hour18): the DEPTH/NORMAL are MEASURED FROM THE
+            // REAL COLLIDER via Physics.ComputePenetration — a tiny probe
+            // sphere centred at the sampled skin point is tested against
+            // the actual collider, returning the TRUE separation vector and
+            // penetration depth of PhysX geometry. r4 used the analytic
+            // shape's own signed distance, which diverges arbitrarily from
+            // the real collider (an analytic 0.5 m sphere over a 0.1 m
+            // collider reported 401 mm where the real penetration was
+            // 1 mm — the FSM 5 mm gate would be crossed by configuration,
+            // not by geometry).
             //
-            //   depth  = the analytic signed distance (negative = inside
-            //            the surface, the honest geometric truth);
-            //   normal = the analytic surface normal (reliable geometry,
-            //            NOT the skin vertex normal and NOT a probe
-            //            offset);
-            //   a skin point AT/OUTSIDE the analytic surface (sd >= 0)
-            //            has zero measured penetration → typed refusal
-            //            ("surface_contact_zero_depth") — the collider
-            //            overlap alone never fabricates depth.
+            // If the engine cannot answer (non-convex MeshCollider, e.g.),
+            // the sample is submitted as InferredContact — honest
+            // inference, NEVER EngineCollision.
             var analytic = skin.Surface;
             if (!analytic.GeometryValid ||
                 float.IsNaN(analytic.SignedDistanceM) ||
@@ -186,19 +218,58 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 InferenceOnlyCount++;
                 return false;
             }
-            insideDepth = analytic.SignedDistanceM;
-            normal = analytic.SurfaceNormalWorld;
 
+            const float probeSphereRadius = 0.0005f; // 0.5 mm measurement ball
+            var probeSphere = ProbeSphere;
+            probeSphere.radius = probeSphereRadius;
+            // ComputePenetration needs the two colliders' poses
+            Vector3 sepDir;
+            float sepDist;
+            var probeTransform = probeSphere.transform;
+            probeTransform.position = skinPoint;
+            probeTransform.rotation = Quaternion.identity;
+            bool measured = Physics.ComputePenetration(
+                probeSphere, probeTransform.position, probeTransform.rotation,
+                match, match.transform.position, match.transform.rotation,
+                out sepDir, out sepDist);
+            if (measured && sepDist > 0.0005f)
+            {
+                // the engine measured the real penetration: depth is the
+                // distance separating the shapes along the TRUE direction
+                insideDepth = -(sepDist - probeSphereRadius);
+                normal = sepDir; // from probe sphere towards the collider:
+                                 // the outward surface direction
+                if (insideDepth >= -0.0005f)
+                {
+                    result.Reason = "surface_contact_zero_depth";
+                    InferenceOnlyCount++;
+                    return false;
+                }
+                result.Sample.Point = closest;
+                result.Sample.Normal = normal;
+                result.Sample.SignedDistance = insideDepth;
+                result.Sample.TruthSource =
+                    FingerContactTruthSource.EngineCollision;
+                result.TruthSource = FingerContactTruthSource.EngineCollision;
+                result.Reason = "engine_overlap_confirmed";
+                result.Ok = true;
+                EngineVerifiedCount++;
+                LastVerifiedSignedDistance = result.Sample.SignedDistance;
+                return true;
+            }
+
+            // the engine could not measure (non-convex mesh, or zero
+            // penetration): the overlap is real but the DEPTH stays
+            // unmeasured — honest inference, never EngineCollision
             result.Sample.Point = closest;
-            result.Sample.Normal = normal;
-            result.Sample.SignedDistance = insideDepth;
-            result.Sample.TruthSource = FingerContactTruthSource.EngineCollision;
-            result.TruthSource = FingerContactTruthSource.EngineCollision;
-            result.Reason = "engine_overlap_confirmed";
-            result.Ok = true;
-            EngineVerifiedCount++;
-            LastVerifiedSignedDistance = result.Sample.SignedDistance;
-            return true;
+            result.Sample.Normal = analytic.SurfaceNormalWorld;
+            result.Sample.SignedDistance = analytic.SignedDistanceM;
+            result.Sample.TruthSource = FingerContactTruthSource.InferredContact;
+            result.TruthSource = FingerContactTruthSource.InferredContact;
+            result.Reason = "depth_not_engine_measured";
+            LastReason = result.Reason;
+            InferenceOnlyCount++;
+            return false;
         }
 
         /// <summary>
