@@ -241,6 +241,10 @@ namespace Neuralife.VirtualHand.PlayTests
                 controller.bodySpace, body.leftUpperArm.rotation);
             Quaternion forearmBeforeRejectedInput = UpperLimbCoordinateFrames.WorldToBodyRotation(
                 controller.bodySpace, body.leftElbow.rotation);
+            float maximumElbowDriftM = 0f;
+            float maximumWristDriftM = 0f;
+            float maximumUpperArmRotationDriftDeg = 0f;
+            float maximumForearmRotationDriftDeg = 0f;
 
             UpperLimbJointAngles invalidTarget = beforeRejectedInput;
             invalidTarget.shoulderFlexionDeg = float.NaN;
@@ -251,15 +255,23 @@ namespace Neuralife.VirtualHand.PlayTests
             for (int i = 0; i < 6; i++)
             {
                 yield return null;
+                float elbowDriftM = Vector3.Distance(elbowBeforeRejectedInput,
+                    UpperLimbCoordinateFrames.WorldToBodyPosition(controller.bodySpace, body.leftElbow.position));
+                float wristDriftM = Vector3.Distance(wristBeforeRejectedInput,
+                    UpperLimbCoordinateFrames.WorldToBodyPosition(controller.bodySpace, body.leftWrist.position));
+                float upperArmRotationDriftDeg = Quaternion.Angle(upperArmBeforeRejectedInput,
+                    UpperLimbCoordinateFrames.WorldToBodyRotation(controller.bodySpace, body.leftUpperArm.rotation));
+                float forearmRotationDriftDeg = Quaternion.Angle(forearmBeforeRejectedInput,
+                    UpperLimbCoordinateFrames.WorldToBodyRotation(controller.bodySpace, body.leftElbow.rotation));
+                maximumElbowDriftM = Mathf.Max(maximumElbowDriftM, elbowDriftM);
+                maximumWristDriftM = Mathf.Max(maximumWristDriftM, wristDriftM);
+                maximumUpperArmRotationDriftDeg = Mathf.Max(maximumUpperArmRotationDriftDeg,
+                    upperArmRotationDriftDeg);
+                maximumForearmRotationDriftDeg = Mathf.Max(maximumForearmRotationDriftDeg,
+                    forearmRotationDriftDeg);
                 remainedStableDuringRejection &=
-                    Vector3.Distance(elbowBeforeRejectedInput,
-                        UpperLimbCoordinateFrames.WorldToBodyPosition(controller.bodySpace, body.leftElbow.position)) < 0.0001f &&
-                    Vector3.Distance(wristBeforeRejectedInput,
-                        UpperLimbCoordinateFrames.WorldToBodyPosition(controller.bodySpace, body.leftWrist.position)) < 0.0001f &&
-                    Quaternion.Angle(upperArmBeforeRejectedInput,
-                        UpperLimbCoordinateFrames.WorldToBodyRotation(controller.bodySpace, body.leftUpperArm.rotation)) < 0.01f &&
-                    Quaternion.Angle(forearmBeforeRejectedInput,
-                        UpperLimbCoordinateFrames.WorldToBodyRotation(controller.bodySpace, body.leftElbow.rotation)) < 0.01f;
+                    elbowDriftM < 0.0001f && wristDriftM < 0.0001f &&
+                    upperArmRotationDriftDeg < 0.01f && forearmRotationDriftDeg < 0.01f;
             }
 
             UpperLimbJointAngles validTarget = beforeRejectedInput;
@@ -302,6 +314,38 @@ namespace Neuralife.VirtualHand.PlayTests
                     recoveredEvent = controlEvent;
                 }
             }
+
+            SaveJson("evidence/R54/scene-recovery-runtime.json", new RecoveryEvidence
+            {
+                schemaVersion = 1,
+                scene = ScenePath,
+                provenance = "Simulated controller input; no measured participant or device input.",
+                invalidInput = "left shoulderFlexionDeg = NaN",
+                invalidTargetAccepted = invalidAccepted,
+                poseStableDuringFaultHold = remainedStableDuringRejection,
+                maximumElbowDriftM = maximumElbowDriftM,
+                maximumWristDriftM = maximumWristDriftM,
+                maximumUpperArmRotationDriftDeg = maximumUpperArmRotationDriftDeg,
+                maximumForearmRotationDriftDeg = maximumForearmRotationDriftDeg,
+                positionHoldToleranceM = 0.0001f,
+                rotationHoldToleranceDeg = 0.01f,
+                validRecoveryTargetShoulderFlexionDeg = validTarget.shoulderFlexionDeg,
+                validTargetAccepted = validAccepted,
+                recoveredAndSettled = recoveredAndSettled,
+                recoveredFinalShoulderFlexionDeg = recoveredFrame.finalOutputAngles.shoulderFlexionDeg,
+                recoveredUpperArmRotationDeltaDeg = recoveredUpperArmRotationDeg,
+                admissionErrorCleared = string.IsNullOrEmpty(controller.LastAdmissionError),
+                rejectedEventCount = rejectedCount,
+                recoveredEventCount = recoveredCount,
+                rejectionTimestampS = rejectedEvent.timestampS,
+                recoveryTimestampS = recoveredEvent.timestampS,
+                recoveryLatencyS = recoveredEvent.timestampS - rejectedEvent.timestampS,
+                passed = !invalidAccepted && remainedStableDuringRejection && validAccepted &&
+                    recoveredAndSettled && recoveredUpperArmRotationDeg > 0.5f &&
+                    string.IsNullOrEmpty(controller.LastAdmissionError) &&
+                    rejectedCount == 1 && recoveredCount == 1 &&
+                    rejectedEvent.timestampS < recoveredEvent.timestampS
+            });
 
             Assert.That(invalidAccepted, Is.False, "A NaN joint target was accepted.");
             Assert.That(remainedStableDuringRejection, Is.True,
@@ -564,6 +608,35 @@ namespace Neuralife.VirtualHand.PlayTests
             public Vector3 shoulderPositionBodyM;
             public Vector3 measuredWristBodyM;
             public Vector3 solvedWristBodyM;
+        }
+
+        [System.Serializable]
+        sealed class RecoveryEvidence
+        {
+            public int schemaVersion;
+            public string scene;
+            public string provenance;
+            public string invalidInput;
+            public bool invalidTargetAccepted;
+            public bool poseStableDuringFaultHold;
+            public float maximumElbowDriftM;
+            public float maximumWristDriftM;
+            public float maximumUpperArmRotationDriftDeg;
+            public float maximumForearmRotationDriftDeg;
+            public float positionHoldToleranceM;
+            public float rotationHoldToleranceDeg;
+            public float validRecoveryTargetShoulderFlexionDeg;
+            public bool validTargetAccepted;
+            public bool recoveredAndSettled;
+            public float recoveredFinalShoulderFlexionDeg;
+            public float recoveredUpperArmRotationDeltaDeg;
+            public bool admissionErrorCleared;
+            public int rejectedEventCount;
+            public int recoveredEventCount;
+            public double rejectionTimestampS;
+            public double recoveryTimestampS;
+            public double recoveryLatencyS;
+            public bool passed;
         }
 
         static void AssertVectorClose(Vector3 expected, Vector3 actual, float toleranceMeters)
