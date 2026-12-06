@@ -151,12 +151,10 @@ namespace Neuralife.VirtualHand
             var leftProvider = leftProfile != null
                 ? FingertipIkPoseProvider.BuildFromProfile(leftProfile, leftRoot, "L", null,
                     useNativeProfileControlSpace: true,
-                    solverFrameOverride: leftRoot.parent,
-                    mirrorAxesInSolverFrame: true)
+                    solverFrameOverride: leftRoot.parent)
                 : FingertipIkPoseProvider.BuildFromProfile(rightProfile, leftRoot, "L", null,
                     useNativeProfileControlSpace: true,
-                    solverFrameOverride: leftRoot.parent,
-                    mirrorAxesInSolverFrame: true);
+                    solverFrameOverride: leftRoot.parent);
             _left = new FingertipTargetLab(leftProvider, "L", leftRoot,
                 leftDriver, leftDistal, leftTips);
         }

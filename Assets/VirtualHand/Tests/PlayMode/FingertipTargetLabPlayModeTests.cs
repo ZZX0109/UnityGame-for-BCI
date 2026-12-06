@@ -223,8 +223,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 driver.nativeProfile, handRoot.transform, side, null,
                 useNativeProfileControlSpace: true,
                 solverFrameOverride: side == "L"
-                    ? handRoot.transform.parent : null,
-                mirrorAxesInSolverFrame: side == "L");
+                    ? handRoot.transform.parent : null);
         }
 
         static Vector3 PredictNativeEndpointWorld(

@@ -423,8 +423,7 @@ namespace Neuralife.VirtualHand.H05
             float damping = DefaultDamping,
             float reachMarginM = DefaultReachMarginM,
             bool useNativeProfileControlSpace = false,
-            Transform solverFrameOverride = null,
-            bool mirrorAxesInSolverFrame = false)
+            Transform solverFrameOverride = null)
         {
             if (profile == null || profile.bones == null || profile.bones.Length == 0)
                 throw new ArgumentException("profile must declare bones", nameof(profile));
@@ -571,10 +570,8 @@ namespace Neuralife.VirtualHand.H05
                             nameof(profile));
                     ResolveNativeRotationInRoot(
                         baseBone, resolved, coordinateFrame,
-                        out Vector3 baseAxisRootOpen,
+                        out nativeCalibration.BaseAxisRootOpen[digit],
                         out float baseAngleRad);
-                    nativeCalibration.BaseAxisRootOpen[digit] = MirrorSolverAxis(
-                        baseAxisRootOpen, mirrorAxesInSolverFrame);
                     Transform baseTransform = FindByLeaf(resolved, Leaf(baseBone.path));
                     nativeCalibration.BasePivotRootOpen[digit] =
                         coordinateFrame.InverseTransformPoint(baseTransform.position);
@@ -621,10 +618,8 @@ namespace Neuralife.VirtualHand.H05
                         nameof(profile));
                 ResolveNativeRotationInRoot(
                     palmBone, resolved, coordinateFrame,
-                    out Vector3 palmAxisRootOpen,
+                    out nativeCalibration.PalmAxisRootOpen,
                     out nativeCalibration.PalmFlexAngleRad);
-                nativeCalibration.PalmAxisRootOpen = MirrorSolverAxis(
-                    palmAxisRootOpen, mirrorAxesInSolverFrame);
                 Transform palmTransform = FindByLeaf(resolved, Leaf(palmBone.path));
                 nativeCalibration.PalmPivotRootOpen =
                     coordinateFrame.InverseTransformPoint(palmTransform.position);
@@ -682,8 +677,7 @@ namespace Neuralife.VirtualHand.H05
                         nativeBone, resolved, coordinateFrame,
                         out Vector3 axisRootOpen, out float angleRad);
 
-                    dofFlexAxisRootOpen[dof] = MirrorSolverAxis(
-                        axisRootOpen, mirrorAxesInSolverFrame);
+                    dofFlexAxisRootOpen[dof] = axisRootOpen;
                     dofControlChannel[dof] = control;
                     controlOpen[dof] = open;
                     controlClosed[dof] = closed;
@@ -791,19 +785,22 @@ namespace Neuralife.VirtualHand.H05
                 throw new ArgumentException(
                     $"native flex joint has no parent frame: {nativeBone.path}");
             Vector3 axisInParentOpen = nativeBone.openLocal * localAxis;
-            axisRootOpen = coordinateFrame.InverseTransformDirection(
-                joint.parent.TransformDirection(axisInParentOpen)).normalized;
+            Matrix4x4 parentToSolver = coordinateFrame.worldToLocalMatrix *
+                                       joint.parent.localToWorldMatrix;
+            float determinant = parentToSolver.determinant;
+            if (!IsFinite(determinant) || Mathf.Abs(determinant) < 1e-10f)
+                throw new ArgumentException(
+                    $"native flex joint has a singular solver-frame transform: {nativeBone.name}");
+            // A rotation axis is an axial vector. Under a scaled or reflected
+            // hierarchy its solver-frame direction is det(A) * A^-T * axis,
+            // not TransformDirection's scale-free polar-vector mapping.
+            Vector3 axialTransform = parentToSolver.inverse.transpose
+                .MultiplyVector(axisInParentOpen) * Mathf.Sign(determinant);
+            axisRootOpen = axialTransform.normalized;
             if (!IsFinite(axisRootOpen) || axisRootOpen.sqrMagnitude < 1e-8f)
                 throw new ArgumentException(
                     $"native profile has an invalid root-frame flex axis for {nativeBone.name}");
             angleRad = angleDeg * Mathf.Deg2Rad;
-        }
-
-        static Vector3 MirrorSolverAxis(Vector3 axis, bool mirror)
-        {
-            return mirror
-                ? new Vector3(axis.x, -axis.y, -axis.z)
-                : axis;
         }
 
         // ---- forward kinematics (bind-frame, fixed lengths) -------------
