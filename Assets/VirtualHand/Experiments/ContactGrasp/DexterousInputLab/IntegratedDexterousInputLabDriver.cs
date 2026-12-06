@@ -284,8 +284,31 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             GUILayout.EndArea();
         }
 
-        private static string Escape(string value) => string.IsNullOrEmpty(value)
-            ? string.Empty : value.Replace("\\", "\\\\").Replace("\"", "\\\"");
+        private static string Escape(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return string.Empty;
+            var escaped = new StringBuilder(value.Length + 8);
+            foreach (char c in value)
+            {
+                switch (c)
+                {
+                    case '\\': escaped.Append("\\\\"); break;
+                    case '"': escaped.Append("\\\""); break;
+                    case '\b': escaped.Append("\\b"); break;
+                    case '\f': escaped.Append("\\f"); break;
+                    case '\n': escaped.Append("\\n"); break;
+                    case '\r': escaped.Append("\\r"); break;
+                    case '\t': escaped.Append("\\t"); break;
+                    default:
+                        if (c < ' ')
+                            escaped.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
+                        else
+                            escaped.Append(c);
+                        break;
+                }
+            }
+            return escaped.ToString();
+        }
 
         private static string NumberOrNull(double value) =>
             double.IsNaN(value) || double.IsInfinity(value)

@@ -574,9 +574,9 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
                     .Append(",\"declared_key\":\"").Append(JsonEscape(e.DeclaredKey == '\0' ? "" : e.DeclaredKey.ToString())).Append("\"")
                     .Append(",\"output_key\":\"").Append(JsonEscape(e.Key == '\0' ? "" : e.Key.ToString())).Append("\"")
                     .Append(",\"point\":[")
-                    .Append(e.ContactPoint.x.ToString("R", CultureInfo.InvariantCulture)).Append(',')
-                    .Append(e.ContactPoint.y.ToString("R", CultureInfo.InvariantCulture)).Append(',')
-                    .Append(e.ContactPoint.z.ToString("R", CultureInfo.InvariantCulture)).Append(']')
+                    .Append(NumberOrNull(e.ContactPoint.x)).Append(',')
+                    .Append(NumberOrNull(e.ContactPoint.y)).Append(',')
+                    .Append(NumberOrNull(e.ContactPoint.z)).Append(']')
                     .Append(",\"t\":").Append(NumberOrNull(e.Timestamp))
                     .Append(",\"duration_s\":").Append(NumberOrNull(e.DurationSeconds))
                     .Append(",\"input_source\":\"").Append(JsonEscape(e.InputSource)).Append("\"")
@@ -621,9 +621,31 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
         private static string NumberOrNull(double value) => IsFinite(value)
             ? value.ToString("R", CultureInfo.InvariantCulture) : "null";
 
-        private static string JsonEscape(string value) => string.IsNullOrEmpty(value)
-            ? string.Empty : value.Replace("\\", "\\\\").Replace("\"", "\\\"")
-                .Replace("\r", "\\r").Replace("\n", "\\n");
+        private static string JsonEscape(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return string.Empty;
+            var escaped = new StringBuilder(value.Length + 8);
+            foreach (char c in value)
+            {
+                switch (c)
+                {
+                    case '\\': escaped.Append("\\\\"); break;
+                    case '"': escaped.Append("\\\""); break;
+                    case '\b': escaped.Append("\\b"); break;
+                    case '\f': escaped.Append("\\f"); break;
+                    case '\n': escaped.Append("\\n"); break;
+                    case '\r': escaped.Append("\\r"); break;
+                    case '\t': escaped.Append("\\t"); break;
+                    default:
+                        if (c < ' ')
+                            escaped.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
+                        else
+                            escaped.Append(c);
+                        break;
+                }
+            }
+            return escaped.ToString();
+        }
 
         private static int EditDistance(string left, string right)
         {

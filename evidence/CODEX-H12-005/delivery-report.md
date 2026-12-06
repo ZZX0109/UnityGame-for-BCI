@@ -14,7 +14,7 @@
 - Reused the H12-022 keyboard consumer and H12-103 function-key behavior. The spatial board has A–Z plus separate Space, Backspace, Enter and Shift targets.
 - Added stable ten-actor fingertip identity/frame adapters and a single scene adapter that calls the existing Host contact API and drains the Host exactly once per frame. The same drained batch is routed to the keyboard bridge and piano consumer.
 - Added the two-octave piano consumer, independent note voices, visual held-key state, note/release/cancel ledger, per-onset delta timing and provenance fields.
-- Added integrated raw-trace export and screenshot capture. The piano sample JSON is emitted by `VirtualPianoLabDriver.ExportTrace()` in an EditMode fixture; it is synthetic, uses `measured:false`, and is not human-performance evidence.
+- Added integrated raw-trace export and screenshot capture. The piano consumer now preserves each Host event, including Contact candidates and Held continuations, with its candidate/accepted/rejected decision, application result, refusal, episode identity and frame provenance. JSON exporters encode non-finite numbers as `null` and escape JSON control characters. The piano sample JSON is emitted by `VirtualPianoLabDriver.ExportTrace()` in an EditMode fixture; it is synthetic, uses `measured:false`, and is not human-performance evidence.
 
 ## Call chain and present boundary
 
@@ -29,6 +29,12 @@ The saved scene does not currently get authorized contact frames from its softwa
 - Actual Unity run screenshots: [FirstPerson.png](FirstPerson.png) and [ExternalPose.png](ExternalPose.png). Both show the existing bilateral Elena hands and scene UI; the external capture also shows a changed left index pose.
 - Exporter-generated synthetic sample: [Piano-export-example.synthetic.json](Piano-export-example.synthetic.json), four note events, zero refusals, `measured:false`, source `synthetic_test_fixture`.
 - Scene build log: [unity-build.log](unity-build.log).
+
+### Raw-event and export regression check
+
+- Targeted EditMode run: [EditMode-raw-trace-r1.xml](EditMode-raw-trace-r1.xml), 10/10 passed, 0 failed or skipped; Unity log [unity-editmode-raw-trace-r1.log](unity-editmode-raw-trace-r1.log). The filter was `CODEXH12005ConsumerTests`.
+- The added piano regression covers Contact, Down, Held, Up, invalid-time and unknown-object events, decision/application outcomes, episode identity, epoch/revision, source-change and assistance context, and control-character escaping. The keyboard regression checks non-finite contact serialization and control-character escaping.
+- Both generated synthetic JSON examples parse successfully after the run. Their values remain software fixtures, not measured user input or human-performance evidence.
 
 ### Current-head Unity Play Mode capture
 

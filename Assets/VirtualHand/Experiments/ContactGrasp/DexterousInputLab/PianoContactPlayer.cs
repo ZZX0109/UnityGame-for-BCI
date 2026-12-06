@@ -69,6 +69,35 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             public FingerContactTruthSource TruthSource;
         }
 
+        /// <summary>One raw Host event and the piano consumer's decision.</summary>
+        public sealed class RawInputEvent
+        {
+            public string Decision;
+            public bool Applied;
+            public bool EventValid;
+            public string RefusalReason;
+            public ulong EpisodeId;
+            public FingerContactEventType Type;
+            public FingerContactHand Hand;
+            public FingerContactFinger Finger;
+            public int ObjectId;
+            public Vector3 Point;
+            public Vector3 Normal;
+            public double TimeSeconds;
+            public ulong Sequence;
+            public FingerContactTruthSource TruthSource;
+            public FingerContactCancelReason CancelReason;
+            public bool HasFrameContext;
+            public double FrameTimestamp;
+            public long Epoch;
+            public long Revision;
+            public string InputSource;
+            public string PoseControlSource;
+            public bool IsMeasured;
+            public bool AssistanceActive;
+            public bool SourceChanged;
+        }
+
         struct Episode
         {
             public int ObjectId;
@@ -90,6 +119,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         readonly Dictionary<long, double> _channelTime = new Dictionary<long, double>();
         readonly Dictionary<string, double> _lastOnsetTimeByNote =
             new Dictionary<string, double>(StringComparer.Ordinal);
+        readonly List<RawInputEvent> _rawInput = new List<RawInputEvent>();
 
         double _lastOnsetTime;
         // r8 (hb-20261203 review): per-channel monotonic watermarks -
@@ -106,6 +136,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
 
         public IReadOnlyList<NoteEvent> Ledger => _ledger;
         public IReadOnlyList<Refusal> Refusals => _refusals;
+        public IReadOnlyList<RawInputEvent> RawInput => _rawInput;
         public int OnsetCount { get; private set; }
         public int TerminalCount { get; private set; }
 
@@ -136,14 +167,21 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
 
         void Consume(in FingerContactEvent e, in FingertipEventContext context)
         {
+            ulong episodeId = ResolveEpisodeId(e);
+            int refusalCountBefore = _refusals.Count;
+            int onsetCountBefore = OnsetCount;
+            int terminalCountBefore = TerminalCount;
             if (!Enum.IsDefined(typeof(FingerContactEventType), e.Type) ||
                 !Enum.IsDefined(typeof(FingerContactHand), e.Hand) ||
                 !Enum.IsDefined(typeof(FingerContactFinger), e.Finger) ||
                 !Enum.IsDefined(typeof(FingerContactTruthSource), e.TruthSource) ||
                 !Enum.IsDefined(typeof(FingerContactCancelReason), e.CancelReason) ||
-                e.ObjectId <= 0 || e.Sequence == 0 || !IsFinite(e.Time) || !IsFinite(e.Point))
+                e.ObjectId <= 0 || e.Sequence == 0 || !IsFinite(e.Time) ||
+                !IsFinite(e.Point) || !IsFinite(e.Normal))
             {
                 Refuse("invalid-host-event", e);
+                RecordRawInput(e, context, episodeId, "rejected", false,
+                    _refusals[_refusals.Count - 1].Reason);
                 return;
             }
             // Provenance gate: inferred (predicted) contact is not an
@@ -151,6 +189,8 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             if (e.TruthSource == FingerContactTruthSource.InferredContact && !_acceptsInferred)
             {
                 Refuse("unauthorized-source", e);
+                RecordRawInput(e, context, episodeId, "rejected", false,
+                    _refusals[_refusals.Count - 1].Reason);
                 return;
             }
 
@@ -170,12 +210,68 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                     break;
                 case FingerContactEventType.Contact:
                     // A Host candidate precedes debounce acceptance. It is
-                    // recorded by the scene's raw-event trace, not refused.
-                    break;
+                    // not an accepted note attack, but remains in the raw trace.
+                    RecordRawInput(e, context, episodeId, "candidate", false,
+                        "host_fsm_debounce_pending");
+                    return;
                 default:
                     Refuse("unsupported-event-type", e);
                     break;
             }
+
+            bool rejected = _refusals.Count > refusalCountBefore;
+            bool applied = OnsetCount != onsetCountBefore ||
+                TerminalCount != terminalCountBefore;
+            RecordRawInput(e, context, episodeId, rejected ? "rejected" : "accepted",
+                applied, rejected ? _refusals[_refusals.Count - 1].Reason : string.Empty);
+        }
+
+        ulong ResolveEpisodeId(in FingerContactEvent e)
+        {
+            if (e.Type == FingerContactEventType.Down) return e.Sequence;
+            if (!Enum.IsDefined(typeof(FingerContactHand), e.Hand) ||
+                !Enum.IsDefined(typeof(FingerContactFinger), e.Finger)) return 0;
+            return _openEpisodes.TryGetValue(EpisodeKey(e.Hand, e.Finger), out Episode episode)
+                ? episode.OnsetSequence : 0;
+        }
+
+        void RecordRawInput(in FingerContactEvent e, in FingertipEventContext context,
+            ulong episodeId, string decision, bool applied, string refusalReason)
+        {
+            bool eventValid = Enum.IsDefined(typeof(FingerContactEventType), e.Type) &&
+                Enum.IsDefined(typeof(FingerContactHand), e.Hand) &&
+                Enum.IsDefined(typeof(FingerContactFinger), e.Finger) &&
+                Enum.IsDefined(typeof(FingerContactTruthSource), e.TruthSource) &&
+                Enum.IsDefined(typeof(FingerContactCancelReason), e.CancelReason) &&
+                e.ObjectId > 0 && e.Sequence != 0 && IsFinite(e.Time) &&
+                IsFinite(e.Point) && IsFinite(e.Normal);
+            _rawInput.Add(new RawInputEvent
+            {
+                Decision = decision,
+                Applied = applied,
+                EventValid = eventValid,
+                RefusalReason = refusalReason ?? string.Empty,
+                EpisodeId = episodeId,
+                Type = e.Type,
+                Hand = e.Hand,
+                Finger = e.Finger,
+                ObjectId = e.ObjectId,
+                Point = e.Point,
+                Normal = e.Normal,
+                TimeSeconds = e.Time,
+                Sequence = e.Sequence,
+                TruthSource = e.TruthSource,
+                CancelReason = e.CancelReason,
+                HasFrameContext = context.HasFrameContext,
+                FrameTimestamp = context.Timestamp,
+                Epoch = context.Epoch,
+                Revision = context.Revision,
+                InputSource = context.InputSource,
+                PoseControlSource = context.PoseControlSource,
+                IsMeasured = context.IsMeasured,
+                AssistanceActive = context.AssistanceActive,
+                SourceChanged = context.SourceChanged,
+            });
         }
 
         void ConsumeDown(in FingerContactEvent e, in FingertipEventContext context)

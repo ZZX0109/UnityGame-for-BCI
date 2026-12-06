@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text;
 using Neuralife.VirtualHand.Interaction;
 using Neuralife.VirtualHand.Experiments.DexterousInputLab;
 
@@ -113,7 +114,41 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                 sb.Append(",\"assistance_active\":").Append(e.AssistanceActive ? "true" : "false");
                 sb.Append("}");
             }
-            sb.Append("\n],\"refusals\":[");
+            sb.Append("\n],\"raw_input_sequence\":[");
+            var rawInput = _player.RawInput;
+            for (int i = 0; i < rawInput.Count; i++)
+            {
+                PianoContactPlayer.RawInputEvent e = rawInput[i];
+                if (i > 0) sb.Append(',');
+                sb.Append("{\"decision\":\"").Append(JsonEscape(e.Decision)).Append("\"")
+                  .Append(",\"applied\":").Append(e.Applied ? "true" : "false")
+                  .Append(",\"event_valid\":").Append(e.EventValid ? "true" : "false")
+                  .Append(",\"refusal\":\"").Append(JsonEscape(e.RefusalReason)).Append("\"")
+                  .Append(",\"type\":\"").Append(e.Type).Append("\"")
+                  .Append(",\"episode_id\":").Append(e.EpisodeId)
+                  .Append(",\"seq\":").Append(e.Sequence)
+                  .Append(",\"t\":").Append(NumberOrNull(e.TimeSeconds))
+                  .Append(",\"hand\":\"").Append(e.Hand).Append("\"")
+                  .Append(",\"finger\":\"").Append(e.Finger).Append("\"")
+                  .Append(",\"object_id\":").Append(e.ObjectId)
+                  .Append(",\"point\":");
+                AppendVector(sb, e.Point);
+                sb.Append(",\"normal\":");
+                AppendVector(sb, e.Normal);
+                sb.Append(",\"truth_source\":\"").Append(e.TruthSource).Append("\"")
+                  .Append(",\"cancel_reason\":\"").Append(e.CancelReason).Append("\"")
+                  .Append(",\"has_frame_context\":").Append(e.HasFrameContext ? "true" : "false")
+                  .Append(",\"frame_t\":").Append(e.HasFrameContext ? NumberOrNull(e.FrameTimestamp) : "null")
+                  .Append(",\"epoch\":").Append(e.HasFrameContext ? e.Epoch.ToString(CultureInfo.InvariantCulture) : "null")
+                  .Append(",\"revision\":").Append(e.HasFrameContext ? e.Revision.ToString(CultureInfo.InvariantCulture) : "null")
+                  .Append(",\"input_source\":\"").Append(JsonEscape(e.InputSource)).Append("\"")
+                  .Append(",\"pose_source\":\"").Append(JsonEscape(e.PoseControlSource)).Append("\"")
+                  .Append(",\"measured\":").Append(e.IsMeasured ? "true" : "false")
+                  .Append(",\"assistance_active\":").Append(e.AssistanceActive ? "true" : "false")
+                  .Append(",\"source_changed\":").Append(e.SourceChanged ? "true" : "false")
+                  .Append('}');
+            }
+            sb.Append("],\"refusals\":[");
             var refusals = _player.Refusals;
             for (int i = 0; i < refusals.Count; i++)
             {
@@ -122,7 +157,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                 sb.Append("{\"reason\":\"").Append(JsonEscape(r.Reason)).Append("\"")
                   .Append(",\"type\":\"").Append(r.InputType).Append("\"")
                   .Append(",\"seq\":").Append(r.Sequence)
-                  .Append(",\"t\":").Append(r.TimeSeconds.ToString("R", CultureInfo.InvariantCulture))
+                  .Append(",\"t\":").Append(NumberOrNull(r.TimeSeconds))
                   .Append(",\"hand\":\"").Append(r.Hand).Append("\"")
                   .Append(",\"finger\":\"").Append(r.Finger).Append("\"")
                   .Append(",\"object_id\":").Append(r.ObjectId)
@@ -135,8 +170,37 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         static string JsonEscape(string value)
         {
             if (string.IsNullOrEmpty(value)) return string.Empty;
-            return value.Replace("\\", "\\\\").Replace("\"", "\\\"")
-                .Replace("\r", "\\r").Replace("\n", "\\n");
+            var escaped = new StringBuilder(value.Length + 8);
+            foreach (char c in value)
+            {
+                switch (c)
+                {
+                    case '\\': escaped.Append("\\\\"); break;
+                    case '"': escaped.Append("\\\""); break;
+                    case '\b': escaped.Append("\\b"); break;
+                    case '\f': escaped.Append("\\f"); break;
+                    case '\n': escaped.Append("\\n"); break;
+                    case '\r': escaped.Append("\\r"); break;
+                    case '\t': escaped.Append("\\t"); break;
+                    default:
+                        if (c < ' ')
+                            escaped.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
+                        else
+                            escaped.Append(c);
+                        break;
+                }
+            }
+            return escaped.ToString();
+        }
+
+        static string NumberOrNull(double value) => double.IsNaN(value) || double.IsInfinity(value)
+            ? "null" : value.ToString("R", CultureInfo.InvariantCulture);
+
+        static void AppendVector(StringBuilder sb, UnityEngine.Vector3 value)
+        {
+            sb.Append('[').Append(NumberOrNull(value.x)).Append(',')
+                .Append(NumberOrNull(value.y)).Append(',')
+                .Append(NumberOrNull(value.z)).Append(']');
         }
 
         /// <summary>Global inter-onset spacing; overlap offsets are exported per onset for chord timing.</summary>

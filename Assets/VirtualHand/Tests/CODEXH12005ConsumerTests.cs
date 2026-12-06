@@ -207,6 +207,58 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void KeyboardRejectsNonFiniteContactAndKeepsExportValidJson()
+        {
+            var root = new GameObject("CODEXH12005_NonFiniteKeyboardEventTest");
+            var board = new GameObject("Board");
+            try
+            {
+                FingertipFrameIngress ingress = root.AddComponent<FingertipFrameIngress>();
+                ingress.board = board.transform;
+                DexterousInputLabBridge bridge = root.AddComponent<DexterousInputLabBridge>();
+                bridge.frameIngress = ingress;
+                bridge.board = board.transform;
+                var contact = new FingerContactEvent
+                {
+                    Type = FingerContactEventType.Down,
+                    Hand = FingerContactHand.Left,
+                    Finger = FingerContactFinger.Index,
+                    ObjectId = 1001,
+                    Point = new Vector3(float.NaN, 0f, 0f),
+                    Normal = Vector3.up,
+                    Time = 1d,
+                    Sequence = 1,
+                    TruthSource = FingerContactTruthSource.EngineCollision,
+                };
+                var target = Letter('A', 1001);
+                bridge.ConsumeHostEvent(contact, target, new FingertipEventContext
+                {
+                    HasFrameContext = true,
+                    Timestamp = 1d,
+                    Epoch = 2,
+                    Revision = 3,
+                    InputSource = "fixture\tinput",
+                    PoseControlSource = "fixture_pose",
+                    IsMeasured = true,
+                });
+
+                Assert.That(bridge.Text, Is.Empty);
+                Assert.That(bridge.RefusedCount, Is.EqualTo(1));
+                Assert.That(bridge.LastRefusal, Is.EqualTo("non_finite_contact_point"));
+                string json = bridge.ExportTrace("r\n\u0001", bridge.Text, double.NaN);
+                Assert.That(json, Does.Contain("\"point\":[null,0,0]"));
+                Assert.That(json, Does.Contain("\"reference_text\":\"r\\n\\u0001\""));
+                Assert.That(json, Does.Contain("\"input_source\":\"fixture\\tinput\""));
+                Assert.That(json, Does.Not.Contain("NaN"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+                Object.DestroyImmediate(board);
+            }
+        }
+
+        [Test]
         public void PianoRecordsMultiFingerChordTimingAndHoldDuration()
         {
             var piano = new VirtualPianoLabDriver(acceptsInferredContacts: true);
@@ -328,6 +380,89 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void PianoTracePreservesEveryHostEventAndItsDecisionContext()
+        {
+            var piano = new VirtualPianoLabDriver(acceptsInferredContacts: true);
+            var events = new List<FingerContactEvent>
+            {
+                NoteEvent(FingerContactEventType.Contact, FingerContactHand.Left,
+                    FingerContactFinger.Index, 2000, 1, 0.990d),
+                NoteEvent(FingerContactEventType.Down, FingerContactHand.Left,
+                    FingerContactFinger.Index, 2000, 2, 1.000d),
+                NoteEvent(FingerContactEventType.Held, FingerContactHand.Left,
+                    FingerContactFinger.Index, 2000, 3, 1.100d),
+                NoteEvent(FingerContactEventType.Up, FingerContactHand.Left,
+                    FingerContactFinger.Index, 2000, 4, 1.200d),
+                NoteEvent(FingerContactEventType.Down, FingerContactHand.Right,
+                    FingerContactFinger.Little, 2999, 5, 1.210d),
+                new FingerContactEvent
+                {
+                    Type = FingerContactEventType.Down,
+                    Hand = FingerContactHand.Left,
+                    Finger = FingerContactFinger.Middle,
+                    ObjectId = 2000,
+                    Point = Vector3.zero,
+                    Normal = Vector3.up,
+                    Time = double.NaN,
+                    Sequence = 6,
+                    TruthSource = FingerContactTruthSource.EngineCollision,
+                },
+            };
+            var contexts = new List<FingertipEventContext>();
+            foreach (FingerContactEvent e in events)
+                contexts.Add(new FingertipEventContext
+                {
+                    HasFrameContext = true,
+                    Timestamp = e.Time,
+                    Epoch = 4,
+                    Revision = 100 + (long)e.Sequence,
+                    InputSource = "replay",
+                    PoseControlSource = e.Sequence == 6
+                        ? "raw\ttrace_fixture" : "raw_trace_fixture",
+                    IsMeasured = false,
+                    AssistanceActive = e.Type == FingerContactEventType.Held,
+                    SourceChanged = e.Sequence == 5,
+                });
+
+            piano.ConsumeAuthorizedEvents(events, contexts);
+
+            Assert.That(piano.Player.RawInput.Count, Is.EqualTo(events.Count));
+            Assert.That(piano.Player.RawInput[0].Decision, Is.EqualTo("candidate"));
+            Assert.That(piano.Player.RawInput[0].Applied, Is.False);
+            Assert.That(piano.Player.RawInput[0].EventValid, Is.True);
+            Assert.That(piano.Player.RawInput[1].Decision, Is.EqualTo("accepted"));
+            Assert.That(piano.Player.RawInput[1].Applied, Is.True);
+            Assert.That(piano.Player.RawInput[1].EpisodeId, Is.EqualTo(2));
+            Assert.That(piano.Player.RawInput[2].Decision, Is.EqualTo("accepted"));
+            Assert.That(piano.Player.RawInput[2].Applied, Is.False);
+            Assert.That(piano.Player.RawInput[2].EpisodeId, Is.EqualTo(2));
+            Assert.That(piano.Player.RawInput[2].AssistanceActive, Is.True);
+            Assert.That(piano.Player.RawInput[3].EpisodeId, Is.EqualTo(2));
+            Assert.That(piano.Player.RawInput[3].Epoch, Is.EqualTo(4));
+            Assert.That(piano.Player.RawInput[3].Revision, Is.EqualTo(104));
+            Assert.That(piano.Player.RawInput[4].Decision, Is.EqualTo("rejected"));
+            Assert.That(piano.Player.RawInput[4].RefusalReason, Is.EqualTo("unknown-key-object"));
+            Assert.That(piano.Player.RawInput[4].SourceChanged, Is.True);
+            Assert.That(piano.Player.RawInput[5].Decision, Is.EqualTo("rejected"));
+            Assert.That(piano.Player.RawInput[5].EventValid, Is.False);
+            Assert.That(piano.Player.RawInput[5].RefusalReason, Is.EqualTo("invalid-host-event"));
+            Assert.That(piano.Player.OnsetCount, Is.EqualTo(1));
+            Assert.That(piano.Player.TerminalCount, Is.EqualTo(1));
+
+            string trace = piano.ExportTrace();
+            Assert.That(trace, Does.Contain("\"raw_input_sequence\""));
+            Assert.That(trace, Does.Contain("\"decision\":\"candidate\""));
+            Assert.That(trace, Does.Contain("\"type\":\"Held\""));
+            Assert.That(trace, Does.Contain("\"episode_id\":2"));
+            Assert.That(trace, Does.Contain("\"revision\":104"));
+            Assert.That(trace, Does.Contain("\"refusal\":\"unknown-key-object\""));
+            Assert.That(trace, Does.Contain("\"source_changed\":true"));
+            Assert.That(trace, Does.Contain("\"refusal\":\"invalid-host-event\""));
+            Assert.That(trace, Does.Contain("\"pose_source\":\"raw\\ttrace_fixture\""));
+            Assert.That(trace, Does.Not.Contain("NaN"));
+        }
+
+        [Test]
         public void PianoSyntheticExportExampleIsWrittenByRuntimeExporter()
         {
             var piano = new VirtualPianoLabDriver(acceptsInferredContacts: true);
@@ -369,6 +504,8 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(json, Does.Contain("\"has_previous_same_note_onset\":true"));
             Assert.That(json, Does.Contain("\"overlaps_held_note\":true"));
             Assert.That(json, Does.Contain("\"measured\":false"));
+            Assert.That(json, Does.Contain("\"raw_input_sequence\""));
+            Assert.That(json, Does.Contain("\"type\":\"Down\""));
             Assert.That(json, Does.Contain("\"pose_source\":\"synthetic_test_fixture\""));
 
             string projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
