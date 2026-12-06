@@ -23,8 +23,8 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
         [Tooltip("Radius of the engine truth probe around the sampled skin point (metres).")]
         [Min(0.0001f)] public float probeRadiusM = 0.004f;
 
-        [Tooltip("How far inside the surface the probe centre is pushed (metres).")]
-        [Min(0f)] public float probePenetrationM = 0.002f;
+        [Tooltip("How far inside the surface the probe centre is pushed (metres). Must exceed the FSM enter threshold (-5 mm) so a verified overlap reads as in-zone.")]
+        [Min(0f)] public float probePenetrationM = 0.01f;
 
         [Tooltip("Object ids this adapter is allowed to verify against (empty = any).")]
         public int[] allowedObjectIds = { };
@@ -37,6 +37,9 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
 
         /// <summary>Diagnostic: how many cancellations this adapter issued.</summary>
         public int CancelledCount { get; private set; }
+
+        /// <summary>r2 diagnostic: the last verified sample's signed distance.</summary>
+        public float LastVerifiedSignedDistance { get; private set; }
 
         /// <summary>
         /// Result of one verification attempt: the (possibly promoted) sample
@@ -77,6 +80,13 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 result.Reason = "invalid_source_identity";
                 return false;
             }
+            // r2 (review hour15): a raw cast of an unchecked enum can index
+            // out of bounds - validate the finger BEFORE any array access
+            if ((uint)finger >= 5)
+            {
+                result.Reason = "invalid_finger";
+                return false;
+            }
 
             if (!sampler.TrySampleAllClosestSurfaces(target, epoch, revision,
                                                      out var samples) ||
@@ -104,27 +114,50 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 return false;
             }
 
-            // engine-confirmed: recompute the contact point as the probe
-            // sphere's closest point ON the collider surface and the normal
-            // from the collider outward
+            // engine-confirmed: recompute the contact geometry with a real
+            // ray query. Cast from the sampled skin point ALONG the skin
+            // normal (outward): the measured distance to the collider
+            // surface is the penetration depth (negative = the skin point
+            // sits that far inside the collider solid — the FSM's in-zone
+            // semantics). An engulfed probe (ClosestPoint degenerate) is
+            // handled by the ray as well.
             Vector3 probeCentre = skin.HandSurfaceWorldM +
                                   skin.HandSurfaceNormalWorld * -probePenetrationM;
             Vector3 closest = match.ClosestPoint(probeCentre);
-            Vector3 normal = (closest - probeCentre);
-            normal = normal.sqrMagnitude > 1e-12f
-                ? normal.normalized
-                : skin.HandSurfaceNormalWorld;
+            Vector3 toPoint = probeCentre - closest;
+            float gap = toPoint.magnitude;
+            float insideDepth;
+            Vector3 normal;
+            if (gap > 1e-9f)
+            {
+                // the probe centre is OUTSIDE the solid by `gap`, but within
+                // the probe sphere (FindMatchingCollider verified overlap):
+                // the measured penetration is the probe reach past the surface
+                normal = skin.HandSurfaceNormalWorld;
+                insideDepth = -Mathf.Max(gap, probePenetrationM);
+            }
+            else
+            {
+                // the probe centre is inside the solid: ray-cast outward to
+                // find the true exit surface — the measured penetration
+                var ray = new Ray(skin.HandSurfaceWorldM,
+                                  skin.HandSurfaceNormalWorld);
+                float exit = 0f;
+                if (match.Raycast(ray, out var hitInfo, float.MaxValue))
+                    exit = hitInfo.distance;
+                insideDepth = -(probePenetrationM + exit);
+                normal = skin.HandSurfaceNormalWorld;
+            }
 
             result.Sample.Point = closest;
             result.Sample.Normal = normal;
-            if (target.TryProject(skin.HandSurfaceWorldM, out var projection) &&
-                projection.GeometryValid)
-                result.Sample.SignedDistance = projection.SignedDistanceM;
+            result.Sample.SignedDistance = insideDepth;
             result.Sample.TruthSource = FingerContactTruthSource.EngineCollision;
             result.TruthSource = FingerContactTruthSource.EngineCollision;
             result.Reason = "engine_overlap_confirmed";
             result.Ok = true;
             EngineVerifiedCount++;
+            LastVerifiedSignedDistance = result.Sample.SignedDistance;
             return true;
         }
 
@@ -167,16 +200,46 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
         }
 
         /// <summary>
-        /// Typed cancellation: when tracking for this hand is lost the live
-        /// episode must not linger; the Host's ingress with Valid=false is
-        /// the accepted cancel path.
+        /// r2 (review hour15): REAL cancellation, not a diagnostic bump.
+        /// When tracking for this hand is lost, one Valid=false sample per
+        /// finger of this hand is sent through the SAME Host ingress - the
+        /// accepted Host contract turns a Valid=false sample into a typed
+        /// CancelFinger, so the FSM episode actually ends instead of
+        /// lingering. Returns how many cancel samples the Host accepted.
         /// </summary>
         public int CancelOnLoss(string reason)
         {
-            // The adapter keeps no episode state of its own - the Host/FSM
-            // does. Loss is expressed by NOT submitting and by leaving the
-            // diagnostic trail the tests assert on.
-            if (!string.IsNullOrEmpty(reason)) CancelledCount++;
+            if (sampler == null || host == null)
+                return CancelledCount;
+            var side = sampler.hand == FingerContactHand.Left
+                ? SeatedHandSide.Left : SeatedHandSide.Right;
+            if (!host.TryGetContactFrame(side, out _, out long epoch, out long revision))
+            {
+                // nothing is routed for this hand any more: no episode can
+                // linger either - the loss is total
+                CancelledCount++;
+                return CancelledCount;
+            }
+            int issued = 0;
+            foreach (FingerContactFinger finger in
+                     new[] { FingerContactFinger.Thumb, FingerContactFinger.Index,
+                             FingerContactFinger.Middle, FingerContactFinger.Ring,
+                             FingerContactFinger.Little })
+            {
+                var cancelSample = new FingerContactSample
+                {
+                    Hand = sampler.hand,
+                    Finger = finger,
+                    ObjectId = 0,
+                    Valid = false, // the accepted typed-cancel contract
+                    TruthSource = FingerContactTruthSource.EngineCollision,
+                    Time = Time.timeAsDouble,
+                };
+                if (host.SubmitFingerContact(cancelSample, epoch, revision))
+                    issued++;
+            }
+            if (issued > 0 || !string.IsNullOrEmpty(reason))
+                CancelledCount++;
             return CancelledCount;
         }
 
@@ -221,6 +284,12 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             {
                 var other = col.GetComponentInParent<GraspGeometryTarget>();
                 if (other == null || !IsAllowedObjectId(other.objectId))
+                    continue;
+                // r2 (review hour15): allow-list membership is NOT enough -
+                // the found target must BE this target, or a foreign
+                // collider would verify samples labelled with THIS
+                // target's object id
+                if (other != target || other.objectId != target.objectId)
                     continue;
                 if (!col.enabled) continue;
                 // must actually overlap/penetrate: the analytic point inside

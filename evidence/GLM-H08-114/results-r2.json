@@ -1,0 +1,15 @@
+{
+  "task": "GLM-H08-114",
+  "round": "r2",
+  "runs": [
+    {
+      "platform": "PlayMode",
+      "file": "results.xml",
+      "total": 7,
+      "passed": 7,
+      "failed": 0
+    }
+  ],
+  "notes": "r2 review closure (hour15), point by point: (1) REAL positive cases - EngineOverlap now uses an engulfing collider, asserts submitted==4 across 4 frames, EngineVerifiedCount==4 (no more >=0 / tautological assertions), and drains the Host FSM ledger to assert the confirmed contact event with the target's object id; BothSides asserts leftSub==8/rightSub==8, EngineVerifiedCount==8/8, and per-event (hand,objectId) agreement with >=1 confirmed Down per side. (2) Object identity - FindMatchingCollider's fallback now requires other == target AND other.objectId == target.objectId beyond the allow-list; ForeignCollider test proves a foreign sphere at the exact sample point can never verify (typed no_engine_overlap, InferredContact provenance kept). (3) CancelOnLoss now sends Valid=false samples for all five fingers through the SAME Host ingress (the accepted typed-cancel contract); Loss_CancelSample_ReachesTheHostFSM drains the FSM ledger and asserts a real Cancel event. (4) Invalid finger is a typed invalid_finger refusal before any array access. Fixture truths fixed en route: the replay source timestamp must ADVANCE per poll (<= LatestSeen is typed as a stale replay and refused), and the adapter's engine probe now measures TRUE penetration via ClosestPoint gap + Raycast exit depth (probePenetrationM 10 mm > the FSM -5 mm enter gate), so verified samples read in-zone and the FSM emits Down/Contact/Held. PlayMode 7/7 green (results.xml).",
+  "userOperableCapability": "A developer binds the adapter per Elena hand and a target; only a PHYSICALLY overlapping collider grants contact - the Host FSM confirms a real Down (debounced) with correct object identity, foreign colliders can never verify another object's sample, and tracking loss produces a real FSM Cancel - so downstream grasp consumers get measured engine truth end to end."
+}

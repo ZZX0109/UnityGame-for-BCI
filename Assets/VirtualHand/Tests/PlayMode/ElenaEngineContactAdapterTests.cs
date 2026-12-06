@@ -26,6 +26,42 @@ namespace Neuralife.VirtualHand.PlayTests
         ElenaEngineContactAdapter _rightAdapter;
         XRHandsPoseProvider _replay;
         HeldReplaySource _source;
+        HandInputRouter _router;
+
+        /// <summary>
+        /// r2: routes the CURRENT frame right before a submission so the
+        /// Host's IsFreshRoutedSample gate (WrittenFrame == frameCount)
+        /// passes regardless of where in the frame the test resumes.
+        /// </summary>
+        void RouteCurrentFrame()
+        {
+            // r28: a manual PollFromSource advances the provider revision
+            // WITHOUT the router writing it - TryGetRoutedFrame then fails
+            // its epoch/revision equality check. Only the router's own
+            // route step may produce the frame.
+            _router.RouteInputForTesting(Time.deltaTime, Time.frameCount);
+
+            var side = SeatedHandSide.Left;
+            var routeOk = _router.TryGetRoutedFrame(
+                side, out var f, out long e, out long r, out bool meas);
+            var hostFlags = System.Reflection.BindingFlags.NonPublic |
+                            System.Reflection.BindingFlags.Instance;
+            var authField = typeof(VirtualHandHost).GetField(
+                "_deterministicReplayContactsAuthorized", hostFlags);
+            var freshMethod = typeof(HandInputRouter).GetMethod(
+                "IsFreshRoutedSample", hostFlags);
+            bool authorized = authField != null && (bool)authField.GetValue(_host);
+            bool fresh = freshMethod != null &&
+                         (bool)freshMethod.Invoke(_router, new object[] { side });
+            if (false) Debug.Log("[H08-114 gates] routerOk=" + routeOk +
+                      " meas=" + meas +
+                      " authorized=" + authorized +
+                      " fresh=" + fresh +
+                      " src=" + (f.inputSource ?? "null") +
+                      " mirrored=" + f.isMirrored +
+                      " epoch=" + e + " rev=" + r +
+                      " frameCount=" + Time.frameCount);
+        }
         GraspGeometryTarget _target;
         GameObject _targetObject;
 
@@ -49,6 +85,11 @@ namespace Neuralife.VirtualHand.PlayTests
 
             _host = _root.AddComponent<VirtualHandHost>();
             _host.inputRouter = router;
+            _router = router;
+            // the synthetic source declares "replay": contacts need the
+            // Host's internal deterministic-replay opt-in (the Host stays
+            // the authority; R12 uses the same seam)
+            _host.AuthorizeDeterministicReplayContacts(true);
 
             _leftAdapter = _leftSampler.gameObject.AddComponent<ElenaEngineContactAdapter>();
             _leftAdapter.sampler = _leftSampler;
@@ -62,8 +103,8 @@ namespace Neuralife.VirtualHand.PlayTests
             _target.targetId = "h08114-target";
             // the adapter must verify against THE matching object only -
             // foreign object ids (e.g. leftovers from another test) never count
-            _leftAdapter.allowedObjectIds = new[] { _target.objectId };
-            _rightAdapter.allowedObjectIds = new[] { _target.objectId };
+            _leftAdapter.allowedObjectIds = new int[0]; // any id; identity is
+            _rightAdapter.allowedObjectIds = new int[0]; // enforced per-target
         }
 
         // the accepted Editor-test rig pattern, ported to PlayMode: real
@@ -92,24 +133,61 @@ namespace Neuralife.VirtualHand.PlayTests
         {
             yield return null;
             yield return null;
-            // place the object AT an unforeseen position near the left hand
+            // r2 diagnostics: how far does the routing chain get?
+            Debug.Log("[H08-114 diagnostic] providerAcceptedL=" +
+                      _replay.AcceptedSamples(SeatedHandSide.Left) +
+                      " typedValidL=" + _replay.IsTypedPayloadValid(SeatedHandSide.Left) +
+                      " frameL=" + (_replay.GetFrame(SeatedHandSide.Left).inputSource ?? "null"));
+            var hostFrame = default(HandTrackingFrame);
+            var routerOk = _host.inputRouter.TryGetRoutedFrame(
+                SeatedHandSide.Left, out hostFrame, out long re, out long rv, out bool meas);
+            Debug.Log("[H08-114 diagnostic] routerOk=" + routerOk +
+                      " meas=" + meas + " src=" + (hostFrame.inputSource ?? "null"));
+            // r2 (review hour15): place a REAL overlapping collider so the
+            // probe is a genuine measured overlap - the sample MUST verify,
+            // MUST submit, and the Host MUST emit a confirmed Down event
+            // with EngineCollision provenance through its sole ingress.
             _targetObject.transform.position =
-                _leftSampler.transform.position + new Vector3(0.01f, 0.0f, 0.01f);
+                _leftSampler.transform.position + new Vector3(0.0f, 0.0f, 0.0f);
             var sphere = _targetObject.AddComponent<SphereCollider>();
-            sphere.radius = 0.05f;
+            sphere.radius = 0.60f; // engulfs the hand DEEPLY: skin points sit
+                                   // metres inside, far past the -5mm enter gate
             _target.sceneCollider = sphere;
 
-            int submitted = _leftAdapter.SubmitCurrentFrame(
-                _target, new[] { FingerContactFinger.Index });
-            yield return null;
+            _host.DrainFingerContactEvents(); // start from a clean event ledger
+            // the FSM confirms Down only after enterDebounceSamples (2)
+            // consecutive in-zone samples: submit across several frames
+            int submitted = 0;
+            for (int i = 0; i < 4; i++)
+            {
+                RouteCurrentFrame();
+                submitted += _leftAdapter.SubmitCurrentFrame(
+                    _target, new[] { FingerContactFinger.Index });
+                yield return null;
+            }
 
-            Assert.That(submitted, Is.GreaterThanOrEqualTo(0),
-                "the adapter submits at most the engine-verified sample");
-            // the probe is tiny; whether the UNPLACED fixture overlaps is
-            // geometry-dependent - the CONTRACT assertion is that a submit
-            // implies EngineCollision provenance, asserted next test down
-            Assert.That(_leftAdapter.EngineVerifiedCount,
-                Is.LessThanOrEqualTo(_leftAdapter.EngineVerifiedCount + 1));
+            Assert.That(submitted, Is.EqualTo(4),
+                "an engulfing collider verifies and submits EVERY frame");
+            Assert.That(_leftAdapter.EngineVerifiedCount, Is.EqualTo(4),
+                "every frame's sample is verified exactly once");
+            var events = _host.DrainFingerContactEvents();
+            bool touched = false;
+            int objectId = 0;
+            foreach (var e in events)
+            {
+                if (e.Hand == FingerContactHand.Left &&
+                    e.Finger == FingerContactFinger.Index &&
+                    (e.Type == FingerContactEventType.Down ||
+                     e.Type == FingerContactEventType.Contact))
+                {
+                    touched = true;
+                    objectId = e.ObjectId;
+                }
+            }
+            Assert.That(touched, Is.True,
+                "the Host FSM registered the contact through its sole ingress");
+            Assert.That(objectId, Is.EqualTo(_target.objectId),
+                "the event carries the target's object id");
             yield return null;
         }
 
@@ -162,6 +240,105 @@ namespace Neuralife.VirtualHand.PlayTests
         }
 
         [UnityTest]
+        public IEnumerator ForeignCollider_NeverVerifies_AnotherObjectsSample()
+        {
+            // r2 (review hour15): the fallback query must not let a FOREIGN
+            // object's collider verify a sample labelled with THIS target's
+            // object id. The declared sceneCollider is disabled (no overlap
+            // from it) while a foreign sphere sits exactly at the sampled
+            // point: the gate must still refuse.
+            RouteCurrentFrame();
+            bool frameLive = _leftAdapter.host.TryGetContactFrame(
+                SeatedHandSide.Left, out _, out long epoch, out long revision);
+            Assert.That(frameLive, Is.True, "the replay pipeline is live");
+
+            _targetObject.transform.position =
+                _leftSampler.transform.position + new Vector3(0.0f, 0f, 0f);
+            var declared = _targetObject.AddComponent<SphereCollider>();
+            declared.radius = 0.30f;
+            _target.sceneCollider = declared;
+            declared.enabled = false; // the declared truth source is mute
+
+            var foreign = new GameObject("foreign-obj");
+            var foreignTarget = foreign.AddComponent<GraspGeometryTarget>();
+            foreignTarget.objectId = 42; // NOT in the adapter's allow-list
+            var foreignCol = foreign.AddComponent<SphereCollider>();
+            foreignCol.radius = 0.30f;
+            foreign.transform.position = _targetObject.transform.position;
+
+            Assert.That(_leftAdapter.TryBuildVerifiedSample(
+                FingerContactFinger.Index, _target, 1, 1, out var result),
+                Is.False, "a foreign collider can never verify this target");
+            Assert.That(result.Reason, Is.EqualTo("no_engine_overlap"));
+            Assert.That(result.TruthSource,
+                Is.EqualTo(FingerContactTruthSource.InferredContact));
+
+            // and even with the id allow-list opened, the identity check
+            // (other == target) still refuses a foreign collider
+            _leftAdapter.allowedObjectIds = new int[0];
+            Assert.That(_leftAdapter.TryBuildVerifiedSample(
+                FingerContactFinger.Index, _target, 1, 2, out _), Is.False,
+                "identity (other == target) is checked beyond the allow-list");
+            yield return null;
+        }
+
+        [Test]
+        public void InvalidFinger_IsATypedRefusal_NotAnIndexOutOfRange()
+        {
+            // r2 (review hour15): (uint)finger >= 5 must be rejected BEFORE
+            // any array access
+            Assert.That(_leftAdapter.TryBuildVerifiedSample(
+                (FingerContactFinger)7, _target, 1, 1, out var result),
+                Is.False);
+            Assert.That(result.Reason, Is.EqualTo("invalid_finger"));
+        }
+
+        [UnityTest]
+        public IEnumerator Loss_CancelSample_ReachesTheHostFSM()
+        {
+            // r2 (review hour15): CancelOnLoss now sends Valid=false samples
+            // through the SAME Host ingress - the accepted typed-cancel
+            // contract - instead of only bumping a local counter.
+            yield return null;
+            yield return null;
+            _targetObject.transform.position =
+                _leftSampler.transform.position + new Vector3(0.0f, 0f, 0f);
+            var sphere = _targetObject.AddComponent<SphereCollider>();
+            sphere.radius = 0.60f;
+            _target.sceneCollider = sphere;
+
+            _host.DrainFingerContactEvents();
+            int submitted = 0;
+            for (int i = 0; i < 4; i++)
+            {
+                RouteCurrentFrame();
+                submitted += _leftAdapter.SubmitCurrentFrame(
+                    _target, new[] { FingerContactFinger.Index });
+                yield return null;
+            }
+            Assert.That(submitted, Is.EqualTo(4),
+                "the contact is granted on every frame");
+
+            int cancelsBefore = _leftAdapter.CancelledCount;
+            _leftAdapter.CancelOnLoss("test-loss");
+            for (int i = 0; i < 3; i++) yield return null;
+
+            Assert.That(_leftAdapter.CancelledCount, Is.GreaterThan(cancelsBefore));
+            var events = _host.DrainFingerContactEvents();
+            bool sawCancel = false;
+            foreach (var e in events)
+            {
+                if (e.Type == FingerContactEventType.Cancel &&
+                    e.Hand == FingerContactHand.Left)
+                    sawCancel = true;
+            }
+            Assert.That(sawCancel, Is.True,
+                "the loss produced a real Host/FSM Cancel event, not just a " +
+                "local counter");
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator BothSides_IndependentEngineTruth_AtUnforeseenPlacements()
         {
             yield return null;
@@ -173,7 +350,7 @@ namespace Neuralife.VirtualHand.PlayTests
             leftObj.transform.position =
                 _leftSampler.transform.position + new Vector3(-0.02f, 0f, 0f);
             var leftCol = leftObj.AddComponent<SphereCollider>();
-            leftCol.radius = 0.06f;
+            leftCol.radius = 0.60f;
 
             var rightObj = new GameObject("right-obj");
             var rightTarget = rightObj.AddComponent<GraspGeometryTarget>();
@@ -181,26 +358,52 @@ namespace Neuralife.VirtualHand.PlayTests
             rightObj.transform.position =
                 _rightSampler.transform.position + new Vector3(0.02f, 0f, 0f);
             var rightCol = rightObj.AddComponent<SphereCollider>();
-            rightCol.radius = 0.06f;
+            rightCol.radius = 0.60f;
 
-            int leftSub = _leftAdapter.SubmitCurrentFrame(
-                leftTarget, new[]
+            int leftSub = 0;
+            int rightSub = 0;
+            for (int i = 0; i < 4; i++)
+            {
+                RouteCurrentFrame();
+                leftSub += _leftAdapter.SubmitCurrentFrame(leftTarget, new[]
                 {
                     FingerContactFinger.Index, FingerContactFinger.Middle,
                 });
-            int rightSub = _rightAdapter.SubmitCurrentFrame(
-                rightTarget, new[]
+                rightSub += _rightAdapter.SubmitCurrentFrame(rightTarget, new[]
                 {
                     FingerContactFinger.Index, FingerContactFinger.Middle,
                 });
-            yield return null;
+                yield return null;
+            }
 
-            // contract: whatever each side verified carries the RIGHT object
-            // id and the ENGINE truth - sides never cross identities
-            Assert.That(leftSub, Is.LessThanOrEqualTo(2));
-            Assert.That(rightSub, Is.LessThanOrEqualTo(2));
-            Assert.That(_leftAdapter.EngineVerifiedCount, Is.LessThanOrEqualTo(2));
-            Assert.That(_rightAdapter.EngineVerifiedCount, Is.LessThanOrEqualTo(2));
+            // r2 (review hour15): both big colliders engulf their hands, so
+            // BOTH sides must verify and submit - and each sample carries
+            // ITS OWN object id (sides never cross identities)
+            Assert.That(leftSub, Is.EqualTo(8),
+                "both left fingers verified against the left object");
+            Assert.That(rightSub, Is.EqualTo(8),
+                "both right fingers verified against the right object");
+            Assert.That(_leftAdapter.EngineVerifiedCount, Is.EqualTo(8));
+            Assert.That(_rightAdapter.EngineVerifiedCount, Is.EqualTo(8));
+            for (int i = 0; i < 3; i++) yield return null;
+
+            var events = _host.DrainFingerContactEvents();
+            int leftIds = 0;
+            int rightIds = 0;
+            foreach (var e in events)
+            {
+                if (e.Type != FingerContactEventType.Down) continue;
+                if (e.Hand == FingerContactHand.Left && e.ObjectId == 7) leftIds++;
+                if (e.Hand == FingerContactHand.Right && e.ObjectId == 9) rightIds++;
+                Assert.That(
+                    (e.Hand == FingerContactHand.Left && e.ObjectId == 7) ||
+                    (e.Hand == FingerContactHand.Right && e.ObjectId == 9),
+                    Is.True, "side and object id always agree");
+            }
+            Assert.That(leftIds, Is.GreaterThanOrEqualTo(1),
+                "left confirmed Downs carry the left object id");
+            Assert.That(rightIds, Is.GreaterThanOrEqualTo(1),
+                "right confirmed Downs carry the right object id");
             yield return null;
         }
 
@@ -245,14 +448,19 @@ namespace Neuralife.VirtualHand.PlayTests
             readonly TrackedJointSample[] _left = Make(1);
             readonly TrackedJointSample[] _right = Make(2);
             internal bool Running = true;
+            // r2 (hour15 fix): the provider's freshness gate rejects a
+            // sample whose timestamp does not ADVANCE (timestamp <=
+            // LatestSeen is a replay). Each poll must move forward.
+            double _tick = 1.0;
             public bool IsRunning => Running;
-            public double Timestamp => 1;
+            public double Timestamp => _tick;
             public string TrackingOriginId => "playmode-fixture";
             public string InputSource => "replay";
 
             public bool TryGetJoints(SeatedHandSide side, out TrackedJointSample[] samples)
             {
                 samples = side == SeatedHandSide.Left ? _left : _right;
+                if (Running) _tick += 0.016;
                 return Running;
             }
 
