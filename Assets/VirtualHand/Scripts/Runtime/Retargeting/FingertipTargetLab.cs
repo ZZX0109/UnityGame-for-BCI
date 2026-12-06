@@ -86,6 +86,7 @@ namespace Neuralife.VirtualHand
         readonly Dictionary<int, Vector3> _targets = new Dictionary<int, Vector3>();
         readonly Dictionary<int, FingertipTargetInputSample> _latestTargetInputs =
             new Dictionary<int, FingertipTargetInputSample>();
+        float[] _lastSuccessfulControls20;
         // Each draggable fingertip is its own manual source stream. Keep
         // its ordering state independent even though TargetRevision is also
         // exposed as a convenient hand-wide accepted-event counter.
@@ -456,6 +457,7 @@ namespace Neuralife.VirtualHand
             if (_targets.Count == 0)
             {
                 LastResult = null;
+                _lastSuccessfulControls20 = null;
                 _lastStatuses = new List<FingertipTargetStatus>();
                 return null;
             }
@@ -483,7 +485,10 @@ namespace Neuralife.VirtualHand
                 MarkUnavailableControlState();
                 return null;
             }
-            var result = _provider.SolveTargets(targets, currentControls);
+            var result = _provider.SolveTargets(
+                targets, currentControls, _lastSuccessfulControls20);
+            if (result.AllReached)
+                _lastSuccessfulControls20 = result.Controls;
             LastResult = result;
             _inferenceRevision++;
             _inferenceEpoch = _targetEpoch;

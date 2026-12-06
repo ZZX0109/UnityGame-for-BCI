@@ -667,6 +667,17 @@ namespace Neuralife.VirtualHand.H05
         public FingertipIkResult SolveTargets(
             IList<FingertipIkTarget> targets, float[] currentControls20)
         {
+            return SolveTargets(targets, currentControls20, null);
+        }
+
+        /// <summary>
+        /// Solves targets using currentControls20 for pass-through output and,
+        /// when supplied, a prior accepted proposal as a warm start.
+        /// </summary>
+        public FingertipIkResult SolveTargets(
+            IList<FingertipIkTarget> targets, float[] currentControls20,
+            float[] initialGuessControls20)
+        {
             if (targets == null || targets.Count == 0)
                 throw new ArgumentException("at least one target is required");
             if (targets.Count > MaxTargets)
@@ -683,6 +694,10 @@ namespace Neuralife.VirtualHand.H05
             }
             if (currentControls20 != null && currentControls20.Length != 20)
                 throw new ArgumentException("currentControls20 must be 20 long", nameof(currentControls20));
+            if (initialGuessControls20 != null && initialGuessControls20.Length != 20)
+                throw new ArgumentException(
+                    "initialGuessControls20 must be 20 long",
+                    nameof(initialGuessControls20));
             // hour17 r2: the CURRENT pose is the solve baseline, not a formality.
             // (a) every value must be finite - a NaN/Inf input channel would
             // silently poison the proposal; (b) all 20 channels are PRESERVED:
@@ -697,6 +712,14 @@ namespace Neuralife.VirtualHand.H05
                         throw new ArgumentException(
                             "currentControls20 values must all be finite", nameof(currentControls20));
             }
+            if (initialGuessControls20 != null)
+            {
+                foreach (var c in initialGuessControls20)
+                    if (float.IsNaN(c) || float.IsInfinity(c))
+                        throw new ArgumentException(
+                            "initialGuessControls20 values must all be finite",
+                            nameof(initialGuessControls20));
+            }
 
             var prm = new float[_dofCount]; // rest start, deterministic
             Project(prm);
@@ -709,7 +732,8 @@ namespace Neuralife.VirtualHand.H05
                 for (int c = 0; c < _dofCount; c++)
                     if (_dofDigit[c] == t.Digit)
                         solvedChannels.Add(c);
-            if (currentControls20 != null)
+            float[] seedControls = initialGuessControls20 ?? currentControls20;
+            if (seedControls != null)
             {
                 for (int dof = 0; dof < _dofCount; dof++)
                 {
@@ -718,8 +742,8 @@ namespace Neuralife.VirtualHand.H05
                     // is radians - de-normalise into the ROM window.
                     float span = _maxRad[dof] - _minRad[dof];
                     float normalized = _nativeProfileControlSpace
-                        ? ControlToNormalized(dof, currentControls20[ChannelOf(dof)])
-                        : Mathf.Clamp01(currentControls20[ChannelOf(dof)]);
+                        ? ControlToNormalized(dof, seedControls[ChannelOf(dof)])
+                        : Mathf.Clamp01(seedControls[ChannelOf(dof)]);
                     prm[dof] = _minRad[dof] +
                         normalized * span;
                 }
