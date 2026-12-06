@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "task_id": "CODEX-H12-005",
+  "task_state_at_start": "BLOCKED",
+  "blackboard_version": 3259,
+  "blackboard_sha256": "4B3FA39CF7E0D4D35D66E515FDF7FA397255B2EB75AE75E12E8FE7C1110D5212",
+  "formal_scheduler": "SAFE_STOP",
+  "r20_baseline_sha": "a0fb6473cadd44de2255b57c502783893540dea2",
+  "parent_integration_commit": "944dced2b92f66ddd90b5683d1b4463eb83940a2",
+  "code_changes": [
+    "Assets/VirtualHand/Experiments/ContactGrasp/DexterousInputLab/PianoContactPlayer.cs",
+    "Assets/VirtualHand/Experiments/ContactGrasp/DexterousInputLab/VirtualPianoLabDriver.cs",
+    "Assets/VirtualHand/Tests/CODEXH12005ConsumerTests.cs"
+  ],
+  "timing_fields": {
+    "delta_prev_onset": "global seconds since the prior accepted NoteOn",
+    "repeat_interval_s": "seconds between prior and current onset for the same note identity, regardless of which fingertip played it",
+    "offset_from_earliest_held_onset_s": "seconds from the oldest currently held note onset when a new onset overlaps one or more held notes; zero otherwise",
+    "chord_grouping_threshold": null
+  },
+  "rejection": {
+    "case": "cross-finger NoteOn timestamp earlier than the prior accepted NoteOn",
+    "reason": "non-monotonic-onset-time",
+    "effect": "event is recorded as a refusal and creates no note episode or active voice"
+  },
+  "targeted_test": {
+    "command": "Unity.exe -batchmode -nographics -projectPath <codex-h12-005> -runTests -testPlatform EditMode -testFilter CODEXH12005ConsumerTests -testResults evidence/CODEX-H12-005/EditMode-piano-timing-r2.xml",
+    "unity_exit_code": 0,
+    "result": "Passed",
+    "total": 6,
+    "passed": 6,
+    "failed": 0,
+    "xml": "evidence/CODEX-H12-005/EditMode-piano-timing-r2.xml",
+    "log": "evidence/CODEX-H12-005/unity-editmode-piano-timing-r2.log"
+  },
+  "sample_export": {
+    "path": "evidence/CODEX-H12-005/Piano-export-example.synthetic.json",
+    "source": "synthetic_test_fixture",
+    "measured": false,
+    "includes": [
+      "bilateral chord onset offsets",
+      "same-note repeat interval",
+      "note duration and release",
+      "input and pose provenance"
+    ]
+  },
+  "boundary": {
+    "host_replay_contact_authorization": "unresolved; no bypass added",
+    "actual_saved_scene_contact_events": "not accepted or demonstrated",
+    "human_device_or_clinical_measurement": false,
+    "review_pending_submission": false
+  }
+}

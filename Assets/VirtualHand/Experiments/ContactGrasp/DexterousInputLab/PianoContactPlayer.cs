@@ -39,6 +39,14 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             public double DurationSeconds;
             /// <summary>Set at export: seconds since the previous NoteOn (0 for the first).</summary>
             public double DeltaFromPreviousOnset;
+            /// <summary>True when this pitch has a prior accepted onset in the same run.</summary>
+            public bool HasPreviousSameNoteOnset;
+            /// <summary>Onset-to-onset interval for this pitch, independent of which finger played it.</summary>
+            public double RepeatIntervalSeconds;
+            /// <summary>True when another note episode was still held at this onset.</summary>
+            public bool OverlapsHeldNote;
+            /// <summary>Seconds from the earliest still-held onset; zero when there is no overlap.</summary>
+            public double OffsetFromEarliestHeldOnsetSeconds;
             public bool HasFrameContext;
             public long Epoch;
             public long Revision;
@@ -80,6 +88,8 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         // Up, a REPLAYED older Down must NOT create a false new onset.
         readonly Dictionary<long, ulong> _channelSequence = new Dictionary<long, ulong>();
         readonly Dictionary<long, double> _channelTime = new Dictionary<long, double>();
+        readonly Dictionary<string, double> _lastOnsetTimeByNote =
+            new Dictionary<string, double>(StringComparer.Ordinal);
 
         double _lastOnsetTime;
         // r8 (hb-20261203 review): per-channel monotonic watermarks -
@@ -185,11 +195,28 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                 Refuse("duplicate-down", e);
                 return;
             }
+            if (_hasLastOnset && e.Time < _lastOnsetTime)
+            {
+                Refuse("non-monotonic-onset-time", e);
+                return;
+            }
             if (!_noteByKeyObjectId.TryGetValue(e.ObjectId, out var note))
             {
                 Refuse("unknown-key-object", e);
                 return;
             }
+
+            bool overlapsHeldNote = false;
+            double earliestHeldOnset = e.Time;
+            foreach (Episode active in _openEpisodes.Values)
+            {
+                if (!overlapsHeldNote || active.OnsetTime < earliestHeldOnset)
+                    earliestHeldOnset = active.OnsetTime;
+                overlapsHeldNote = true;
+            }
+            double overlapOffset = overlapsHeldNote
+                ? Math.Max(0d, e.Time - earliestHeldOnset)
+                : 0d;
 
             _openEpisodes[key] = new Episode
             {
@@ -202,7 +229,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             _activeHolderCounts[note] = n + 1;
             AdvanceWatermarks(key, e);
 
-            RecordOnset(e, note, context);
+            RecordOnset(e, note, context, overlapsHeldNote, overlapOffset);
         }
 
         bool IsStale(long key, in FingerContactEvent e)
@@ -356,9 +383,13 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             }
         }
 
-        void RecordOnset(in FingerContactEvent e, string note, in FingertipEventContext context)
+        void RecordOnset(in FingerContactEvent e, string note,
+            in FingertipEventContext context, bool overlapsHeldNote,
+            double offsetFromEarliestHeldOnset)
         {
             var delta = _hasLastOnset ? e.Time - _lastOnsetTime : 0.0;
+            bool hasPreviousSameNoteOnset = _lastOnsetTimeByNote.TryGetValue(
+                note, out double previousSameNoteOnset);
             _ledger.Add(new NoteEvent
             {
                 Kind = TerminalKind.NoteOn,
@@ -371,6 +402,11 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                 OnsetSequence = e.Sequence,
                 TimeSeconds = e.Time,
                 DeltaFromPreviousOnset = delta,
+                HasPreviousSameNoteOnset = hasPreviousSameNoteOnset,
+                RepeatIntervalSeconds = hasPreviousSameNoteOnset
+                    ? e.Time - previousSameNoteOnset : 0d,
+                OverlapsHeldNote = overlapsHeldNote,
+                OffsetFromEarliestHeldOnsetSeconds = offsetFromEarliestHeldOnset,
                 HasFrameContext = context.HasFrameContext,
                 Epoch = context.Epoch,
                 Revision = context.Revision,
@@ -381,6 +417,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             });
             _lastOnsetTime = e.Time;
             _hasLastOnset = true;
+            _lastOnsetTimeByNote[note] = e.Time;
             OnsetCount++;
         }
 

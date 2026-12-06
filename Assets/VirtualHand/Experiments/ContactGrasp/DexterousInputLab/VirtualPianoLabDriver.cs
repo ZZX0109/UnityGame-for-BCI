@@ -75,7 +75,8 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         public string ExportTrace()
         {
             var sb = new System.Text.StringBuilder();
-            sb.Append("{\"run_id\":\"").Append(RunId).Append("\",\"clock\":\"seconds\"");
+            sb.Append("{\"schema_version\":2,\"run_id\":\"").Append(RunId)
+                .Append("\",\"clock\":\"seconds\"");
             sb.Append(",\"keys\":").Append(_keyMap.Count);
             sb.Append(",\"events\":[\n");
             var ledger = _player.Ledger;
@@ -95,6 +96,14 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                 sb.Append(",\"duration_s\":").Append(e.DurationSeconds.ToString("R", CultureInfo.InvariantCulture));
                 sb.Append(",\"delta_prev_onset\":")
                   .Append(e.DeltaFromPreviousOnset.ToString("R", CultureInfo.InvariantCulture));
+                sb.Append(",\"has_previous_same_note_onset\":")
+                  .Append(e.HasPreviousSameNoteOnset ? "true" : "false");
+                sb.Append(",\"repeat_interval_s\":")
+                  .Append(e.RepeatIntervalSeconds.ToString("R", CultureInfo.InvariantCulture));
+                sb.Append(",\"overlaps_held_note\":")
+                  .Append(e.OverlapsHeldNote ? "true" : "false");
+                sb.Append(",\"offset_from_earliest_held_onset_s\":")
+                  .Append(e.OffsetFromEarliestHeldOnsetSeconds.ToString("R", CultureInfo.InvariantCulture));
                 sb.Append(",\"has_frame_context\":").Append(e.HasFrameContext ? "true" : "false");
                 sb.Append(",\"epoch\":").Append(e.HasFrameContext ? e.Epoch.ToString(CultureInfo.InvariantCulture) : "null");
                 sb.Append(",\"revision\":").Append(e.HasFrameContext ? e.Revision.ToString(CultureInfo.InvariantCulture) : "null");
@@ -130,7 +139,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                 .Replace("\r", "\\r").Replace("\n", "\\n");
         }
 
-        /// <summary>Per-chord relative timing: for each onset, seconds since the previous onset.</summary>
+        /// <summary>Global inter-onset spacing; overlap offsets are exported per onset for chord timing.</summary>
         public List<double> OnsetDeltas()
         {
             var deltas = new List<double>();

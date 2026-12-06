@@ -116,6 +116,14 @@ namespace Neuralife.VirtualHand.Tests
                     FingerContactFinger.Index, 2000, 4, 1.500d),
                 NoteEvent(FingerContactEventType.Up, FingerContactHand.Right,
                     FingerContactFinger.Thumb, 2002, 5, 1.735d),
+                NoteEvent(FingerContactEventType.Down, FingerContactHand.Left,
+                    FingerContactFinger.Index, 2000, 6, 1.800d),
+                NoteEvent(FingerContactEventType.Up, FingerContactHand.Left,
+                    FingerContactFinger.Index, 2000, 7, 1.850d),
+                NoteEvent(FingerContactEventType.Down, FingerContactHand.Right,
+                    FingerContactFinger.Ring, 2000, 8, 1.920d),
+                NoteEvent(FingerContactEventType.Up, FingerContactHand.Right,
+                    FingerContactFinger.Ring, 2000, 9, 2.000d),
             };
             var contexts = new List<FingertipEventContext>();
             foreach (FingerContactEvent e in events)
@@ -133,18 +141,84 @@ namespace Neuralife.VirtualHand.Tests
 
             piano.ConsumeAuthorizedEvents(events, contexts);
 
-            Assert.That(piano.Player.OnsetCount, Is.EqualTo(2));
-            Assert.That(piano.Player.TerminalCount, Is.EqualTo(2));
+            Assert.That(piano.Player.OnsetCount, Is.EqualTo(4));
+            Assert.That(piano.Player.TerminalCount, Is.EqualTo(4));
             Assert.That(piano.Player.Ledger[0].Finger, Is.EqualTo(FingerContactFinger.Index));
             Assert.That(piano.Player.Ledger[1].Finger, Is.EqualTo(FingerContactFinger.Thumb));
             Assert.That(piano.Player.Ledger[1].DeltaFromPreviousOnset, Is.EqualTo(0.035d).Within(1e-9));
+            Assert.That(piano.Player.Ledger[1].OverlapsHeldNote, Is.True);
+            Assert.That(piano.Player.Ledger[1].OffsetFromEarliestHeldOnsetSeconds,
+                Is.EqualTo(0.035d).Within(1e-9));
+            Assert.That(piano.Player.Ledger[1].HasPreviousSameNoteOnset, Is.False);
             Assert.That(piano.Player.Ledger[2].DurationSeconds, Is.EqualTo(0.5d).Within(1e-9));
             Assert.That(piano.Player.Ledger[2].HasFrameContext, Is.True);
             Assert.That(piano.Player.Ledger[2].Epoch, Is.EqualTo(7));
             Assert.That(piano.Player.Ledger[3].DurationSeconds, Is.EqualTo(0.7d).Within(1e-9));
+            Assert.That(piano.Player.Ledger[4].HasPreviousSameNoteOnset, Is.True);
+            Assert.That(piano.Player.Ledger[4].RepeatIntervalSeconds, Is.EqualTo(0.8d).Within(1e-9));
+            Assert.That(piano.Player.Ledger[4].OverlapsHeldNote, Is.False);
+            Assert.That(piano.Player.Ledger[6].RepeatIntervalSeconds, Is.EqualTo(0.12d).Within(1e-9));
             Assert.That(piano.Player.IsNoteActive("C4"), Is.False);
             Assert.That(piano.Player.IsNoteActive("D4"), Is.False);
-            Assert.That(piano.ExportTrace(), Does.Contain("\"pose_source\":\"test_software_replay\""));
+            string trace = piano.ExportTrace();
+            Assert.That(trace, Does.Contain("\"pose_source\":\"test_software_replay\""));
+            Assert.That(trace, Does.Contain("\"repeat_interval_s\":0.8"));
+            Assert.That(trace, Does.Contain("\"offset_from_earliest_held_onset_s\":"));
+        }
+
+        [Test]
+        public void PianoRejectsCrossFingerNonMonotonicOnsetWithoutCreatingGhostNote()
+        {
+            var piano = new VirtualPianoLabDriver(acceptsInferredContacts: true);
+            var events = new List<FingerContactEvent>
+            {
+                NoteEvent(FingerContactEventType.Down, FingerContactHand.Left,
+                    FingerContactFinger.Index, 2000, 1, 2.000d),
+                NoteEvent(FingerContactEventType.Down, FingerContactHand.Right,
+                    FingerContactFinger.Thumb, 2002, 2, 1.999d),
+            };
+
+            piano.ConsumeAuthorizedEvents(events);
+
+            Assert.That(piano.Player.OnsetCount, Is.EqualTo(1));
+            Assert.That(piano.Player.TerminalCount, Is.Zero);
+            Assert.That(piano.Player.IsNoteActive("C4"), Is.True);
+            Assert.That(piano.Player.IsNoteActive("D4"), Is.False);
+            Assert.That(piano.Player.Refusals.Count, Is.EqualTo(1));
+            Assert.That(piano.Player.Refusals[0].Reason,
+                Is.EqualTo("non-monotonic-onset-time"));
+        }
+
+        [Test]
+        public void PianoCancelReleasesOnlyItsFingerWhenAnotherFingerHoldsSameNote()
+        {
+            var piano = new VirtualPianoLabDriver(acceptsInferredContacts: true);
+            var events = new List<FingerContactEvent>
+            {
+                NoteEvent(FingerContactEventType.Down, FingerContactHand.Left,
+                    FingerContactFinger.Index, 2000, 1, 3.000d),
+                NoteEvent(FingerContactEventType.Down, FingerContactHand.Right,
+                    FingerContactFinger.Thumb, 2000, 2, 3.020d),
+                NoteEvent(FingerContactEventType.Cancel, FingerContactHand.Left,
+                    FingerContactFinger.Index, 2000, 3, 3.100d),
+            };
+
+            piano.ConsumeAuthorizedEvents(events);
+
+            Assert.That(piano.Player.Ledger[2].Kind,
+                Is.EqualTo(PianoContactPlayer.TerminalKind.Cancelled));
+            Assert.That(piano.Player.IsNoteActive("C4"), Is.True);
+            piano.ConsumeAuthorizedEvents(new List<FingerContactEvent>
+            {
+                NoteEvent(FingerContactEventType.Up, FingerContactHand.Right,
+                    FingerContactFinger.Thumb, 2000, 4, 3.250d),
+            });
+
+            Assert.That(piano.Player.Ledger[3].Kind,
+                Is.EqualTo(PianoContactPlayer.TerminalKind.NoteOff));
+            Assert.That(piano.Player.TerminalCount, Is.EqualTo(2));
+            Assert.That(piano.Player.IsNoteActive("C4"), Is.False);
+            Assert.That(piano.Player.Refusals, Is.Empty);
         }
 
         [Test]
@@ -161,6 +235,10 @@ namespace Neuralife.VirtualHand.Tests
                     FingerContactFinger.Index, 2000, 3, 12.500d),
                 NoteEvent(FingerContactEventType.Up, FingerContactHand.Right,
                     FingerContactFinger.Thumb, 2002, 4, 12.525d),
+                NoteEvent(FingerContactEventType.Down, FingerContactHand.Left,
+                    FingerContactFinger.Index, 2000, 5, 12.600d),
+                NoteEvent(FingerContactEventType.Up, FingerContactHand.Left,
+                    FingerContactFinger.Index, 2000, 6, 12.650d),
             };
             var contexts = new List<FingertipEventContext>();
             foreach (FingerContactEvent e in events)
@@ -179,8 +257,11 @@ namespace Neuralife.VirtualHand.Tests
             piano.ConsumeAuthorizedEvents(events, contexts);
             string json = piano.ExportTrace();
 
-            Assert.That(piano.Player.OnsetCount, Is.EqualTo(2));
-            Assert.That(piano.Player.TerminalCount, Is.EqualTo(2));
+            Assert.That(piano.Player.OnsetCount, Is.EqualTo(3));
+            Assert.That(piano.Player.TerminalCount, Is.EqualTo(3));
+            Assert.That(json, Does.Contain("\"schema_version\":2"));
+            Assert.That(json, Does.Contain("\"has_previous_same_note_onset\":true"));
+            Assert.That(json, Does.Contain("\"overlaps_held_note\":true"));
             Assert.That(json, Does.Contain("\"measured\":false"));
             Assert.That(json, Does.Contain("\"pose_source\":\"synthetic_test_fixture\""));
 
