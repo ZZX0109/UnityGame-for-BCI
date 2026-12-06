@@ -347,11 +347,26 @@ namespace Neuralife.VirtualHand.PlayTests
 
             Assert.That(lab.TryCapturePose(out string posePath), Is.True, lab.Status);
             TestContext.WriteLine("SYNERGY_POSE_JSON=" + posePath);
-            yield return new WaitForEndOfFrame();
-            Texture2D sceneScreenshot = ScreenCapture.CaptureScreenshotAsTexture();
-            Assert.That(sceneScreenshot, Is.Not.Null, "the running Elena scene must produce a GameView screenshot");
+            const int screenshotWidth = 1280;
+            const int screenshotHeight = 720;
+            Camera sceneCamera = Camera.main;
+            Assert.That(sceneCamera, Is.Not.Null, "the running Elena scene must have an active view camera");
+            var screenshotTarget = new RenderTexture(screenshotWidth, screenshotHeight, 24,
+                RenderTextureFormat.ARGB32);
+            Texture2D sceneScreenshot = null;
+            RenderTexture previousActiveTarget = RenderTexture.active;
+            RenderTexture previousCameraTarget = sceneCamera.targetTexture;
+            float previousCameraAspect = sceneCamera.aspect;
             try
             {
+                screenshotTarget.Create();
+                sceneCamera.targetTexture = screenshotTarget;
+                sceneCamera.aspect = screenshotWidth / (float)screenshotHeight;
+                sceneCamera.Render();
+                RenderTexture.active = screenshotTarget;
+                sceneScreenshot = new Texture2D(screenshotWidth, screenshotHeight, TextureFormat.RGB24, false);
+                sceneScreenshot.ReadPixels(new Rect(0f, 0f, screenshotWidth, screenshotHeight), 0, 0, false);
+                sceneScreenshot.Apply(false, false);
                 Color32[] pixels = sceneScreenshot.GetPixels32();
                 int minLuma = 255;
                 int maxLuma = 0;
@@ -367,8 +382,8 @@ namespace Neuralife.VirtualHand.PlayTests
                     opaquePixels++;
                 }
 
-                Assert.That(sceneScreenshot.width, Is.GreaterThanOrEqualTo(640));
-                Assert.That(sceneScreenshot.height, Is.GreaterThanOrEqualTo(360));
+                Assert.That(sceneScreenshot.width, Is.EqualTo(screenshotWidth));
+                Assert.That(sceneScreenshot.height, Is.EqualTo(screenshotHeight));
                 Assert.That(opaquePixels, Is.GreaterThan(sceneScreenshot.width * sceneScreenshot.height / 4),
                     "the screenshot must contain a rendered scene rather than a blank frame");
                 Assert.That(maxLuma - minLuma, Is.GreaterThan(24),
@@ -382,7 +397,12 @@ namespace Neuralife.VirtualHand.PlayTests
             }
             finally
             {
+                sceneCamera.targetTexture = previousCameraTarget;
+                sceneCamera.aspect = previousCameraAspect;
+                RenderTexture.active = previousActiveTarget;
+                screenshotTarget.Release();
                 UnityEngine.Object.Destroy(sceneScreenshot);
+                UnityEngine.Object.Destroy(screenshotTarget);
             }
 
             var pose = JsonUtility.FromJson<AnatomicalHandResponseLab.CaptureBundle>(File.ReadAllText(posePath));
