@@ -67,7 +67,10 @@ namespace Neuralife.VirtualHand.PlayTests
             yield return null;
             Assert.That(h.Router.ActiveProviderLeft, Is.SameAs(h.Provider));
             Assert.That(h.Router.ActiveProviderRight, Is.SameAs(h.Provider));
-            Assert.That(h.Pair.LeftSource, Is.EqualTo(ControllerHandPair.PoseSource.Tracked));
+            Assert.That(h.Pair.LeftSource, Is.EqualTo(ControllerHandPair.PoseSource.Replay),
+                "The fixture declares replay provenance; it must not appear as measured tracking.");
+            Assert.That(h.Pair.RightSource, Is.EqualTo(ControllerHandPair.PoseSource.Replay),
+                "Both replayed sides must retain their source identity.");
             Assert.That(h.Pair.leftHand.LastControls[4], Is.GreaterThan(.3f));
             Assert.That(h.Pair.rightHand.LastControls[8], Is.GreaterThan(.3f));
 
