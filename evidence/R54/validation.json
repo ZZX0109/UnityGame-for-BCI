@@ -1,0 +1,225 @@
+{
+  "schemaVersion": 1,
+  "phase": "R54",
+  "createdAtUtc": "2026-12-06T08:40:06.3076584Z",
+  "objective": "Saved UpperLimbLab scene: v4 FK replay diagnostics, nonfinite-input rejection and recovery, and calibrated runtime wrist-palm seam measurement.",
+  "branch": "codex/upper-limb-core-r2",
+  "worktree": "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261206\\codex-upper-limb-core-r2",
+  "baseCommit": "7fc65ef0cd11e90e97f70109282f7595e28aaaee",
+  "sourceCommit": "1627d9e0cf237e22ea55d52ec6c99a20f3cd65f7",
+  "documentationCommit": "ff2b095da8a40e3de949ab11f40d3a4e95335d56",
+  "changedFiles": [
+    "Assets/VirtualHand/Tests/PlayMode/UpperLimbCorePlayModeTests.cs",
+    "docs/UPPER_LIMB_CORE.md"
+  ],
+  "productionRuntimeCodeChanged": false,
+  "avatarScenePrefabMeshBindPoseOrElenaAssetChanged": false,
+  "runtimeCallChain": [
+    "PlayMode test loads the saved NeuralifeUpperLimbLab scene and submits joint targets to BilateralUpperLimbController.TrySetJointAngles/TrySetBilateralJointAngles.",
+    "The existing controller validates and plans the target; FullBodyPoseController remains the single bound upper-limb skeleton writer.",
+    "The existing v4 motion/control event publishers feed the saved-scene test trace.",
+    "The seam case reads calibrated geometry from the bound body, converts actual wrist position to body-frame metres, calls SeatedArmSolver.TrySolve, runs the actual ElenaWristAligner.AlignNow, then measures the real palm landmark and full palm frame."
+  ],
+  "tests": {
+    "unityVersion": "2022.3.62f3c1",
+    "suite": "Neuralife.VirtualHand.PlayTests.UpperLimbCorePlayModeTests",
+    "result": "Passed",
+    "total": 3,
+    "passed": 3,
+    "failed": 0,
+    "skipped": 0,
+    "durationSeconds": 1.3506557,
+    "xml": "evidence/R54/upper-limb-core-playmode.xml",
+    "log": "evidence/R54/upper-limb-core-playmode.log",
+    "testCases": [
+      {
+        "name": "ActualSceneMeasuresCalibratedWristPalmSeamAfterBilateralMotion",
+        "result": "Passed",
+        "durationSeconds": 0.431502
+      },
+      {
+        "name": "ActualScenePublishesV4FkTraceForBilateralIndependentMotion",
+        "result": "Passed",
+        "durationSeconds": 0.593962
+      },
+      {
+        "name": "ActualSceneRejectsNonFiniteJointTargetThenRecoversWithoutPoseCorruption",
+        "result": "Passed",
+        "durationSeconds": 0.306505
+      }
+    ]
+  },
+  "faultRecovery": {
+    "evidence": "evidence/R54/scene-recovery-runtime.json",
+    "provenance": "Simulated controller input; no measured participant or device input.",
+    "input": "left shoulderFlexionDeg = NaN",
+    "rejected": true,
+    "poseStableDuringFaultHold": true,
+    "maxElbowDriftMm": 0.0,
+    "maxWristDriftMm": 0.0,
+    "maxUpperArmRotationDriftDeg": 0.0,
+    "maxForearmRotationDriftDeg": 0.0,
+    "positionHoldBoundMm": 0.09999999747378752,
+    "rotationHoldBoundDeg": 0.009999999776482582,
+    "validTargetAccepted": true,
+    "recoveredAndSettled": true,
+    "recoveredFinalShoulderFlexionDeg": 3.9998927116394043,
+    "actualUpperArmRotationDeltaDeg": 3.9995641708374023,
+    "admissionErrorCleared": true,
+    "rejectedEvents": 1,
+    "recoveredEvents": 1,
+    "unityEventTimestampDeltaMs": 0.6506000000001677,
+    "eventTimestampDeltaIsMeasuredSoftwareTiming": true
+  },
+  "wristPalmSeam": {
+    "evidence": "evidence/R54/wrist-palm-seam-runtime.json",
+    "passed": true,
+    "provenance": "Simulated controller targets; no measured participant or device input.",
+    "left": {
+      "passed": true,
+      "solverAccepted": true,
+      "alignerAccepted": true,
+      "positionResidualMm": 0.00024027400513659813,
+      "rotationResidualDeg": 0.7088606953620911
+    },
+    "right": {
+      "passed": true,
+      "solverAccepted": true,
+      "alignerAccepted": true,
+      "positionResidualMm": 0.0001365714012990793,
+      "rotationResidualDeg": 0.7077556848526001
+    },
+    "positionToleranceM": 0.019999999552965164,
+    "positionToleranceSource": "The serialized ElenaWristAligner tolerance on each actual hand instance.",
+    "rotationToleranceDeg": 10.0,
+    "rotationToleranceSource": "10 degrees, matching the existing GLM-H06-021 MeasureAlignerChain software regression; not a clinical threshold.",
+    "clinicalThresholdsApplied": false
+  },
+  "traces": [
+    {
+      "trace": "evidence/R54/scene-bilateral-motion-v4.ndjson",
+      "analysis": "evidence/R54/scene-bilateral-motion-v4-analysis.json",
+      "sourceCommit": "1627d9e0cf237e22ea55d52ec6c99a20f3cd65f7",
+      "traceSha256": "0B217A49C352EDB5F53CDFEC6D08023B07E8219E55DBDFC99C9498C8823AD392",
+      "analysisSha256": "26D4AA7859347C68B26975FCC9DD189929ED860520E5D7ADFB621BB454D84D49",
+      "recordCounts": {
+        "controlEvents": 0,
+        "malformedLines": 0,
+        "motionFrames": 1802,
+        "totalRecords": 1802,
+        "unknownRecords": {}
+      },
+      "framesPerSide": {
+        "left": 901,
+        "right": 901
+      },
+      "maxPositionResidualRmsMm": 0.00011462124290550214,
+      "maxOrientationResidualDeg": 3.852402286720212E-05,
+      "maxAbsoluteSegmentLengthDriftUm": 0.18659776562790498,
+      "elbowBranchMismatchSamples": 0,
+      "nonmonotonicOrDuplicateIntervals": 0,
+      "inputFaultRecovery": {
+        "bySide": {},
+        "eventCount": 0,
+        "invalidEventTimestampCount": 0
+      }
+    },
+    {
+      "trace": "evidence/R54/scene-recovery-v4.ndjson",
+      "analysis": "evidence/R54/scene-recovery-v4-analysis.json",
+      "sourceCommit": "1627d9e0cf237e22ea55d52ec6c99a20f3cd65f7",
+      "traceSha256": "1F19917515915C2629DE1DD2D60C3248C02272309168A90274AB6063E0DAF4E5",
+      "analysisSha256": "AE693D4AEB2E0013118934BCC6C9B3335531EEE4F06A3DD3CC966764274CC1DF",
+      "recordCounts": {
+        "controlEvents": 2,
+        "malformedLines": 0,
+        "motionFrames": 692,
+        "totalRecords": 694,
+        "unknownRecords": {}
+      },
+      "framesPerSide": {
+        "left": 346,
+        "right": 346
+      },
+      "maxPositionResidualRmsMm": 0.00013818768405162848,
+      "maxOrientationResidualDeg": 3.376456193479756E-05,
+      "maxAbsoluteSegmentLengthDriftUm": 0.1848602261822485,
+      "elbowBranchMismatchSamples": 0,
+      "nonmonotonicOrDuplicateIntervals": 0,
+      "inputFaultRecovery": {
+        "bySide": {
+          "left": {
+            "inputRecoveredCount": 1,
+            "inputRejectedCount": 1,
+            "recoveryLatencyS": {
+              "count": 1,
+              "max": 0.0006506000000001677,
+              "mean": 0.0006506000000001677,
+              "median": 0.0006506000000001677,
+              "min": 0.0006506000000001677,
+              "p95": 0.0006506000000001677,
+              "rms": 0.0006506000000001677,
+              "stddev": 0.0
+            },
+            "unmatchedRecoveryCount": 0,
+            "unmatchedRejectionCount": 0
+          }
+        },
+        "eventCount": 2,
+        "invalidEventTimestampCount": 0
+      }
+    }
+  ],
+  "blackboard": {
+    "version": 3176,
+    "sha256": "d137bfcd33a7a9e0ce61b4ad43fae9e0902326c5fe58807989dbdeaa22901945",
+    "humanProjectionConsistent": true,
+    "formalCycle": "SAFE_STOP",
+    "scheduler": "SAFE_STOP",
+    "taskStatuses": {
+      "GLM-H06-120": "ACCEPTED",
+      "GLM-H06-122": "IN_PROGRESS (separate worktree)",
+      "CODEX-R19-INTEGRATION-001": "TODO",
+      "CODEX-H06-130": "ABSENT"
+    },
+    "mutationPerformed": false
+  },
+  "baseline": {
+    "manifest": "evidence/R54/baseline-manifest.json",
+    "sourceR20Anchor": "a0fb6473cadd44de2255b57c502783893540dea2",
+    "game03ReferenceCommit": "50a69610f9e31c1f588e11db49360a1c883a38ef",
+    "game03WorktreeClean": true,
+    "preservedAssetsMatchR53Hashes": true
+  },
+  "player": {
+    "rebuiltThisRound": false,
+    "runtimeCodeChangedSinceR53": false,
+    "screenshotReused": "evidence/R53/player-runtime/upper-limb-lab-runtime.png",
+    "screenshotSha256": "8dbf7eb921ae71f661cf41ee0bbc6bd10dc4c6a338a63086862782e5eee091a9"
+  },
+  "resolvedDevelopmentIssue": "The first seam-test draft mixed world-space wrist data with body-frame solver coordinates and returned SOLVER_REFUSED. The final test uses UpperLimbCoordinateFrames.WorldToBodyPosition and the calibrated body-frame pole; the retained final run passes.",
+  "limitations": [
+    "Unity PlayMode targets and fault injection are simulated software inputs.",
+    "The 0.02 m aligner tolerance is an existing engineering/software tolerance, not a clinical standard.",
+    "The 10 degree rotation tolerance is borrowed from an existing software regression, not an independently calibrated human threshold.",
+    "No human, device, first-person/VR, standing, EEG/EMG/IMU or clinical validation was performed in R54.",
+    "No Player rebuild was needed because R54 changes are test and documentation only; the screenshot is the unchanged R53 Player.",
+    "The R2 FirstPersonFullBody prefab shares its GUID with the clean Game03 reference while the serialized YAML differs; this evidence applies to the isolated R2 variant.",
+    "R19 remains TODO and the formal scheduler remains SAFE_STOP; do not merge to production."
+  ],
+  "productionReadiness": "NOT READY: R54 adds actual-scene software checks and evidence only; broader standing/VR, hardware, and gated Game03 integration remain outstanding.",
+  "logHandling": "Unity log normalized to LF; local Player connection endpoint lines, licensing session/correlation identifiers, machine ID, and serial-number line redacted.",
+  "artifactSha256": {
+    "baseline-manifest.json": "E25938819FCED3746CF6CEF40A33AC512C391284D5D5201950FB10D5205F2B8E",
+    "blackboard-status.json": "F46ECA4FF54A4B251242F23BCC5F0C221AE3065CFEB9E7DD104C776C04818766",
+    "upper-limb-core-playmode.xml": "948F5A5E641319AE763296ADBBF031DCFA7F83812143A025E9092268F9BEFAC1",
+    "upper-limb-core-playmode.log": "087882FC23365D8963FA314B92705F04576A64800877B65DFED30E055297D951",
+    "scene-bilateral-motion-v4.ndjson": "0B217A49C352EDB5F53CDFEC6D08023B07E8219E55DBDFC99C9498C8823AD392",
+    "scene-bilateral-motion-v4-analysis.json": "26D4AA7859347C68B26975FCC9DD189929ED860520E5D7ADFB621BB454D84D49",
+    "scene-recovery-v4.ndjson": "1F19917515915C2629DE1DD2D60C3248C02272309168A90274AB6063E0DAF4E5",
+    "scene-recovery-v4-analysis.json": "AE693D4AEB2E0013118934BCC6C9B3335531EEE4F06A3DD3CC966764274CC1DF",
+    "scene-recovery-runtime.json": "E679D5D7620DB5CB9BD53C7C02FD30F78445769B0199145DDD79284339889A09",
+    "wrist-palm-seam-runtime.json": "2C6767EDA689557BD7D4B6CF466C13F6A08981B5D60B3BCCBC2BD8A5B02319D5",
+    "source-diff.patch": "F9F94ED2C09D13E60C6F124219EFA5DEED62259ECB0C7518FE40A270CF343834"
+  }
+}

@@ -1,0 +1,669 @@
+{
+  "analysis": "Neuralife upper-limb software trace diagnostics",
+  "clinicalThresholdsApplied": false,
+  "humanOrDeviceValidationClaimed": false,
+  "inputFaultRecovery": {
+    "bySide": {
+      "left": {
+        "inputRecoveredCount": 1,
+        "inputRejectedCount": 1,
+        "recoveryLatencyS": {
+          "count": 1,
+          "max": 0.0006506000000001677,
+          "mean": 0.0006506000000001677,
+          "median": 0.0006506000000001677,
+          "min": 0.0006506000000001677,
+          "p95": 0.0006506000000001677,
+          "rms": 0.0006506000000001677,
+          "stddev": 0.0
+        },
+        "unmatchedRecoveryCount": 0,
+        "unmatchedRejectionCount": 0
+      }
+    },
+    "eventCount": 2,
+    "invalidEventTimestampCount": 0
+  },
+  "invalidSampleReasonCounts": {},
+  "malformedLineDetails": [],
+  "metricNotes": {
+    "elbowBranch": "Software-model comparison to the frame FK reference; singular samples inside the configurable band are omitted.",
+    "oppositeSideMovement": "Nearest timestamp pairing around a source side's userInputAngles change; timing offsets are reported and no coupling threshold is applied.",
+    "segmentLengthDriftM": "Measured body-space bone endpoint distance minus the frame's calibrated segment length; FK reference segment results are reported separately.",
+    "wristHandOffsetM": "Observed wrist-to-hand transform-origin separation, not a residual against an unavailable calibrated palm attachment target."
+  },
+  "observedOppositeSideMovement": {
+    "left": {
+      "interpretation": "Coincident opposite-side displacement near a source-side userInputAngles change; this does not by itself establish unintended coupling.",
+      "nearestSampleOffsetS": {
+        "count": 2,
+        "max": 7.33999999997792e-05,
+        "mean": 6.819999999940762e-05,
+        "median": 6.819999999940762e-05,
+        "min": 6.299999999903605e-05,
+        "p95": 7.287999999974203e-05,
+        "rms": 6.839795318518724e-05,
+        "stddev": 5.200000000371574e-06
+      },
+      "observedOppositeElbowDisplacementM": {
+        "count": 1,
+        "max": 0.0,
+        "mean": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "p95": 0.0,
+        "rms": 0.0,
+        "stddev": 0.0
+      },
+      "observedOppositeElbowRotationChangeDeg": {
+        "count": 1,
+        "max": 0.0,
+        "mean": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "p95": 0.0,
+        "rms": 0.0,
+        "stddev": 0.0
+      },
+      "observedOppositeWristDisplacementM": {
+        "count": 1,
+        "max": 0.0,
+        "mean": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "p95": 0.0,
+        "rms": 0.0,
+        "stddev": 0.0
+      },
+      "observedOppositeWristRotationChangeDeg": {
+        "count": 1,
+        "max": 1.7075472925031877e-06,
+        "mean": 1.7075472925031877e-06,
+        "median": 1.7075472925031877e-06,
+        "min": 1.7075472925031877e-06,
+        "p95": 1.7075472925031877e-06,
+        "rms": 1.7075472925031877e-06,
+        "stddev": 0.0
+      },
+      "pairedIntervalCount": 1,
+      "sourceInputChangeCount": 1
+    },
+    "right": {
+      "interpretation": "Coincident opposite-side displacement near a source-side userInputAngles change; this does not by itself establish unintended coupling.",
+      "nearestSampleOffsetS": null,
+      "observedOppositeElbowDisplacementM": null,
+      "observedOppositeElbowRotationChangeDeg": null,
+      "observedOppositeWristDisplacementM": null,
+      "observedOppositeWristRotationChangeDeg": null,
+      "pairedIntervalCount": 0,
+      "sourceInputChangeCount": 0
+    }
+  },
+  "provenanceScope": "Reported provenance/source metadata is preserved; simulated/replayed values are not sensor-measured evidence.",
+  "recordCounts": {
+    "controlEvents": 2,
+    "malformedLines": 0,
+    "motionFrames": 692,
+    "totalRecords": 694,
+    "unknownRecords": {}
+  },
+  "schemaVersion": 1,
+  "sides": {
+    "left": {
+      "elbowBranch": {
+        "actualVsFkMismatchFraction": 0.0,
+        "actualVsFkMismatchSampleCount": 0,
+        "definition": "Project elbow radial from shoulder-wrist axis; mismatch means actual and FK radial vectors have negative dot product.",
+        "evaluatedSampleCount": 346,
+        "interpretation": "Diagnostic branch disagreement; state transitions are potential flip indicators, not verified anatomical flips.",
+        "mismatchStateTransitionCount": 0,
+        "singularBandM": 0.005,
+        "singularOrUnavailableSampleCount": 0
+      },
+      "fkReferenceFrameCount": 346,
+      "invalidSampleReasons": {},
+      "motionFrameCount": 346,
+      "orientationResidualDeg": {
+        "elbow": {
+          "count": 346,
+          "max": 3.376456193479756e-05,
+          "mean": 1.0644546763542516e-05,
+          "median": 9.80911239371096e-06,
+          "min": 0.0,
+          "p95": 2.1189767367766677e-05,
+          "rms": 1.211702934667837e-05,
+          "stddev": 5.789302582092372e-06
+        },
+        "shoulder": {
+          "count": 346,
+          "max": 1.954377205284798e-05,
+          "mean": 7.217574380951021e-06,
+          "median": 7.0403978477281e-06,
+          "min": 0.0,
+          "p95": 1.349902001961856e-05,
+          "rms": 8.057884034816755e-06,
+          "stddev": 3.5827524578170654e-06
+        },
+        "wrist": {
+          "count": 346,
+          "max": 3.0497769823497913e-05,
+          "mean": 1.2688974037380669e-05,
+          "median": 1.1891532857645556e-05,
+          "min": 2.4148365394514667e-06,
+          "p95": 2.260400259213331e-05,
+          "rms": 1.3892515114632302e-05,
+          "stddev": 5.656139504022715e-06
+        }
+      },
+      "originalSourceIdCounts": {
+        "Neuralife.UpperLimbCore.Lab": 346
+      },
+      "positionResidualM": {
+        "elbow": {
+          "count": 346,
+          "max": 2.1312437564712468e-07,
+          "mean": 8.08093407319808e-08,
+          "median": 7.510837103873205e-08,
+          "min": 1.4901161193847656e-08,
+          "p95": 1.4887149689462416e-07,
+          "rms": 8.81195975922421e-08,
+          "stddev": 3.5141342180988296e-08
+        },
+        "shoulder": {
+          "count": 346,
+          "max": 2.9802322387695312e-08,
+          "mean": 2.9802322387695312e-08,
+          "median": 2.9802322387695312e-08,
+          "min": 2.9802322387695312e-08,
+          "p95": 2.9802322387695312e-08,
+          "rms": 2.9802322387695312e-08,
+          "stddev": 0.0
+        },
+        "wrist": {
+          "count": 346,
+          "max": 3.3618552007313007e-07,
+          "mean": 1.0540152140527542e-07,
+          "median": 9.770684152184919e-08,
+          "min": 0.0,
+          "p95": 2.03224743857769e-07,
+          "rms": 1.1819831294358978e-07,
+          "stddev": 5.349168597234577e-08
+        }
+      },
+      "provenanceCounts": {
+        "Simulated": 346
+      },
+      "schemaVersions": {
+        "4": 346
+      },
+      "segmentLengthDriftM": {
+        "fkForearm": {
+          "count": 346,
+          "max": 7.152366984786163e-08,
+          "mean": 1.3540995260286905e-08,
+          "median": 1.3242752019970716e-08,
+          "min": -3.583435856380213e-08,
+          "p95": 4.051308380437213e-08,
+          "rms": 2.2106011728839022e-08,
+          "stddev": 1.7473328301055182e-08
+        },
+        "fkUpperArm": {
+          "count": 346,
+          "max": 8.891909986097346e-08,
+          "mean": 2.1775418389598226e-08,
+          "median": 2.197479684329373e-08,
+          "min": -3.914475321664668e-08,
+          "p95": 6.14100097301451e-08,
+          "rms": 3.2441904853957795e-08,
+          "stddev": 2.404804242576093e-08
+        },
+        "forearm": {
+          "count": 346,
+          "max": 1.257497423967635e-07,
+          "mean": -1.5618998173413385e-08,
+          "median": -1.8983277852435698e-08,
+          "min": -1.7393196904968988e-07,
+          "p95": 7.715939964042517e-08,
+          "rms": 5.9011134100563796e-08,
+          "stddev": 5.6906597542759775e-08
+        },
+        "upperArm": {
+          "count": 346,
+          "max": 1.848602261822485e-07,
+          "mean": -7.337288244625987e-09,
+          "median": -7.70347483025624e-09,
+          "min": -1.598485423748297e-07,
+          "p95": 9.274651949914281e-08,
+          "rms": 5.7795947021462005e-08,
+          "stddev": 5.732831493531722e-08
+        }
+      },
+      "segmentLengthM": {
+        "fkForearm": {
+          "count": 346,
+          "max": 0.24242254793453563,
+          "mean": 0.24242248995186105,
+          "median": 0.2424224896536178,
+          "min": 0.24242244057650722,
+          "p95": 0.2424225169239496,
+          "rms": 0.24242248995186166,
+          "stddev": 1.7473328301055182e-08
+        },
+        "fkUpperArm": {
+          "count": 346,
+          "max": 0.2459994996675816,
+          "mean": 0.24599943252390016,
+          "median": 0.2459994327232786,
+          "min": 0.24599937160372853,
+          "p95": 0.2459994721584915,
+          "rms": 0.24599943252390133,
+          "stddev": 2.404804242576093e-08
+        },
+        "forearm": {
+          "count": 346,
+          "max": 0.24242260216060818,
+          "mean": 0.24242246079186763,
+          "median": 0.24242245742758795,
+          "min": 0.24242230247889673,
+          "p95": 0.24242255357026543,
+          "rms": 0.2424224607918743,
+          "stddev": 5.6906597542759775e-08
+        },
+        "upperArm": {
+          "count": 346,
+          "max": 0.24599959560870793,
+          "mean": 0.2459994034111935,
+          "median": 0.24599940304500692,
+          "min": 0.24599925089993938,
+          "p95": 0.24599950349500124,
+          "rms": 0.2459994034112002,
+          "stddev": 5.732831493531722e-08
+        }
+      },
+      "sourceIdCounts": {
+        "Neuralife.UpperLimbCore.Lab": 346
+      },
+      "spatialTargetDistanceM": {
+        "count": 346,
+        "max": 0.25248128175735474,
+        "mean": 0.25206760872650696,
+        "median": 0.2520599067211151,
+        "min": 0.25166088342666626,
+        "p95": 0.25247907638549805,
+        "rms": 0.25206779008116426,
+        "stddev": 0.0003023694800723399
+      },
+      "targetErrors": {
+        "requestedWristOrientationToActualWristDeg": null,
+        "requestedWristPositionToActualWristM": null
+      },
+      "timing": {
+        "absoluteDeviationFromMedianIntervalS": {
+          "count": 345,
+          "max": 0.0006848000000019283,
+          "mean": 3.7766376811647535e-05,
+          "median": 1.8600000002422235e-05,
+          "min": 0.0,
+          "p95": 0.00013588000000019917,
+          "rms": 8.103517504296244e-05,
+          "stddev": 7.169658553072255e-05
+        },
+        "intervalCv": 0.17766355660145847,
+        "intervalS": {
+          "count": 345,
+          "max": 0.0011067000000011262,
+          "mean": 0.00044194347826086877,
+          "median": 0.0004218999999991979,
+          "min": 0.0003582000000008634,
+          "p95": 0.0005577799999993971,
+          "rms": 0.00044886411813680594,
+          "stddev": 7.851725016464529e-05
+        },
+        "nonmonotonicOrDuplicateIntervalCount": 0,
+        "positiveIntervalCount": 345
+      },
+      "validMotionFrameCount": 346,
+      "wristDynamics": {
+        "angularAccelerationDegPerS2": {
+          "count": 344,
+          "max": 55983.152073840865,
+          "mean": 3150.350142483931,
+          "median": 1084.6371784672742,
+          "min": 0.01760937703554256,
+          "p95": 12561.115203130901,
+          "rms": 7423.762846272357,
+          "stddev": 6722.168457978819
+        },
+        "angularSpeedDegPerS": {
+          "count": 345,
+          "max": 82.16579835624668,
+          "mean": 26.35938849762674,
+          "median": 26.528689842166415,
+          "min": 0.00160212731516647,
+          "p95": 50.589529554733005,
+          "rms": 30.836767502636345,
+          "stddev": 16.002776885366867
+        },
+        "linearAccelerationMPerS2": {
+          "count": 344,
+          "max": 239.94263269087293,
+          "mean": 13.69316070844408,
+          "median": 4.827761066691786,
+          "min": 0.0,
+          "p95": 53.423711813684974,
+          "rms": 31.878726768727304,
+          "stddev": 28.788028244530643
+        },
+        "linearSpeedMPerS": {
+          "count": 345,
+          "max": 0.3521993276189343,
+          "mean": 0.11302523577329053,
+          "median": 0.11380133732696457,
+          "min": 0.0,
+          "p95": 0.21669521002199732,
+          "rms": 0.13222485981674387,
+          "stddev": 0.06862003812261876
+        }
+      },
+      "wristHandOffsetM": {
+        "count": 346,
+        "max": 0.0277083507687081,
+        "mean": 0.027708199409926113,
+        "median": 0.02770820242126324,
+        "min": 0.027708024692773368,
+        "p95": 0.027708287807027256,
+        "rms": 0.02770819940997903,
+        "stddev": 5.415241578015668e-08
+      },
+      "wristHandRelativeAngleDeg": {
+        "count": 346,
+        "max": 48.72823391114977,
+        "mean": 48.72821343765868,
+        "median": 48.72821333315389,
+        "min": 48.72819059117833,
+        "p95": 48.72822468739203,
+        "rms": 48.72821343765913,
+        "stddev": 6.6393606014327585e-06
+      }
+    },
+    "right": {
+      "elbowBranch": {
+        "actualVsFkMismatchFraction": 0.0,
+        "actualVsFkMismatchSampleCount": 0,
+        "definition": "Project elbow radial from shoulder-wrist axis; mismatch means actual and FK radial vectors have negative dot product.",
+        "evaluatedSampleCount": 346,
+        "interpretation": "Diagnostic branch disagreement; state transitions are potential flip indicators, not verified anatomical flips.",
+        "mismatchStateTransitionCount": 0,
+        "singularBandM": 0.005,
+        "singularOrUnavailableSampleCount": 0
+      },
+      "fkReferenceFrameCount": 346,
+      "invalidSampleReasons": {},
+      "motionFrameCount": 346,
+      "orientationResidualDeg": {
+        "elbow": {
+          "count": 346,
+          "max": 5.122641877509564e-06,
+          "mean": 5.122641877509564e-06,
+          "median": 5.122641877509564e-06,
+          "min": 5.122641877509564e-06,
+          "p95": 5.122641877509564e-06,
+          "rms": 5.122641877509564e-06,
+          "stddev": 0.0
+        },
+        "shoulder": {
+          "count": 346,
+          "max": 1.0526028440638417e-05,
+          "mean": 1.0526028440638417e-05,
+          "median": 1.0526028440638417e-05,
+          "min": 1.0526028440638417e-05,
+          "p95": 1.0526028440638417e-05,
+          "rms": 1.0526028440638417e-05,
+          "stddev": 0.0
+        },
+        "wrist": {
+          "count": 346,
+          "max": 4.517745487845101e-06,
+          "mean": 4.517745487845101e-06,
+          "median": 4.517745487845101e-06,
+          "min": 4.517745487845101e-06,
+          "p95": 4.517745487845101e-06,
+          "rms": 4.517745487845101e-06,
+          "stddev": 0.0
+        }
+      },
+      "originalSourceIdCounts": {
+        "Neuralife.UpperLimbCore.Lab": 346
+      },
+      "positionResidualM": {
+        "elbow": {
+          "count": 346,
+          "max": 1.3818768405162847e-07,
+          "mean": 1.3818768405162847e-07,
+          "median": 1.3818768405162847e-07,
+          "min": 1.3818768405162847e-07,
+          "p95": 1.3818768405162847e-07,
+          "rms": 1.3818768405162847e-07,
+          "stddev": 0.0
+        },
+        "shoulder": {
+          "count": 346,
+          "max": 2.9802322387695312e-08,
+          "mean": 2.9802322387695312e-08,
+          "median": 2.9802322387695312e-08,
+          "min": 2.9802322387695312e-08,
+          "p95": 2.9802322387695312e-08,
+          "rms": 2.9802322387695312e-08,
+          "stddev": 0.0
+        },
+        "wrist": {
+          "count": 346,
+          "max": 4.470348358154297e-08,
+          "mean": 4.470348358154297e-08,
+          "median": 4.470348358154297e-08,
+          "min": 4.470348358154297e-08,
+          "p95": 4.470348358154297e-08,
+          "rms": 4.470348358154297e-08,
+          "stddev": 0.0
+        }
+      },
+      "provenanceCounts": {
+        "Simulated": 346
+      },
+      "schemaVersions": {
+        "4": 346
+      },
+      "segmentLengthDriftM": {
+        "fkForearm": {
+          "count": 346,
+          "max": -6.290735099501177e-09,
+          "mean": -6.290735099501177e-09,
+          "median": -6.290735099501177e-09,
+          "min": -6.290735099501177e-09,
+          "p95": -6.290735099501177e-09,
+          "rms": 6.290735099501177e-09,
+          "stddev": 0.0
+        },
+        "fkUpperArm": {
+          "count": 346,
+          "max": -8.287337482926205e-11,
+          "mean": -8.287337482926205e-11,
+          "median": -8.287337482926205e-11,
+          "min": -8.287337482926205e-11,
+          "p95": -8.287337482926205e-11,
+          "rms": 8.287337482926205e-11,
+          "stddev": 0.0
+        },
+        "forearm": {
+          "count": 346,
+          "max": -3.724044492225964e-08,
+          "mean": -3.724044492225964e-08,
+          "median": -3.724044492225964e-08,
+          "min": -3.724044492225964e-08,
+          "p95": -3.724044492225964e-08,
+          "rms": 3.724044492225964e-08,
+          "stddev": 0.0
+        },
+        "upperArm": {
+          "count": 346,
+          "max": -1.2297715096254436e-07,
+          "mean": -1.2297715096254436e-07,
+          "median": -1.2297715096254436e-07,
+          "min": -1.2297715096254436e-07,
+          "p95": -1.2297715096254436e-07,
+          "rms": 1.2297715096254436e-07,
+          "stddev": 0.0
+        }
+      },
+      "segmentLengthM": {
+        "fkForearm": {
+          "count": 346,
+          "max": 0.24242247012013068,
+          "mean": 0.24242247012013066,
+          "median": 0.24242247012013068,
+          "min": 0.24242247012013068,
+          "p95": 0.24242247012013068,
+          "rms": 0.24242247012013068,
+          "stddev": 0.0
+        },
+        "fkUpperArm": {
+          "count": 346,
+          "max": 0.24599941066560838,
+          "mean": 0.24599941066560835,
+          "median": 0.24599941066560838,
+          "min": 0.24599941066560838,
+          "p95": 0.24599941066560838,
+          "rms": 0.24599941066560838,
+          "stddev": 0.0
+        },
+        "forearm": {
+          "count": 346,
+          "max": 0.24242243917042086,
+          "mean": 0.24242243917042086,
+          "median": 0.24242243917042086,
+          "min": 0.24242243917042086,
+          "p95": 0.24242243917042086,
+          "rms": 0.24242243917042086,
+          "stddev": 0.0
+        },
+        "upperArm": {
+          "count": 346,
+          "max": 0.2459992877713308,
+          "mean": 0.2459992877713308,
+          "median": 0.2459992877713308,
+          "min": 0.2459992877713308,
+          "p95": 0.2459992877713308,
+          "rms": 0.2459992877713308,
+          "stddev": 0.0
+        }
+      },
+      "sourceIdCounts": {
+        "Neuralife.UpperLimbCore.Lab": 346
+      },
+      "spatialTargetDistanceM": {
+        "count": 346,
+        "max": 0.23324526846408844,
+        "mean": 0.23324526846408844,
+        "median": 0.23324526846408844,
+        "min": 0.23324526846408844,
+        "p95": 0.23324526846408844,
+        "rms": 0.23324526846408847,
+        "stddev": 0.0
+      },
+      "targetErrors": {
+        "requestedWristOrientationToActualWristDeg": null,
+        "requestedWristPositionToActualWristM": null
+      },
+      "timing": {
+        "absoluteDeviationFromMedianIntervalS": {
+          "count": 345,
+          "max": 0.0008176000000013062,
+          "mean": 3.6869275362294404e-05,
+          "median": 1.8899999998822636e-05,
+          "min": 0.0,
+          "p95": 0.00013368000000184575,
+          "rms": 7.962803544630264e-05,
+          "stddev": 7.057818758863774e-05
+        },
+        "intervalCv": 0.1743036152670892,
+        "intervalS": {
+          "count": 345,
+          "max": 0.0012384000000000839,
+          "mean": 0.00044135391304347694,
+          "median": 0.0004207999999987777,
+          "min": 0.0003572999999992277,
+          "p95": 0.0005544800000006235,
+          "rms": 0.0004480083004212953,
+          "stddev": 7.692958265575454e-05
+        },
+        "nonmonotonicOrDuplicateIntervalCount": 0,
+        "positiveIntervalCount": 345
+      },
+      "validMotionFrameCount": 346,
+      "wristDynamics": {
+        "angularAccelerationDegPerS2": {
+          "count": 344,
+          "max": 4.3997077320344555,
+          "mean": 0.6862442208484988,
+          "median": 0.46883357705425116,
+          "min": 5.381986371091864e-11,
+          "p95": 1.9619986884070337,
+          "rms": 0.9512578250991222,
+          "stddev": 0.6587566463910243
+        },
+        "angularSpeedDegPerS": {
+          "count": 345,
+          "max": 0.004779029645975031,
+          "mean": 0.003937610882778492,
+          "median": 0.004057859535428108,
+          "min": 0.0013788334080289664,
+          "p95": 0.004391613884507217,
+          "rms": 0.003960739949527191,
+          "stddev": 0.00042741254497854716
+        },
+        "linearAccelerationMPerS2": {
+          "count": 344,
+          "max": 0.0,
+          "mean": 0.0,
+          "median": 0.0,
+          "min": 0.0,
+          "p95": 0.0,
+          "rms": 0.0,
+          "stddev": 0.0
+        },
+        "linearSpeedMPerS": {
+          "count": 345,
+          "max": 0.0,
+          "mean": 0.0,
+          "median": 0.0,
+          "min": 0.0,
+          "p95": 0.0,
+          "rms": 0.0,
+          "stddev": 0.0
+        }
+      },
+      "wristHandOffsetM": {
+        "count": 346,
+        "max": 0.027708234994185565,
+        "mean": 0.027708234994185565,
+        "median": 0.027708234994185565,
+        "min": 0.027708234994185565,
+        "p95": 0.027708234994185565,
+        "rms": 0.027708234994185565,
+        "stddev": 0.0
+      },
+      "wristHandRelativeAngleDeg": {
+        "count": 346,
+        "max": 48.72822659674858,
+        "mean": 48.728226596748584,
+        "median": 48.72822659674858,
+        "min": 48.72822659674858,
+        "p95": 48.72822659674858,
+        "rms": 48.72822659674858,
+        "stddev": 0.0
+      }
+    }
+  },
+  "sourceCommit": "1627d9e0cf237e22ea55d52ec6c99a20f3cd65f7",
+  "traceSha256": "1f19917515915c2629de1dd2d60c3248c02272309168a90274ab6063e0daf4e5"
+}

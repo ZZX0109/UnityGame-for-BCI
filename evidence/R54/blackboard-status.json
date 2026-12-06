@@ -1,0 +1,36 @@
+{
+  "status": "OK",
+  "path": "C:\\Users\\Ait\\Desktop\\Neuralife\\ops\\virtual-hand-dev\\blackboard.md",
+  "version": 3176,
+  "sha256": "d137bfcd33a7a9e0ce61b4ad43fae9e0902326c5fe58807989dbdeaa22901945",
+  "human_projection_consistent": true,
+  "tasks": 257,
+  "batch_tasks": 254,
+  "messages": 722,
+  "task_states": {
+    "ACCEPTED": 175,
+    "BLOCKED": 9,
+    "CANCELLED": 8,
+    "IN_PROGRESS": 2,
+    "PAUSED": 7,
+    "READY": 11,
+    "REVIEW_PENDING": 9,
+    "TODO": 36
+  },
+  "formal_cycle": {
+    "state": "SAFE_STOP",
+    "scheduler": {
+      "status": "SAFE_STOP",
+      "started_at": "2026-11-30T10:51:17+08:00",
+      "deadline": "2026-12-03T10:51:17+08:00",
+      "usage": {
+        "cost": 0,
+        "duration_seconds": 0,
+        "runs_completed": 0,
+        "tokens_in": 0,
+        "tokens_out": 0
+      }
+    }
+  },
+  "strict_auth": "PROVISIONED"
+}

@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "goal": "Neuralife upper-limb kinematics and dynamic control",
+  "branch": "codex/upper-limb-core-r2",
+  "worktree": "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261206\\codex-upper-limb-core-r2",
+  "baseCommit": "7fc65ef0cd11e90e97f70109282f7595e28aaaee",
+  "sourceR20Baseline": "a0fb6473cadd44de2255b57c502783893540dea2",
+  "game03Reference": {
+    "path": "C:/Users/Ait/Desktop/Neuralife/Unity/Game03-Repair",
+    "branch": "codex/game03-integrated-repair",
+    "fullBodyPrefabGuid": "a48935113e7af7840b0d62fac438835e",
+    "commit": "50a69610f9e31c1f588e11db49360a1c883a38ef",
+    "fullBodyPrefabSha256": "C891D5049174726D9404972FAEC8E3F7FA11DE485AC72BE5C3C196ACF51507DC"
+  },
+  "blackboard": {
+    "h06_130": "ABSENT",
+    "formalScheduler": "SAFE_STOP",
+    "version": 3176,
+    "sha256": "d137bfcd33a7a9e0ce61b4ad43fae9e0902326c5fe58807989dbdeaa22901945",
+    "statusEvidence": "evidence/R54/blackboard-status.json",
+    "humanProjectionConsistent": true,
+    "r19Integration": "TODO",
+    "h06_120": "ACCEPTED",
+    "glm_h06_122": "IN_PROGRESS",
+    "formalCycle": "SAFE_STOP",
+    "blackboardMutationPerformed": false
+  },
+  "assets": {
+    "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab": {
+      "guid": "714ae2fc76729e34b82899778196734d",
+      "sha256": "5FC52C133B72EC7695EF59C9D4166F39D152A9CF84B0A6615EB94AAA172351E6"
+    },
+    "Assets/VirtualHand/Models/FullBody/neutral_adult_avatar.fbx": {
+      "guid": "bc0657080d058d74da38d7d00f7cb258",
+      "sha256": "96F985BC1E4597F4437802A3629A4FEEA9511B2035A23AD29E4576743BAB870A"
+    },
+    "Assets/VirtualHand/Prefabs/FirstPersonFullBody.prefab": {
+      "guid": "a48935113e7af7840b0d62fac438835e",
+      "sha256": "F57A0977AEB57151AFD55E6CFD3445302561DD1E853CFF5253B0798B7F0C91CC"
+    },
+    "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab": {
+      "guid": "aa867d323980c1349a248d1d48339d3f",
+      "sha256": "102241BDF56BB22C274E693AFFF45B7DDF3915730F4A8BA4B02D9FF7811DC349"
+    },
+    "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab": {
+      "guid": "eb7b1c39537c77148bc2751297aee97d",
+      "sha256": "7F68D05E21CC7328574F220DE51426C69F6E9BE1340DA19D6758CCEAF36F7DBB"
+    }
+  },
+  "ownership": {
+    "newFiles": "UpperLimbCore research validation tools and evidence are owned by this isolated branch",
+    "preservedFiles": [
+      "FullBodyPoseController current single skeleton writer",
+      "SeatedArmSolver",
+      "ElenaWristAligner",
+      "FirstPersonWrist",
+      "FirstPersonFullBody prefab and Elena hand prefabs"
+    ],
+    "rules": "No changes to shared Host/Router, hand bone driver, public contact or grasp authority; no original prefab/mesh/skin/bindpose modification.",
+    "taskOwner": "Codex, isolated feature branch",
+    "frozenSharedFiles": [
+      "VirtualHandHost",
+      "HandInputRouter",
+      "HandRigDriver",
+      "FingerContactStateMachine",
+      "FingerContactEvent",
+      "public grasp authority"
+    ]
+  },
+  "assetComparison": {
+    "fullBodyPrefabGuidEqual": true,
+    "fullBodyPrefabBytesEqual": false,
+    "avatarFbxBytesEqual": true,
+    "elenaLeftRightPrefabBytesEqual": true,
+    "detail": "Same FirstPersonFullBody GUID and source FBX hash, but R2 prefab YAML differs from the clean Game03 prefab. R2 adds/changes serialized body mesh entries; no prefab, mesh, bindpose or Elena asset was modified in this R2 worktree."
+  },
+  "game03Worktree": {
+    "path": "C:/Users/Ait/Desktop/Neuralife-worktrees/Game03-upper-limb-integration-20261206",
+    "branch": "codex/upper-limb-game03-integration-r1",
+    "baseCommit": "50a69610f9e31c1f588e11db49360a1c883a38ef",
+    "state": "clean; read-only audit at 50a69610f9e31c1f588e11db49360a1c883a38ef"
+  },
+  "sourceCommit": "1627d9e0cf237e22ea55d52ec6c99a20f3cd65f7",
+  "changedFiles": [
+    "Assets/VirtualHand/Tests/PlayMode/UpperLimbCorePlayModeTests.cs",
+    "docs/UPPER_LIMB_CORE.md"
+  ],
+  "runtimeProductionCodeChanged": false,
+  "avatarPrefabMeshBindPoseOrElenaAssetChanged": false,
+  "taskStatuses": {
+    "GLM-H06-120": "ACCEPTED",
+    "GLM-H06-122": "IN_PROGRESS in its separate worktree",
+    "CODEX-R19-INTEGRATION-001": "TODO",
+    "CODEX-H06-130": "ABSENT"
+  },
+  "phase": "R54",
+  "createdAtUtc": "2026-12-06T08:35:26.5141706Z"
+}

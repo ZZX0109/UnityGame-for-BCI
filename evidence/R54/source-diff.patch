@@ -1,0 +1,483 @@
+diff --git a/Assets/VirtualHand/Tests/PlayMode/UpperLimbCorePlayModeTests.cs b/Assets/VirtualHand/Tests/PlayMode/UpperLimbCorePlayModeTests.cs
+index 3aa07fe..b5a1cf8 100644
+--- a/Assets/VirtualHand/Tests/PlayMode/UpperLimbCorePlayModeTests.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/UpperLimbCorePlayModeTests.cs
+@@ -195,14 +195,450 @@ namespace Neuralife.VirtualHand.PlayTests
+             Assert.That(traceLines.Count, Is.GreaterThan(0), "The actual scene emitted no v4 trace records.");
+         }
+ 
++        [UnityTest]
++        public IEnumerator ActualSceneRejectsNonFiniteJointTargetThenRecoversWithoutPoseCorruption()
++        {
++            yield return EditorSceneManager.LoadSceneInPlayMode(
++                ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
++            yield return null;
++
++            BilateralUpperLimbController controller = null;
++            for (int i = 0; i < 180 && !controller; i++)
++            {
++                controller = Object.FindObjectOfType<BilateralUpperLimbController>();
++                if (!controller) yield return null;
++            }
++            Assert.That(controller, Is.Not.Null, "The saved UpperLimbLab scene did not load its controller.");
++
++            for (int i = 0; i < 180 && !controller.IsReady; i++)
++                yield return null;
++            Assert.That(controller.IsReady, Is.True, controller.LastAdmissionError);
++            FullBodyPoseController body = controller.bodyController;
++            Assert.That(body, Is.Not.Null);
++
++            var traceLines = new List<string>();
++            var controlEvents = new List<UpperLimbControlEvent>();
++            System.Action<UpperLimbMotionFrame> captureFrame = frame =>
++            {
++                if (frame.schemaVersion >= 4)
++                    traceLines.Add(JsonUtility.ToJson(frame));
++            };
++            System.Action<UpperLimbControlEvent> captureEvent = controlEvent =>
++            {
++                controlEvents.Add(controlEvent);
++                traceLines.Add(JsonUtility.ToJson(controlEvent));
++            };
++            controller.MotionFrameProduced += captureFrame;
++            controller.ControlEventProduced += captureEvent;
++            yield return null;
++
++            UpperLimbJointAngles beforeRejectedInput = controller.LeftCurrent;
++            Vector3 elbowBeforeRejectedInput = UpperLimbCoordinateFrames.WorldToBodyPosition(
++                controller.bodySpace, body.leftElbow.position);
++            Vector3 wristBeforeRejectedInput = UpperLimbCoordinateFrames.WorldToBodyPosition(
++                controller.bodySpace, body.leftWrist.position);
++            Quaternion upperArmBeforeRejectedInput = UpperLimbCoordinateFrames.WorldToBodyRotation(
++                controller.bodySpace, body.leftUpperArm.rotation);
++            Quaternion forearmBeforeRejectedInput = UpperLimbCoordinateFrames.WorldToBodyRotation(
++                controller.bodySpace, body.leftElbow.rotation);
++            float maximumElbowDriftM = 0f;
++            float maximumWristDriftM = 0f;
++            float maximumUpperArmRotationDriftDeg = 0f;
++            float maximumForearmRotationDriftDeg = 0f;
++
++            UpperLimbJointAngles invalidTarget = beforeRejectedInput;
++            invalidTarget.shoulderFlexionDeg = float.NaN;
++            bool invalidAccepted = controller.TrySetJointAngles(
++                SeatedHandSide.Left, invalidTarget, out _, out _);
++
++            bool remainedStableDuringRejection = true;
++            for (int i = 0; i < 6; i++)
++            {
++                yield return null;
++                float elbowDriftM = Vector3.Distance(elbowBeforeRejectedInput,
++                    UpperLimbCoordinateFrames.WorldToBodyPosition(controller.bodySpace, body.leftElbow.position));
++                float wristDriftM = Vector3.Distance(wristBeforeRejectedInput,
++                    UpperLimbCoordinateFrames.WorldToBodyPosition(controller.bodySpace, body.leftWrist.position));
++                float upperArmRotationDriftDeg = Quaternion.Angle(upperArmBeforeRejectedInput,
++                    UpperLimbCoordinateFrames.WorldToBodyRotation(controller.bodySpace, body.leftUpperArm.rotation));
++                float forearmRotationDriftDeg = Quaternion.Angle(forearmBeforeRejectedInput,
++                    UpperLimbCoordinateFrames.WorldToBodyRotation(controller.bodySpace, body.leftElbow.rotation));
++                maximumElbowDriftM = Mathf.Max(maximumElbowDriftM, elbowDriftM);
++                maximumWristDriftM = Mathf.Max(maximumWristDriftM, wristDriftM);
++                maximumUpperArmRotationDriftDeg = Mathf.Max(maximumUpperArmRotationDriftDeg,
++                    upperArmRotationDriftDeg);
++                maximumForearmRotationDriftDeg = Mathf.Max(maximumForearmRotationDriftDeg,
++                    forearmRotationDriftDeg);
++                remainedStableDuringRejection &=
++                    elbowDriftM < 0.0001f && wristDriftM < 0.0001f &&
++                    upperArmRotationDriftDeg < 0.01f && forearmRotationDriftDeg < 0.01f;
++            }
++
++            UpperLimbJointAngles validTarget = beforeRejectedInput;
++            validTarget.shoulderFlexionDeg = 4f;
++            bool validAccepted = controller.TrySetJointAngles(
++                SeatedHandSide.Left, validTarget, out _, out _);
++
++            UpperLimbMotionFrame recoveredFrame = default;
++            bool recoveredAndSettled = false;
++            for (int i = 0; i < 1200; i++)
++            {
++                yield return null;
++                bool hasFrame = controller.TryGetMotionFrame(SeatedHandSide.Left, out recoveredFrame) &&
++                    recoveredFrame.schemaVersion == 4 && recoveredFrame.hasKinematicReferencePose;
++                recoveredAndSettled = hasFrame && IsSettled(recoveredFrame, validTarget);
++                if (recoveredAndSettled) break;
++            }
++
++            controller.MotionFrameProduced -= captureFrame;
++            controller.ControlEventProduced -= captureEvent;
++            SaveTrace(traceLines, "evidence/R54/scene-recovery-v4.ndjson");
++
++            int rejectedCount = 0;
++            int recoveredCount = 0;
++            float recoveredUpperArmRotationDeg = Quaternion.Angle(
++                upperArmBeforeRejectedInput,
++                UpperLimbCoordinateFrames.WorldToBodyRotation(controller.bodySpace, body.leftUpperArm.rotation));
++            UpperLimbControlEvent rejectedEvent = default;
++            UpperLimbControlEvent recoveredEvent = default;
++            foreach (UpperLimbControlEvent controlEvent in controlEvents)
++            {
++                if (controlEvent.eventKind == UpperLimbControlEventKind.InputRejected)
++                {
++                    rejectedCount++;
++                    rejectedEvent = controlEvent;
++                }
++                else if (controlEvent.eventKind == UpperLimbControlEventKind.InputRecovered)
++                {
++                    recoveredCount++;
++                    recoveredEvent = controlEvent;
++                }
++            }
++
++            SaveJson("evidence/R54/scene-recovery-runtime.json", new RecoveryEvidence
++            {
++                schemaVersion = 1,
++                scene = ScenePath,
++                provenance = "Simulated controller input; no measured participant or device input.",
++                invalidInput = "left shoulderFlexionDeg = NaN",
++                invalidTargetAccepted = invalidAccepted,
++                poseStableDuringFaultHold = remainedStableDuringRejection,
++                maximumElbowDriftM = maximumElbowDriftM,
++                maximumWristDriftM = maximumWristDriftM,
++                maximumUpperArmRotationDriftDeg = maximumUpperArmRotationDriftDeg,
++                maximumForearmRotationDriftDeg = maximumForearmRotationDriftDeg,
++                positionHoldToleranceM = 0.0001f,
++                rotationHoldToleranceDeg = 0.01f,
++                validRecoveryTargetShoulderFlexionDeg = validTarget.shoulderFlexionDeg,
++                validTargetAccepted = validAccepted,
++                recoveredAndSettled = recoveredAndSettled,
++                recoveredFinalShoulderFlexionDeg = recoveredFrame.finalOutputAngles.shoulderFlexionDeg,
++                recoveredUpperArmRotationDeltaDeg = recoveredUpperArmRotationDeg,
++                admissionErrorCleared = string.IsNullOrEmpty(controller.LastAdmissionError),
++                rejectedEventCount = rejectedCount,
++                recoveredEventCount = recoveredCount,
++                rejectionTimestampS = rejectedEvent.timestampS,
++                recoveryTimestampS = recoveredEvent.timestampS,
++                recoveryLatencyS = recoveredEvent.timestampS - rejectedEvent.timestampS,
++                passed = !invalidAccepted && remainedStableDuringRejection && validAccepted &&
++                    recoveredAndSettled && recoveredUpperArmRotationDeg > 0.5f &&
++                    string.IsNullOrEmpty(controller.LastAdmissionError) &&
++                    rejectedCount == 1 && recoveredCount == 1 &&
++                    rejectedEvent.timestampS < recoveredEvent.timestampS
++            });
++
++            Assert.That(invalidAccepted, Is.False, "A NaN joint target was accepted.");
++            Assert.That(remainedStableDuringRejection, Is.True,
++                "A rejected target changed the actual left arm pose while input was faulted.");
++            Assert.That(validAccepted, Is.True, controller.LastAdmissionError);
++            Assert.That(recoveredAndSettled, Is.True,
++                $"The valid post-rejection target did not settle; output={recoveredFrame.finalOutputAngles.shoulderFlexionDeg:F2}, " +
++                $"target={validTarget.shoulderFlexionDeg:F2}, error='{controller.LastAdmissionError}'.");
++            Assert.That(recoveredUpperArmRotationDeg, Is.GreaterThan(0.5f),
++                "The accepted recovery target settled in telemetry but did not move the bound upper-arm bone.");
++            Assert.That(controller.LastAdmissionError, Is.Empty,
++                "The controller retained its prior rejection after accepting valid input.");
++            Assert.That(rejectedCount, Is.EqualTo(1));
++            Assert.That(recoveredCount, Is.EqualTo(1));
++            Assert.That(rejectedEvent.side, Is.EqualTo(SeatedHandSide.Left));
++            Assert.That(recoveredEvent.side, Is.EqualTo(SeatedHandSide.Left));
++            Assert.That(rejectedEvent.accepted, Is.False);
++            Assert.That(recoveredEvent.accepted, Is.True);
++            Assert.That(double.IsNaN(rejectedEvent.timestampS) || double.IsInfinity(rejectedEvent.timestampS), Is.False);
++            Assert.That(double.IsNaN(recoveredEvent.timestampS) || double.IsInfinity(recoveredEvent.timestampS), Is.False);
++            Assert.That(recoveredEvent.timestampS, Is.GreaterThan(rejectedEvent.timestampS),
++                "Recovery must be recorded after the rejected input.");
++            Assert.That(traceLines.Count, Is.GreaterThan(0), "The recovery scene emitted no trace records.");
++        }
++
++        [UnityTest]
++        public IEnumerator ActualSceneMeasuresCalibratedWristPalmSeamAfterBilateralMotion()
++        {
++            yield return EditorSceneManager.LoadSceneInPlayMode(
++                ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
++            yield return null;
++
++            BilateralUpperLimbController controller = null;
++            for (int i = 0; i < 180 && !controller; i++)
++            {
++                controller = Object.FindObjectOfType<BilateralUpperLimbController>();
++                if (!controller) yield return null;
++            }
++            Assert.That(controller, Is.Not.Null, "The saved UpperLimbLab scene did not load its controller.");
++
++            for (int i = 0; i < 180 && !controller.IsReady; i++)
++                yield return null;
++            Assert.That(controller.IsReady, Is.True, controller.LastAdmissionError);
++            FullBodyPoseController body = controller.bodyController;
++            Assert.That(body, Is.Not.Null);
++
++            UpperLimbJointAngles leftTarget = controller.LeftCurrent;
++            UpperLimbJointAngles rightTarget = controller.RightCurrent;
++            leftTarget.shoulderFlexionDeg = 8f;
++            rightTarget.shoulderFlexionDeg = 8f;
++            bool commandAccepted = controller.TrySetBilateralJointAngles(
++                leftTarget, rightTarget, out _, out _);
++
++            bool bothSettled = false;
++            UpperLimbMotionFrame leftFrame = default;
++            UpperLimbMotionFrame rightFrame = default;
++            for (int i = 0; commandAccepted && i < 1200; i++)
++            {
++                yield return null;
++                bool hasLeft = controller.TryGetMotionFrame(SeatedHandSide.Left, out leftFrame) &&
++                    leftFrame.schemaVersion == 4 && leftFrame.hasKinematicReferencePose;
++                bool hasRight = controller.TryGetMotionFrame(SeatedHandSide.Right, out rightFrame) &&
++                    rightFrame.schemaVersion == 4 && rightFrame.hasKinematicReferencePose;
++                bothSettled = hasLeft && hasRight && IsSettled(leftFrame, leftTarget) &&
++                    IsSettled(rightFrame, rightTarget);
++                if (bothSettled) break;
++            }
++
++            var evidence = new WristPalmPairEvidence
++            {
++                schemaVersion = 1,
++                scene = ScenePath,
++                provenance = "Simulated controller targets; no measured participant or device input.",
++                positionalToleranceSource = "The serialized ElenaWristAligner tolerance on each actual hand instance.",
++                rotationalToleranceSource = "10 degrees, matching the existing GLM-H06-021 MeasureAlignerChain software regression; not a clinical threshold.",
++                bilateralTargetsAccepted = commandAccepted,
++                bilateralTargetsSettled = bothSettled
++            };
++            if (commandAccepted && bothSettled)
++            {
++                evidence.left = MeasureWristPalmSeam(body, SeatedHandSide.Left);
++                evidence.right = MeasureWristPalmSeam(body, SeatedHandSide.Right);
++            }
++            evidence.passed = commandAccepted && bothSettled && evidence.left != null &&
++                evidence.right != null && evidence.left.passed && evidence.right.passed;
++            SaveJson("evidence/R54/wrist-palm-seam-runtime.json", evidence);
++
++            Assert.That(commandAccepted, Is.True, controller.LastAdmissionError);
++            Assert.That(bothSettled, Is.True, "Both bilateral shoulder-flexion targets must settle before seam measurement.");
++            Assert.That(evidence.left, Is.Not.Null, "No calibrated Elena wrist aligner was found for the left hand.");
++            Assert.That(evidence.right, Is.Not.Null, "No calibrated Elena wrist aligner was found for the right hand.");
++            Assert.That(evidence.left.passed, Is.True,
++                evidence.left.code + " " + evidence.left.detail);
++            Assert.That(evidence.right.passed, Is.True,
++                evidence.right.code + " " + evidence.right.detail);
++        }
++
+         static void SaveTrace(List<string> traceLines)
++        {
++            SaveTrace(traceLines, "evidence/R54/scene-bilateral-motion-v4.ndjson");
++        }
++
++        static void SaveTrace(List<string> traceLines, string relativePath)
+         {
+             string projectRoot = Directory.GetParent(Application.dataPath).FullName;
+-            string tracePath = Path.Combine(projectRoot, "evidence", "R53", "scene-motion-v4.ndjson");
++            string tracePath = Path.Combine(projectRoot,
++                relativePath.Replace('/', Path.DirectorySeparatorChar));
+             Directory.CreateDirectory(Path.GetDirectoryName(tracePath));
+             File.WriteAllLines(tracePath, traceLines);
+         }
+ 
++        static void SaveJson(string relativePath, object value)
++        {
++            string projectRoot = Directory.GetParent(Application.dataPath).FullName;
++            string path = Path.Combine(projectRoot,
++                relativePath.Replace('/', Path.DirectorySeparatorChar));
++            Directory.CreateDirectory(Path.GetDirectoryName(path));
++            File.WriteAllText(path, JsonUtility.ToJson(value, true));
++        }
++
++        static WristPalmSeamEvidence MeasureWristPalmSeam(
++            FullBodyPoseController body, SeatedHandSide side)
++        {
++            if (!body.TryGetUpperLimbGeometry(side, out UpperLimbArmGeometry geometry))
++                return new WristPalmSeamEvidence { side = side.ToString(), code = "INVALID_GEOMETRY" };
++
++            ElenaWristAligner aligner = null;
++            foreach (ElenaWristAligner candidate in body.GetComponentsInChildren<ElenaWristAligner>(true))
++                if (candidate && candidate.isLeft == (side == SeatedHandSide.Left))
++                {
++                    aligner = candidate;
++                    break;
++                }
++            if (!aligner)
++                return new WristPalmSeamEvidence { side = side.ToString(), code = "MISSING_ALIGNER" };
++
++            Transform wrist = side == SeatedHandSide.Left ? body.leftWrist : body.rightWrist;
++            string suffix = side == SeatedHandSide.Left ? "_l" : "_r";
++            Transform bodyMiddle = FindExact(wrist, "middle_01" + suffix);
++            Transform bodyIndex = FindExact(wrist, "index_01" + suffix);
++            Transform handLandmark = FindFirstExact(aligner.transform,
++                side == SeatedHandSide.Left ? "hand.L_02" : "hand.R_02",
++                side == SeatedHandSide.Left ? "hand.R_02" : "hand.L_02");
++            Transform handMiddle = FindExact(aligner.transform, "middle_01.R_025");
++            Transform handIndex = FindExact(aligner.transform, "index_01.R_017");
++            if (!wrist || !bodyMiddle || !bodyIndex || !handLandmark || !handMiddle || !handIndex)
++                return new WristPalmSeamEvidence { side = side.ToString(), code = "MISSING_CALIBRATION_LANDMARK" };
++
++            Transform bodySpace = body.bodySpace ? body.bodySpace : body.transform;
++            Vector3 measuredWristBodyM = UpperLimbCoordinateFrames.WorldToBodyPosition(
++                bodySpace, wrist.position);
++            bool solverAccepted = SeatedArmSolver.TrySolve(
++                geometry.shoulderPositionBodyM, measuredWristBodyM,
++                geometry.upperArmLengthM, geometry.forearmLengthM,
++                side, geometry.stableElbowPoleBody, out SeatedArmSolver.Solution solution) &&
++                solution.IsValid && solution.IsReachable;
++            if (!solverAccepted)
++                return new WristPalmSeamEvidence
++                {
++                    side = side.ToString(),
++                    code = "SOLVER_REFUSED",
++                    upperArmLengthM = geometry.upperArmLengthM,
++                    forearmLengthM = geometry.forearmLengthM,
++                    measuredWristWorldM = wrist.position,
++                    shoulderPositionBodyM = geometry.shoulderPositionBodyM,
++                    measuredWristBodyM = measuredWristBodyM
++                };
++
++            float positionalToleranceM = aligner.toleranceMeters;
++            const float rotationalToleranceDeg = 10f;
++            bool alignerAccepted = aligner.AlignNow();
++            Quaternion expectedPalmFrame = WristArmInvariantHarness.PalmFrame(
++                wrist.position, bodyMiddle.position, bodyIndex.position);
++            Quaternion measuredPalmFrame = WristArmInvariantHarness.PalmFrame(
++                handLandmark.position, handMiddle.position, handIndex.position);
++            Vector3 solvedWristWorldM = UpperLimbCoordinateFrames.BodyToWorldPosition(
++                bodySpace, solution.SolvedWristPositionMeters);
++            float positionalResidualM = Vector3.Distance(handLandmark.position, solvedWristWorldM);
++            float rotationalResidualDeg = WristArmInvariantHarness.QuaternionAngleDeg(
++                expectedPalmFrame, measuredPalmFrame);
++            bool positionalOk = positionalResidualM <= positionalToleranceM;
++            bool rotationalOk = rotationalResidualDeg <= rotationalToleranceDeg;
++            bool passed = alignerAccepted && positionalOk && rotationalOk;
++            string code = !alignerAccepted ? WristArmInvariantHarness.AlignerRefused :
++                !positionalOk ? WristArmInvariantHarness.SeamDiscontinuous :
++                !rotationalOk ? WristArmInvariantHarness.RotationalSeamExceeded : WristArmInvariantHarness.Ok;
++            string detail = string.Format(
++                System.Globalization.CultureInfo.InvariantCulture,
++                "actual aligner chain: positional seam {0:0.0000} m (tol {1:0.0000} m), rotational seam {2:0.00} deg (tol {3:0.00} deg)",
++                positionalResidualM, positionalToleranceM, rotationalResidualDeg, rotationalToleranceDeg);
++
++            return new WristPalmSeamEvidence
++            {
++                side = side.ToString(),
++                passed = passed,
++                code = code,
++                detail = detail,
++                alignerAccepted = alignerAccepted,
++                solverAccepted = solverAccepted,
++                positionalResidualM = positionalResidualM,
++                rotationalResidualDeg = rotationalResidualDeg,
++                positionalToleranceM = positionalToleranceM,
++                rotationalToleranceDeg = rotationalToleranceDeg,
++                upperArmLengthM = geometry.upperArmLengthM,
++                forearmLengthM = geometry.forearmLengthM,
++                measuredWristWorldM = wrist.position,
++                fittedPalmLandmarkWorldM = handLandmark.position,
++                shoulderPositionBodyM = geometry.shoulderPositionBodyM,
++                measuredWristBodyM = measuredWristBodyM,
++                solvedWristBodyM = solution.SolvedWristPositionMeters
++            };
++        }
++
++        static Transform FindExact(Transform root, string exactName)
++        {
++            if (!root) return null;
++            foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
++                if (child.name == exactName) return child;
++            return null;
++        }
++
++        static Transform FindFirstExact(Transform root, string firstName, string fallbackName)
++        {
++            Transform found = FindExact(root, firstName);
++            return found ? found : FindExact(root, fallbackName);
++        }
++
++        [System.Serializable]
++        sealed class WristPalmPairEvidence
++        {
++            public int schemaVersion;
++            public string scene;
++            public string provenance;
++            public string positionalToleranceSource;
++            public string rotationalToleranceSource;
++            public bool bilateralTargetsAccepted;
++            public bool bilateralTargetsSettled;
++            public bool passed;
++            public WristPalmSeamEvidence left;
++            public WristPalmSeamEvidence right;
++        }
++
++        [System.Serializable]
++        sealed class WristPalmSeamEvidence
++        {
++            public string side;
++            public bool passed;
++            public string code;
++            public string detail;
++            public bool solverAccepted;
++            public bool alignerAccepted;
++            public float positionalResidualM;
++            public float rotationalResidualDeg;
++            public float positionalToleranceM;
++            public float rotationalToleranceDeg;
++            public float upperArmLengthM;
++            public float forearmLengthM;
++            public Vector3 measuredWristWorldM;
++            public Vector3 fittedPalmLandmarkWorldM;
++            public Vector3 shoulderPositionBodyM;
++            public Vector3 measuredWristBodyM;
++            public Vector3 solvedWristBodyM;
++        }
++
++        [System.Serializable]
++        sealed class RecoveryEvidence
++        {
++            public int schemaVersion;
++            public string scene;
++            public string provenance;
++            public string invalidInput;
++            public bool invalidTargetAccepted;
++            public bool poseStableDuringFaultHold;
++            public float maximumElbowDriftM;
++            public float maximumWristDriftM;
++            public float maximumUpperArmRotationDriftDeg;
++            public float maximumForearmRotationDriftDeg;
++            public float positionHoldToleranceM;
++            public float rotationHoldToleranceDeg;
++            public float validRecoveryTargetShoulderFlexionDeg;
++            public bool validTargetAccepted;
++            public bool recoveredAndSettled;
++            public float recoveredFinalShoulderFlexionDeg;
++            public float recoveredUpperArmRotationDeltaDeg;
++            public bool admissionErrorCleared;
++            public int rejectedEventCount;
++            public int recoveredEventCount;
++            public double rejectionTimestampS;
++            public double recoveryTimestampS;
++            public double recoveryLatencyS;
++            public bool passed;
++        }
++
+         static void AssertVectorClose(Vector3 expected, Vector3 actual, float toleranceMeters)
+         {
+             Assert.That(Vector3.Distance(expected, actual), Is.LessThanOrEqualTo(toleranceMeters));
+diff --git a/docs/UPPER_LIMB_CORE.md b/docs/UPPER_LIMB_CORE.md
+index fea4239..4f80c90 100644
+--- a/docs/UPPER_LIMB_CORE.md
++++ b/docs/UPPER_LIMB_CORE.md
+@@ -9,7 +9,7 @@ The runtime panel has four modes:
+ 1. **Joint control** — seven arm-joint sliders plus three real-clavicle sliders per supported side, and twenty normalized channels for each hand. Unsupported clavicle channels are visibly unavailable.
+ 2. **End-effector IK** — move and orient either wrist target in the selected trunk-reference frame, in metres.
+ 3. **Bimanual coordination** — choose common carry controls for paired height, forward reach, and hand separation, or edit independent left/right wrist positions and orientations. Independent targets are solved and committed as one pair; if either side is rejected, both controller targets and the panel values remain at their last accepted state.
+-4. **Replay** — play, pause, resume from the paused timestamp, step, or loop bundled v1/v2 command JSONL and v2/v3 motion traces. The panel can start/stop recording and load the latest completed v3 trace from the bound recorder's `folderName` and shared evidence-directory setting; `recordedTraceFolder` is the fallback when no recorder is bound. The default directory is `Application.persistentDataPath/NeuralifeUpperLimb`; recorded hand channels replay through the existing Host/Router path.
++4. **Replay** — play, pause, resume from the paused timestamp, step, or loop bundled v1/v2 command JSONL and v2/v3/v4 motion traces. The panel can start/stop recording and load the latest completed v4 trace from the bound recorder's `folderName` and shared evidence-directory setting; `recordedTraceFolder` is the fallback when no recorder is bound. The default directory is `Application.persistentDataPath/NeuralifeUpperLimb`; recorded hand channels replay through the existing Host/Router path.
+ 
+ The view toggle switches between third-person orbit and the avatar head anchor. In third-person view, hold the right mouse button to orbit and use the wheel to zoom. The diagnostics toggle shows the arm chains, joint axes, reachable envelopes, targets, and recent wrist paths in Unity's Scene view. The moving wrist targets and two static, reachable spatial touch goals remain visible in the Game view; the static goals are recalculated from the calibrated natural-seated rig at startup. The panel also supports pause, cancel, safe return to neutral, trunk reference/record mode selection, and full arm-plus-hand pose save/restore under `Application.persistentDataPath/NeuralifeUpperLimb`.
+ 
+@@ -19,7 +19,7 @@ The runtime panel can be collapsed from its header to a small **显示控制面
+ 
+ Optional joint assistance is submitted as a caller-generated additive degree offset with a strength from 0 to 1. The controller records the accepted user target, the actually applied offset after ROM clipping, and the assistance source ID; replay applies the same recorded offset through the existing motion limiter and collision guard. Bilateral assisted targets commit atomically. This is an integration seam, not an automatic assistance policy or patient-specific prescription; finger channels remain independently controlled.
+ 
+-`BilateralUpperLimbController` owns independent left/right targets, ROM clamping, speed and acceleration limited trajectories, end-effector IK requests, spatial target proximity, and frame provenance. It does not write skeleton or hand bones. `FullBodyPoseController` remains the only upper-limb skeleton writer and applies the accepted pose to real clavicle, upper-arm, forearm, and wrist transforms where those bones are bound. The accepted 20-channel hand frame and wrist pose go through an authorized `VirtualHandHost` grant and the existing `HandInputRouter`; `HandRigDriver` stays downstream of that route. Hand-only updates leave both arm targets unchanged. Pause holds the current pose; cancel drops pending targets; safe return and saved-pose restoration use the normal motion limiter. `UpperLimbCollisionEvaluator` measures capsule-proxy clearance between each arm, the calibrated torso axis, and the opposite arm. When `preventProxyPenetration` is enabled, `UpperLimbCollisionMotionGuard` samples the requested joint-space path and the planner's actual per-frame step, then stops at the last safe sample before a proxy penetration. Missing proxy landmarks or invalid samples hold the current bilateral pose and surface a panel warning. The current 40 mm upper-arm, 32 mm forearm, and 140 mm torso radii are engineering proxies, not mesh-derived or clinically calibrated geometry; sampled proxy checks are not a physics collision response or a guarantee about unsampled geometry. The guard does not alter obstacle geometry, detect object contact, or invoke the contact/grasp physics authority. `UpperLimbTraceRecorder` writes events immediately and samples motion frames at up to 50 Hz per side so uncapped render rates cannot produce unbounded trace files. Replay accepts v1 seven-channel and v2 ten-channel commands plus v2/v3 motion traces, validates trace paths under persistent storage, and replays recorded hand controls only through the authorized route.
++`BilateralUpperLimbController` owns independent left/right targets, ROM clamping, speed and acceleration limited trajectories, end-effector IK requests, spatial target proximity, and frame provenance. It does not write skeleton or hand bones. `FullBodyPoseController` remains the only upper-limb skeleton writer and applies the accepted pose to real clavicle, upper-arm, forearm, and wrist transforms where those bones are bound. The accepted 20-channel hand frame and wrist pose go through an authorized `VirtualHandHost` grant and the existing `HandInputRouter`; `HandRigDriver` stays downstream of that route. Hand-only updates leave both arm targets unchanged. Pause holds the current pose; cancel drops pending targets; safe return and saved-pose restoration use the normal motion limiter. `UpperLimbCollisionEvaluator` measures capsule-proxy clearance between each arm, the calibrated torso axis, and the opposite arm. When `preventProxyPenetration` is enabled, `UpperLimbCollisionMotionGuard` samples the requested joint-space path and the planner's actual per-frame step, then stops at the last safe sample before a proxy penetration. Missing proxy landmarks or invalid samples hold the current bilateral pose and surface a panel warning. The current 40 mm upper-arm, 32 mm forearm, and 140 mm torso radii are engineering proxies, not mesh-derived or clinically calibrated geometry; sampled proxy checks are not a physics collision response or a guarantee about unsampled geometry. The guard does not alter obstacle geometry, detect object contact, or invoke the contact/grasp physics authority. `UpperLimbTraceRecorder` writes events immediately and samples motion frames at up to 50 Hz per side so uncapped render rates cannot produce unbounded trace files. Replay accepts v1 seven-channel and v2 ten-channel commands plus v2/v3/v4 motion traces, validates trace paths under persistent storage, and replays recorded hand controls only through the authorized route.
+ 
+ The software adapter only grants `PRESET`, `SIMULATED`, and `REPLAY` lanes. It refuses `DEVICE_ESTIMATE` and `SENSOR_MEASURED` claims. Replay stores the current transport provenance as `REPLAY` and preserves original source/provenance separately per side. Frames carry `hasOriginalInputMetadata` and `hasConfidence` flags; before a side contributes its first replay sample, its original metadata remains unavailable and is never copied from the opposite side. The current preset/simulated adapter does not provide a confidence score, so it emits `hasConfidence=false` and `confidence=0`; replay preserves a source-supplied finite score in `[0,1]`. Old v2 traces without `hasConfidence` are read as having no source confidence, even if their legacy `confidence` value is `1`. The demo recording is simulated data and is not patient or sensor data.
+ 
+@@ -94,3 +94,4 @@ The initial H06 specification is retained as `docs/BLACKBOARD/CODEX-H06-130.v1.j
+ - R53 advances motion frames to schema v4 with FK-model reference shoulder/elbow/wrist positions and rotations plus calibrated upper-arm/forearm lengths. Historical v2/v3 replay remains supported, and recorder filenames now identify v4. The PlayMode case loads the saved UpperLimbLab scene, drives left-only and right-only 8° shoulder-flexion targets to settlement, verifies the other arm's body-frame bones remain within the test's 0.1 mm / 0.01° internal transform consistency checks, and compares emitted FK positions with a fresh FK solve. EditMode `UpperLimbCoreTests` passed 41/41; the actual-scene PlayMode test passed 1/1. The Windows x64 Player build succeeded at 107,999,485 bytes. Its visible smoke passed bilateral joint targets, both wrist-quaternion targets, both spatial goals, collision-proxy checks and hand-channel independence; it recorded 84 motion frames (42 per side) and 2 control events. Provenance was Simulated and `hasMeasuredInput=false` on both sides. The 1,280×800 capture is `evidence/R53/player-runtime/upper-limb-lab-runtime.png`.
+ 
+   The PlayMode scene trace contains 1,896 valid v4 frames (948 per side), with no malformed lines or control events. Across sides, the maximum FK position RMS was 0.000114 mm, maximum FK orientation error was 0.000039°, and maximum absolute segment-length drift was 0.188 μm; the analyzer found no actual-vs-FK elbow-branch disagreement. The Player trace contains 84 frames (42 per side) and 2 control events; its corresponding maxima were 0.000151 mm, 0.000026°, and 0.280 μm. Its smoke intentionally drives bilateral targets, so motion near opposite-side input changes is not evidence of side isolation; the sequential unilateral PlayMode assertions are the isolation check. These near-zero FK values measure consistency between the software FK model and bound rig fields in the same simulation, not independent sensor accuracy or human performance. The smoke reports a wrist-to-hand transform offset of about 27.7 mm and relative rotation of about 48.7°; these are observed attachment transforms, not residuals against a calibrated wrist-palm bind target. `Tools/analyze_upper_limb_trace.py` reports per-side errors, segment drift, target error, time continuity, wrist speed/acceleration, elbow-branch diagnostics, observed opposite-side motion and rejection recovery time; it applies no clinical pass/fail limits. Its 6 Python tests pass, including malformed JSON, NaN and duplicate timestamp cases. No first-person/VR or real sensor/human validation was performed in R53. The current R2 prefab shares the clean Game03 prefab GUID but its YAML snapshot differs; all R53 body runtime evidence applies to the R2 prefab variant. Blackboard v3166 still records `CODEX-R19-INTEGRATION-001` as TODO and the formal scheduler as SAFE_STOP. See `evidence/R53/` for current Blackboard status, trace hashes, test XML, baseline manifest and Player evidence.
++- R54 adds two actual-scene PlayMode checks without changing runtime production code or avatar assets. The NaN injection is rejected; over six fault-hold frames the recorded maximum elbow/wrist position drift and upper-arm/forearm rotation drift were all 0 in this simulated run, against test bounds of 0.1 mm and 0.01°. One accepted 4° target settles at 3.999893°; the actual bound upper arm rotates 3.999564°, the admission error clears, and ordered `InputRejected`/`InputRecovered` events arrive 0.651 ms apart by Unity event timestamps. The bilateral seam case settles both 8° shoulder targets, runs each saved `ElenaWristAligner.AlignNow`, and measures the real palm landmark against the `SeatedArmSolver` wrist endpoint in a common body/world frame: left positional/full-frame rotation residual 0.000240 mm/0.709°; right 0.000137 mm/0.708°. The positional tolerance is the existing serialized 0.02 m aligner software tolerance; the 10° rotation tolerance comes from the existing GLM-H06-021 software regression. Neither is a clinical threshold. The first test draft mixed world translation into solver inputs and failed before producing seam metrics; R54 records corrected body-frame metre inputs. The PlayMode class passed 3/3, including the bilateral isolation case. See `evidence/R54/` for actual-scene traces, NUnit XML/log, seam and recovery JSON, baseline, hashes and analyzer output. Blackboard v3176 is read-only evidence: `GLM-H06-120` is ACCEPTED, `GLM-H06-122` remains IN_PROGRESS in its separate worktree, `CODEX-R19-INTEGRATION-001` remains TODO, and the formal scheduler is SAFE_STOP. All inputs are simulated; no participant, device, VR or clinical validation is claimed.
