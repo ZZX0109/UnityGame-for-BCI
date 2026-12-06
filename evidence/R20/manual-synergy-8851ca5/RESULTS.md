@@ -39,6 +39,16 @@ The captures include a baseline, applied synergy pose, restored pose, and left/r
 - Right: 0 of 69 bones changed by more than 0.1 degrees; its controls matched baseline.
 - Restore: the left 20-control vector matched the applied vector exactly. Maximum observed left bone-angle difference between the two captures was 0.163330 degrees (mean 0.010249 degrees); right remained unchanged.
 - Both captured meshes reported valid metrics, 16,330 vertices and 28,994 triangles. Each reports 2,990 open boundary edges; this is not a watertight-mesh or contact validation.
+- Applied-pose mesh comparison against the recorded baseline (Unity's captured root-relative vertices): Left displacement RMS/P95/max was 9.836/19.494/21.443 mm; relative edge strain P95/max was 0.24677/1.91176; relative triangle-area strain P95/max was 0.36146/8.81892; boundary-edge strain P95/max was 0.16000/0.68010. Right displacement and strain were all zero.
+- These ratios are |posed edge length - baseline edge length| / baseline edge length and the equivalent triangle-area ratio. No clinical or asset-acceptance thresholds are defined; maxima can be dominated by small non-degenerate baseline features.
+
+## Existing real control-response audit
+
+The EditMode XML from the tested commit also records the existing K12 real-Elena control audit: 6/6 tests passed. It exercised 40 side/channel pairs over 69 imported bones per hand, with Neutral plus channel levels 0, 0.5 and 1. All 40 channels exceeded the audit's 0.1-degree active threshold, and each declared direct binding showed local Transform readback. The independent finger, spread, opposition, bilateral mirror, invalid-input and determinism tests passed.
+
+The output contains 8,280 per-level/per-bone perturbation rows and 2,760 control/bone matrix rows. The Coverage.json field baselineCommit is the audit's declared historical baseline (34457cc26c26af2785824053ca2e6cb9390220d4); the current test code commit remains the separately recorded 8851ca59643f822efb1b9919e40677009854f4c2.
+
+The audit reports no non-target-finger local motion above its 0.03-degree noise threshold. It does list local changes on thumb helper/end markers for Thumb.IP and on terminal end markers for DIP channels. Those are recorded auxiliary transforms, not additional validated anatomical DOFs. The matrix is a real asset response measurement; it is not a complete ROM or local-axis characterization.
 
 ## Limits
 
@@ -49,6 +59,7 @@ This demonstrates manual low-dimensional control on the real Elena rig inside Un
 - manual-synergy-8851ca5-edit.xml
 - manual-synergy-8851ca5-play-target.xml
 - Three capture JSON files and six corresponding .meshbin files
+- control-audit/: raw real-Elena channel perturbation, response-matrix and negative-control outputs
 - H15SyntheticBasis.json, the exact basis asset used by the tested commit
 - Raw Unity console logs were excluded because they include machine-local host/network identifiers; the unmodified result XML is preserved.
 - SHA256SUMS.txt, hashes for all evidence files except the manifest itself
