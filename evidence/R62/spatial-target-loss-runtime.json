@@ -1,0 +1,8 @@
+{
+    "baselineCommit": "2f9a8585dba881ad6f9b32a16aa8123a73a4b264",
+    "unityVersion": "2022.3.62f3c1",
+    "simulatedSoftwareOnly": true,
+    "lostTargetRejected": true,
+    "hasEndEffectorTargetAfterLoss": false,
+    "wristHoldDriftM": 0.0
+}

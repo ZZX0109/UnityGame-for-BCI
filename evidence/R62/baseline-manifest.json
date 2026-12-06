@@ -1,0 +1,210 @@
+{
+  "protectedAssetIdentities": [
+    {
+      "ownership": "protected, read-only fixture",
+      "sha256": "C891D5049174726D9404972FAEC8E3F7FA11DE485AC72BE5C3C196ACF51507DC",
+      "path": "Assets/StreetCrossing/Resources/FirstPersonFullBody.prefab",
+      "guid": "a48935113e7af7840b0d62fac438835e"
+    },
+    {
+      "ownership": "protected, read-only fixture",
+      "sha256": "31EFA6E1CD53A7EE3ADB98D2CFABF1B8D5A160CEFA07E23D81C7E47FF44EC219",
+      "path": "Assets/StreetCrossing/Scenes/StreetCrossingScene.unity",
+      "guid": "a4bd782e05635156889fb9f1f8c3a9a9"
+    },
+    {
+      "ownership": "protected, read-only fixture",
+      "sha256": "5FC52C133B72EC7695EF59C9D4166F39D152A9CF84B0A6615EB94AAA172351E6",
+      "path": "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab",
+      "guid": "714ae2fc76729e34b82899778196734d"
+    },
+    {
+      "ownership": "protected, read-only fixture",
+      "sha256": "7F68D05E21CC7328574F220DE51426C69F6E9BE1340DA19D6758CCEAF36F7DBB",
+      "path": "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab",
+      "guid": "eb7b1c39537c77148bc2751297aee97d"
+    },
+    {
+      "ownership": "protected, read-only fixture",
+      "sha256": "52A339AD6D84186FDE728AB7D48C05848110716C4375BA7A10E444C9AE3A9905",
+      "path": "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab",
+      "guid": "aa867d323980c1349a248d1d48339d3f"
+    },
+    {
+      "ownership": "protected, read-only fixture",
+      "sha256": "96F985BC1E4597F4437802A3629A4FEEA9511B2035A23AD29E4576743BAB870A",
+      "path": "Assets/VirtualHand/Models/FullBody/neutral_adult_avatar.fbx",
+      "guid": "bc0657080d058d74da38d7d00f7cb258"
+    },
+    {
+      "ownership": "protected, read-only fixture",
+      "sha256": "95022FC9A1051702997F0362F0E869B72889A99A2B7A5CB89FB806AE3E79D70A",
+      "path": "Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs",
+      "guid": "c7e730ab17a89cb48a858e714b1c7051"
+    },
+    {
+      "ownership": "protected, read-only fixture",
+      "sha256": "638E612878AB14CEAD8CF840C003A27509719883E15845E96A8779D2C7808E0C",
+      "path": "Assets/VirtualHand/Scripts/Runtime/Input/HandInputRouter.cs",
+      "guid": "b393d3b6efe89ff4694dd89f6c48c4bc"
+    },
+    {
+      "ownership": "protected, read-only fixture",
+      "sha256": "8BF0F913E7BAF97C587F842D2BE69427B706D3CE863417B40D4FB15F0C4C64E7",
+      "path": "Assets/VirtualHand/Scripts/Runtime/Input/IHandPoseProvider.cs",
+      "guid": "0f7e2fbab8c3c8543aa5f0a58eeceaa5"
+    },
+    {
+      "ownership": "protected, read-only fixture",
+      "sha256": "8C2E0501C2EF95F3D1DBC2CC548FAA8B8C180911D4B287E7938A1791A07A3A69",
+      "path": "Assets/VirtualHand/Scripts/Runtime/Input/ControllerGripPoseProvider.cs",
+      "guid": "b18a2199b2155324d877ff2c29bfad0d"
+    },
+    {
+      "ownership": "protected, read-only fixture",
+      "sha256": "09B68B0001CBD82B3603B6BEA6A19E69ED3CA2C19F471CF433CB546919CD8E33",
+      "path": "Assets/VirtualHand/Scripts/Runtime/Body/ElenaWristAligner.cs",
+      "guid": "f3d1fef9062507f44a646d1923d1bb8f"
+    }
+  ],
+  "formalScheduler": "SAFE_STOP, inherited from R61",
+  "task": "Neuralife Upper Limb A; R62 dynamic spatial target following",
+  "baselineFiles": [
+    {
+      "ownership": "read-write R62 target follower",
+      "sha256": "F6EA8E962CA0CBC8D5AEAB562605C6F819E44B570E6EDE1DED6C1FFE8D341C86",
+      "path": "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs",
+      "guid": "e9d6d7287bce49dca02e928b8e26325f"
+    },
+    {
+      "ownership": "protected, read-only runtime fixture",
+      "sha256": "C891D5049174726D9404972FAEC8E3F7FA11DE485AC72BE5C3C196ACF51507DC",
+      "path": "Assets/StreetCrossing/Resources/FirstPersonFullBody.prefab",
+      "guid": "a48935113e7af7840b0d62fac438835e"
+    },
+    {
+      "ownership": "protected, read-only runtime fixture",
+      "sha256": "52A339AD6D84186FDE728AB7D48C05848110716C4375BA7A10E444C9AE3A9905",
+      "path": "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab",
+      "guid": "aa867d323980c1349a248d1d48339d3f"
+    }
+  ],
+  "ownership": {
+    "protected": [
+      "Assets/StreetCrossing/Resources/FirstPersonFullBody.prefab",
+      "Assets/StreetCrossing/Scenes/StreetCrossingScene.unity",
+      "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab",
+      "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab",
+      "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab",
+      "Assets/VirtualHand/Models/FullBody/neutral_adult_avatar.fbx",
+      "Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs",
+      "Assets/VirtualHand/Scripts/Runtime/Input/HandInputRouter.cs",
+      "Assets/VirtualHand/Scripts/Runtime/Input/IHandPoseProvider.cs",
+      "Assets/VirtualHand/Scripts/Runtime/Input/ControllerGripPoseProvider.cs",
+      "Assets/VirtualHand/Scripts/Runtime/Body/ElenaWristAligner.cs"
+    ],
+    "readWrite": [
+      "BilateralUpperLimbController.cs — R62 explicit transform-follow mode",
+      "Assets/VirtualHand/Tests/PlayMode/UpperLimbR62SpatialTargetFollowPlayModeTests.cs* — saved-rig runtime target-follow integration test"
+    ]
+  },
+  "worktree": {
+    "branch": "codex/upper-limb-game03-r62-spatial-target-follow",
+    "createdAtLocal": "2026-12-07 03:27:59 +08:00",
+    "cleanAtCreation": true,
+    "path": "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\Game03-upper-limb-r62-spatial-target-follow-20261207",
+    "baseCommit": "2f9a8585dba881ad6f9b32a16aa8123a73a4b264"
+  },
+  "guidInventoryBefore": {
+    "metaCount": 736,
+    "uniqueCount": 736
+  },
+  "formalCycleStarted": false,
+  "createdFiles": [
+    {
+      "metaSha256": "C731AFB3EFCDDA08A85D4E3C90055D1D5644CA0E3BC2687E4D3FF7DBBF421FDC",
+      "ownership": "R62 saved-rig PlayMode integration test",
+      "metaPath": "Assets/VirtualHand/Tests/PlayMode/UpperLimbR62SpatialTargetFollowPlayModeTests.cs.meta",
+      "guid": "c919b75d31a843608b769f86e12e181f",
+      "currentSha256": "F776B3383A3ABBF5C2A97E0413A054E87223C84C5A3EC34DF9863D63A414A6C5",
+      "initialSha256": "7161A74EE46FA6BC04587C745E86D5A19F11AC90072351D4CC507AD2AB744A24",
+      "path": "Assets/VirtualHand/Tests/PlayMode/UpperLimbR62SpatialTargetFollowPlayModeTests.cs"
+    }
+  ],
+  "implementationCommit": "f9f2b8e8c96f07ca15af9608684fe1cc5da10b0f",
+  "finalVerification": {
+    "formalScheduler": "SAFE_STOP",
+    "runtimeEvidence": [
+      "spatial-target-follow-runtime.json",
+      "spatial-target-loss-runtime.json"
+    ],
+    "formalCycleStarted": false,
+    "tests": [
+      {
+        "passed": 2,
+        "xml": "r62-playmode-tests.xml",
+        "failed": 0,
+        "total": 2,
+        "platform": "PlayMode",
+        "name": "R62 spatial target and target loss"
+      },
+      {
+        "passed": 5,
+        "xml": "r59-regression-tests.xml",
+        "failed": 0,
+        "total": 5,
+        "platform": "PlayMode",
+        "name": "R59 input frame regression"
+      },
+      {
+        "passed": 1,
+        "xml": "r60-regression-tests.xml",
+        "failed": 0,
+        "total": 1,
+        "platform": "PlayMode",
+        "name": "R60 posture startup regression"
+      },
+      {
+        "passed": 10,
+        "xml": "editmode-body-pose-tests.xml",
+        "failed": 0,
+        "total": 10,
+        "platform": "EditMode",
+        "name": "BodyPoseControllerTests"
+      }
+    ],
+    "guidInventoryAfter": {
+      "metaCount": 737,
+      "uniqueCount": 737,
+      "duplicateCount": 0
+    },
+    "realHumanOrHardwareValidation": false,
+    "implementationCommit": "f9f2b8e8c96f07ca15af9608684fe1cc5da10b0f",
+    "unityVersion": "2022.3.62f3c1",
+    "protectedAssetsUnchanged": true,
+    "sourceDiff": "source.diff",
+    "gitDiffCheckPassed": true,
+    "sourceFilesCurrent": [
+      {
+        "path": "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs",
+        "guid": "e9d6d7287bce49dca02e928b8e26325f",
+        "sha256": "7E18E90F9740C6AD59DAA4C0C304C8D8FDB9E65C05DE1DFC8FDF085225EE0D04"
+      },
+      {
+        "path": "Assets/VirtualHand/Tests/PlayMode/UpperLimbR62SpatialTargetFollowPlayModeTests.cs",
+        "guid": "c919b75d31a843608b769f86e12e181f",
+        "sha256": "F776B3383A3ABBF5C2A97E0413A054E87223C84C5A3EC34DF9863D63A414A6C5"
+      }
+    ],
+    "evidenceFileHashes": {
+      "evidence/R62/spatial-target-follow-runtime.json": "117126B062A73BF389B6B5EDC5CE10A563BEC2893C525AE20339DA305E117D7A",
+      "evidence/R62/delivery-report.md": "3DF1E53F985C82764C7500F11CEE31F4BA11C8F37E4016D8C7A0D1634FF2160A",
+      "evidence/R62/r62-playmode-tests.xml": "904B65E98473740CE7709039F86A9B05428B9463B53659C435CEABBC8FE5B2A7",
+      "evidence/R62/r59-regression-tests.xml": "2C87B07CDB9120D54379721FFD84C62B78B548CC5E95DD52DBC2C160F16E53F4",
+      "evidence/R62/r60-regression-tests.xml": "D83D0D79E846E356B1208D494F9F842E6C9EFCABD8E9D8AFFF10F808668B91C2",
+      "evidence/R62/spatial-target-loss-runtime.json": "EC3292E9C816CB02A3D1B8D033F5C23AD6C80983C00AD68FB71EB8D3D2A2B45A",
+      "evidence/R62/editmode-body-pose-tests.xml": "3AE7EFCE645E905E4EB5A0BCC83B19C8D7D63387D5AB549E912CACBEF73203D0",
+      "evidence/R62/source.diff": "2D88D1A6776F1E796CD5FC38E8AA99AA5BC4CC59827E3733B9211D3247FF1AD8"
+    }
+  }
+}

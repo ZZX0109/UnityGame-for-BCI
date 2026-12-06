@@ -1,0 +1,525 @@
+diff --git a/Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs b/Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs
+index bdd71ec..c674231 100644
+--- a/Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs
+@@ -119,0 +120,2 @@ namespace Neuralife.VirtualHand.UpperLimb
++        bool _leftTracksSpatialTarget;
++        bool _rightTracksSpatialTarget;
+@@ -558,0 +561 @@ namespace Neuralife.VirtualHand.UpperLimb
++                _leftTracksSpatialTarget = false;
+@@ -567,0 +571 @@ namespace Neuralife.VirtualHand.UpperLimb
++                _rightTracksSpatialTarget = false;
+@@ -744,0 +749 @@ namespace Neuralife.VirtualHand.UpperLimb
++                _leftTracksSpatialTarget = false;
+@@ -758,0 +764 @@ namespace Neuralife.VirtualHand.UpperLimb
++            _rightTracksSpatialTarget = false;
+@@ -768,0 +775,4 @@ namespace Neuralife.VirtualHand.UpperLimb
++        /// <summary>
++        /// Reaches the configured spatial target and follows its live transform
++        /// until a joint or explicit wrist target replaces it or motion is cancelled.
++        /// </summary>
+@@ -772,2 +782,6 @@ namespace Neuralife.VirtualHand.UpperLimb
+-            Transform target = side == SeatedHandSide.Left ? leftSpatialTarget :
+-                side == SeatedHandSide.Right ? rightSpatialTarget : null;
++            if (side != SeatedHandSide.Left && side != SeatedHandSide.Right)
++            {
++                RejectInput(side, "Spatial target reaching requires an explicit left or right side.");
++                return false;
++            }
++            Transform target = side == SeatedHandSide.Left ? leftSpatialTarget : rightSpatialTarget;
+@@ -778,0 +793,5 @@ namespace Neuralife.VirtualHand.UpperLimb
++            if (!IsFinite(target.position) || !target.rotation.IsFinite())
++            {
++                RejectInput(side, "The configured spatial target has a non-finite position or rotation.");
++                return false;
++            }
+@@ -786,5 +805,2 @@ namespace Neuralife.VirtualHand.UpperLimb
+-            Transform wrist = side == SeatedHandSide.Left ? bodyController.leftWrist :
+-                side == SeatedHandSide.Right ? bodyController.rightWrist : null;
+-            if (!wrist)
+-            {
+-                RejectInput(side, "The selected side has no bound wrist transform.");
++            Quaternion targetRotationReference = referenceFrame.ToReferenceRotation(target.rotation);
++            if (!TrySetWristTarget(side, targetBody, targetRotationReference, out result))
+@@ -792,3 +808,2 @@ namespace Neuralife.VirtualHand.UpperLimb
+-            }
+-            Quaternion targetRotationBody = referenceFrame.ToReferenceRotation(wrist.rotation);
+-            return TrySetWristTarget(side, targetBody, targetRotationBody, out result);
++            SetTracksSpatialTarget(side, true);
++            return true;
+@@ -934,0 +950 @@ namespace Neuralife.VirtualHand.UpperLimb
++            _leftTracksSpatialTarget = _rightTracksSpatialTarget = false;
+@@ -1053,0 +1070 @@ namespace Neuralife.VirtualHand.UpperLimb
++            _leftTracksSpatialTarget = _rightTracksSpatialTarget = false;
+@@ -1075 +1092,4 @@ namespace Neuralife.VirtualHand.UpperLimb
+-                ? previousReference.ToWorldPosition(_leftIkReferenceTarget) : Vector3.zero;
++                ? (_leftTracksSpatialTarget && leftSpatialTarget
++                    ? leftSpatialTarget.position
++                    : previousReference.ToWorldPosition(_leftIkReferenceTarget))
++                : Vector3.zero;
+@@ -1077 +1097,4 @@ namespace Neuralife.VirtualHand.UpperLimb
+-                ? previousReference.ToWorldRotation(_leftIkReferenceRotation) : Quaternion.identity;
++                ? (_leftTracksSpatialTarget && leftSpatialTarget
++                    ? leftSpatialTarget.rotation
++                    : previousReference.ToWorldRotation(_leftIkReferenceRotation))
++                : Quaternion.identity;
+@@ -1079 +1102,4 @@ namespace Neuralife.VirtualHand.UpperLimb
+-                ? previousReference.ToWorldPosition(_rightIkReferenceTarget) : Vector3.zero;
++                ? (_rightTracksSpatialTarget && rightSpatialTarget
++                    ? rightSpatialTarget.position
++                    : previousReference.ToWorldPosition(_rightIkReferenceTarget))
++                : Vector3.zero;
+@@ -1081 +1107,4 @@ namespace Neuralife.VirtualHand.UpperLimb
+-                ? previousReference.ToWorldRotation(_rightIkReferenceRotation) : Quaternion.identity;
++                ? (_rightTracksSpatialTarget && rightSpatialTarget
++                    ? rightSpatialTarget.rotation
++                    : previousReference.ToWorldRotation(_rightIkReferenceRotation))
++                : Quaternion.identity;
+@@ -1276,0 +1306,10 @@ namespace Neuralife.VirtualHand.UpperLimb
++            bool tracksSpatialTarget = isLeft
++                ? _leftTracksSpatialTarget : _rightTracksSpatialTarget;
++            Transform spatialTarget = isLeft ? leftSpatialTarget : rightSpatialTarget;
++            if (tracksSpatialTarget && (!spatialTarget ||
++                !IsFinite(spatialTarget.position) || !spatialTarget.rotation.IsFinite()))
++            {
++                CancelSpatialTargetFollow(side,
++                    "The active spatial target was lost or became invalid; the arm was held at its current pose.");
++                return false;
++            }
+@@ -1290,2 +1329,6 @@ namespace Neuralife.VirtualHand.UpperLimb
+-            Vector3 referenceTarget = isLeft ? _leftIkReferenceTarget : _rightIkReferenceTarget;
+-            Quaternion referenceRotation = isLeft ? _leftIkReferenceRotation : _rightIkReferenceRotation;
++            Vector3 referenceTarget = tracksSpatialTarget
++                ? referenceFrame.ToReferencePosition(spatialTarget.position)
++                : isLeft ? _leftIkReferenceTarget : _rightIkReferenceTarget;
++            Quaternion referenceRotation = tracksSpatialTarget
++                ? referenceFrame.ToReferenceRotation(spatialTarget.rotation)
++                : isLeft ? _leftIkReferenceRotation : _rightIkReferenceRotation;
+@@ -1318,0 +1362,5 @@ namespace Neuralife.VirtualHand.UpperLimb
++                if (tracksSpatialTarget)
++                {
++                    _leftIkReferenceTarget = referenceTarget;
++                    _leftIkReferenceRotation = referenceRotation;
++                }
+@@ -1331,0 +1380,5 @@ namespace Neuralife.VirtualHand.UpperLimb
++                if (tracksSpatialTarget)
++                {
++                    _rightIkReferenceTarget = referenceTarget;
++                    _rightIkReferenceRotation = referenceRotation;
++                }
+@@ -1341,0 +1395,29 @@ namespace Neuralife.VirtualHand.UpperLimb
++        void SetTracksSpatialTarget(SeatedHandSide side, bool tracks)
++        {
++            if (side == SeatedHandSide.Left) _leftTracksSpatialTarget = tracks;
++            else if (side == SeatedHandSide.Right) _rightTracksSpatialTarget = tracks;
++        }
++
++        void CancelSpatialTargetFollow(SeatedHandSide side, string reason)
++        {
++            if (side == SeatedHandSide.Left)
++            {
++                _leftTracksSpatialTarget = false;
++                _leftHasIkTarget = false;
++                _leftIkResult = default;
++                _leftIkStatus = UpperLimbIkStatus.InvalidInput;
++                leftTarget = _leftCurrent;
++                _leftVelocity = _leftAcceleration = default;
++            }
++            else if (side == SeatedHandSide.Right)
++            {
++                _rightTracksSpatialTarget = false;
++                _rightHasIkTarget = false;
++                _rightIkResult = default;
++                _rightIkStatus = UpperLimbIkStatus.InvalidInput;
++                rightTarget = _rightCurrent;
++                _rightVelocity = _rightAcceleration = default;
++            }
++            RejectInput(side, reason);
++        }
++
+@@ -1546 +1628,3 @@ namespace Neuralife.VirtualHand.UpperLimb
+-            float spatialTargetDistance = spatialTarget
++            bool hasSpatialTarget = spatialTarget && IsFinite(spatialTarget.position) &&
++                spatialTarget.rotation.IsFinite();
++            float spatialTargetDistance = hasSpatialTarget
+@@ -1548 +1631,0 @@ namespace Neuralife.VirtualHand.UpperLimb
+-            bool hasSpatialTarget = spatialTarget;
+@@ -2219,0 +2303 @@ namespace Neuralife.VirtualHand.UpperLimb
++                _leftTracksSpatialTarget = false;
+@@ -2233,0 +2318 @@ namespace Neuralife.VirtualHand.UpperLimb
++                _rightTracksSpatialTarget = false;
+@@ -2427,0 +2513,2 @@ namespace Neuralife.VirtualHand.UpperLimb
++        static bool IsFinite(Vector3 value) =>
++            IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z);
+diff --git a/Assets/VirtualHand/Tests/PlayMode/UpperLimbR62SpatialTargetFollowPlayModeTests.cs b/Assets/VirtualHand/Tests/PlayMode/UpperLimbR62SpatialTargetFollowPlayModeTests.cs
+new file mode 100644
+index 0000000..e885cac
+--- /dev/null
++++ b/Assets/VirtualHand/Tests/PlayMode/UpperLimbR62SpatialTargetFollowPlayModeTests.cs
+@@ -0,0 +1,349 @@
++#if UNITY_EDITOR
++using System;
++using System.Collections;
++using System.Collections.Generic;
++using System.IO;
++using NUnit.Framework;
++using UnityEditor;
++using UnityEngine;
++using UnityEngine.TestTools;
++using Object = UnityEngine.Object;
++using Neuralife.VirtualHand.Body;
++using Neuralife.VirtualHand.UpperLimb;
++
++namespace Neuralife.VirtualHand.PlayTests
++{
++    public sealed class UpperLimbR62SpatialTargetFollowPlayModeTests
++    {
++        const string BodyPrefabPath = "Assets/StreetCrossing/Resources/FirstPersonFullBody.prefab";
++        const string HandsPrefabPath = "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab";
++        const string BaselineCommit = "2f9a8585dba881ad6f9b32a16aa8123a73a4b264";
++
++        GameObject _root;
++        FullBodyPoseController _body;
++        BilateralUpperLimbController _controller;
++        float _previousCaptureDelta;
++        bool _captureDeltaChanged;
++
++        [UnitySetUp]
++        public IEnumerator SetUp()
++        {
++            _previousCaptureDelta = Time.captureDeltaTime;
++            Time.captureDeltaTime = 1f / 60f;
++            _captureDeltaChanged = true;
++
++            GameObject bodyPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(BodyPrefabPath);
++            GameObject handsPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(HandsPrefabPath);
++            Assert.IsNotNull(bodyPrefab, "The saved Game03 full-body prefab is missing.");
++            Assert.IsNotNull(handsPrefab, "The saved Elena first-person hands prefab is missing.");
++
++            _root = new GameObject("R62 live spatial target test");
++            GameObject bodyInstance = Object.Instantiate(bodyPrefab, _root.transform);
++            GameObject handsInstance = Object.Instantiate(handsPrefab, _root.transform);
++            _body = bodyInstance.GetComponentInChildren<FullBodyPoseController>(true);
++            VirtualHandHost host = handsInstance.GetComponent<VirtualHandHost>();
++            HandInputRouter router = handsInstance.GetComponent<HandInputRouter>();
++            Assert.IsNotNull(_body);
++            Assert.IsNotNull(host);
++            Assert.IsNotNull(router);
++            Assert.IsNotNull(_body.leftWrist);
++            Assert.IsNotNull(_body.rightWrist);
++
++            _body.ApplyPose(FullBodyPoseController.PoseNaturalSeated);
++            _body.blendPoseTransitions = true;
++            _body.poseTransitionDurationSeconds = 0.25f;
++            router.providers = new IHandPoseProvider[]
++            {
++                handsInstance.AddComponent<R59InactiveHandPoseProvider>()
++            };
++
++            _controller = _root.AddComponent<BilateralUpperLimbController>();
++            _controller.bodyController = _body;
++            _controller.handHost = host;
++            _controller.bodySpace = _body.bodySpace ? _body.bodySpace : _body.transform;
++            _controller.trackingOrigin = handsInstance.transform;
++            _controller.applyNaturalSeatedPoseOnStart = true;
++            _controller.preventProxyPenetration = false;
++            _controller.maximumJointSpeedDegPerSecond = 1000f;
++            _controller.maximumJointAccelerationDegPerSecondSquared = 10000f;
++
++            yield return null;
++            yield return null;
++            Assert.IsTrue(_controller.IsReady, _controller.LastAdmissionError);
++            for (int i = 0; i < 30; i++) yield return null;
++        }
++
++        [UnityTest]
++        public IEnumerator SpatialTargetFollowsLiveTransformPerSideAndDirectWristTargetRemainsFixed()
++        {
++            Transform leftTarget = CreateTarget("R62 left live spatial target");
++            Transform rightTarget = CreateTarget("R62 right live spatial target");
++            _controller.leftSpatialTarget = leftTarget;
++            _controller.rightSpatialTarget = rightTarget;
++
++            UpperLimbJointAngles leftInitialGoal = _controller.LeftCurrent;
++            leftInitialGoal.shoulderFlexionDeg += 12f;
++            leftInitialGoal.shoulderAbductionDeg += 4f;
++            UpperLimbJointAngles rightInitialGoal = _controller.RightCurrent;
++            rightInitialGoal.shoulderFlexionDeg += 11f;
++            rightInitialGoal.shoulderAbductionDeg -= 4f;
++            SetTargetPose(leftTarget, SeatedHandSide.Left, leftInitialGoal);
++            SetTargetPose(rightTarget, SeatedHandSide.Right, rightInitialGoal);
++
++            Assert.IsTrue(_controller.TryReachSpatialTarget(
++                SeatedHandSide.Left, out UpperLimbIkResult leftInitialResult),
++                _controller.LastAdmissionError);
++            Assert.IsTrue(_controller.TryReachSpatialTarget(
++                SeatedHandSide.Right, out UpperLimbIkResult rightInitialResult),
++                _controller.LastAdmissionError);
++            Assert.IsTrue(leftInitialResult.IsValid, leftInitialResult.status.ToString());
++            Assert.IsTrue(rightInitialResult.IsValid, rightInitialResult.status.ToString());
++            for (int i = 0; i < 70; i++) yield return null;
++
++            float toleranceM = _controller.ikOptions.positionToleranceM + 0.002f;
++            float orientationToleranceDeg = _controller.ikOptions.orientationToleranceDeg + 0.1f;
++            float leftInitialResidualM = Vector3.Distance(_body.leftWrist.position, leftTarget.position);
++            float rightInitialResidualM = Vector3.Distance(_body.rightWrist.position, rightTarget.position);
++            float leftInitialOrientationResidualDeg = Quaternion.Angle(_body.leftWrist.rotation, leftTarget.rotation);
++            float rightInitialOrientationResidualDeg = Quaternion.Angle(_body.rightWrist.rotation, rightTarget.rotation);
++            Assert.That(leftInitialResidualM, Is.LessThan(toleranceM));
++            Assert.That(rightInitialResidualM, Is.LessThan(toleranceM));
++            Assert.That(leftInitialOrientationResidualDeg, Is.LessThan(orientationToleranceDeg));
++            Assert.That(rightInitialOrientationResidualDeg, Is.LessThan(orientationToleranceDeg));
++            Vector3 rightBeforeLeftRetarget = _body.rightWrist.position;
++            Vector3 leftBeforeRetarget = _body.leftWrist.position;
++            float leftUpperArmLengthBefore = Vector3.Distance(_body.leftUpperArm.position, _body.leftElbow.position);
++            float leftForearmLengthBefore = Vector3.Distance(_body.leftElbow.position, _body.leftWrist.position);
++            float rightUpperArmLengthBefore = Vector3.Distance(_body.rightUpperArm.position, _body.rightElbow.position);
++            float rightForearmLengthBefore = Vector3.Distance(_body.rightElbow.position, _body.rightWrist.position);
++
++            UpperLimbJointAngles leftMovedGoal = _controller.LeftCurrent;
++            leftMovedGoal.shoulderFlexionDeg += 12f;
++            leftMovedGoal.shoulderAbductionDeg += 4f;
++            SetTargetPose(leftTarget, SeatedHandSide.Left, leftMovedGoal);
++            for (int i = 0; i < 70; i++) yield return null;
++
++            float leftFollowDisplacementM = Vector3.Distance(_body.leftWrist.position, leftBeforeRetarget);
++            float leftMovedTargetResidualM = Vector3.Distance(_body.leftWrist.position, leftTarget.position);
++            float leftMovedTargetOrientationResidualDeg = Quaternion.Angle(
++                _body.leftWrist.rotation, leftTarget.rotation);
++            float rightDriftDuringLeftFollowM = Vector3.Distance(_body.rightWrist.position, rightBeforeLeftRetarget);
++            Assert.That(leftFollowDisplacementM, Is.GreaterThan(0.02f));
++            Assert.That(leftMovedTargetResidualM, Is.LessThan(toleranceM));
++            Assert.That(leftMovedTargetOrientationResidualDeg, Is.LessThan(orientationToleranceDeg));
++            Assert.That(rightDriftDuringLeftFollowM, Is.LessThan(0.001f));
++
++            UpperLimbJointAngles directGoal = _controller.LeftCurrent;
++            directGoal.shoulderFlexionDeg += 6f;
++            directGoal.shoulderAbductionDeg -= 3f;
++            Pose directTarget = GetWorldPose(SeatedHandSide.Left, directGoal);
++            UpperLimbTargetReferenceFrame bodyReference =
++                UpperLimbTargetReferenceFrame.FromTransform(_controller.bodySpace);
++            Assert.IsTrue(_controller.TrySetWristTarget(
++                SeatedHandSide.Left,
++                bodyReference.ToReferencePosition(directTarget.position),
++                bodyReference.ToReferenceRotation(directTarget.rotation),
++                out UpperLimbIkResult directResult), _controller.LastAdmissionError);
++            Assert.IsTrue(directResult.IsValid, directResult.status.ToString());
++            for (int i = 0; i < 70; i++) yield return null;
++
++            float directTargetResidualM = Vector3.Distance(_body.leftWrist.position, directTarget.position);
++            float directTargetOrientationResidualDeg = Quaternion.Angle(
++                _body.leftWrist.rotation, directTarget.rotation);
++            Assert.That(directTargetResidualM, Is.LessThan(toleranceM));
++            Assert.That(directTargetOrientationResidualDeg, Is.LessThan(orientationToleranceDeg));
++            UpperLimbJointAngles decoyGoal = _controller.LeftCurrent;
++            decoyGoal.shoulderFlexionDeg += 10f;
++            decoyGoal.shoulderAbductionDeg += 4f;
++            SetTargetPose(leftTarget, SeatedHandSide.Left, decoyGoal);
++            for (int i = 0; i < 45; i++) yield return null;
++
++            float directSnapshotResidualM = Vector3.Distance(_body.leftWrist.position, directTarget.position);
++            float directSnapshotOrientationResidualDeg = Quaternion.Angle(
++                _body.leftWrist.rotation, directTarget.rotation);
++            float decoyMarkerSeparationM = Vector3.Distance(_body.leftWrist.position, leftTarget.position);
++            Assert.That(directSnapshotResidualM, Is.LessThan(toleranceM));
++            Assert.That(directSnapshotOrientationResidualDeg, Is.LessThan(orientationToleranceDeg));
++            Assert.That(decoyMarkerSeparationM, Is.GreaterThan(0.02f));
++
++            float leftUpperArmLengthDriftM = Mathf.Abs(
++                Vector3.Distance(_body.leftUpperArm.position, _body.leftElbow.position) - leftUpperArmLengthBefore);
++            float leftForearmLengthDriftM = Mathf.Abs(
++                Vector3.Distance(_body.leftElbow.position, _body.leftWrist.position) - leftForearmLengthBefore);
++            float rightUpperArmLengthDriftM = Mathf.Abs(
++                Vector3.Distance(_body.rightUpperArm.position, _body.rightElbow.position) - rightUpperArmLengthBefore);
++            float rightForearmLengthDriftM = Mathf.Abs(
++                Vector3.Distance(_body.rightElbow.position, _body.rightWrist.position) - rightForearmLengthBefore);
++            Assert.That(leftUpperArmLengthDriftM, Is.LessThan(0.001f));
++            Assert.That(leftForearmLengthDriftM, Is.LessThan(0.001f));
++            Assert.That(rightUpperArmLengthDriftM, Is.LessThan(0.001f));
++            Assert.That(rightForearmLengthDriftM, Is.LessThan(0.001f));
++
++            WriteEvidence(new R62SpatialTargetEvidence
++            {
++                baselineCommit = BaselineCommit,
++                unityVersion = Application.unityVersion,
++                simulatedSoftwareOnly = true,
++                bodyPrefabPath = BodyPrefabPath,
++                handsPrefabPath = HandsPrefabPath,
++                leftInitialIkStatus = leftInitialResult.status.ToString(),
++                rightInitialIkStatus = rightInitialResult.status.ToString(),
++                directIkStatus = directResult.status.ToString(),
++                positionToleranceM = _controller.ikOptions.positionToleranceM,
++                orientationToleranceDeg = _controller.ikOptions.orientationToleranceDeg,
++                leftInitialResidualM = leftInitialResidualM,
++                rightInitialResidualM = rightInitialResidualM,
++                leftInitialOrientationResidualDeg = leftInitialOrientationResidualDeg,
++                rightInitialOrientationResidualDeg = rightInitialOrientationResidualDeg,
++                leftFollowDisplacementM = leftFollowDisplacementM,
++                leftMovedTargetResidualM = leftMovedTargetResidualM,
++                leftMovedTargetOrientationResidualDeg = leftMovedTargetOrientationResidualDeg,
++                rightDriftDuringLeftFollowM = rightDriftDuringLeftFollowM,
++                directTargetResidualM = directTargetResidualM,
++                directTargetOrientationResidualDeg = directTargetOrientationResidualDeg,
++                directSnapshotResidualM = directSnapshotResidualM,
++                directSnapshotOrientationResidualDeg = directSnapshotOrientationResidualDeg,
++                decoyMarkerSeparationM = decoyMarkerSeparationM,
++                leftUpperArmLengthDriftM = leftUpperArmLengthDriftM,
++                leftForearmLengthDriftM = leftForearmLengthDriftM,
++                rightUpperArmLengthDriftM = rightUpperArmLengthDriftM,
++                rightForearmLengthDriftM = rightForearmLengthDriftM
++            });
++        }
++
++        [UnityTest]
++        public IEnumerator LostSpatialTargetCancelsFollowAndHoldsTheCurrentWristPose()
++        {
++            Transform leftTarget = CreateTarget("R62 target to remove");
++            _controller.leftSpatialTarget = leftTarget;
++            UpperLimbJointAngles goal = _controller.LeftCurrent;
++            goal.shoulderFlexionDeg += 12f;
++            goal.shoulderAbductionDeg += 5f;
++            SetTargetPose(leftTarget, SeatedHandSide.Left, goal);
++            Assert.IsTrue(_controller.TryReachSpatialTarget(
++                SeatedHandSide.Left, out UpperLimbIkResult result), _controller.LastAdmissionError);
++            Assert.IsTrue(result.IsValid, result.status.ToString());
++            for (int i = 0; i < 70; i++) yield return null;
++
++            var controlEvents = new List<UpperLimbControlEvent>();
++            _controller.ControlEventProduced += controlEvents.Add;
++            Vector3 wristBeforeLoss = _body.leftWrist.position;
++            Object.Destroy(leftTarget.gameObject);
++            _controller.leftSpatialTarget = null;
++            for (int i = 0; i < 30; i++) yield return null;
++
++            float wristHoldDriftM = Vector3.Distance(_body.leftWrist.position, wristBeforeLoss);
++            Assert.That(wristHoldDriftM, Is.LessThan(0.001f));
++            Assert.IsTrue(_controller.TryGetMotionFrame(
++                SeatedHandSide.Left, out UpperLimbMotionFrame frame));
++            Assert.IsFalse(frame.hasEndEffectorTarget,
++                "Removing a followed target should cancel IK instead of chasing its stale last pose.");
++            Assert.IsTrue(controlEvents.Exists(e => e.eventKind == UpperLimbControlEventKind.InputRejected &&
++                e.side == SeatedHandSide.Left && e.reason.Contains("spatial target was lost")),
++                "Target loss should be traceable as a rejected tracking update.");
++
++            string directory = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "evidence", "R62"));
++            Directory.CreateDirectory(directory);
++            File.WriteAllText(Path.Combine(directory, "spatial-target-loss-runtime.json"),
++                JsonUtility.ToJson(new R62SpatialTargetLossEvidence
++                {
++                    baselineCommit = BaselineCommit,
++                    unityVersion = Application.unityVersion,
++                    simulatedSoftwareOnly = true,
++                    lostTargetRejected = true,
++                    hasEndEffectorTargetAfterLoss = frame.hasEndEffectorTarget,
++                    wristHoldDriftM = wristHoldDriftM
++                }, true));
++        }
++
++        [UnityTearDown]
++        public IEnumerator TearDown()
++        {
++            if (_captureDeltaChanged)
++            {
++                Time.captureDeltaTime = _previousCaptureDelta;
++                _captureDeltaChanged = false;
++            }
++            if (_root) Object.Destroy(_root);
++            yield return null;
++            _root = null;
++            _body = null;
++        }
++
++        Transform CreateTarget(string name)
++        {
++            var target = new GameObject(name).transform;
++            target.SetParent(_root.transform, false);
++            return target;
++        }
++
++        void SetTargetPose(Transform target, SeatedHandSide side, UpperLimbJointAngles angles)
++        {
++            Pose pose = GetWorldPose(side, angles);
++            target.SetPositionAndRotation(pose.position, pose.rotation);
++        }
++
++        Pose GetWorldPose(SeatedHandSide side, UpperLimbJointAngles angles)
++        {
++            Assert.IsTrue(_body.TryGetUpperLimbGeometry(side, out UpperLimbArmGeometry geometry));
++            Assert.IsTrue(UpperLimbKinematics.TryForward(
++                geometry, angles, _controller.romProfile, out UpperLimbKinematicPose pose, out _));
++            Transform space = _body.bodySpace ? _body.bodySpace : _body.transform;
++            return new Pose(
++                UpperLimbCoordinateFrames.BodyToWorldPosition(space, pose.wristPositionBodyM),
++                UpperLimbCoordinateFrames.BodyToWorldRotation(space, pose.wristRotationBody));
++        }
++
++        static void WriteEvidence(R62SpatialTargetEvidence evidence)
++        {
++            string directory = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "evidence", "R62"));
++            Directory.CreateDirectory(directory);
++            File.WriteAllText(Path.Combine(directory, "spatial-target-follow-runtime.json"),
++                JsonUtility.ToJson(evidence, true));
++        }
++    }
++
++    [Serializable]
++    public sealed class R62SpatialTargetEvidence
++    {
++        public string baselineCommit;
++        public string unityVersion;
++        public bool simulatedSoftwareOnly;
++        public string bodyPrefabPath;
++        public string handsPrefabPath;
++        public string leftInitialIkStatus;
++        public string rightInitialIkStatus;
++        public string directIkStatus;
++        public float positionToleranceM;
++        public float orientationToleranceDeg;
++        public float leftInitialResidualM;
++        public float rightInitialResidualM;
++        public float leftInitialOrientationResidualDeg;
++        public float rightInitialOrientationResidualDeg;
++        public float leftFollowDisplacementM;
++        public float leftMovedTargetResidualM;
++        public float leftMovedTargetOrientationResidualDeg;
++        public float rightDriftDuringLeftFollowM;
++        public float directTargetResidualM;
++        public float directTargetOrientationResidualDeg;
++        public float directSnapshotResidualM;
++        public float directSnapshotOrientationResidualDeg;
++        public float decoyMarkerSeparationM;
++        public float leftUpperArmLengthDriftM;
++        public float leftForearmLengthDriftM;
++        public float rightUpperArmLengthDriftM;
++        public float rightForearmLengthDriftM;
++    }
++
++    [Serializable]
++    public sealed class R62SpatialTargetLossEvidence
++    {
++        public string baselineCommit;
++        public string unityVersion;
++        public bool simulatedSoftwareOnly;
++        public bool lostTargetRejected;
++        public bool hasEndEffectorTargetAfterLoss;
++        public float wristHoldDriftM;
++    }
++}
++#endif
+diff --git a/Assets/VirtualHand/Tests/PlayMode/UpperLimbR62SpatialTargetFollowPlayModeTests.cs.meta b/Assets/VirtualHand/Tests/PlayMode/UpperLimbR62SpatialTargetFollowPlayModeTests.cs.meta
+new file mode 100644
+index 0000000..cda6b8c
+--- /dev/null
++++ b/Assets/VirtualHand/Tests/PlayMode/UpperLimbR62SpatialTargetFollowPlayModeTests.cs.meta
+@@ -0,0 +1,11 @@
++fileFormatVersion: 2
++guid: c919b75d31a843608b769f86e12e181f
++MonoImporter:
++  externalObjects: {}
++  serializedVersion: 2
++  defaultReferences: []
++  executionOrder: 0
++  icon: {instanceID: 0}
++  userData:
++  assetBundleName:
++  assetBundleVariant:
