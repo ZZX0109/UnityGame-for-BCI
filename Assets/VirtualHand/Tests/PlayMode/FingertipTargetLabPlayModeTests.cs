@@ -430,7 +430,19 @@ namespace Neuralife.VirtualHand.PlayTests
                 "the left-hand target must be solver-reachable before the Router accepts it: " +
                 Summarize(_bridge.Left));
 
-            yield return RunRoute(30);
+            // Batchmode frame duration varies across a full suite. Wait for
+            // the actual endpoints to converge, with a fixed frame ceiling,
+            // rather than treating 30 unusually fast frames as elapsed time.
+            for (int frame = 0; frame < 300; frame++)
+            {
+                yield return null;
+                _bridge.Right.RefreshObservedStatus();
+                _bridge.Left.RefreshObservedStatus();
+                if (ResidualOf(_bridge.Right, 1) <= 0.01f &&
+                    ResidualOf(_bridge.Right, 2) <= 0.01f &&
+                    ResidualOf(_bridge.Left, 2) <= 0.01f)
+                    break;
+            }
 
             // Route consumed the bridge proposal for both sides.
             Assert.That(_router.ActiveProviderRight, Is.EqualTo((IHandPoseProvider)_bridge),
@@ -481,7 +493,8 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(rResidual, Is.LessThan(0.01f),
                 "the right index target is REACHED by the solver (residual " +
                 rResidual.ToString("F4") + " m; the r11 mismatch was the " +
-                "world-vs-rig-root frame boundary, fixed in the lab)");
+                "world-vs-rig-root frame boundary, fixed in the lab); " +
+                Summarize(_bridge.Right));
             Assert.That(lResidual, Is.LessThan(0.01f),
                 "the left middle target is REACHED by the solver (residual " +
                 lResidual.ToString("F4") + " m)");
