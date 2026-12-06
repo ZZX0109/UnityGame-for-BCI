@@ -117,15 +117,15 @@ namespace Neuralife.VirtualHand.H06
             if (!pose.IsWithinRom(RomLimitRad))
                 throw new ArgumentOutOfRangeException(nameof(pose),
                     "anatomical channels must stay inside the ROM cone with a tiny residual");
+            Vector3 twistAxis = _calibration.TwistAxis.normalized;
+            Vector3 flexionAxis = _calibration.FlexionAxis.normalized;
+            Vector3 radialUlnarAxis = Vector3.Cross(twistAxis, flexionAxis).normalized;
             Quaternion twist = Quaternion.AngleAxis(
-                (float)(pose.PronationSupinationRad * 180.0 / Math.PI),
-                _calibration.TwistAxis);
+                (float)(pose.PronationSupinationRad * 180.0 / Math.PI), twistAxis);
             Quaternion feSwing = Quaternion.AngleAxis(
-                (float)(pose.FlexionExtensionRad * 180.0 / Math.PI),
-                _calibration.FlexionAxis);
+                (float)(pose.FlexionExtensionRad * 180.0 / Math.PI), flexionAxis);
             Quaternion ruSwing = Quaternion.AngleAxis(
-                (float)(pose.RadialUlnarRad * 180.0 / Math.PI),
-                Vector3.Cross(_calibration.TwistAxis, _calibration.FlexionAxis));
+                (float)(pose.RadialUlnarRad * 180.0 / Math.PI), radialUlnarAxis);
             // r2 (hour20): the composed command is expressed against the
             // calibrated NEUTRAL pose - DecomposePose removes NeutralLocal
             // before peeling, so composition must apply it first.
@@ -133,18 +133,13 @@ namespace Neuralife.VirtualHand.H06
         }
 
         /// <summary>
-
-        /// <summary>
         /// Decomposes a current local rotation against the neutral
-        /// calibration into PS/FE/RU + residual. r1 final form: the PS
-        /// angle is the unique root (inside the ROM) of
-        ///   twistComponent(PS) = 0
-        /// where twistComponent(PS) is the twist-axis component of
-        /// inverse(RotPS(PS)) * rel - a one-dimensional root-find on the
-        /// real rig data (scan + bisection, deterministic). Once PS is
-        /// fixed, the remainder x = inverse(PS) * rel is FE * RU in the
-        /// planar span of feAxis/ruAxis, and the two channel angles come
-        /// out of the standard atan2 projection. The reconstruction
+        /// calibration into PS/FE/RU + residual. The PS root is solved in
+        /// closed form from its scalar sinusoidal projection; FE/RU
+        /// cross-coupling is then refined by a bounded fixed-point loop.
+        /// Once PS is fixed, the remainder x = inverse(PS) * rel is FE * RU
+        /// in the planar span of feAxis/ruAxis, and the two channel angles
+        /// come out of standard atan2 projections. The reconstruction
         /// residual is reported; anything the solver cannot close keeps
         /// the entry honest via that residual.
         /// </summary>
@@ -153,14 +148,15 @@ namespace Neuralife.VirtualHand.H06
             Quaternion rel = Quaternion.Inverse(_calibration.NeutralLocal) * currentLocal;
             rel = Quaternion.Slerp(Quaternion.identity, rel, 1f); // normalize-safe
 
-            Vector3 twistAxis = _calibration.TwistAxis;
-            Vector3 feAxis = _calibration.FlexionAxis;
+            Vector3 twistAxis = _calibration.TwistAxis.normalized;
+            Vector3 feAxis = _calibration.FlexionAxis.normalized;
             Vector3 ruAxis = Vector3.Cross(twistAxis, feAxis).normalized;
 
-            // Root-find the PS angle: twistComponent(PS) == crossTerm.
-            // The cross term sin(f/2)*sin(r/2)*(feAxis x ruAxis . twistAxis)
-            // depends on the FE/RU that depend on PS - a fixed-point loop
-            // over the correction (usually 3-5 iterations to 1e-9).
+            // Solve twistComponent(PS) == crossTerm. For h=PS/2,
+            // twistComponent = A*cos(h) - W*sin(h), so each correction is
+            // a constant-time closed-form solve instead of scanning 7201
+            // angles. The FE/RU cross term still uses a bounded fixed-point
+            // loop (usually 3-5 iterations to 1e-9).
             double crossTerm = 0.0;
             double psDeg = double.NaN;
             double feFinal = 0, ruFinal = 0;
@@ -233,37 +229,55 @@ namespace Neuralife.VirtualHand.H06
 
         static double SolvePsRoot(Quaternion rel, Vector3 twistAxis, double crossTarget)
         {
-            double lo = -360.0, hi = 360.0;
-            double prev = TwistComponent(lo, rel, twistAxis) - crossTarget;
-            double step = 0.1;
-            for (double deg = lo + step; deg <= hi + 1e-9; deg += step)
+            Vector3 axisUnit = twistAxis.normalized;
+            double axisLength = twistAxis.magnitude;
+            Vector3 relVector = new Vector3(rel.x, rel.y, rel.z);
+            double axisComponent = Vector3.Dot(axisUnit, relVector) * axisLength;
+            double scalarComponent = rel.w * axisLength;
+            double amplitude = Math.Sqrt(axisComponent * axisComponent +
+                                         scalarComponent * scalarComponent);
+            if (double.IsNaN(amplitude) || double.IsInfinity(amplitude) ||
+                amplitude < 1e-12 || double.IsNaN(crossTarget) ||
+                double.IsInfinity(crossTarget))
+                return double.NaN;
+
+            double normalizedTarget = crossTarget / amplitude;
+            if (normalizedTarget < -1.0 - 1e-10 ||
+                normalizedTarget > 1.0 + 1e-10)
+                return double.NaN;
+            normalizedTarget = Math.Clamp(normalizedTarget, -1.0, 1.0);
+
+            // A*cos(h)-W*sin(h) = R*cos(h+phase). The equation has two
+            // solution families per 2pi period; choose the lowest valid PS
+            // inside the software ROM, matching the old ascending scan's
+            // deterministic branch choice.
+            double alpha = Math.Acos(normalizedTarget);
+            double phase = Math.Atan2(scalarComponent, axisComponent);
+            double best = double.NaN;
+            const double twoPi = Math.PI * 2.0;
+            const double rangeTolerance = 1e-10;
+            for (int turn = -2; turn <= 2; turn++)
             {
-                double cur = TwistComponent(deg, rel, twistAxis) - crossTarget;
-                if (prev * cur <= 0.0 && Math.Abs(prev - cur) > 1e-15)
-                {
-                    double a = deg - step, b = deg;
-                    double fa = prev;
-                    for (int k = 0; k < 60; k++)
-                    {
-                        double mid = (a + b) / 2.0;
-                        double m = TwistComponent(mid, rel, twistAxis) - crossTarget;
-                        if (fa * m <= 0.0) b = mid;
-                        else { a = mid; fa = m; }
-                    }
-                    double candidate = (a + b) / 2.0;
-                    double rad = candidate * Math.PI / 180.0;
-                    if (Math.Abs(rad) <= RomLimitRad) return rad;
-                }
-                prev = cur;
+                ConsiderPsRoot(2.0 * (alpha - phase + turn * twoPi),
+                    rangeTolerance, ref best);
+                ConsiderPsRoot(2.0 * (-alpha - phase + turn * twoPi),
+                    rangeTolerance, ref best);
             }
-            return double.NaN;
+            return best;
         }
 
-        static double TwistComponent(double psDeg, Quaternion rel, Vector3 twistAxis)
+        static void ConsiderPsRoot(double candidateRad, double rangeTolerance,
+                                   ref double best)
         {
-            Quaternion psQ = Quaternion.AngleAxis((float)psDeg, twistAxis);
-            Quaternion x = Quaternion.Inverse(psQ) * rel;
-            return Vector3.Dot(twistAxis, new Vector3(x.x, x.y, x.z));
+            if (double.IsNaN(candidateRad) || double.IsInfinity(candidateRad) ||
+                candidateRad < -RomLimitRad - rangeTolerance ||
+                candidateRad > RomLimitRad + rangeTolerance)
+                return;
+
+            candidateRad = Math.Max(-RomLimitRad,
+                Math.Min(RomLimitRad, candidateRad));
+            if (double.IsNaN(best) || candidateRad < best)
+                best = candidateRad;
         }
 
         /// <summary>

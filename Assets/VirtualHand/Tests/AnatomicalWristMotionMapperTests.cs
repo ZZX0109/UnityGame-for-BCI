@@ -76,6 +76,46 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void MixedAxesGridAndAntipodalQuaternion_CloseWithinResidualLimit()
+        {
+            var mapper = new AnatomicalWristMotionMapper(Cal(),
+                AnatomicalWristMotionMapper.ProvenanceBone);
+            var poses = new[]
+            {
+                new AnatomicalWristPose
+                {
+                    PronationSupinationRad = -0.9,
+                    FlexionExtensionRad = 0.65,
+                    RadialUlnarRad = -0.55,
+                },
+                new AnatomicalWristPose
+                {
+                    PronationSupinationRad = 1.3,
+                    FlexionExtensionRad = -0.8,
+                    RadialUlnarRad = 0.6,
+                },
+            };
+
+            foreach (var expected in poses)
+            {
+                Quaternion composed = mapper.ComposeCommand(expected);
+                var reconstructed = mapper.DecomposePose(composed);
+                Assert.That(reconstructed.ResidualRad, Is.LessThan(1e-3),
+                    "mixed-axis composition must close inside the configured residual gate");
+                Assert.That(Math.Abs(reconstructed.FlexionExtensionRad -
+                                     expected.FlexionExtensionRad), Is.LessThan(0.01));
+                Assert.That(Math.Abs(reconstructed.RadialUlnarRad -
+                                     expected.RadialUlnarRad), Is.LessThan(0.01));
+
+                var antipodal = new Quaternion(-composed.x, -composed.y,
+                    -composed.z, -composed.w);
+                var equivalent = mapper.DecomposePose(antipodal);
+                Assert.That(equivalent.ResidualRad, Is.LessThan(1e-3),
+                    "q and -q represent the same wrist orientation");
+            }
+        }
+
+        [Test]
         public void RomViolation_IsRefused()
         {
             var mapper = new AnatomicalWristMotionMapper(Cal(),
