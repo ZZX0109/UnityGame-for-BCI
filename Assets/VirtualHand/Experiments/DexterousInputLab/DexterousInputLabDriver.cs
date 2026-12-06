@@ -62,12 +62,11 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
 
         /// <summary>
         /// Begins a scored text trial against the declared reference. The
-        /// reference may be any user-chosen text, but ONLY the 26 letters
-        /// of the frozen QWERTY grid can be typed in this lab build
-        /// (r4, review hour12: space, punctuation and function keys are
-        /// outside the frozen grid and are refused - the metrics honestly
-        /// report a letters-only capability). The trial clock is monotonic
-        /// and starts at zero.
+        /// typable capability is the lab's real one (r5, review hour13):
+        /// the 26 letters of the frozen QWERTY grid via letter tips plus
+        /// SPACE via the accepted thumb channel; punctuation and other
+        /// function keys are refused. Free text = any letter/space string.
+        /// The trial clock is monotonic and starts at zero.
         /// </summary>
         public void BeginTextTrial(string referenceText)
         {
@@ -118,8 +117,15 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
                     "kind must be Down or Up", nameof(kind));
             // r3: an OFF-GRID key is a TYPED REFUSED FRAME (return false),
             // not an exception - the clock/activation counters never move.
-            bool onGrid = IsOnFrozenGrid(key);
-            if (!onGrid) return false;
+            // r5 (review hour13): SPACE rides the accepted thumb channel
+            // (thumbs hold space only - KeyboardContactIngress.HandleThumbDown
+            // validates it by identity); the 26 letters stay on the frozen
+            // A-Z grid. Any other key (punctuation, function keys outside
+            // the lab's targets) is a refusal, never a silent miss.
+            bool thumbSpace = key == ' ' &&
+                              tip.Finger == FingertipIdentity.Kind.Thumb;
+            if (key != ' ' && !IsOnFrozenGrid(key)) return false;
+            if (key == ' ' && !thumbSpace) return false;
 
             // r4 (review hour12): NOTHING is committed before the consumer's
             // verdict - the frame is submitted first and the timing state
@@ -135,6 +141,57 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
             _lastEventTime = nowSeconds;
             _keyActivations++;
             return true;
+        }
+
+        int _cancelEpoch;
+
+        /// <summary>
+        /// r5 (review hour13): submits an EPOCH-SWITCH frame - the accepted
+        /// ingress treats a declared source switch as a typed cancel of
+        /// EVERY live episode ("holds never leak across sources"), freeing
+        /// the channels without any Up. The frame carries no press, so a
+        /// cancel adds no text and counts no key; the trial clock still
+        /// advances (an accepted user action).
+        /// </summary>
+        public bool SubmitCancel(SeatedHandSide side, FingertipIdentity tip,
+            double nowSeconds)
+        {
+            if (!_trialActive)
+                throw new InvalidOperationException("no active trial");
+            if (double.IsNaN(nowSeconds) || double.IsInfinity(nowSeconds))
+                throw new ArgumentException("trial clock must be finite", nameof(nowSeconds));
+            if (nowSeconds < _lastEventTime)
+                throw new ArgumentException(
+                    "the trial clock is monotonic; event times cannot go backwards",
+                    nameof(nowSeconds));
+            if (tip.Side == FingertipIdentity.HandSide.Left && side != SeatedHandSide.Left
+                || tip.Side == FingertipIdentity.HandSide.Right && side != SeatedHandSide.Right)
+                throw new ArgumentException(
+                    "tip side and frame side must agree", nameof(tip));
+
+            var frame = new HandTrackingFrame
+            {
+                timestamp = nowSeconds,
+                side = side,
+                trackingOriginId = "manual-lab",
+                inputSource = "MANUAL",
+                // a UNIQUE epoch per cancel: each call is a new declared
+                // source switch, so the ingress always runs its typed
+                // CancelAllLiveEpisodes
+                sourceSwitchReason = "manual-cancel-" + (++_cancelEpoch),
+                validityWindow = 1.0,
+                jointPoses = new Pose[32],
+                jointValidity = new bool[32],
+            };
+            for (int kind = 0; kind < 5; kind++)
+            {
+                int slot = DistalJointSlot((FingertipIdentity.Kind)kind);
+                frame.jointPoses[slot] = new Pose(KeyWorld('Q', -0.02f), Quaternion.identity);
+                frame.jointValidity[slot] = true;
+            }
+            bool accepted = _bridge.SubmitAuthorizedFrame(frame);
+            if (accepted) _lastEventTime = nowSeconds;
+            return accepted;
         }
 
         /// <summary>r3: whether the key sits on the frozen QWERTY grid.</summary>
@@ -177,8 +234,8 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
                 // the depth sign (pressed = BELOW the board plane).
                 bool isPressedTip = (int)tip.Finger == kind && pressed;
                 Vector3 world = isPressedTip
-                    ? KeyWorld(key, 0.006f)
-                    : KeyWorld(key, -0.02f);
+                    ? KeySurface(key, 0.006f)
+                    : KeySurface(key, -0.02f);
                 frame.jointPoses[jointSlot] = new Pose(world, Quaternion.identity);
                 frame.jointValidity[jointSlot] = true;
             }
@@ -203,6 +260,26 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
             }
             throw new ArgumentException(
                 "key not on the frozen QWERTY grid", nameof(key));
+        }
+
+        /// <summary>
+        /// r5: dispatches the surface position for a key - SPACE sits on its
+        /// own bar below the letter field, letters on the frozen grid.
+        /// </summary>
+        Vector3 KeySurface(char key, float depth)
+        {
+            return key == ' ' ? SpaceWorld(depth) : KeyWorld(key, depth);
+        }
+
+        /// <summary>
+        /// r5: the space bar's board-local rectangle - centred under the
+        /// letter field, outside the A-Z grid rows. The accepted thumb
+        /// channel validates SPACE by identity (declared space), so the
+        /// bar position only needs to sit inside the board slab.
+        /// </summary>
+        Vector3 SpaceWorld(float depth)
+        {
+            return new Vector3(0.1f, -depth, -0.005f);
         }
 
         /// <summary>ThumbTip-1=5, IndexTip-1=10, ..., LittleTip-1=25.</summary>
@@ -287,8 +364,8 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
                 Kspc = ComputeKspc(_keyActivations, text.Length),
                 KeyActivations = _keyActivations,
                 ElapsedSeconds = elapsed,
-                Provenance = "MANUAL letters-only (frozen QWERTY grid; " +
-                             "software-only lab, never device)",
+                Provenance = "MANUAL letters + thumb-space (frozen QWERTY " +
+                             "grid; software-only lab, never device)",
             };
         }
 

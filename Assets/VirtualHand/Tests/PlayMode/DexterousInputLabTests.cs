@@ -282,6 +282,9 @@ namespace Neuralife.VirtualHand.Tests
             // an accepted Down opens the episode and commits the timing state
             Assert.That(driver.SubmitManualKey(
                 SeatedHandSide.Left, LeftIndex(), "Down", 'H', baseT), Is.True);
+            Assert.That(driver.CommittedText, Is.EqualTo("h"),
+                "letters commit ON the Down (the accepted buffer appends " +
+                "the key at admission)");
 
             bridge.frameIngress.SetConsumerClockForTest(() => baseT + 10.0);
             bool accepted = driver.SubmitManualKey(
@@ -309,6 +312,165 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(driver.ExportMetrics().KeyActivations, Is.EqualTo(2));
             Assert.That(driver.ExportMetrics().ElapsedSeconds,
                 Is.EqualTo(baseT + 0.5).Within(1e-6));
+            driver.ResetTrial();
+            yield return null;
+        }
+
+        // ---- r5 (review hour13): spec v3 counterexamples -------------------
+
+        static FingertipIdentity RightThumb() =>
+            new FingertipIdentity(
+                FingertipIdentity.HandSide.Right,
+                FingertipIdentity.Kind.Thumb);
+
+        static FingertipIdentity RightIndex() =>
+            new FingertipIdentity(
+                FingertipIdentity.HandSide.Right,
+                FingertipIdentity.Kind.Index);
+
+        static FingertipIdentity LeftThumb() =>
+            new FingertipIdentity(
+                FingertipIdentity.HandSide.Left,
+                FingertipIdentity.Kind.Thumb);
+
+        [UnityTest]
+        public IEnumerator Space_AndFreeText_ThroughThumbChannel()
+        {
+            // spec v3: unforeseen FREE TEXT with word gaps - letters type
+            // through letter tips, spaces through the accepted thumb
+            // channel, in one continuous trial.
+            DexterousInputLabBridge bridge;
+            var driver = NewDriverWithBridge(out bridge);
+            driver.BeginTextTrial("hi hi");
+            double clock = Time.timeAsDouble + 1.0;
+            var letter = LeftIndex();
+
+            foreach (var ch in "hi hi")
+            {
+                if (ch == ' ')
+                {
+                    Assert.That(driver.SubmitManualKey(
+                        SeatedHandSide.Left, LeftThumb(), "Down", ' ', clock),
+                        Is.True, "thumb Down opens the space hold");
+                    Assert.That(driver.SubmitManualKey(
+                        SeatedHandSide.Left, LeftThumb(), "Up", ' ', clock + 0.05),
+                        Is.True, "thumb Up closes it");
+                }
+                else
+                {
+                    Assert.That(driver.SubmitManualKey(
+                        SeatedHandSide.Left, letter, "Down",
+                        char.ToUpperInvariant(ch), clock), Is.True);
+                    Assert.That(driver.SubmitManualKey(
+                        SeatedHandSide.Left, letter, "Up",
+                        char.ToUpperInvariant(ch), clock + 0.05), Is.True);
+                }
+                clock += 0.1;
+                yield return null;
+            }
+            Assert.That(driver.CommittedText, Is.EqualTo("hi hi"),
+                "free text WITH spaces through the two accepted channels");
+            Assert.That(driver.ExportMetrics().Cer, Is.EqualTo(0f).Within(1e-5f));
+            driver.ResetTrial();
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator BilateralConcurrency_TwoHandsIndependent()
+        {
+            // spec v3: BOTH hands type concurrently; each side's channel
+            // ledger is independent.
+            DexterousInputLabBridge bridge;
+            var driver = NewDriverWithBridge(out bridge);
+            driver.BeginTextTrial("ab");
+            double clock = Time.timeAsDouble + 1.0;
+            var l = LeftIndex();
+            var r = RightIndex();
+
+            // interleave the two sides' Downs in the SAME frames
+            Assert.That(driver.SubmitManualKey(
+                SeatedHandSide.Left, l, "Down", 'A', clock), Is.True);
+            Assert.That(driver.SubmitManualKey(
+                SeatedHandSide.Right, r, "Down", 'B', clock + 0.02), Is.True);
+            yield return null;
+            Assert.That(driver.SubmitManualKey(
+                SeatedHandSide.Left, l, "Up", 'A', clock + 0.05), Is.True);
+            Assert.That(driver.SubmitManualKey(
+                SeatedHandSide.Right, r, "Up", 'B', clock + 0.07), Is.True);
+            yield return null;
+            Assert.That(driver.CommittedText, Is.EqualTo("ab"),
+                "both hands committed, order preserved");
+            Assert.That(driver.ExportMetrics().KeyActivations, Is.EqualTo(4));
+            driver.ResetTrial();
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator DuplicateDown_IsAbsorbed_ByHysteresis()
+        {
+            // spec v3: a duplicate Down while the episode is held must not
+            // double-commit: the hysteresis gate keeps the channel held,
+            // so the second Down frame is a no-op for the text ledger.
+            DexterousInputLabBridge bridge;
+            var driver = NewDriverWithBridge(out bridge);
+            driver.BeginTextTrial("a");
+            double clock = Time.timeAsDouble + 1.0;
+            var l = LeftIndex();
+
+            Assert.That(driver.SubmitManualKey(
+                SeatedHandSide.Left, l, "Down", 'A', clock), Is.True);
+            // the SAME tip presses again before any Up - the channel is
+            // already held, the ingress' hysteresis treats it as continued
+            // contact (no second episode, no second 'a')
+            Assert.That(driver.SubmitManualKey(
+                SeatedHandSide.Left, l, "Down", 'A', clock + 0.05), Is.True,
+                "the frame is consumed (channel still held)");
+            Assert.That(driver.CommittedText, Is.EqualTo("a"),
+                "the duplicate Down did not double-commit");
+            Assert.That(driver.ExportMetrics().KeyActivations, Is.EqualTo(2),
+                "both frames were accepted user actions, but ONE episode");
+
+            Assert.That(driver.SubmitManualKey(
+                SeatedHandSide.Left, l, "Up", 'A', clock + 0.1), Is.True);
+            Assert.That(driver.CommittedText, Is.EqualTo("a"),
+                "the Up closes the single episode without adding text");
+            driver.ResetTrial();
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator EpochCancel_FreesHolds_NoText()
+        {
+            // spec v3: a Cancel (declared source switch) releases every
+            // live hold as a typed cancel; the pending letter NEVER lands
+            // and the channels are reusable afterwards.
+            DexterousInputLabBridge bridge;
+            var driver = NewDriverWithBridge(out bridge);
+            driver.BeginTextTrial("b");
+            double clock = Time.timeAsDouble + 1.0;
+            var l = LeftIndex();
+
+            Assert.That(driver.SubmitManualKey(
+                SeatedHandSide.Left, l, "Down", 'B', clock), Is.True);
+            Assert.That(driver.CommittedText, Is.EqualTo("b"),
+                "letters commit on Down; the hold is open for the Up");
+
+            Assert.That(driver.SubmitCancel(
+                SeatedHandSide.Left, l, clock + 0.1), Is.True,
+                "the epoch-switch cancel is an accepted user action");
+            Assert.That(driver.CommittedText, Is.EqualTo("b"),
+                "the cancel does not re-type or delete committed text");
+
+            // after the cancel the hold is gone: a fresh Down/Up types
+            // normally on the SAME channel
+            Assert.That(driver.SubmitManualKey(
+                SeatedHandSide.Left, l, "Down", 'B', clock + 0.2), Is.True,
+                "the cancelled channel is free again");
+            Assert.That(driver.SubmitManualKey(
+                SeatedHandSide.Left, l, "Up", 'B', clock + 0.3), Is.True);
+            Assert.That(driver.CommittedText, Is.EqualTo("bb"),
+                "the cancelled hold leaked nothing extra; the fresh " +
+                "letter after the cancel landed normally");
             driver.ResetTrial();
             yield return null;
         }

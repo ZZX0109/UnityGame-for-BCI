@@ -1,0 +1,15 @@
+{
+  "task": "GLM-H12-020",
+  "round": "r5",
+  "runs": [
+    {
+      "platform": "PlayMode",
+      "file": "results.xml",
+      "total": 11,
+      "passed": 11,
+      "failed": 0
+    }
+  ],
+  "notes": "r5 review closure (hour13): the letters-only self-rescope is reverted to spec v3 scope through the ACCEPTED runtime's real channels. (1) SPACE: SubmitManualKey(' ', Thumb tip) routes the frame so the thumb's distal slot sits on a dedicated space bar position - the accepted KeyboardContactIngress.HandleThumbDown validates space by identity (thumbs hold space only) and the letter commits through buffer.DownThumb; free text 'hi hi' types letters + word gaps in one continuous trial (Space_AndFreeText_ThroughThumbChannel). (2) Bilateral concurrency: Left+Right index Downs interleaved in the same frames, each side's channel ledger independent (BilateralConcurrency_TwoHandsIndependent). (3) Duplicate: a second Down while the channel is held is absorbed by the frozen hysteresis gate - one episode, one letter, two accepted frames (DuplicateDown_IsAbsorbed_ByHysteresis). (4) Cancel: new SubmitCancel builds an epoch-switch frame (unique sourceSwitchReason per call); the accepted ingress runs CancelAllLiveEpisodes as a typed cancel, the channel is reusable afterwards and nothing extra leaks into the text (EpochCancel_FreesHolds_NoText). Letters commit on Down (buffer.Down appends at admission) - assertions now match the real ledger semantics. PlayMode 11/11 green (results.xml).",
+  "userOperableCapability": "In the saved DexterousInputLab scene a user types free text WITH spaces (26 letters via letter tips + space via thumb) using both hands concurrently; duplicate presses are absorbed, and a cancel (epoch switch) releases every hold without corrupting the text; CER/WPM/KSPC remain computed only on accepted keystrokes of the trial."
+}
