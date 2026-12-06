@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Neuralife.VirtualHand.UpperLimb
 {
-    /// <summary>Writes v4 motion frames and control events as UTF-8 JSONL under persistentDataPath.</summary>
+    /// <summary>Writes v5 motion frames, source-frame receipts, and control events as UTF-8 JSONL.</summary>
     [AddComponentMenu("Neuralife/Virtual Hand/Upper Limb/Trace Recorder")]
     [DisallowMultipleComponent]
     public sealed class UpperLimbTraceRecorder : MonoBehaviour
@@ -56,7 +56,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             {
                 string directory = ResolveEvidenceDirectory(folderName);
                 Directory.CreateDirectory(directory);
-                string fileName = "upper-limb-v4-" + DateTime.UtcNow.ToString("yyyyMMddTHHmmssfffZ") +
+                string fileName = "upper-limb-v5-" + DateTime.UtcNow.ToString("yyyyMMddTHHmmssfffZ") +
                     "-" + Guid.NewGuid().ToString("N") + ".ndjson.partial";
                 _filePath = Path.Combine(directory, fileName);
                 _writer = new StreamWriter(_filePath, false, new UTF8Encoding(false));
@@ -65,6 +65,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 _nextRightFrameTimestampS = 0d;
                 controller.MotionFrameProduced += WriteFrame;
                 controller.ControlEventProduced += WriteControlEvent;
+                controller.InputFrameReceiptProduced += WriteInputFrameReceipt;
                 Debug.Log("[UpperLimbTraceRecorder] Recording: " + _filePath);
                 return true;
             }
@@ -152,6 +153,47 @@ namespace Neuralife.VirtualHand.UpperLimb
                 StopAfterIoError("control event write", exception);
             }
         }
+
+        void WriteInputFrameReceipt(UpperLimbInputFrameReceipt receipt)
+        {
+            if (_writer == null) return;
+            try
+            {
+                UpperLimbInputFrameReceipt jsonSafeReceipt = receipt;
+                jsonSafeReceipt.maximumSilenceS = ToFiniteOrZero(jsonSafeReceipt.maximumSilenceS);
+                jsonSafeReceipt.frame = ToFiniteJsonFrame(jsonSafeReceipt.frame);
+                _writer.WriteLine(JsonUtility.ToJson(jsonSafeReceipt));
+            }
+            catch (Exception exception)
+            {
+                StopAfterIoError("source-frame receipt write", exception);
+            }
+        }
+
+        static UpperLimbJointInputFrame ToFiniteJsonFrame(UpperLimbJointInputFrame frame)
+        {
+            frame.timestampS = ToFiniteOrZero(frame.timestampS);
+            frame.confidence = ToFiniteOrZero(frame.confidence);
+            UpperLimbJointAnglesRadians angles = frame.jointAnglesRad;
+            angles.shoulderFlexionRad = ToFiniteOrZero(angles.shoulderFlexionRad);
+            angles.shoulderAbductionRad = ToFiniteOrZero(angles.shoulderAbductionRad);
+            angles.shoulderRotationRad = ToFiniteOrZero(angles.shoulderRotationRad);
+            angles.elbowFlexionRad = ToFiniteOrZero(angles.elbowFlexionRad);
+            angles.forearmPronationRad = ToFiniteOrZero(angles.forearmPronationRad);
+            angles.wristFlexionRad = ToFiniteOrZero(angles.wristFlexionRad);
+            angles.wristDeviationRad = ToFiniteOrZero(angles.wristDeviationRad);
+            angles.clavicleProtractionRad = ToFiniteOrZero(angles.clavicleProtractionRad);
+            angles.clavicleElevationRad = ToFiniteOrZero(angles.clavicleElevationRad);
+            angles.clavicleAxialRotationRad = ToFiniteOrZero(angles.clavicleAxialRotationRad);
+            frame.jointAnglesRad = angles;
+            return frame;
+        }
+
+        static float ToFiniteOrZero(float value) =>
+            float.IsNaN(value) || float.IsInfinity(value) ? 0f : value;
+
+        static double ToFiniteOrZero(double value) =>
+            double.IsNaN(value) || double.IsInfinity(value) ? 0d : value;
 
         public void StopRecording() => Close();
 
@@ -247,6 +289,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             if (!controller) return;
             controller.MotionFrameProduced -= WriteFrame;
             controller.ControlEventProduced -= WriteControlEvent;
+            controller.InputFrameReceiptProduced -= WriteInputFrameReceipt;
         }
     }
 }

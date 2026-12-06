@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.Body;
 using UnityEngine;
@@ -14,6 +15,17 @@ namespace Neuralife.VirtualHand.UpperLimb
     [DisallowMultipleComponent]
     public sealed class BilateralUpperLimbController : MonoBehaviour
     {
+        sealed class InputFrameRuntimeState
+        {
+            public bool hasWatermark;
+            public bool streamActive;
+            public bool stale;
+            public bool requireNewEpoch;
+            public UpperLimbJointInputFrame lastFrame;
+            public double lastArrivalS;
+            public double maximumSilenceS;
+        }
+
         [Header("Existing rig and hand system")]
         public FullBodyPoseController bodyController;
         public VirtualHandHost handHost;
@@ -87,6 +99,8 @@ namespace Neuralife.VirtualHand.UpperLimb
         UpperLimbJointLimitMask _rightLimitMask;
         UpperLimbMotionFrame _leftFrame;
         UpperLimbMotionFrame _rightFrame;
+        readonly InputFrameRuntimeState _leftInputFrame = new InputFrameRuntimeState();
+        readonly InputFrameRuntimeState _rightInputFrame = new InputFrameRuntimeState();
         long _leftEpoch;
         long _rightEpoch;
         long _leftRevision;
@@ -173,6 +187,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         public UpperLimbMotionFrame RightFrame => _rightFrame;
         public event Action<UpperLimbMotionFrame> MotionFrameProduced;
         public event Action<UpperLimbControlEvent> ControlEventProduced;
+        public event Action<UpperLimbInputFrameReceipt> InputFrameReceiptProduced;
 
         void Awake()
         {
@@ -234,6 +249,8 @@ namespace Neuralife.VirtualHand.UpperLimb
                 _lastAdmissionError = "Controller references, ROM/IK settings, or unit-scale tracking coordinates are invalid.";
                 return;
             }
+
+            TickInputFrameSilence(Time.realtimeSinceStartupAsDouble);
 
             float dt = Time.deltaTime;
             if (!(dt > 0f) || float.IsNaN(dt) || float.IsInfinity(dt))
@@ -297,6 +314,87 @@ namespace Neuralife.VirtualHand.UpperLimb
             string assistanceSourceId,
             out UpperLimbJointAngles accepted, out bool wasClamped)
         {
+            return TrySetJointAnglesWithAssistanceCore(side, userTarget, assistanceDelta,
+                assistanceStrength, assistanceSourceId, false, out accepted, out wasClamped);
+        }
+
+        /// <summary>
+        /// Submits one versioned anatomical joint frame in radians. The caller
+        /// supplies the stream silence limit from its frozen input specification;
+        /// source timestamps are compared only within the declared source clock.
+        /// </summary>
+        public bool TrySetJointInputFrame(
+            UpperLimbJointInputFrame frame, double maximumSilenceS,
+            out UpperLimbJointAngles accepted, out bool wasClamped)
+        {
+            accepted = default;
+            wasClamped = false;
+            double receivedAtS = Time.realtimeSinceStartupAsDouble;
+            TickInputFrameSilence(receivedAtS);
+            if (!TryValidateJointInputFrame(frame, maximumSilenceS, receivedAtS, out string error))
+                return RejectJointInputFrame(frame, maximumSilenceS, receivedAtS, error);
+            if (!IsReady)
+                return RejectJointInputFrame(frame, maximumSilenceS, receivedAtS,
+                    "Upper-limb controller is not ready to accept a source frame.");
+
+            InputFrameRuntimeState state = GetInputFrameState(frame.side);
+            if (!TryValidateInputFrameWatermark(state, frame, maximumSilenceS, out error))
+                return RejectJointInputFrame(frame, maximumSilenceS, receivedAtS, error);
+
+            bool hadPreviousFrame = state.hasWatermark;
+            bool sourceChanged = hadPreviousFrame &&
+                (!IsSameInputStream(state.lastFrame, frame) ||
+                 frame.epoch > state.lastFrame.epoch || state.requireNewEpoch);
+            UpperLimbInputProvenance previousProvenance = hadPreviousFrame
+                ? state.lastFrame.provenance : frame.provenance;
+            bool wasStale = state.stale;
+            UpperLimbJointAngles requestedDegrees = frame.jointAnglesRad.ToDegrees();
+            if (!TrySetJointAnglesWithAssistanceCore(frame.side, requestedDegrees, default,
+                    0f, string.Empty, true, out accepted, out wasClamped))
+                return EmitRejectedJointInputFrame(frame, maximumSilenceS, receivedAtS,
+                    string.IsNullOrEmpty(_lastAdmissionError)
+                        ? "The source frame could not be admitted by the rig and ROM constraints."
+                        : _lastAdmissionError);
+
+            bool mustReleaseHand = sourceChanged ||
+                (!hadPreviousFrame && (frame.side == SeatedHandSide.Left
+                    ? _leftHandControlsActive : _rightHandControlsActive));
+            if (mustReleaseHand)
+                CancelHandControls(frame.side);
+
+            state.hasWatermark = true;
+            state.streamActive = true;
+            state.stale = false;
+            state.requireNewEpoch = false;
+            state.lastFrame = frame;
+            state.lastArrivalS = receivedAtS;
+            state.maximumSilenceS = maximumSilenceS;
+
+            if (!hadPreviousFrame)
+                EmitInputFrameControlEvent(UpperLimbControlEventKind.InputFrameAccepted,
+                    frame, receivedAtS, "The first source frame for this side was accepted.");
+            UpperLimbInputFrameReceiptKind receiptKind = wasStale
+                ? UpperLimbInputFrameReceiptKind.TrackingRecovered
+                : sourceChanged ? UpperLimbInputFrameReceiptKind.SourceChanged
+                : UpperLimbInputFrameReceiptKind.Accepted;
+            if (sourceChanged)
+                EmitInputFrameControlEvent(UpperLimbControlEventKind.InputFrameSourceChanged,
+                    frame, receivedAtS,
+                    "Input source or epoch changed; the previous hand-control episode was released.",
+                    previousProvenance);
+            if (wasStale)
+                EmitInputFrameControlEvent(UpperLimbControlEventKind.InputFrameTrackingRecovered,
+                    frame, receivedAtS, "A fresh monotonic source frame recovered the held pose.");
+            EmitInputFrameReceipt(receiptKind, frame, receivedAtS, maximumSilenceS, string.Empty);
+            return true;
+        }
+
+        bool TrySetJointAnglesWithAssistanceCore(
+            SeatedHandSide side, UpperLimbJointAngles userTarget,
+            UpperLimbJointAngles assistanceDelta, float assistanceStrength,
+            string assistanceSourceId, bool preserveInputFrame,
+            out UpperLimbJointAngles accepted, out bool wasClamped)
+        {
             accepted = default;
             wasClamped = false;
             if (side != SeatedHandSide.Left && side != SeatedHandSide.Right)
@@ -334,6 +432,8 @@ namespace Neuralife.VirtualHand.UpperLimb
                 wasClamped = false;
                 return false;
             }
+            if (!preserveInputFrame)
+                EndInputFrameStream(side, "A direct joint command replaced the source-frame stream.");
             if (StoreJointControlTarget(side, acceptedUserTarget, appliedAssistance,
                     normalizedAssistanceSource, accepted, limitMask))
                 EmitAssistanceChanged(side);
@@ -427,6 +527,10 @@ namespace Neuralife.VirtualHand.UpperLimb
                 return false;
             }
 
+            EndInputFrameStream(SeatedHandSide.Left,
+                "A bilateral joint command replaced the left source-frame stream.");
+            EndInputFrameStream(SeatedHandSide.Right,
+                "A bilateral joint command replaced the right source-frame stream.");
             bool leftAssistanceChanged = StoreJointControlTarget(SeatedHandSide.Left, acceptedLeftUser,
                 appliedLeftAssistance, normalizedLeftAssistanceSource, acceptedLeft, leftLimitMask);
             bool rightAssistanceChanged = StoreJointControlTarget(SeatedHandSide.Right, acceptedRightUser,
@@ -625,6 +729,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             Quaternion targetReferenceRotation, Vector3 targetCurrentBodyM,
             Quaternion targetCurrentBodyRotation, UpperLimbIkResult result)
         {
+            EndInputFrameStream(side, "A wrist-target IK command replaced the joint source-frame stream.");
             UpperLimbJointAngles accepted = romProfile.Clamp(result.jointAngles, out _);
             UpperLimbJointLimitMask limitMask = romProfile.GetLimitMask(result.jointAngles) |
                 romProfile.GetActiveLimitMask(accepted);
@@ -813,6 +918,8 @@ namespace Neuralife.VirtualHand.UpperLimb
         /// <summary>Stops the current trajectory at the present pose and drops both pending targets.</summary>
         public void CancelMotion()
         {
+            EndInputFrameStream(SeatedHandSide.Left, "Motion cancellation ended the left source-frame stream.");
+            EndInputFrameStream(SeatedHandSide.Right, "Motion cancellation ended the right source-frame stream.");
             leftTarget = _leftCurrent;
             rightTarget = _rightCurrent;
             bool leftAssistanceChanged = StoreJointInputMetadata(
@@ -929,6 +1036,8 @@ namespace Neuralife.VirtualHand.UpperLimb
 
             UpperLimbJointAngles left = romProfile.Clamp(savedLeft, out _);
             UpperLimbJointAngles right = romProfile.Clamp(savedRight, out _);
+            EndInputFrameStream(SeatedHandSide.Left, "A saved pose replaced the left source-frame stream.");
+            EndInputFrameStream(SeatedHandSide.Right, "A saved pose replaced the right source-frame stream.");
             leftTarget = left;
             rightTarget = right;
             bool leftAssistanceChanged = StoreJointInputMetadata(
@@ -1017,6 +1126,10 @@ namespace Neuralife.VirtualHand.UpperLimb
             }
             StoreJointInputMetadata(SeatedHandSide.Left, _leftUserInputTarget, default, string.Empty);
             StoreJointInputMetadata(SeatedHandSide.Right, _rightUserInputTarget, default, string.Empty);
+            EndInputFrameStream(SeatedHandSide.Left,
+                "Global input provenance changed and ended the left source-frame stream.");
+            EndInputFrameStream(SeatedHandSide.Right,
+                "Global input provenance changed and ended the right source-frame stream.");
             CancelHandControls(SeatedHandSide.Left);
             CancelHandControls(SeatedHandSide.Right);
             inputProvenance = provenance;
@@ -1359,7 +1472,15 @@ namespace Neuralife.VirtualHand.UpperLimb
             lastTimestamp = timestamp;
             revision++;
             long epoch = side == SeatedHandSide.Left ? _leftEpoch : _rightEpoch;
-            string laneSourceId = sourceId.Trim();
+            InputFrameRuntimeState inputState = GetInputFrameState(side);
+            bool hasSourceInputFrame = inputState != null &&
+                (inputState.streamActive || inputState.stale);
+            UpperLimbJointInputFrame sourceInputFrame = hasSourceInputFrame
+                ? inputState.lastFrame : default;
+            UpperLimbInputProvenance laneProvenance = hasSourceInputFrame
+                ? sourceInputFrame.provenance : inputProvenance;
+            string laneSourceId = hasSourceInputFrame
+                ? sourceInputFrame.sourceId.Trim() : sourceId.Trim();
             if (!bodyController.TryApplyUpperLimbJointAngles(
                     side, current, romProfile, out pose, out limited))
             {
@@ -1376,7 +1497,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             if (hasExplicitHandControls)
             {
                 handAdmission = _handPoseProvider && _handPoseProvider.TryPublish(
-                    side, controls, laneSourceId, inputProvenance,
+                    side, controls, laneSourceId, laneProvenance,
                     epoch, revision, timestamp, wristBone.position, wristBone.rotation);
                 if (!handAdmission)
                     RejectInput(side, "The existing HandInputRouter provider rejected the finger-control frame.");
@@ -1449,52 +1570,76 @@ namespace Neuralife.VirtualHand.UpperLimb
             UpperLimbTargetReferenceFrame targetReferenceFrame = GetTargetReferenceFrame();
             Vector3 requestedWristReference = targetReferenceFrame.ToReferencePosition(requestedWorld);
             UpperLimbKinematicPose bodyPose = pose;
-            bool isReplay = inputProvenance == UpperLimbInputProvenance.Replay;
-            bool hasOriginalInputMetadata = isReplay
-                ? (side == SeatedHandSide.Left
-                    ? _leftReplayHasOriginalInputMetadata : _rightReplayHasOriginalInputMetadata)
-                : inputProvenance != UpperLimbInputProvenance.Unknown;
-            UpperLimbInputProvenance originalInputProvenance = !isReplay
-                ? inputProvenance
-                : side == SeatedHandSide.Left
-                    ? _leftReplayOriginalProvenance : _rightReplayOriginalProvenance;
-            string originalInputSourceId = !isReplay
-                ? sourceId.Trim()
-                : side == SeatedHandSide.Left
-                    ? _leftReplayOriginalSourceId : _rightReplayOriginalSourceId;
-            bool hasConfidence = isReplay && (side == SeatedHandSide.Left
-                ? _leftReplayHasConfidence : _rightReplayHasConfidence);
-            float confidence = hasConfidence ? (side == SeatedHandSide.Left
-                ? _leftReplayConfidence : _rightReplayConfidence) : 0f;
+            bool isReplay = laneProvenance == UpperLimbInputProvenance.Replay;
+            bool hasOriginalInputMetadata = hasSourceInputFrame
+                ? (isReplay ? sourceInputFrame.hasOriginalInputMetadata :
+                    laneProvenance != UpperLimbInputProvenance.Unknown)
+                : isReplay
+                    ? (side == SeatedHandSide.Left
+                        ? _leftReplayHasOriginalInputMetadata : _rightReplayHasOriginalInputMetadata)
+                    : laneProvenance != UpperLimbInputProvenance.Unknown;
+            UpperLimbInputProvenance originalInputProvenance = hasSourceInputFrame
+                ? (isReplay ? sourceInputFrame.originalProvenance : laneProvenance)
+                : !isReplay
+                    ? laneProvenance
+                    : side == SeatedHandSide.Left
+                        ? _leftReplayOriginalProvenance : _rightReplayOriginalProvenance;
+            string originalInputSourceId = hasSourceInputFrame
+                ? (isReplay ? sourceInputFrame.originalSourceId : laneSourceId)
+                : !isReplay
+                    ? laneSourceId
+                    : side == SeatedHandSide.Left
+                        ? _leftReplayOriginalSourceId : _rightReplayOriginalSourceId;
+            bool hasConfidence = hasSourceInputFrame
+                ? sourceInputFrame.hasConfidence
+                : isReplay && (side == SeatedHandSide.Left
+                    ? _leftReplayHasConfidence : _rightReplayHasConfidence);
+            float confidence = !hasConfidence ? 0f : hasSourceInputFrame
+                ? sourceInputFrame.confidence
+                : side == SeatedHandSide.Left ? _leftReplayConfidence : _rightReplayConfidence;
+            bool hasFreshSourceInput = hasSourceInputFrame && !inputState.stale;
+            bool hasMeasuredInput = hasFreshSourceInput &&
+                (laneProvenance == UpperLimbInputProvenance.SensorMeasured ||
+                 (isReplay && originalInputProvenance == UpperLimbInputProvenance.SensorMeasured));
 
             frame = new UpperLimbMotionFrame
             {
                 recordType = "upper_limb_motion_frame",
-                schemaVersion = 4,
+                schemaVersion = 5,
                 bodyFrame = "pelvis_bodySpace(+Y-up,+X-wearer-right,+Z-forward)",
                 spatialFrame = "UnityWorld(+Y-up,+Z-forward)",
                 positionUnit = "m",
-                angleUnit = "deg",
+                angleUnit = "rad",
+                canonicalAngleUnit = "rad",
+                legacyAngleUnit = "deg",
                 elbowFlexionConventionVersion = 1,
                 jointIdentitySchema = "shoulder_flexion,shoulder_abduction,shoulder_rotation,elbow_flexion,forearm_pronation,wrist_flexion,wrist_deviation,clavicle_protraction,clavicle_elevation,clavicle_axial_rotation",
                 side = side,
                 epoch = epoch,
                 revision = revision,
                 timestampS = timestamp,
-                provenance = inputProvenance,
+                provenance = laneProvenance,
                 hasOriginalInputMetadata = hasOriginalInputMetadata,
                 originalProvenance = originalInputProvenance,
-                sourceId = sourceId.Trim(),
+                sourceId = laneSourceId,
                 originalSourceId = originalInputSourceId,
+                inputFrameStatus = !hasSourceInputFrame ? UpperLimbInputFrameStatus.None
+                    : inputState.stale ? UpperLimbInputFrameStatus.StaleHeld
+                    : UpperLimbInputFrameStatus.Fresh,
+                hasSourceInputFrame = hasSourceInputFrame,
+                hasFreshSourceInput = hasFreshSourceInput,
+                sourceEpoch = hasSourceInputFrame ? sourceInputFrame.epoch : 0L,
+                sourceRevision = hasSourceInputFrame ? sourceInputFrame.revision : 0L,
+                sourceTimestampS = hasSourceInputFrame ? sourceInputFrame.timestampS : 0d,
+                sourceClockId = hasSourceInputFrame ? sourceInputFrame.clockId : string.Empty,
+                sourceArrivalAgeS = hasSourceInputFrame
+                    ? Math.Max(0d, timestamp - inputState.lastArrivalS) : 0d,
                 hasConfidence = hasConfidence,
                 confidence = confidence,
                 hasPose = true,
                 isValid = true,
                 isJointLimited = limited || limitMask != UpperLimbJointLimitMask.None,
-                hasMeasuredInput = hasOriginalInputMetadata &&
-                    (inputProvenance == UpperLimbInputProvenance.SensorMeasured ||
-                    (inputProvenance == UpperLimbInputProvenance.Replay &&
-                     originalInputProvenance == UpperLimbInputProvenance.SensorMeasured)),
+                hasMeasuredInput = hasMeasuredInput,
                 hasEndEffectorTarget = side == SeatedHandSide.Left ? _leftHasIkTarget : _rightHasIkTarget,
                 hasAssistance = assistanceActive,
                 ikStatus = side == SeatedHandSide.Left ? _leftIkStatus : _rightIkStatus,
@@ -1503,6 +1648,12 @@ namespace Neuralife.VirtualHand.UpperLimb
                 assistanceSourceId = assistSourceId,
                 finalOutputAngles = current,
                 jointAngles = current,
+                userInputAnglesRad = UpperLimbJointAnglesRadians.FromDegrees(userAngles),
+                assistanceAnglesRad = UpperLimbJointAnglesRadians.FromDegrees(appliedAssistAngles),
+                finalOutputAnglesRad = UpperLimbJointAnglesRadians.FromDegrees(current),
+                jointAnglesRad = UpperLimbJointAnglesRadians.FromDegrees(current),
+                jointVelocityRadS = UpperLimbJointAnglesRadians.FromDegrees(velocity),
+                jointAccelerationRadS2 = UpperLimbJointAnglesRadians.FromDegrees(acceleration),
                 jointVelocityDegS = velocity,
                 jointAccelerationDegS2 = acceleration,
                 continuityRmsDegS = RootMeanSquare(velocity),
@@ -1929,6 +2080,269 @@ namespace Neuralife.VirtualHand.UpperLimb
             Mathf.Abs(angles.clavicleElevationDeg) > 0.0001f ||
             Mathf.Abs(angles.clavicleAxialRotationDeg) > 0.0001f;
 
+        InputFrameRuntimeState GetInputFrameState(SeatedHandSide side) =>
+            side == SeatedHandSide.Left ? _leftInputFrame :
+            side == SeatedHandSide.Right ? _rightInputFrame : null;
+
+        bool RejectJointInputFrame(
+            UpperLimbJointInputFrame frame, double maximumSilenceS,
+            double receivedAtS, string reason)
+        {
+            RejectInput(frame.side, reason);
+            EmitInputFrameControlEvent(UpperLimbControlEventKind.InputFrameRejected,
+                frame, receivedAtS, reason);
+            EmitInputFrameReceipt(UpperLimbInputFrameReceiptKind.Rejected,
+                frame, receivedAtS, maximumSilenceS, reason);
+            return false;
+        }
+
+        bool EmitRejectedJointInputFrame(
+            UpperLimbJointInputFrame frame, double maximumSilenceS,
+            double receivedAtS, string reason)
+        {
+            EmitInputFrameControlEvent(UpperLimbControlEventKind.InputFrameRejected,
+                frame, receivedAtS, reason);
+            EmitInputFrameReceipt(UpperLimbInputFrameReceiptKind.Rejected,
+                frame, receivedAtS, maximumSilenceS, reason);
+            return false;
+        }
+
+        static bool TryValidateJointInputFrame(
+            UpperLimbJointInputFrame frame, double maximumSilenceS,
+            double receivedAtS, out string error)
+        {
+            error = string.Empty;
+            bool provenanceValid = frame.provenance == UpperLimbInputProvenance.Preset ||
+                frame.provenance == UpperLimbInputProvenance.Simulated ||
+                frame.provenance == UpperLimbInputProvenance.Replay ||
+                frame.provenance == UpperLimbInputProvenance.DeviceEstimate ||
+                frame.provenance == UpperLimbInputProvenance.SensorMeasured ||
+                frame.provenance == UpperLimbInputProvenance.KinematicInference;
+            bool originalValid = frame.provenance == UpperLimbInputProvenance.Replay
+                ? (!frame.hasOriginalInputMetadata ||
+                   (frame.originalProvenance != UpperLimbInputProvenance.Unknown &&
+                    Enum.IsDefined(typeof(UpperLimbInputProvenance), frame.originalProvenance) &&
+                    !string.IsNullOrWhiteSpace(frame.originalSourceId)))
+                : (!frame.hasOriginalInputMetadata &&
+                   frame.originalProvenance == UpperLimbInputProvenance.Unknown &&
+                   string.IsNullOrWhiteSpace(frame.originalSourceId));
+            UpperLimbJointAngles degrees = frame.jointAnglesRad.ToDegrees();
+            if (frame.recordType != UpperLimbJointInputFrame.RecordTypeValue ||
+                frame.schemaVersion != UpperLimbJointInputFrame.CurrentSchemaVersion ||
+                frame.side != SeatedHandSide.Left && frame.side != SeatedHandSide.Right ||
+                frame.bodyFrame != UpperLimbJointInputFrame.CanonicalBodyFrame ||
+                frame.angleUnit != "rad" || frame.elbowFlexionConventionVersion != 1 ||
+                frame.jointIdentitySchema != UpperLimbJointInputFrame.CanonicalJointIdentitySchema ||
+                frame.epoch < 1 || frame.revision < 1 ||
+                !IsFinite(frame.timestampS) || frame.timestampS < 0d ||
+                string.IsNullOrWhiteSpace(frame.clockId) || string.IsNullOrWhiteSpace(frame.sourceId) ||
+                frame.clockId != frame.clockId.Trim() || frame.sourceId != frame.sourceId.Trim() ||
+                !provenanceValid || !originalValid ||
+                frame.hasConfidence && (!IsFinite(frame.confidence) || frame.confidence < 0f || frame.confidence > 1f) ||
+                !frame.jointAnglesRad.IsFinite || !degrees.IsFinite ||
+                !IsFinite(maximumSilenceS) || maximumSilenceS <= 0d ||
+                !IsFinite(receivedAtS) || receivedAtS <= 0d)
+            {
+                error = "The v1 input frame requires canonical body axes, radians, joint order, valid provenance, finite values, and a positive source epoch/revision and silence limit.";
+                return false;
+            }
+            return true;
+        }
+
+        static bool TryValidateInputFrameWatermark(
+            InputFrameRuntimeState state, UpperLimbJointInputFrame frame,
+            double maximumSilenceS, out string error)
+        {
+            error = string.Empty;
+            if (state == null || !state.hasWatermark)
+                return true;
+            UpperLimbJointInputFrame previous = state.lastFrame;
+            if (frame.epoch < previous.epoch)
+                error = "Input frame epoch moved backwards.";
+            else if (state.requireNewEpoch && frame.epoch <= previous.epoch)
+                error = "A closed input stream requires a strictly newer epoch.";
+            else if (frame.epoch == previous.epoch && !IsSameInputStream(previous, frame))
+                error = "Source, clock, or provenance changed without starting a newer epoch.";
+            else if (frame.epoch == previous.epoch &&
+                     (frame.revision <= previous.revision || frame.timestampS <= previous.timestampS))
+                error = "Revision and source timestamp must both increase strictly within an epoch.";
+            else if (frame.epoch == previous.epoch &&
+                     Math.Abs(maximumSilenceS - state.maximumSilenceS) > 0.000000001d)
+                error = "The input silence limit cannot change within an epoch.";
+            return string.IsNullOrEmpty(error);
+        }
+
+        static bool IsSameInputStream(UpperLimbJointInputFrame first, UpperLimbJointInputFrame second) =>
+            string.Equals(first.sourceId, second.sourceId, StringComparison.Ordinal) &&
+            string.Equals(first.clockId, second.clockId, StringComparison.Ordinal) &&
+            first.provenance == second.provenance &&
+            first.hasOriginalInputMetadata == second.hasOriginalInputMetadata &&
+            first.originalProvenance == second.originalProvenance &&
+            string.Equals(first.originalSourceId, second.originalSourceId, StringComparison.Ordinal);
+
+        void TickInputFrameSilence(double nowS)
+        {
+            TickInputFrameSilence(SeatedHandSide.Left, _leftInputFrame, nowS);
+            TickInputFrameSilence(SeatedHandSide.Right, _rightInputFrame, nowS);
+        }
+
+        void TickInputFrameSilence(
+            SeatedHandSide side, InputFrameRuntimeState state, double nowS)
+        {
+            if (state == null || !state.streamActive || state.stale ||
+                !IsFinite(nowS) || nowS - state.lastArrivalS <= state.maximumSilenceS)
+                return;
+
+            state.streamActive = false;
+            state.stale = true;
+            FreezeSideAtCurrentPose(side);
+            CancelHandControls(side);
+            string reason = "No fresh input frame arrived before the caller-configured silence limit; the current pose is held.";
+            EmitInputFrameControlEvent(UpperLimbControlEventKind.InputFrameTrackingLost,
+                state.lastFrame, nowS, reason);
+            EmitInputFrameReceipt(UpperLimbInputFrameReceiptKind.TrackingLost,
+                state.lastFrame, nowS, state.maximumSilenceS, reason);
+        }
+
+        void FreezeSideAtCurrentPose(SeatedHandSide side)
+        {
+            if (side == SeatedHandSide.Left)
+            {
+                leftTarget = _leftCurrent;
+                _leftUserInputTarget = _leftCurrent;
+                _leftAssistanceAngles = default;
+                _leftHasAssistance = false;
+                _leftAssistanceSourceId = string.Empty;
+                _leftHasIkTarget = false;
+                _leftIkResult = default;
+                _leftIkStatus = UpperLimbIkStatus.InvalidInput;
+                _leftLimitMask = romProfile.GetActiveLimitMask(_leftCurrent);
+                _leftVelocity = _leftAcceleration = default;
+                _leftReady = true;
+            }
+            else if (side == SeatedHandSide.Right)
+            {
+                rightTarget = _rightCurrent;
+                _rightUserInputTarget = _rightCurrent;
+                _rightAssistanceAngles = default;
+                _rightHasAssistance = false;
+                _rightAssistanceSourceId = string.Empty;
+                _rightHasIkTarget = false;
+                _rightIkResult = default;
+                _rightIkStatus = UpperLimbIkStatus.InvalidInput;
+                _rightLimitMask = romProfile.GetActiveLimitMask(_rightCurrent);
+                _rightVelocity = _rightAcceleration = default;
+                _rightReady = true;
+            }
+        }
+
+        void EndInputFrameStream(SeatedHandSide side, string reason)
+        {
+            InputFrameRuntimeState state = GetInputFrameState(side);
+            if (state == null || (!state.streamActive && !state.stale))
+                return;
+            state.streamActive = false;
+            state.stale = false;
+            state.requireNewEpoch = state.hasWatermark;
+            double nowS = Time.realtimeSinceStartupAsDouble;
+            EmitInputFrameControlEvent(UpperLimbControlEventKind.InputFrameEnded,
+                state.lastFrame, nowS, reason);
+            EmitInputFrameReceipt(UpperLimbInputFrameReceiptKind.StreamEnded,
+                state.lastFrame, nowS, state.maximumSilenceS, reason);
+        }
+
+        void EmitInputFrameControlEvent(
+            UpperLimbControlEventKind kind, UpperLimbJointInputFrame frame,
+            double receivedAtS, string reason,
+            UpperLimbInputProvenance previousProvenance = UpperLimbInputProvenance.Unknown)
+        {
+            ControlEventProduced?.Invoke(new UpperLimbControlEvent
+            {
+                recordType = "upper_limb_control_event",
+                schemaVersion = 1,
+                eventKind = kind,
+                side = frame.side,
+                timestampS = receivedAtS,
+                previousProvenance = previousProvenance == UpperLimbInputProvenance.Unknown
+                    ? frame.provenance : previousProvenance,
+                currentProvenance = frame.provenance,
+                epoch = frame.epoch,
+                revision = frame.revision,
+                accepted = kind != UpperLimbControlEventKind.InputFrameRejected,
+                controlOwner = frame.sourceId ?? string.Empty,
+                reason = reason ?? string.Empty
+            });
+        }
+
+        void EmitInputFrameReceipt(
+            UpperLimbInputFrameReceiptKind kind, UpperLimbJointInputFrame frame,
+            double receivedAtS, double maximumSilenceS, string reason)
+        {
+            InputFrameReceiptProduced?.Invoke(new UpperLimbInputFrameReceipt
+            {
+                recordType = "upper_limb_input_frame_receipt",
+                schemaVersion = 1,
+                receiptKind = kind,
+                receivedAtS = receivedAtS,
+                maximumSilenceS = maximumSilenceS,
+                reason = reason ?? string.Empty,
+                frame = frame,
+                rawNonFiniteValues = CaptureNonFiniteInputNumbers(frame, maximumSilenceS)
+            });
+        }
+
+        static UpperLimbRawNumericField[] CaptureNonFiniteInputNumbers(
+            UpperLimbJointInputFrame frame, double maximumSilenceS)
+        {
+            if (IsFinite(maximumSilenceS) && IsFinite(frame.timestampS) &&
+                IsFinite(frame.confidence) && frame.jointAnglesRad.IsFinite)
+                return Array.Empty<UpperLimbRawNumericField>();
+
+            var values = new List<UpperLimbRawNumericField>(13);
+            AddRawNonFinite(values, "maximumSilenceS", maximumSilenceS);
+            AddRawNonFinite(values, "frame.timestampS", frame.timestampS);
+            AddRawNonFinite(values, "frame.confidence", frame.confidence);
+            AddRawNonFinite(values, "frame.jointAnglesRad.shoulderFlexionRad", frame.jointAnglesRad.shoulderFlexionRad);
+            AddRawNonFinite(values, "frame.jointAnglesRad.shoulderAbductionRad", frame.jointAnglesRad.shoulderAbductionRad);
+            AddRawNonFinite(values, "frame.jointAnglesRad.shoulderRotationRad", frame.jointAnglesRad.shoulderRotationRad);
+            AddRawNonFinite(values, "frame.jointAnglesRad.elbowFlexionRad", frame.jointAnglesRad.elbowFlexionRad);
+            AddRawNonFinite(values, "frame.jointAnglesRad.forearmPronationRad", frame.jointAnglesRad.forearmPronationRad);
+            AddRawNonFinite(values, "frame.jointAnglesRad.wristFlexionRad", frame.jointAnglesRad.wristFlexionRad);
+            AddRawNonFinite(values, "frame.jointAnglesRad.wristDeviationRad", frame.jointAnglesRad.wristDeviationRad);
+            AddRawNonFinite(values, "frame.jointAnglesRad.clavicleProtractionRad", frame.jointAnglesRad.clavicleProtractionRad);
+            AddRawNonFinite(values, "frame.jointAnglesRad.clavicleElevationRad", frame.jointAnglesRad.clavicleElevationRad);
+            AddRawNonFinite(values, "frame.jointAnglesRad.clavicleAxialRotationRad", frame.jointAnglesRad.clavicleAxialRotationRad);
+            return values.ToArray();
+        }
+
+        static void AddRawNonFinite(
+            List<UpperLimbRawNumericField> values, string fieldName, double value)
+        {
+            if (IsFinite(value)) return;
+            values.Add(new UpperLimbRawNumericField
+            {
+                fieldName = fieldName,
+                rawValue = DescribeNonFinite(value)
+            });
+        }
+
+        static void AddRawNonFinite(
+            List<UpperLimbRawNumericField> values, string fieldName, float value)
+        {
+            if (IsFinite(value)) return;
+            values.Add(new UpperLimbRawNumericField
+            {
+                fieldName = fieldName,
+                rawValue = DescribeNonFinite(value)
+            });
+        }
+
+        static string DescribeNonFinite(double value) =>
+            double.IsNaN(value) ? "NaN" : value > 0d ? "+Infinity" : "-Infinity";
+
+        static string DescribeNonFinite(float value) =>
+            float.IsNaN(value) ? "NaN" : value > 0f ? "+Infinity" : "-Infinity";
+
         static float[] CreateNeutralHandControls20()
         {
             var controls = new float[20];
@@ -2005,6 +2419,9 @@ namespace Neuralife.VirtualHand.UpperLimb
             for (int i = 0; i < 10; i++) maximum = Mathf.Max(maximum, Mathf.Abs(value.Get(i)));
             return maximum;
         }
+
+        static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+        static bool IsFinite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
 
         static bool IsValidControls(float[] controls)
         {

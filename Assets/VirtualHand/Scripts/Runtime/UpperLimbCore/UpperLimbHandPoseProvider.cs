@@ -75,13 +75,16 @@ namespace Neuralife.VirtualHand.UpperLimb
         {
             SideState state = side == SeatedHandSide.Left ? _left :
                 side == SeatedHandSide.Right ? _right : null;
-            string category = provenance == UpperLimbInputProvenance.Replay ? "replay" : "manual";
+            string category = GetCategory(provenance);
             if (state == null || !isActiveAndEnabled ||
                 !BilateralUpperLimbController.IsValidHandControls(controls20) ||
                 string.IsNullOrWhiteSpace(sourceId) ||
                 (provenance != UpperLimbInputProvenance.Preset &&
                  provenance != UpperLimbInputProvenance.Simulated &&
-                 provenance != UpperLimbInputProvenance.Replay) ||
+                 provenance != UpperLimbInputProvenance.Replay &&
+                 provenance != UpperLimbInputProvenance.DeviceEstimate &&
+                 provenance != UpperLimbInputProvenance.SensorMeasured &&
+                 provenance != UpperLimbInputProvenance.KinematicInference) ||
                 epoch < 1 || revision < 1 || !IsFinite(timestampS) || timestampS <= 0d ||
                 !IsFinite(wristPositionWorld) || !IsValidRotation(wristRotationWorld))
                 return false;
@@ -202,6 +205,22 @@ namespace Neuralife.VirtualHand.UpperLimb
         }
 
         static bool IsFinite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
+        static string GetCategory(UpperLimbInputProvenance provenance)
+        {
+            switch (provenance)
+            {
+                // Preserve the established software-provider category; the provenance enum
+                // carries the finer preset/simulated distinction.
+                case UpperLimbInputProvenance.Preset: return "manual";
+                case UpperLimbInputProvenance.Simulated: return "manual";
+                case UpperLimbInputProvenance.Replay: return "replay";
+                case UpperLimbInputProvenance.DeviceEstimate: return "device_estimate";
+                case UpperLimbInputProvenance.SensorMeasured: return "device_measured";
+                case UpperLimbInputProvenance.KinematicInference: return "inference";
+                default: return "unknown";
+            }
+        }
+
         static bool IsFinite(Vector3 value) =>
             IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z);
         static bool IsValidRotation(Quaternion value) =>

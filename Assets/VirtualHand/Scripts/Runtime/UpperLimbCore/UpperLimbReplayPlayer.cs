@@ -211,7 +211,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             }
         }
 
-        /// <summary>Parses v1 commands and mixed v2/v3/v4 trace/event JSONL streams.</summary>
+        /// <summary>Parses v1 commands and mixed v2/v3/v4/v5 trace, receipt, and event JSONL streams.</summary>
         public bool TryLoadJsonl(string jsonl, out string error) =>
             TryLoadJsonl(jsonl, "provided JSONL", out error);
 
@@ -247,7 +247,8 @@ namespace Neuralife.VirtualHand.UpperLimb
                 try
                 {
                     ReplayRecordHeader header = JsonUtility.FromJson<ReplayRecordHeader>(line);
-                    if (header.recordType == "upper_limb_control_event")
+                    if (header.recordType == "upper_limb_control_event" ||
+                        header.recordType == "upper_limb_input_frame_receipt")
                         continue;
 
                     ReplaySample sample;
@@ -346,11 +347,12 @@ namespace Neuralife.VirtualHand.UpperLimb
             error = string.Empty;
             UpperLimbMotionFrame frame = JsonUtility.FromJson<UpperLimbMotionFrame>(line);
             if (frame.recordType != "upper_limb_motion_frame" ||
-                (frame.schemaVersion != 2 && frame.schemaVersion != 3 && frame.schemaVersion != 4) ||
+                (frame.schemaVersion != 2 && frame.schemaVersion != 3 &&
+                 frame.schemaVersion != 4 && frame.schemaVersion != 5) ||
                 (frame.schemaVersion == 2 && (HasClavicleInput(frame.userInputAngles) ||
                     HasClavicleInput(frame.assistanceAngles) ||
                     HasClavicleInput(frame.finalOutputAngles) || HasClavicleInput(frame.jointAngles))) ||
-                (frame.schemaVersion == 4 && (!frame.hasKinematicReferencePose ||
+                ((frame.schemaVersion == 4 || frame.schemaVersion == 5) && (!frame.hasKinematicReferencePose ||
                     !IsFiniteVector(frame.kinematicShoulderPositionBodyM) ||
                     !IsFiniteVector(frame.kinematicElbowPositionBodyM) ||
                     !IsFiniteVector(frame.kinematicWristPositionBodyM) ||
@@ -359,6 +361,15 @@ namespace Neuralife.VirtualHand.UpperLimb
                     !IsFiniteQuaternion(frame.kinematicWristRotationBody) ||
                     !IsFinitePositive(frame.calibratedUpperArmLengthM) ||
                     !IsFinitePositive(frame.calibratedForearmLengthM))) ||
+                (frame.schemaVersion == 5 &&
+                    (frame.angleUnit != "rad" || frame.canonicalAngleUnit != "rad" ||
+                     frame.legacyAngleUnit != "deg" ||
+                     !AnglesMatchRadians(frame.userInputAnglesRad, frame.userInputAngles) ||
+                     !AnglesMatchRadians(frame.assistanceAnglesRad, frame.assistanceAngles) ||
+                     !AnglesMatchRadians(frame.finalOutputAnglesRad, frame.finalOutputAngles) ||
+                     !AnglesMatchRadians(frame.jointAnglesRad, frame.jointAngles) ||
+                     !AnglesMatchRadians(frame.jointVelocityRadS, frame.jointVelocityDegS) ||
+                     !AnglesMatchRadians(frame.jointAccelerationRadS2, frame.jointAccelerationDegS2))) ||
                 !frame.hasPose || !frame.isValid ||
                 (frame.side != SeatedHandSide.Left && frame.side != SeatedHandSide.Right) ||
                 frame.elbowFlexionConventionVersion < 0 || frame.elbowFlexionConventionVersion > 1 ||
@@ -413,7 +424,8 @@ namespace Neuralife.VirtualHand.UpperLimb
                 hasConfidence = frame.hasConfidence,
                 confidence = frame.hasConfidence ? frame.confidence : 0f,
                 elbowFlexionConventionVersion = frame.elbowFlexionConventionVersion,
-                jointAngles = frame.userInputAngles,
+                jointAngles = frame.schemaVersion == 5
+                    ? frame.userInputAnglesRad.ToDegrees() : frame.userInputAngles,
                 hasAssistance = frame.hasAssistance,
                 assistanceAngles = frame.hasAssistance ? frame.assistanceAngles : default,
                 assistanceSourceId = frame.hasAssistance ? frame.assistanceSourceId.Trim() : string.Empty,
@@ -438,6 +450,11 @@ namespace Neuralife.VirtualHand.UpperLimb
             Mathf.Abs(angles.clavicleProtractionDeg) > 0.0001f ||
             Mathf.Abs(angles.clavicleElevationDeg) > 0.0001f ||
             Mathf.Abs(angles.clavicleAxialRotationDeg) > 0.0001f;
+
+        static bool AnglesMatchRadians(
+            UpperLimbJointAnglesRadians radians, UpperLimbJointAngles legacyDegrees) =>
+            radians.IsFinite && legacyDegrees.IsFinite &&
+            radians.ToDegrees().ApproximatelyEquals(legacyDegrees, 0.001f);
 
         static bool IsFiniteNonNegative(double value) =>
             !double.IsNaN(value) && !double.IsInfinity(value) && value >= 0d;
