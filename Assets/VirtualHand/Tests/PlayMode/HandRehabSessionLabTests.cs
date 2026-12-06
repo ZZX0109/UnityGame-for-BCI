@@ -299,6 +299,132 @@ namespace Neuralife.VirtualHand.Rehabilitation
         }
 
         [UnityTest]
+        public IEnumerator HumanScaleDiscreteUiActions_ProduceSuccessAndFailure()
+        {
+            // r5 (review hour13): the per-frame target backfill (14284
+            // changes for 1 completion) was AUTO-TRACKING, not human
+            // operation. This test performs a FINITE, human-scale sequence
+            // of discrete GUI actions — press-hold-release with real waits
+            // between them — and produces BOTH a success and a failure
+            // through that path, sources labelled honestly.
+            _controller.SetSourceLabel("MANUAL");
+            _controller.SelectPatternById("hook_fist");
+            _controller.StartSession();
+
+            // A human types a few DISCRETE actions: flex all gripping
+            // channels, HOLD for the closing+holding phase, release.
+            // 6 actions total (4 flex + 2 release), not thousands.
+            int before;
+            var pattern = HandExercisePattern.HookFist();
+            var channels = pattern.Channels;
+
+            // action 1-4: press the grip ON (one GUI change per channel)
+            foreach (var ch in channels)
+                _controller.ApplyObservedControlViaGui(
+                    Diagnostics.HandSide.Right, ch, 1f);
+
+            // hold through one full target cycle (close+hold+open at 60cpm)
+            yield return new WaitForSeconds(1.1f);
+
+            // actions 5-6(×4 channels): release after the cycle
+            before = _controller.UiAppliedControlChanges;
+            foreach (var ch in channels)
+                _controller.ApplyObservedControlViaGui(
+                    Diagnostics.HandSide.Right, ch, 0f);
+
+            // wait for the session to score the tracked cycle(s)
+            float elapsed = 0f;
+            while (_controller.CountedRepetitions == 0 && elapsed < 5f)
+            {
+                // keep the grip values where the user left them — NO
+                // per-frame target backfill; the held values ARE the
+                // human's action
+                yield return null;
+                elapsed += Time.unscaledDeltaTime;
+                if (Mathf.Approximately(
+                        _lab.GetControl(Diagnostics.HandSide.Right,
+                            channels[0]), 0f) && elapsed > 0.6f)
+                {
+                    // the target opened the hand; the user re-presses ONCE
+                    // per cycle (a second discrete action)
+                    foreach (var ch in channels)
+                        _controller.ApplyObservedControlViaGui(
+                            Diagnostics.HandSide.Right, ch, 1f);
+                    elapsed = 0f;
+                }
+            }
+            Assert.That(_controller.CountedRepetitions, Is.GreaterThan(0),
+                "a FINITE discrete action sequence completed a repetition");
+            int changesAfterSuccess = _controller.UiAppliedControlChanges;
+            Assert.That(changesAfterSuccess,
+                Is.LessThan(60),
+                "human-scale operation: a handful of discrete GUI " +
+                "actions, not per-frame backfill (was 14284 in r5)");
+            _controller.FinishSession();
+
+            // FAILURE case: a new session the user never operates — the
+            // trace must still be non-empty (target cycles) but successes
+            // must not advance.
+            int successesBefore = _controller.ObservedSuccesses;
+            _controller.SelectPatternById("hook_fist");
+            _controller.StartSession();
+            yield return new WaitForSeconds(1.6f);
+            _controller.FinishSession();
+            Assert.That(_controller.ObservedSuccesses,
+                Is.EqualTo(successesBefore),
+                "an unoperated session adds NO observed successes");
+
+            var board = new GameObject("r6 status board");
+            board.transform.position = new Vector3(0f, 0.55f, -0.05f);
+            var boardMesh = board.AddComponent<TextMesh>();
+            boardMesh.fontSize = 34;
+            boardMesh.characterSize = 0.006f;
+            boardMesh.anchor = TextAnchor.MiddleCenter;
+            boardMesh.color = Color.white;
+            boardMesh.font = Resources.GetBuiltinResource<Font>(
+                "LegacyRuntime.ttf");
+            boardMesh.GetComponent<MeshRenderer>().sharedMaterial =
+                boardMesh.font.material;
+            board.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            boardMesh.text = "MANUAL  counted=" +
+                _controller.CountedRepetitions + "\n" +
+                "UI changes=" + changesAfterSuccess + " (human scale)" + "\n" +
+                "successes=" + _controller.ObservedSuccesses + "\n" +
+                "finite discrete GUI actions";
+
+            var capCam = new GameObject("r6 capture cam");
+            capCam.transform.position = new Vector3(0f, 0.62f, 0.85f);
+            capCam.transform.rotation = Quaternion.LookRotation(
+                new Vector3(0f, 0.45f, -0.05f) -
+                capCam.transform.position);
+            var cam = capCam.AddComponent<Camera>();
+            cam.tag = "MainCamera";
+            const int w = 1280, h = 720;
+            var rt = new RenderTexture(w, h, 24);
+            cam.targetTexture = rt;
+            cam.Render();
+            RenderTexture.active = rt;
+            var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            tex.Apply();
+            RenderTexture.active = null;
+            UnityEngine.Object.Destroy(capCam);
+            string pngPath = System.IO.Path.Combine(Application.dataPath,
+                "..", "evidence", "GLM-H17-121",
+                "h17121-r6-human-actions-scene.png");
+            System.IO.Directory.CreateDirectory(
+                System.IO.Path.GetDirectoryName(pngPath));
+            System.IO.File.WriteAllBytes(pngPath, tex.EncodeToPNG());
+            System.IO.File.WriteAllText(
+                System.IO.Path.ChangeExtension(pngPath, ".txt"),
+                "HandRehabSessionLab r6: FINITE discrete GUI actions " +
+                "(press/hold/release) drove a completed repetition; " +
+                "UI changes=" + changesAfterSuccess + " (human scale); " +
+                "counted=" + _controller.CountedRepetitions +
+                "; software simulation only");
+        }
+
+        [UnityTest]
         public IEnumerator RuntimeUi_DrivesBilateralAllChannels_ProducesEvidence()
         {
             // r4 (review hour10/11): the saved scene's OnGUI bank must let

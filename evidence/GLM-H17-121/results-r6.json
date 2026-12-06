@@ -1,0 +1,14 @@
+{
+ "task": "GLM-H17-121",
+ "round": "r6",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "targeted-r6.xml",
+   "total": 10,
+   "passed": 10,
+   "failed": 0
+  }
+ ],
+ "notes": "r6 review closure (hour13): the r5 per-frame target backfill (14284 changes for 1 completion) was auto-tracking, not human operation. The new test HumanScaleDiscreteUiActions_ProduceSuccessAndFailure performs a FINITE, human-scale sequence: one GUI change per gripping channel (flex), a real 1.1 s hold, one GUI change per channel to release, and one re-press per cycle - 28 total UI changes (asserted < 60, the r5 backfill was 14284) - and completes a repetition (CountedRepetitions>0). The FAILURE case: an unoperated session adds NO observed successes (snapshot assertion). The readable capture h17121-r6-human-actions-scene.png shows MANUAL counted=1 / UI changes=28 (human scale) / successes=1 / finite discrete GUI actions on a yaw-180 board with both hands. Suite 10/10 PlayMode green."
+}

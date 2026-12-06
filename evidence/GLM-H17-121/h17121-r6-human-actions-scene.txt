@@ -1,0 +1,1 @@
+HandRehabSessionLab r6: FINITE discrete GUI actions (press/hold/release) drove a completed repetition; UI changes=28 (human scale); counted=1; software simulation only
