@@ -41,6 +41,9 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
         /// <summary>r2 diagnostic: the last verified sample's signed distance.</summary>
         public float LastVerifiedSignedDistance { get; private set; }
 
+        /// <summary>r3 diagnostic: the last sampler skin point (world metres).</summary>
+        public Vector3 LastSkinPoint { get; private set; }
+
         /// <summary>
         /// Result of one verification attempt: the (possibly promoted) sample
         /// plus the typed reason it did or did not count as engine truth.
@@ -102,10 +105,20 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             var skin = samples[(int)finger];
             // the analytic projection is, by itself, only an inference
             result.Sample = ToSample(skin, target.objectId);
+            LastSkinPoint = skin.HandSurfaceWorldM;
             result.TruthSource = FingerContactTruthSource.InferredContact;
 
-            // ENGINE TRUTH GATE: a real physics query against the matching
-            // collider decides whether this contact is measured or inferred.
+            // ENGINE TRUTH GATE (r3, review hour16): SIGNED REAL GEOMETRY.
+            // ClosestPoint is taken at the SAMPLED SKIN POINT itself (no
+            // probe-centre offset that could hide an outside miss). The
+            // signed distance is the true geometric value:
+            //   gap > 0  -> the skin point sits OUTSIDE the collider solid:
+            //               a near miss; stays inference, never contact
+            //   gap == 0 -> the skin point is inside/at the solid surface:
+            //               measured contact; a Raycast along the skin
+            //               normal measures the true exit depth, submitted
+            //               as a NEGATIVE penetration (never a rewritten
+            //               positive gap)
             Collider match = FindMatchingCollider(target, skin.HandSurfaceWorldM);
             if (match == null)
             {
@@ -113,41 +126,35 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 InferenceOnlyCount++;
                 return false;
             }
-
-            // engine-confirmed: recompute the contact geometry with a real
-            // ray query. Cast from the sampled skin point ALONG the skin
-            // normal (outward): the measured distance to the collider
-            // surface is the penetration depth (negative = the skin point
-            // sits that far inside the collider solid — the FSM's in-zone
-            // semantics). An engulfed probe (ClosestPoint degenerate) is
-            // handled by the ray as well.
-            Vector3 probeCentre = skin.HandSurfaceWorldM +
-                                  skin.HandSurfaceNormalWorld * -probePenetrationM;
-            Vector3 closest = match.ClosestPoint(probeCentre);
-            Vector3 toPoint = probeCentre - closest;
-            float gap = toPoint.magnitude;
+            Vector3 skinPoint = skin.HandSurfaceWorldM;
+            Vector3 closest = match.ClosestPoint(skinPoint);
+            float gap = Vector3.Distance(closest, skinPoint);
             float insideDepth;
             Vector3 normal;
             if (gap > 1e-9f)
             {
-                // the probe centre is OUTSIDE the solid by `gap`, but within
-                // the probe sphere (FindMatchingCollider verified overlap):
-                // the measured penetration is the probe reach past the surface
-                normal = skin.HandSurfaceNormalWorld;
-                insideDepth = -Mathf.Max(gap, probePenetrationM);
+                // the engine says the skin point sits OUTSIDE the solid by
+                // `gap` metres: however small, that is an outside miss -
+                // no sign rewriting, no contact
+                result.Reason = "outside_near_miss";
+                result.Sample.SignedDistance = gap; // honest positive gap
+                InferenceOnlyCount++;
+                return false;
             }
-            else
-            {
-                // the probe centre is inside the solid: ray-cast outward to
-                // find the true exit surface — the measured penetration
-                var ray = new Ray(skin.HandSurfaceWorldM,
-                                  skin.HandSurfaceNormalWorld);
-                float exit = 0f;
-                if (match.Raycast(ray, out var hitInfo, float.MaxValue))
-                    exit = hitInfo.distance;
-                insideDepth = -(probePenetrationM + exit);
-                normal = skin.HandSurfaceNormalWorld;
-            }
+
+            // the engine confirms the skin point is inside the solid:
+            // ray-cast outward to measure the true exit depth. The ray must
+            // start BEHIND the surface (a Unity Raycast does not hit a
+            // collider from inside its own volume), so it starts at a point
+            // pushed probePenetrationM further inside along the normal.
+            var exitRay = new Ray(
+                skinPoint - skin.HandSurfaceNormalWorld * probePenetrationM,
+                skin.HandSurfaceNormalWorld);
+            float exit = 0f;
+            if (match.Raycast(exitRay, out var hitInfo, float.MaxValue))
+                exit = hitInfo.distance;
+            insideDepth = -(probePenetrationM + exit);
+            normal = skin.HandSurfaceNormalWorld;
 
             result.Sample.Point = closest;
             result.Sample.Normal = normal;

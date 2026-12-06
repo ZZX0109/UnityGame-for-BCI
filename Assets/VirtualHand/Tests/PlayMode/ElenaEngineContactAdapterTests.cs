@@ -231,6 +231,51 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(_leftAdapter.InferenceOnlyCount, Is.EqualTo(2),
                 "an out-of-reach object is also inference-only");
 
+            // r3 (review hour16): POSITIVE-GAP GRADIENT — an ENABLED
+            // collider whose surface lies 1..15 mm OUTSIDE the skin point
+            // is an outside near miss at every depth: the probe may reach
+            // it, but a positive ClosestPoint gap must NEVER be rewritten
+            // into a negative penetration depth. Zero false positives
+            // across the whole gradient.
+            // anchor the gradient on the REAL sampled skin point: reuse the
+            // engulf sphere from earlier in this test (it was moved to 5 m),
+            // bring it back engulfing, verify once - the adapter records
+            // where the sampler actually lands
+            _targetObject.transform.position =
+                _leftSampler.transform.position + new Vector3(0.0f, 0f, 0f);
+            sphere.radius = 0.60f; // re-engulf (NearMiss #2 shrank context)
+            Assert.That(_leftAdapter.TryBuildVerifiedSample(
+                FingerContactFinger.Index, _target, 1, 9, out _), Is.True,
+                "at revision 9 the sphere engulfs the skin point");
+            Vector3 skinPoint = _leftAdapter.LastSkinPoint;
+            var gradientSphere = _targetObject.AddComponent<SphereCollider>();
+            gradientSphere.radius = 0.005f; // small ball: its SURFACE sits
+            _target.sceneCollider = gradientSphere; // gapMm outside the skin
+            int inferenceBefore = _leftAdapter.InferenceOnlyCount;
+            for (int gapMm = 1; gapMm <= 15; gapMm++)
+            {
+                // object surface sits exactly gapMm OUTSIDE the skin point
+                // (sphere centre = skin + outward (0.30 + gapMm) along +X)
+                gradientSphere.enabled = true;
+                float gapM = gapMm / 1000f;
+                _targetObject.transform.position =
+                    skinPoint + new Vector3(0.005f + gapM, 0f, 0f);
+                Assert.That(_leftAdapter.TryBuildVerifiedSample(
+                    FingerContactFinger.Index, _target, 1, 10 + gapMm,
+                    out var gapResult), Is.False,
+                    "a {0} mm outside gap is not contact".Replace("{0}", gapMm.ToString()));
+                Assert.That(gapResult.TruthSource,
+                    Is.EqualTo(FingerContactTruthSource.InferredContact),
+                    "gap {0} mm stays inference".Replace("{0}", gapMm.ToString()));
+            }
+            Assert.That(_leftAdapter.InferenceOnlyCount,
+                Is.GreaterThanOrEqualTo(inferenceBefore + 15),
+                "every gradient step left an inference-only trail");
+            // the engulf probe at revision 9 legitimately verified once;
+            // the 1-15 mm gradient itself must add ZERO further positives
+            Assert.That(_leftAdapter.EngineVerifiedCount, Is.EqualTo(1),
+                "zero false positives across the 1-15 mm gradient");
+
             // and via the submission path the same holds: nothing granted
             int submitted = _leftAdapter.SubmitCurrentFrame(
                 _target, new[] { FingerContactFinger.Index });

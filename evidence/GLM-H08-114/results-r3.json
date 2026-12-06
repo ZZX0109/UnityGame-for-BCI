@@ -1,0 +1,15 @@
+{
+  "task": "GLM-H08-114",
+  "round": "r3",
+  "runs": [
+    {
+      "platform": "PlayMode",
+      "file": "results.xml",
+      "total": 7,
+      "passed": 7,
+      "failed": 0
+    }
+  ],
+  "notes": "r3 review closure (hour16): SIGNED REAL GEOMETRY. (1) The engine gate no longer uses an inward-pushed probe centre whose positive ClosestPoint gap could be rewritten into a negative penetration depth. ClosestPoint is now taken at the SAMPLED SKIN POINT itself: gap > 0 means the engine reports the skin point OUTSIDE the solid - a measured near miss, refused as typed outside_near_miss with the HONEST positive gap in SignedDistance and InferredContact provenance; gap == 0 means the engine reports the skin point inside/at the surface - measured contact. (2) The exit depth is measured with a Raycast that starts probePenetrationM BEHIND the skin point (a Unity Raycast cannot hit its own collider volume from inside), giving a true negative penetration = -(probePenetrationM + exit). (3) New gradient negative case: an ENABLED collider whose surface sits 1..15 mm OUTSIDE the real sampled skin point (anchored on the adapter's own recorded skin point, small 5 mm sphere per step) is refused at EVERY step - typed outside_near_miss, InferredContact provenance, InferenceOnlyCount trail, and EngineVerifiedCount stays at the engulf baseline (1) - zero false positives across the gradient. (4) The engulf positive still confirms a real FSM Down with correct object id (EngineOverlap, BothSides) and loss still produces a real FSM Cancel (Loss_CancelSample). PlayMode 7/7 green (results.xml).",
+  "userOperableCapability": "The contact truth bridge now reports SIGNED real geometry: an outside skin point yields a positive measured gap and never triggers contact (zero false positives across a 1-15 mm gradient), while an inside skin point yields a true measured penetration depth and a confirmed FSM Down - downstream consumers can trust the sign of the distance as much as the provenance label."
+}

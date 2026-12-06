@@ -1,22 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<test-run id="2" testcasecount="7" result="Passed" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-06 08:14:37Z" end-time="2026-12-06 08:14:37Z" duration="0.4762183">
-  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="124" result="Passed" start-time="2026-12-06 08:14:37Z" end-time="2026-12-06 08:14:37Z" duration="0.476218" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+<test-run id="2" testcasecount="7" result="Passed" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-06 08:36:47Z" end-time="2026-12-06 08:36:48Z" duration="0.7949535">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="124" result="Passed" start-time="2026-12-06 08:36:47Z" end-time="2026-12-06 08:36:48Z" duration="0.794954" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
     <properties />
-    <test-suite type="Assembly" id="1159" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/user/Desktop/Neuralife-worktrees/VH72-dev-20261206/glm-h08-114/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="124" result="Passed" start-time="2026-12-06 08:14:37Z" end-time="2026-12-06 08:14:37Z" duration="0.469807" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <test-suite type="Assembly" id="1159" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/user/Desktop/Neuralife-worktrees/VH72-dev-20261206/glm-h08-114/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="124" result="Passed" start-time="2026-12-06 08:36:47Z" end-time="2026-12-06 08:36:48Z" duration="0.783832" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
       <properties>
-        <property name="_PID" value="16912" />
+        <property name="_PID" value="33292" />
         <property name="_APPDOMAIN" value="Unity Child Domain" />
         <property name="platform" value="PlayMode" />
       </properties>
-      <test-suite type="TestSuite" id="1160" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="120" result="Passed" start-time="2026-12-06 08:14:37Z" end-time="2026-12-06 08:14:37Z" duration="0.469206" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <test-suite type="TestSuite" id="1160" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="120" result="Passed" start-time="2026-12-06 08:36:47Z" end-time="2026-12-06 08:36:48Z" duration="0.783130" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
         <properties />
-        <test-suite type="TestSuite" id="1161" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="120" result="Passed" start-time="2026-12-06 08:14:37Z" end-time="2026-12-06 08:14:37Z" duration="0.468943" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <test-suite type="TestSuite" id="1161" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="120" result="Passed" start-time="2026-12-06 08:36:47Z" end-time="2026-12-06 08:36:48Z" duration="0.782847" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
           <properties />
-          <test-suite type="TestSuite" id="1163" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="105" result="Passed" start-time="2026-12-06 08:14:37Z" end-time="2026-12-06 08:14:37Z" duration="0.468544" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <test-suite type="TestSuite" id="1163" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="105" result="Passed" start-time="2026-12-06 08:36:47Z" end-time="2026-12-06 08:36:48Z" duration="0.782247" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
             <properties />
-            <test-suite type="TestFixture" id="1036" name="ElenaEngineContactAdapterTests" fullname="Neuralife.VirtualHand.PlayTests.ElenaEngineContactAdapterTests" classname="Neuralife.VirtualHand.PlayTests.ElenaEngineContactAdapterTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-06 08:14:37Z" end-time="2026-12-06 08:14:37Z" duration="0.466690" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <test-suite type="TestFixture" id="1036" name="ElenaEngineContactAdapterTests" fullname="Neuralife.VirtualHand.PlayTests.ElenaEngineContactAdapterTests" classname="Neuralife.VirtualHand.PlayTests.ElenaEngineContactAdapterTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-06 08:36:47Z" end-time="2026-12-06 08:36:48Z" duration="0.779829" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
               <properties />
-              <test-case id="1042" name="BothSides_IndependentEngineTruth_AtUnforeseenPlacements" fullname="Neuralife.VirtualHand.PlayTests.ElenaEngineContactAdapterTests.BothSides_IndependentEngineTruth_AtUnforeseenPlacements" methodname="BothSides_IndependentEngineTruth_AtUnforeseenPlacements" classname="Neuralife.VirtualHand.PlayTests.ElenaEngineContactAdapterTests" runstate="Runnable" seed="882665490" result="Passed" start-time="2026-12-06 08:14:37Z" end-time="2026-12-06 08:14:37Z" duration="0.183453" asserts="0">
+              <test-case id="1042" name="BothSides_IndependentEngineTruth_AtUnforeseenPlacements" fullname="Neuralife.VirtualHand.PlayTests.ElenaEngineContactAdapterTests.BothSides_IndependentEngineTruth_AtUnforeseenPlacements" methodname="BothSides_IndependentEngineTruth_AtUnforeseenPlacements" classname="Neuralife.VirtualHand.PlayTests.ElenaEngineContactAdapterTests" runstate="Runnable" seed="2128388071" result="Passed" start-time="2026-12-06 08:36:47Z" end-time="2026-12-06 08:36:48Z" duration="0.360402" asserts="0">
                 <properties>
                   <property name="_JOINTYPE" value="UnityCombinatorial" />
                 </properties>
@@ -26,7 +26,7 @@
 [HandRigDriver] native profile active (69 bones, 21 control bindings).
 ]]></output>
               </test-case>
-              <test-case id="1037" name="EngineOverlap_PromotesToEngineCollision_AndSubmits" fullname="Neuralife.VirtualHand.PlayTests.ElenaEngineContactAdapterTests.EngineOverlap_PromotesToEngineCollision_AndSubmits" methodname="EngineOverlap_PromotesToEngineCollision_AndSubmits" classname="Neuralife.VirtualHand.PlayTests.ElenaEngineContactAdapterTests" runstate="Runnable" seed="1994330275" result="Passed" start-time="2026-12-06 08:14:37Z" end-time="2026-12-06 08:14:37Z" duration="0.059132" asserts="0">
+              <test-case id="1037" name="EngineOverlap_PromotesToEngineCollision_AndSubmits" fullname="Neuralife.VirtualHand.PlayTests.ElenaEngineContactAdapterTests.EngineOverlap_PromotesToEngineCollision_AndSubmits" methodname="EngineOverlap_PromotesToEngineCollision_AndSubmits" classname="Neuralife.VirtualHand.PlayTests.ElenaEngineContactAdapterTests" runstate="Runnable" seed="1294404940" result="Passed" start-time="2026-12-06 08:36:48Z" end-time="2026-12-06 08:36:48Z" duration="0.064250" asserts="0">
                 <properties>
                   <property name="_JOINTYPE" value="UnityCombinatorial" />
                 </properties>
@@ -38,7 +38,7 @@
 [H08-114 diagnostic] routerOk=True meas=False src=replay
 ]]></output>
               </test-case>
-              <test-case id="1039" name="ForeignCollider_NeverVerifies_AnotherObjectsSample" fullname="Neuralife.VirtualHand.PlayTests.ElenaEngineContactAdapterTests.ForeignCollider_NeverVerifies_AnotherObjectsSample" methodname="ForeignCollider_NeverVerifies_AnotherObjectsSample" classname="Neuralife.VirtualHand.PlayTests.ElenaEngineContactAdapterTests" runstate="Runnable" seed="1302429924" result="Passed" start-time="2026-12-06 08:14:37Z" end-time="2026-12-06 08:14:37Z" duration="0.040365" asserts="0">
+              <test-case id="1039" name="ForeignCollider_NeverVerifies_AnotherObjectsSample" fullname="Neuralife.VirtualHand.PlayTests.ElenaEngineContactAdapterTests.ForeignCollider_NeverVerifies_AnotherObjectsSample" methodname="ForeignCollider_NeverVerifies_AnotherObjectsSample" classname="Neuralife.VirtualHand.PlayTests.ElenaEngineContactAdapterTests" runstate="Runnable" seed="721501452" result="Passed" start-time="2026-12-06 08:36:48Z" end-time="2026-12-06 08:36:48Z" duration="0.043039" asserts="0">
                 <properties>
                   <property name="_JOINTYPE" value="UnityCombinatorial" />
                 </properties>
@@ -48,7 +48,7 @@
 [HandRigDriver] native profile active (69 bones, 21 control bindings).
 ]]></output>
               </test-case>
-              <test-case id="1040" name="InvalidFinger_IsATypedRefusal_NotAnIndexOutOfRange" fullname="Neuralife.VirtualHand.PlayTests.ElenaEngineContactAdapterTests.InvalidFinger_IsATypedRefusal_NotAnIndexOutOfRange" methodname="InvalidFinger_IsATypedRefusal_NotAnIndexOutOfRange" classname="Neuralife.VirtualHand.PlayTests.ElenaEngineContactAdapterTests" runstate="Runnable" seed="334373309" result="Passed" start-time="2026-12-06 08:14:37Z" end-time="2026-12-06 08:14:37Z" duration="0.022825" asserts="0">
+              <test-case id="1040" name="InvalidFinger_IsATypedRefusal_NotAnIndexOutOfRange" fullname="Neuralife.VirtualHand.PlayTests.ElenaEngineContactAdapterTests.InvalidFinger_IsATypedRefusal_NotAnIndexOutOfRange" methodname="InvalidFinger_IsATypedRefusal_NotAnIndexOutOfRange" classname="Neuralife.VirtualHand.PlayTests.ElenaEngineContactAdapterTests" runstate="Runnable" seed="219398856" result="Passed" start-time="2026-12-06 08:36:48Z" end-time="2026-12-06 08:36:48Z" duration="0.024272" asserts="0">
                 <properties />
                 <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
 [HandRigDriver] native profile active (69 bones, 21 control bindings).
@@ -56,7 +56,7 @@
 [HandRigDriver] native profile active (69 bones, 21 control bindings).
 ]]></output>
               </test-case>
-              <test-case id="1041" name="Loss_CancelSample_ReachesTheHostFSM" fullname="Neuralife.VirtualHand.PlayTests.ElenaEngineContactAdapterTests.Loss_CancelSample_ReachesTheHostFSM" methodname="Loss_CancelSample_ReachesTheHostFSM" classname="Neuralife.VirtualHand.PlayTests.ElenaEngineContactAdapterTests" runstate="Runnable" seed="1330500369" result="Passed" start-time="2026-12-06 08:14:37Z" end-time="2026-12-06 08:14:37Z" duration="0.058756" asserts="0">
+              <test-case id="1041" name="Loss_CancelSample_ReachesTheHostFSM" fullname="Neuralife.VirtualHand.PlayTests.ElenaEngineContactAdapterTests.Loss_CancelSample_ReachesTheHostFSM" methodname="Loss_CancelSample_ReachesTheHostFSM" classname="Neuralife.VirtualHand.PlayTests.ElenaEngineContactAdapterTests" runstate="Runnable" seed="1203947839" result="Passed" start-time="2026-12-06 08:36:48Z" end-time="2026-12-06 08:36:48Z" duration="0.060991" asserts="0">
                 <properties>
                   <property name="_JOINTYPE" value="UnityCombinatorial" />
                 </properties>
@@ -66,7 +66,7 @@
 [HandRigDriver] native profile active (69 bones, 21 control bindings).
 ]]></output>
               </test-case>
-              <test-case id="1043" name="Loss_CancelsPromptly_NoFurtherSubmit" fullname="Neuralife.VirtualHand.PlayTests.ElenaEngineContactAdapterTests.Loss_CancelsPromptly_NoFurtherSubmit" methodname="Loss_CancelsPromptly_NoFurtherSubmit" classname="Neuralife.VirtualHand.PlayTests.ElenaEngineContactAdapterTests" runstate="Runnable" seed="2102146494" result="Passed" start-time="2026-12-06 08:14:37Z" end-time="2026-12-06 08:14:37Z" duration="0.045886" asserts="0">
+              <test-case id="1043" name="Loss_CancelsPromptly_NoFurtherSubmit" fullname="Neuralife.VirtualHand.PlayTests.ElenaEngineContactAdapterTests.Loss_CancelsPromptly_NoFurtherSubmit" methodname="Loss_CancelsPromptly_NoFurtherSubmit" classname="Neuralife.VirtualHand.PlayTests.ElenaEngineContactAdapterTests" runstate="Runnable" seed="802277446" result="Passed" start-time="2026-12-06 08:36:48Z" end-time="2026-12-06 08:36:48Z" duration="0.036297" asserts="0">
                 <properties>
                   <property name="_JOINTYPE" value="UnityCombinatorial" />
                 </properties>
@@ -76,7 +76,7 @@
 [HandRigDriver] native profile active (69 bones, 21 control bindings).
 ]]></output>
               </test-case>
-              <test-case id="1038" name="NearMiss_StaysInference_AndNeverSubmits" fullname="Neuralife.VirtualHand.PlayTests.ElenaEngineContactAdapterTests.NearMiss_StaysInference_AndNeverSubmits" methodname="NearMiss_StaysInference_AndNeverSubmits" classname="Neuralife.VirtualHand.PlayTests.ElenaEngineContactAdapterTests" runstate="Runnable" seed="610358788" result="Passed" start-time="2026-12-06 08:14:37Z" end-time="2026-12-06 08:14:37Z" duration="0.048946" asserts="0">
+              <test-case id="1038" name="NearMiss_StaysInference_AndNeverSubmits" fullname="Neuralife.VirtualHand.PlayTests.ElenaEngineContactAdapterTests.NearMiss_StaysInference_AndNeverSubmits" methodname="NearMiss_StaysInference_AndNeverSubmits" classname="Neuralife.VirtualHand.PlayTests.ElenaEngineContactAdapterTests" runstate="Runnable" seed="1864484342" result="Passed" start-time="2026-12-06 08:36:48Z" end-time="2026-12-06 08:36:48Z" duration="0.180000" asserts="0">
                 <properties>
                   <property name="_JOINTYPE" value="UnityCombinatorial" />
                 </properties>
