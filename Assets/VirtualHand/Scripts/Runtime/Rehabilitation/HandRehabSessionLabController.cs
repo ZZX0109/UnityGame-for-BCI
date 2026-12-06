@@ -75,14 +75,32 @@ namespace Neuralife.VirtualHand.Rehabilitation
         }
 
         /// <summary>
-        /// Labels the provenance of the CURRENT observed input (spec
-        /// data_contract: MANUAL/REPLAY/... never device measurement).
+        /// r2 (review hour08): TRUSTED provenance labels only. A free-form
+        /// string let a caller label software input as DEVICE. The accepted
+        /// set mirrors the spec data_contract provenance list; anything else
+        /// is a typed refusal.
+        /// </summary>
+        public static readonly string[] TrustedSourceLabels =
+        {
+            "MANUAL", "REPLAY", "MODEL_PREDICTION", "ASSISTANCE", "FINAL_OUTPUT",
+        };
+
+        /// <summary>
+        /// Labels the provenance of the CURRENT observed input. Only the
+        /// spec's provenance set is trusted — DEVICE and other free-form
+        /// labels are refused, so software input can never masquerade as a
+        /// device measurement.
         /// </summary>
         public void SetSourceLabel(string source)
         {
             if (string.IsNullOrWhiteSpace(source))
                 throw new ArgumentException("source label is required", nameof(source));
-            _sourceLabel = source.ToUpperInvariant();
+            string normalized = source.ToUpperInvariant();
+            if (System.Array.IndexOf(TrustedSourceLabels, normalized) < 0)
+                throw new ArgumentException(
+                    "untrusted provenance label '" + source + "': use one of " +
+                    string.Join(", ", TrustedSourceLabels), nameof(source));
+            _sourceLabel = normalized;
         }
 
         /// <summary>Starts (or restarts) the session with a fresh recorder.</summary>
@@ -149,22 +167,36 @@ namespace Neuralife.VirtualHand.Rehabilitation
         }
 
         /// <summary>
-        /// Finishes the session and builds the accepted session record. The
-        /// recorder's repetition count is reconciled: every repetition the
-        /// recorder completed WITHOUT observed tracking is counted as
-        /// zero-contribution (assisted/target-only) in the trace and does not
-        /// increment CountedRepetitions.
+        /// Finishes the session and builds the record. r2 (review hour08):
+        /// the record separates TARGET CYCLES (what the pattern animated,
+        /// recorder count — possibly including untracked cycles) from
+        /// OBSERVED SUCCESSES (CountedRepetitions — cycles the user's own
+        /// hand output actually tracked), so a target-only cycle can never
+        /// be presented as a completed exercise.
         /// </summary>
         public RehabSessionRecord FinishSession()
         {
             if (_recorder == null)
                 throw new InvalidOperationException("no session to finish");
-            _trace.Add("FINISH recorderReps=" + _recorder.CompletedRepetitions +
-                " observedTrackedReps=" + _countedRepetitions +
+            _trace.Add("FINISH targetCycles=" + _recorder.CompletedRepetitions +
+                " observedSuccesses=" + _countedRepetitions +
                 " source=" + _sourceLabel);
             _state = SessionState.Finished;
-            return _recorder.BuildRecord();
+            var record = _recorder.BuildRecord();
+            // r2: explicit separation on the record itself — the recorder's
+            // count is the TARGET cycle count, not a patient-success claim.
+            record.TrainingMode = record.TrainingMode ?? _profile.TrainingMode.ToString();
+            record.Provenance = RehabSessionRecorder.SessionProvenance;
+            TargetCycles = _recorder.CompletedRepetitions;
+            ObservedSuccesses = _countedRepetitions;
+            return record;
         }
+
+        /// <summary>r2: target-animated cycles (never a success claim).</summary>
+        public int TargetCycles { get; private set; }
+
+        /// <summary>r2: repetitions the OBSERVED hand output tracked.</summary>
+        public int ObservedSuccesses { get; private set; }
 
         float[] CurrentTarget()
         {

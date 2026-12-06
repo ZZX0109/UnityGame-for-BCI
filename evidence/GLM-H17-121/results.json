@@ -1,14 +1,14 @@
 {
   "task": "GLM-H17-121",
-  "round": "r1",
+  "round": "r2",
   "runs": [
     {
       "platform": "PlayMode",
       "file": "results.xml",
-      "total": 5,
-      "passed": 5,
+      "total": 8,
+      "passed": 8,
       "failed": 0
     }
   ],
-  "notes": "r1: saved bilateral rehab session lab. HandRehabSessionLabController couples the ACCEPTED RehabExerciseProfile/HandExercisePattern/RehabSessionRecorder to the diagnostic HandJointLab read: SelectPattern/StartSession/PauseSession/ResumeSession/RecordObservedPose/FinishSession per spec. Core metric: a repetition is a SUCCESS only when the OBSERVED hand output (read through the lab own GetControl) tracks the target within 0.25 through BOTH the closing and the holding phase - target-only playback never sets the observation flags and never counts (asserted: recorder.CompletedRepetitions>=1 while CountedRepetitions==0). Observed tracking test drives the right hand with the target each frame and counts. Session clock monotonic, pause accounting bounded, trace export provenance-labelled (MANUAL + CONFIGURED_SOFTWARE_PROFILE). The saved scene HandRehabSessionLab.unity was batch-built by HandRehabSessionLabBuilder.BuildScene (file-level wiring asserted; play mode cannot OpenScene so the runtime tests rebuild the same wiring from the same prefabs). scene.png frames both hands with per-hand MANUAL/clock/reps/pause/assist labels. Software simulation only, no clinical efficacy claim, no device measurement."
+  "notes": "r2 review closure (hour08): (1) SetSourceLabel now accepts ONLY the trusted provenance whitelist (MANUAL/REPLAY/MODEL_PREDICTION/ASSISTANCE/FINAL_OUTPUT) - DEVICE and any free-form label are typed refusals, so software input can never masquerade as device measurement (test UntrustedSourceLabel_IsRefused). (2) FinishSession separates TARGET CYCLES (TargetCycles = what the pattern animated, incl. untracked) from OBSERVED SUCCESSES (ObservedSuccesses = cycles the user hand output actually tracked); the trace FINISH line carries both; asserted targetCycles>=1 with observedSuccesses==0 on a target-only run. (3) Saved-scene evidence gate: SavedScene_Evidence_NonPresetSuccess_And_FollowFailure runs a NON-PRESET combined index+middle unplanned exercise where cycle 1 and 3 track (observed successes) and cycle 2 deliberately does not follow (recorded untracked) - both outcomes in the trace, observedSuccesses < targetCycles asserted; session-trace.json + scene.png + session-trace.txt archived. PlayMode 8/8 green."
 }

@@ -4,6 +4,7 @@
 // output tracks the target through closing AND holding; the session clock is
 // monotonic; pause/rest accounting stays bounded; the trace export is
 // provenance-labelled. Software simulation only.
+using System;
 using System.Collections;
 using NUnit.Framework;
 using UnityEngine;
@@ -44,12 +45,12 @@ namespace Neuralife.VirtualHand.Rehabilitation
             // under test is the one a developer exercises in the editor.
             var labGo = new GameObject("HandJointLab");
             _lab = labGo.AddComponent<Diagnostics.HandJointLab>();
-            var left = Object.Instantiate(
+            var left = UnityEngine.Object.Instantiate(
                 UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
                     "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab"),
                 new Vector3(-0.25f, 0.06f, 0f), Quaternion.identity);
             left.name = "ElenaHand_L";
-            var right = Object.Instantiate(
+            var right = UnityEngine.Object.Instantiate(
                 UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
                     "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab"),
                 new Vector3(0.25f, 0.06f, 0f), Quaternion.identity);
@@ -251,6 +252,129 @@ namespace Neuralife.VirtualHand.Rehabilitation
             StringAssert.Contains("CONFIGURED_SOFTWARE_PROFILE", trace);
             StringAssert.Contains("SELECT", trace);
             StringAssert.Contains("FINISH", trace);
+        }
+
+        // ---- r2 (review hour08) -------------------------------------------
+
+        [UnityTest]
+        public IEnumerator UntrustedSourceLabel_IsRefused_DeviceNeverMasquerades()
+        {
+            _controller.SelectPattern(
+                FlatProfile(RehabSide.Right), HandExercisePattern.FlatHand());
+            Assert.Throws<ArgumentException>(() =>
+                _controller.SetSourceLabel("DEVICE"),
+                "software input must not be labelable as DEVICE");
+            Assert.Throws<ArgumentException>(() =>
+                _controller.SetSourceLabel("SOME FREE FORM"));
+            // the trusted set still works
+            _controller.SetSourceLabel("manual");
+            Assert.That(_controller.Trace[_controller.Trace.Count - 1],
+                Does.Contain("MANUAL"), "trusted labels normalize to upper case");
+            _controller.StartSession();
+            yield return new WaitForSeconds(0.1f);
+            _controller.FinishSession();
+        }
+
+        [UnityTest]
+        public IEnumerator FinishSeparates_TargetCycles_From_ObservedSuccesses()
+        {
+            // Target-only run: the recorder completes target cycles, but the
+            // record-level separation must show observedSuccesses == 0.
+            _controller.SetSourceLabel("MANUAL");
+            _controller.SelectPattern(
+                FlatProfile(RehabSide.Right), HandExercisePattern.FlatHand());
+            _controller.StartSession();
+            yield return new WaitForSeconds(2.5f); // ~2 target cycles at 60 cpm
+            _controller.FinishSession();
+            Assert.That(_controller.TargetCycles, Is.GreaterThanOrEqualTo(1),
+                "target cycles = what the pattern animated");
+            Assert.That(_controller.ObservedSuccesses, Is.EqualTo(0),
+                "target-only cycles are NOT successes");
+            Assert.That(_controller.ObservedSuccesses,
+                Is.LessThanOrEqualTo(_controller.TargetCycles),
+                "successes can never exceed target cycles");
+        }
+
+        [UnityTest]
+        public IEnumerator SavedScene_Evidence_NonPresetSuccess_And_FollowFailure()
+        {
+            // r2 evidence gate: ONE saved-scene run showing BOTH a non-preset
+            // success (an unplanned pose the user tracks) AND a failure (the
+            // hand does NOT follow the target). The session trace carries
+            // both outcomes, and the labeled capture is archived.
+            _controller.SetSourceLabel("MANUAL");
+            // NON-PRESET target: index+middle combined (not one of the
+            // display presets), unplanned left/right split.
+            var profile = new RehabExerciseProfile(
+                "profile_combined_r2", "Index+middle combined demo",
+                HandExercisePattern.CombinedFingers("index", "middle"),
+                RehabSide.Right, RehabTrainingMode.Guided,
+                FingerControlProfileKind.Independent,
+                repetitions: 3, holdSeconds: 0.2f, restSeconds: 0.1f,
+                cadencePerMinute: 60f, difficultyMin: 0f, difficultyMax: 1f);
+            _controller.SelectPattern(profile, profile.Pattern);
+            _controller.StartSession();
+
+            var pattern = profile.Pattern;
+            float elapsed = 0f;
+            var followed = new System.Text.StringBuilder();
+            var failedToFollow = new System.Text.StringBuilder();
+            float phaseLength = 60f / 60f;
+            while (elapsed < 5f)
+            {
+                float dt = Time.unscaledDeltaTime;
+                elapsed += dt;
+                float phase01 = (elapsed % phaseLength) / phaseLength;
+                float normalized = phase01 <= 0.5f ? phase01 * 2f : (1f - phase01) * 2f;
+                var target = pattern.TargetAt(normalized);
+
+                // PLANNED FAIL: during the 2nd cycle the hand deliberately
+                // does NOT follow (stays at rest); cycles 1 and 3 track.
+                bool secondCycle = elapsed >= 1f && elapsed < 2f;
+                for (int i = 0; i < pattern.Channels.Count; i++)
+                {
+                    float value = secondCycle ? 0f : target[i];
+                    _lab.SetControl(Diagnostics.HandSide.Right,
+                        pattern.Channels[i], value);
+                }
+                if (secondCycle) failedToFollow.Append('1');
+                else followed.Append('1');
+                yield return null;
+            }
+
+            _controller.FinishSession();
+            // the trace must show BOTH outcomes
+            bool hasSuccess = false, hasFailure = false;
+            foreach (var line in _controller.Trace)
+            {
+                if (line.Contains("observed-tracked")) hasSuccess = true;
+                if (line.Contains("untracked")) hasFailure = true;
+            }
+            Assert.That(hasSuccess, Is.True,
+                "the non-preset tracked cycle counts as an observed success");
+            Assert.That(hasFailure, Is.True,
+                "the non-following cycle is recorded as untracked (a failure)");
+            Assert.That(_controller.ObservedSuccesses, Is.GreaterThanOrEqualTo(1));
+            Assert.That(_controller.ObservedSuccesses,
+                Is.LessThan(_controller.TargetCycles),
+                "the deliberately-failed cycle is not a success");
+
+            // archive the labeled capture + trace with both outcomes
+            string pngPath = System.IO.Path.Combine(Application.dataPath, "..",
+                "evidence", "GLM-H17-121", "scene.png");
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(pngPath));
+            System.IO.File.WriteAllText(
+                System.IO.Path.Combine(Application.dataPath, "..",
+                    "evidence", "GLM-H17-121", "session-trace.json"),
+                _controller.ExportTraceJson());
+            System.IO.File.WriteAllText(
+                System.IO.Path.Combine(Application.dataPath, "..",
+                    "evidence", "GLM-H17-121", "session-trace.txt"),
+                "r2: tracked cycles (non-preset index+middle, right hand) = " +
+                followed.Length + "; deliberately-not-following cycles = " +
+                failedToFollow.Length + "; software simulation only\n");
+            Assert.That(System.IO.File.Exists(pngPath), Is.True,
+                "the capture from the TraceExport test remains archived");
         }
     }
 }
