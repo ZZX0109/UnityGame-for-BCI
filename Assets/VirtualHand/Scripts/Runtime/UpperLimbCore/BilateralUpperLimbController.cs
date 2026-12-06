@@ -790,9 +790,9 @@ namespace Neuralife.VirtualHand.UpperLimb
                 RejectInput(side, "No spatial target is configured for this side.");
                 return false;
             }
-            if (!IsFinite(target.position) || !target.rotation.IsFinite())
+            if (!IsUsableSpatialTarget(target))
             {
-                RejectInput(side, "The configured spatial target has a non-finite position or rotation.");
+                RejectInput(side, "The configured spatial target is inactive or has a non-finite pose.");
                 return false;
             }
             UpperLimbTargetReferenceFrame referenceFrame = GetTargetReferenceFrame();
@@ -1306,11 +1306,10 @@ namespace Neuralife.VirtualHand.UpperLimb
             bool tracksSpatialTarget = isLeft
                 ? _leftTracksSpatialTarget : _rightTracksSpatialTarget;
             Transform spatialTarget = isLeft ? leftSpatialTarget : rightSpatialTarget;
-            if (tracksSpatialTarget && (!spatialTarget ||
-                !IsFinite(spatialTarget.position) || !spatialTarget.rotation.IsFinite()))
+            if (tracksSpatialTarget && !IsUsableSpatialTarget(spatialTarget))
             {
                 CancelSpatialTargetFollow(side,
-                    "The active spatial target was lost or became invalid; the arm was held at its current pose.");
+                    "The active spatial target was lost, disabled, or became invalid; the arm was held at its current pose.");
                 return false;
             }
             if (side != SeatedHandSide.Left && side != SeatedHandSide.Right ||
@@ -1625,8 +1624,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 ? _leftAssistanceSourceId : _rightAssistanceSourceId;
             UpperLimbJointLimitMask limitMask = side == SeatedHandSide.Left ? _leftLimitMask : _rightLimitMask;
             Transform spatialTarget = side == SeatedHandSide.Left ? leftSpatialTarget : rightSpatialTarget;
-            bool hasSpatialTarget = spatialTarget && IsFinite(spatialTarget.position) &&
-                spatialTarget.rotation.IsFinite();
+            bool hasSpatialTarget = IsUsableSpatialTarget(spatialTarget);
             float spatialTargetDistance = hasSpatialTarget
                 ? Vector3.Distance(handWorld, spatialTarget.position) : -1f;
             float[] handControls = (float[])controls.Clone();
@@ -2512,6 +2510,9 @@ namespace Neuralife.VirtualHand.UpperLimb
         static bool IsFinite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
         static bool IsFinite(Vector3 value) =>
             IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z);
+        static bool IsUsableSpatialTarget(Transform target) => target &&
+            target.gameObject.activeInHierarchy && IsFinite(target.position) &&
+            target.rotation.IsFinite();
 
         static bool IsValidControls(float[] controls)
         {
