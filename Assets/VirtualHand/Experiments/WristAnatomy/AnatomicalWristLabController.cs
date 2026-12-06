@@ -34,6 +34,13 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
         public const string RootName = "AnatomicalWristLabRoot";
         public const string DisplayRootName = "WristDisplay";
 
+        // r3 (review hour18): the rig-actual layer identities. The Elena
+        // wrist bone is authored as hand.R_02 (glTFast appends a numeric
+        // node id; ElenaNativeRigProfile.MatchesBone matches both).
+        public const string LeftHandName = "ElenaHand_L";
+        public const string RightHandName = "ElenaHand_R";
+        public const string WristBoneSegment = "hand.R_02";
+
         sealed class SideState
         {
             // UI degrees (the operator's unit); converted on submit
@@ -46,8 +53,31 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
             // position the authorized chain accepted, shown separately
             // from any commanded/hardcoded value
             public Vector3? LastActualPositionM;
+            // r3 (review hour18): every published layer carries its own
+            // async stamp - a value without its epoch cannot be compared
+            // honestly against a value sampled at another moment
+            public long AcceptedFrame = -1;
+            // r3: the routed revision the readback was LAST filled from —
+            // a disconnected driver freezes the final lane, and re-reading
+            // its stale wrist would echo an old answer as a new one
+            public long FilledRoutedRevision = -1;
+            // r3: the authorized-input lane's raw wrist quaternion at the
+            // fill moment (the decomposed angles alone cannot be compared
+            // against the rig bone's world rotation)
+            public bool HasAcceptedRotation;
+            public Quaternion LastAcceptedRotation = Quaternion.identity;
             public bool ReadbackPending;
             public string LastRefusal = "none";
+            // r3 (review hour18): the THIRD layer - the Elena skeleton's
+            // own wrist output, read from the instantiated bone Transform
+            // (not from any lane echo: command nor authorized input)
+            public Transform RigWrist;
+            public string RigBoneName = "unresolved";
+            public Vector3? LastRigWristPositionM;
+            public Quaternion? LastRigWristRotation;
+            public long RigSampleFrame = -1;
+            public double RigInputErrorM = -1.0;   // <0 = not yet measurable
+            public double RigInputErrorDeg = -1.0; // <0 = not yet measurable
         }
 
         readonly SideState _left = new SideState();
@@ -190,8 +220,11 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
                 // Update refresher fills it in as soon as the chain
                 // publishes, and a MISMATCH then shows as a difference.
                 s.ReadbackPending = true;
+                // r3: RefreshReadback's verdict is the single source of
+                // truth — it fills only from a NEW routed publication and
+                // reports "readback-pending" otherwise (disconnected rig
+                // driver => frozen final lane => honest pending)
                 RefreshReadback(_nextSide, s);
-                s.LastRefusal = s.LastAccepted != null ? "none" : "readback-pending";
                 return true;
             }
             catch (ArgumentOutOfRangeException ex)
@@ -278,8 +311,96 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
         public Vector3? ActualPositionReadback(SeatedHandSide side) =>
             Side(side).LastActualPositionM;
 
+        /// <summary>
+        /// r3 (review hour18): the Elena skeleton's OWN wrist output — the
+        /// instantiated wrist bone's world position. This is neither the
+        /// command nor the authorized input echo; it is what the rig
+        /// actually rendered.
+        /// </summary>
+        public Vector3? RigWristPosition(SeatedHandSide side) =>
+            Side(side).LastRigWristPositionM;
+
+        /// <summary>r3: the rig wrist bone's world rotation at the last
+        /// rig sample (the driver-connected tracking observable).</summary>
+        public Quaternion? RigWristRotation(SeatedHandSide side) =>
+            Side(side).LastRigWristRotation;
+
+        /// <summary>r3: the matched wrist bone's instantiated name
+        /// (honest provenance for the rig readback).</summary>
+        public string RigWristBoneName(SeatedHandSide side) =>
+            Side(side).RigBoneName;
+
+        /// <summary>
+        /// r3: |authorized-input wrist position − rig bone wrist position|
+        /// in meters at the last sample, and the angular distance between
+        /// the authorized-input rotation and the rig bone's world rotation
+        /// in degrees. Both &lt;0 = not yet measurable (the review asks the
+        /// error be MEASURED, not assumed zero — the two layers may sit on
+        /// different reference points, so the value is reported as-is).
+        /// </summary>
+        public (double PosErrM, double RotErrDeg) RigInputError(
+            SeatedHandSide side) =>
+            (Side(side).RigInputErrorM, Side(side).RigInputErrorDeg);
+
+        /// <summary>
+        /// r3: the rig side of the write path — the HandRigDriver that
+        /// owns the bone writes for a side (resolved from that side's
+        /// Elena hand instance; null if absent). The disconnect
+        /// counterexample disables exactly this, so the authorized input
+        /// keeps updating while the skeleton cannot move.
+        /// </summary>
+        public HandRigDriver SideDriver(SeatedHandSide side)
+        {
+            var hand = HandRoot(side);
+            if (hand == null) return null;
+            var driver = hand.GetComponentInChildren<HandRigDriver>(true);
+            return driver;
+        }
+
+        /// <summary>
+        /// r3: resolves the wrist bone Transform under a side's hand
+        /// instance (cached per side; re-resolves after any scene change
+        /// that nulls it). Returns null while unresolved.
+        /// </summary>
+        public Transform ResolveRigWrist(SeatedHandSide side)
+        {
+            var s = Side(side);
+            if (s.RigWrist != null) return s.RigWrist;
+            var hand = HandRoot(side);
+            if (hand == null) return null;
+            foreach (var t in hand.GetComponentsInChildren<Transform>(true))
+            {
+                if (t != null && ElenaNativeRigProfile.MatchesBone(
+                        t.name, WristBoneSegment))
+                {
+                    s.RigWrist = t;
+                    s.RigBoneName = t.name;
+                    return t;
+                }
+            }
+            return null;
+        }
+
+        Transform HandRoot(SeatedHandSide side)
+        {
+            var root = GameObject.Find(RootName);
+            if (root == null) return null;
+            return root.transform.Find(
+                side == SeatedHandSide.Left ? LeftHandName : RightHandName);
+        }
+
         public string LastRefusal(SeatedHandSide side) =>
             Side(side).LastRefusal;
+
+        /// <summary>r3: honest view of the readback gate's internal state
+        /// (pending flag + last filled routed revision) for tests and the
+        /// curious operator — never a substitute for the layers themselves.</summary>
+        public string ReadbackGateDiagnostics(SeatedHandSide side)
+        {
+            var s = Side(side);
+            return string.Format("pending={0} filledRoutedRev={1}",
+                s.ReadbackPending, s.FilledRoutedRevision);
+        }
 
         /// <summary>The mapper's axis provenance for a side
         /// (bone-readback or software-reference).</summary>
@@ -325,6 +446,11 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
         {
             RefreshReadback(SeatedHandSide.Left, Side(SeatedHandSide.Left));
             RefreshReadback(SeatedHandSide.Right, Side(SeatedHandSide.Right));
+            // r3: the rig-actual layer is sampled EVERY frame (not only on
+            // pending readbacks) — it is the skeleton's live output, and
+            // each sample carries its own epoch (frame + realtime)
+            SampleRigWrist(SeatedHandSide.Left, Side(SeatedHandSide.Left));
+            SampleRigWrist(SeatedHandSide.Right, Side(SeatedHandSide.Right));
         }
 
         void RefreshReadback(SeatedHandSide side, SideState s)
@@ -333,11 +459,58 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
             if (demo == null ||
                 !demo.TryGetSnapshot(side, out var snap) ||
                 !snap.Active || !snap.HasWrist)
-                return; // stays pending; never fake the readback
+            {
+                // stays pending; never fake the readback. r3: say so —
+                // a frozen/invalidated final lane (disconnected rig
+                // driver) must not hide behind the previous fill's "none"
+                s.LastRefusal = "readback-pending";
+                return;
+            }
+            // r3 (review hour18): fill only from a NEW routed publication.
+            // The authorized-input INGRESS keeps accepting (its revision
+            // advances) even when the rig driver is disconnected, but the
+            // final lane then freezes or is invalidated — reading it
+            // would present the old pose as the fresh answer.
+            if (snap.RoutedRevision == s.FilledRoutedRevision)
+            {
+                s.LastRefusal = "readback-pending";
+                return;
+            }
+            s.FilledRoutedRevision = snap.RoutedRevision;
             s.LastAccepted = s.Mapper.DecomposePose(snap.WristRotationXyzw);
             s.LastActualPositionM = snap.WristPositionM;
+            s.HasAcceptedRotation = true;
+            s.LastAcceptedRotation = snap.WristRotationXyzw;
             s.ReadbackPending = false;
             s.LastRefusal = "none";
+            s.AcceptedFrame = Time.frameCount; // r3: honest epoch for the fill
+        }
+
+        /// <summary>
+        /// r3 (review hour18): reads the Elena skeleton's actual wrist
+        /// output from the bone Transform and measures the error against
+        /// the authorized-input layer. Sampling and measuring are two
+        /// different moments — both keep their own stamps and are labeled
+        /// as such in the status, never merged into one "actual".
+        /// </summary>
+        void SampleRigWrist(SeatedHandSide side, SideState s)
+        {
+            var wrist = ResolveRigWrist(side);
+            if (wrist == null) return; // hand not in scene yet: stay honest
+            s.LastRigWristPositionM = wrist.position;
+            s.LastRigWristRotation = wrist.rotation;
+            s.RigSampleFrame = Time.frameCount;
+            // r3: measure the input-vs-rig error ONLY between same-lane
+            // published values; if the auth layer has not published yet the
+            // error stays "not yet measurable" (-1) — no fabricated zero
+            if (s.LastActualPositionM != null && s.HasAcceptedRotation)
+            {
+                s.RigInputErrorM = Vector3.Distance(
+                    s.LastActualPositionM.Value,
+                    s.LastRigWristPositionM.Value);
+                s.RigInputErrorDeg = Quaternion.Angle(
+                    s.LastAcceptedRotation, s.LastRigWristRotation.Value);
+            }
         }
 
         /// <summary>
@@ -364,18 +537,35 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
                     acc.Value.PronationSupinationRad * 180.0 / Math.PI,
                     acc.Value.ResidualRad)
                 : "none yet";
-            // r2 (review hour17): the ACTUAL position comes from the
-            // authorized chain snapshot, shown SEPARATELY from the target
+            // r3 (review hour18): THREE layers, each labeled as what it is.
+            // "auth-input" is what the authorized chain accepted (with the
+            // frame it was filled at); it is NOT the skeleton's output.
             var pos = s.LastActualPositionM;
-            string actualPos = pos != null
-                ? string.Format("({0:F3}, {1:F3}, {2:F3}) m",
-                    pos.Value.x, pos.Value.y, pos.Value.z)
+            string authPos = pos != null
+                ? string.Format("({0:F3}, {1:F3}, {2:F3}) m @f{3}",
+                    pos.Value.x, pos.Value.y, pos.Value.z, s.AcceptedFrame)
                 : "none yet";
+            // r3: the rig-actual layer — the Elena bone's own output, with
+            // its sample epoch and the measured input-vs-rig error
+            string rig = s.LastRigWristPositionM != null
+                ? string.Format("{0} ({1:F3}, {2:F3}, {3:F3}) m @f{4}",
+                    s.RigBoneName,
+                    s.LastRigWristPositionM.Value.x,
+                    s.LastRigWristPositionM.Value.y,
+                    s.LastRigWristPositionM.Value.z,
+                    s.RigSampleFrame)
+                : "unresolved";
+            string err = s.RigInputErrorM >= 0
+                ? string.Format("|auth-rig| {0:F3} m / {1:F1} deg",
+                    s.RigInputErrorM, s.RigInputErrorDeg)
+                : "not yet measurable";
             return string.Format(
-                "{0}: target FE {1:F1} RU {2:F1} PS {3:F1} deg | accepted: {4} " +
-                "| actual pos: {5} | axes: {6} | refusal: {7}",
+                "{0}: cmd FE {1:F1} RU {2:F1} PS {3:F1} deg | " +
+                "auth-input: {4}, pos {5} | rig-actual: {6}, {7} | " +
+                "axes: {8} | refusal: {9}",
                 side, s.FlexionExtDeg, s.RadialUlnarDeg, s.PronationSupDeg,
-                accepted, actualPos, AxisProvenance(side), s.LastRefusal);
+                accepted, authPos, rig, err,
+                AxisProvenance(side), s.LastRefusal);
         }
     }
 }

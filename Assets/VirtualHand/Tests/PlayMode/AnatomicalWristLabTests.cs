@@ -3,6 +3,7 @@
 // save/restore, ROM refusal, and the accepted-readback-vs-target honesty —
 // everything through the ACCEPTED SubmitWrist path (no Transform writes).
 using System.Collections;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -207,15 +208,38 @@ namespace Neuralife.VirtualHand.Tests
             _lab.SetNextSide(SeatedHandSide.Right);
             Assert.That(_lab.SetAnatomicalAngles(20.0, 0.0, 0.0), Is.True);
             Assert.That(_lab.SubmitNext(), Is.True);
-            yield return null;
+            yield return WaitReadback(SeatedHandSide.Right);
+            yield return WaitRigSample(SeatedHandSide.Right);
             var status = _lab.ReadableStatus();
             Assert.That(status, Does.Contain("MANUAL"),
                 "the provenance label is MANUAL software command");
             Assert.That(status, Does.Contain("software-reference"),
                 "the axis provenance is explicitly labelled");
-            Assert.That(status, Does.Contain("accepted"),
-                "the status shows the accepted readback");
+            // r3 (review hour18): the three layers each carry their OWN
+            // label — command, authorized-input, rig-actual — so the
+            // status never blurs an input echo into the skeleton's output
+            Assert.That(status, Does.Contain("cmd FE"),
+                "the command layer is labeled");
+            Assert.That(status, Does.Contain("auth-input:"),
+                "the authorized-input layer is labeled");
+            Assert.That(status, Does.Contain("auth-input: FE 20.0"),
+                "the authorized-input layer shows the accepted angles");
+            Assert.That(status, Does.Contain("rig-actual: hand.R_02"),
+                "the rig layer names the Elena wrist bone it read");
         }        // ---- r2 (review hour17): ACTUAL readback from the chain --------
+
+        /// <summary>r3: submit, then wait until the RIG layer has actually
+        /// sampled a resolved Elena wrist bone (independent of the auth
+        /// readback wait — the two layers publish on different ticks).</summary>
+        IEnumerator WaitRigSample(SeatedHandSide side)
+        {
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while (_lab.RigWristPosition(side) == null &&
+                   Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.That(_lab.RigWristPosition(side), Is.Not.Null,
+                "the Elena wrist bone was resolved and sampled");
+        }
 
         /// <summary>r2: the readback is ASYNCHRONOUS - the authorized chain
         /// publishes the accepted frame on a later tick. Wait for it.</summary>
@@ -332,6 +356,164 @@ namespace Neuralife.VirtualHand.Tests
                 Is.LessThan(0.05f),
                 "the restore does not teleport the wrist away from the " +
                 "current chain position");
+            yield return null;
+        }
+
+        // ---- r3 (review hour18): the rig/bone layer, separated ----------
+
+        [UnityTest]
+        public IEnumerator RigActual_ReadFromBone_MeasuredAgainstInput()
+        {
+            _lab.SetNextSide(SeatedHandSide.Right);
+            Assert.That(_lab.SetAnatomicalAngles(20.0, 0.0, 0.0), Is.True);
+            Assert.That(_lab.SubmitNext(), Is.True);
+            yield return WaitReadback(SeatedHandSide.Right);
+            yield return WaitRigSample(SeatedHandSide.Right);
+
+            // the bone is a real Elena wrist bone, resolved by name match
+            Assert.That(_lab.RigWristBoneName(SeatedHandSide.Right),
+                Does.StartWith("hand.R_02"),
+                "the resolved bone is the Elena wrist segment");
+            // the bone Transform is the scene's OWN instance, not a
+            // detached prefab reference
+            var driver = _lab.SideDriver(SeatedHandSide.Right);
+            Assert.That(driver, Is.Not.Null, "the side has a rig driver");
+            Assert.That(driver.transform
+                .GetComponentsInChildren<Transform>(true)
+                .Any(t => t.name == _lab.RigWristBoneName(
+                              SeatedHandSide.Right)),
+                Is.True, "the bone lives under the side's driver hierarchy");
+
+            // the three layers are DISTINCT sources: the rig position is
+            // read from the bone, the auth position from the chain
+            // snapshot — both published, both real, and the measured
+            // error between them is exposed rather than assumed zero
+            var (posErr, rotErr) = _lab.RigInputError(SeatedHandSide.Right);
+            Assert.That(posErr, Is.GreaterThanOrEqualTo(0.0),
+                "the input-vs-rig position error is MEASURED");
+            Assert.That(rotErr, Is.GreaterThanOrEqualTo(0.0),
+                "the input-vs-rig rotation error is MEASURED");
+
+            // the status labels the three layers so a person can tell
+            // command from authorized-input from rig-actual
+            var status = _lab.ReadableStatus();
+            Assert.That(status, Does.Contain("cmd FE"),
+                "the command layer is labeled");
+            Assert.That(status, Does.Contain("auth-input:"),
+                "the authorized-input layer is labeled with its own name");
+            Assert.That(status, Does.Contain("rig-actual:"),
+                "the rig/bone layer is labeled with its own name");
+            Assert.That(status, Does.Contain("@f"),
+                "every published value carries its epoch label");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator DisconnectedDriver_InputUpdates_ActualDoesNotMove()
+        {
+            // The review's counterexample. The disconnect point is the rig
+            // driver component: with it disabled the chain still ADMITS
+            // every submitted frame (the authorized-input ingress keeps
+            // advancing), but the router cannot apply anything — the
+            // composed FINAL lane freezes and the Elena skeleton stands
+            // still. Input "succeeding" while the skeleton doesn't move is
+            // exactly the divergence the three-layer display must expose.
+            _lab.SetNextSide(SeatedHandSide.Right);
+            Assert.That(_lab.SetAnatomicalAngles(0, 0, 0), Is.True);
+            Assert.That(_lab.SubmitNext(), Is.True);
+            yield return WaitReadback(SeatedHandSide.Right);
+            yield return WaitRigSample(SeatedHandSide.Right);
+
+            var driver = _lab.SideDriver(SeatedHandSide.Right);
+            Assert.That(driver, Is.Not.Null);
+            // a genuinely DRIVEN bone: finger flexion rides the same
+            // ApplyRoutedControls write the final lane depends on
+            Transform indexBone = null;
+            foreach (var t in driver.transform
+                         .GetComponentsInChildren<Transform>(true))
+                if (t.name.StartsWith("index_01",
+                        System.StringComparison.OrdinalIgnoreCase))
+                    { indexBone = t; break; }
+            Assert.That(indexBone, Is.Not.Null,
+                "the driven finger bone exists under the side's driver");
+            var boneBefore = indexBone.localRotation;
+            _lab.demo.TryGetSnapshot(SeatedHandSide.Right, out var snap0);
+
+            driver.enabled = false; // cut the bone-write path
+            try
+            {
+                // finger input (a full-fist frame through the accepted
+                // SubmitManual ingress) and a wrist submit on top
+                var fist = new float[20];
+                for (int i = 0; i < 20; i++) fist[i] = 1f;
+                Assert.That(_lab.demo.SubmitManual(
+                    NeuralifeDemoController.DemoHand.Right, fist), Is.True,
+                    "the authorized ingress ADMITS the fist frame with the " +
+                    "driver disabled (input independent of the rig)");
+                Assert.That(_lab.SetAnatomicalAngles(25, 0, 0), Is.True);
+                Assert.That(_lab.SubmitNext(), Is.True,
+                    "the wrist submit is also admitted");
+                for (int i = 0; i < 5; i++) yield return null;
+
+                // INPUT layer: the ingress revision DID advance
+                _lab.demo.TryGetSnapshot(SeatedHandSide.Right,
+                    out var snapDisconnected);
+                Assert.That(snapDisconnected.Revision,
+                    Is.GreaterThan(snap0.Revision),
+                    "the authorized-input lane keeps updating while the " +
+                    "driver is disconnected");
+                // ROUTED layer: the final publication froze
+                Assert.That(snapDisconnected.RoutedRevision,
+                    Is.EqualTo(snap0.RoutedRevision),
+                    "the routed final lane froze with the driver off");
+                // RIG layer: the skeleton did not move
+                Assert.That(
+                    Quaternion.Angle(boneBefore, indexBone.localRotation),
+                    Is.LessThan(0.25f),
+                    "the skeleton's actual output did NOT move while the " +
+                    "driver was disconnected, even though the input lane " +
+                    "kept updating");
+                // the lab must NOT have refreshed its readback from the
+                // frozen final lane as if it were a fresh answer
+                _lab.demo.TryGetSnapshot(SeatedHandSide.Right,
+                    out var snapDiag);
+                Assert.That(_lab.LastRefusal(SeatedHandSide.Right),
+                    Is.Not.EqualTo("none"),
+                    "the lab does not fake a fresh readback from a frozen " +
+                    "final lane [gate: " +
+                    _lab.ReadbackGateDiagnostics(SeatedHandSide.Right) +
+                    " snap: Active=" + snapDiag.Active +
+                    " HasWrist=" + snapDiag.HasWrist +
+                    " Rev=" + snapDiag.Revision +
+                    " RoutedRev=" + snapDiag.RoutedRevision + "]");
+            }
+            finally
+            {
+                driver.enabled = true; // leave the scene symmetric
+            }
+
+            // honest cross-check: reconnect and submit a wrist pose through
+            // the lab's accepted SubmitWrist (the wrist-carrying lane). The
+            // readback gate fills ONLY from a NEW routed publication that
+            // carries a wrist (WaitReadback's refusal->none proves it), so
+            // the lab itself is the honest observer of the lane's return —
+            // the raw snapshot is racy: at high frame rates every admitted
+            // frame invalidates the final lane until the next router tick.
+            Assert.That(_lab.SetAnatomicalAngles(20, 0, 0), Is.True);
+            Assert.That(_lab.SubmitNext(), Is.True,
+                "the wrist pose is admitted after reconnecting");
+            yield return WaitReadback(SeatedHandSide.Right);
+            // the composer's smoothing converges the skeleton over frames;
+            // give the write path the same async courtesy the input lane got
+            float boneDeadline = Time.realtimeSinceStartup + 5f;
+            while (Time.realtimeSinceStartup < boneDeadline &&
+                   Quaternion.Angle(boneBefore, indexBone.localRotation) < 1.0f)
+                yield return null;
+            Assert.That(
+                Quaternion.Angle(boneBefore, indexBone.localRotation),
+                Is.GreaterThanOrEqualTo(1.0f),
+                "with the driver reconnected the skeleton moves again " +
+                "(the rig readback is live, not cached)");
             yield return null;
         }
     }
