@@ -118,6 +118,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _closingObserved = false;
             _holdingObserved = false;
             _countedRepetitions = 0;
+            _activePatientInputSeq = 0;
+            _mirrorWriteSeq = 0;
             _trace.Add("START " + _recorder.SessionId);
         }
 
@@ -125,29 +127,82 @@ namespace Neuralife.VirtualHand.Rehabilitation
         // While a mirror-therapy adapter is attached and armed, the TARGET
         // side's observed controls are MIRROR_DERIVED display motion, so
         // they are excluded from voluntary scoring: mirror-only animation
-        // counts zero voluntary successes. An OPTIONAL explicit target-side
-        // patient input stays scorable ONLY when labelled ACTIVE_PATIENT.
+        // counts zero voluntary successes. An optional explicit target-side
+        // patient input restores scoring ONLY through a REGISTERED INPUT
+        // EVENT — with source, side and a timestamp — and the NEXT mirror
+        // write to the target side REVOKES it again (r2, review hour17: a
+        // persistent flag let a mirrored pose pose as "active patient").
 
         /// <summary>The mirror adapter whose target side is excluded from
-        /// voluntary scoring (null = no mirror active; normal scoring).</summary>
-        public MirrorExerciseLabAdapter MirrorAdapter { get; set; }
+        /// voluntary scoring (null = no mirror active; normal scoring).
+        /// Subscribing the adapter's mirror-write notification keeps the
+        /// revocation automatic.</summary>
+        public MirrorExerciseLabAdapter MirrorAdapter
+        {
+            get => _mirrorAdapter;
+            set
+            {
+                if (_mirrorAdapter != null)
+                    _mirrorAdapter.TargetSideWritten -= OnMirrorWroteTarget;
+                _mirrorAdapter = value;
+                if (_mirrorAdapter != null)
+                    _mirrorAdapter.TargetSideWritten += OnMirrorWroteTarget;
+            }
+        }
+        private MirrorExerciseLabAdapter _mirrorAdapter;
 
-        /// <summary>Set true by the scene UI after an explicit, labelled
-        /// ACTIVE_PATIENT target-side input — the only path back to
-        /// voluntary scoring for the excluded side.</summary>
-        public bool TargetSideActivePatientInput { get; set; }
+        /// <summary>Monotonic sequence of the last REGISTERED active-
+        /// patient input event (0 = none yet). A counter, not a clock:
+        /// multiple events can land in ONE frame and order still holds.</summary>
+        long _activePatientInputSeq;
+
+        /// <summary>Monotonic sequence of the last mirror write to the
+        /// target side (0 = none yet).</summary>
+        long _mirrorWriteSeq;
+
+        /// <summary>Shared monotonic event ordering for input events vs.
+        /// mirror writes (last writer wins, whatever the frame).</summary>
+        static long _orderSeq;
+
+        /// <summary>
+        /// r2 (review hour17): registers ONE real active-patient input
+        /// event on the mirror's target side — source MANUAL, side
+        /// explicit, timestamped now. This — and ONLY this — restores
+        /// voluntary scoring for the excluded side, until the next mirror
+        /// write revokes it again. A persistent flag can no longer open
+        /// the gate: every restoration is an event, and every mirror
+        /// write closes it.
+        /// </summary>
+        public bool RegisterActivePatientInput(HandSide side)
+        {
+            if (MirrorAdapter == null) return false; // no mirror: normal
+                                                     // scoring needs no event
+            if (side != MirrorAdapter.TargetSide) return false;
+            _activePatientInputSeq = ++_orderSeq;
+            _trace.Add("ACTIVE_PATIENT input side=" + side + " seq=" +
+                _activePatientInputSeq);
+            return true;
+        }
+
+        /// <summary>Called by the adapter after EVERY mirror write to the
+        /// target side — revokes any active-patient eligibility.</summary>
+        void OnMirrorWroteTarget()
+        {
+            _mirrorWriteSeq = ++_orderSeq;
+        }
 
         /// <summary>
         /// GLM-H17-122: the side whose observed controls are currently
         /// EXCLUDED from voluntary scoring (the mirror's target side), or
-        /// null when no mirror is armed. The operating side stays MANUAL
-        /// and scorable.
+        /// null when no mirror is armed. The exclusion stands unless a
+        /// registered active-patient input event is NEWER than the last
+        /// mirror write — an event, never a persistent flag.
         /// </summary>
         public HandSide? VoluntaryExcludedSide()
         {
             if (MirrorAdapter == null) return null;
             var labSide = MirrorAdapter.TargetSide;
-            if (TargetSideActivePatientInput) return null;
+            if (_activePatientInputSeq > _mirrorWriteSeq) return null;
             return labSide;
         }
 

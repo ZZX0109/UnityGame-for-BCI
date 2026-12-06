@@ -47,6 +47,14 @@ namespace Neuralife.VirtualHand.Rehabilitation
         public HandSide TargetSide =>
             OperatingSide == HandSide.Left ? HandSide.Right : HandSide.Left;
 
+        /// <summary>
+        /// r2 (review hour17): fired after EVERY successful mirror write to
+        /// the target side. The session controller subscribes to this and
+        /// revokes active-patient eligibility on each write — a mirrored
+        /// pose can never ride on a previously registered input event.
+        /// </summary>
+        public event System.Action TargetSideWritten;
+
         /// <summary>True after SelectOperatingSide/ResetMirror until the
         /// next mapping update — side swaps clear stale derived state.</summary>
         public bool TargetSideClean { get; private set; }
@@ -115,6 +123,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             MirrorUpdatesApplied++;
             TargetSideClean = false;
             LastRefusal = "none";
+            TargetSideWritten?.Invoke();
             if (_trace.Count == 0 || MirrorUpdatesApplied % 25 == 1)
                 _trace.Add("MIRROR t=" + Time.unscaledTime.ToString("0.000",
                     System.Globalization.CultureInfo.InvariantCulture) +

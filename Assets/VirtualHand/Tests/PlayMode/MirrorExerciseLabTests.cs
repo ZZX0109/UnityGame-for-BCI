@@ -223,8 +223,12 @@ namespace Neuralife.VirtualHand.Rehabilitation
         }
 
         [UnityTest]
-        public IEnumerator ExplicitActivePatientInput_RestoresScoring()
+        public IEnumerator ActivePatientInput_EventBound_MirrorWriteRevokes()
         {
+            // r2 (review hour17): active-patient eligibility is bound to a
+            // REGISTERED input event (source, side, timestamp) — and the
+            // NEXT mirror write to the target side revokes it. A persistent
+            // flag can no longer let a mirrored pose pose as the patient.
             _mirror.SelectOperatingSide(HandSide.Left);
             _controller.SelectPattern(MirrorProfile(RehabSide.Left),
                 HandExercisePattern.FlatHand());
@@ -233,18 +237,44 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
             // while the mirror is armed the target side is excluded...
             Assert.That(_controller.VoluntaryExcludedSide(),
-                Is.EqualTo(HandSide.Left == _mirror.TargetSide
-                    ? _mirror.TargetSide : _mirror.TargetSide));
-            Assert.That(_controller.VoluntaryExcludedSide(),
-                Is.Not.Null);
+                Is.EqualTo(_mirror.TargetSide),
+                "the mirror's target side starts excluded");
+            Assert.That(_controller.RegisterActivePatientInput(
+                _mirror.TargetSide), Is.True,
+                "a real input event on the target side registers");
 
-            // ...and an explicit ACTIVE_PATIENT label restores it
-            _controller.TargetSideActivePatientInput = true;
+            // ...a registered event restores scoring...
             Assert.That(_controller.VoluntaryExcludedSide(), Is.Null,
-                "an explicit labelled ACTIVE_PATIENT target input restores " +
+                "a registered active-patient input event restores " +
                 "voluntary scoring");
-            _controller.TargetSideActivePatientInput = false;
-            Assert.That(_controller.VoluntaryExcludedSide(), Is.Not.Null);
+
+            // ...and the CONFLICT CASE: the very next mirror write to the
+            // target side revokes the eligibility in the same cycle
+            Assert.That(_mirror.ApplyMirroredPose(), Is.True);
+            Assert.That(_controller.VoluntaryExcludedSide(),
+                Is.EqualTo(_mirror.TargetSide),
+                "the next mirror write REVOKES the eligibility — a " +
+                "mirrored pose can never ride on a previous event");
+
+            // a fresh event restores it again; wrong side refuses
+            Assert.That(_controller.RegisterActivePatientInput(
+                _mirror.TargetSide), Is.True);
+            Assert.That(_controller.VoluntaryExcludedSide(), Is.Null,
+                "a NEW event is required after each mirror write");
+            Assert.That(_controller.RegisterActivePatientInput(
+                _mirror.OperatingSide), Is.False,
+                "an event on the OPERATING side is not a target-side " +
+                "active-patient input");
+            Assert.That(_controller.VoluntaryExcludedSide(), Is.Null,
+                "the refused registration leaves the restored state");
+
+            // and one more mirror write closes it again — the gate is
+            // event-per-write, never persistent
+            Assert.That(_mirror.ApplyMirroredPose(), Is.True);
+            Assert.That(_controller.VoluntaryExcludedSide(),
+                Is.EqualTo(_mirror.TargetSide),
+                "mirror-only animation counts zero voluntary successes, " +
+                "every write, every cycle");
         }
 
         [UnityTest]
