@@ -15,6 +15,7 @@
 // independence, refusals, clear semantics).
 using System;
 using System.Collections;
+using System.Globalization;
 using System.IO;
 using NUnit.Framework;
 using UnityEngine;
@@ -490,6 +491,21 @@ namespace Neuralife.VirtualHand.PlayTests
             float rResidual = ResidualOf(_bridge.Right, 1);
             float rMiddleResidual = ResidualOf(_bridge.Right, 2);
             float lResidual = ResidualOf(_bridge.Left, 2);
+            Debug.Log(string.Format(CultureInfo.InvariantCulture,
+                "[H05-104] scene=FingertipTargetLab " +
+                "r_index_actual_error_m={0:F6} r_middle_actual_error_m={1:F6} " +
+                "l_middle_actual_error_m={2:F6} r_index_tip_motion_m={3:F6} " +
+                "r_middle_tip_motion_m={4:F6} l_middle_tip_motion_m={5:F6} " +
+                "r_index_rotation_deg={6:F3} r_middle_rotation_deg={7:F3} " +
+                "l_middle_rotation_deg={8:F3} right_router_writes={9} " +
+                "left_router_writes={10} right_bridge_attributed={11} " +
+                "left_bridge_attributed={12}",
+                rResidual, rMiddleResidual, lResidual, rTipMoved, rMiddleTipMoved,
+                lTipMoved, rIndexRot, rMiddleRot, lMiddleRot,
+                _router.ControlWrites(SeatedHandSide.Right),
+                _router.ControlWrites(SeatedHandSide.Left),
+                _router.ActiveProviderRight == (IHandPoseProvider)_bridge,
+                _router.ActiveProviderLeft == (IHandPoseProvider)_bridge));
             Assert.That(rResidual, Is.LessThan(0.01f),
                 "the right index target is REACHED by the solver (residual " +
                 rResidual.ToString("F4") + " m; the r11 mismatch was the " +
