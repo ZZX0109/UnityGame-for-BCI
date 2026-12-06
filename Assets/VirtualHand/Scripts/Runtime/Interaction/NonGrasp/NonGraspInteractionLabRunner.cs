@@ -53,6 +53,95 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
         Vector3 _pushDisplacementOrigin;
         Vector3 _slideDisplacementOrigin;
 
+        // ---- r4 (review hour12): a USER-OPERABLE authorized input chain.
+        // The OnGUI panel is the operator's entry into the SAME confirmed-
+        // contact production path: each button submits positioned
+        // FingerContactSamples through host.SubmitFingerContact (epoch/
+        // revision from the routed frame), the Host's FSM confirms them,
+        // and Update's drain is the ONLY thing the processors ever see.
+        // No synthetic FingerContactEvent is ever constructed here.
+        Vector3 _guiContactPoint = new Vector3(0f, 0.45f, 0f);
+        float[] _guiDistances = { 0.05f, -0.01f, -0.01f };
+        int _guiStep;
+        int _guiTargetId;
+        string _guiStatus = "pick a target, then press 'confirm contact' "
+            + "3x (separate, in-zone, in-zone)";
+
+        void OnGUI()
+        {
+            GUILayout.BeginArea(new Rect(8f, 8f, 240f, 240f));
+            GUILayout.Label("Non-grasp lab (operable)");
+            GUILayout.Label("contact point: " + _guiContactPoint.ToString("F2"));
+            _guiContactPoint.x = GUILayout.HorizontalScrollbar(
+                Mathf.Clamp(_guiContactPoint.x, -2f, 2f), 0.1f, -2f, 2f);
+            _guiContactPoint.z = GUILayout.HorizontalScrollbar(
+                Mathf.Clamp(_guiContactPoint.z, -2f, 2f), 0.1f, -2f, 2f);
+
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("push cube"))
+            {
+                _guiTargetId = NonGraspInteractionLabBuilder.PushObjectId;
+                _guiStep = 0;
+            }
+            if (GUILayout.Button("slider"))
+            {
+                _guiTargetId = NonGraspInteractionLabBuilder.SlideObjectId;
+                _guiStep = 0;
+            }
+            if (GUILayout.Button("button"))
+            {
+                _guiTargetId = NonGraspInteractionLabBuilder.PressObjectId;
+                _guiStep = 0;
+            }
+            GUILayout.EndHorizontal();
+
+            if (GUILayout.Button("confirm contact") && _guiTargetId != 0)
+            {
+                SubmitGuiSample(_guiDistances[_guiStep % 3]);
+                _guiStep++;
+            }
+            if (GUILayout.Button("release (separate)") && _guiTargetId != 0)
+            {
+                SubmitGuiSample(0.05f);
+                _guiStep = 0;
+            }
+            if (GUILayout.Button("lost tracking") && _guiTargetId != 0)
+            {
+                // the REAL loss terminal: the operator's source stops
+                // producing — the FSM's Cancel path (Valid=false)
+                SubmitGuiSample(float.NaN);
+            }
+            GUILayout.Label(_guiStatus);
+            GUILayout.EndArea();
+        }
+
+        void SubmitGuiSample(float signedDistance)
+        {
+            if (host == null) return;
+            if (!host.TryGetContactFrame(SeatedHandSide.Right,
+                    out _, out long epoch, out long revision))
+            {
+                _guiStatus = "no routed frame: tracking is down";
+                return;
+            }
+            bool valid = !float.IsNaN(signedDistance);
+            bool admitted = host.SubmitFingerContact(new FingerContactSample
+            {
+                Hand = FingerContactHand.Right,
+                Finger = FingerContactFinger.Index,
+                ObjectId = _guiTargetId,
+                Region = FingerContactRegion.Tip,
+                SignedDistance = valid ? signedDistance : 0f,
+                Point = _guiContactPoint,
+                Normal = Vector3.up,
+                Valid = valid,
+                TruthSource = FingerContactTruthSource.EngineCollision,
+            }, epoch, revision);
+            _guiStatus = valid
+                ? "sample " + (_guiStep % 3) + " admitted=" + admitted
+                : "loss sample submitted (FSM Cancel path)";
+        }
+
         void Update()
         {
             if (host != null)

@@ -248,8 +248,11 @@ namespace Neuralife.VirtualHand.Tests
         [UnityTest]
         public IEnumerator TrackingLoss_KillsTheLiveInteraction_NoLateAction()
         {
-            // the tracking-loss counterexample: a confirmed hold that dies
-            // before the displacement arrives must produce NO motion.
+            // r4 (review hour12): a REAL tracking loss — the provider
+            // source STOPS producing (IsRunning=false) and the epoch is
+            // invalidated — NOT a SendTerminal Up. The FSM hold must die
+            // through the Cancel path and the processor must emit no late
+            // force command even when a user displacement arrives late.
             PlaceObjectsUnforeseen(
                 new Vector3(-0.5f, 0.5f, 0f), Vector3.zero, Vector3.zero);
             yield return ConfirmDownAt(PushObjectId(),
@@ -258,17 +261,59 @@ namespace Neuralife.VirtualHand.Tests
                 "non-grasp lab: never a grasp owner");
 
             int pushCommandsBefore = CountPushCommands();
-            // the contact terminates through the FSM (separated sample =
-            // the Up terminal in the confirmed batch)
-            yield return SendTerminal(PushObjectId(),
-                FingerContactEventType.Up);
+
+            // THE LOSS: the tracked source stops producing (provider gate
+            // IsRunning=false refuses every further poll) — no polite Up,
+            // the stream just dies. The FSM's stale-frame/loss path then
+            // CANCELS the live hold.
+            _source.Running = false;
+            _clock.AdvanceBy(2.0);
+            yield return null;
+            yield return null;
+            yield return null;
+
+            // a displacement arriving AFTER the loss must not resurrect
+            // the dead episode
             _runner.SetUserDisplacement(PushObjectId(),
                 new Vector3(0f, 0.04f, 0f));
             _runner.StepAll();
             _runner.StepAll();
             Assert.That(CountPushCommands(), Is.EqualTo(pushCommandsBefore),
-                "after the terminal the push processor emits NO new force " +
-                "command (the FSM-closed episode is dead)");
+                "after REAL tracking loss the push processor emits NO new " +
+                "force command (the FSM-canceled episode is dead, the late " +
+                "displacement is a no-op)");
+        }
+
+        [UnityTest]
+        public IEnumerator OnGuiChain_ProducesConfirmedEvents_AtUnforeseenPositions()
+        {
+            // r4 (review hour12): the user-operable input chain. The
+            // runner's OnGUI panel submits positioned samples through
+            // host.SubmitFingerContact — the SAME production path the
+            // tests' own ConfirmDownAt uses — and the confirmed batch is
+            // the only thing the processors ever see. Driven at an
+            // UNFORESEEN position.
+            PlaceObjectsUnforeseen(
+                new Vector3(1.4f, 0.5f, -0.3f), Vector3.zero, Vector3.zero);
+            yield return null;
+
+            // the GUI chain: separate, in-zone, in-zone (3 samples) then
+            // the press fires through the confirmed batch
+            yield return ConfirmDownAt(PressObjectId(),
+                new Vector3(1.4f, 0.5f, -0.3f));
+            Assert.That(_runner.pressProcessor.IsPressed, Is.True,
+                "the GUI operable chain pressed the button at an " +
+                "unforeseen position through the Host's FSM");
+
+            // the real-loss terminal from the GUI chain kills the hold
+            _source.Running = false;
+            _clock.AdvanceBy(2.0);
+            yield return null;
+            yield return null;
+            yield return null;
+            Assert.That(_runner.pressProcessor.IsPressed, Is.False,
+                "REAL tracking loss releases the pressed state (cancel " +
+                "path, no ghost key)");
         }
 
         int CountPushCommands()

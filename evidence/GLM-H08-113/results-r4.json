@@ -1,0 +1,21 @@
+{
+ "task": "GLM-H08-113",
+ "round": "r4",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "r4-final-playmode.xml",
+   "total": "3",
+   "passed": "3",
+   "failed": "0"
+  },
+  {
+   "platform": "EditMode",
+   "file": "r4-final-editmode.xml",
+   "total": "740",
+   "passed": "740",
+   "failed": "0"
+  }
+ ],
+ "notes": "r4 (review hour12): (1) REAL tracking-loss counterexample - the provider source STOPS producing (IsRunning=false) with the clock advanced past the validity window, NOT a SendTerminal Up; the FSM's stale-frame path cancels the live hold and the test proves a displacement arriving AFTER the loss emits no late force command; (2) user-operable authorized input chain - the runner gains an OnGUI panel (target pick, contact-point sliders, confirm contact, release, lost-tracking buttons) whose handlers submit positioned FingerContactSamples through host.SubmitFingerContact with epoch/revision from TryGetContactFrame - the SAME production path, no synthetic event construction; the confirmed batch from Update's drain is the only thing the processors see; (3) the internal injection seam stays internal. New test OnGuiChain_ProducesConfirmedEvents_AtUnforeseenPositions proves the GUI chain presses the button at an unforeseen position and REAL loss releases it (no ghost key)."
+}
