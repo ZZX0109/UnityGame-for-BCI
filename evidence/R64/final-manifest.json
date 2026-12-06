@@ -1,0 +1,90 @@
+{
+  "task": "Neuralife Upper Limb A; R64 saved-prefab midline and singularity continuity",
+  "baselineCommit": "b72b13db54d8222c1b0ea9d85d11bd52cc7b9415",
+  "implementationCommit": "b1dcb9c876c949cb9b6ef2f81667e6a46d7298dc",
+  "branch": "codex/upper-limb-game03-r64-runtime-midline-singularity",
+  "formalScheduler": "SAFE_STOP",
+  "formalCycleStarted": false,
+  "protectedDirtyIntegration": {
+    "head": "b8fbd433c06519ba95c3847d489f25c5e634d4ac",
+    "dirtyCount": 32
+  },
+  "protectedAssetCount": 11,
+  "protectedAssetsUnchanged": true,
+  "guidInventory": {
+    "metaCount": 739,
+    "uniqueCount": 739,
+    "duplicateCount": 0
+  },
+  "governanceSnapshots": [
+    {
+      "path": "C:\\Users\\Ait\\Desktop\\Neuralife\\ops\\virtual-hand-dev\\state\\public_file_ownership.json",
+      "sha256": "B67BCE9925AA5C4953D801659B4C0E4669F6AE270F855CA809BCD7009C31EA5F",
+      "unchanged": true
+    },
+    {
+      "path": "C:\\Users\\Ait\\Desktop\\Neuralife\\ops\\virtual-hand-dev\\state\\scheduler.json",
+      "sha256": "43E58F8F8541572708AC7E1016866F7A0560534084293218E4C079B1BC5D31B9",
+      "unchanged": true
+    },
+    {
+      "path": "C:\\Users\\Ait\\Desktop\\Neuralife\\ops\\virtual-hand-dev\\task_batches\\functional-expansion-20261203\\blackboard-region00-final.md",
+      "sha256": "0913042DF56E1BA56F8C8A169DB6967B2B2C57108C8CA6B1309032931482450C",
+      "unchanged": true
+    },
+    {
+      "path": "C:\\Users\\Ait\\Desktop\\Neuralife\\ops\\virtual-hand-dev\\state\\active_workspace_audit.json",
+      "sha256": "8AF83E0F14E90418D3AF6B4110EA712B1907FDE90F0AE3D84A5AB2B2B24480A2",
+      "unchanged": true
+    },
+    {
+      "path": "C:\\Users\\Ait\\Desktop\\Neuralife\\ops\\virtual-hand-dev\\state\\functional_task_mapping.csv",
+      "sha256": "B886F7A0CDE881AC7BBF2266C072762B8786C97B51AE21F33878A99A4301731A",
+      "unchanged": true
+    }
+  ],
+  "files": [
+    {
+      "path": "Assets/VirtualHand/Tests/PlayMode/UpperLimbR64RuntimeReachContinuityPlayModeTests.cs",
+      "sha256": "58D6FCD0FAADA324BF0351D4C8A956FA78848190207632EAC83488F7542ED408"
+    },
+    {
+      "path": "Assets/VirtualHand/Tests/PlayMode/UpperLimbR64RuntimeReachContinuityPlayModeTests.cs.meta",
+      "sha256": "0622E62759B7E3BFC026853BD4B6FB08538597D27176AA34C8EE0D8648647076"
+    },
+    {
+      "path": "evidence/R64/baseline-manifest.json",
+      "sha256": "9116FE08BB0840D0E2A5388CAE3259D4DCAA026BD139552CFAD9D4F5F892E696"
+    },
+    {
+      "path": "evidence/R64/delivery-report.md",
+      "sha256": "3BB5D90B963B0D79EFFC10878450B13E54B8D07900107DAFC24EEAF252A760DE"
+    },
+    {
+      "path": "evidence/R64/source.diff",
+      "sha256": "452D9DAA6124683CA38A80D767195AC1A7EFD5FE6763A268D45DDDEB647CCD5D"
+    },
+    {
+      "path": "evidence/R64/r64-playmode-tests.xml",
+      "sha256": "69D5AC1CAA2389A72B09F4B76E3C4A5B1809F14A49C3324F093FDCF3C58A17CE"
+    },
+    {
+      "path": "evidence/R64/r64-seated-arm-editmode.xml",
+      "sha256": "2AEC1483B4ED1626FE7E680A7BEA53003B0A9A0C60B933396800978B6D014661"
+    },
+    {
+      "path": "evidence/R64/r64-saved-body-editmode.xml",
+      "sha256": "5C1248027A601A7B4F00B76E947E365DD91ED4EFB70CFFE5A45547FF4DDF018E"
+    },
+    {
+      "path": "evidence/R64/midline-runtime.json",
+      "sha256": "87B7A14B9C8D1217D7F5D1327385F50478B14A6145E0F872E4E84A0BD7FDF93C"
+    },
+    {
+      "path": "evidence/R64/near-extension-runtime.json",
+      "sha256": "1407FBE5F1752A49AEEEC1017F6E7E0E09CE5A0CC981B709F777C80E3C0A4634"
+    }
+  ],
+  "visualScreenshotCaptured": false,
+  "humanHardwareValidation": false
+}

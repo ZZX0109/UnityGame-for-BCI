@@ -1,0 +1,161 @@
+{
+  "task": "Neuralife Upper Limb A; R64 saved-prefab midline and singularity continuity",
+  "worktree": "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\Game03-upper-limb-r64-runtime-midline-singularity-20261207",
+  "branch": "codex/upper-limb-game03-r64-runtime-midline-singularity",
+  "baseCommit": "b72b13db54d8222c1b0ea9d85d11bd52cc7b9415",
+  "cleanAtCreation": true,
+  "formalScheduler": "SAFE_STOP",
+  "formalCycleStarted": false,
+  "schedulerDeadline": "2026-12-03T10:51:17+08:00",
+  "schedulerControlReason": "72-hour deadline reached",
+  "resourceLocks": {},
+  "ownership": {
+    "readWrite": [
+      "Assets/VirtualHand/Tests/PlayMode/UpperLimbR64RuntimeReachContinuityPlayModeTests.cs*",
+      "evidence/R64/*"
+    ],
+    "protected": [
+      "Assets/StreetCrossing/Resources/FirstPersonFullBody.prefab",
+      "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab",
+      "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab",
+      "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab",
+      "Assets/VirtualHand/Models/FullBody/neutral_adult_avatar.fbx",
+      "Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs",
+      "Assets/VirtualHand/Scripts/Runtime/Input/HandInputRouter.cs",
+      "Assets/VirtualHand/Scripts/Runtime/Input/IHandPoseProvider.cs",
+      "Assets/VirtualHand/Scripts/Runtime/Body/ElenaWristAligner.cs",
+      "BilateralUpperLimbController and existing tests read-only"
+    ]
+  },
+  "baselineInputs": [
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs",
+      "guid": "e9d6d7287bce49dca02e928b8e26325f",
+      "sha256": "37DAB94BBF7EA47A041CA7BDE144B6559802E7807D3D0B360BD3DBCA82F1CAC4",
+      "ownership": "read-only during R64 test-only increment"
+    },
+    {
+      "path": "Assets/VirtualHand/Tests/PlayMode/UpperLimbR62SpatialTargetFollowPlayModeTests.cs",
+      "guid": "c919b75d31a843608b769f86e12e181f",
+      "sha256": "F776B3383A3ABBF5C2A97E0413A054E87223C84C5A3EC34DF9863D63A414A6C5",
+      "ownership": "read-only during R64 test-only increment"
+    },
+    {
+      "path": "Assets/VirtualHand/Tests/PlayMode/UpperLimbR63TargetValidityRecoveryPlayModeTests.cs",
+      "guid": "7aa616ec56104b2599ef28da6376dd50",
+      "sha256": "022C0373E75AA8ADB9050407924802CD8D12515F24F79C9A16D3670F6A25D1FE",
+      "ownership": "read-only during R64 test-only increment"
+    }
+  ],
+  "protectedAssets": [
+    {
+      "path": "Assets/StreetCrossing/Resources/FirstPersonFullBody.prefab",
+      "guid": "a48935113e7af7840b0d62fac438835e",
+      "sha256": "C891D5049174726D9404972FAEC8E3F7FA11DE485AC72BE5C3C196ACF51507DC",
+      "unchanged": true,
+      "ownership": "protected read-only"
+    },
+    {
+      "path": "Assets/StreetCrossing/Scenes/StreetCrossingScene.unity",
+      "guid": "a4bd782e05635156889fb9f1f8c3a9a9",
+      "sha256": "31EFA6E1CD53A7EE3ADB98D2CFABF1B8D5A160CEFA07E23D81C7E47FF44EC219",
+      "unchanged": true,
+      "ownership": "protected read-only"
+    },
+    {
+      "path": "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab",
+      "guid": "714ae2fc76729e34b82899778196734d",
+      "sha256": "5FC52C133B72EC7695EF59C9D4166F39D152A9CF84B0A6615EB94AAA172351E6",
+      "unchanged": true,
+      "ownership": "protected read-only"
+    },
+    {
+      "path": "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab",
+      "guid": "eb7b1c39537c77148bc2751297aee97d",
+      "sha256": "7F68D05E21CC7328574F220DE51426C69F6E9BE1340DA19D6758CCEAF36F7DBB",
+      "unchanged": true,
+      "ownership": "protected read-only"
+    },
+    {
+      "path": "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab",
+      "guid": "aa867d323980c1349a248d1d48339d3f",
+      "sha256": "52A339AD6D84186FDE728AB7D48C05848110716C4375BA7A10E444C9AE3A9905",
+      "unchanged": true,
+      "ownership": "protected read-only"
+    },
+    {
+      "path": "Assets/VirtualHand/Models/FullBody/neutral_adult_avatar.fbx",
+      "guid": "bc0657080d058d74da38d7d00f7cb258",
+      "sha256": "96F985BC1E4597F4437802A3629A4FEEA9511B2035A23AD29E4576743BAB870A",
+      "unchanged": true,
+      "ownership": "protected read-only"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs",
+      "guid": "c7e730ab17a89cb48a858e714b1c7051",
+      "sha256": "95022FC9A1051702997F0362F0E869B72889A99A2B7A5CB89FB806AE3E79D70A",
+      "unchanged": true,
+      "ownership": "protected read-only"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Input/HandInputRouter.cs",
+      "guid": "b393d3b6efe89ff4694dd89f6c48c4bc",
+      "sha256": "638E612878AB14CEAD8CF840C003A27509719883E15845E96A8779D2C7808E0C",
+      "unchanged": true,
+      "ownership": "protected read-only"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Input/IHandPoseProvider.cs",
+      "guid": "0f7e2fbab8c3c8543aa5f0a58eeceaa5",
+      "sha256": "8BF0F913E7BAF97C587F842D2BE69427B706D3CE863417B40D4FB15F0C4C64E7",
+      "unchanged": true,
+      "ownership": "protected read-only"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Input/ControllerGripPoseProvider.cs",
+      "guid": "b18a2199b2155324d877ff2c29bfad0d",
+      "sha256": "8C2E0501C2EF95F3D1DBC2CC548FAA8B8C180911D4B287E7938A1791A07A3A69",
+      "unchanged": true,
+      "ownership": "protected read-only"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Body/ElenaWristAligner.cs",
+      "guid": "f3d1fef9062507f44a646d1923d1bb8f",
+      "sha256": "09B68B0001CBD82B3603B6BEA6A19E69ED3CA2C19F471CF433CB546919CD8E33",
+      "unchanged": true,
+      "ownership": "protected read-only"
+    }
+  ],
+  "governanceSnapshots": [
+    {
+      "path": "C:\\Users\\Ait\\Desktop\\Neuralife\\ops\\virtual-hand-dev\\state\\public_file_ownership.json",
+      "sha256": "B67BCE9925AA5C4953D801659B4C0E4669F6AE270F855CA809BCD7009C31EA5F"
+    },
+    {
+      "path": "C:\\Users\\Ait\\Desktop\\Neuralife\\ops\\virtual-hand-dev\\state\\scheduler.json",
+      "sha256": "43E58F8F8541572708AC7E1016866F7A0560534084293218E4C079B1BC5D31B9"
+    },
+    {
+      "path": "C:\\Users\\Ait\\Desktop\\Neuralife\\ops\\virtual-hand-dev\\task_batches\\functional-expansion-20261203\\blackboard-region00-final.md",
+      "sha256": "0913042DF56E1BA56F8C8A169DB6967B2B2C57108C8CA6B1309032931482450C"
+    },
+    {
+      "path": "C:\\Users\\Ait\\Desktop\\Neuralife\\ops\\virtual-hand-dev\\state\\active_workspace_audit.json",
+      "sha256": "8AF83E0F14E90418D3AF6B4110EA712B1907FDE90F0AE3D84A5AB2B2B24480A2"
+    },
+    {
+      "path": "C:\\Users\\Ait\\Desktop\\Neuralife\\ops\\virtual-hand-dev\\state\\functional_task_mapping.csv",
+      "sha256": "B886F7A0CDE881AC7BBF2266C072762B8786C97B51AE21F33878A99A4301731A"
+    }
+  ],
+  "guidInventory": {
+    "metaCount": 738,
+    "uniqueCount": 738,
+    "duplicateCount": 0
+  },
+  "protectedDirtyIntegration": {
+    "head": "b8fbd433c06519ba95c3847d489f25c5e634d4ac",
+    "dirtyCount": 32
+  },
+  "baselineRecordedBeforeR64SourceChange": true
+}
