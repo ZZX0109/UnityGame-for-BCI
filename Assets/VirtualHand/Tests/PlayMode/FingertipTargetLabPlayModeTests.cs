@@ -400,7 +400,9 @@ namespace Neuralife.VirtualHand.PlayTests
 
             // Route consumed the bridge proposal for both sides.
             Assert.That(_router.ActiveProviderRight, Is.EqualTo((IHandPoseProvider)_bridge),
-                "the router attributes the right frame to the lab bridge");
+                "the router attributes the right frame to the lab bridge; writes=" +
+                _router.ControlWrites(SeatedHandSide.Right) + "; right=" +
+                Summarize(_bridge.Right));
             Assert.That(_router.ActiveProviderLeft, Is.EqualTo((IHandPoseProvider)_bridge),
                 "the router attributes the left frame to the lab bridge");
             Assert.That(_router.ControlWrites(SeatedHandSide.Right), Is.GreaterThanOrEqualTo(1));
