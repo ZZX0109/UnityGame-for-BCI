@@ -195,6 +195,34 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void InvalidCurrentQuaternion_IsRejectedByResidualGate()
+        {
+            var mapper = new AnatomicalWristMotionMapper(Cal(),
+                AnatomicalWristMotionMapper.ProvenanceBone);
+            var invalid = new[]
+            {
+                new Quaternion(0f, 0f, 0f, 0f),
+                new Quaternion(float.NaN, 0f, 0f, 1f),
+                new Quaternion(0f, float.PositiveInfinity, 0f, 1f),
+                new Quaternion(0f, 0f, 0f, 1e-30f),
+            };
+
+            foreach (var current in invalid)
+            {
+                var result = mapper.DecomposePose(current);
+                Assert.AreEqual(Math.PI * 2, result.ResidualRad,
+                    "invalid sensor quaternions return the explicit refusal residual");
+                Assert.IsFalse(result.IsWithinRom(AnatomicalWristMotionMapper.RomLimitRad),
+                    "invalid sensor quaternions cannot pass the mapper's ROM gate");
+            }
+
+            var scaled = mapper.DecomposePose(new Quaternion(
+                0f, 0f, float.MaxValue, float.MaxValue));
+            Assert.That(scaled.ResidualRad, Is.LessThan(1e-3),
+                "a finite normalizable quaternion remains valid when its scale is large");
+        }
+
+        [Test]
         public void NonIdentityNeutral_ResidualStaysNearZero()
         {
             // r3 (hour21): the residual must be computed in the

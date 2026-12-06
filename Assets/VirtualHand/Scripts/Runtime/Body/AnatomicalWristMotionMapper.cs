@@ -141,11 +141,15 @@ namespace Neuralife.VirtualHand.H06
         /// in the planar span of feAxis/ruAxis, and the two channel angles
         /// come out of standard atan2 projections. The reconstruction
         /// residual is reported; anything the solver cannot close keeps
-        /// the entry honest via that residual.
+        /// the entry honest via that residual. A nonfinite or near-zero
+        /// current quaternion returns the explicit 2pi refusal residual.
         /// </summary>
         public AnatomicalWristPose DecomposePose(Quaternion currentLocal)
         {
-            Quaternion rel = Quaternion.Inverse(_calibration.NeutralLocal) * currentLocal;
+            if (!TryNormalizeQuaternion(currentLocal, out var normalizedCurrent))
+                return InvalidPose();
+
+            Quaternion rel = Quaternion.Inverse(_calibration.NeutralLocal) * normalizedCurrent;
             rel = Quaternion.Slerp(Quaternion.identity, rel, 1f); // normalize-safe
 
             Vector3 twistAxis = _calibration.TwistAxis.normalized;
@@ -185,15 +189,7 @@ namespace Neuralife.VirtualHand.H06
                 crossTerm = newCross;
             }
             if (double.IsNaN(psDeg))
-            {
-                return new AnatomicalWristPose
-                {
-                    PronationSupinationRad = 0,
-                    FlexionExtensionRad = 0,
-                    RadialUlnarRad = 0,
-                    ResidualRad = Math.PI * 2,
-                };
-            }
+                return InvalidPose();
             Quaternion psQf = Quaternion.AngleAxis((float)(psDeg * 180.0 / Math.PI), twistAxis);
             Quaternion xx = Quaternion.Inverse(psQf) * rel;
             Quaternion feQf = Quaternion.AngleAxis((float)(feFinal * 180.0 / Math.PI), feAxis);
@@ -226,6 +222,35 @@ namespace Neuralife.VirtualHand.H06
                 Math.Abs(Quaternion.Dot(recomposedRel, rel)), -1.0, 1.0)) * 2.0;
             return pose;
         }
+
+        static bool TryNormalizeQuaternion(Quaternion value, out Quaternion normalized)
+        {
+            normalized = Quaternion.identity;
+            if (float.IsNaN(value.x) || float.IsInfinity(value.x) ||
+                float.IsNaN(value.y) || float.IsInfinity(value.y) ||
+                float.IsNaN(value.z) || float.IsInfinity(value.z) ||
+                float.IsNaN(value.w) || float.IsInfinity(value.w))
+                return false;
+
+            double sq = (double)value.x * value.x + (double)value.y * value.y +
+                        (double)value.z * value.z + (double)value.w * value.w;
+            if (sq <= 1e-12d || double.IsNaN(sq) || double.IsInfinity(sq))
+                return false;
+
+            double magnitude = Math.Sqrt(sq);
+            normalized = new Quaternion((float)(value.x / magnitude),
+                (float)(value.y / magnitude), (float)(value.z / magnitude),
+                (float)(value.w / magnitude));
+            return true;
+        }
+
+        static AnatomicalWristPose InvalidPose() => new AnatomicalWristPose
+        {
+            PronationSupinationRad = 0,
+            FlexionExtensionRad = 0,
+            RadialUlnarRad = 0,
+            ResidualRad = Math.PI * 2,
+        };
 
         static double SolvePsRoot(Quaternion rel, Vector3 twistAxis, double crossTarget)
         {
