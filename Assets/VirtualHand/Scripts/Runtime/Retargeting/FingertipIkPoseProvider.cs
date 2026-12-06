@@ -747,21 +747,51 @@ namespace Neuralife.VirtualHand.H05
 
             if (!anyCertified)
             {
-                // Deterministic restart set (DS-H05-022 restart pattern): a
-                // straight-rest start has NO out-of-plane gradient, so a
-                // target off the chain plane needs a bent start. Four named
-                // patterns, tried in order; the first converging pose wins.
-                var starts = new List<float[]>
+                // Deterministic restart set. Native mode seeds the current
+                // pose plus coordinated flexions for every targeted digit;
+                // a larger multi-target pull can need both joints bent
+                // before local DLS has a useful gradient. Legacy mode keeps
+                // the accepted H05-102 restart pattern unchanged.
+                var starts = new List<float[]>();
+                if (_nativeProfileControlSpace)
                 {
-                    new float[_dofCount],                              // zeros
-                    new float[_dofCount],                              // +flex middle
-                    new float[_dofCount],                              // -flex middle
-                    new float[_dofCount],                              // alternating
-                };
-                if (_dofCount > 2) starts[1][2] = 0.6f; // index b1 bent +
-                if (_dofCount > 3) starts[2][3] = 0.6f; // index b2 bent +
-                for (int c = 0; c < _dofCount; c++)
-                    starts[3][c] = (c % 2 == 0) ? 0.4f : -0.4f; // zig-zag all
+                    starts.Add((float[])prm.Clone());
+                    starts.Add(new float[_dofCount]);
+                    foreach (float flexFraction in new[] { 0.25f, 0.5f, 0.75f })
+                    {
+                        var coordinated = new float[_dofCount];
+                        for (int c = 0; c < _dofCount; c++)
+                            if (solvedChannels.Contains(c))
+                                coordinated[c] = Mathf.Lerp(
+                                    _minRad[c], _maxRad[c], flexFraction);
+                        starts.Add(coordinated);
+                    }
+                    var proximalBias = new float[_dofCount];
+                    var distalBias = new float[_dofCount];
+                    for (int c = 0; c < _dofCount; c++)
+                    {
+                        if (!solvedChannels.Contains(c)) continue;
+                        float proximal = _dofChainIndex[c] == 1 ? 0.6f : 0.3f;
+                        float distal = _dofChainIndex[c] == 1 ? 0.3f : 0.6f;
+                        proximalBias[c] = Mathf.Lerp(
+                            _minRad[c], _maxRad[c], proximal);
+                        distalBias[c] = Mathf.Lerp(
+                            _minRad[c], _maxRad[c], distal);
+                    }
+                    starts.Add(proximalBias);
+                    starts.Add(distalBias);
+                }
+                else
+                {
+                    starts.Add(new float[_dofCount]); // zeros
+                    starts.Add(new float[_dofCount]); // +flex middle
+                    starts.Add(new float[_dofCount]); // -flex middle
+                    starts.Add(new float[_dofCount]); // alternating
+                    if (_dofCount > 2) starts[1][2] = 0.6f; // index b1 bent +
+                    if (_dofCount > 3) starts[2][3] = 0.6f; // index b2 bent +
+                    for (int c = 0; c < _dofCount; c++)
+                        starts[3][c] = (c % 2 == 0) ? 0.4f : -0.4f;
+                }
                 foreach (var st in starts) Project(st);
 
                 foreach (var start in starts)
