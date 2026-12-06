@@ -217,12 +217,20 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             part != null && part.enabled &&
             part.gameObject.activeInHierarchy;
 
-        /// <summary>The registered part ids in validated order (id == index).</summary>
+        /// <summary>
+        /// r3 (review hour18): the PERSISTENT part ids of all registered
+        /// parts, ascending — the SAME identity TryProjectSurface reports
+        /// and ExportGeometry stamps. Ids are sparse after a removal
+        /// (the surviving parts keep their assigned ids; no reindexing).
+        /// </summary>
         public List<int> EnumerateParts()
         {
+            EnsurePartIds();
             var ids = new List<int>(parts != null ? parts.Count : 0);
-            for (int i = 0; i < (parts != null ? parts.Count : 0); i++)
-                ids.Add(i);
+            foreach (var part in parts)
+                if (part != null)
+                    ids.Add(PartIdOf(part));
+            ids.Sort();
             return ids;
         }
 
@@ -240,10 +248,11 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             if (!IsFinite(probePoint))
                 throw new ArgumentException(
                     "nonfinite probe point", nameof(probePoint));
-            var result = new List<CompoundSurfaceObservation>(PartCount);
-            foreach (var id in EnumerateParts())
+            // r3: iterate COLLIDERS and stamp each one's PERSISTENT id —
+            // ids are sparse after a removal and must not index the list.
+            var exported = new List<CompoundSurfaceObservation>(PartCount);
+            foreach (var part in parts)
             {
-                var part = parts[id];
                 if (!IsQueryable(part)) continue;
                 var closest = part.ClosestPoint(probePoint);
                 var normal = probePoint - closest;
@@ -257,7 +266,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 {
                     normal.Normalize();
                 }
-                result.Add(new CompoundSurfaceObservation
+                exported.Add(new CompoundSurfaceObservation
                 {
                     ObjectId = objectId,
                     PartId = PartIdOf(part),
@@ -268,7 +277,10 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                     Schema = CompoundSurfaceObservation.SchemaVersion,
                 });
             }
-            return result;
+            // ascending persistent-id order (query/export/enumerate share
+            // one identity)
+            exported.Sort((a, b) => a.PartId.CompareTo(b.PartId));
+            return exported;
         }
     }
 }

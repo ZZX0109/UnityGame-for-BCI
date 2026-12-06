@@ -9,6 +9,7 @@ using System;
 using System.Collections;
 using System.IO;
 using System.Globalization;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -66,9 +67,81 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(_surface.PartCount, Is.EqualTo(2));
             var ids = _surface.EnumerateParts();
             Assert.That(ids, Is.EqualTo(new[] { 0, 1 }),
-                "part ids are the validated registration order");
+                "part ids are the persistent registration ids (dense at " +
+                "first registration)");
             Assert.That(_surface.ObjectId, Is.EqualTo(700),
                 "the object id is distinct from the part ids");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator EnumerateParts_PersistentIds_SparseRemovalReorderReload()
+        {
+            // r3 (review hour18): EnumerateParts returns the PERSISTENT
+            // part ids — query, export and enumeration share ONE identity,
+            // sparse after removals, stable across reordering and reload.
+            var a = MakePart("a", new Vector3(0f, 0f, 0f));
+            var b = MakePart("b", new Vector3(0f, 0f, 0.3f));
+            var c = MakePart("c", new Vector3(0f, 0f, 0.6f));
+            Assert.That(_surface.RegisterPart(a), Is.True);
+            Assert.That(_surface.RegisterPart(b), Is.True);
+            Assert.That(_surface.RegisterPart(c), Is.True);
+            int idA = _surface.PartIdOf(a);
+            int idB = _surface.PartIdOf(b);
+            int idC = _surface.PartIdOf(c);
+            Assert.That(new[] { idA, idB, idC },
+                Is.EqualTo(new[] { 0, 1, 2 }),
+                "first registration is dense ascending");
+
+            // REMOVE the FIRST part: the survivors KEEP their ids —
+            // the enumeration is sparse {1, 2}, NOT a reindexed [0, 1]
+            Assert.That(_surface.UnregisterPart(a), Is.True);
+            Assert.That(_surface.EnumerateParts(),
+                Is.EqualTo(new[] { idB, idC }),
+                "enumeration is sparse after removal: surviving parts " +
+                "keep their persistent ids");
+            Assert.That(_surface.PartIdOf(b), Is.EqualTo(idB),
+                "b's id is untouched by a's removal");
+            Assert.That(_surface.PartIdOf(c), Is.EqualTo(idC),
+                "c's id is untouched by a's removal");
+
+            // query/export/enumerate share the same identity: a projection
+            // onto b reports b's PERSISTENT id, and the export stamps the
+            // same ids in ascending order
+            Assert.That(_surface.TryProjectSurface(
+                new Vector3(0f, 0f, 0.3f), 0.2f, out var obs), Is.True);
+            Assert.That(obs.PartId, Is.EqualTo(idB),
+                "the query reports the persistent id");
+            var exported = _surface.ExportGeometry(
+                new Vector3(0f, 0f, 0.3f));
+            Assert.That(exported.Select(e => e.PartId).ToList(),
+                Is.EqualTo(new[] { idB, idC }),
+                "export stamps the same sparse persistent ids, ascending");
+
+            // REORDER the survivors physically: ids follow the COLLIDER,
+            // not the list position
+            _surface.parts.Remove(b);
+            _surface.parts.Add(b); // b moves to the end of the list
+            Assert.That(_surface.PartIdOf(b), Is.EqualTo(idB),
+                "reordering the list never reassigns ids");
+            Assert.That(_surface.EnumerateParts(),
+                Is.EqualTo(new[] { idB, idC }),
+                "enumeration is unchanged by list reordering");
+
+            // RELOAD cycle: a fresh surface whose serialized list already
+            // holds the survivors (the saved-scene path) assigns ids in
+            // list order on first use — deterministic and dense again
+            var reloadedGo = new GameObject("reloaded-surface");
+            var reloaded = reloadedGo.AddComponent<CompoundGraspSurface>();
+            reloaded.parts.Add(b);
+            reloaded.parts.Add(c);
+            Assert.That(reloaded.EnumerateParts(),
+                Is.EqualTo(new[] { 0, 1 }),
+                "a reload assigns persistent ids in serialized list order");
+            Assert.That(reloaded.PartIdOf(b), Is.EqualTo(0));
+            Assert.That(reloaded.PartIdOf(c), Is.EqualTo(1));
+            UnityEngine.Object.Destroy(reloadedGo);
+
             yield return null;
         }
 

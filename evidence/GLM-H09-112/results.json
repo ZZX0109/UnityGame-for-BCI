@@ -1,63 +1,22 @@
 {
  "task": "GLM-H09-112",
- "round": "r1",
+ "round": "r3",
  "platform": "PlayMode",
  "unity": "2022.3.62f3c1 batchmode",
  "filter": "Neuralife.VirtualHand.Tests.CompoundGraspSurfaceTests",
- "total": 10,
- "passed": 10,
+ "total": 15,
+ "passed": 15,
  "failed": 0,
  "editmode_regression": {
   "total": 768,
   "passed": 768,
   "failed": 0
  },
- "artifacts": [
-  "results.xml",
-  "geometry-trace.json",
-  "scene.png"
+ "review_fixes": [
+  "hour18: EnumerateParts() returned List INDEXES — after removing the first part it returned [0] while the surviving part's persistent id was 1, contradicting the persistent-id contract of query and export",
+  "r3: EnumerateParts now returns the PERSISTENT part ids ascending (sparse after removal; ids follow the collider across list reordering; a reload assigns ids in serialized list order deterministically)",
+  "ExportGeometry iterates colliders and stamps PartIdOf(part) — ids are never used as list indexes; export order is ascending persistent id",
+  "new test: sparse removal, query/export/enum identity, physical list reorder, and reload-cycle assertions"
  ],
- "provenance": "CONFIGURED_SOFTWARE_PROFILE — software collider geometry only; no user measurement; no force claim",
- "cases": [
-  {
-   "name": "Neuralife.VirtualHand.Tests.CompoundGraspSurfaceTests.DisabledPart_IsSkipped_NoStaleHit",
-   "result": "Passed"
-  },
-  {
-   "name": "Neuralife.VirtualHand.Tests.CompoundGraspSurfaceTests.EqualDistance_TieBreaksToLowestPartId",
-   "result": "Passed"
-  },
-  {
-   "name": "Neuralife.VirtualHand.Tests.CompoundGraspSurfaceTests.ExportGeometry_OrderedAndVersioned",
-   "result": "Passed"
-  },
-  {
-   "name": "Neuralife.VirtualHand.Tests.CompoundGraspSurfaceTests.NonfiniteQueries_AreRefused",
-   "result": "Passed"
-  },
-  {
-   "name": "Neuralife.VirtualHand.Tests.CompoundGraspSurfaceTests.PartOrderChange_ReindexesDeterministically",
-   "result": "Passed"
-  },
-  {
-   "name": "Neuralife.VirtualHand.Tests.CompoundGraspSurfaceTests.Registration_PartIds_StableAndDistinctFromObject",
-   "result": "Passed"
-  },
-  {
-   "name": "Neuralife.VirtualHand.Tests.CompoundGraspSurfaceTests.RotatedScaledRoot_WorldGeometryFollows",
-   "result": "Passed"
-  },
-  {
-   "name": "Neuralife.VirtualHand.Tests.CompoundGraspSurfaceTests.SavedLabScene_TwoObjectsStayDistinct_PolicyGetsCandidatesOnly",
-   "result": "Passed"
-  },
-  {
-   "name": "Neuralife.VirtualHand.Tests.CompoundGraspSurfaceTests.TryProjectSurface_NearestPart_WorldPointAndNormal",
-   "result": "Passed"
-  },
-  {
-   "name": "Neuralife.VirtualHand.Tests.CompoundGraspSurfaceTests.UnregisterPart_And_BrokenSet_Refusals",
-   "result": "Passed"
-  }
- ]
+ "provenance": "CONFIGURED_SOFTWARE_PROFILE — software collider geometry only; no user measurement; no force claim"
 }
