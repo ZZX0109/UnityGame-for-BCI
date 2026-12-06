@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -183,6 +184,38 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(controller.TryGetSnapshot(SeatedHandSide.Left, out var snapshot), Is.True);
             Assert.That(snapshot.Lanes.Any(l => l.Source == AuthorizedHandInputSource.Manual && l.Active),
                 Is.False, "old authorized lane cleared");
+        }
+
+        [UnityTest]
+        public IEnumerator ManualTimestampUsesRealtimeInsteadOfAccumulatedRevisionOffset()
+        {
+            yield return LoadHub();
+            var controller = UnityEngine.Object.FindAnyObjectByType<NeuralifeDemoController>();
+            Assert.That(controller.EnterMode(NeuralifeDemoController.DemoMode.JointControl), Is.True);
+
+            // A large revision must not move the capture timestamp into the
+            // future. The prior revision-scaled timestamp did exactly that,
+            // eventually biasing elapsed-time and latency measurements.
+            var revisionField = typeof(NeuralifeDemoController).GetField(
+                "_revision", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(revisionField, Is.Not.Null);
+            revisionField.SetValue(controller, 1_000_000L);
+
+            double beforeS = Time.realtimeSinceStartupAsDouble;
+            var controls = Enumerable.Repeat(0.4f, 20).ToArray();
+            Assert.That(controller.SubmitManual(NeuralifeDemoController.DemoHand.Left, controls), Is.True);
+            Assert.That(controller.TryGetSnapshot(SeatedHandSide.Left, out var first), Is.True);
+            Assert.That(first.TimestampS, Is.GreaterThanOrEqualTo(beforeS));
+            Assert.That(first.TimestampS - beforeS, Is.LessThan(0.01),
+                "revision count must not add synthetic seconds to the source timestamp");
+
+            double firstTimestampS = first.TimestampS;
+            Assert.That(controller.SubmitManual(NeuralifeDemoController.DemoHand.Left, controls), Is.True);
+            Assert.That(controller.TryGetSnapshot(SeatedHandSide.Left, out var second), Is.True);
+            Assert.That(second.TimestampS, Is.GreaterThan(firstTimestampS),
+                "same-tick submissions remain strictly monotonic");
+            Assert.That(second.TimestampS - Time.realtimeSinceStartupAsDouble, Is.LessThan(0.01),
+                "only a minimal same-tick tie-break is permitted");
         }
 
         // ---- GLM-H06-110: side-specific wrist state -----------------------

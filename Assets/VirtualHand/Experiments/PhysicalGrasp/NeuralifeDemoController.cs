@@ -56,6 +56,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         AuthorizedHandInputGrant _grant;
         long _epoch;
         long _revision;
+        const double TimestampTieBreakSeconds = 1e-6;
+        // Keep the true monotonic clock value for accepted frames. Only add a
+        // tiny tie-breaker when two submissions for the SAME side observe the
+        // exact same clock reading; never add revision-scaled time every tick.
+        readonly double[] _lastManualTimestampS =
+            { double.NegativeInfinity, double.NegativeInfinity };
         int _keyboardStep;
         KeyboardContactIngress _ingress;
         KeyboardLabSceneDriver _keyboardDriver;
@@ -428,8 +434,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             int wristSlot = hand == DemoHand.Left ? 0 : 1;
             var controls = (float[])controls20.Clone();
             _revision++;
+            double timestampS = StampFor(wristSlot);
             var frame = new AuthorizedHandInputFrame(side, AuthorizedHandInputSource.Manual,
-                ManualSourceId, _epoch, _revision, StampFor(_revision), controls,
+                ManualSourceId, _epoch, _revision, timestampS, controls,
                 hasWrist: _wristSetPerSide[wristSlot],
                 wristPositionM: _wristPositions[wristSlot],
                 wristRotationXyzw: _wristRotations[wristSlot]);
@@ -447,6 +454,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 return false;
             }
             _lastSubmitFrame = Time.frameCount;
+            _lastManualTimestampS[wristSlot] = timestampS;
             if (hand == DemoHand.Left) Array.Copy(controls, _leftControls, 20);
             else Array.Copy(controls, _rightControls, 20);
             return true;
@@ -473,8 +481,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // moving the hand, not resetting the fingers to open.
             var controls = (float[])(hand == DemoHand.Left ? _leftControls : _rightControls).Clone();
             _revision++;
+            double timestampS = StampFor(slot);
             var frame = new AuthorizedHandInputFrame(side, AuthorizedHandInputSource.Manual,
-                ManualSourceId, _epoch, _revision, StampFor(_revision), controls,
+                ManualSourceId, _epoch, _revision, timestampS, controls,
                 hasWrist: true, wristPositionM: positionM, wristRotationXyzw: rotation);
             bool accepted = _host.TrySubmitAuthorizedInput(_grant, in frame, out var decision)
                 && decision.Accepted;
@@ -486,6 +495,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 return false;
             }
             _lastSubmitFrame = Time.frameCount;
+            _lastManualTimestampS[slot] = timestampS;
             _wristPositions[slot] = positionM;
             _wristRotations[slot] = rotation;
             _wristSetPerSide[slot] = true;
@@ -614,11 +624,18 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             StreamHeldPose(SeatedHandSide.Right, _rightControls);
         }
 
-        // Two frames can land in the same Unity tick (the held-pose stream and
-        // an explicit operator submit share Time.unscaledTime), and the lane
-        // demands a strictly increasing timestamp. Fold the monotonic revision
-        // into sub-millisecond space instead of dropping one of the two frames.
-        static double StampFor(long revision) => Time.unscaledTime + revision * 1e-6;
+        // Two submissions can observe the same clock value in one Unity tick,
+        // and each side's lane demands strictly increasing timestamps. Use the
+        // high-resolution monotonic clock; StampFor adds a tie-break only for
+        // an actual same-side clock collision.
+        double StampFor(int sideSlot)
+        {
+            double nowS = Time.realtimeSinceStartupAsDouble;
+            if (double.IsNaN(nowS) || double.IsInfinity(nowS))
+                return nowS;
+            double previousS = _lastManualTimestampS[sideSlot];
+            return nowS > previousS ? nowS : previousS + TimestampTieBreakSeconds;
+        }
 
         void StreamHeldPose(SeatedHandSide side, float[] controls)
         {
@@ -627,14 +644,19 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // wrist (finger frames no longer omit wrist state when one was
             // submitted for that side).
             int slot = side == SeatedHandSide.Left ? 0 : 1;
+            double timestampS = StampFor(slot);
             var frame = new AuthorizedHandInputFrame(side, AuthorizedHandInputSource.Manual,
-                ManualSourceId, _epoch, _revision, StampFor(_revision),
+                ManualSourceId, _epoch, _revision, timestampS,
                 (float[])controls.Clone(), hasWrist: _wristSetPerSide[slot],
                 wristPositionM: _wristPositions[slot],
                 wristRotationXyzw: _wristRotations[slot]);
-            if (_host.TrySubmitAuthorizedInput(_grant, in frame, out var decision) ||
-                decision.Accepted)
+            bool accepted = _host.TrySubmitAuthorizedInput(_grant, in frame, out var decision)
+                && decision.Accepted;
+            if (accepted)
+            {
+                _lastManualTimestampS[slot] = timestampS;
                 return;
+            }
             // A capability that was revoked or refused outright is spent; stop
             // streaming it. A lane preempted by a tracked source recovers on
             // its own once that source stops publishing, so it is left alone:
@@ -1014,11 +1036,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             if (CurrentMode != DemoMode.JointControl || _grant == null)
                 return false;
+            int slot = hand == DemoHand.Left ? 0 : 1;
             var side = hand == DemoHand.Left ? SeatedHandSide.Left : SeatedHandSide.Right;
             var controls = (float[])(hand == DemoHand.Left ? _leftControls : _rightControls).Clone();
             _revision++;
+            double timestampS = StampFor(slot);
             var frame = new AuthorizedHandInputFrame(side, AuthorizedHandInputSource.Manual,
-                ManualSourceId, _epoch, _revision, StampFor(_revision), controls,
+                ManualSourceId, _epoch, _revision, timestampS, controls,
                 hasWrist: false);
             // r5: commit-after-accept, matching SubmitWrist/SubmitManual.
             bool accepted = _host.TrySubmitAuthorizedInput(_grant, in frame, out var decision)
@@ -1029,6 +1053,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 return false;
             }
             _lastSubmitFrame = Time.frameCount;
+            _lastManualTimestampS[slot] = timestampS;
             return true;
         }
 }
