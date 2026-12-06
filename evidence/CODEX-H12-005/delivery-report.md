@@ -30,6 +30,12 @@ The saved scene does not currently get authorized contact frames from its softwa
 - Exporter-generated synthetic sample: [Piano-export-example.synthetic.json](Piano-export-example.synthetic.json), four note events, zero refusals, `measured:false`, source `synthetic_test_fixture`.
 - Scene build log: [unity-build.log](unity-build.log).
 
+### Current-head Unity Play Mode capture
+
+- Captured from the actual Unity Editor Play Mode on 2026-12-06 at source HEAD `1cab701d11b3cfc7c00af34bbbd7c80d1fb946b5`: [UnityPlayMode-1cab701.png](UnityPlayMode-1cab701.png), SHA-256 `9310F2E435A2E1F846A01055F1F58420C7572E4E2A6C787DF43B8C8DCAEB5FD8`.
+- The image shows the current scene runtime with both Elena hand models, the keyboard and piano boards, mode/view controls, text area, and pose sliders. Play Mode was exited after capture.
+- This is scene-presence evidence only. No contact input was performed; it does not establish free typing, piano input, text/note event export, or ten independent finger control.
+
 ## Current decision
 
 This is a reviewable partial implementation, not a completed acceptance. Keep the production gate closed until the administrator resolves the software Replay/contact-source boundary or identifies an already supported authorized path. No hardware, participant, clinical, or rehabilitation-effect claim is made.
