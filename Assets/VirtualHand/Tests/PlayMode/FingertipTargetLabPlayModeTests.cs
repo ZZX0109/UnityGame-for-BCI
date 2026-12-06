@@ -439,9 +439,9 @@ namespace Neuralife.VirtualHand.PlayTests
                 yield return null;
                 _bridge.Right.RefreshObservedStatus();
                 _bridge.Left.RefreshObservedStatus();
-                if (ResidualOf(_bridge.Right, 1) <= 0.01f &&
-                    ResidualOf(_bridge.Right, 2) <= 0.01f &&
-                    ResidualOf(_bridge.Left, 2) <= 0.01f)
+                if (ResidualOf(_bridge.Right, 1) <= 0.002f &&
+                    ResidualOf(_bridge.Right, 2) <= 0.002f &&
+                    ResidualOf(_bridge.Left, 2) <= 0.002f)
                     break;
             }
 
@@ -491,37 +491,42 @@ namespace Neuralife.VirtualHand.PlayTests
             float rResidual = ResidualOf(_bridge.Right, 1);
             float rMiddleResidual = ResidualOf(_bridge.Right, 2);
             float lResidual = ResidualOf(_bridge.Left, 2);
+            float rIndexSolverResidual = SolverResidualOf(_bridge.Right, 1);
+            float rMiddleSolverResidual = SolverResidualOf(_bridge.Right, 2);
+            float lSolverResidual = SolverResidualOf(_bridge.Left, 2);
             Debug.Log(string.Format(CultureInfo.InvariantCulture,
                 "[H05-104] scene=FingertipTargetLab " +
                 "r_index_actual_error_m={0:F6} r_middle_actual_error_m={1:F6} " +
-                "l_middle_actual_error_m={2:F6} r_index_tip_motion_m={3:F6} " +
-                "r_middle_tip_motion_m={4:F6} l_middle_tip_motion_m={5:F6} " +
-                "r_index_rotation_deg={6:F3} r_middle_rotation_deg={7:F3} " +
-                "l_middle_rotation_deg={8:F3} right_router_writes={9} " +
-                "left_router_writes={10} right_bridge_attributed={11} " +
-                "left_bridge_attributed={12}",
-                rResidual, rMiddleResidual, lResidual, rTipMoved, rMiddleTipMoved,
+                "l_middle_actual_error_m={2:F6} r_index_solver_error_m={3:F6} " +
+                "r_middle_solver_error_m={4:F6} l_middle_solver_error_m={5:F6} " +
+                "r_index_tip_motion_m={6:F6} r_middle_tip_motion_m={7:F6} " +
+                "l_middle_tip_motion_m={8:F6} r_index_rotation_deg={9:F3} " +
+                "r_middle_rotation_deg={10:F3} l_middle_rotation_deg={11:F3} " +
+                "right_router_writes={12} left_router_writes={13} " +
+                "right_bridge_attributed={14} left_bridge_attributed={15}",
+                rResidual, rMiddleResidual, lResidual, rIndexSolverResidual,
+                rMiddleSolverResidual, lSolverResidual, rTipMoved, rMiddleTipMoved,
                 lTipMoved, rIndexRot, rMiddleRot, lMiddleRot,
                 _router.ControlWrites(SeatedHandSide.Right),
                 _router.ControlWrites(SeatedHandSide.Left),
                 _router.ActiveProviderRight == (IHandPoseProvider)_bridge,
                 _router.ActiveProviderLeft == (IHandPoseProvider)_bridge));
-            Assert.That(rResidual, Is.LessThan(0.01f),
+            Assert.That(rResidual, Is.LessThan(0.002f),
                 "the right index target is REACHED by the solver (residual " +
                 rResidual.ToString("F4") + " m; the r11 mismatch was the " +
                 "world-vs-rig-root frame boundary, fixed in the lab); " +
                 Summarize(_bridge.Right));
-            Assert.That(lResidual, Is.LessThan(0.01f),
+            Assert.That(lResidual, Is.LessThan(0.002f),
                 "the left middle target is REACHED by the solver (residual " +
                 lResidual.ToString("F4") + " m)");
-            Assert.That(rMiddleResidual, Is.LessThan(0.01f),
+            Assert.That(rMiddleResidual, Is.LessThan(0.002f),
                 "the second same-hand target is REACHED by the solver (residual " +
                 rMiddleResidual.ToString("F4") + " m)");
-            Assert.That(Vector3.Distance(rIndexTip.position, rTarget), Is.LessThan(0.01f),
+            Assert.That(Vector3.Distance(rIndexTip.position, rTarget), Is.LessThan(0.002f),
                 "the real right index end node reaches the manual target");
-            Assert.That(Vector3.Distance(rMiddleTip.position, rMiddleTarget), Is.LessThan(0.01f),
+            Assert.That(Vector3.Distance(rMiddleTip.position, rMiddleTarget), Is.LessThan(0.002f),
                 "the real right middle end node reaches the second manual target");
-            Assert.That(Vector3.Distance(lMiddleTip.position, lTarget), Is.LessThan(0.01f),
+            Assert.That(Vector3.Distance(lMiddleTip.position, lTarget), Is.LessThan(0.002f),
                 "the real left middle end node reaches the manual target");
 
             // r12 (review): the labels are the SCENE's own — the runner
@@ -608,6 +613,13 @@ namespace Neuralife.VirtualHand.PlayTests
         {
             foreach (var s in lab.LastStatuses)
                 if (s.Digit == digit) return s.ResidualM;
+            return float.NaN;
+        }
+
+        static float SolverResidualOf(FingertipTargetLab lab, int digit)
+        {
+            foreach (var s in lab.LastStatuses)
+                if (s.Digit == digit) return s.SolverResidualM;
             return float.NaN;
         }
 
