@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-06 23:14:46Z" end-time="2026-12-06 23:14:49Z" duration="2.8782588">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="119" result="Passed" start-time="2026-12-06 23:14:46Z" end-time="2026-12-06 23:14:49Z" duration="2.878259" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1154" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/verify-anatomical-synergy-8851ca5/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="119" result="Passed" start-time="2026-12-06 23:14:46Z" end-time="2026-12-06 23:14:49Z" duration="2.872111" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="37708" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1155" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="115" result="Passed" start-time="2026-12-06 23:14:46Z" end-time="2026-12-06 23:14:49Z" duration="2.871699" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1156" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="115" result="Passed" start-time="2026-12-06 23:14:46Z" end-time="2026-12-06 23:14:49Z" duration="2.871532" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1158" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="100" result="Passed" start-time="2026-12-06 23:14:46Z" end-time="2026-12-06 23:14:49Z" duration="2.871051" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1029" name="AnatomicalHandResponseLabPlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.AnatomicalHandResponseLabPlayModeTests" classname="Neuralife.VirtualHand.PlayTests.AnatomicalHandResponseLabPlayModeTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-06 23:14:46Z" end-time="2026-12-06 23:14:49Z" duration="2.869521" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1031" name="ManualSynergyCoefficientsReachElenaAndKeepManualProvenance" fullname="Neuralife.VirtualHand.PlayTests.AnatomicalHandResponseLabPlayModeTests.ManualSynergyCoefficientsReachElenaAndKeepManualProvenance" methodname="ManualSynergyCoefficientsReachElenaAndKeepManualProvenance" classname="Neuralife.VirtualHand.PlayTests.AnatomicalHandResponseLabPlayModeTests" runstate="Runnable" seed="448261551" result="Passed" start-time="2026-12-06 23:14:46Z" end-time="2026-12-06 23:14:49Z" duration="2.863697" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+BASELINE_JSON=C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\Neuralife\AnatomicalHandLab\20261206T231446732Z-7ea97ec66d7c4dfb89ea47d8d04689ce.json
+SYNERGY_POSE_JSON=C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\Neuralife\AnatomicalHandLab\20261206T231447781Z-233d944713e84d319f69ad273704babd.json
+RESTORED_SYNERGY_POSE_JSON=C:/Users/Ait/AppData/LocalLow/DefaultCompany/Game04-VirtualHand\Neuralife\AnatomicalHandLab\20261206T231448606Z-017c53cbc1a04d12aad45540db720804.json
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

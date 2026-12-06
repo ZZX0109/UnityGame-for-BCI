@@ -1,0 +1,4104 @@
+{
+    "schema": "neuralife.anatomical-hand.response.v3",
+    "evidenceGrade": "SOFTWARE_REAL_ELENA_SCENE",
+    "interpretationLimit": "Unity software scene only; not a device measurement, patient result, or clinical claim.",
+    "sampleId": "20261206T231447781Z-233d944713e84d319f69ad273704babd",
+    "role": "pose",
+    "capturedUtc": "2026-12-06T23:14:47.7817505Z",
+    "unityVersion": "2022.3.62f3c1",
+    "sides": [
+        {
+            "side": "Left",
+            "modelName": "Elena FF Rigged hand",
+            "license": "CC BY-SA 4.0",
+            "input": {
+                "selectedSource": "Manual",
+                "selectedSourceId": "anatomical-hand-lab.manual",
+                "controlMode": "MANUAL_SYNERGY",
+                "hasManualSynergyInput": true,
+                "manualSynergyBasisRank": 4,
+                "manualSynergyBasisSynthetic": true,
+                "manualSynergyBasisSha256": "947374FE9255F8BABDD26F24FB84663B72EB921D6EF1214B912F9FE8FF2F4EDF",
+                "manualSynergyCoefficients": [
+                    1.7999999523162842,
+                    -1.399999976158142,
+                    1.2999999523162842,
+                    -1.100000023841858
+                ],
+                "epoch": 2,
+                "revision": 2,
+                "routedEpoch": 2,
+                "routedRevision": 2,
+                "timestampS": 2.013382,
+                "productionWrites": 1106,
+                "composedControls20": [
+                    0.3951396048069,
+                    0.5956867933273315,
+                    0.414806991815567,
+                    0.42366939783096316,
+                    0.38825273513793948,
+                    0.490945428609848,
+                    0.5167722105979919,
+                    0.6348448395729065,
+                    0.46323028206825259,
+                    0.6171756982803345,
+                    0.465380996465683,
+                    0.34962841868400576,
+                    0.6198437809944153,
+                    0.5298041701316834,
+                    0.4487845301628113,
+                    0.6047601103782654,
+                    0.48356080055236819,
+                    0.3465737998485565,
+                    0.4107314348220825,
+                    0.48469868302345278
+                ],
+                "hasWrist": false,
+                "wristPositionM": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "wristRotationXyzw": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                ],
+                "wristSource": "0",
+                "wristSourceId": "",
+                "wristEpoch": 0,
+                "wristRevision": 0,
+                "lanes": [
+                    {
+                        "source": "Manual",
+                        "sourceId": "anatomical-hand-lab.manual",
+                        "authority": 800,
+                        "sharedControlAuthority": 0.0,
+                        "active": true,
+                        "routed": true,
+                        "epoch": 2,
+                        "revision": 2,
+                        "routedEpoch": 2,
+                        "routedRevision": 2,
+                        "timestampS": 2.013382,
+                        "acceptedFrames": 2,
+                        "rejectedFrames": 0,
+                        "controls20": [
+                            0.3951396048069,
+                            0.59613436460495,
+                            0.414806991815567,
+                            0.42366939783096316,
+                            0.38825273513793948,
+                            0.490945428609848,
+                            0.5167722105979919,
+                            0.6348448395729065,
+                            0.46323028206825259,
+                            0.6188997626304627,
+                            0.465380996465683,
+                            0.34962841868400576,
+                            0.6217881441116333,
+                            0.5298041701316834,
+                            0.4487845301628113,
+                            0.6047601103782654,
+                            0.48356080055236819,
+                            0.3465737998485565,
+                            0.4107314348220825,
+                            0.48469868302345278
+                        ],
+                        "hasWrist": false,
+                        "wristPositionM": [
+                            0.0,
+                            0.0,
+                            0.0
+                        ],
+                        "wristRotationXyzw": [
+                            0.0,
+                            0.0,
+                            0.0,
+                            1.0
+                        ]
+                    },
+                    {
+                        "source": "Replay",
+                        "sourceId": "",
+                        "authority": 700,
+                        "sharedControlAuthority": 0.0,
+                        "active": false,
+                        "routed": false,
+                        "epoch": 0,
+                        "revision": 0,
+                        "routedEpoch": 0,
+                        "routedRevision": 0,
+                        "timestampS": 0.0,
+                        "acceptedFrames": 0,
+                        "rejectedFrames": 0,
+                        "controls20": [],
+                        "hasWrist": false,
+                        "wristPositionM": [
+                            0.0,
+                            0.0,
+                            0.0
+                        ],
+                        "wristRotationXyzw": [
+                            0.0,
+                            0.0,
+                            0.0,
+                            1.0
+                        ]
+                    },
+                    {
+                        "source": "Device",
+                        "sourceId": "",
+                        "authority": 1000,
+                        "sharedControlAuthority": 0.0,
+                        "active": false,
+                        "routed": false,
+                        "epoch": 0,
+                        "revision": 0,
+                        "routedEpoch": 0,
+                        "routedRevision": 0,
+                        "timestampS": 0.0,
+                        "acceptedFrames": 0,
+                        "rejectedFrames": 0,
+                        "controls20": [],
+                        "hasWrist": false,
+                        "wristPositionM": [
+                            0.0,
+                            0.0,
+                            0.0
+                        ],
+                        "wristRotationXyzw": [
+                            0.0,
+                            0.0,
+                            0.0,
+                            1.0
+                        ]
+                    },
+                    {
+                        "source": "Inference",
+                        "sourceId": "",
+                        "authority": 500,
+                        "sharedControlAuthority": 0.0,
+                        "active": false,
+                        "routed": false,
+                        "epoch": 0,
+                        "revision": 0,
+                        "routedEpoch": 0,
+                        "routedRevision": 0,
+                        "timestampS": 0.0,
+                        "acceptedFrames": 0,
+                        "rejectedFrames": 0,
+                        "controls20": [],
+                        "hasWrist": false,
+                        "wristPositionM": [
+                            0.0,
+                            0.0,
+                            0.0
+                        ],
+                        "wristRotationXyzw": [
+                            0.0,
+                            0.0,
+                            0.0,
+                            1.0
+                        ]
+                    },
+                    {
+                        "source": "Assistance",
+                        "sourceId": "",
+                        "authority": 600,
+                        "sharedControlAuthority": 0.0,
+                        "active": false,
+                        "routed": false,
+                        "epoch": 0,
+                        "revision": 0,
+                        "routedEpoch": 0,
+                        "routedRevision": 0,
+                        "timestampS": 0.0,
+                        "acceptedFrames": 0,
+                        "rejectedFrames": 0,
+                        "controls20": [],
+                        "hasWrist": false,
+                        "wristPositionM": [
+                            0.0,
+                            0.0,
+                            0.0
+                        ],
+                        "wristRotationXyzw": [
+                            0.0,
+                            0.0,
+                            0.0,
+                            1.0
+                        ]
+                    },
+                    {
+                        "source": "FinalOutput",
+                        "sourceId": "hand-input-router",
+                        "authority": 0,
+                        "sharedControlAuthority": 0.0,
+                        "active": true,
+                        "routed": true,
+                        "epoch": 1,
+                        "revision": 1106,
+                        "routedEpoch": 1,
+                        "routedRevision": 1106,
+                        "timestampS": 2.013382,
+                        "acceptedFrames": 1106,
+                        "rejectedFrames": 0,
+                        "controls20": [
+                            0.3951396048069,
+                            0.5956867933273315,
+                            0.414806991815567,
+                            0.42366939783096316,
+                            0.38825273513793948,
+                            0.490945428609848,
+                            0.5167722105979919,
+                            0.6348448395729065,
+                            0.46323028206825259,
+                            0.6171756982803345,
+                            0.465380996465683,
+                            0.34962841868400576,
+                            0.6198437809944153,
+                            0.5298041701316834,
+                            0.4487845301628113,
+                            0.6047601103782654,
+                            0.48356080055236819,
+                            0.3465737998485565,
+                            0.4107314348220825,
+                            0.48469868302345278
+                        ],
+                        "hasWrist": false,
+                        "wristPositionM": [
+                            0.0,
+                            0.0,
+                            0.0
+                        ],
+                        "wristRotationXyzw": [
+                            0.0,
+                            0.0,
+                            0.0,
+                            1.0
+                        ]
+                    }
+                ]
+            },
+            "appliedControls20": [
+                0.3951396048069,
+                0.5956867933273315,
+                0.414806991815567,
+                0.42366939783096316,
+                0.38825273513793948,
+                0.490945428609848,
+                0.5167722105979919,
+                0.6348448395729065,
+                0.46323028206825259,
+                0.6171756982803345,
+                0.465380996465683,
+                0.34962841868400576,
+                0.6198437809944153,
+                0.5298041701316834,
+                0.4487845301628113,
+                0.6047601103782654,
+                0.48356080055236819,
+                0.3465737998485565,
+                0.4107314348220825,
+                0.48469868302345278
+            ],
+            "appliedWristReadbackValid": true,
+            "appliedWristPositionM": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "appliedWristRotationXyzw": [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+            ],
+            "channelBindings": [
+                {
+                    "control": 0,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03",
+                    "centered": false,
+                    "influence": 1.0
+                },
+                {
+                    "control": 1,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08",
+                    "centered": false,
+                    "influence": 1.0
+                },
+                {
+                    "control": 1,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08/thumb_02.R_09",
+                    "centered": false,
+                    "influence": 1.0
+                },
+                {
+                    "control": 2,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08/thumb_02.R_09/thumb_03.R_010",
+                    "centered": false,
+                    "influence": 1.0
+                },
+                {
+                    "control": 3,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03",
+                    "centered": true,
+                    "influence": 0.5
+                },
+                {
+                    "control": 4,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017",
+                    "centered": false,
+                    "influence": 1.0
+                },
+                {
+                    "control": 5,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017/index_02.R_018",
+                    "centered": false,
+                    "influence": 1.0
+                },
+                {
+                    "control": 6,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017/index_02.R_018/index_03.R_019",
+                    "centered": false,
+                    "influence": 1.0
+                },
+                {
+                    "control": 7,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017",
+                    "centered": true,
+                    "influence": 1.0
+                },
+                {
+                    "control": 8,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025",
+                    "centered": false,
+                    "influence": 1.0
+                },
+                {
+                    "control": 9,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025/middle_02.R_026",
+                    "centered": false,
+                    "influence": 1.0
+                },
+                {
+                    "control": 10,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025/middle_02.R_026/middle_03.R_027",
+                    "centered": false,
+                    "influence": 1.0
+                },
+                {
+                    "control": 11,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025",
+                    "centered": true,
+                    "influence": 1.0
+                },
+                {
+                    "control": 12,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033",
+                    "centered": false,
+                    "influence": 1.0
+                },
+                {
+                    "control": 13,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033/ring_02.R_034",
+                    "centered": false,
+                    "influence": 1.0
+                },
+                {
+                    "control": 14,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033/ring_02.R_034/ring_03.R_035",
+                    "centered": false,
+                    "influence": 1.0
+                },
+                {
+                    "control": 15,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033",
+                    "centered": true,
+                    "influence": 1.0
+                },
+                {
+                    "control": 16,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041",
+                    "centered": false,
+                    "influence": 1.0
+                },
+                {
+                    "control": 17,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041/pinky_02.R_042",
+                    "centered": false,
+                    "influence": 1.0
+                },
+                {
+                    "control": 18,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041/pinky_02.R_042/pinky_03.R_043",
+                    "centered": false,
+                    "influence": 1.0
+                },
+                {
+                    "control": 19,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041",
+                    "centered": true,
+                    "influence": 1.0
+                }
+            ],
+            "bones": [
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint",
+                    "name": "_rootJoint",
+                    "localRotationXyzw": [
+                        0.0,
+                        0.0,
+                        0.0,
+                        1.0
+                    ],
+                    "localPosition": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01",
+                    "name": "pulse.R_01",
+                    "localRotationXyzw": [
+                        0.7374816536903381,
+                        -8.051005551124035e-8,
+                        -8.791467109858786e-8,
+                        0.6753671765327454
+                    ],
+                    "localPosition": [
+                        0.0,
+                        -0.042648352682590488,
+                        8.271806125530277e-25
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02",
+                    "name": "hand.R_02",
+                    "localRotationXyzw": [
+                        0.030325498431921006,
+                        0.008348146453499794,
+                        0.04152918606996536,
+                        0.998642086982727
+                    ],
+                    "localPosition": [
+                        -1.6543612251060555e-24,
+                        0.17399093508720399,
+                        -6.938893903907229e-18
+                    ],
+                    "localScale": [
+                        0.9999999403953552,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03",
+                    "name": "thumb_base.R_03",
+                    "localRotationXyzw": [
+                        0.4213908314704895,
+                        -0.06111937761306763,
+                        -0.2996412515640259,
+                        0.8537619113922119
+                    ],
+                    "localPosition": [
+                        9.89530235528946e-10,
+                        0.2024027705192566,
+                        -2.240994945168495e-9
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 4.56878137588501,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_Ctrl.R_04",
+                    "name": "thumb_Ctrl.R_04",
+                    "localRotationXyzw": [
+                        -0.13216057419776917,
+                        0.19158847630023957,
+                        0.2165481448173523,
+                        0.9481214880943298
+                    ],
+                    "localPosition": [
+                        4.470348358154297e-8,
+                        0.3309846520423889,
+                        1.1175870895385743e-8
+                    ],
+                    "localScale": [
+                        1.0000001192092896,
+                        1.0000001192092896,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_Ctrl.R_04/thumb_Ctrl.R_end_049",
+                    "name": "thumb_Ctrl.R_end_049",
+                    "localRotationXyzw": [
+                        8.326672684688674e-17,
+                        5.551115123125783e-17,
+                        1.3877787807814458e-17,
+                        1.0
+                    ],
+                    "localPosition": [
+                        -4.163336342344337e-17,
+                        0.5186061263084412,
+                        1.1102230246251566e-16
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_Ctrl_01.R_05",
+                    "name": "thumb_Ctrl_01.R_05",
+                    "localRotationXyzw": [
+                        -0.08084601163864136,
+                        0.407943993806839,
+                        0.01776951178908348,
+                        0.9092469215393066
+                    ],
+                    "localPosition": [
+                        4.470348358154297e-8,
+                        0.3309846520423889,
+                        1.1175870895385743e-8
+                    ],
+                    "localScale": [
+                        1.0000001192092896,
+                        1.0000001192092896,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 49.4148063659668,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_Ctrl_01.R_05/thumb_Ctrl_02.R_06",
+                    "name": "thumb_Ctrl_02.R_06",
+                    "localRotationXyzw": [
+                        0.026087552309036256,
+                        0.18128620088100434,
+                        -0.40744948387145998,
+                        0.8946729302406311
+                    ],
+                    "localPosition": [
+                        -1.862645149230957e-8,
+                        0.18584170937538148,
+                        -5.21540641784668e-8
+                    ],
+                    "localScale": [
+                        1.0000954866409302,
+                        1.0014992952346802,
+                        1.000495433807373
+                    ],
+                    "angleFromBaselineDeg": 23.246915817260743,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_Ctrl_01.R_05/thumb_Ctrl_02.R_06/thumb_Ctrl_03.R_07",
+                    "name": "thumb_Ctrl_03.R_07",
+                    "localRotationXyzw": [
+                        0.025029709562659265,
+                        -0.0755380243062973,
+                        -0.3287622332572937,
+                        0.9410542249679565
+                    ],
+                    "localPosition": [
+                        -7.450580596923828e-9,
+                        0.15233179926872254,
+                        -1.341104507446289e-7
+                    ],
+                    "localScale": [
+                        0.9999999403953552,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 11.53884506225586,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_Ctrl_01.R_05/thumb_Ctrl_02.R_06/thumb_Ctrl_03.R_07/thumb_Ctrl_03.R_end_050",
+                    "name": "thumb_Ctrl_03.R_end_050",
+                    "localRotationXyzw": [
+                        -1.3877787807814458e-17,
+                        9.020562075079397e-17,
+                        1.2518544638517033e-33,
+                        1.0
+                    ],
+                    "localPosition": [
+                        0.0,
+                        0.20398348569869996,
+                        -1.1102230246251566e-16
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08",
+                    "name": "thumb_01.R_08",
+                    "localRotationXyzw": [
+                        -0.08084597438573837,
+                        0.4079439640045166,
+                        0.017769429832696916,
+                        0.9092469215393066
+                    ],
+                    "localPosition": [
+                        5.409121683896956e-8,
+                        0.4004914462566376,
+                        1.352280420974239e-8
+                    ],
+                    "localScale": [
+                        1.0000001192092896,
+                        0.9999999403953552,
+                        1.0000001192092896
+                    ],
+                    "angleFromBaselineDeg": 49.4148063659668,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08/thumb_02.R_09",
+                    "name": "thumb_02.R_09",
+                    "localRotationXyzw": [
+                        0.02608751505613327,
+                        0.18128623068332673,
+                        -0.407449334859848,
+                        0.8946730494499207
+                    ],
+                    "localPosition": [
+                        8.195638834251895e-9,
+                        0.20442591607570649,
+                        -2.4586917390934105e-8
+                    ],
+                    "localScale": [
+                        1.0000001192092896,
+                        0.9999999403953552,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 23.24688148498535,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08/thumb_02.R_09/thumb_03.R_010",
+                    "name": "thumb_03.R_010",
+                    "localRotationXyzw": [
+                        0.022831417620182039,
+                        -0.07449724525213242,
+                        -0.330556720495224,
+                        0.9405643343925476
+                    ],
+                    "localPosition": [
+                        -3.278255533700758e-8,
+                        0.16756491363048554,
+                        8.195638834251895e-9
+                    ],
+                    "localScale": [
+                        0.9999999403953552,
+                        0.9999998211860657,
+                        0.9999998807907105
+                    ],
+                    "angleFromBaselineDeg": 11.740715026855469,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08/thumb_02.R_09/thumb_03.R_010/thumb_03.R_end_051",
+                    "name": "thumb_03.R_end_051",
+                    "localRotationXyzw": [
+                        1.3877787807814458e-17,
+                        8.326672684688674e-17,
+                        -1.1555579666323415e-33,
+                        1.0
+                    ],
+                    "localPosition": [
+                        -1.2212453535574519e-16,
+                        0.22438183426856996,
+                        -6.106226767787259e-17
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011",
+                    "name": "hand.R.001_011",
+                    "localRotationXyzw": [
+                        -0.01964225433766842,
+                        -0.00742732547223568,
+                        -0.055740613490343097,
+                        0.9982244372367859
+                    ],
+                    "localPosition": [
+                        9.89530235528946e-10,
+                        0.2024027705192566,
+                        -2.240994945168495e-9
+                    ],
+                    "localScale": [
+                        0.9999998807907105,
+                        0.9999998807907105,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 3.387932300567627,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012",
+                    "name": "index_base.R_012",
+                    "localRotationXyzw": [
+                        0.29995596408843996,
+                        0.0009468696662224829,
+                        -0.025409845635294915,
+                        0.9536141753196716
+                    ],
+                    "localPosition": [
+                        4.598405212163925e-9,
+                        0.19921565055847169,
+                        8.280949259642512e-9
+                    ],
+                    "localScale": [
+                        1.0,
+                        0.9999999403953552,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 4.481586456298828,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_Ctrl.R_013",
+                    "name": "index_Ctrl.R_013",
+                    "localRotationXyzw": [
+                        -0.266019731760025,
+                        0.06645476818084717,
+                        0.0017488577868789435,
+                        0.9616726040840149
+                    ],
+                    "localPosition": [
+                        -1.862645149230957e-9,
+                        0.32245418429374697,
+                        5.587935447692871e-9
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_Ctrl.R_013/index_Ctrl.R_end_00",
+                    "name": "index_Ctrl.R_end_00",
+                    "localRotationXyzw": [
+                        -4.163336342344337e-17,
+                        2.7755575615628916e-17,
+                        -2.6020852139652107e-17,
+                        1.0
+                    ],
+                    "localPosition": [
+                        2.7755575615628916e-17,
+                        0.6812244653701782,
+                        -2.7755575615628916e-17
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_Ctrl_01.R_014",
+                    "name": "index_Ctrl_01.R_014",
+                    "localRotationXyzw": [
+                        -0.2860434353351593,
+                        -0.08323156833648682,
+                        -0.09930917620658875,
+                        0.9494153261184692
+                    ],
+                    "localPosition": [
+                        0.025866977870464326,
+                        0.324300080537796,
+                        -0.00045776739716529846
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 19.071319580078126,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_Ctrl_01.R_014/index_Ctrl_02.R_015",
+                    "name": "index_Ctrl_02.R_015",
+                    "localRotationXyzw": [
+                        -0.027084464207291604,
+                        0.12886486947536469,
+                        -0.4049771726131439,
+                        0.9047949314117432
+                    ],
+                    "localPosition": [
+                        -4.0046870708465579e-8,
+                        0.3343803584575653,
+                        1.862645149230957e-9
+                    ],
+                    "localScale": [
+                        1.0000001192092896,
+                        1.0000001192092896,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 45.76007843017578,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_Ctrl_01.R_014/index_Ctrl_02.R_015/index_Ctrl_03.R_016",
+                    "name": "index_Ctrl_03.R_016",
+                    "localRotationXyzw": [
+                        -0.034652527421712878,
+                        0.021969204768538476,
+                        -0.36798417568206789,
+                        0.928926408290863
+                    ],
+                    "localPosition": [
+                        4.842877388000488e-8,
+                        0.1669749766588211,
+                        1.1175870895385743e-8
+                    ],
+                    "localScale": [
+                        0.9999999403953552,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 42.21860885620117,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_Ctrl_01.R_014/index_Ctrl_02.R_015/index_Ctrl_03.R_016/index_Ctrl_03.R_end_052",
+                    "name": "index_Ctrl_03.R_end_052",
+                    "localRotationXyzw": [
+                        2.7755575615628916e-17,
+                        5.551115123125783e-17,
+                        -1.0408340855860843e-17,
+                        1.0
+                    ],
+                    "localPosition": [
+                        0.0,
+                        0.18694278597831727,
+                        2.7755575615628916e-17
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017",
+                    "name": "index_01.R_017",
+                    "localRotationXyzw": [
+                        -0.26375243067741396,
+                        -0.07974430918693543,
+                        -0.10012757778167725,
+                        0.9560596346855164
+                    ],
+                    "localPosition": [
+                        -2.2538007016237317e-9,
+                        0.39016956090927126,
+                        6.761402104871195e-9
+                    ],
+                    "localScale": [
+                        0.9999998807907105,
+                        1.0,
+                        1.0000001192092896
+                    ],
+                    "angleFromBaselineDeg": 19.254783630371095,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017/index_02.R_018",
+                    "name": "index_02.R_018",
+                    "localRotationXyzw": [
+                        -0.02708439715206623,
+                        0.12886489927768708,
+                        -0.4049771726131439,
+                        0.9047949314117432
+                    ],
+                    "localPosition": [
+                        -1.8030405612989854e-8,
+                        0.40460023283958437,
+                        2.2538007016237317e-8
+                    ],
+                    "localScale": [
+                        0.9999998807907105,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 45.76007843017578,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017/index_02.R_018/index_03.R_019",
+                    "name": "index_03.R_019",
+                    "localRotationXyzw": [
+                        -0.034652434289455417,
+                        0.021969184279441835,
+                        -0.3679843842983246,
+                        0.9289262890815735
+                    ],
+                    "localPosition": [
+                        -5.5320562353244898e-8,
+                        0.18367254734039308,
+                        -3.8929282908384269e-8
+                    ],
+                    "localScale": [
+                        0.9999998807907105,
+                        0.9999998807907105,
+                        0.9999998807907105
+                    ],
+                    "angleFromBaselineDeg": 42.21864700317383,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017/index_02.R_018/index_03.R_019/index_03.R_end_053",
+                    "name": "index_03.R_end_053",
+                    "localRotationXyzw": [
+                        -1.3877787807814458e-17,
+                        4.81482486096809e-35,
+                        -3.469446951953614e-18,
+                        1.0
+                    ],
+                    "localPosition": [
+                        0.0,
+                        0.20563706755638123,
+                        0.0
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020",
+                    "name": "middle_base.R_020",
+                    "localRotationXyzw": [
+                        0.060717351734638217,
+                        0.0653352215886116,
+                        0.011638523079454899,
+                        0.99594646692276
+                    ],
+                    "localPosition": [
+                        4.598405212163925e-9,
+                        0.19921565055847169,
+                        8.280949259642512e-9
+                    ],
+                    "localScale": [
+                        1.0000001192092896,
+                        1.0000001192092896,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 5.34625768661499,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_Ctrl.R_021",
+                    "name": "middle_Ctrl.R_021",
+                    "localRotationXyzw": [
+                        -0.06992948800325394,
+                        0.05570884793996811,
+                        -0.004450694657862186,
+                        0.9959852695465088
+                    ],
+                    "localPosition": [
+                        -2.0489096641540528e-8,
+                        0.26774176955223086,
+                        1.5366822481155397e-8
+                    ],
+                    "localScale": [
+                        1.0000001192092896,
+                        0.9999999403953552,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_Ctrl.R_021/middle_Ctrl.R_end_054",
+                    "name": "middle_Ctrl.R_end_054",
+                    "localRotationXyzw": [
+                        -6.938893903907229e-18,
+                        2.7755575615628916e-17,
+                        -1.734723475976807e-18,
+                        1.0
+                    ],
+                    "localPosition": [
+                        2.7755575615628916e-17,
+                        0.7503119707107544,
+                        1.3877787807814458e-17
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_Ctrl_01.R_022",
+                    "name": "middle_Ctrl_01.R_022",
+                    "localRotationXyzw": [
+                        -0.06467284262180329,
+                        -0.022037308663129808,
+                        -0.19639593362808228,
+                        0.9781413078308106
+                    ],
+                    "localPosition": [
+                        -2.0489096641540528e-8,
+                        0.26774176955223086,
+                        1.5366822481155397e-8
+                    ],
+                    "localScale": [
+                        1.0000001192092896,
+                        1.000000238418579,
+                        1.0000001192092896
+                    ],
+                    "angleFromBaselineDeg": 24.71051788330078,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_Ctrl_01.R_022/middle_Ctrl_02.R_023",
+                    "name": "middle_Ctrl_02.R_023",
+                    "localRotationXyzw": [
+                        0.04392431303858757,
+                        0.00868331640958786,
+                        -0.49964794516563418,
+                        0.865070641040802
+                    ],
+                    "localPosition": [
+                        1.862645149230957e-8,
+                        0.35897257924079897,
+                        -7.450580596923828e-9
+                    ],
+                    "localScale": [
+                        0.9999998807907105,
+                        0.9999999403953552,
+                        0.9999999403953552
+                    ],
+                    "angleFromBaselineDeg": 58.47167205810547,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_Ctrl_01.R_022/middle_Ctrl_02.R_023/middle_Ctrl_03.R_024",
+                    "name": "middle_Ctrl_03.R_024",
+                    "localRotationXyzw": [
+                        0.015095294453203678,
+                        0.014415067620575428,
+                        -0.348187118768692,
+                        0.9371926784515381
+                    ],
+                    "localPosition": [
+                        9.685754776000977e-8,
+                        0.15692128241062165,
+                        -1.862645149230957e-9
+                    ],
+                    "localScale": [
+                        1.0000001192092896,
+                        1.0000001192092896,
+                        1.0000001192092896
+                    ],
+                    "angleFromBaselineDeg": 32.5153694152832,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_Ctrl_01.R_022/middle_Ctrl_02.R_023/middle_Ctrl_03.R_024/middle_Ctrl_03.R_end_055",
+                    "name": "middle_Ctrl_03.R_end_055",
+                    "localRotationXyzw": [
+                        -5.204170427930421e-18,
+                        -1.3877787807814458e-17,
+                        1.6132928326584307e-16,
+                        1.0
+                    ],
+                    "localPosition": [
+                        1.1102230246251566e-16,
+                        0.24693365395069123,
+                        0.0
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025",
+                    "name": "middle_01.R_025",
+                    "localRotationXyzw": [
+                        -0.09016214311122894,
+                        -0.025731470435857774,
+                        -0.20048758387565614,
+                        0.9751991629600525
+                    ],
+                    "localPosition": [
+                        -2.704560841948478e-8,
+                        0.35341915488243105,
+                        2.0284206314613585e-8
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0000001192092896,
+                        1.0000001192092896
+                    ],
+                    "angleFromBaselineDeg": 25.295705795288087,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025/middle_02.R_026",
+                    "name": "middle_02.R_026",
+                    "localRotationXyzw": [
+                        0.04392430558800697,
+                        0.00868333037942648,
+                        -0.49964797496795657,
+                        0.865070641040802
+                    ],
+                    "localPosition": [
+                        -5.5320562353244898e-8,
+                        0.39486971497535708,
+                        -1.639127766850379e-8
+                    ],
+                    "localScale": [
+                        0.9999997615814209,
+                        0.9999999403953552,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 58.47167205810547,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025/middle_02.R_026/middle_03.R_027",
+                    "name": "middle_03.R_027",
+                    "localRotationXyzw": [
+                        0.015095319598913193,
+                        0.014415065757930279,
+                        -0.34818723797798159,
+                        0.9371926784515381
+                    ],
+                    "localPosition": [
+                        -2.4586917390934105e-8,
+                        0.17261336743831635,
+                        7.1711840909927108e-9
+                    ],
+                    "localScale": [
+                        1.0,
+                        0.9999999403953552,
+                        0.9999999403953552
+                    ],
+                    "angleFromBaselineDeg": 32.51534652709961,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025/middle_02.R_026/middle_03.R_027/middle_03.R_end_056",
+                    "name": "middle_03.R_end_056",
+                    "localRotationXyzw": [
+                        -8.673617379884036e-18,
+                        -1.3877787807814458e-17,
+                        8.673617379884036e-19,
+                        1.0
+                    ],
+                    "localPosition": [
+                        -1.2212453535574519e-16,
+                        0.2716270387172699,
+                        0.0
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028",
+                    "name": "ring_base.R_028",
+                    "localRotationXyzw": [
+                        -0.22745274007320405,
+                        -0.00017680920427665114,
+                        -0.044822219759225848,
+                        0.9727570414543152
+                    ],
+                    "localPosition": [
+                        4.598405212163925e-9,
+                        0.19921565055847169,
+                        8.280949259642512e-9
+                    ],
+                    "localScale": [
+                        0.9999999403953552,
+                        0.9999999403953552,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 7.1569037437438969,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_Ctrl.R_029",
+                    "name": "ring_Ctrl.R_029",
+                    "localRotationXyzw": [
+                        0.17888955771923066,
+                        0.061819419264793399,
+                        0.035696662962436679,
+                        0.9812760353088379
+                    ],
+                    "localPosition": [
+                        -3.4051481634378435e-9,
+                        0.26120901107788088,
+                        -1.6298145055770875e-8
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        0.9999999403953552
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_Ctrl.R_029/ring_Ctrl.R_end_057",
+                    "name": "ring_Ctrl.R_end_057",
+                    "localRotationXyzw": [
+                        -2.6020852139652108e-18,
+                        -1.3877787807814458e-17,
+                        -6.396792817664476e-18,
+                        1.0
+                    ],
+                    "localPosition": [
+                        1.3877787807814458e-17,
+                        0.706706702709198,
+                        -3.469446951953614e-18
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_Ctrl_01.R_030",
+                    "name": "ring_Ctrl_01.R_030",
+                    "localRotationXyzw": [
+                        0.1551896631717682,
+                        0.11386546492576599,
+                        -0.2645042836666107,
+                        0.9449805617332459
+                    ],
+                    "localPosition": [
+                        -3.4051481634378435e-9,
+                        0.26120901107788088,
+                        -1.6298145055770875e-8
+                    ],
+                    "localScale": [
+                        0.9999999403953552,
+                        0.9999999403953552,
+                        0.9999999403953552
+                    ],
+                    "angleFromBaselineDeg": 39.072242736816409,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_Ctrl_01.R_030/ring_Ctrl_02.R_031",
+                    "name": "ring_Ctrl_02.R_031",
+                    "localRotationXyzw": [
+                        0.01824980415403843,
+                        -0.01817557029426098,
+                        -0.3898431658744812,
+                        0.9205210208892822
+                    ],
+                    "localPosition": [
+                        -5.398032953962684e-8,
+                        0.3557609021663666,
+                        -2.6775524020195009e-9
+                    ],
+                    "localScale": [
+                        0.9999998807907105,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 41.20332336425781,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_Ctrl_01.R_030/ring_Ctrl_02.R_031/ring_Ctrl_03.R_032",
+                    "name": "ring_Ctrl_03.R_032",
+                    "localRotationXyzw": [
+                        0.055759917944669726,
+                        -0.027594318613409997,
+                        -0.3308536410331726,
+                        0.9416291117668152
+                    ],
+                    "localPosition": [
+                        -1.1896190699189902e-8,
+                        0.15837396681308747,
+                        -9.313225746154786e-10
+                    ],
+                    "localScale": [
+                        0.9999999403953552,
+                        1.0,
+                        0.9999998211860657
+                    ],
+                    "angleFromBaselineDeg": 30.050579071044923,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_Ctrl_01.R_030/ring_Ctrl_02.R_031/ring_Ctrl_03.R_032/ring_Ctrl_03.R_end_058",
+                    "name": "ring_Ctrl_03.R_end_058",
+                    "localRotationXyzw": [
+                        6.938893903907229e-18,
+                        3.469446951953614e-18,
+                        1.9949319973733283e-17,
+                        1.0
+                    ],
+                    "localPosition": [
+                        8.326672684688674e-17,
+                        0.21057064831256867,
+                        0.0
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033",
+                    "name": "ring_01.R_033",
+                    "localRotationXyzw": [
+                        0.13805191218852998,
+                        0.10887561738491059,
+                        -0.2676980495452881,
+                        0.9473254680633545
+                    ],
+                    "localPosition": [
+                        -4.120229490922611e-9,
+                        0.31606292724609377,
+                        -1.972075658329686e-8
+                    ],
+                    "localScale": [
+                        0.9999998807907105,
+                        1.0,
+                        0.9999999403953552
+                    ],
+                    "angleFromBaselineDeg": 39.29756546020508,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033/ring_02.R_034",
+                    "name": "ring_02.R_034",
+                    "localRotationXyzw": [
+                        0.01824987679719925,
+                        -0.018175538629293443,
+                        -0.38984304666519167,
+                        0.9205210208892822
+                    ],
+                    "localPosition": [
+                        -1.3906173990108074e-7,
+                        0.39133697748184206,
+                        -6.7870136177816679e-9
+                    ],
+                    "localScale": [
+                        0.9999998807907105,
+                        1.0,
+                        0.9999999403953552
+                    ],
+                    "angleFromBaselineDeg": 41.20332336425781,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033/ring_02.R_034/ring_03.R_035",
+                    "name": "ring_03.R_035",
+                    "localRotationXyzw": [
+                        0.05575990676879883,
+                        -0.027594339102506639,
+                        -0.33085379004478457,
+                        0.9416289925575256
+                    ],
+                    "localPosition": [
+                        2.0024890190484258e-8,
+                        0.17421133816242219,
+                        -1.0244548542814869e-9
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        0.9999999403953552
+                    ],
+                    "angleFromBaselineDeg": 30.05063247680664,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033/ring_02.R_034/ring_03.R_035/ring_03.R_end_059",
+                    "name": "ring_03.R_end_059",
+                    "localRotationXyzw": [
+                        -2.633107345841924e-34,
+                        3.469446951953614e-18,
+                        7.589415207398531e-17,
+                        1.0
+                    ],
+                    "localPosition": [
+                        3.0531133838936297e-17,
+                        0.2316277176141739,
+                        -7.632783459734074e-18
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036",
+                    "name": "pinky_base.R_036",
+                    "localRotationXyzw": [
+                        -0.4699324369430542,
+                        -0.016576571390032769,
+                        -0.08059380948543549,
+                        0.8788591623306274
+                    ],
+                    "localPosition": [
+                        4.598405212163925e-9,
+                        0.19921565055847169,
+                        8.280949259642512e-9
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        0.9999999403953552
+                    ],
+                    "angleFromBaselineDeg": 5.585763454437256,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_Ctrl.R_037",
+                    "name": "pinky_Ctrl.R_037",
+                    "localRotationXyzw": [
+                        0.3661136031150818,
+                        0.04671354219317436,
+                        0.14475995302200318,
+                        0.9180540442466736
+                    ],
+                    "localPosition": [
+                        -5.587935447692871e-9,
+                        0.28790172934532168,
+                        -5.587935447692871e-8
+                    ],
+                    "localScale": [
+                        0.9999999403953552,
+                        0.9999998807907105,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_Ctrl.R_037/pinky_Ctrl.R_end_060",
+                    "name": "pinky_Ctrl.R_end_060",
+                    "localRotationXyzw": [
+                        -6.938893903907229e-18,
+                        1.3877787807814458e-17,
+                        5.204170427930421e-18,
+                        1.0
+                    ],
+                    "localPosition": [
+                        -1.0408340855860843e-17,
+                        0.557533860206604,
+                        -1.3877787807814458e-17
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_Ctrl_01.R_038",
+                    "name": "pinky_Ctrl_01.R_038",
+                    "localRotationXyzw": [
+                        0.35726994276046755,
+                        0.10303754359483719,
+                        -0.10165805369615555,
+                        0.922717273235321
+                    ],
+                    "localPosition": [
+                        -5.587935447692871e-9,
+                        0.28790172934532168,
+                        -5.587935447692871e-8
+                    ],
+                    "localScale": [
+                        0.9999999403953552,
+                        1.0,
+                        1.0000001192092896
+                    ],
+                    "angleFromBaselineDeg": 36.049049377441409,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_Ctrl_01.R_038/pinky_Ctrl_02.R_039",
+                    "name": "pinky_Ctrl_02.R_039",
+                    "localRotationXyzw": [
+                        0.0645856112241745,
+                        0.10569535195827484,
+                        -0.23340986669063569,
+                        0.9644568562507629
+                    ],
+                    "localPosition": [
+                        3.026798367500305e-8,
+                        0.31078192591667178,
+                        -7.450580596923828e-9
+                    ],
+                    "localScale": [
+                        1.0000001192092896,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 19.863143920898439,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_Ctrl_01.R_038/pinky_Ctrl_02.R_039/pinky_Ctrl_03.R_040",
+                    "name": "pinky_Ctrl_03.R_040",
+                    "localRotationXyzw": [
+                        0.02796691656112671,
+                        -0.08722135424613953,
+                        -0.34784406423568728,
+                        0.9330675005912781
+                    ],
+                    "localPosition": [
+                        -7.82310962677002e-8,
+                        0.11533083021640778,
+                        -3.725290298461914e-8
+                    ],
+                    "localScale": [
+                        0.9999999403953552,
+                        0.9999998807907105,
+                        0.9999998807907105
+                    ],
+                    "angleFromBaselineDeg": 16.19077491760254,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_Ctrl_01.R_038/pinky_Ctrl_02.R_039/pinky_Ctrl_03.R_040/pinky_Ctrl_03.R_end_061",
+                    "name": "pinky_Ctrl_03.R_end_061",
+                    "localRotationXyzw": [
+                        -5.204170427930421e-18,
+                        -1.3877787807814458e-17,
+                        -3.0357660829594127e-17,
+                        1.0
+                    ],
+                    "localPosition": [
+                        0.0,
+                        0.13977453112602235,
+                        0.0
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041",
+                    "name": "pinky_01.R_041",
+                    "localRotationXyzw": [
+                        0.3596822917461395,
+                        0.10354308038949967,
+                        -0.10126820206642151,
+                        0.9217658638954163
+                    ],
+                    "localPosition": [
+                        -6.761402104871195e-9,
+                        0.3483611047267914,
+                        -6.761402460142563e-8
+                    ],
+                    "localScale": [
+                        1.0,
+                        0.9999997615814209,
+                        1.0000001192092896
+                    ],
+                    "angleFromBaselineDeg": 36.05571365356445,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041/pinky_02.R_042",
+                    "name": "pinky_02.R_042",
+                    "localRotationXyzw": [
+                        0.06458564102649689,
+                        0.10569537431001663,
+                        -0.23340992629528047,
+                        0.9644568562507629
+                    ],
+                    "localPosition": [
+                        5.0198288192859766e-8,
+                        0.3418601453304291,
+                        8.195638834251895e-9
+                    ],
+                    "localScale": [
+                        1.0000001192092896,
+                        0.9999999403953552,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 19.863143920898439,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041/pinky_02.R_042/pinky_03.R_043",
+                    "name": "pinky_03.R_043",
+                    "localRotationXyzw": [
+                        0.02796691656112671,
+                        -0.08722133934497833,
+                        -0.3478440046310425,
+                        0.9330675005912781
+                    ],
+                    "localPosition": [
+                        -2.2538007016237317e-8,
+                        0.12686386704444886,
+                        8.195638834251895e-9
+                    ],
+                    "localScale": [
+                        1.0000001192092896,
+                        0.9999998211860657,
+                        0.9999999403953552
+                    ],
+                    "angleFromBaselineDeg": 16.19077491760254,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041/pinky_02.R_042/pinky_03.R_043/pinky_03.R_end_062",
+                    "name": "pinky_03.R_end_062",
+                    "localRotationXyzw": [
+                        5.204170427930421e-18,
+                        6.938893903907229e-18,
+                        -7.806255641895632e-18,
+                        1.0
+                    ],
+                    "localPosition": [
+                        -1.2212453535574519e-16,
+                        0.15375198423862458,
+                        -3.0531133838936297e-17
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/index_tip.R_044",
+                    "name": "index_tip.R_044",
+                    "localRotationXyzw": [
+                        0.7004645466804504,
+                        0.12380658835172653,
+                        -0.030919412150979043,
+                        0.7021861672401428
+                    ],
+                    "localPosition": [
+                        0.18844887614250184,
+                        -0.41394883394241335,
+                        1.298322319984436
+                    ],
+                    "localScale": [
+                        0.9999999403953552,
+                        0.9999997615814209,
+                        0.9999999403953552
+                    ],
+                    "angleFromBaselineDeg": 9.483464241027832,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/index_tip.R_044/index_tip.R_end_063",
+                    "name": "index_tip.R_end_063",
+                    "localRotationXyzw": [
+                        -3.469446951953614e-18,
+                        5.115751414778595e-35,
+                        -1.474514954580286e-17,
+                        1.0
+                    ],
+                    "localPosition": [
+                        0.0,
+                        0.061614252626895908,
+                        0.0
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/middle_tip.R_045",
+                    "name": "middle_tip.R_045",
+                    "localRotationXyzw": [
+                        0.7265939712524414,
+                        -0.08933912217617035,
+                        -0.08990543335676193,
+                        0.6752753853797913
+                    ],
+                    "localPosition": [
+                        0.16180846095085145,
+                        -0.22549889981746674,
+                        1.404564380645752
+                    ],
+                    "localScale": [
+                        1.0,
+                        0.9999999403953552,
+                        0.9999998211860657
+                    ],
+                    "angleFromBaselineDeg": 8.556198120117188,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/middle_tip.R_045/middle_tip.R_end_064",
+                    "name": "middle_tip.R_end_064",
+                    "localRotationXyzw": [
+                        6.938893903907229e-18,
+                        -4.163336342344337e-17,
+                        1.3877787807814458e-17,
+                        1.0
+                    ],
+                    "localPosition": [
+                        -2.0816681711721686e-17,
+                        0.06848665326833725,
+                        0.0
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/ring_tip.R_046",
+                    "name": "ring_tip.R_046",
+                    "localRotationXyzw": [
+                        0.6569185853004456,
+                        -0.254033625125885,
+                        -0.25544100999832156,
+                        0.6623253226280212
+                    ],
+                    "localPosition": [
+                        0.17428608238697053,
+                        -0.029354970902204515,
+                        1.3455002307891846
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0000001192092896,
+                        1.0000001192092896
+                    ],
+                    "angleFromBaselineDeg": 8.234268188476563,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/ring_tip.R_046/ring_tip.R_end_065",
+                    "name": "ring_tip.R_end_065",
+                    "localRotationXyzw": [
+                        -7.37257477290143e-18,
+                        -2.7755575615628916e-17,
+                        2.168404344971009e-18,
+                        1.0
+                    ],
+                    "localPosition": [
+                        1.3877787807814458e-17,
+                        0.07207295298576355,
+                        2.7755575615628916e-17
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pinky_tip.R_047",
+                    "name": "pinky_tip.R_047",
+                    "localRotationXyzw": [
+                        0.7020667195320129,
+                        0.06993432343006134,
+                        0.08248548954725266,
+                        0.7038519978523254
+                    ],
+                    "localPosition": [
+                        0.12205122411251068,
+                        0.1551620215177536,
+                        1.1340782642364503
+                    ],
+                    "localScale": [
+                        1.0000001192092896,
+                        0.9999998807907105,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 7.489727020263672,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pinky_tip.R_047/pinky_tip.R_end_066",
+                    "name": "pinky_tip.R_end_066",
+                    "localRotationXyzw": [
+                        -1.734723475976807e-18,
+                        4.163336342344337e-17,
+                        4.824699667560495e-18,
+                        1.0
+                    ],
+                    "localPosition": [
+                        6.938893903907229e-18,
+                        0.062407009303569797,
+                        0.0
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/thumb_tip.R_048",
+                    "name": "thumb_tip.R_048",
+                    "localRotationXyzw": [
+                        0.9317539930343628,
+                        0.06633254140615463,
+                        -0.0040082260966300968,
+                        0.35695719718933108
+                    ],
+                    "localPosition": [
+                        0.23389603197574616,
+                        -0.6938880085945129,
+                        0.8980838060379028
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0000001192092896,
+                        1.0000001192092896
+                    ],
+                    "angleFromBaselineDeg": 4.267549991607666,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/thumb_tip.R_048/thumb_tip.R_end_067",
+                    "name": "thumb_tip.R_end_067",
+                    "localRotationXyzw": [
+                        -3.851859888774472e-34,
+                        -1.3877787807814458e-17,
+                        -2.7755575615628916e-17,
+                        1.0
+                    ],
+                    "localPosition": [
+                        0.0,
+                        0.05247822031378746,
+                        5.551115123125783e-17
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                }
+            ],
+            "mesh": {
+                "meshName": "handSmooth.001_lambert1_0",
+                "coordinateFrame": "HandRigDriver-root-relative world axes; Unity world units (metres); BakeMesh(useScale:false) then renderer.TransformPoint.",
+                "geometrySha256": "433dd092e106318286f3342da15707d49b115f5ca25e0248662d9bcf81a9a777",
+                "vertexCount": 16330,
+                "triangleCount": 28994,
+                "openBoundaryEdgeCount": 2990,
+                "openBoundaryVertexCount": 2990,
+                "metricsValid": true,
+                "metricsFailure": "",
+                "displacementRmsM": 0.00983608141541481,
+                "displacementP95M": 0.019494201987981797,
+                "displacementMaxM": 0.021442918106913568,
+                "edgeStrainAbsP95": 0.2467716783285141,
+                "edgeStrainAbsMax": 1.911755084991455,
+                "areaStrainAbsP95": 0.3614561855792999,
+                "areaStrainAbsMax": 8.818924903869629,
+                "boundaryEdgeStrainAbsP95": 0.15999506413936616,
+                "boundaryEdgeStrainAbsMax": 0.6800990104675293
+            },
+            "rawMeshFile": "20261206T231447781Z-233d944713e84d319f69ad273704babd-Left.meshbin",
+            "rawMeshSha256": "a18d4231a3629ff1c6ffed2f1daac4aac4d4e41f1aa8c88d97a32dcbe539ba8e"
+        },
+        {
+            "side": "Right",
+            "modelName": "Elena FF Rigged hand",
+            "license": "CC BY-SA 4.0",
+            "input": {
+                "selectedSource": "Manual",
+                "selectedSourceId": "anatomical-hand-lab.manual",
+                "controlMode": "MANUAL_JOINT",
+                "hasManualSynergyInput": false,
+                "manualSynergyBasisRank": 0,
+                "manualSynergyBasisSynthetic": false,
+                "manualSynergyBasisSha256": "",
+                "manualSynergyCoefficients": [],
+                "epoch": 2,
+                "revision": 1,
+                "routedEpoch": 2,
+                "routedRevision": 1,
+                "timestampS": 1.1915213999999992,
+                "productionWrites": 1,
+                "composedControls20": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.5,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.5,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.5,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.5,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.5
+                ],
+                "hasWrist": false,
+                "wristPositionM": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "wristRotationXyzw": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                ],
+                "wristSource": "0",
+                "wristSourceId": "",
+                "wristEpoch": 0,
+                "wristRevision": 0,
+                "lanes": [
+                    {
+                        "source": "Manual",
+                        "sourceId": "anatomical-hand-lab.manual",
+                        "authority": 800,
+                        "sharedControlAuthority": 0.0,
+                        "active": true,
+                        "routed": true,
+                        "epoch": 2,
+                        "revision": 1,
+                        "routedEpoch": 2,
+                        "routedRevision": 1,
+                        "timestampS": 1.1915213999999992,
+                        "acceptedFrames": 1,
+                        "rejectedFrames": 0,
+                        "controls20": [
+                            0.0,
+                            0.0,
+                            0.0,
+                            0.5,
+                            0.0,
+                            0.0,
+                            0.0,
+                            0.5,
+                            0.0,
+                            0.0,
+                            0.0,
+                            0.5,
+                            0.0,
+                            0.0,
+                            0.0,
+                            0.5,
+                            0.0,
+                            0.0,
+                            0.0,
+                            0.5
+                        ],
+                        "hasWrist": false,
+                        "wristPositionM": [
+                            0.0,
+                            0.0,
+                            0.0
+                        ],
+                        "wristRotationXyzw": [
+                            0.0,
+                            0.0,
+                            0.0,
+                            1.0
+                        ]
+                    },
+                    {
+                        "source": "Replay",
+                        "sourceId": "",
+                        "authority": 700,
+                        "sharedControlAuthority": 0.0,
+                        "active": false,
+                        "routed": false,
+                        "epoch": 0,
+                        "revision": 0,
+                        "routedEpoch": 0,
+                        "routedRevision": 0,
+                        "timestampS": 0.0,
+                        "acceptedFrames": 0,
+                        "rejectedFrames": 0,
+                        "controls20": [],
+                        "hasWrist": false,
+                        "wristPositionM": [
+                            0.0,
+                            0.0,
+                            0.0
+                        ],
+                        "wristRotationXyzw": [
+                            0.0,
+                            0.0,
+                            0.0,
+                            1.0
+                        ]
+                    },
+                    {
+                        "source": "Device",
+                        "sourceId": "",
+                        "authority": 1000,
+                        "sharedControlAuthority": 0.0,
+                        "active": false,
+                        "routed": false,
+                        "epoch": 0,
+                        "revision": 0,
+                        "routedEpoch": 0,
+                        "routedRevision": 0,
+                        "timestampS": 0.0,
+                        "acceptedFrames": 0,
+                        "rejectedFrames": 0,
+                        "controls20": [],
+                        "hasWrist": false,
+                        "wristPositionM": [
+                            0.0,
+                            0.0,
+                            0.0
+                        ],
+                        "wristRotationXyzw": [
+                            0.0,
+                            0.0,
+                            0.0,
+                            1.0
+                        ]
+                    },
+                    {
+                        "source": "Inference",
+                        "sourceId": "",
+                        "authority": 500,
+                        "sharedControlAuthority": 0.0,
+                        "active": false,
+                        "routed": false,
+                        "epoch": 0,
+                        "revision": 0,
+                        "routedEpoch": 0,
+                        "routedRevision": 0,
+                        "timestampS": 0.0,
+                        "acceptedFrames": 0,
+                        "rejectedFrames": 0,
+                        "controls20": [],
+                        "hasWrist": false,
+                        "wristPositionM": [
+                            0.0,
+                            0.0,
+                            0.0
+                        ],
+                        "wristRotationXyzw": [
+                            0.0,
+                            0.0,
+                            0.0,
+                            1.0
+                        ]
+                    },
+                    {
+                        "source": "Assistance",
+                        "sourceId": "",
+                        "authority": 600,
+                        "sharedControlAuthority": 0.0,
+                        "active": false,
+                        "routed": false,
+                        "epoch": 0,
+                        "revision": 0,
+                        "routedEpoch": 0,
+                        "routedRevision": 0,
+                        "timestampS": 0.0,
+                        "acceptedFrames": 0,
+                        "rejectedFrames": 0,
+                        "controls20": [],
+                        "hasWrist": false,
+                        "wristPositionM": [
+                            0.0,
+                            0.0,
+                            0.0
+                        ],
+                        "wristRotationXyzw": [
+                            0.0,
+                            0.0,
+                            0.0,
+                            1.0
+                        ]
+                    },
+                    {
+                        "source": "FinalOutput",
+                        "sourceId": "hand-input-router",
+                        "authority": 0,
+                        "sharedControlAuthority": 0.0,
+                        "active": true,
+                        "routed": true,
+                        "epoch": 1,
+                        "revision": 1,
+                        "routedEpoch": 1,
+                        "routedRevision": 1,
+                        "timestampS": 1.1915213999999992,
+                        "acceptedFrames": 1,
+                        "rejectedFrames": 0,
+                        "controls20": [
+                            0.0,
+                            0.0,
+                            0.0,
+                            0.5,
+                            0.0,
+                            0.0,
+                            0.0,
+                            0.5,
+                            0.0,
+                            0.0,
+                            0.0,
+                            0.5,
+                            0.0,
+                            0.0,
+                            0.0,
+                            0.5,
+                            0.0,
+                            0.0,
+                            0.0,
+                            0.5
+                        ],
+                        "hasWrist": false,
+                        "wristPositionM": [
+                            0.0,
+                            0.0,
+                            0.0
+                        ],
+                        "wristRotationXyzw": [
+                            0.0,
+                            0.0,
+                            0.0,
+                            1.0
+                        ]
+                    }
+                ]
+            },
+            "appliedControls20": [
+                0.0,
+                0.0,
+                0.0,
+                0.5,
+                0.0,
+                0.0,
+                0.0,
+                0.5,
+                0.0,
+                0.0,
+                0.0,
+                0.5,
+                0.0,
+                0.0,
+                0.0,
+                0.5,
+                0.0,
+                0.0,
+                0.0,
+                0.5
+            ],
+            "appliedWristReadbackValid": true,
+            "appliedWristPositionM": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "appliedWristRotationXyzw": [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+            ],
+            "channelBindings": [
+                {
+                    "control": 0,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03",
+                    "centered": false,
+                    "influence": 1.0
+                },
+                {
+                    "control": 1,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08",
+                    "centered": false,
+                    "influence": 1.0
+                },
+                {
+                    "control": 1,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08/thumb_02.R_09",
+                    "centered": false,
+                    "influence": 1.0
+                },
+                {
+                    "control": 2,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08/thumb_02.R_09/thumb_03.R_010",
+                    "centered": false,
+                    "influence": 1.0
+                },
+                {
+                    "control": 3,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03",
+                    "centered": true,
+                    "influence": 0.5
+                },
+                {
+                    "control": 4,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017",
+                    "centered": false,
+                    "influence": 1.0
+                },
+                {
+                    "control": 5,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017/index_02.R_018",
+                    "centered": false,
+                    "influence": 1.0
+                },
+                {
+                    "control": 6,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017/index_02.R_018/index_03.R_019",
+                    "centered": false,
+                    "influence": 1.0
+                },
+                {
+                    "control": 7,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017",
+                    "centered": true,
+                    "influence": 1.0
+                },
+                {
+                    "control": 8,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025",
+                    "centered": false,
+                    "influence": 1.0
+                },
+                {
+                    "control": 9,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025/middle_02.R_026",
+                    "centered": false,
+                    "influence": 1.0
+                },
+                {
+                    "control": 10,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025/middle_02.R_026/middle_03.R_027",
+                    "centered": false,
+                    "influence": 1.0
+                },
+                {
+                    "control": 11,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025",
+                    "centered": true,
+                    "influence": 1.0
+                },
+                {
+                    "control": 12,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033",
+                    "centered": false,
+                    "influence": 1.0
+                },
+                {
+                    "control": 13,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033/ring_02.R_034",
+                    "centered": false,
+                    "influence": 1.0
+                },
+                {
+                    "control": 14,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033/ring_02.R_034/ring_03.R_035",
+                    "centered": false,
+                    "influence": 1.0
+                },
+                {
+                    "control": 15,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033",
+                    "centered": true,
+                    "influence": 1.0
+                },
+                {
+                    "control": 16,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041",
+                    "centered": false,
+                    "influence": 1.0
+                },
+                {
+                    "control": 17,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041/pinky_02.R_042",
+                    "centered": false,
+                    "influence": 1.0
+                },
+                {
+                    "control": 18,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041/pinky_02.R_042/pinky_03.R_043",
+                    "centered": false,
+                    "influence": 1.0
+                },
+                {
+                    "control": 19,
+                    "bonePath": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041",
+                    "centered": true,
+                    "influence": 1.0
+                }
+            ],
+            "bones": [
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint",
+                    "name": "_rootJoint",
+                    "localRotationXyzw": [
+                        0.0,
+                        0.0,
+                        0.0,
+                        1.0
+                    ],
+                    "localPosition": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01",
+                    "name": "pulse.R_01",
+                    "localRotationXyzw": [
+                        0.7374816536903381,
+                        -8.051005551124035e-8,
+                        -8.791467109858786e-8,
+                        0.6753671765327454
+                    ],
+                    "localPosition": [
+                        0.0,
+                        -0.042648352682590488,
+                        8.271806125530277e-25
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02",
+                    "name": "hand.R_02",
+                    "localRotationXyzw": [
+                        0.030325498431921006,
+                        0.008348146453499794,
+                        0.04152918606996536,
+                        0.998642086982727
+                    ],
+                    "localPosition": [
+                        -1.6543612251060555e-24,
+                        0.17399093508720399,
+                        -6.938893903907229e-18
+                    ],
+                    "localScale": [
+                        0.9999999403953552,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03",
+                    "name": "thumb_base.R_03",
+                    "localRotationXyzw": [
+                        0.4173415005207062,
+                        -0.08096787333488465,
+                        -0.26713135838508608,
+                        0.8648185729980469
+                    ],
+                    "localPosition": [
+                        9.89530235528946e-10,
+                        0.2024027705192566,
+                        -2.240994945168495e-9
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_Ctrl.R_04",
+                    "name": "thumb_Ctrl.R_04",
+                    "localRotationXyzw": [
+                        -0.13216057419776917,
+                        0.19158847630023957,
+                        0.2165481448173523,
+                        0.9481214880943298
+                    ],
+                    "localPosition": [
+                        4.470348358154297e-8,
+                        0.3309846520423889,
+                        1.1175870895385743e-8
+                    ],
+                    "localScale": [
+                        1.0000001192092896,
+                        1.0000001192092896,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_Ctrl.R_04/thumb_Ctrl.R_end_049",
+                    "name": "thumb_Ctrl.R_end_049",
+                    "localRotationXyzw": [
+                        8.326672684688674e-17,
+                        5.551115123125783e-17,
+                        1.3877787807814458e-17,
+                        1.0
+                    ],
+                    "localPosition": [
+                        -4.163336342344337e-17,
+                        0.5186061263084412,
+                        1.1102230246251566e-16
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_Ctrl_01.R_05",
+                    "name": "thumb_Ctrl_01.R_05",
+                    "localRotationXyzw": [
+                        -0.07105408608913422,
+                        0.14909876883029939,
+                        0.35821253061294558,
+                        0.9189149141311646
+                    ],
+                    "localPosition": [
+                        4.470348358154297e-8,
+                        0.3309846520423889,
+                        1.1175870895385743e-8
+                    ],
+                    "localScale": [
+                        1.0000001192092896,
+                        1.0000001192092896,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_Ctrl_01.R_05/thumb_Ctrl_02.R_06",
+                    "name": "thumb_Ctrl_02.R_06",
+                    "localRotationXyzw": [
+                        -0.006904173642396927,
+                        0.28009024262428286,
+                        -0.23742912709712983,
+                        0.9301232099533081
+                    ],
+                    "localPosition": [
+                        -1.862645149230957e-8,
+                        0.18584170937538148,
+                        -5.21540641784668e-8
+                    ],
+                    "localScale": [
+                        1.0000954866409302,
+                        1.0014992952346802,
+                        1.000495433807373
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_Ctrl_01.R_05/thumb_Ctrl_02.R_06/thumb_Ctrl_03.R_07",
+                    "name": "thumb_Ctrl_03.R_07",
+                    "localRotationXyzw": [
+                        0.01040586270391941,
+                        -0.10193983465433121,
+                        -0.2361198216676712,
+                        0.9663060903549194
+                    ],
+                    "localPosition": [
+                        -7.450580596923828e-9,
+                        0.15233179926872254,
+                        -1.341104507446289e-7
+                    ],
+                    "localScale": [
+                        0.9999999403953552,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_Ctrl_01.R_05/thumb_Ctrl_02.R_06/thumb_Ctrl_03.R_07/thumb_Ctrl_03.R_end_050",
+                    "name": "thumb_Ctrl_03.R_end_050",
+                    "localRotationXyzw": [
+                        -1.3877787807814458e-17,
+                        9.020562075079397e-17,
+                        1.2518544638517033e-33,
+                        1.0
+                    ],
+                    "localPosition": [
+                        0.0,
+                        0.20398348569869996,
+                        -1.1102230246251566e-16
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08",
+                    "name": "thumb_01.R_08",
+                    "localRotationXyzw": [
+                        -0.0710541307926178,
+                        0.14909876883029939,
+                        0.35821253061294558,
+                        0.9189149141311646
+                    ],
+                    "localPosition": [
+                        5.409121683896956e-8,
+                        0.4004914462566376,
+                        1.352280420974239e-8
+                    ],
+                    "localScale": [
+                        1.0000001192092896,
+                        0.9999999403953552,
+                        1.0000001192092896
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08/thumb_02.R_09",
+                    "name": "thumb_02.R_09",
+                    "localRotationXyzw": [
+                        -0.006904176436364651,
+                        0.28009024262428286,
+                        -0.23742912709712983,
+                        0.9301232099533081
+                    ],
+                    "localPosition": [
+                        8.195638834251895e-9,
+                        0.20442591607570649,
+                        -2.4586917390934105e-8
+                    ],
+                    "localScale": [
+                        1.0000001192092896,
+                        0.9999999403953552,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08/thumb_02.R_09/thumb_03.R_010",
+                    "name": "thumb_03.R_010",
+                    "localRotationXyzw": [
+                        0.010405865497887135,
+                        -0.1019398495554924,
+                        -0.2361198365688324,
+                        0.9663060903549194
+                    ],
+                    "localPosition": [
+                        -3.278255533700758e-8,
+                        0.16756491363048554,
+                        8.195638834251895e-9
+                    ],
+                    "localScale": [
+                        0.9999999403953552,
+                        0.9999998211860657,
+                        0.9999998807907105
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08/thumb_02.R_09/thumb_03.R_010/thumb_03.R_end_051",
+                    "name": "thumb_03.R_end_051",
+                    "localRotationXyzw": [
+                        1.3877787807814458e-17,
+                        8.326672684688674e-17,
+                        -1.1555579666323415e-33,
+                        1.0
+                    ],
+                    "localPosition": [
+                        -1.2212453535574519e-16,
+                        0.22438183426856996,
+                        -6.106226767787259e-17
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011",
+                    "name": "hand.R.001_011",
+                    "localRotationXyzw": [
+                        -0.019853506237268449,
+                        -0.003633089829236269,
+                        -0.026446450501680375,
+                        0.999446451663971
+                    ],
+                    "localPosition": [
+                        9.89530235528946e-10,
+                        0.2024027705192566,
+                        -2.240994945168495e-9
+                    ],
+                    "localScale": [
+                        0.9999998807907105,
+                        0.9999998807907105,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012",
+                    "name": "index_base.R_012",
+                    "localRotationXyzw": [
+                        0.2996344566345215,
+                        0.008766687475144863,
+                        0.012906047515571118,
+                        0.9539265036582947
+                    ],
+                    "localPosition": [
+                        4.598405212163925e-9,
+                        0.19921565055847169,
+                        8.280949259642512e-9
+                    ],
+                    "localScale": [
+                        1.0,
+                        0.9999999403953552,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_Ctrl.R_013",
+                    "name": "index_Ctrl.R_013",
+                    "localRotationXyzw": [
+                        -0.266019731760025,
+                        0.06645476818084717,
+                        0.0017488577868789435,
+                        0.9616726040840149
+                    ],
+                    "localPosition": [
+                        -1.862645149230957e-9,
+                        0.32245418429374697,
+                        5.587935447692871e-9
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_Ctrl.R_013/index_Ctrl.R_end_00",
+                    "name": "index_Ctrl.R_end_00",
+                    "localRotationXyzw": [
+                        -4.163336342344337e-17,
+                        2.7755575615628916e-17,
+                        -2.6020852139652107e-17,
+                        1.0
+                    ],
+                    "localPosition": [
+                        2.7755575615628916e-17,
+                        0.6812244653701782,
+                        -2.7755575615628916e-17
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_Ctrl_01.R_014",
+                    "name": "index_Ctrl_01.R_014",
+                    "localRotationXyzw": [
+                        -0.28953200578689577,
+                        -0.03127562627196312,
+                        0.05846753716468811,
+                        0.9548689126968384
+                    ],
+                    "localPosition": [
+                        0.025866977870464326,
+                        0.324300080537796,
+                        -0.00045776739716529846
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_Ctrl_01.R_014/index_Ctrl_02.R_015",
+                    "name": "index_Ctrl_02.R_015",
+                    "localRotationXyzw": [
+                        0.051361892372369769,
+                        0.13101498782634736,
+                        -0.02552018314599991,
+                        0.9897200465202332
+                    ],
+                    "localPosition": [
+                        -4.0046870708465579e-8,
+                        0.3343803584575653,
+                        1.862645149230957e-9
+                    ],
+                    "localScale": [
+                        1.0000001192092896,
+                        1.0000001192092896,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_Ctrl_01.R_014/index_Ctrl_02.R_015/index_Ctrl_03.R_016",
+                    "name": "index_Ctrl_03.R_016",
+                    "localRotationXyzw": [
+                        -0.04708210378885269,
+                        0.004453885834664106,
+                        -0.009012456052005291,
+                        0.9988404512405396
+                    ],
+                    "localPosition": [
+                        4.842877388000488e-8,
+                        0.1669749766588211,
+                        1.1175870895385743e-8
+                    ],
+                    "localScale": [
+                        0.9999999403953552,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_Ctrl_01.R_014/index_Ctrl_02.R_015/index_Ctrl_03.R_016/index_Ctrl_03.R_end_052",
+                    "name": "index_Ctrl_03.R_end_052",
+                    "localRotationXyzw": [
+                        2.7755575615628916e-17,
+                        5.551115123125783e-17,
+                        -1.0408340855860843e-17,
+                        1.0
+                    ],
+                    "localPosition": [
+                        0.0,
+                        0.18694278597831727,
+                        2.7755575615628916e-17
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017",
+                    "name": "index_01.R_017",
+                    "localRotationXyzw": [
+                        -0.289531946182251,
+                        -0.031275637447834018,
+                        0.058467552065849307,
+                        0.9548689126968384
+                    ],
+                    "localPosition": [
+                        -2.2538007016237317e-9,
+                        0.39016956090927126,
+                        6.761402104871195e-9
+                    ],
+                    "localScale": [
+                        0.9999998807907105,
+                        1.0,
+                        1.0000001192092896
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017/index_02.R_018",
+                    "name": "index_02.R_018",
+                    "localRotationXyzw": [
+                        0.05136185884475708,
+                        0.13101500272750855,
+                        -0.025520170107483865,
+                        0.9897200465202332
+                    ],
+                    "localPosition": [
+                        -1.8030405612989854e-8,
+                        0.40460023283958437,
+                        2.2538007016237317e-8
+                    ],
+                    "localScale": [
+                        0.9999998807907105,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017/index_02.R_018/index_03.R_019",
+                    "name": "index_03.R_019",
+                    "localRotationXyzw": [
+                        -0.047082070261240008,
+                        0.0044538830406963829,
+                        -0.009012455120682717,
+                        0.9988404512405396
+                    ],
+                    "localPosition": [
+                        -5.5320562353244898e-8,
+                        0.18367254734039308,
+                        -3.8929282908384269e-8
+                    ],
+                    "localScale": [
+                        0.9999998807907105,
+                        0.9999998807907105,
+                        0.9999998807907105
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017/index_02.R_018/index_03.R_019/index_03.R_end_053",
+                    "name": "index_03.R_end_053",
+                    "localRotationXyzw": [
+                        -1.3877787807814458e-17,
+                        4.81482486096809e-35,
+                        -3.469446951953614e-18,
+                        1.0
+                    ],
+                    "localPosition": [
+                        0.0,
+                        0.20563706755638123,
+                        0.0
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020",
+                    "name": "middle_base.R_020",
+                    "localRotationXyzw": [
+                        0.057519663125276569,
+                        0.0687381848692894,
+                        0.058026596903800967,
+                        0.9942834377288818
+                    ],
+                    "localPosition": [
+                        4.598405212163925e-9,
+                        0.19921565055847169,
+                        8.280949259642512e-9
+                    ],
+                    "localScale": [
+                        1.0000001192092896,
+                        1.0000001192092896,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_Ctrl.R_021",
+                    "name": "middle_Ctrl.R_021",
+                    "localRotationXyzw": [
+                        -0.06992948800325394,
+                        0.05570884793996811,
+                        -0.004450694657862186,
+                        0.9959852695465088
+                    ],
+                    "localPosition": [
+                        -2.0489096641540528e-8,
+                        0.26774176955223086,
+                        1.5366822481155397e-8
+                    ],
+                    "localScale": [
+                        1.0000001192092896,
+                        0.9999999403953552,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_Ctrl.R_021/middle_Ctrl.R_end_054",
+                    "name": "middle_Ctrl.R_end_054",
+                    "localRotationXyzw": [
+                        -6.938893903907229e-18,
+                        2.7755575615628916e-17,
+                        -1.734723475976807e-18,
+                        1.0
+                    ],
+                    "localPosition": [
+                        2.7755575615628916e-17,
+                        0.7503119707107544,
+                        1.3877787807814458e-17
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_Ctrl_01.R_022",
+                    "name": "middle_Ctrl_01.R_022",
+                    "localRotationXyzw": [
+                        -0.07393301278352738,
+                        -0.003597272327169776,
+                        0.016993409022688867,
+                        0.9971119165420532
+                    ],
+                    "localPosition": [
+                        -2.0489096641540528e-8,
+                        0.26774176955223086,
+                        1.5366822481155397e-8
+                    ],
+                    "localScale": [
+                        1.0000001192092896,
+                        1.000000238418579,
+                        1.0000001192092896
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_Ctrl_01.R_022/middle_Ctrl_02.R_023",
+                    "name": "middle_Ctrl_02.R_023",
+                    "localRotationXyzw": [
+                        0.03485874459147453,
+                        -0.026656053960323335,
+                        -0.014347877353429795,
+                        0.9989336729049683
+                    ],
+                    "localPosition": [
+                        1.862645149230957e-8,
+                        0.35897257924079897,
+                        -7.450580596923828e-9
+                    ],
+                    "localScale": [
+                        0.9999998807907105,
+                        0.9999999403953552,
+                        0.9999999403953552
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_Ctrl_01.R_022/middle_Ctrl_02.R_023/middle_Ctrl_03.R_024",
+                    "name": "middle_Ctrl_03.R_024",
+                    "localRotationXyzw": [
+                        -0.003641662420704961,
+                        0.034941237419843677,
+                        -0.07312081754207611,
+                        0.9967042207717896
+                    ],
+                    "localPosition": [
+                        9.685754776000977e-8,
+                        0.15692128241062165,
+                        -1.862645149230957e-9
+                    ],
+                    "localScale": [
+                        1.0000001192092896,
+                        1.0000001192092896,
+                        1.0000001192092896
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_Ctrl_01.R_022/middle_Ctrl_02.R_023/middle_Ctrl_03.R_024/middle_Ctrl_03.R_end_055",
+                    "name": "middle_Ctrl_03.R_end_055",
+                    "localRotationXyzw": [
+                        -5.204170427930421e-18,
+                        -1.3877787807814458e-17,
+                        1.6132928326584307e-16,
+                        1.0
+                    ],
+                    "localPosition": [
+                        1.1102230246251566e-16,
+                        0.24693365395069123,
+                        0.0
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025",
+                    "name": "middle_01.R_025",
+                    "localRotationXyzw": [
+                        -0.07393299788236618,
+                        -0.003597258822992444,
+                        0.016993440687656404,
+                        0.9971119165420532
+                    ],
+                    "localPosition": [
+                        -2.704560841948478e-8,
+                        0.35341915488243105,
+                        2.0284206314613585e-8
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0000001192092896,
+                        1.0000001192092896
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025/middle_02.R_026",
+                    "name": "middle_02.R_026",
+                    "localRotationXyzw": [
+                        0.03485870733857155,
+                        -0.02665606327354908,
+                        -0.014347873628139496,
+                        0.9989336729049683
+                    ],
+                    "localPosition": [
+                        -5.5320562353244898e-8,
+                        0.39486971497535708,
+                        -1.639127766850379e-8
+                    ],
+                    "localScale": [
+                        0.9999997615814209,
+                        0.9999999403953552,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025/middle_02.R_026/middle_03.R_027",
+                    "name": "middle_03.R_027",
+                    "localRotationXyzw": [
+                        -0.003641637973487377,
+                        0.03494122624397278,
+                        -0.0731208398938179,
+                        0.9967042207717896
+                    ],
+                    "localPosition": [
+                        -2.4586917390934105e-8,
+                        0.17261336743831635,
+                        7.1711840909927108e-9
+                    ],
+                    "localScale": [
+                        1.0,
+                        0.9999999403953552,
+                        0.9999999403953552
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025/middle_02.R_026/middle_03.R_027/middle_03.R_end_056",
+                    "name": "middle_03.R_end_056",
+                    "localRotationXyzw": [
+                        -8.673617379884036e-18,
+                        -1.3877787807814458e-17,
+                        8.673617379884036e-19,
+                        1.0
+                    ],
+                    "localPosition": [
+                        -1.2212453535574519e-16,
+                        0.2716270387172699,
+                        0.0
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028",
+                    "name": "ring_base.R_028",
+                    "localRotationXyzw": [
+                        -0.22786825895309449,
+                        0.0008719906909391284,
+                        0.01760958507657051,
+                        0.9735323786735535
+                    ],
+                    "localPosition": [
+                        4.598405212163925e-9,
+                        0.19921565055847169,
+                        8.280949259642512e-9
+                    ],
+                    "localScale": [
+                        0.9999999403953552,
+                        0.9999999403953552,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_Ctrl.R_029",
+                    "name": "ring_Ctrl.R_029",
+                    "localRotationXyzw": [
+                        0.17888955771923066,
+                        0.061819419264793399,
+                        0.035696662962436679,
+                        0.9812760353088379
+                    ],
+                    "localPosition": [
+                        -3.4051481634378435e-9,
+                        0.26120901107788088,
+                        -1.6298145055770875e-8
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        0.9999999403953552
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_Ctrl.R_029/ring_Ctrl.R_end_057",
+                    "name": "ring_Ctrl.R_end_057",
+                    "localRotationXyzw": [
+                        -2.6020852139652108e-18,
+                        -1.3877787807814458e-17,
+                        -6.396792817664476e-18,
+                        1.0
+                    ],
+                    "localPosition": [
+                        1.3877787807814458e-17,
+                        0.706706702709198,
+                        -3.469446951953614e-18
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_Ctrl_01.R_030",
+                    "name": "ring_Ctrl_01.R_030",
+                    "localRotationXyzw": [
+                        0.148535817861557,
+                        0.04371613636612892,
+                        0.06489861756563187,
+                        0.9858063459396362
+                    ],
+                    "localPosition": [
+                        -3.4051481634378435e-9,
+                        0.26120901107788088,
+                        -1.6298145055770875e-8
+                    ],
+                    "localScale": [
+                        0.9999999403953552,
+                        0.9999999403953552,
+                        0.9999999403953552
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_Ctrl_01.R_030/ring_Ctrl_02.R_031",
+                    "name": "ring_Ctrl_02.R_031",
+                    "localRotationXyzw": [
+                        0.00010640861000865698,
+                        -0.03852924332022667,
+                        -0.04185490682721138,
+                        0.9983805418014526
+                    ],
+                    "localPosition": [
+                        -5.398032953962684e-8,
+                        0.3557609021663666,
+                        -2.6775524020195009e-9
+                    ],
+                    "localScale": [
+                        0.9999998807907105,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_Ctrl_01.R_030/ring_Ctrl_02.R_031/ring_Ctrl_03.R_032",
+                    "name": "ring_Ctrl_03.R_032",
+                    "localRotationXyzw": [
+                        0.06268500536680222,
+                        -0.025661533698439599,
+                        -0.07494477927684784,
+                        0.9948846101760864
+                    ],
+                    "localPosition": [
+                        -1.1896190699189902e-8,
+                        0.15837396681308747,
+                        -9.313225746154786e-10
+                    ],
+                    "localScale": [
+                        0.9999999403953552,
+                        1.0,
+                        0.9999998211860657
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_Ctrl_01.R_030/ring_Ctrl_02.R_031/ring_Ctrl_03.R_032/ring_Ctrl_03.R_end_058",
+                    "name": "ring_Ctrl_03.R_end_058",
+                    "localRotationXyzw": [
+                        6.938893903907229e-18,
+                        3.469446951953614e-18,
+                        1.9949319973733283e-17,
+                        1.0
+                    ],
+                    "localPosition": [
+                        8.326672684688674e-17,
+                        0.21057064831256867,
+                        0.0
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033",
+                    "name": "ring_01.R_033",
+                    "localRotationXyzw": [
+                        0.148535817861557,
+                        0.04371614754199982,
+                        0.06489861756563187,
+                        0.9858063459396362
+                    ],
+                    "localPosition": [
+                        -4.120229490922611e-9,
+                        0.31606292724609377,
+                        -1.972075658329686e-8
+                    ],
+                    "localScale": [
+                        0.9999998807907105,
+                        1.0,
+                        0.9999999403953552
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033/ring_02.R_034",
+                    "name": "ring_02.R_034",
+                    "localRotationXyzw": [
+                        0.00010643334098858759,
+                        -0.038529254496097568,
+                        -0.04185491427779198,
+                        0.9983805418014526
+                    ],
+                    "localPosition": [
+                        -1.3906173990108074e-7,
+                        0.39133697748184206,
+                        -6.7870136177816679e-9
+                    ],
+                    "localScale": [
+                        0.9999998807907105,
+                        1.0,
+                        0.9999999403953552
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033/ring_02.R_034/ring_03.R_035",
+                    "name": "ring_03.R_035",
+                    "localRotationXyzw": [
+                        0.06268501281738281,
+                        -0.025661544874310495,
+                        -0.07494478672742844,
+                        0.9948846101760864
+                    ],
+                    "localPosition": [
+                        2.0024890190484258e-8,
+                        0.17421133816242219,
+                        -1.0244548542814869e-9
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        0.9999999403953552
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033/ring_02.R_034/ring_03.R_035/ring_03.R_end_059",
+                    "name": "ring_03.R_end_059",
+                    "localRotationXyzw": [
+                        -2.633107345841924e-34,
+                        3.469446951953614e-18,
+                        7.589415207398531e-17,
+                        1.0
+                    ],
+                    "localPosition": [
+                        3.0531133838936297e-17,
+                        0.2316277176141739,
+                        -7.632783459734074e-18
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036",
+                    "name": "pinky_base.R_036",
+                    "localRotationXyzw": [
+                        -0.47040730714797976,
+                        -0.020719215273857118,
+                        -0.03211105987429619,
+                        0.8816215395927429
+                    ],
+                    "localPosition": [
+                        4.598405212163925e-9,
+                        0.19921565055847169,
+                        8.280949259642512e-9
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        0.9999999403953552
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_Ctrl.R_037",
+                    "name": "pinky_Ctrl.R_037",
+                    "localRotationXyzw": [
+                        0.3661136031150818,
+                        0.04671354219317436,
+                        0.14475995302200318,
+                        0.9180540442466736
+                    ],
+                    "localPosition": [
+                        -5.587935447692871e-9,
+                        0.28790172934532168,
+                        -5.587935447692871e-8
+                    ],
+                    "localScale": [
+                        0.9999999403953552,
+                        0.9999998807907105,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_Ctrl.R_037/pinky_Ctrl.R_end_060",
+                    "name": "pinky_Ctrl.R_end_060",
+                    "localRotationXyzw": [
+                        -6.938893903907229e-18,
+                        1.3877787807814458e-17,
+                        5.204170427930421e-18,
+                        1.0
+                    ],
+                    "localPosition": [
+                        -1.0408340855860843e-17,
+                        0.557533860206604,
+                        -1.3877787807814458e-17
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_Ctrl_01.R_038",
+                    "name": "pinky_Ctrl_01.R_038",
+                    "localRotationXyzw": [
+                        0.33961111307144167,
+                        -0.05008482560515404,
+                        0.1710924655199051,
+                        0.9235167503356934
+                    ],
+                    "localPosition": [
+                        -5.587935447692871e-9,
+                        0.28790172934532168,
+                        -5.587935447692871e-8
+                    ],
+                    "localScale": [
+                        0.9999999403953552,
+                        1.0,
+                        1.0000001192092896
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_Ctrl_01.R_038/pinky_Ctrl_02.R_039",
+                    "name": "pinky_Ctrl_02.R_039",
+                    "localRotationXyzw": [
+                        0.02142556570470333,
+                        0.11191641539335251,
+                        -0.06801102310419083,
+                        0.9911559820175171
+                    ],
+                    "localPosition": [
+                        3.026798367500305e-8,
+                        0.31078192591667178,
+                        -7.450580596923828e-9
+                    ],
+                    "localScale": [
+                        1.0000001192092896,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_Ctrl_01.R_038/pinky_Ctrl_02.R_039/pinky_Ctrl_03.R_040",
+                    "name": "pinky_Ctrl_03.R_040",
+                    "localRotationXyzw": [
+                        -0.00011596766853472218,
+                        -0.10289058834314347,
+                        -0.21572387218475343,
+                        0.9710184335708618
+                    ],
+                    "localPosition": [
+                        -7.82310962677002e-8,
+                        0.11533083021640778,
+                        -3.725290298461914e-8
+                    ],
+                    "localScale": [
+                        0.9999999403953552,
+                        0.9999998807907105,
+                        0.9999998807907105
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_Ctrl_01.R_038/pinky_Ctrl_02.R_039/pinky_Ctrl_03.R_040/pinky_Ctrl_03.R_end_061",
+                    "name": "pinky_Ctrl_03.R_end_061",
+                    "localRotationXyzw": [
+                        -5.204170427930421e-18,
+                        -1.3877787807814458e-17,
+                        -3.0357660829594127e-17,
+                        1.0
+                    ],
+                    "localPosition": [
+                        0.0,
+                        0.13977453112602235,
+                        0.0
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041",
+                    "name": "pinky_01.R_041",
+                    "localRotationXyzw": [
+                        0.33961111307144167,
+                        -0.050084833055734637,
+                        0.1710924208164215,
+                        0.9235167503356934
+                    ],
+                    "localPosition": [
+                        -6.761402104871195e-9,
+                        0.3483611047267914,
+                        -6.761402460142563e-8
+                    ],
+                    "localScale": [
+                        1.0,
+                        0.9999997615814209,
+                        1.0000001192092896
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041/pinky_02.R_042",
+                    "name": "pinky_02.R_042",
+                    "localRotationXyzw": [
+                        0.021425556391477586,
+                        0.1119164302945137,
+                        -0.06801100820302963,
+                        0.9911559820175171
+                    ],
+                    "localPosition": [
+                        5.0198288192859766e-8,
+                        0.3418601453304291,
+                        8.195638834251895e-9
+                    ],
+                    "localScale": [
+                        1.0000001192092896,
+                        0.9999999403953552,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041/pinky_02.R_042/pinky_03.R_043",
+                    "name": "pinky_03.R_043",
+                    "localRotationXyzw": [
+                        -0.0001159714738605544,
+                        -0.10289055109024048,
+                        -0.21572379767894746,
+                        0.9710184335708618
+                    ],
+                    "localPosition": [
+                        -2.2538007016237317e-8,
+                        0.12686386704444886,
+                        8.195638834251895e-9
+                    ],
+                    "localScale": [
+                        1.0000001192092896,
+                        0.9999998211860657,
+                        0.9999999403953552
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041/pinky_02.R_042/pinky_03.R_043/pinky_03.R_end_062",
+                    "name": "pinky_03.R_end_062",
+                    "localRotationXyzw": [
+                        5.204170427930421e-18,
+                        6.938893903907229e-18,
+                        -7.806255641895632e-18,
+                        1.0
+                    ],
+                    "localPosition": [
+                        -1.2212453535574519e-16,
+                        0.15375198423862458,
+                        -3.0531133838936297e-17
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/index_tip.R_044",
+                    "name": "index_tip.R_044",
+                    "localRotationXyzw": [
+                        0.7030901908874512,
+                        0.05801370367407799,
+                        0.018780075013637544,
+                        0.70848149061203
+                    ],
+                    "localPosition": [
+                        0.18844887614250184,
+                        -0.41394883394241335,
+                        1.298322319984436
+                    ],
+                    "localScale": [
+                        0.9999999403953552,
+                        0.9999997615814209,
+                        0.9999999403953552
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/index_tip.R_044/index_tip.R_end_063",
+                    "name": "index_tip.R_end_063",
+                    "localRotationXyzw": [
+                        -3.469446951953614e-18,
+                        5.115751414778595e-35,
+                        -1.474514954580286e-17,
+                        1.0
+                    ],
+                    "localPosition": [
+                        0.0,
+                        0.061614252626895908,
+                        0.0
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/middle_tip.R_045",
+                    "name": "middle_tip.R_045",
+                    "localRotationXyzw": [
+                        0.7301342487335205,
+                        -0.1425095796585083,
+                        -0.03825723007321358,
+                        0.667181670665741
+                    ],
+                    "localPosition": [
+                        0.16180846095085145,
+                        -0.22549889981746674,
+                        1.404564380645752
+                    ],
+                    "localScale": [
+                        1.0,
+                        0.9999999403953552,
+                        0.9999998211860657
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/middle_tip.R_045/middle_tip.R_end_064",
+                    "name": "middle_tip.R_end_064",
+                    "localRotationXyzw": [
+                        6.938893903907229e-18,
+                        -4.163336342344337e-17,
+                        1.3877787807814458e-17,
+                        1.0
+                    ],
+                    "localPosition": [
+                        -2.0816681711721686e-17,
+                        0.06848665326833725,
+                        0.0
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/ring_tip.R_046",
+                    "name": "ring_tip.R_046",
+                    "localRotationXyzw": [
+                        0.674887478351593,
+                        -0.29695698618888857,
+                        -0.20384880900382996,
+                        0.6440412402153015
+                    ],
+                    "localPosition": [
+                        0.17428608238697053,
+                        -0.029354970902204515,
+                        1.3455002307891846
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0000001192092896,
+                        1.0000001192092896
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/ring_tip.R_046/ring_tip.R_end_065",
+                    "name": "ring_tip.R_end_065",
+                    "localRotationXyzw": [
+                        -7.37257477290143e-18,
+                        -2.7755575615628916e-17,
+                        2.168404344971009e-18,
+                        1.0
+                    ],
+                    "localPosition": [
+                        1.3877787807814458e-17,
+                        0.07207295298576355,
+                        2.7755575615628916e-17
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pinky_tip.R_047",
+                    "name": "pinky_tip.R_047",
+                    "localRotationXyzw": [
+                        0.6946740746498108,
+                        0.033187687397003177,
+                        0.13598842918872834,
+                        0.705573320388794
+                    ],
+                    "localPosition": [
+                        0.12205122411251068,
+                        0.1551620215177536,
+                        1.1340782642364503
+                    ],
+                    "localScale": [
+                        1.0000001192092896,
+                        0.9999998807907105,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pinky_tip.R_047/pinky_tip.R_end_066",
+                    "name": "pinky_tip.R_end_066",
+                    "localRotationXyzw": [
+                        -1.734723475976807e-18,
+                        4.163336342344337e-17,
+                        4.824699667560495e-18,
+                        1.0
+                    ],
+                    "localPosition": [
+                        6.938893903907229e-18,
+                        0.062407009303569797,
+                        0.0
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/thumb_tip.R_048",
+                    "name": "thumb_tip.R_048",
+                    "localRotationXyzw": [
+                        0.9340997934341431,
+                        0.031488627195358279,
+                        -0.016821498051285745,
+                        0.35522255301475527
+                    ],
+                    "localPosition": [
+                        0.23389603197574616,
+                        -0.6938880085945129,
+                        0.8980838060379028
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0000001192092896,
+                        1.0000001192092896
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                },
+                {
+                    "path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/thumb_tip.R_048/thumb_tip.R_end_067",
+                    "name": "thumb_tip.R_end_067",
+                    "localRotationXyzw": [
+                        -3.851859888774472e-34,
+                        -1.3877787807814458e-17,
+                        -2.7755575615628916e-17,
+                        1.0
+                    ],
+                    "localPosition": [
+                        0.0,
+                        0.05247822031378746,
+                        5.551115123125783e-17
+                    ],
+                    "localScale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "angleFromBaselineDeg": 0.0,
+                    "localPositionDelta": 0.0,
+                    "localScaleDeltaMax": 0.0
+                }
+            ],
+            "mesh": {
+                "meshName": "handSmooth.001_lambert1_0",
+                "coordinateFrame": "HandRigDriver-root-relative world axes; Unity world units (metres); BakeMesh(useScale:false) then renderer.TransformPoint.",
+                "geometrySha256": "433dd092e106318286f3342da15707d49b115f5ca25e0248662d9bcf81a9a777",
+                "vertexCount": 16330,
+                "triangleCount": 28994,
+                "openBoundaryEdgeCount": 2990,
+                "openBoundaryVertexCount": 2990,
+                "metricsValid": true,
+                "metricsFailure": "",
+                "displacementRmsM": 0.0,
+                "displacementP95M": 0.0,
+                "displacementMaxM": 0.0,
+                "edgeStrainAbsP95": 0.0,
+                "edgeStrainAbsMax": 0.0,
+                "areaStrainAbsP95": 0.0,
+                "areaStrainAbsMax": 0.0,
+                "boundaryEdgeStrainAbsP95": 0.0,
+                "boundaryEdgeStrainAbsMax": 0.0
+            },
+            "rawMeshFile": "20261206T231447781Z-233d944713e84d319f69ad273704babd-Right.meshbin",
+            "rawMeshSha256": "e7205de47672722ac7a8d3a337e9b5969bc00c7e4d320bd4dedf28a8f970faba"
+        }
+    ]
+}
