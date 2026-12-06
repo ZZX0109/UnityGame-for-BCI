@@ -1,0 +1,137 @@
+{
+  "task": "Neuralife upper-limb core A04: actual bilateral forearm pronation/supination drive validation",
+  "phase": "R56",
+  "capturedAtLocal": "2026-12-06 22:18:17 +08:00",
+  "sourceR20Baseline": "a0fb6473cadd44de2255b57c502783893540dea2",
+  "worktree": {
+    "path": "C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261206/codex-upper-limb-forearm-r1",
+    "branch": "codex/upper-limb-forearm-r1",
+    "baselineCommit": "f2d356c284cd36438a4aef5f933de8e74b09bb53",
+    "cleanBeforeTask": true,
+    "unityVersion": "2022.3.62f3c1"
+  },
+  "game03CleanReference": {
+    "path": "C:/Users/Ait/Desktop/Neuralife-worktrees/Game03-upper-limb-integration-20261206",
+    "branch": "codex/upper-limb-game03-integration-r1",
+    "commit": "50a69610f9e31c1f588e11db49360a1c883a38ef",
+    "state": "clean; read-only"
+  },
+  "protectedDirtyIntegration": {
+    "path": "C:/Users/Ait/Desktop/Neuralife/Unity/Game03-Integration",
+    "branch": "integration/fullbody-game03",
+    "commit": "b8fbd433c06519ba95c3847d489f25c5e634d4ac",
+    "state": "dirty; untouched"
+  },
+  "otherWorktrees": {
+    "r1": {
+      "path": "C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261204/codex-upper-limb-core-r1",
+      "state": "dirty with pre-existing user changes; untouched"
+    },
+    "r2": {
+      "path": "C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261206/codex-upper-limb-core-r2",
+      "commit": "f2d356c284cd36438a4aef5f933de8e74b09bb53",
+      "state": "modified PlayMode test and untracked R55 evidence; untouched"
+    },
+    "r20": {
+      "path": "C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261201/r20-demo-integration",
+      "commit": "a0fb6473cadd44de2255b57c502783893540dea2",
+      "state": "untracked diagnostics files; untouched"
+    }
+  },
+  "blackboard": {
+    "path": "C:/Users/Ait/Desktop/Neuralife/ops/virtual-hand-dev/blackboard.md",
+    "sha256": "4B3FA39CF7E0D4D35D66E515FDF7FA397255B2EB75AE75E12E8FE7C1110D5212",
+    "formalScheduler": "SAFE_STOP",
+    "mutationPerformed": false
+  },
+  "ownedPaths": [
+    "Assets/VirtualHand/Tests/PlayMode/UpperLimbForearmMotionPlayModeTests.cs",
+    "Assets/VirtualHand/Tests/PlayMode/UpperLimbForearmMotionPlayModeTests.cs.meta",
+    "evidence/R56/**"
+  ],
+  "protectedPaths": [
+    "Elena hand prefabs and existing BindPose/skin assets",
+    "FirstPersonFullBody prefab and neutral_adult_avatar.fbx",
+    "VirtualHandHost/HandInputRouter/FingerContactStateMachine/FingerContactEvent",
+    "protected dirty integration/fullbody-game03 worktree",
+    "other dirty upper-limb worktrees R1 and R2"
+  ],
+  "baselineAssets": {
+    "Assets/VirtualHand/Experiments/UpperLimbCore/NeuralifeUpperLimbLab.unity": {
+      "guid": "988beda355054aa4abcce4319751b743",
+      "sha256": "C6C2B68E481E1290AAA666937DF474941A5859F375BE6F3309E5949092A1C6D4"
+    },
+    "Assets/VirtualHand/Prefabs/FirstPersonFullBody.prefab": {
+      "guid": "a48935113e7af7840b0d62fac438835e",
+      "sha256": "F57A0977AEB57151AFD55E6CFD3445302561DD1E853CFF5253B0798B7F0C91CC"
+    },
+    "Assets/VirtualHand/Models/FullBody/neutral_adult_avatar.fbx": {
+      "guid": "bc0657080d058d74da38d7d00f7cb258",
+      "sha256": "96F985BC1E4597F4437802A3629A4FEEA9511B2035A23AD29E4576743BAB870A"
+    },
+    "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab": {
+      "guid": "714ae2fc76729e34b82899778196734d",
+      "sha256": "5FC52C133B72EC7695EF59C9D4166F39D152A9CF84B0A6615EB94AAA172351E6"
+    },
+    "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab": {
+      "guid": "eb7b1c39537c77148bc2751297aee97d",
+      "sha256": "7F68D05E21CC7328574F220DE51426C69F6E9BE1340DA19D6758CCEAF36F7DBB"
+    },
+    "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab": {
+      "guid": "aa867d323980c1349a248d1d48339d3f",
+      "sha256": "102241BDF56BB22C274E693AFFF45B7DDF3915730F4A8BA4B02D9FF7811DC349"
+    },
+    "Assets/VirtualHand/Scripts/Runtime/Body/FullBodyPoseController.cs": {
+      "guid": "b2c3d4e5f6a74890b1c2d3e4f5a6b708",
+      "sha256": "9AD4787BBE06E4CC178567B94D86A0B957A0AA91545EDBC254BBA599004E0009"
+    },
+    "Assets/VirtualHand/Scripts/Runtime/SeatedArmSolver.cs": {
+      "guid": "902c64e6058cc9446ab581d98ffe310d",
+      "sha256": "814C17423CA247FE29B5ABF1A1CE1AD12FC45578A2E2A260EFD9DB9D7A66F20E"
+    },
+    "Assets/VirtualHand/Scripts/Runtime/Body/ElenaWristAligner.cs": {
+      "guid": "f3d1fef9062507f44a646d1923d1bb8f",
+      "sha256": "09B68B0001CBD82B3603B6BEA6A19E69ED3CA2C19F471CF433CB546919CD8E33"
+    },
+    "Assets/VirtualHand/Scripts/Runtime/Body/WristArmInvariantHarness.cs": {
+      "guid": "16fb9c22eb094108a73fb9fa1cf7d1fd",
+      "sha256": "C4495225FBC6767AF03E98E02752E664E7A9A921059F67FA006B0059C4D02089"
+    },
+    "Assets/VirtualHand/Scripts/Runtime/FirstPersonWrist.cs": {
+      "guid": "976520410488d8f4c9554400c8862d32",
+      "sha256": "C8411B2A59E7DB0FE9A247633B6AD529F07D4110E6C891E135F26AA80184290A"
+    },
+    "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbKinematics.cs": {
+      "guid": "3e922977a4a44f9e94e83bbf43dcda9e",
+      "sha256": "4A165DA084E8D39DA0CEC5F0B081DACE14750E68B2DCD77D53BDE616B8598048"
+    },
+    "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs": {
+      "guid": "e9d6d7287bce49dca02e928b8e26325f",
+      "sha256": "41B17A661974F37C40FB0B87C43850DA14E469B06B4561EAE73281C3696EAEDF"
+    },
+    "Assets/VirtualHand/Scripts/Runtime/Interaction/FingerContactStateMachine.cs": {
+      "guid": "753c4152e5670064f82fa0368f4ec8b7",
+      "sha256": "8D6601DD8E62500E3CC40F7125B07958431941C95F311450AA733A6CC75D6034",
+      "ownership": "protected-existing-public-runtime"
+    },
+    "Assets/VirtualHand/Scripts/Runtime/Interaction/FingerContactEvent.cs": {
+      "guid": "58edf7efdc575d545bb04666c6863e5d",
+      "sha256": "F1746B3CB346C5926484F46701CA8D7991C564615A53A5FC8A50FD2A27021584",
+      "ownership": "protected-existing-public-runtime"
+    },
+    "Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs": {
+      "guid": "c7e730ab17a89cb48a858e714b1c7051",
+      "sha256": "8590F06BFE63BBE54D8D5D4FCD57D5FAB4E6A60BCCF812A6388A8099F80CAAA9",
+      "ownership": "protected-existing-public-runtime"
+    },
+    "Assets/VirtualHand/Scripts/Runtime/Input/HandInputRouter.cs": {
+      "guid": "b393d3b6efe89ff4694dd89f6c48c4bc",
+      "sha256": "5E84DC59DCFE7A4A72A7A2519BAEDD6FFC3E4210D9ECECE4EF41A56B8E196E31",
+      "ownership": "protected-existing-public-runtime"
+    }
+  },
+  "acceptanceIntent": "On the saved bilateral Elena rig, submit isolated signed forearm pronation/supination targets through the existing BilateralUpperLimbController, measure actual elbow/forearm and wrist bone rotations and segment lengths, verify opposite side and proximal joints remain stable, and record nonclinical simulated-software evidence.",
+  "createdAssetGuids": {
+    "Assets/VirtualHand/Tests/PlayMode/UpperLimbForearmMotionPlayModeTests.cs": "842b20ed9da949fa812ec460a81b1d1c"
+  }
+}

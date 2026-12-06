@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Passed" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-06 14:27:54Z" end-time="2026-12-06 14:27:55Z" duration="0.0483696">
+  <test-suite type="TestSuite" id="1855" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="750" result="Passed" start-time="2026-12-06 14:27:54Z" end-time="2026-12-06 14:27:55Z" duration="0.048370" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2693" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261206/codex-upper-limb-forearm-r1/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="700" result="Passed" start-time="2026-12-06 14:27:54Z" end-time="2026-12-06 14:27:55Z" duration="0.036894" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="6952" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2694" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="698" result="Passed" start-time="2026-12-06 14:27:54Z" end-time="2026-12-06 14:27:55Z" duration="0.033731" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2695" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="698" result="Passed" start-time="2026-12-06 14:27:54Z" end-time="2026-12-06 14:27:55Z" duration="0.029792" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2697" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="673" result="Passed" start-time="2026-12-06 14:27:54Z" end-time="2026-12-06 14:27:55Z" duration="0.026737" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2574" name="UpperLimbCoreTests" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" testcasecount="41" result="Passed" start-time="2026-12-06 14:27:54Z" end-time="2026-12-06 14:27:55Z" duration="0.022595" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="ParameterizedMethod" id="2582" name="WristQuaternionDecompositionRecoversCalibratedAnatomicalChannels" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.WristQuaternionDecompositionRecoversCalibratedAnatomicalChannels" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-06 14:27:55Z" end-time="2026-12-06 14:27:55Z" duration="0.017161" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2580" name="WristQuaternionDecompositionRecoversCalibratedAnatomicalChannels(Left)" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.WristQuaternionDecompositionRecoversCalibratedAnatomicalChannels(Left)" methodname="WristQuaternionDecompositionRecoversCalibratedAnatomicalChannels" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="886263102" result="Passed" start-time="2026-12-06 14:27:55Z" end-time="2026-12-06 14:27:55Z" duration="0.011918" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2581" name="WristQuaternionDecompositionRecoversCalibratedAnatomicalChannels(Right)" fullname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests.WristQuaternionDecompositionRecoversCalibratedAnatomicalChannels(Right)" methodname="WristQuaternionDecompositionRecoversCalibratedAnatomicalChannels" classname="Neuralife.VirtualHand.Tests.UpperLimbCoreTests" runstate="Runnable" seed="831390190" result="Passed" start-time="2026-12-06 14:27:55Z" end-time="2026-12-06 14:27:55Z" duration="0.000319" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
