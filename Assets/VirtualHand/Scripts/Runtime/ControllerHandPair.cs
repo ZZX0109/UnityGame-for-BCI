@@ -3,7 +3,7 @@ using UnityEngine.XR;
 
 namespace Neuralife.VirtualHand
 {
-    /// <summary>Displays grip poses from the host's active XR runtime. The prefab is a direct child of its tracking space.</summary>
+    /// <summary>Displays measured XR poses and authorized routed wrist poses. The prefab is a direct child of its tracking space.</summary>
     [DefaultExecutionOrder(-10)]
     public sealed class ControllerHandPair : MonoBehaviour
     {
@@ -14,7 +14,10 @@ namespace Neuralife.VirtualHand
         public Transform trackingOrigin;
         [Tooltip("Seated body midline: position is a point on the plane and right is its normal.")]
         public Transform sagittalPlane;
-        public enum PoseSource { Hidden, Controller, Mirror, Tracked }
+        // Keep the original serialized values stable. Authorized denotes a
+        // routed software pose (MANUAL/REPLAY/INFERENCE/ASSISTANCE), never a
+        // measured device pose.
+        public enum PoseSource { Hidden = 0, Controller = 1, Mirror = 2, Tracked = 3, Authorized = 4 }
         public PoseSource LeftSource { get; private set; }
         public PoseSource RightSource { get; private set; }
 
@@ -146,21 +149,40 @@ namespace Neuralife.VirtualHand
             LeftSource = RenderMeasured(SeatedHandSide.Left, left, origin, leftWrist);
             RightSource = RenderMeasured(SeatedHandSide.Right, right, origin, rightWrist);
             if (displayMode != SeatedHandDisplayMode.Mirror || !sagittalPlane || !origin) return;
-            if (LeftSource != PoseSource.Hidden)
+            // A routed software wrist is already an independent command for
+            // that side; the physical Mirror display preference must not
+            // overwrite it with the opposite hand.
+            if (CanMirrorMeasuredSide(LeftSource) &&
+                RightSource != PoseSource.Authorized)
                 RightSource = RenderMirror(SeatedHandSide.Right, leftWrist, origin, rightWrist);
-            else if (RightSource != PoseSource.Hidden)
+            else if (CanMirrorMeasuredSide(RightSource) &&
+                     LeftSource != PoseSource.Authorized)
                 LeftSource = RenderMirror(SeatedHandSide.Left, rightWrist, origin, leftWrist);
             else
             {
-                if (leftWrist) leftWrist.ApplyTrackedPose(Pose.identity, false);
-                if (rightWrist) rightWrist.ApplyTrackedPose(Pose.identity, false);
+                if (LeftSource == PoseSource.Hidden && leftWrist)
+                    leftWrist.ApplyTrackedPose(Pose.identity, false);
+                if (RightSource == PoseSource.Hidden && rightWrist)
+                    rightWrist.ApplyTrackedPose(Pose.identity, false);
             }
         }
+
+        static bool CanMirrorMeasuredSide(PoseSource source) =>
+            source == PoseSource.Controller || source == PoseSource.Tracked;
 
         PoseSource RenderMeasured(SeatedHandSide side, GripSample sample, Transform origin, FirstPersonWrist wrist)
         {
             if (!wrist) return PoseSource.Hidden;
             wrist.trackingSpace = origin;
+            // Explicit software output is an independent authorized pose;
+            // a saved single-hand or Mirror display preference cannot hide it.
+            if (inputRouter && inputRouter.controllerPair == this &&
+                inputRouter.TryGetRoutedWristPose(side, out var routedPose,
+                    out var routedSource, out _, out _) &&
+                routedSource != AuthorizedHandInputSource.Device &&
+                routedSource != AuthorizedHandInputSource.FinalOutput &&
+                wrist.ApplyCalibratedWristPose(routedPose))
+                return PoseSource.Authorized;
             // A pending mirror is updated directly below. Avoid toggling its mesh twice.
             if (displayMode == SeatedHandDisplayMode.Mirror && sagittalPlane && origin &&
                 operatingHand != SeatedHandSide.Unspecified && side != operatingHand) return PoseSource.Hidden;

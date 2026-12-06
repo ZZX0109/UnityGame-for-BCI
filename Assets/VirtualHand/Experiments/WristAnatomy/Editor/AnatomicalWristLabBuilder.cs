@@ -67,6 +67,10 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
             // drives real rigs, so the scene instantiates both prefabs.
             EnsureHand(root, "ElenaHand_L");
             EnsureHand(root, "ElenaHand_R");
+            if (!controller.EnsureWristOutputPath())
+                Debug.LogWarning(
+                    "Anatomical wrist outputs could not be wired; check the " +
+                    "Elena hand prefabs and existing ControllerHandPair.", root);
 
             // the readable display (world-space TextMesh: captured by
             // RenderTexture cameras)
@@ -105,6 +109,8 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
         static void EnsureHand(GameObject root, string name)
         {
             if (root.transform.Find(name) != null) return;
+            var wristOutput = root.transform.Find(name + "_WristOutput");
+            if (wristOutput != null && wristOutput.Find(name) != null) return;
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
                 "Assets/VirtualHand/Prefabs/ElenaFF/" + name + ".prefab");
             if (prefab == null) return;

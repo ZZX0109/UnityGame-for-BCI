@@ -116,7 +116,9 @@ namespace Neuralife.VirtualHand
         {
             ArmState state = HiddenState(source);
             if (!bodyOrigin || !wrist || source == ControllerHandPair.PoseSource.Hidden ||
-                (source != ControllerHandPair.PoseSource.Controller && source != ControllerHandPair.PoseSource.Mirror))
+                (source != ControllerHandPair.PoseSource.Controller &&
+                 source != ControllerHandPair.PoseSource.Mirror &&
+                 source != ControllerHandPair.PoseSource.Authorized))
             {
                 SetOutputRootVisible(outputRoot, false);
                 hasContinuityHint = false;

@@ -590,6 +590,37 @@ namespace Neuralife.VirtualHand
             return true;
         }
 
+        /// <summary>Read-only wrist-only view of the final routed output.
+        /// Avoids copying the 20-channel control array for presentation code.</summary>
+        public bool TryGetRoutedWristPose(SeatedHandSide side, out Pose pose,
+            out AuthorizedHandInputSource source, out long epoch,
+            out long revision)
+        {
+            pose = default;
+            source = default;
+            epoch = revision = 0;
+            if (!isActiveAndEnabled ||
+                (side != SeatedHandSide.Left && side != SeatedHandSide.Right))
+                return false;
+
+            IngressState state = GetSide(side).Ingress;
+            LaneState final = state.Lane(AuthorizedHandInputSource.FinalOutput);
+            if (!final.Active || !final.HasWrist)
+                return false;
+
+            source = state.WristSource;
+            LaneState wristLane = state.Lane(source);
+            if (wristLane == null || source == AuthorizedHandInputSource.FinalOutput)
+            {
+                source = default;
+                return false;
+            }
+            pose = new Pose(final.WristPositionM, final.WristRotation);
+            epoch = wristLane?.RoutedEpoch ?? 0;
+            revision = wristLane?.RoutedRevision ?? 0;
+            return true;
+        }
+
         internal void ClearIntentLanes(SeatedHandSide side)
         {
             if (side != SeatedHandSide.Left && side != SeatedHandSide.Right)

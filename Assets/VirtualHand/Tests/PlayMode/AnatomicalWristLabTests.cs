@@ -37,10 +37,14 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(_lab.demo, Is.Not.Null,
                 "the saved scene wires the accepted demo controller " +
                 "(the ONLY write path)");
-            Assert.That(_root.transform.Find("ElenaHand_L"), Is.Not.Null,
-                "the saved scene instantiates the LEFT Elena hand");
-            Assert.That(_root.transform.Find("ElenaHand_R"), Is.Not.Null,
-                "the saved scene instantiates the RIGHT Elena hand");
+            Assert.That(_lab.EnsureWristOutputPath(), Is.True,
+                "both Elena wrists are wired to the existing output presenter");
+            var pair = _root.GetComponent<ControllerHandPair>();
+            Assert.That(pair, Is.Not.Null);
+            Assert.That(_root.GetComponent<HandInputRouter>().controllerPair,
+                Is.SameAs(pair), "the Router owns the wrist presenter");
+            Assert.That(pair.leftWrist.visualRoot.name, Is.EqualTo("ElenaHand_L"));
+            Assert.That(pair.rightWrist.visualRoot.name, Is.EqualTo("ElenaHand_R"));
 
             // r1: the accepted demo session must be IN JointControl with a
             // MANUAL grant before SubmitWrist can accept anything — the
@@ -60,6 +64,47 @@ namespace Neuralife.VirtualHand.Tests
             yield return null;
         }
 
+        IEnumerator WaitForRouterOutput(SeatedHandSide side)
+        {
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while (_lab.LastRefusal(side) == "readback-pending" &&
+                   Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.That(_lab.LastRefusal(side), Is.EqualTo("none"),
+                "the authorized chain published the accepted wrist revision");
+            Assert.That(_lab.TryGetManualRouterWristPose(side, out _, out _, out _),
+                Is.True, "the routed output is a MANUAL source");
+        }
+
+        IEnumerator WaitForRouterPosition(SeatedHandSide side,
+                                          Vector3 expectedPosition)
+        {
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while (Time.realtimeSinceStartup < deadline)
+            {
+                if (_lab.TryGetManualRouterWristPose(side, out var routed,
+                        out _, out _) &&
+                    Vector3.Distance(routed.position, expectedPosition) < 0.0001f)
+                    yield break;
+                yield return null;
+            }
+            Assert.Fail("the Router did not publish the requested wrist position");
+        }
+
+        IEnumerator WaitForPresentedPose(SeatedHandSide side, Pose expected)
+        {
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while (Time.realtimeSinceStartup < deadline)
+            {
+                if (_lab.TryGetActualWristPose(side, out var actual) &&
+                    Vector3.Distance(actual.position, expected.position) < 0.0001f &&
+                    Quaternion.Angle(actual.rotation, expected.rotation) < 0.1f)
+                    yield break;
+                yield return null;
+            }
+            Assert.Fail("the Elena wrist presenter did not apply the routed pose");
+        }
+
         [UnityTest]
         public IEnumerator UnplannedMixedAngles_Accepted_ReadbackHonest()
         {
@@ -72,7 +117,11 @@ namespace Neuralife.VirtualHand.Tests
                 "the composed quaternion is accepted by the authorized " +
                 "SubmitWrist path; refusal=[" +
                 _lab.LastRefusal(SeatedHandSide.Right) + "]");
-            yield return null;
+            yield return WaitForRouterOutput(SeatedHandSide.Right);
+            Assert.That(_lab.TryGetManualRouterWristPose(
+                SeatedHandSide.Right, out var routerPose, out long epoch,
+                out long revision), Is.True);
+            yield return WaitForPresentedPose(SeatedHandSide.Right, routerPose);
 
             var readback = _lab.AcceptedReadback(SeatedHandSide.Right);
             Assert.That(readback, Is.Not.Null,
@@ -94,6 +143,63 @@ namespace Neuralife.VirtualHand.Tests
                 "the accepted PS matches the target within 1 degree");
             Assert.That(readback.Value.ResidualRad, Is.LessThan(0.01),
                 "the reconstruction residual is tiny");
+            Assert.That(epoch, Is.GreaterThan(0));
+            Assert.That(revision, Is.GreaterThan(0));
+            Assert.That(_lab.TryGetActualWristPose(
+                SeatedHandSide.Right, out var actualPose), Is.True,
+                "the Elena wrist presenter exposes its actual Transform pose");
+            Assert.That(Vector3.Distance(actualPose.position, routerPose.position),
+                Is.LessThan(0.0001f), "Router and Elena positions agree");
+            Assert.That(Quaternion.Angle(actualPose.rotation, routerPose.rotation),
+                Is.LessThan(0.1f), "Router and Elena rotations agree");
+            Assert.That(_lab.ActualReadback(SeatedHandSide.Right), Is.Not.Null,
+                "the actual Elena pose is decomposed separately from Router acceptance");
+            Assert.That(_lab.RouterReadbackStatus(SeatedHandSide.Right),
+                Does.Contain("MANUAL"));
+        }
+
+        [UnityTest]
+        public IEnumerator WristOutput_PreservesPositionAndFingerChannels()
+        {
+            var side = SeatedHandSide.Left;
+            var controls = new float[20];
+            for (int i = 0; i < controls.Length; i++)
+                controls[i] = 0.1f + i * 0.04f;
+            Assert.That(_lab.demo.SubmitManual(
+                NeuralifeDemoController.DemoHand.Left, controls), Is.True);
+
+            var requestedPosition = new Vector3(-0.27f, 0.18f, 0.42f);
+            Assert.That(_lab.demo.SubmitWrist(
+                NeuralifeDemoController.DemoHand.Left, requestedPosition,
+                Quaternion.identity), Is.True);
+            yield return WaitForRouterPosition(side, requestedPosition);
+            Assert.That(_lab.demo.TryGetSnapshot(side, out var before), Is.True);
+            Assert.That(before.HasWrist, Is.True);
+            Assert.That(before.ComposedControls20, Is.Not.Null);
+            var beforeControls = before.ComposedControls20;
+
+            _lab.SetNextSide(side);
+            Assert.That(_lab.SetAnatomicalAngles(11.0, -7.0, 25.0), Is.True);
+            Assert.That(_lab.SubmitNext(), Is.True,
+                "the anatomical wrist command is accepted through SubmitWrist");
+            yield return WaitForRouterOutput(side);
+            Assert.That(_lab.TryGetManualRouterWristPose(
+                side, out var routedPose, out _, out _), Is.True);
+            yield return WaitForPresentedPose(side, routedPose);
+
+            Assert.That(_lab.demo.TryGetSnapshot(side, out var after), Is.True);
+            Assert.That(Vector3.Distance(after.WristPositionM, requestedPosition),
+                Is.LessThan(0.0001f), "the current wrist position is preserved");
+            Assert.That(after.ComposedControls20, Is.EqualTo(beforeControls),
+                "the wrist command leaves all 20 finger channels unchanged");
+            Assert.That(_lab.TryGetActualWristPose(side, out var actual), Is.True);
+            Assert.That(Vector3.Distance(actual.position, requestedPosition),
+                Is.LessThan(0.0001f), "Elena receives the preserved position");
+            Assert.That(Quaternion.Angle(actual.rotation, after.WristRotationXyzw),
+                Is.LessThan(0.1f), "Elena receives the accepted rotation");
+            Assert.That(_root.GetComponent<ControllerHandPair>().LeftSource,
+                Is.EqualTo(ControllerHandPair.PoseSource.Authorized),
+                "software output remains labelled as authorized software input");
         }
 
         [UnityTest]
@@ -103,14 +209,14 @@ namespace Neuralife.VirtualHand.Tests
             _lab.SetNextSide(SeatedHandSide.Right);
             Assert.That(_lab.SetAnatomicalAngles(15.0, 0.0, 0.0), Is.True);
             Assert.That(_lab.SubmitNext(), Is.True);
-            yield return null;
+            yield return WaitForRouterOutput(SeatedHandSide.Right);
 
             // then LEFT with a different angle — the right side's state
             // must stay independent (side-specific slots).
             _lab.SetNextSide(SeatedHandSide.Left);
             Assert.That(_lab.SetAnatomicalAngles(-25.0, 10.0, 45.0), Is.True);
             Assert.That(_lab.SubmitNext(), Is.True);
-            yield return null;
+            yield return WaitForRouterOutput(SeatedHandSide.Left);
 
             var left = _lab.AcceptedReadback(SeatedHandSide.Left);
             var right = _lab.AcceptedReadback(SeatedHandSide.Right);
@@ -131,6 +237,7 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(_lab.SetAnatomicalAngles(5.0, 5.0, 5.0), Is.True);
             Assert.That(_lab.SubmitNext(), Is.True,
                 "repeated side switching is accepted");
+            yield return WaitForRouterOutput(SeatedHandSide.Right);
         }
 
         [UnityTest]
@@ -139,26 +246,42 @@ namespace Neuralife.VirtualHand.Tests
             _lab.SetNextSide(SeatedHandSide.Right);
             Assert.That(_lab.SetAnatomicalAngles(30.0, -10.0, 60.0), Is.True);
             Assert.That(_lab.SubmitNext(), Is.True);
-            yield return null;
+            yield return WaitForRouterOutput(SeatedHandSide.Right);
 
             Assert.That(_lab.SavePose(SeatedHandSide.Right, out string slot),
                 Is.True, "the pose is saved into a named slot");
 
-            // move the side elsewhere
-            Assert.That(_lab.SetAnatomicalAngles(0.0, 0.0, 0.0), Is.True);
-            Assert.That(_lab.SubmitNext(), Is.True);
-            yield return null;
+            // Move the wrist to a different physical position through the
+            // accepted route; restoring angles must preserve this position.
+            var movedPosition = new Vector3(0.31f, 0.22f, -0.19f);
+            Assert.That(_lab.demo.SubmitWrist(
+                NeuralifeDemoController.DemoHand.Right, movedPosition,
+                Quaternion.identity), Is.True);
+            yield return WaitForRouterPosition(SeatedHandSide.Right, movedPosition);
 
             // restore: the saved angles return AND are re-submitted
             Assert.That(_lab.RestorePose(SeatedHandSide.Right, slot),
                 Is.True, "the saved pose restores through the authorized path");
-            yield return null;
+            yield return WaitForRouterOutput(SeatedHandSide.Right);
+            Assert.That(_lab.TryGetManualRouterWristPose(
+                SeatedHandSide.Right, out var restoredPose, out _, out _), Is.True);
+            yield return WaitForPresentedPose(SeatedHandSide.Right, restoredPose);
             var readback = _lab.AcceptedReadback(SeatedHandSide.Right);
             Assert.That(readback, Is.Not.Null);
             Assert.That(
                 readback.Value.PronationSupinationRad * 180.0 / System.Math.PI,
                 Is.EqualTo(60.0).Within(1.0),
                 "the restored PS matches the saved pose");
+            Assert.That(_lab.demo.TryGetSnapshot(SeatedHandSide.Right,
+                out var restored), Is.True);
+            Assert.That(Vector3.Distance(restored.WristPositionM, movedPosition),
+                Is.LessThan(0.0001f),
+                "restoring saved angles preserves the current wrist position");
+            Assert.That(_lab.TryGetActualWristPose(SeatedHandSide.Right,
+                out var actual), Is.True);
+            Assert.That(Vector3.Distance(actual.position, movedPosition),
+                Is.LessThan(0.0001f),
+                "the Elena output remains at the moved position");
 
             // unknown slots are refused
             Assert.That(_lab.RestorePose(SeatedHandSide.Right, "no-such-slot"),
@@ -173,7 +296,7 @@ namespace Neuralife.VirtualHand.Tests
             _lab.SetNextSide(SeatedHandSide.Right);
             Assert.That(_lab.SetAnatomicalAngles(10.0, 0.0, 0.0), Is.True);
             Assert.That(_lab.SubmitNext(), Is.True);
-            yield return null;
+            yield return WaitForRouterOutput(SeatedHandSide.Right);
             var lastGood = _lab.AcceptedReadback(SeatedHandSide.Right);
 
             // 200 degrees per channel is far outside the 135-degree ROM cone
@@ -207,7 +330,10 @@ namespace Neuralife.VirtualHand.Tests
             _lab.SetNextSide(SeatedHandSide.Right);
             Assert.That(_lab.SetAnatomicalAngles(20.0, 0.0, 0.0), Is.True);
             Assert.That(_lab.SubmitNext(), Is.True);
-            yield return null;
+            yield return WaitForRouterOutput(SeatedHandSide.Right);
+            Assert.That(_lab.TryGetManualRouterWristPose(
+                SeatedHandSide.Right, out var routedPose, out _, out _), Is.True);
+            yield return WaitForPresentedPose(SeatedHandSide.Right, routedPose);
             var status = _lab.ReadableStatus();
             Assert.That(status, Does.Contain("MANUAL"),
                 "the provenance label is MANUAL software command");
@@ -215,124 +341,8 @@ namespace Neuralife.VirtualHand.Tests
                 "the axis provenance is explicitly labelled");
             Assert.That(status, Does.Contain("accepted"),
                 "the status shows the accepted readback");
-        }        // ---- r2 (review hour17): ACTUAL readback from the chain --------
-
-        /// <summary>r2: the readback is ASYNCHRONOUS - the authorized chain
-        /// publishes the accepted frame on a later tick. Wait for it.</summary>
-        IEnumerator WaitReadback(SeatedHandSide side)
-        {
-            float deadline = Time.realtimeSinceStartup + 5f;
-            while (_lab.LastRefusal(side) == "readback-pending" &&
-                   Time.realtimeSinceStartup < deadline)
-                yield return null;
-            Assert.That(_lab.LastRefusal(side), Is.EqualTo("none"),
-                "the authorized chain published the accepted wrist frame");
-        }
-
-        [UnityTest]
-        public IEnumerator ActualReadback_ComesFromAuthorizedChain_NotCommand()
-        {
-            // r2: submit two DIFFERENT poses; after each, the readback must
-            // match the ACCEPTED chain snapshot (rotation and position) -
-            // the position must be the chain's, not the hardcoded default.
-            _lab.SetNextSide(SeatedHandSide.Right);
-            Assert.That(_lab.SetAnatomicalAngles(0, 0, 0), Is.True);
-            Assert.That(_lab.SubmitNext(), Is.True, "first submit accepted");
-            yield return WaitReadback(SeatedHandSide.Right);
-            var first = _lab.ActualPositionReadback(SeatedHandSide.Right);
-            Assert.That(first, Is.Not.Null,
-                "the chain snapshot's position is exposed as ACTUAL");
-            Assert.That(first.Value, Is.Not.EqualTo(Vector3.zero),
-                "the ACTUAL position is a real submitted position, not zero");
-            // the position stays the chain's own on the NEXT submit too:
-            // submit a different rotation and compare the two readbacks
-            Assert.That(_lab.SetAnatomicalAngles(15, 0, 0), Is.True);
-            Assert.That(_lab.SubmitNext(), Is.True, "second submit accepted");
-
-            // a different wrist rotation: the position must NOT teleport
-            // to a hardcoded value; it stays the chain's own
-            Assert.That(_lab.SetAnatomicalAngles(15, 0, 0), Is.True);
-            Assert.That(_lab.SubmitNext(), Is.True, "second submit accepted");
-            yield return WaitReadback(SeatedHandSide.Right);
-            var second = _lab.ActualPositionReadback(SeatedHandSide.Right);
-            Assert.That(Vector3.Distance(second.Value, first.Value),
-                Is.LessThan(1e-6f),
-                "the position persists from the chain, not from a constant");
-            yield return null;
-        }
-
-        [UnityTest]
-        public IEnumerator FingerWristDecoupling_UnderDifferentWristPositions()
-        {
-            // r2: move the wrist to TWO different positions; after each,
-            // the finger channels stay the operator's own (decoupling)
-            // and the accepted readback tracks each new position.
-            _lab.SetNextSide(SeatedHandSide.Right);
-            Assert.That(_lab.SetAnatomicalAngles(0, 0, 0), Is.True);
-            Assert.That(_lab.SubmitNext(), Is.True);
-            yield return WaitReadback(SeatedHandSide.Right);
-            var fingersBefore = _lab.demo.Controls(NeuralifeDemoController.DemoHand.Right);
-
-            Assert.That(_lab.SetAnatomicalAngles(25, 0, 0), Is.True);
-            Assert.That(_lab.SubmitNext(), Is.True);
-            yield return WaitReadback(SeatedHandSide.Right);
-            var firstPos = _lab.ActualPositionReadback(SeatedHandSide.Right);
-
-            // physically move the wrist: a different position, same fingers
-            Assert.That(_lab.demo.SubmitWrist(
-                NeuralifeDemoController.DemoHand.Right,
-                firstPos.Value + new Vector3(0.02f, 0.01f, 0f),
-                Quaternion.identity), Is.True,
-                "the wrist moves to a second position");
-            for (int i = 0; i < 3; i++) yield return null;
-            var fingersAfter = _lab.demo.Controls(NeuralifeDemoController.DemoHand.Right);
-
-            Assert.That(fingersAfter, Is.EqualTo(fingersBefore),
-                "the 20 finger channels survive the wrist move unchanged");
-            // the manual move happened OUTSIDE the lab: mark the readback
-            // pending so the refresh pulls the NEW chain position
-            _lab.MarkReadbackPending(SeatedHandSide.Right);
-            _lab.RefreshAllReadbacks();
-            yield return WaitReadback(SeatedHandSide.Right);
-            var movedPos = _lab.ActualPositionReadback(SeatedHandSide.Right);
-            Assert.That((movedPos.Value - firstPos.Value).magnitude,
-                Is.GreaterThan(0.01f),
-                "the second accepted position is genuinely different");
-            yield return null;
-        }
-
-        [UnityTest]
-        public IEnumerator SaveRestore_HoldsAcrossDifferentWristPositions()
-        {
-            // r2: save at wrist position A, move to B, restore - the
-            // restored pose must be the SAVED pose (angles) AND the
-            // current chain position must reflect B's acceptance, not A's.
-            _lab.SetNextSide(SeatedHandSide.Right);
-            Assert.That(_lab.SetAnatomicalAngles(10, 0, 0), Is.True);
-            Assert.That(_lab.SubmitNext(), Is.True);
-            yield return WaitReadback(SeatedHandSide.Right);
-            Assert.That(_lab.SavePose(SeatedHandSide.Right, out var slot), Is.True,
-                "the pose saves under a slot id");
-
-            Assert.That(_lab.SetAnatomicalAngles(30, 5, 0), Is.True);
-            Assert.That(_lab.SubmitNext(), Is.True);
-            yield return WaitReadback(SeatedHandSide.Right);
-            var posAtB = _lab.ActualPositionReadback(SeatedHandSide.Right);
-
-            Assert.That(_lab.RestorePose(SeatedHandSide.Right, slot), Is.True,
-                "the restore replays the saved angles");
-            yield return WaitReadback(SeatedHandSide.Right);
-            var restored = _lab.AcceptedReadback(SeatedHandSide.Right);
-            Assert.That(restored, Is.Not.Null);
-            Assert.That(restored.Value.FlexionExtensionRad,
-                Is.EqualTo(10.0 * System.Math.PI / 180.0).Within(1e-4),
-                "the saved FE angle is the one restored");
-            var posAfterRestore = _lab.ActualPositionReadback(SeatedHandSide.Right);
-            Assert.That((posAfterRestore.Value - posAtB.Value).magnitude,
-                Is.LessThan(0.05f),
-                "the restore does not teleport the wrist away from the " +
-                "current chain position");
-            yield return null;
+            Assert.That(status, Does.Contain("Elena actual"),
+                "the status also shows the actual presented skeleton readback");
         }
     }
 }

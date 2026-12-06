@@ -237,6 +237,18 @@ namespace Neuralife.VirtualHand
                    inputRouter.TryGetAuthorizedInputSnapshot(side, out snapshot);
         }
 
+        /// <summary>Read-only wrist-only view of the final routed output.</summary>
+        public bool TryGetRoutedWristPose(SeatedHandSide side, out Pose pose,
+            out AuthorizedHandInputSource source, out long epoch,
+            out long revision)
+        {
+            pose = default;
+            source = default;
+            epoch = revision = 0;
+            return inputRouter && inputRouter.TryGetRoutedWristPose(side,
+                out pose, out source, out epoch, out revision);
+        }
+
         /// <summary>
         /// Attach a source expressed in this host's tracking-origin space. Only the device
         /// integration may opt into contact by attesting a measured source.
