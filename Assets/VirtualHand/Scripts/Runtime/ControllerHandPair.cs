@@ -176,12 +176,16 @@ namespace Neuralife.VirtualHand
             wrist.trackingSpace = origin;
             // Explicit software output is an independent authorized pose;
             // a saved single-hand or Mirror display preference cannot hide it.
-            if (inputRouter && inputRouter.controllerPair == this &&
-                inputRouter.TryGetRoutedWristPose(side, out var routedPose,
-                    out var routedSource, out _, out _) &&
-                routedSource != AuthorizedHandInputSource.Device &&
-                routedSource != AuthorizedHandInputSource.FinalOutput &&
-                wrist.ApplyCalibratedWristPose(routedPose))
+            if (inputRouter && inputRouter.isActiveAndEnabled &&
+                inputRouter.controllerPair == this &&
+                inputRouter.TryGetAuthorizedInputSnapshot(side,
+                    out var routedSnapshot) &&
+                routedSnapshot.Active && routedSnapshot.HasWrist &&
+                routedSnapshot.WristSource != AuthorizedHandInputSource.Device &&
+                routedSnapshot.WristSource != AuthorizedHandInputSource.FinalOutput &&
+                wrist.ApplyCalibratedWristPose(new Pose(
+                    routedSnapshot.WristPositionM,
+                    routedSnapshot.WristRotationXyzw)))
                 return PoseSource.Authorized;
             // A pending mirror is updated directly below. Avoid toggling its mesh twice.
             if (displayMode == SeatedHandDisplayMode.Mirror && sagittalPlane && origin &&

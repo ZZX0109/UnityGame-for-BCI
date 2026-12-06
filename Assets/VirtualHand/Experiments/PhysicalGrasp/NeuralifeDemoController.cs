@@ -518,18 +518,6 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             return _host != null && _host.TryGetAuthorizedInputSnapshot(side, out snapshot);
         }
 
-        /// <summary>Read-only wrist-only view of the final routed output.</summary>
-        public bool TryGetRoutedWristPose(SeatedHandSide side, out Pose pose,
-            out AuthorizedHandInputSource source, out long epoch,
-            out long revision)
-        {
-            pose = default;
-            source = default;
-            epoch = revision = 0;
-            return _host != null && _host.TryGetRoutedWristPose(side,
-                out pose, out source, out epoch, out revision);
-        }
-
         public bool EnterReplayScenario(int index)
         {
             if (CurrentMode == DemoMode.PhysicalGraspReplay && _physicalLab != null)

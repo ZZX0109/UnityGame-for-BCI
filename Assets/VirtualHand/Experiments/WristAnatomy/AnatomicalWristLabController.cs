@@ -67,6 +67,7 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
         readonly SideState _right = new SideState();
         SeatedHandSide _nextSide = SeatedHandSide.Right;
         ControllerHandPair _wristPair;
+        HandInputRouter _inputRouter;
         Transform _trackingOrigin;
         bool _wristOutputReady;
 
@@ -103,6 +104,7 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
             if (demo == null || router == null)
                 return false;
 
+            _inputRouter = router;
             _trackingOrigin = transform;
             EnsureInitialBilateralLayout();
             _wristPair = GetComponent<ControllerHandPair>();
@@ -262,6 +264,54 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
             return true;
         }
 
+        /// <summary>Reads the final routed wrist pose and the routed version
+        /// of its source lane through the existing authorized input snapshot.</summary>
+        bool TryGetRoutedWristPose(SeatedHandSide side, out Pose pose,
+            out AuthorizedHandInputSource source, out long epoch,
+            out long revision)
+        {
+            pose = default;
+            source = default;
+            epoch = revision = 0;
+            if (demo == null || _inputRouter == null ||
+                !_inputRouter.isActiveAndEnabled ||
+                !demo.TryGetSnapshot(side, out var snapshot) ||
+                !snapshot.Active || !snapshot.HasWrist)
+                return false;
+
+            source = snapshot.WristSource;
+            if (source == AuthorizedHandInputSource.FinalOutput ||
+                !TryGetLaneSnapshot(snapshot, source, out var sourceLane))
+            {
+                source = default;
+                return false;
+            }
+
+            pose = new Pose(snapshot.WristPositionM,
+                snapshot.WristRotationXyzw);
+            epoch = sourceLane.RoutedEpoch;
+            revision = sourceLane.RoutedRevision;
+            return true;
+        }
+
+        static bool TryGetLaneSnapshot(AuthorizedHandInputSnapshot snapshot,
+            AuthorizedHandInputSource source,
+            out AuthorizedHandInputLaneSnapshot lane)
+        {
+            lane = default;
+            var lanes = snapshot.Lanes;
+            if (lanes == null)
+                return false;
+            for (int i = 0; i < lanes.Length; i++)
+            {
+                if (lanes[i].Source != source)
+                    continue;
+                lane = lanes[i];
+                return true;
+            }
+            return false;
+        }
+
         /// <summary>Returns the current MANUAL wrist pose from the authorized
         /// Router snapshot, including its accepted epoch and revision.</summary>
         public bool TryGetManualRouterWristPose(SeatedHandSide side,
@@ -269,7 +319,7 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
         {
             pose = default;
             epoch = revision = 0;
-            if (demo == null || !demo.TryGetRoutedWristPose(side, out pose,
+            if (!TryGetRoutedWristPose(side, out pose,
                     out var source, out epoch, out revision) ||
                 source != AuthorizedHandInputSource.Manual ||
                 !IsFinite(pose.position) || !IsFinite(pose.rotation))
@@ -281,7 +331,7 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
                                        out Vector3 position)
         {
             position = default;
-            if (demo != null && demo.TryGetRoutedWristPose(side, out var routed,
+            if (TryGetRoutedWristPose(side, out var routed,
                     out _, out _, out _) && IsFinite(routed.position))
             {
                 position = routed.position;
@@ -300,7 +350,7 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
             var state = Side(side);
             var mapper = MapperFor(side);
             if (mapper == null || demo == null ||
-                !demo.TryGetRoutedWristPose(side, out var routedPose,
+                !TryGetRoutedWristPose(side, out var routedPose,
                     out var source, out long epoch, out long revision))
             {
                 state.RouterReadbackStatus = "no active MANUAL wrist output";
@@ -483,7 +533,7 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
                 Quaternion command = mapper.ComposeCommand(pose);
                 long priorEpoch = s.LastAcceptedEpoch;
                 long priorRevision = s.LastAcceptedRevision;
-                if (demo.TryGetRoutedWristPose(_nextSide, out _, out _,
+                if (TryGetRoutedWristPose(_nextSide, out _, out _,
                         out long routedEpoch, out long routedRevision))
                 {
                     priorEpoch = routedEpoch;
