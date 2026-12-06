@@ -117,6 +117,8 @@ namespace Neuralife.VirtualHand.UpperLimb
         bool _rightHandControlsActive;
         bool _leftHasIkTarget;
         bool _rightHasIkTarget;
+        bool _leftTracksSpatialTarget;
+        bool _rightTracksSpatialTarget;
         bool _motionPaused;
         bool _leftInputFaulted;
         bool _rightInputFaulted;
@@ -556,6 +558,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 _leftLimitMask = limitMask;
                 _leftReady = true;
                 _leftHasIkTarget = false;
+                _leftTracksSpatialTarget = false;
                 _leftIkResult = default;
                 _leftIkStatus = UpperLimbIkStatus.InvalidInput;
             }
@@ -565,6 +568,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 _rightLimitMask = limitMask;
                 _rightReady = true;
                 _rightHasIkTarget = false;
+                _rightTracksSpatialTarget = false;
                 _rightIkResult = default;
                 _rightIkStatus = UpperLimbIkStatus.InvalidInput;
             }
@@ -742,6 +746,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 _leftLimitMask = limitMask;
                 _leftReady = true;
                 _leftHasIkTarget = true;
+                _leftTracksSpatialTarget = false;
                 _leftIkReferenceTarget = targetReferenceM;
                 _leftIkReferenceRotation = targetReferenceRotation;
                 _leftIkTarget = targetCurrentBodyM;
@@ -756,6 +761,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             _rightLimitMask = limitMask;
             _rightReady = true;
             _rightHasIkTarget = true;
+            _rightTracksSpatialTarget = false;
             _rightIkReferenceTarget = targetReferenceM;
             _rightIkReferenceRotation = targetReferenceRotation;
             _rightIkTarget = targetCurrentBodyM;
@@ -766,14 +772,27 @@ namespace Neuralife.VirtualHand.UpperLimb
             return StoreJointInputMetadata(side, accepted, default, string.Empty);
         }
 
+        /// <summary>
+        /// Reaches the configured spatial target and follows its live transform
+        /// until a joint or explicit wrist target replaces it or motion is cancelled.
+        /// </summary>
         public bool TryReachSpatialTarget(SeatedHandSide side, out UpperLimbIkResult result)
         {
             result = default;
-            Transform target = side == SeatedHandSide.Left ? leftSpatialTarget :
-                side == SeatedHandSide.Right ? rightSpatialTarget : null;
+            if (side != SeatedHandSide.Left && side != SeatedHandSide.Right)
+            {
+                RejectInput(side, "Spatial target reaching requires an explicit left or right side.");
+                return false;
+            }
+            Transform target = side == SeatedHandSide.Left ? leftSpatialTarget : rightSpatialTarget;
             if (!target || !bodySpace)
             {
                 RejectInput(side, "No spatial target is configured for this side.");
+                return false;
+            }
+            if (!IsFinite(target.position) || !target.rotation.IsFinite())
+            {
+                RejectInput(side, "The configured spatial target has a non-finite position or rotation.");
                 return false;
             }
             UpperLimbTargetReferenceFrame referenceFrame = GetTargetReferenceFrame();
@@ -783,15 +802,11 @@ namespace Neuralife.VirtualHand.UpperLimb
                 return false;
             }
             Vector3 targetBody = referenceFrame.ToReferencePosition(target.position);
-            Transform wrist = side == SeatedHandSide.Left ? bodyController.leftWrist :
-                side == SeatedHandSide.Right ? bodyController.rightWrist : null;
-            if (!wrist)
-            {
-                RejectInput(side, "The selected side has no bound wrist transform.");
+            Quaternion targetRotationReference = referenceFrame.ToReferenceRotation(target.rotation);
+            if (!TrySetWristTarget(side, targetBody, targetRotationReference, out result))
                 return false;
-            }
-            Quaternion targetRotationBody = referenceFrame.ToReferenceRotation(wrist.rotation);
-            return TrySetWristTarget(side, targetBody, targetRotationBody, out result);
+            SetTracksSpatialTarget(side, true);
+            return true;
         }
 
         /// <summary>
@@ -932,6 +947,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             _leftVelocity = _rightVelocity = default;
             _leftAcceleration = _rightAcceleration = default;
             _leftHasIkTarget = _rightHasIkTarget = false;
+            _leftTracksSpatialTarget = _rightTracksSpatialTarget = false;
             _leftIkResult = _rightIkResult = default;
             _leftReady = _rightReady = true;
             if (leftAssistanceChanged) EmitAssistanceChanged(SeatedHandSide.Left);
@@ -1051,6 +1067,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             _rightLimitMask = romProfile.GetLimitMask(savedRight);
             _leftReady = _rightReady = true;
             _leftHasIkTarget = _rightHasIkTarget = false;
+            _leftTracksSpatialTarget = _rightTracksSpatialTarget = false;
             _leftIkResult = _rightIkResult = default;
             leftControls20 = (float[])snapshot.leftHandControls20.Clone();
             rightControls20 = (float[])snapshot.rightHandControls20.Clone();
@@ -1072,13 +1089,25 @@ namespace Neuralife.VirtualHand.UpperLimb
 
             UpperLimbTargetReferenceFrame previousReference = GetTargetReferenceFrame();
             Vector3 leftWorldTarget = _leftHasIkTarget && previousReference.IsFinite
-                ? previousReference.ToWorldPosition(_leftIkReferenceTarget) : Vector3.zero;
+                ? (_leftTracksSpatialTarget && leftSpatialTarget
+                    ? leftSpatialTarget.position
+                    : previousReference.ToWorldPosition(_leftIkReferenceTarget))
+                : Vector3.zero;
             Quaternion leftWorldRotation = _leftHasIkTarget && previousReference.IsFinite
-                ? previousReference.ToWorldRotation(_leftIkReferenceRotation) : Quaternion.identity;
+                ? (_leftTracksSpatialTarget && leftSpatialTarget
+                    ? leftSpatialTarget.rotation
+                    : previousReference.ToWorldRotation(_leftIkReferenceRotation))
+                : Quaternion.identity;
             Vector3 rightWorldTarget = _rightHasIkTarget && previousReference.IsFinite
-                ? previousReference.ToWorldPosition(_rightIkReferenceTarget) : Vector3.zero;
+                ? (_rightTracksSpatialTarget && rightSpatialTarget
+                    ? rightSpatialTarget.position
+                    : previousReference.ToWorldPosition(_rightIkReferenceTarget))
+                : Vector3.zero;
             Quaternion rightWorldRotation = _rightHasIkTarget && previousReference.IsFinite
-                ? previousReference.ToWorldRotation(_rightIkReferenceRotation) : Quaternion.identity;
+                ? (_rightTracksSpatialTarget && rightSpatialTarget
+                    ? rightSpatialTarget.rotation
+                    : previousReference.ToWorldRotation(_rightIkReferenceRotation))
+                : Quaternion.identity;
 
             trunkMode = mode;
             UpperLimbTargetReferenceFrame nextReference = GetTargetReferenceFrame();
@@ -1274,6 +1303,16 @@ namespace Neuralife.VirtualHand.UpperLimb
             bool isActive = isLeft ? _leftHasIkTarget : _rightHasIkTarget;
             if (!isActive || !bodyController || !bodySpace)
                 return true;
+            bool tracksSpatialTarget = isLeft
+                ? _leftTracksSpatialTarget : _rightTracksSpatialTarget;
+            Transform spatialTarget = isLeft ? leftSpatialTarget : rightSpatialTarget;
+            if (tracksSpatialTarget && (!spatialTarget ||
+                !IsFinite(spatialTarget.position) || !spatialTarget.rotation.IsFinite()))
+            {
+                CancelSpatialTargetFollow(side,
+                    "The active spatial target was lost or became invalid; the arm was held at its current pose.");
+                return false;
+            }
             if (side != SeatedHandSide.Left && side != SeatedHandSide.Right ||
                 !bodyController.TryGetUpperLimbGeometry(side, out UpperLimbArmGeometry geometry))
             {
@@ -1287,8 +1326,12 @@ namespace Neuralife.VirtualHand.UpperLimb
                 RejectInput(side, "The active wrist target has an invalid reference frame.");
                 return false;
             }
-            Vector3 referenceTarget = isLeft ? _leftIkReferenceTarget : _rightIkReferenceTarget;
-            Quaternion referenceRotation = isLeft ? _leftIkReferenceRotation : _rightIkReferenceRotation;
+            Vector3 referenceTarget = tracksSpatialTarget
+                ? referenceFrame.ToReferencePosition(spatialTarget.position)
+                : isLeft ? _leftIkReferenceTarget : _rightIkReferenceTarget;
+            Quaternion referenceRotation = tracksSpatialTarget
+                ? referenceFrame.ToReferenceRotation(spatialTarget.rotation)
+                : isLeft ? _leftIkReferenceRotation : _rightIkReferenceRotation;
             Vector3 targetWorld = referenceFrame.ToWorldPosition(referenceTarget);
             Quaternion targetWorldRotation = referenceFrame.ToWorldRotation(referenceRotation);
             Vector3 targetBody = UpperLimbCoordinateFrames.WorldToBodyPosition(bodySpace, targetWorld);
@@ -1316,6 +1359,11 @@ namespace Neuralife.VirtualHand.UpperLimb
                 bool assistanceChanged = StoreJointInputMetadata(
                     SeatedHandSide.Left, result.jointAngles, default, string.Empty);
                 _leftIkTarget = targetBody;
+                if (tracksSpatialTarget)
+                {
+                    _leftIkReferenceTarget = referenceTarget;
+                    _leftIkReferenceRotation = referenceRotation;
+                }
                 _leftIkRotation = targetRotationBody;
                 _leftReachableIkTarget = result.reachableWristBodyM;
                 _leftIkResult = result;
@@ -1329,6 +1377,11 @@ namespace Neuralife.VirtualHand.UpperLimb
                 bool assistanceChanged = StoreJointInputMetadata(
                     SeatedHandSide.Right, result.jointAngles, default, string.Empty);
                 _rightIkTarget = targetBody;
+                if (tracksSpatialTarget)
+                {
+                    _rightIkReferenceTarget = referenceTarget;
+                    _rightIkReferenceRotation = referenceRotation;
+                }
                 _rightIkRotation = targetRotationBody;
                 _rightReachableIkTarget = result.reachableWristBodyM;
                 _rightIkResult = result;
@@ -1337,6 +1390,35 @@ namespace Neuralife.VirtualHand.UpperLimb
                 if (assistanceChanged) EmitAssistanceChanged(SeatedHandSide.Right);
             }
             return true;
+        }
+
+        void SetTracksSpatialTarget(SeatedHandSide side, bool tracks)
+        {
+            if (side == SeatedHandSide.Left) _leftTracksSpatialTarget = tracks;
+            else if (side == SeatedHandSide.Right) _rightTracksSpatialTarget = tracks;
+        }
+
+        void CancelSpatialTargetFollow(SeatedHandSide side, string reason)
+        {
+            if (side == SeatedHandSide.Left)
+            {
+                _leftTracksSpatialTarget = false;
+                _leftHasIkTarget = false;
+                _leftIkResult = default;
+                _leftIkStatus = UpperLimbIkStatus.InvalidInput;
+                leftTarget = _leftCurrent;
+                _leftVelocity = _leftAcceleration = default;
+            }
+            else if (side == SeatedHandSide.Right)
+            {
+                _rightTracksSpatialTarget = false;
+                _rightHasIkTarget = false;
+                _rightIkResult = default;
+                _rightIkStatus = UpperLimbIkStatus.InvalidInput;
+                rightTarget = _rightCurrent;
+                _rightVelocity = _rightAcceleration = default;
+            }
+            RejectInput(side, reason);
         }
 
         bool EnsureProviderRoute() => _routeRegistered && _inputRouter && _handPoseProvider &&
@@ -1543,9 +1625,10 @@ namespace Neuralife.VirtualHand.UpperLimb
                 ? _leftAssistanceSourceId : _rightAssistanceSourceId;
             UpperLimbJointLimitMask limitMask = side == SeatedHandSide.Left ? _leftLimitMask : _rightLimitMask;
             Transform spatialTarget = side == SeatedHandSide.Left ? leftSpatialTarget : rightSpatialTarget;
-            float spatialTargetDistance = spatialTarget
+            bool hasSpatialTarget = spatialTarget && IsFinite(spatialTarget.position) &&
+                spatialTarget.rotation.IsFinite();
+            float spatialTargetDistance = hasSpatialTarget
                 ? Vector3.Distance(handWorld, spatialTarget.position) : -1f;
-            bool hasSpatialTarget = spatialTarget;
             float[] handControls = (float[])controls.Clone();
             Vector3 shoulderBody = UpperLimbCoordinateFrames.WorldToBodyPosition(bodySpace, shoulderWorld);
             Vector3 elbowBody = UpperLimbCoordinateFrames.WorldToBodyPosition(bodySpace, elbowWorld);
@@ -2217,6 +2300,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 _leftHasAssistance = false;
                 _leftAssistanceSourceId = string.Empty;
                 _leftHasIkTarget = false;
+                _leftTracksSpatialTarget = false;
                 _leftIkResult = default;
                 _leftIkStatus = UpperLimbIkStatus.InvalidInput;
                 _leftLimitMask = romProfile.GetActiveLimitMask(_leftCurrent);
@@ -2231,6 +2315,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 _rightHasAssistance = false;
                 _rightAssistanceSourceId = string.Empty;
                 _rightHasIkTarget = false;
+                _rightTracksSpatialTarget = false;
                 _rightIkResult = default;
                 _rightIkStatus = UpperLimbIkStatus.InvalidInput;
                 _rightLimitMask = romProfile.GetActiveLimitMask(_rightCurrent);
@@ -2425,6 +2510,8 @@ namespace Neuralife.VirtualHand.UpperLimb
 
         static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
         static bool IsFinite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
+        static bool IsFinite(Vector3 value) =>
+            IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z);
 
         static bool IsValidControls(float[] controls)
         {
