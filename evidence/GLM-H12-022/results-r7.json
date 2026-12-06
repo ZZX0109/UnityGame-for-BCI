@@ -1,0 +1,14 @@
+{
+ "task": "GLM-H12-022",
+ "round": "r7",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "targeted-r7.xml",
+   "total": 6,
+   "passed": 6,
+   "failed": 0
+  }
+ ],
+ "notes": "r7 review closure (hour08 display gate): the review's independent graphics run proved the r6 receipt capture shot the text plane from its BACK (mirrored 'TEXT: [fdjk]'). Empirically settled with a controlled experiment — the SAME close-up captured at yaw 0 and yaw 180: yaw 180 is the readable face, yaw 0 mirrored (both PNGs committed as evidence). Root cause: the SAVED scene asset still carried the r4-era yaw-0 screen; the r5 test self-healed in memory but the r6 test did not. Fixes: (1) the SetUp heals the screen orientation for EVERY test (EnsureScreenFacing is idempotent); (2) the builder re-save persisted the yaw-180 pose into ContactTextLab.unity; (3) a MEDIUM capture (h012022-r7-scene-medium.png) shows the readable keyboard, the hand over the keys and the readable text screen together; (4) the evidence-only commit dee3320 (Codex's independent graphics-run artifacts) is now part of this task's history at the review's request. Suite 6/6 PlayMode green."
+}

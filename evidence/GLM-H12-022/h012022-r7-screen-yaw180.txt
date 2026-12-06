@@ -1,0 +1,2 @@
+screen yaw 180 (close-up from +Z)
+saved scene Assets/VirtualHand/Scenes/ContactTextLab.unity (software simulation only)

@@ -43,6 +43,15 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(_bridge.frameIngress, Is.Not.Null,
                 "the saved scene wires the accepted frame ingress");
 
+            // r7 (review hour08 display gate): the SAVED scene asset still
+            // carries the r4-era yaw-0 screen — the r6 test captured it
+            // unhealed and produced the mirrored TEXT the review rejected.
+            // Self-heal HERE so every test captures the readable pose, and
+            // the builder re-save persists it in the asset.
+            var screenTf0 = _root.transform.Find(
+                DexterousInputLabBridge.TextScreenName);
+            DexterousInputLabBridge.EnsureScreenFacing(screenTf0);
+
             Assert.That(_root.transform.Find("VisibleKeys"), Is.Not.Null,
                 "the saved scene carries the VISIBLE key slabs");
             Assert.That(_root.transform.Find(DexterousInputLabBridge.TextScreenName),
@@ -213,9 +222,7 @@ namespace Neuralife.VirtualHand.Tests
             // the scene's own screen shows the final text (visible feedback)
             var screen = _root.transform.Find(
                 DexterousInputLabBridge.TextScreenName);
-            // r5 self-heal: the committed r4 scene predates the yaw —
-            // re-assert the readable orientation (idempotent).
-            DexterousInputLabBridge.EnsureScreenFacing(screen);
+            // r7: SetUp already healed the screen orientation; assert it
             var mesh = screen.GetComponent<TextMesh>();
             Assert.That(mesh.text, Does.Contain(_bridge.Text),
                 "the scene's own text screen shows the final text");
@@ -251,6 +258,28 @@ namespace Neuralife.VirtualHand.Tests
                 "authorized frame path; readable (non-mirrored) text screen " +
                 "showing [" + _bridge.Text + "]; hands posed from the same " +
                 "authorized frames");
+
+            // r7 (review hour08 display gate): the r6 capture was shot on
+            // the text plane's BACK (mirrored "TEXT: [fdjk]"). Settle the
+            // readable orientation EMPIRICALLY: one close-up per yaw, the
+            // readable one becomes the structural EnsureScreenFacing fix.
+            var screenTf = _root.transform.Find(
+                DexterousInputLabBridge.TextScreenName);
+            float currentYaw = screenTf.eulerAngles.y;
+            screenTf.rotation = Quaternion.Euler(0f, 0f, 0f);
+            CaptureScreenCloseup("h012022-r7-screen-yaw0.png",
+                "screen yaw 0");
+            screenTf.rotation = Quaternion.Euler(0f, 180f, 0f);
+            CaptureScreenCloseup("h012022-r7-screen-yaw180.png",
+                "screen yaw 180");
+            // restore whatever the scene had
+            screenTf.rotation = Quaternion.Euler(0f, currentYaw, 0f);
+
+            // r7: MEDIUM shot — close-up readable keyboard + BOTH hands +
+            // the text screen (the review rejected the tiny keyboard)
+            CaptureMedium("h012022-r7-scene-medium.png",
+                "medium shot: readable keyboard, both hands, text=[" +
+                _bridge.Text + "]");
 
             // sidecar receipt (machine-readable)
             string receipt =
@@ -404,6 +433,73 @@ namespace Neuralife.VirtualHand.Tests
                 "ContactTextLab r6: same-frame parallel fingers on BOTH hands " +
                 "('f'+'d' left, 'j'+'k' right), independently attributed " +
                 "TextDelta per opener; text=[" + _bridge.Text + "]");
+        }
+
+        /// <summary>r7: close-up of the text screen from the +Z side
+        /// (camera where the receipt camera sits), tight framing.</summary>
+        void CaptureScreenCloseup(string filename, string label)
+        {
+            var screenTf = _root.transform.Find(
+                DexterousInputLabBridge.TextScreenName);
+            var camGo = new GameObject("closeup cam");
+            camGo.transform.position = new Vector3(0f, 0.14f, 0.42f);
+            camGo.transform.rotation = Quaternion.LookRotation(
+                screenTf.position - camGo.transform.position);
+            var camera = camGo.AddComponent<Camera>();
+            camera.tag = "MainCamera";
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0.06f, 0.07f, 0.10f);
+            const int w = 1024, h = 512;
+            var rt = new RenderTexture(w, h, 24);
+            camera.targetTexture = rt;
+            camera.Render();
+            RenderTexture.active = rt;
+            var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            tex.Apply();
+            RenderTexture.active = null;
+            camera.targetTexture = null;
+            UnityEngine.Object.Destroy(camGo);
+            WritePng(filename, tex, label + " (close-up from +Z)");
+        }
+
+        /// <summary>r7: medium shot — keyboard + both hands + screen.</summary>
+        void CaptureMedium(string filename, string label)
+        {
+            var camGo = new GameObject("medium cam");
+            camGo.transform.position = new Vector3(0f, 0.22f, 0.34f);
+            camGo.transform.rotation = Quaternion.LookRotation(
+                new Vector3(0f, 0.04f, 0.02f) -
+                camGo.transform.position);
+            var camera = camGo.AddComponent<Camera>();
+            camera.tag = "MainCamera";
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0.06f, 0.07f, 0.10f);
+            const int w = 1280, h = 720;
+            var rt = new RenderTexture(w, h, 24);
+            camera.targetTexture = rt;
+            camera.Render();
+            RenderTexture.active = rt;
+            var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            tex.Apply();
+            RenderTexture.active = null;
+            camera.targetTexture = null;
+            UnityEngine.Object.Destroy(camGo);
+            WritePng(filename, tex, label);
+        }
+
+        void WritePng(string filename, Texture2D tex, string label)
+        {
+            string path = System.IO.Path.Combine(Application.dataPath,
+                "..", "evidence", "GLM-H12-022", filename);
+            System.IO.Directory.CreateDirectory(
+                System.IO.Path.GetDirectoryName(path));
+            System.IO.File.WriteAllBytes(path, tex.EncodeToPNG());
+            System.IO.File.WriteAllText(
+                System.IO.Path.ChangeExtension(path, ".txt"),
+                label + "\nsaved scene " + LabScenePath +
+                " (software simulation only)");
         }
 
         static int Levenshtein(string a, string b)

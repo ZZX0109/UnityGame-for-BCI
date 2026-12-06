@@ -1,0 +1,2 @@
+medium shot: readable keyboard, both hands, text=[qwerty check]
+saved scene Assets/VirtualHand/Scenes/ContactTextLab.unity (software simulation only)
