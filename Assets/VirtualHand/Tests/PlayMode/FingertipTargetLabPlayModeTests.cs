@@ -177,6 +177,25 @@ namespace Neuralife.VirtualHand.PlayTests
             return controls;
         }
 
+        static Quaternion NativeExpectedLocalRotation(
+            ElenaNativeRigProfile profile, string semanticBone, float weight)
+        {
+            foreach (var bone in profile.bones)
+            {
+                if (bone == null ||
+                    !ElenaNativeRigProfile.MatchesBone(bone.name, semanticBone))
+                    continue;
+                Quaternion delta = Quaternion.Inverse(bone.openLocal) *
+                                   bone.closedLocal;
+                if (Quaternion.Dot(delta, Quaternion.identity) < 0f)
+                    delta = new Quaternion(-delta.x, -delta.y, -delta.z, -delta.w);
+                return bone.openLocal * Quaternion.SlerpUnclamped(
+                    Quaternion.identity, delta.normalized, weight);
+            }
+            throw new InvalidOperationException(
+                "native profile has no bone " + semanticBone);
+        }
+
         static FingertipIkPoseProvider BuildNativePredictionProvider(
             GameObject handRoot, string side)
         {
@@ -336,6 +355,22 @@ namespace Neuralife.VirtualHand.PlayTests
             var leftControls = ControlsForDigitsAtBlend(_left, flexBlend, 2);
             var rightPrediction = BuildNativePredictionProvider(_right, "R");
             var leftPrediction = BuildNativePredictionProvider(_left, "L");
+            var leftOpenDriver = _left.GetComponentInChildren<HandRigDriver>(true);
+            float[] leftOpenControls = (float[])leftOpenDriver.LastControls.Clone();
+            Transform leftOpenOrigin = FindBone(_left, "middle_03");
+            Vector3 leftOpenModelTip = leftPrediction.SolverFrame.TransformPoint(
+                leftPrediction.PredictedTipPositionRoot(2, leftOpenControls));
+            Vector3 leftOpenModelEnd = PredictNativeEndpointWorld(
+                leftPrediction, 2, leftOpenControls);
+            Debug.Log(string.Format(CultureInfo.InvariantCulture,
+                "[H05-104-DIAG] left_open_tip_error_m={0:F6} " +
+                "left_open_end_error_m={1:F6} solver_frame={2} " +
+                "solver_local_scale={3} driver_root={4} driver_local_scale={5}",
+                Vector3.Distance(leftOpenModelTip, leftOpenOrigin.position),
+                Vector3.Distance(leftOpenModelEnd, lMiddleTip.position),
+                leftPrediction.SolverFrame.name,
+                leftPrediction.SolverFrame.localScale,
+                _left.name, _left.transform.localScale));
             Vector3 rTarget = PredictNativeEndpointWorld(
                 rightPrediction, 1, rightControls);
             Vector3 rMiddleTarget = PredictNativeEndpointWorld(
@@ -504,6 +539,33 @@ namespace Neuralife.VirtualHand.PlayTests
             var leftDriver = _left.GetComponentInChildren<HandRigDriver>(true);
             Vector3 leftModelAtAcceptedControls = PredictNativeEndpointWorld(
                 leftPrediction, 2, leftDriver.LastControls);
+            Transform lMiddleOrigin = FindBone(_left, "middle_03");
+            Vector3 leftModelTipAtAcceptedControls = leftPrediction.SolverFrame.TransformPoint(
+                leftPrediction.PredictedTipPositionRoot(2, leftDriver.LastControls));
+            Transform lMiddleBase = FindBone(_left, "middle_base");
+            Transform lMiddle01 = FindBone(_left, "middle_01");
+            Transform lMiddle02 = FindBone(_left, "middle_02");
+            Transform lMiddle03 = FindBone(_left, "middle_03");
+            Transform lPalm = FindBone(_left, "hand.R.001");
+            var leftProfile = leftDriver.nativeProfile;
+            float expectedPalmWeight = (leftDriver.LastControls[4] +
+                leftDriver.LastControls[8] + leftDriver.LastControls[12] +
+                leftDriver.LastControls[16]) * 0.25f;
+            float leftBaseRotationError = Quaternion.Angle(
+                NativeExpectedLocalRotation(leftProfile, "middle_base",
+                    leftDriver.LastControls[8]), lMiddleBase.localRotation);
+            float leftMcpRotationError = Quaternion.Angle(
+                NativeExpectedLocalRotation(leftProfile, "middle_01",
+                    leftDriver.LastControls[8]), lMiddle01.localRotation);
+            float leftPipRotationError = Quaternion.Angle(
+                NativeExpectedLocalRotation(leftProfile, "middle_02",
+                    leftDriver.LastControls[9]), lMiddle02.localRotation);
+            float leftDipRotationError = Quaternion.Angle(
+                NativeExpectedLocalRotation(leftProfile, "middle_03",
+                    leftDriver.LastControls[10]), lMiddle03.localRotation);
+            float leftPalmRotationError = Quaternion.Angle(
+                NativeExpectedLocalRotation(leftProfile, "hand.R.001",
+                    expectedPalmWeight), lPalm.localRotation);
             float leftModelActualError = Vector3.Distance(
                 leftModelAtAcceptedControls, lMiddleTip.position);
             float leftModelTargetError = Vector3.Distance(
@@ -534,6 +596,23 @@ namespace Neuralife.VirtualHand.PlayTests
                 leftControls[8], leftDriver.LastControls[8],
                 leftControls[9], leftDriver.LastControls[9],
                 leftControls[10], leftDriver.LastControls[10]));
+            Debug.Log(string.Format(CultureInfo.InvariantCulture,
+                "[H05-104-DIAG] left_tip_origin_error_m={0:F6} " +
+                "left_end_marker_error_m={1:F6} " +
+                "left_base_rotation_error_deg={2:F4} " +
+                "left_mcp_rotation_error_deg={3:F4} " +
+                "left_pip_rotation_error_deg={4:F4} " +
+                "left_dip_rotation_error_deg={5:F4} " +
+                "left_palm_rotation_error_deg={6:F4} " +
+                "left_actual_origin_root={7} left_predicted_origin_root={8}",
+                Vector3.Distance(leftModelTipAtAcceptedControls, lMiddleOrigin.position),
+                leftModelActualError,
+                leftBaseRotationError, leftMcpRotationError,
+                leftPipRotationError, leftDipRotationError,
+                leftPalmRotationError,
+                leftPrediction.SolverFrame.InverseTransformPoint(lMiddleOrigin.position),
+                leftPrediction.SolverFrame.InverseTransformPoint(
+                    leftModelTipAtAcceptedControls)));
             Assert.That(rResidual, Is.LessThan(0.002f),
                 "the right index target is REACHED by the solver (residual " +
                 rResidual.ToString("F4") + " m; the r11 mismatch was the " +
