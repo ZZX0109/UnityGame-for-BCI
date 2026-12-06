@@ -758,33 +758,19 @@ namespace Neuralife.VirtualHand
                          side == SeatedHandSide.Right ? _right : null;
             if (route != null && trackedSource)
             {
-                // Bootstrap seam. Production hand roots ship disabled and are
-                // brought up by the first valid wrist pose; a production write
-                // needs an already active rig, so requiring a routed epoch
-                // before any wrist pose can render would keep the rig hidden
-                // forever. Once the router has written once, only the routed
-                // pose counts.
-                if (route.Epoch == 0)
+                if (trackedSource.TryGetAcceptedFrame(side, out var frame,
+                                                       out long epoch, out long revision) &&
+                    frame.wristPositionValid && frame.wristRotationValid &&
+                    ((route.Epoch == epoch && route.Revision == revision) ||
+                     trackedSource.IsTypedPayloadValid(side)))
                 {
-                    if (trackedSource.TryGetAcceptedFrame(side, out var bootstrap,
-                                                          out long epoch, out long revision) &&
-                        bootstrap.wristPositionValid && bootstrap.wristRotationValid)
-                    {
-                        bool measured = trackedSource.IsMeasuredFrame(bootstrap);
-                        sample = new RoutedWristSample(
-                            new Pose(bootstrap.wristPosition, bootstrap.wristRotation),
-                            measured ? AuthorizedHandInputSource.Device
-                                     : SourceFromLabel(bootstrap.inputSource),
-                            bootstrap.trackingOriginId, bootstrap.timestamp,
-                            epoch, revision, measured);
-                        return true;
-                    }
-                }
-                else if (trackedSource.TryGetAcceptedFrame(side, out var frame,
-                                                           out long epoch, out long revision) &&
-                         route.Epoch == epoch && route.Revision == revision &&
-                         frame.wristPositionValid && frame.wristRotationValid)
-                {
+                    // A fresh accepted frame may arrive before this frame's
+                    // Router tick commits its control output. It can update
+                    // the wrist display, as in the first-frame bootstrap, but
+                    // the Router remains the sole control writer. Reuse an
+                    // older frame only while it is still the current routed
+                    // revision; after provider expiry the cached final lane
+                    // below must not resurrect that frame.
                     bool measured = trackedSource.IsMeasuredFrame(frame);
                     sample = new RoutedWristSample(
                         new Pose(frame.wristPosition, frame.wristRotation),
@@ -795,6 +781,15 @@ namespace Neuralife.VirtualHand
                     return true;
                 }
             }
+
+            // Rendering can run before RouteInput observes a provider timeout.
+            // While a tracked epoch still owns this side, its previous final
+            // lane snapshot is not a fresh wrist sample. Let presentation fall
+            // back to this frame's controller sample; RouteInput will then
+            // clear the expired tracked epoch and its cached output.
+            if (route != null && route.Epoch != 0 && trackedSource &&
+                route.Provider == trackedSource)
+                return false;
 
             if (route == null)
                 return false;
