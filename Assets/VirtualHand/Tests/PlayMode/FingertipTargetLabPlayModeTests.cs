@@ -196,6 +196,25 @@ namespace Neuralife.VirtualHand.PlayTests
                 "native profile has no bone " + semanticBone);
         }
 
+        static string LocalRigState(GameObject hand)
+        {
+            var text = new System.Text.StringBuilder();
+            foreach (string semantic in new[]
+                { "hand.R.001_011", "middle_base", "middle_01", "middle_02", "middle_03" })
+            {
+                Transform bone = FindBone(hand, semantic);
+                if (bone == null) continue;
+                text.Append(semantic).Append(" p=")
+                    .Append(VectorInvariant(bone.localPosition)).Append(" s=")
+                    .Append(VectorInvariant(bone.localScale)).Append("; ");
+            }
+            return text.ToString();
+        }
+
+        static string VectorInvariant(Vector3 value) => string.Format(
+            CultureInfo.InvariantCulture, "({0:F5},{1:F5},{2:F5})",
+            value.x, value.y, value.z);
+
         static FingertipIkPoseProvider BuildNativePredictionProvider(
             GameObject handRoot, string side)
         {
@@ -613,6 +632,8 @@ namespace Neuralife.VirtualHand.PlayTests
                 leftPrediction.SolverFrame.InverseTransformPoint(lMiddleOrigin.position),
                 leftPrediction.SolverFrame.InverseTransformPoint(
                     leftModelTipAtAcceptedControls)));
+            Debug.Log("[H05-104-DIAG] right_local_rig=" + LocalRigState(_right) +
+                " left_local_rig=" + LocalRigState(_left));
             Assert.That(rResidual, Is.LessThan(0.002f),
                 "the right index target is REACHED by the solver (residual " +
                 rResidual.ToString("F4") + " m; the r11 mismatch was the " +
