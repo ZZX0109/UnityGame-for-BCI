@@ -245,6 +245,35 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(manual.Epoch, Is.GreaterThan(previousEpoch));
         }
 
+        [UnityTest]
+        public IEnumerator DisablingManualControllerRevokesBothRouterLanes()
+        {
+            yield return LoadHub();
+            var controller = UnityEngine.Object.FindAnyObjectByType<NeuralifeDemoController>();
+            Assert.That(controller.EnterMode(NeuralifeDemoController.DemoMode.JointControl), Is.True);
+            var controls = Enumerable.Repeat(0.4f, 20).ToArray();
+            Assert.That(controller.SubmitManual(NeuralifeDemoController.DemoHand.Left, controls), Is.True);
+            Assert.That(controller.SubmitManual(NeuralifeDemoController.DemoHand.Right, controls), Is.True);
+
+            Assert.That(controller.TryGetSnapshot(SeatedHandSide.Left, out var leftBefore), Is.True);
+            Assert.That(controller.TryGetSnapshot(SeatedHandSide.Right, out var rightBefore), Is.True);
+            Assert.That(leftBefore.Lanes.Single(lane => lane.Source ==
+                AuthorizedHandInputSource.Manual).Active, Is.True);
+            Assert.That(rightBefore.Lanes.Single(lane => lane.Source ==
+                AuthorizedHandInputSource.Manual).Active, Is.True);
+
+            controller.enabled = false;
+            Assert.That(controller.ManualGrant, Is.Null,
+                "disabling the producer spends its capability");
+            Assert.That(controller.TryGetSnapshot(SeatedHandSide.Left, out var leftAfter), Is.True);
+            Assert.That(controller.TryGetSnapshot(SeatedHandSide.Right, out var rightAfter), Is.True);
+            Assert.That(leftAfter.Lanes.Single(lane => lane.Source ==
+                AuthorizedHandInputSource.Manual).Active, Is.False);
+            Assert.That(rightAfter.Lanes.Single(lane => lane.Source ==
+                AuthorizedHandInputSource.Manual).Active, Is.False);
+            yield return null;
+        }
+
         // ---- GLM-H06-110: side-specific wrist state -----------------------
 
         [UnityTest]

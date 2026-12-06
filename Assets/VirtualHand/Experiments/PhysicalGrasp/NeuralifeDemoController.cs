@@ -141,6 +141,17 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             EnterMode(_startMode);
         }
 
+        void OnDisable()
+        {
+            // A disabled/destroyed producer must not leave an authorized
+            // MANUAL lane active in the Router after its frame stream stops.
+            if (_grant != null && _host != null)
+                _host.RevokeAuthorizedInput(_grant);
+            _grant = null;
+            _manualAuthorizedThisMode = false;
+            _status = "Manual producer disabled; re-enter Joint Control for a fresh grant";
+        }
+
         void InitializeWristMappers()
         {
             InitializeWristMapper(0, _leftWristCalibration, WristSide.Left);
