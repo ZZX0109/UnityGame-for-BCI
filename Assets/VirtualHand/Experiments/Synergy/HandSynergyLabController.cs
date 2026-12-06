@@ -32,6 +32,17 @@ namespace Neuralife.VirtualHand.Experiments.Synergy
         public const string IntentDisplayName = "IntentDisplay";
 
         /// <summary>
+        /// r2: the saved scene may predate the yaw-180 display pose —
+        /// heal it idempotently (the TextMesh readable face is local -Z,
+        /// the capture camera sits at +Z).
+        /// </summary>
+        public static void EnsureDisplayFacing(Transform display)
+        {
+            if (display != null)
+                display.rotation = Quaternion.Euler(0f, 180f, 0f);
+        }
+
+        /// <summary>
         /// Idempotent build-settings registration for the lab scene (a
         /// typed operation; the editor menu path calls the same logic).
         /// </summary>
@@ -60,6 +71,18 @@ namespace Neuralife.VirtualHand.Experiments.Synergy
         HandSynergyDecodeResult _last;
         string _lastRefusal = "none";
 
+        // r2 (review hour08): a FULL session history — every accepted
+        // submission on BOTH sides is kept (the r1 trace only showed the
+        // last row) and exported machine-readably.
+        sealed class HistoryRow
+        {
+            public long Seq;
+            public string Side;
+            public float UserAxis, AssistAxis, Authority;
+            public float UserOnly0, Assistance0, Final0;
+        }
+        readonly List<HistoryRow> _history = new List<HistoryRow>();
+
         /// <summary>The router's decoded lanes after the latest accepted
         /// submission (read through the provider's own decode result).</summary>
         public HandSynergyDecodeResult Last => _last;
@@ -72,6 +95,10 @@ namespace Neuralife.VirtualHand.Experiments.Synergy
         public bool LoadFrozenBasis()
         {
             if (host == null || frozenBasis == null) return false;
+            // r2: keep a LOCAL decoder over the same frozen basis for the
+            // side-effect-free counterfactual read
+            _decoder = new HandSynergyDecoder(
+                HandSynergyBasis.Load(frozenBasis));
             // the saved scene may carry a not-yet-Awaked host: bind the
             // router the same way the host's own Awake would, so the
             // authorized intent route exists before the first submission
@@ -153,16 +180,63 @@ namespace Neuralife.VirtualHand.Experiments.Synergy
             var user = new float[] { userIntentAxis };
             var assist = new float[] { assistanceAxis };
             _sequence++;
-            if (host.TrySubmitIntent(SeatedHandSide.Right, _sequence,
+            var side = _nextSide;
+            if (host.TrySubmitIntent(side, _sequence,
                     user, assist, authority, out var result))
             {
                 _last = result;
                 _lastRefusal = "none";
+                _history.Add(new HistoryRow
+                {
+                    Seq = _sequence,
+                    Side = side.ToString(),
+                    UserAxis = userIntentAxis,
+                    AssistAxis = assistanceAxis,
+                    Authority = authority,
+                    UserOnly0 = SafeAt0(result.UserOnly),
+                    Assistance0 = SafeAt0(result.AssistanceCommand),
+                    Final0 = SafeAt0(result.FinalOutput),
+                });
                 return true;
             }
             _sequence--;
             _lastRefusal = "provider-refused-sequence-" + _sequence;
             return false;
+        }
+
+        SeatedHandSide _nextSide = SeatedHandSide.Right;
+
+        /// <summary>r2: which hand the NEXT submission drives (bilateral
+        /// lab — the review rejected right-hand-only operation).</summary>
+        public void SetNextSide(SeatedHandSide side)
+        {
+            if (side == SeatedHandSide.Left || side == SeatedHandSide.Right)
+                _nextSide = side;
+        }
+
+        static float SafeAt0(float[] v) =>
+            v != null && v.Length > 0 ? v[0] : 0f;
+
+        /// <summary>
+        /// r2 (review hour08): one READABLE status block showing the
+        /// four-way contribution split (user_only, assistance_command,
+        /// final_output, no-assistance counterfactual) plus source and
+        /// current authority — the operator sees WHAT is driving the hand.
+        /// </summary>
+        public string ReadableStatus()
+        {
+            var cf = PeekNoAssistanceCounterfactual();
+            string fmt = "user_only ch0:    {0:F3}\n" +
+                         "assistance ch0:   {1:F3}\n" +
+                         "final_output ch0: {2:F3}\n" +
+                         "counterfactual:   {3:F3}\n" +
+                         "authority: {4:F2}  seq: {5}  side: {6}";
+            return string.Format(fmt,
+                SafeAt0(_last != null ? _last.UserOnly : null),
+                SafeAt0(_last != null ? _last.AssistanceCommand : null),
+                SafeAt0(_last != null ? _last.FinalOutput : null),
+                SafeAt0(cf != null ? cf.FinalOutput : null),
+                authority, _sequence, _nextSide);
         }
 
         /// <summary>
@@ -175,61 +249,50 @@ namespace Neuralife.VirtualHand.Experiments.Synergy
             _sequence = 0;
             _last = null;
             _lastRefusal = "reset";
-            if (host != null) host.ClearIntent(SeatedHandSide.Right);
+            _history.Clear();
+            if (host != null)
+            {
+                host.ClearIntent(SeatedHandSide.Right);
+                host.ClearIntent(SeatedHandSide.Left);
+            }
             _basisLoaded = false;
         }
 
         /// <summary>
-        /// The no-assistance counterfactual: the SAME user latent decoded
-        /// with authority 0 through the SAME provider (a second accepted
-        /// submission, traced separately).
+        /// r2 (review hour08): the no-assistance counterfactual is decoded
+        /// DIRECTLY through the frozen basis's decoder — NO host submission,
+        /// NO sequence bump, ZERO effect on the production route (the r1
+        /// version really re-routed the live hand when read).
         /// </summary>
         public HandSynergyDecodeResult PeekNoAssistanceCounterfactual()
         {
-            if (host == null || frozenBasis == null) return null;
+            if (_decoder == null) return null;
             var user = new float[] { userIntentAxis };
             var assist = new float[] { assistanceAxis };
-            _sequence++;
-            HandSynergyDecodeResult cf = null;
-            if (host.TrySubmitIntent(SeatedHandSide.Right, _sequence,
-                    user, assist, 0f, out var result))
-                cf = result;
-            else
-                _sequence--;
-            return cf;
+            return _decoder.Decode(user, assist, 0f);
         }
 
+        HandSynergyDecoder _decoder;
+
         /// <summary>
-        /// Ordered, machine-readable trace of the lab session (one entry
-        /// per accepted submission; refusals carry their reason).
+        /// r2: the FULL session history in channel order (every accepted
+        /// submission on BOTH sides; the current refusal rides the last
+        /// row as a comment column). One line per submission.
         /// </summary>
         public List<string> ExportTrace()
         {
             var rows = new List<string>();
-            rows.Add("seq,user_axis,assist_axis,authority,refused," +
-                     "user_only_0,assistance_0,final_0");
-            var r = _last;
-            if (r != null)
-            {
-                rows.Add(string.Format("{0},{1:F3},{2:F3},{3:F3},{4},{5:F4},{6:F4},{7:F4}",
-                    _sequence, userIntentAxis, assistanceAxis, authority,
-                    _lastRefusal,
-                    SafeAt(r.UserOnly, 0), SafeAt(r.AssistanceCommand, 0),
-                    SafeAt(r.FinalOutput, 0)));
-            }
-            else
-            {
-                rows.Add(_sequence + "," + userIntentAxis.ToString("F3") +
-                         "," + assistanceAxis.ToString("F3") +
-                         "," + authority.ToString("F3") + "," + _lastRefusal
-                         + ",,,");
-            }
+            rows.Add("seq,side,user_axis,assist_axis,authority," +
+                     "user_only_0,assistance_0,final_0,refusal");
+            foreach (var h in _history)
+                rows.Add(string.Format(
+                    "{0},{1},{2:F3},{3:F3},{4:F3},{5:F4},{6:F4},{7:F4},",
+                    h.Seq, h.Side, h.UserAxis, h.AssistAxis, h.Authority,
+                    h.UserOnly0, h.Assistance0, h.Final0));
+            if (_lastRefusal != "none")
+                rows.Add("# last refusal: " + _lastRefusal);
             return rows;
         }
 
-        static string SafeAt(float[] v, int i) =>
-            v != null && v.Length > i
-                ? v[i].ToString("F4", System.Globalization.CultureInfo.InvariantCulture)
-                : "0";
     }
 }

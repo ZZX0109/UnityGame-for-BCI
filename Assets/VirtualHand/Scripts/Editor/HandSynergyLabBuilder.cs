@@ -85,6 +85,11 @@ namespace Neuralife.VirtualHand.Experiments.Synergy
                 mesh.characterSize = 0.0045f;
                 mesh.anchor = TextAnchor.UpperLeft;
                 mesh.color = Color.white;
+                // r2 (review hour08): the TextMesh readable face is its
+                // local -Z; the capture camera sits at +Z, so the display
+                // is yawed 180 (the SAME mirrored-text rejection H12-022
+                // received). Persisted into the saved scene.
+                display.rotation = Quaternion.Euler(0f, 180f, 0f);
                 Font font = Resources.GetBuiltinResource<Font>(
                     "LegacyRuntime.ttf");
                 mesh.font = font;

@@ -45,6 +45,10 @@ namespace Neuralife.VirtualHand.Tests
                 "the saved scene carries the FROZEN basis asset");
             Assert.That(_lab.LoadFrozenBasis(), Is.True,
                 "the frozen basis configures the intent route");
+            // r2: heal the saved display pose before ANY capture
+            HandSynergyLabController.EnsureDisplayFacing(
+                _root.transform.Find(
+                    HandSynergyLabController.IntentDisplayName));
             yield return null;
         }
 
@@ -121,6 +125,17 @@ namespace Neuralife.VirtualHand.Tests
                 "the no-assistance counterfactual differs from the " +
                 "assisted final output (fields are distinct, not copies)");
 
+            // r2 (review hour08): reading the counterfactual must NOT
+            // touch the production route — no sequence bump, no re-route.
+            long seqBefore = _lab.Sequence;
+            var lastBefore = _lab.Last;
+            _lab.PeekNoAssistanceCounterfactual();
+            Assert.That(_lab.Sequence, Is.EqualTo(seqBefore),
+                "the counterfactual read does NOT advance the authorized " +
+                "sequence (no host submission)");
+            Assert.That(_lab.Last, Is.SameAs(lastBefore),
+                "the counterfactual read leaves the routed pose untouched");
+
             CaptureLab("h15103-scene.png",
                 "HandSynergyLab: saved scene, Elena hand + intent display; " +
                 "text=[" + string.Join(" | ", _lab.ExportTrace()) + "]");
@@ -141,6 +156,52 @@ namespace Neuralife.VirtualHand.Tests
                 "no refusal on the unplanned combination");
             Assert.That(_lab.Sequence, Is.GreaterThan(0),
                 "the authorized sequence advanced");
+        }
+
+        [UnityTest]
+        public IEnumerator Bilateral_Submissions_HistoryTrace_ReadableDisplay()
+        {
+            // r2 (review hour08): BOTH hands operable + a full history
+            // trace + a readable display of the four-way contribution.
+            _lab.SetNextSide(SeatedHandSide.Right);
+            Assert.That(_lab.SetUserIntent(0.9f), Is.True, "right intent");
+            yield return null;
+            _lab.SetNextSide(SeatedHandSide.Left);
+            Assert.That(_lab.SetUserIntent(0.2f), Is.True,
+                "LEFT intent accepted (bilateral lab)");
+            yield return null;
+            _lab.SetNextSide(SeatedHandSide.Right);
+            Assert.That(_lab.SetUserIntent(0.5f), Is.True);
+            yield return null;
+
+            // history: >=3 rows, both sides present, in submission order
+            var rows = _lab.ExportTrace();
+            Assert.That(rows.Count, Is.GreaterThanOrEqualTo(4),
+                "header + every accepted submission (r1 kept one row)");
+            bool left = false, right = false;
+            foreach (var r in rows)
+            {
+                if (r.Contains("Left")) left = true;
+                if (r.Contains("Right")) right = true;
+            }
+            Assert.That(left && right, Is.True,
+                "the trace carries BOTH hands (bilateral proven)");
+
+            // readable display: the screen shows the four-way split
+            var display = _root.transform.Find(
+                HandSynergyLabController.IntentDisplayName);
+            Assert.That(display, Is.Not.Null);
+            var mesh = display.GetComponent<TextMesh>();
+            Assert.That(mesh, Is.Not.Null);
+            mesh.text = _lab.ReadableStatus();
+            Assert.That(mesh.text, Does.Contain("user"),
+                "the display names the user_only field");
+            Assert.That(mesh.text, Does.Contain("authority"),
+                "the display names the authority field");
+
+            CaptureLab("h15103-r2-scene.png",
+                "HandSynergyLab r2: bilateral lab, readable four-way " +
+                "display; trace rows=" + (rows.Count - 1));
         }
 
         [UnityTest]

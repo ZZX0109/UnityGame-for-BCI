@@ -1,0 +1,2 @@
+HandSynergyLab r2: bilateral lab, readable four-way display; trace rows=3
+saved scene Assets/VirtualHand/Scenes/Diagnostics/HandSynergyLab.unity (software simulation only)
