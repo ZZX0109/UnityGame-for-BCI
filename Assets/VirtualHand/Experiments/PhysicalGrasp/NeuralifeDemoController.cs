@@ -407,7 +407,24 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         bool AuthorizeManual()
         {
-            _epoch++;
+            long highestEpoch = Math.Max(0L, _epoch);
+            foreach (SeatedHandSide side in new[]
+                     { SeatedHandSide.Left, SeatedHandSide.Right })
+            {
+                if (!_host.TryGetAuthorizedInputSnapshot(side, out var snapshot) ||
+                    snapshot.Lanes == null)
+                    continue;
+                foreach (var lane in snapshot.Lanes)
+                    if (lane.Source == AuthorizedHandInputSource.Manual &&
+                        lane.Epoch > highestEpoch)
+                        highestEpoch = lane.Epoch;
+            }
+            if (highestEpoch == long.MaxValue)
+            {
+                _status = "authorization refused: MANUAL epoch space exhausted";
+                return false;
+            }
+            _epoch = highestEpoch + 1;
             _revision = 0;
             if (_host.TryAuthorizeSoftwareInput(AuthorizedHandInputSource.Manual,
                     ManualSourceId, out var grant, out var decision))

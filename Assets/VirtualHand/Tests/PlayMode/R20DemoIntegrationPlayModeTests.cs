@@ -218,6 +218,33 @@ namespace Neuralife.VirtualHand.PlayTests
                 "only a minimal same-tick tie-break is permitted");
         }
 
+        [UnityTest]
+        public IEnumerator ManualAuthorizationAdvancesPastRouterEpochHistory()
+        {
+            yield return LoadHub();
+            var controller = UnityEngine.Object.FindAnyObjectByType<NeuralifeDemoController>();
+            Assert.That(controller.EnterMode(NeuralifeDemoController.DemoMode.JointControl), Is.True);
+            Assert.That(controller.TryGetSnapshot(SeatedHandSide.Left, out var before), Is.True);
+            long previousEpoch = before.Lanes
+                .Single(lane => lane.Source == AuthorizedHandInputSource.Manual).Epoch;
+
+            // Simulate a newly constructed controller whose local epoch
+            // counter restarted while the shared Router retained its lane
+            // history after the previous grant was revoked.
+            var epochField = typeof(NeuralifeDemoController).GetField(
+                "_epoch", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(epochField, Is.Not.Null);
+            epochField.SetValue(controller, 0L);
+
+            Assert.That(controller.EnterMode(NeuralifeDemoController.DemoMode.JointControl), Is.True);
+            Assert.That(controller.SubmitManual(NeuralifeDemoController.DemoHand.Left,
+                Enumerable.Repeat(0.4f, 20).ToArray()), Is.True,
+                "the restarted controller must use an epoch newer than Router history");
+            Assert.That(controller.TryGetSnapshot(SeatedHandSide.Left, out var after), Is.True);
+            var manual = after.Lanes.Single(lane => lane.Source == AuthorizedHandInputSource.Manual);
+            Assert.That(manual.Epoch, Is.GreaterThan(previousEpoch));
+        }
+
         // ---- GLM-H06-110: side-specific wrist state -----------------------
 
         [UnityTest]
