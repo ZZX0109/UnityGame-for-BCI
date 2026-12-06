@@ -74,14 +74,20 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
-        public void Bridge_ServesManualCategory_AndNullWithoutTargets()
+        public void Bridge_DistinguishesManualTargetsFromInferredPose_AndNullWithoutTargets()
         {
             var monitorGo = new GameObject("bridge-only");
             try
             {
                 var bridge = monitorGo.AddComponent<FingertipTargetLabBridge>();
-                Assert.That(bridge.SourceCategory, Is.EqualTo("manual"),
-                    "dragged targets are manual input, never device/measured");
+                Assert.That(bridge.TargetInputSourceCategory, Is.EqualTo("manual"),
+                    "dragged targets retain manual input provenance");
+                Assert.That(bridge.SourceCategory, Is.EqualTo("inferred"),
+                    "the routed controls are produced by IK, never device/measured");
+                Assert.That(bridge.TargetInputAuthorizationScope,
+                    Is.EqualTo("scene-local-manual-control"));
+                Assert.That(bridge.InferenceAuthorizationScope,
+                    Is.EqualTo("router-registered-ik-proposal"));
                 Assert.That(bridge.GetPose(SeatedHandSide.Left), Is.Null,
                     "no targets: the bridge contributes nothing");
                 Assert.That(bridge.GetPose(SeatedHandSide.Right), Is.Null);
@@ -138,7 +144,10 @@ namespace Neuralife.VirtualHand.Tests
                         "the reopened scene must self-heal the left lab");
                     Assert.That(bridge.Right, Is.Not.Null,
                         "the reopened scene must self-heal the right lab");
-                    Assert.That(bridge.SourceCategory, Is.EqualTo("manual"));
+                    Assert.That(bridge.TargetInputSourceCategory, Is.EqualTo("manual"));
+                    Assert.That(bridge.SourceCategory, Is.EqualTo("inferred"));
+                    Assert.That(bridge.InferenceAuthorizationScope,
+                        Is.EqualTo("router-registered-ik-proposal"));
 
                     // Handles resolve their lab lazily through the bridge:
                     // a fresh handle with only side/digit serialized still
@@ -148,7 +157,7 @@ namespace Neuralife.VirtualHand.Tests
                     var handle = handleGo.AddComponent<FingertipTargetHandle>();
                     handle.Side = "R";
                     handle.Digit = 1;
-                    handle.ApplyPosition(new Vector3(0.1f, 0.2f, 0.3f));
+                    handle.ApplyPosition(bridge.Right.CurlPlaneTargetWorld(1, 0.002f));
                     Assert.That(bridge.Right.Targets.ContainsKey(1),
                         "the lazily-resolved handle must reach its rebuilt lab");
                     Assert.That(bridge.GetPose(SeatedHandSide.Right), Is.Not.Null,
