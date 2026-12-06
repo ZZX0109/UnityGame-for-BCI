@@ -432,9 +432,17 @@ namespace Neuralife.VirtualHand.Diagnostics
             FirstPersonWrist wrist = pair
                 ? sideIndex == 0 ? pair.leftWrist : pair.rightWrist
                 : null;
-            Transform trackingSpace = pair
-                ? pair.trackingOrigin ? pair.trackingOrigin : pair.transform.parent
-                : null;
+            Transform trackingSpace = null;
+            if (pair)
+            {
+                // The lab prefab can be placed at the scene root. In that case
+                // its existing pair transform is the only stable tracking frame;
+                // set the existing writer's origin explicitly so it consumes the
+                // same authorized pose that this lab captures and displays.
+                if (!pair.trackingOrigin)
+                    pair.trackingOrigin = pair.transform.parent ? pair.transform.parent : pair.transform;
+                trackingSpace = pair.trackingOrigin;
+            }
             if (!wrist || !trackingSpace || !wrist.transform.IsChildOf(trackingSpace))
             {
                 error = driver.name + " has no existing FirstPersonWrist under the ControllerHandPair tracking origin.";
