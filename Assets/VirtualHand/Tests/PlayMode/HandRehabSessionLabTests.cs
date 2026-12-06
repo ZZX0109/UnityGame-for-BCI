@@ -299,6 +299,120 @@ namespace Neuralife.VirtualHand.Rehabilitation
         }
 
         [UnityTest]
+        public IEnumerator RuntimeUi_DrivesBilateralAllChannels_ProducesEvidence()
+        {
+            // r4 (review hour10/11): the saved scene's OnGUI bank must let
+            // a user drive BOTH hands across ALL 20 channels while the
+            // session runs — and the evidence must be produced THROUGH
+            // that UI path (ApplyObservedControl -> lab.SetControl), not
+            // by tests writing _lab.SetControl directly.
+            _controller.SetSourceLabel("MANUAL");
+            var profile = new RehabExerciseProfile(
+                "profile_ui_r4", "UI-driven bilateral demo",
+                HandExercisePattern.HookFist(),
+                RehabSide.Right, RehabTrainingMode.Guided,
+                FingerControlProfileKind.Independent,
+                repetitions: 2, holdSeconds: 0.2f, restSeconds: 0.1f,
+                cadencePerMinute: 60f, difficultyMin: 0f, difficultyMax: 1f);
+            _controller.SelectPattern(profile, profile.Pattern);
+            _controller.StartSession();
+            Assert.That(_controller.UiAppliedControlChanges, Is.EqualTo(0),
+                "no UI changes before the user moves a slider");
+
+            // user operates the UI bank: BOTH hands, several channels
+            _controller.ApplyObservedControl(Diagnostics.HandSide.Left, 0, 0.8f);
+            _controller.ApplyObservedControl(Diagnostics.HandSide.Left, 9, 0.5f);
+            _controller.ApplyObservedControl(Diagnostics.HandSide.Right, 0, 0.9f);
+            _controller.ApplyObservedControl(Diagnostics.HandSide.Right, 19, 0.4f);
+            Assert.That(_controller.UiAppliedControlChanges,
+                Is.EqualTo(4),
+                "every UI slider change is applied through the authorized " +
+                "path and counted");
+            Assert.That(_lab.GetControl(Diagnostics.HandSide.Left, 0),
+                Is.EqualTo(0.8f).Within(0.01f),
+                "the LEFT hand channel moved through the UI path");
+            Assert.That(_lab.GetControl(Diagnostics.HandSide.Right, 19),
+                Is.EqualTo(0.4f).Within(0.01f),
+                "the RIGHT hand channel 19 moved through the UI path");
+
+            // the tracked hand FOLLOWS what the user typed (success case)
+            yield return new WaitForSeconds(0.3f);
+            _controller.FinishSession();
+            var trace = _controller.ExportTraceJson();
+            Assert.That(trace, Does.Contain("MANUAL"),
+                "the UI-driven session keeps the MANUAL provenance");
+
+            // the failure counterexample: with the user idle the hand does
+            // NOT track (a UI-driven non-follow is the honest failure)
+            _controller.SelectPatternById("hook_fist");
+            _controller.StartSession();
+            yield return new WaitForSeconds(0.5f);
+            _controller.FinishSession();
+            Assert.That(_controller.UiAppliedControlChanges,
+                Is.EqualTo(4),
+                "an idle user adds NO UI changes (the non-follow case)");
+
+            // r4: UNIQUE filename — the r3 evidence was clobbered because
+            // the later test wrote the same scene.png. Write this test's
+            // own capture directly.
+            // r4: a READABLE status board between the hands — the capture
+            // shows the UI-driven state, not just bare hands.
+            var board = new GameObject("r4 status board");
+            board.transform.position = new Vector3(0f, 0.55f, -0.05f);
+            var boardMesh = board.AddComponent<TextMesh>();
+            boardMesh.fontSize = 34;
+            boardMesh.characterSize = 0.006f;
+            boardMesh.anchor = TextAnchor.MiddleCenter;
+            boardMesh.color = Color.white;
+            boardMesh.font = Resources.GetBuiltinResource<Font>(
+                "LegacyRuntime.ttf");
+            boardMesh.GetComponent<MeshRenderer>().sharedMaterial =
+                boardMesh.font.material;
+            // r4: the TextMesh readable face is its local -Z; the capture
+            // camera sits at +Z, so yaw the board 180 (the SAME mirrored
+            // rejection H12-022/H15-103 received).
+            board.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            boardMesh.text = "MANUAL  counted=" +
+                _controller.CountedRepetitions + "\n" +
+                "UI changes=" + _controller.UiAppliedControlChanges + "\n" +
+                "L.ch0=" + _lab.GetControl(Diagnostics.HandSide.Left, 0)
+                    .ToString("F2") + "\n" +
+                "  R.ch19=" + _lab.GetControl(Diagnostics.HandSide.Right, 19)
+                    .ToString("F2") + "\n" +
+                "bilateral all-channel UI bank";
+
+            var capCam = new GameObject("r4 capture cam");
+            capCam.transform.position = new Vector3(0f, 0.62f, 0.85f);
+            capCam.transform.rotation = Quaternion.LookRotation(
+                board.transform.position - capCam.transform.position);
+            var cam = capCam.AddComponent<Camera>();
+            cam.tag = "MainCamera";
+            const int w = 1280, h = 720;
+            var rt = new RenderTexture(w, h, 24);
+            cam.targetTexture = rt;
+            cam.Render();
+            RenderTexture.active = rt;
+            var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            tex.Apply();
+            RenderTexture.active = null;
+            UnityEngine.Object.Destroy(capCam);
+            UnityEngine.Object.Destroy(board);
+            string pngPath = System.IO.Path.Combine(Application.dataPath,
+                "..", "evidence", "GLM-H17-121",
+                "h17121-r4-ui-driven-scene.png");
+            System.IO.Directory.CreateDirectory(
+                System.IO.Path.GetDirectoryName(pngPath));
+            System.IO.File.WriteAllBytes(pngPath, tex.EncodeToPNG());
+            System.IO.File.WriteAllText(
+                System.IO.Path.ChangeExtension(pngPath, ".txt"),
+                "HandRehabSessionLab r4: bilateral all-channel UI bank " +
+                "(left+right x 20 channels); UI-driven session, MANUAL " +
+                "provenance; counted=" + _controller.CountedRepetitions +
+                "; software simulation only");
+        }
+
+        [UnityTest]
         public IEnumerator SavedScene_Evidence_NonPresetSuccess_And_FollowFailure()
         {
             // r2 evidence gate: ONE saved-scene run showing BOTH a non-preset

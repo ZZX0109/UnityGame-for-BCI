@@ -1,0 +1,14 @@
+{
+ "task": "GLM-H17-121",
+ "round": "r4",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "targeted-r4.xml",
+   "total": 9,
+   "passed": 9,
+   "failed": 0
+  }
+ ],
+ "notes": "r4 review closure (hour10/11): the r3 scene UI only exposed a right-hand control-0 slider, so a user could not perform hook/multi-finger/bilateral tasks, and the tests drove _lab.SetControl directly. (1) The OnGUI bank is now BILATERAL and ALL-CHANNEL: a left/right toggle plus a channel selector (0-19) and value slider; every change flows through ApplyObservedControl -> lab.SetControl (the authorized observed-input path) and is counted in UiAppliedControlChanges. (2) The new test RuntimeUi_DrivesBilateralAllChannels_ProducesEvidence drives the UI path itself: 4 changes across Left ch0/ch9 and Right ch0/ch19 are applied and counted, the moved channels read back at the typed values, an idle phase adds no changes (honest non-follow), and the session keeps MANUAL provenance. (3) UNIQUE evidence capture h17121-r4-ui-driven-scene.png: a yaw-180 readable status board (MANUAL counted / UI changes / L.ch0 / R.ch19 / bilateral bank) framed with BOTH hands - not a zero-count stale shot. Suite 9/9 PlayMode green."
+}

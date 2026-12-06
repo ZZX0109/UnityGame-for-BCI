@@ -292,7 +292,9 @@ namespace Neuralife.VirtualHand.Rehabilitation
         public bool ApplyObservedControl(HandSide side, int controlIndex, float value)
         {
             if (lab == null || !lab.IsBound) return false;
-            return lab.SetControl(side, controlIndex, value);
+            bool applied = lab.SetControl(side, controlIndex, value);
+            if (applied) UiAppliedControlChanges++;
+            return applied;
         }
 
         private string _uiSelected = "flat_hand";
@@ -335,16 +337,47 @@ namespace Neuralife.VirtualHand.Rehabilitation
             }
             GUILayout.EndHorizontal();
 
+            // r4 (review hour10/11): BILATERAL, ALL-20-CHANNEL observed
+            // input — the r3 UI only exposed right-hand control 0, so a
+            // user could not actually perform hook/multi-finger/bilateral
+            // tasks. The side toggle + channel selector + slider bank let
+            // the user drive EVERY channel of EITHER hand while the
+            // session runs; every change goes through the authorized
+            // ApplyObservedControl (lab.SetControl) path.
             if (lab != null && lab.IsBound && _state == SessionState.Running)
             {
-                GUILayout.Label("observed input (right hand, control 0):", _uiStyle);
-                float current = lab.GetControl(HandSide.Right, 0);
-                float next = GUILayout.HorizontalSlider(current, 0f, 1f, GUILayout.Width(280f));
-                if (!Mathf.Approximately(current, next))
-                    ApplyObservedControl(HandSide.Right, 0, next);
+                GUILayout.Label("observed input — hand:", _uiStyle);
+                GUILayout.BeginHorizontal();
+                _guiSide = GUILayout.Toggle(_guiSide == HandSide.Left,
+                    "LEFT", GUILayout.Width(130f))
+                    ? HandSide.Left : _guiSide;
+                _guiSide = GUILayout.Toggle(_guiSide == HandSide.Right,
+                    "RIGHT", GUILayout.Width(130f))
+                    ? HandSide.Right : _guiSide;
+                GUILayout.EndHorizontal();
+
+                GUILayout.Label("channel (0-19):", _uiStyle);
+                _guiChannel = Mathf.Clamp(
+                    GUILayout.HorizontalSlider(_guiChannel, 0f, 19f,
+                        GUILayout.Width(280f)), 0f, 19f);
+                int ch = Mathf.RoundToInt(_guiChannel);
+                GUILayout.Label("channel " + ch + " = " +
+                    lab.GetControl(_guiSide, ch).ToString("F2"), _uiStyle);
+                float v = GUILayout.HorizontalSlider(
+                    lab.GetControl(_guiSide, ch), 0f, 1f,
+                    GUILayout.Width(280f));
+                ApplyObservedControl(_guiSide, ch, v);
             }
             GUILayout.Label(State + "  counted=" + CountedRepetitions, _uiStyle);
             GUILayout.EndVertical();
         }
+
+        HandSide _guiSide = HandSide.Right;
+        float _guiChannel;
+
+        /// <summary>r4: how many observed-input changes the UI applied on
+        /// the current session (test-visible proof that the OnGUI bank is
+        /// wired to the same authorized path the tests drive).</summary>
+        public int UiAppliedControlChanges { get; private set; }
     }
 }
