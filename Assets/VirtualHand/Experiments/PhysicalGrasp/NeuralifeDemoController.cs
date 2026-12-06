@@ -23,6 +23,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
     /// Prototype uses the H12 positioned-contact ingress (software/manual
     /// only) and is explicitly not ten-finger typing.
     /// </summary>
+    // Submit the held MANUAL frame before HandInputRouter (-5) consumes the
+    // frame for this tick; otherwise the later submit invalidates the just-
+    // published final readback after every route.
+    [DefaultExecutionOrder(-6)]
     [DisallowMultipleComponent]
     public sealed class NeuralifeDemoController : MonoBehaviour
     {
