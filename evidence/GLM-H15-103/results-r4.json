@@ -1,0 +1,21 @@
+{
+ "task": "GLM-H15-103",
+ "round": "r4",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "r4-final-playmode.xml",
+   "total": "6",
+   "passed": "6",
+   "failed": "0"
+  },
+  {
+   "platform": "EditMode",
+   "file": "r4-final-editmode.xml",
+   "total": "732",
+   "passed": "732",
+   "failed": "0"
+  }
+ ],
+ "notes": "r4 (review hour10/11): (1) the OnGUI panel is a REAL on-screen region - Rect(8,8,260,190) replaces the zero-height Rect(8,8,260,0) whose BeginArea clipped every control out of the Game view; the panel rect is exposed and asserted non-degenerate. (2) The tests drive the REAL GUI control handlers (OnGuiSideSelected/OnGuiIntentChanged - the exact public methods the OnGUI widgets forward to) instead of the SetGui*ForTest state seams; the seams remain for state inspection but no test uses them to submit. (3) New capture h15103-r4-gui-operable.png with the panel size in the header. The side-effect-free counterfactual is untouched."
+}

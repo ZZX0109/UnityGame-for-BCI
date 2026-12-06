@@ -207,24 +207,21 @@ namespace Neuralife.VirtualHand.Tests
         [UnityTest]
         public IEnumerator RuntimeGuiInput_DrivesSubmission_FullChannelDisplay_RendersItself()
         {
-            // r3 (review hour09): the saved scene is USER-OPERABLE at
-            // runtime. The GUI knobs (sliders + hand toggle) feed the
-            // authorized route through ApplyRuntimeInput — the test drives
-            // the RUNTIME input path (GUI state -> authorized submission),
-            // not the public setters, and BOTH hands are exercised.
+            // r4 (review hour10/11): the test drives the REAL GUI control
+            // handlers (the SAME public methods the OnGUI widgets invoke)
+            // — not the SetGui*ForTest state seams — and BOTH hands are
+            // exercised through them.
             Assert.That(_lab.GuiSubmitCount, Is.EqualTo(0));
 
-            // right hand, intent 0.9 via the runtime GUI path
-            _lab.SetGuiIntentForTest(0.9f);
-            _lab.SetGuiSideForTest(SeatedHandSide.Right);
-            Assert.That(_lab.ApplyRuntimeInput(), Is.True,
-                "the runtime GUI path submits through the authorized route");
+            // right hand, intent 0.9 via the GUI slider's change handler
+            Assert.That(_lab.OnGuiSideSelected(SeatedHandSide.Right), Is.True);
+            Assert.That(_lab.OnGuiIntentChanged(0.9f), Is.True,
+                "the GUI slider handler submits through the authorized route");
             yield return null;
 
-            // left hand, intent 0.2 — the GUI side toggle switches hands
-            _lab.SetGuiIntentForTest(0.2f);
-            _lab.SetGuiSideForTest(SeatedHandSide.Left);
-            Assert.That(_lab.ApplyRuntimeInput(), Is.True,
+            // left hand, intent 0.2 — the GUI hand toggle switches hands
+            Assert.That(_lab.OnGuiSideSelected(SeatedHandSide.Left), Is.True);
+            Assert.That(_lab.OnGuiIntentChanged(0.2f), Is.True,
                 "the GUI hand toggle drives the LEFT hand too");
             yield return null;
 
@@ -265,10 +262,21 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(display.localPosition.y, Is.GreaterThan(0.25f),
                 "the display sits ABOVE the hand (no palm overlay)");
 
-            CaptureLab("h15103-r3-gui-display.png",
-                "HandSynergyLab r3: runtime GUI input (both hands) + " +
-                "self-rendered 20-channel four-way display, offset clear " +
-                "of the hand; text=[" + _bridgeText(mesh) + "]");
+            // r4 (review hour10/11): the GUI panel is a REAL on-screen
+            // region - non-degenerate size, so a person SEES and can
+            // CLICK it in the Game view (the r3 Rect had height 0, which
+            // BeginArea turned into a full clip of every control).
+            Assert.That(_lab.GuiPanelRect.width, Is.GreaterThan(0f),
+                "the GUI panel has a real width (no zero-size clip)");
+            Assert.That(_lab.GuiPanelRect.height, Is.GreaterThan(0f),
+                "the GUI panel has a real height (the r3 Rect(8,8,260,0) " +
+                "clipped every control out of the Game view)");
+
+            CaptureLab("h15103-r4-gui-operable.png",
+                "HandSynergyLab r4: REAL GUI handlers drive both hands; " +
+                "panel rect " + _lab.GuiPanelRect.ToString() + " sized for " +
+                "the Game view; self-rendered 20-channel four-way display " +
+                "offset clear of the hand; text=[" + _bridgeText(mesh) + "]");
         }
 
         static string _bridgeText(TextMesh mesh)

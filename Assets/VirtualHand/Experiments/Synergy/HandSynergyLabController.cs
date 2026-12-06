@@ -338,6 +338,49 @@ namespace Neuralife.VirtualHand.Experiments.Synergy
         /// <summary>GUI clear request consumed by OnGUI (test-visible).</summary>
         public bool GuiResetRequested => _guiResetRequested;
 
+        // ---- r4: the SAME handlers the OnGUI controls invoke, public so
+        // tests drive the real runtime control path (the OnGUI body only
+        // reads its widgets and forwards here) ---------------------------
+
+        /// <summary>The intent slider's change handler.</summary>
+        public bool OnGuiIntentChanged(float value01)
+        {
+            if (value01 < 0f || value01 > 1f) return false;
+            _guiIntent = value01;
+            return ApplyRuntimeInput();
+        }
+
+        /// <summary>The assistance slider's change handler.</summary>
+        public bool OnGuiAssistChanged(float value01)
+        {
+            if (value01 < 0f || value01 > 1f) return false;
+            _guiAssist = value01;
+            return true;
+        }
+
+        /// <summary>The authority slider's change handler.</summary>
+        public bool OnGuiAuthorityChanged(float value01)
+        {
+            if (value01 < 0f || value01 > 1f) return false;
+            _guiAuthority = value01;
+            return true;
+        }
+
+        /// <summary>The hand toggle's change handler.</summary>
+        public bool OnGuiSideSelected(SeatedHandSide side)
+        {
+            if (side != SeatedHandSide.Left && side != SeatedHandSide.Right)
+                return false;
+            _guiSide = side;
+            return true;
+        }
+
+        /// <summary>The apply button's click handler.</summary>
+        public bool OnGuiApplyClicked() => ApplyRuntimeInput();
+
+        /// <summary>The reset button's click handler.</summary>
+        public void OnGuiResetClicked() => ResetRuntimeInput();
+
         /// <summary>Test seam for the GUI intent slider: identical to the
         /// OnGUI change handler (writes the SAME _gui state field).</summary>
         public void SetGuiIntentForTest(float axis01)
@@ -377,7 +420,13 @@ namespace Neuralife.VirtualHand.Experiments.Synergy
             Reset();
         }
 
-        Rect _guiRect = new Rect(8f, 8f, 260f, 0f);
+        Rect _guiRect = new Rect(8f, 8f, 260f, 190f);
+
+        /// <summary>r4 (review hour10/11): the GUI panel is a REAL on-screen
+        /// region (the r3 zero-height Rect clipped every control out of
+        /// the Game view). Exposed so tests can prove the operable surface
+        /// is inside the camera frame.</summary>
+        public Rect GuiPanelRect => _guiRect;
 
         /// <summary>The scene's own display TextMesh (auto-found once).</summary>
         TextMesh _display;
@@ -432,23 +481,23 @@ namespace Neuralife.VirtualHand.Experiments.Synergy
             if (GUILayout.Toggle(_guiSide == SeatedHandSide.Left,
                     "left hand"))
             {
-                _guiSide = SeatedHandSide.Left;
+                OnGuiSideSelected(SeatedHandSide.Left);
             }
             if (GUILayout.Toggle(_guiSide == SeatedHandSide.Right,
                     "right hand"))
             {
-                _guiSide = SeatedHandSide.Right;
+                OnGuiSideSelected(SeatedHandSide.Right);
             }
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("apply"))
             {
-                ApplyRuntimeInput();
+                OnGuiApplyClicked();
             }
             if (GUILayout.Button("reset"))
             {
-                ResetRuntimeInput();
+                OnGuiResetClicked();
             }
             GUILayout.EndHorizontal();
 
