@@ -1,24 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<test-run id="2" testcasecount="4" result="Passed" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-05 23:34:03Z" end-time="2026-12-05 23:34:04Z" duration="0.9156043">
-  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="90" result="Passed" start-time="2026-12-05 23:34:03Z" end-time="2026-12-05 23:34:04Z" duration="0.915604" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+<test-run id="2" testcasecount="4" result="Passed" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-06 01:03:43Z" end-time="2026-12-06 01:03:44Z" duration="0.9097789">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="90" result="Passed" start-time="2026-12-06 01:03:43Z" end-time="2026-12-06 01:03:44Z" duration="0.909779" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
     <properties />
-    <test-suite type="Assembly" id="1120" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261206/glm-h02-108/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="90" result="Passed" start-time="2026-12-05 23:34:03Z" end-time="2026-12-05 23:34:04Z" duration="0.909124" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <test-suite type="Assembly" id="1120" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261206/glm-h02-108/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="90" result="Passed" start-time="2026-12-06 01:03:43Z" end-time="2026-12-06 01:03:44Z" duration="0.903693" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
       <properties>
-        <property name="_PID" value="69260" />
+        <property name="_PID" value="72972" />
         <property name="_APPDOMAIN" value="Unity Child Domain" />
         <property name="platform" value="PlayMode" />
       </properties>
-      <test-suite type="TestSuite" id="1121" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="86" result="Passed" start-time="2026-12-05 23:34:03Z" end-time="2026-12-05 23:34:04Z" duration="0.908698" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <test-suite type="TestSuite" id="1121" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="86" result="Passed" start-time="2026-12-06 01:03:43Z" end-time="2026-12-06 01:03:44Z" duration="0.903248" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
         <properties />
-        <test-suite type="TestSuite" id="1122" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="86" result="Passed" start-time="2026-12-05 23:34:03Z" end-time="2026-12-05 23:34:04Z" duration="0.908552" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <test-suite type="TestSuite" id="1122" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="86" result="Passed" start-time="2026-12-06 01:03:43Z" end-time="2026-12-06 01:03:44Z" duration="0.903083" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
           <properties />
-          <test-suite type="TestSuite" id="1123" name="Diagnostics" fullname="Neuralife.VirtualHand.Diagnostics" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-05 23:34:03Z" end-time="2026-12-05 23:34:04Z" duration="0.907705" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <test-suite type="TestSuite" id="1123" name="Diagnostics" fullname="Neuralife.VirtualHand.Diagnostics" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-06 01:03:43Z" end-time="2026-12-06 01:03:44Z" duration="0.902214" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
             <properties />
-            <test-suite type="TestSuite" id="1124" name="Tests" fullname="Neuralife.VirtualHand.Diagnostics.Tests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-05 23:34:03Z" end-time="2026-12-05 23:34:04Z" duration="0.907549" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <test-suite type="TestSuite" id="1124" name="Tests" fullname="Neuralife.VirtualHand.Diagnostics.Tests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-06 01:03:43Z" end-time="2026-12-06 01:03:44Z" duration="0.902087" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
               <properties />
-              <test-suite type="TestFixture" id="1006" name="HandJointPoseSequencePlayModeTests" fullname="Neuralife.VirtualHand.Diagnostics.Tests.HandJointPoseSequencePlayModeTests" classname="Neuralife.VirtualHand.Diagnostics.Tests.HandJointPoseSequencePlayModeTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-05 23:34:03Z" end-time="2026-12-05 23:34:04Z" duration="0.906675" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <test-suite type="TestFixture" id="1006" name="HandJointPoseSequencePlayModeTests" fullname="Neuralife.VirtualHand.Diagnostics.Tests.HandJointPoseSequencePlayModeTests" classname="Neuralife.VirtualHand.Diagnostics.Tests.HandJointPoseSequencePlayModeTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-06 01:03:43Z" end-time="2026-12-06 01:03:44Z" duration="0.901321" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
                 <properties />
-                <test-case id="1009" name="SavedScene_PlayThroughLab_WritesControls_HoldsAfterStop" fullname="Neuralife.VirtualHand.Diagnostics.Tests.HandJointPoseSequencePlayModeTests.SavedScene_PlayThroughLab_WritesControls_HoldsAfterStop" methodname="SavedScene_PlayThroughLab_WritesControls_HoldsAfterStop" classname="Neuralife.VirtualHand.Diagnostics.Tests.HandJointPoseSequencePlayModeTests" runstate="Runnable" seed="186901719" result="Passed" start-time="2026-12-05 23:34:03Z" end-time="2026-12-05 23:34:03Z" duration="0.404378" asserts="0">
+                <test-case id="1009" name="SavedScene_PlayThroughLab_WritesControls_HoldsAfterStop" fullname="Neuralife.VirtualHand.Diagnostics.Tests.HandJointPoseSequencePlayModeTests.SavedScene_PlayThroughLab_WritesControls_HoldsAfterStop" methodname="SavedScene_PlayThroughLab_WritesControls_HoldsAfterStop" classname="Neuralife.VirtualHand.Diagnostics.Tests.HandJointPoseSequencePlayModeTests" runstate="Runnable" seed="1833665605" result="Passed" start-time="2026-12-06 01:03:43Z" end-time="2026-12-06 01:03:43Z" duration="0.400941" asserts="0">
                   <properties>
                     <property name="_JOINTYPE" value="UnityCombinatorial" />
                   </properties>
@@ -36,7 +36,7 @@
 [HandRigDriver] native profile active (69 bones, 21 control bindings).
 ]]></output>
                 </test-case>
-                <test-case id="1007" name="SavedScene_ReplaysUnplannedSequence_Continuously" fullname="Neuralife.VirtualHand.Diagnostics.Tests.HandJointPoseSequencePlayModeTests.SavedScene_ReplaysUnplannedSequence_Continuously" methodname="SavedScene_ReplaysUnplannedSequence_Continuously" classname="Neuralife.VirtualHand.Diagnostics.Tests.HandJointPoseSequencePlayModeTests" runstate="Runnable" seed="264918063" result="Passed" start-time="2026-12-05 23:34:03Z" end-time="2026-12-05 23:34:03Z" duration="0.012258" asserts="0">
+                <test-case id="1007" name="SavedScene_ReplaysUnplannedSequence_Continuously" fullname="Neuralife.VirtualHand.Diagnostics.Tests.HandJointPoseSequencePlayModeTests.SavedScene_ReplaysUnplannedSequence_Continuously" methodname="SavedScene_ReplaysUnplannedSequence_Continuously" classname="Neuralife.VirtualHand.Diagnostics.Tests.HandJointPoseSequencePlayModeTests" runstate="Runnable" seed="782560060" result="Passed" start-time="2026-12-06 01:03:43Z" end-time="2026-12-06 01:03:43Z" duration="0.012508" asserts="0">
                   <properties>
                     <property name="_JOINTYPE" value="UnityCombinatorial" />
                   </properties>
@@ -48,7 +48,7 @@
 [HandRigDriver] native profile active (69 bones, 21 control bindings).
 ]]></output>
                 </test-case>
-                <test-case id="1010" name="SavedScene_ReplayTraceAndLabeledCapture" fullname="Neuralife.VirtualHand.Diagnostics.Tests.HandJointPoseSequencePlayModeTests.SavedScene_ReplayTraceAndLabeledCapture" methodname="SavedScene_ReplayTraceAndLabeledCapture" classname="Neuralife.VirtualHand.Diagnostics.Tests.HandJointPoseSequencePlayModeTests" runstate="Runnable" seed="398588954" result="Passed" start-time="2026-12-05 23:34:03Z" end-time="2026-12-05 23:34:04Z" duration="0.469671" asserts="0">
+                <test-case id="1010" name="SavedScene_ReplayTraceAndLabeledCapture" fullname="Neuralife.VirtualHand.Diagnostics.Tests.HandJointPoseSequencePlayModeTests.SavedScene_ReplayTraceAndLabeledCapture" methodname="SavedScene_ReplayTraceAndLabeledCapture" classname="Neuralife.VirtualHand.Diagnostics.Tests.HandJointPoseSequencePlayModeTests" runstate="Runnable" seed="719901836" result="Passed" start-time="2026-12-06 01:03:43Z" end-time="2026-12-06 01:03:44Z" duration="0.469689" asserts="0">
                   <properties>
                     <property name="_JOINTYPE" value="UnityCombinatorial" />
                   </properties>
@@ -66,7 +66,7 @@
 [HandRigDriver] native profile active (69 bones, 21 control bindings).
 ]]></output>
                 </test-case>
-                <test-case id="1008" name="UntouchedSide_HoldsWhenOnlyOneSideVaries" fullname="Neuralife.VirtualHand.Diagnostics.Tests.HandJointPoseSequencePlayModeTests.UntouchedSide_HoldsWhenOnlyOneSideVaries" methodname="UntouchedSide_HoldsWhenOnlyOneSideVaries" classname="Neuralife.VirtualHand.Diagnostics.Tests.HandJointPoseSequencePlayModeTests" runstate="Runnable" seed="437749242" result="Passed" start-time="2026-12-05 23:34:04Z" end-time="2026-12-05 23:34:04Z" duration="0.014126" asserts="0">
+                <test-case id="1008" name="UntouchedSide_HoldsWhenOnlyOneSideVaries" fullname="Neuralife.VirtualHand.Diagnostics.Tests.HandJointPoseSequencePlayModeTests.UntouchedSide_HoldsWhenOnlyOneSideVaries" methodname="UntouchedSide_HoldsWhenOnlyOneSideVaries" classname="Neuralife.VirtualHand.Diagnostics.Tests.HandJointPoseSequencePlayModeTests" runstate="Runnable" seed="704197363" result="Passed" start-time="2026-12-06 01:03:44Z" end-time="2026-12-06 01:03:44Z" duration="0.012174" asserts="0">
                   <properties>
                     <property name="_JOINTYPE" value="UnityCombinatorial" />
                   </properties>

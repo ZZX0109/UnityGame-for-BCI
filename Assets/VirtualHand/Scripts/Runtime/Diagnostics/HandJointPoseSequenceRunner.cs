@@ -37,24 +37,93 @@ namespace Neuralife.VirtualHand.Diagnostics
         public string Status => _status;
 
         /// <summary>
-        /// Starts (or restarts) playback of a sequence through the lab. The
-        /// sequence is validated by <see cref="HandJointPoseSequence.LoadJson"/>
-        /// semantics before any state is touched — an invalid sequence is a
-        /// typed refusal and leaves the lab untouched.
+        /// Starts (or restarts) playback of a sequence through the lab.
+        /// r3 (review hour08): the runner validates the FULL sequence first
+        /// (same rules LoadJson enforces: finite non-negative strictly
+        /// increasing timestamps, exactly 20 finite 0..1 controls per side)
+        /// and then plays a DEEP COPY — the mutable input can be modified
+        /// afterwards without affecting playback, and a mid-replay exception
+        /// can no longer leave one hand written and the other untouched.
+        /// An invalid sequence is a typed refusal and leaves the lab
+        /// untouched.
         /// </summary>
         public void Play(HandJointPoseSequence sequence, HandJointLab lab)
         {
             if (sequence == null || sequence.Keyframes == null || sequence.Keyframes.Count == 0)
                 throw new ArgumentException("sequence must carry at least one keyframe", nameof(sequence));
             if (lab == null) throw new ArgumentException("lab must be set", nameof(lab));
+            // r3: sequence validation happens BEFORE the bind check so a
+            // malicious sequence is refused on its own merits (and the lab is
+            // untouched either way).
+            ValidateSequence(sequence, nameof(sequence));
             if (!lab.IsBound) throw new InvalidOperationException("HandJointLab must be bound before replay");
 
-            _sequence = sequence;
+            _sequence = Snapshot(sequence);
             _lab = lab;
             _clock = 0f;
             _playing = true;
             _status = "REPLAY t=0.000s";
             SampleAndApply(force: true);
+        }
+
+        /// <summary>
+        /// r3: full LoadJson-equivalent validation of an in-memory sequence
+        /// (a malicious caller can inject anything through the mutable
+        /// properties; Play refuses before touching the lab).
+        /// </summary>
+        static void ValidateSequence(HandJointPoseSequence sequence, string name)
+        {
+            float lastTime = -1f;
+            for (int k = 0; k < sequence.Keyframes.Count; k++)
+            {
+                var frame = sequence.Keyframes[k];
+                if (frame == null)
+                    throw new ArgumentException(
+                        name + " keyframe " + k + " must be an object", name);
+                if (float.IsNaN(frame.t) || float.IsInfinity(frame.t) || frame.t < 0f)
+                    throw new ArgumentException(
+                        name + " keyframe " + k + " carries an invalid timestamp", name);
+                if (k > 0 && frame.t <= lastTime)
+                    throw new ArgumentException(
+                        name + " keyframe " + k + " timestamps must be strictly increasing", name);
+                lastTime = frame.t;
+                ValidateSide(frame.left, name + " keyframe " + k + " left");
+                ValidateSide(frame.right, name + " keyframe " + k + " right");
+            }
+        }
+
+        static void ValidateSide(float[] controls, string name)
+        {
+            if (controls == null || controls.Length != HandJointPoseSequence.ControlsPerSide)
+                throw new ArgumentException(
+                    name + " must carry exactly " +
+                    HandJointPoseSequence.ControlsPerSide + " controls", name);
+            for (int i = 0; i < controls.Length; i++)
+            {
+                if (float.IsNaN(controls[i]) || float.IsInfinity(controls[i]))
+                    throw new ArgumentException(name + "[" + i + "] must be finite", name);
+                if (controls[i] < 0f || controls[i] > 1f)
+                    throw new ArgumentException(
+                        name + "[" + i + "] must be within the frozen 0..1 range", name);
+            }
+        }
+
+        /// <summary>r3: deep copy — later mutations of the input are inert.</summary>
+        static HandJointPoseSequence Snapshot(HandJointPoseSequence sequence)
+        {
+            var copy = new HandJointPoseSequence
+            {
+                version = sequence.Version,
+                source = sequence.source
+            };
+            foreach (var frame in sequence.Keyframes)
+                copy.keyframes.Add(new HandPoseKeyframe
+                {
+                    t = frame.t,
+                    left = (float[])frame.left.Clone(),
+                    right = (float[])frame.right.Clone(),
+                });
+            return copy;
         }
 
         /// <summary>

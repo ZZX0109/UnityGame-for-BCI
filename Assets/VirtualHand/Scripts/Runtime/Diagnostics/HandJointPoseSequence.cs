@@ -127,6 +127,14 @@ namespace Neuralife.VirtualHand.Diagnostics
                 throw new ArgumentException(
                     "unknown sequence version " + parsed.version + " (expected " + CurrentVersion + ")",
                     nameof(json));
+            // r3 (review hour08): a numeric pseudo-source ("source": 2)
+            // parses through Enum.TryParse as the enum value 2 without ever
+            // being a written label — the provenance contract requires the
+            // explicit NAME. Refuse non-numeric-only strings.
+            if (string.IsNullOrEmpty(parsed.source) ||
+                char.IsDigit(parsed.source[0]))
+                throw new ArgumentException(
+                    "json provenance source must be an explicit label, not a numeric enum value", nameof(json));
             if (!Enum.TryParse(parsed.source, ignoreCase: true, out PoseSequenceSource _))
                 throw new ArgumentException("json carries an unknown provenance source", nameof(json));
             if (parsed.keyframes == null || parsed.keyframes.Count == 0)

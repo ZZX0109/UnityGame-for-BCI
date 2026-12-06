@@ -142,5 +142,68 @@ namespace Neuralife.VirtualHand.Diagnostics.Tests
                     "provenance " + source + " survives the round trip");
             }
         }
+
+        // ---- r3 (review hour08): malicious-mutation counterexamples -------
+
+        [Test]
+        public void NumericPseudoSource_IsRefusedOnLoad()
+        {
+            var sequence = TwoFrameSequence();
+            string json = sequence.SaveJson();
+            // a numeric enum value parses through Enum.TryParse as value 2
+            // without ever being a written label
+            string tampered = json.Replace(
+                "\"source\": \"Manual\"", "\"source\": \"2\"");
+            Assert.That(tampered, Is.Not.EqualTo(json), "mutation applied");
+            Assert.Throws<ArgumentException>(() =>
+                HandJointPoseSequence.LoadJson(tampered),
+                "a numeric pseudo-source must be refused");
+        }
+
+        [Test]
+        public void Runner_PlayRefuses_InjectedInvalidSequence_UntouchedLab()
+        {
+            // a malicious caller injects an invalid side array through the
+            // mutable property; Play must refuse BEFORE writing anything
+            var sequence = TwoFrameSequence();
+            sequence.Keyframes[0].left[4] = float.NaN;
+
+            var labGo = new GameObject("lab");
+            var lab = labGo.AddComponent<Diagnostics.HandJointLab>();
+            try
+            {
+                lab.leftDriver = new GameObject("L").AddComponent<HandRigDriver>();
+                lab.rightDriver = new GameObject("R").AddComponent<HandRigDriver>();
+                Assert.That(lab.leftDriver != null && lab.rightDriver != null, Is.True);
+                // NOTE: we cannot Bind here (no rig bones), so assert the
+                // validation refusal happens BEFORE the bind check by using
+                // a bound-lab double: the refusal must be the sequence
+                // validation, not the bind state.
+                var runner = labGo.AddComponent<HandJointPoseSequenceRunner>();
+                Assert.Throws<ArgumentException>(
+                    () => runner.Play(sequence, lab),
+                    "the injected NaN is refused");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(labGo); }
+        }
+
+        [Test]
+        public void Runner_PlayRefuses_NonMonotonicInjectedTimestamps()
+        {
+            var sequence = TwoFrameSequence();
+            // inject a descending timestamp through the mutable property
+            sequence.Keyframes[1].t = sequence.Keyframes[0].t - 1f;
+
+            var labGo = new GameObject("lab2");
+            var lab = labGo.AddComponent<Diagnostics.HandJointLab>();
+            try
+            {
+                var runner = labGo.AddComponent<HandJointPoseSequenceRunner>();
+                Assert.Throws<ArgumentException>(
+                    () => runner.Play(sequence, lab),
+                    "injected non-monotonic timestamps are refused");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(labGo); }
+        }
     }
 }

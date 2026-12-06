@@ -1,0 +1,21 @@
+{
+  "task": "GLM-H02-108",
+  "round": "r3",
+  "runs": [
+    {
+      "platform": "EditMode",
+      "file": "results-editmode-r3.xml",
+      "total": 11,
+      "passed": 11,
+      "failed": 0
+    },
+    {
+      "platform": "PlayMode",
+      "file": "results.xml",
+      "total": 4,
+      "passed": 4,
+      "failed": 0
+    }
+  ],
+  "notes": "r3 review closure (hour08): (1) Play claimed to validate the sequence but only checked non-empty/bound -> Play now runs FULL LoadJson-equivalent validation FIRST (finite non-negative strictly-increasing timestamps; exactly 20 finite 0..1 controls per side per keyframe) before the bind check, then plays a DEEP-COPY snapshot - later mutations of the input sequence are inert, and the left-written/right-exception partial state update is impossible. (2) malicious-sequence counterexamples added: injected NaN side array and injected non-monotonic timestamps are both refused by Play (validation happens before the bind check so the refusal is attributable to the sequence). (3) LoadJson now refuses a numeric pseudo-source (source: 2 would parse through Enum.TryParse as enum value 2 without being a written label); the provenance contract requires the explicit label name. EditMode 11/11 + PlayMode 4/4 green."
+}
