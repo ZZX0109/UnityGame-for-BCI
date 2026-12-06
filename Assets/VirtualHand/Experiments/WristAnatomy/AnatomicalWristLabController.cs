@@ -481,6 +481,14 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
                 // (ArgumentOutOfRangeException on violation) — surface it
                 // as a typed refusal instead of an exception.
                 Quaternion command = mapper.ComposeCommand(pose);
+                long priorEpoch = s.LastAcceptedEpoch;
+                long priorRevision = s.LastAcceptedRevision;
+                if (demo.TryGetRoutedWristPose(_nextSide, out _, out _,
+                        out long routedEpoch, out long routedRevision))
+                {
+                    priorEpoch = routedEpoch;
+                    priorRevision = routedRevision;
+                }
                 // Preserve the position read from the authorized Router
                 // output (or the current Elena wrist if no routed pose exists).
                 bool ok = demo.SubmitWrist(
@@ -493,8 +501,8 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
                 _sequence++;
                 // The authorized Router may publish asynchronously. Keep the
                 // previous readback until a newer source revision appears.
-                s.PendingAfterEpoch = s.LastAcceptedEpoch;
-                s.PendingAfterRevision = s.LastAcceptedRevision;
+                s.PendingAfterEpoch = priorEpoch;
+                s.PendingAfterRevision = priorRevision;
                 s.ReadbackPending = true;
                 s.LastRefusal = "readback-pending";
                 if (RefreshRouterReadback(_nextSide))
