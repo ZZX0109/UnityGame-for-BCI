@@ -527,5 +527,235 @@ namespace Neuralife.VirtualHand.Tests
             driver.ResetTrial();
             yield return null;
         }
+
+        // ---- r7 (review hour15): Backspace / Shift / held repeat /
+        // same-key two-finger episodes / refused-GUI-clock isolation ----
+
+        /// <summary>r7: an ISOLATED lab root for the function-key tests —
+        /// the shared persistent root carries the H12-103 runtime's
+        /// monotonic watermark across tests (production is one long-lived
+        /// session; tests are not), so each function-key test assembles a
+        /// fresh hierarchy under a unique name and destroys it.</summary>
+        GameObject _fkRoot;
+
+        DexterousInputLabDriver NewIsolatedDriver(
+            out DexterousInputLabBridge bridge)
+        {
+            if (_fkRoot != null) UnityEngine.Object.Destroy(_fkRoot);
+            _fkRoot = new GameObject("FkIsolatedLabRoot");
+            var frameIngress = _fkRoot.AddComponent<FingertipFrameIngress>();
+            frameIngress.board = _fkRoot.transform;
+            bridge = _fkRoot.AddComponent<DexterousInputLabBridge>();
+            bridge.frameIngress = frameIngress;
+            bridge.board = _fkRoot.transform;
+            var driver = _fkRoot.AddComponent<DexterousInputLabDriver>();
+            driver.BindExistingConsumer(bridge);
+            return driver;
+        }
+
+        [UnityTest]
+        public IEnumerator ShiftChord_FunctionKeySlot_UppercasesNextLetter()
+        {
+            // Shift latches while HELD. PRODUCTION RULE (GLM-H12-103): one
+            // live episode per actor - the Shift holder cannot also chord,
+            // so the chord letter must come from a DIFFERENT fingertip.
+            // The chord routes the FINAL character into the accepted
+            // H12-103 buffer and the ingress's final-text view.
+            DexterousInputLabBridge bridge;
+            var driver = NewIsolatedDriver(out bridge);
+            driver.BeginTextTrial("H");
+            double clock = Time.timeAsDouble + 1.0;
+            var leftIdx = LeftIndex();
+            var rightIdx = new FingertipIdentity(
+                FingertipIdentity.HandSide.Right, FingertipIdentity.Kind.Index);
+
+            // r7: align the function-key ConsumerClock with the trial clock
+            // (production: both are Time.timeAsDouble)
+            bridge.frameIngress.SetConsumerClockForTest(() => clock);
+
+            Assert.That(driver.SubmitFunctionKey(
+                SeatedHandSide.Left, leftIdx, "Shift", "Down", clock), Is.True,
+                "the Shift slot Down latches");
+            clock += 0.1;
+            yield return null;
+            Assert.That(bridge.frameIngress.IsHeld(leftIdx), Is.True,
+                "the Shift press opened an episode on the left index");
+            Assert.That(bridge.frameIngress.FunctionKeys.IsShiftHeld, Is.True,
+                "the H12-103 runtime latched Shift");
+            Assert.That(driver.SubmitManualKey(
+                SeatedHandSide.Right, rightIdx, "Down", 'H', clock), Is.True,
+                "the letter Down during the latch is consumed");
+            clock += 0.1;
+            Assert.That(driver.SubmitManualKey(
+                SeatedHandSide.Right, rightIdx, "Up", 'H', clock), Is.True);
+            clock += 0.1;
+            yield return null;
+            Assert.That(driver.CommittedText, Is.EqualTo("H"),
+                "the Shift chord upper-cased the letter");
+            Assert.That(driver.SubmitFunctionKey(
+                SeatedHandSide.Left, leftIdx, "Shift", "Up", clock), Is.True,
+                "the Shift slot Up unlatches");
+            bridge.frameIngress.SetConsumerClockForTest(null);
+            driver.ResetTrial();
+            UnityEngine.Object.Destroy(_fkRoot);
+            _fkRoot = null;
+        }
+
+        [UnityTest]
+        public IEnumerator Backspace_FunctionKeySlot_DeletesOneChar()
+        {
+            // the lab's Backspace rides the PRODUCTION seam: the pressed
+            // tip lands on the dedicated function-key slot (FunctionKeyAt
+            // geometry) and the accepted H12-103 runtime deletes one
+            // character from ITS ledger. The H12-103 buffer owns the
+            // CHORD characters (a Shift+letter chord routes the final
+            // char into it), so the honest demonstration deletes a chord
+            // character: chord 'H', then Backspace -> empty.
+            DexterousInputLabBridge bridge;
+            var driver = NewIsolatedDriver(out bridge);
+            driver.BeginTextTrial("");
+            double clock = Time.timeAsDouble + 1.0;
+            var leftIdx = LeftIndex();
+            var rightIdx = new FingertipIdentity(
+                FingertipIdentity.HandSide.Right, FingertipIdentity.Kind.Index);
+
+            // r7: the function-key layer stamps its observations with the
+            // ingress ConsumerClock while the DRIVER frames carry the trial
+            // clock - align the two (production: both are Time.timeAsDouble).
+            bridge.frameIngress.SetConsumerClockForTest(() => clock);
+
+            // chord 'H' (Shift latch via left index, letter via right)
+            Assert.That(driver.SubmitFunctionKey(
+                SeatedHandSide.Left, leftIdx, "Shift", "Down", clock), Is.True);
+            clock += 0.1;
+            yield return null;
+            Assert.That(driver.SubmitManualKey(
+                SeatedHandSide.Right, rightIdx, "Down", 'H', clock), Is.True);
+            clock += 0.1;
+            Assert.That(driver.SubmitManualKey(
+                SeatedHandSide.Right, rightIdx, "Up", 'H', clock), Is.True);
+            clock += 0.1;
+            yield return null;
+            Assert.That(driver.SubmitFunctionKey(
+                SeatedHandSide.Left, leftIdx, "Shift", "Up", clock), Is.True);
+            clock += 0.1;
+            yield return null;
+            Assert.That(driver.CommittedText, Is.EqualTo("H"),
+                "precondition: the chord committed 'H'");
+
+            // the operator presses the Backspace SLOT (Down+Up on it)
+            Assert.That(driver.SubmitFunctionKey(
+                SeatedHandSide.Right, rightIdx, "Backspace", "Down",
+                clock), Is.True,
+                "the Backspace slot Down is consumed by the production "
+                + "function-key runtime (its buffer owned a character)");
+            clock += 0.1;
+            Assert.That(driver.SubmitFunctionKey(
+                SeatedHandSide.Right, rightIdx, "Backspace", "Up", clock),
+                Is.True);
+            yield return null;
+            Assert.That(driver.CommittedText, Is.EqualTo(""),
+                "the committed Backspace deleted the chord character");
+            bridge.frameIngress.SetConsumerClockForTest(null);
+            driver.ResetTrial();
+            UnityEngine.Object.Destroy(_fkRoot);
+            _fkRoot = null;
+        }
+
+        [UnityTest]
+        public IEnumerator HeldRepeat_DownWithoutUp_KeepsEpisodeLive()
+        {
+            // a HELD key = a Down with NO Up. PRODUCTION SEMANTICS (r3
+            // test RefusedBridgeFrame): letters commit ON the Down
+            // (lowercase). The hold keeps the episode live; the release
+            // closes it WITHOUT a second character (no fabricated
+            // duplicates).
+            DexterousInputLabBridge bridge;
+            var driver = NewDriverWithBridge(out bridge);
+            driver.BeginTextTrial("h");
+            var side = SeatedHandSide.Left;
+            var tip = LeftIndex();
+            double clock = Time.timeAsDouble + 1.0;
+
+            Assert.That(driver.SubmitHeldRepeat(
+                side, tip, 'H', clock), Is.True,
+                "the held Down is consumed");
+            Assert.That(driver.CommittedText, Is.EqualTo("h"),
+                "letters commit ON the Down");
+            clock += 0.1;
+            yield return null;
+            yield return null;
+            Assert.That(bridge.frameIngress.IsHeld(tip), Is.True,
+                "the episode is still live while the key is held");
+            Assert.That(driver.SubmitManualKey(
+                side, tip, "Up", 'H', clock + 2.0), Is.True,
+                "the release after a long hold is accepted");
+            yield return null;
+            Assert.That(driver.CommittedText, Is.EqualTo("h"),
+                "exactly ONE character after hold + release (no duplicate "
+                + "repeats fabricated by the lab)");
+            driver.ResetTrial();
+        }
+
+        [UnityTest]
+        public IEnumerator SameKeyTwoFingers_BothCommit_NoDuplicate()
+        {
+            // the SAME key pressed by TWO different fingertips: two
+            // independent episodes, two commits (the buffer's per-finger
+            // hold ledger never conflates them).
+            DexterousInputLabBridge bridge;
+            var driver = NewDriverWithBridge(out bridge);
+            driver.BeginTextTrial("hh");
+            var left = new FingertipIdentity(
+                FingertipIdentity.HandSide.Left, FingertipIdentity.Kind.Index);
+            var right = new FingertipIdentity(
+                FingertipIdentity.HandSide.Right, FingertipIdentity.Kind.Index);
+            double clock = Time.timeAsDouble + 1.0;
+
+            Assert.That(driver.SubmitManualKey(
+                SeatedHandSide.Left, left, "Down", 'H', clock), Is.True);
+            clock += 0.1;
+            Assert.That(driver.SubmitManualKey(
+                SeatedHandSide.Right, right, "Down", 'H', clock), Is.True,
+                "the second finger opens its own episode on the SAME key");
+            clock += 0.1;
+            Assert.That(driver.SubmitManualKey(
+                SeatedHandSide.Left, left, "Up", 'H', clock), Is.True);
+            clock += 0.1;
+            Assert.That(driver.SubmitManualKey(
+                SeatedHandSide.Right, right, "Up", 'H', clock), Is.True);
+            yield return null;
+            Assert.That(driver.CommittedText, Is.EqualTo("hh"),
+                "two same-key episodes commit TWO characters");
+            driver.ResetTrial();
+        }
+
+        [UnityTest]
+        public IEnumerator RefusedGuiPress_AdvancesNeitherClockNorUp()
+        {
+            // r7 (review hour15): a REFUSED GUI press (off-grid key) must
+            // not advance the GUI clock baseline nor fire a stray Up - the
+            // next valid press must succeed with an UNPOLLUTED baseline.
+            DexterousInputLabBridge bridge;
+            var driver = NewDriverWithBridge(out bridge);
+            driver.OnGuiReferenceField("hi");
+            driver.OnGuiBeginTrial();
+            driver.OnGuiTipSelected("Index");
+
+            // an off-grid key: refused, no state change
+            driver.OnGuiKeyField("1");
+            Assert.That(driver.OnGuiPressKey(), Is.False,
+                "the off-grid GUI press is refused");
+            yield return null;
+
+            // a valid press right after: the baseline was NOT polluted
+            driver.OnGuiKeyField("H");
+            Assert.That(driver.OnGuiPressKey(), Is.True,
+                "the next valid GUI press succeeds (unpolluted baseline)");
+            yield return null;
+            Assert.That(driver.CommittedText, Is.EqualTo("h"),
+                "exactly the valid press landed (no stray Up artefacts)");
+            driver.ResetTrial();
+        }
     }
 }

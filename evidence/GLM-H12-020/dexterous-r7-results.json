@@ -1,0 +1,37 @@
+{
+  "task": "GLM-H12-020",
+  "round": "r7",
+  "generated_utc": "2026-12-06T08:23:28.855096+00:00",
+  "suites": [
+    {
+      "name": "playmode_targeted_dexterous",
+      "total": 17,
+      "passed": 17,
+      "failed": 0,
+      "sha256": "9e68d61d16a20c21"
+    },
+    {
+      "name": "playmode_full",
+      "total": 94,
+      "passed": 91,
+      "failed": 3,
+      "sha256": "c86907ad2c05b27e",
+      "pre_existing_failures": {
+        "count": 3,
+        "baseline_commit": "16f365a (r6, changes stashed)",
+        "baseline_failed_same_3": true
+      }
+    }
+  ],
+  "hour15_rework_closure": {
+    "SubmitManualKey_scope": "SubmitFunctionKey (Backspace/Shift via FunctionKeyAt slot geometry -> accepted H12-103 runtime) + SubmitHeldRepeat (Down-without-Up hold)",
+    "OnGuiPressKey_clock": "Down verdict gates everything: refused Down advances neither _lastGuiEventTime nor fires an Up (bool return)",
+    "new_tests": [
+      "Backspace_FunctionKeySlot_DeletesOneChar",
+      "ShiftChord_FunctionKeySlot_UppercasesNextLetter",
+      "HeldRepeat_DownWithoutUp_KeepsEpisodeLive",
+      "SameKeyTwoFingers_BothCommit_NoDuplicate",
+      "RefusedGuiPress_AdvancesNeitherClockNorUp"
+    ]
+  }
+}

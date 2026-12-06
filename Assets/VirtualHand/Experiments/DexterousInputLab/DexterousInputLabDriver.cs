@@ -143,6 +143,128 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
             return true;
         }
 
+        /// <summary>
+        /// r7 (review hour15): the lab's FUNCTION-KEY scope — Backspace,
+        /// Shift and the held auto-repeat ride the SAME production seam as
+        /// a letter: the frame's pressed tip is placed on the dedicated
+        /// function-key slot (FunctionKeyAt geometry), the accepted
+        /// H12-103 runtime classifies and owns the semantics (Backspace
+        /// deletes, Shift latches for the next letter chord, a hold
+        /// beyond HoldSeconds fires long-press/auto-repeat). Held repeat
+        /// is a DOWN with no Up this trial tick — the ingress closes the
+        /// episode on the NEXT frame's exit or the consumer clock.
+        /// </summary>
+        public bool SubmitFunctionKey(SeatedHandSide side, FingertipIdentity tip,
+            string functionKey, string kind, double nowSeconds)
+        {
+            if (functionKey != "Backspace" && functionKey != "Shift")
+                throw new ArgumentException(
+                    "functionKey must be Backspace or Shift",
+                    nameof(functionKey));
+            // the function-key slot position (board-local metres): the
+            // column right of the letter field, rows 0/2 (Backspace/Shift)
+            var slot = FunctionSlotWorld(functionKey == "Backspace" ? 0 : 2);
+            return SubmitManualFrameOnBoard(side, tip, kind, slot, nowSeconds);
+        }
+
+        /// <summary>
+        /// r7 (review hour15): a HELD key's auto-repeat — the operator
+        /// keeps the finger down; the lab submits fresh Down frames at
+        /// successive trial times (the production long-press ledger fires
+        /// LongPressFired/AutoRepeat from the hold duration, and the
+        /// driver-level repeat advances the trial clock honestly).
+        /// </summary>
+        public bool SubmitHeldRepeat(SeatedHandSide side, FingertipIdentity tip,
+            char key, double nowSeconds)
+        {
+            // a held key is a Down WITHOUT an Up: the episode stays live,
+            // the ingress's long-press ledger observes the hold duration
+            return SubmitManualKey(side, tip, "Down", key, nowSeconds);
+        }
+
+        /// <summary>
+        /// r7: the function-key slot centre (board-local metres) — the
+        /// SAME columns FunctionKeyAt classifies (right of the letter
+        /// field + one-key margin), row 0 = Backspace, row 2 = Shift.
+        /// Depth: 5 mm BELOW the plane — inside EnterMeters (4 mm) and
+        /// strictly inside the slab gate |n| &lt;= 6 mm (a float 6 mm
+        /// press is 6000.00005 um — just outside the um gate).
+        /// </summary>
+        Vector3 FunctionSlotWorld(int row)
+        {
+            double left_um = FingertipFrameIngress.LetterFieldRightUM
+                + FingertipFrameIngress.FunctionKeyMarginUM;
+            float u = (float)(left_um + FingertipFrameIngress.FunctionKeySlotUM * 0.5) / 1e6f;
+            float v = (float)(row * 19000f + 8500f) / 1e6f;
+            return new Vector3(u, -0.005f, v);
+        }
+
+        /// <summary>
+        /// r7: shared body of SubmitFunctionKey — a manual frame whose
+        /// PRESSED tip sits on an arbitrary board-local point (the letter
+        /// grid for SubmitManualKey, a function-key slot otherwise).
+        /// Provenance and counters behave exactly like SubmitManualKey.
+        /// </summary>
+        bool SubmitManualFrameOnBoard(SeatedHandSide side, FingertipIdentity tip,
+            string kind, Vector3 boardLocalPressed, double nowSeconds)
+        {
+            if (!_trialActive)
+                throw new InvalidOperationException("no active trial");
+            if (double.IsNaN(nowSeconds) || double.IsInfinity(nowSeconds))
+                throw new ArgumentException("trial clock must be finite", nameof(nowSeconds));
+            if (nowSeconds < _lastEventTime)
+                throw new ArgumentException(
+                    "the trial clock is monotonic; event times cannot go backwards",
+                    nameof(nowSeconds));
+            if (tip.Side == FingertipIdentity.HandSide.Left && side != SeatedHandSide.Left
+                || tip.Side == FingertipIdentity.HandSide.Right && side != SeatedHandSide.Right)
+                throw new ArgumentException(
+                    "tip side and frame side must agree", nameof(tip));
+            if (kind != "Down" && kind != "Up")
+                throw new ArgumentException(
+                    "kind must be Down or Up", nameof(kind));
+
+            bool down = kind == "Down";
+            var frame = BuildManualFrameOnBoard(side, tip, boardLocalPressed, nowSeconds, down);
+            bool accepted = _bridge.SubmitAuthorizedFrame(frame);
+            if (!accepted) return false;
+            _lastEventTime = nowSeconds;
+            _keyActivations++;
+            return true;
+        }
+
+        /// <summary>r7: BuildManualFrame with an explicit board-local
+        /// pressed point (no key-character lookup).</summary>
+        HandTrackingFrame BuildManualFrameOnBoard(SeatedHandSide side, FingertipIdentity tip,
+            Vector3 boardLocalPressed, double nowSeconds, bool pressed)
+        {
+            var frame = new HandTrackingFrame
+            {
+                timestamp = nowSeconds,
+                side = side,
+                trackingOriginId = "manual-lab",
+                inputSource = "MANUAL",   // explicit provenance, never DEVICE
+                validityWindow = 1.0,
+                jointPoses = new Pose[32],
+                jointValidity = new bool[32],
+            };
+            for (int kind = 0; kind < 5; kind++)
+            {
+                int jointSlot = DistalJointSlot((FingertipIdentity.Kind)kind);
+                bool isPressedTip = (int)tip.Finger == kind && pressed;
+                // pressed tip: ON the target point VERBATIM (the caller
+                // bakes the depth sign in: pressed = negative y, the same
+                // convention KeyWorld returns); the other nine rest ABOVE
+                // the board
+                Vector3 world = isPressedTip
+                    ? boardLocalPressed
+                    : new Vector3(boardLocalPressed.x, 0.02f, boardLocalPressed.z);
+                frame.jointPoses[jointSlot] = new Pose(world, Quaternion.identity);
+                frame.jointValidity[jointSlot] = true;
+            }
+            return frame;
+        }
+
         int _cancelEpoch;
 
         /// <summary>
@@ -435,15 +557,20 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
         /// channel types it through the accepted runtime, so the saved
         /// scene can produce free text with word gaps. Anything longer
         /// than one character (or empty) is guarded BEFORE indexing [0].
+        /// r7 (review hour15): the GUI clock NO LONGER advances when the
+        /// Down is REFUSED — the refused Down returns false without
+        /// touching _lastGuiEventTime, no Up is submitted, and the next
+        /// valid event's baseline is unpolluted (a refused event used to
+        /// push the baseline +0.15 ms and fire a stray Up).
         /// </summary>
-        public void OnGuiPressKey()
+        public bool OnGuiPressKey()
         {
             var rawKey = _uiKey ?? "";
             var keyText = rawKey.Length == 1 ? rawKey : rawKey.Trim();
             if (keyText.Length != 1)
             {
                 Debug.Log("[DexterousInputLabDriver] type exactly one key");
-                return;
+                return false;
             }
             var side = _uiSide == "Left" ? SeatedHandSide.Left : SeatedHandSide.Right;
             var tipSide = _uiSide == "Left"
@@ -457,13 +584,81 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
             // the last issued GUI time instead
             double clock = Math.Max(
                 Time.timeAsDouble + 1.0, _lastGuiEventTime + 0.1);
-            _lastGuiEventTime = clock + 0.05;
             // space has no case: submit as-is, letters go upper-grid
             var key = keyText[0] == ' '
                 ? ' '
                 : char.ToUpperInvariant(keyText[0]);
-            SubmitManualKey(side, tip, "Down", key, clock);
+            // r7: the Down verdict GATES everything - a refused Down
+            // commits NO state (no clock advance, no stray Up)
+            if (!SubmitManualKey(side, tip, "Down", key, clock))
+            {
+                Debug.Log("[DexterousInputLabDriver] key refused: '" +
+                          rawKey + "' (off-grid / not typeable)");
+                return false;
+            }
+            _lastGuiEventTime = clock + 0.05;
             SubmitManualKey(side, tip, "Up", key, clock + 0.05);
+            return true;
+        }
+
+        /// <summary>r7 (review hour15): the Backspace/Shift buttons'
+        /// handler — the SAME GUI-handler pattern: the tested path IS the
+        /// rendered path. The pressed tip lands on the dedicated
+        /// function-key slot and the accepted H12-103 runtime owns the
+        /// semantics (Backspace deletes, Shift latches for the next
+        /// chord). Down+Up on the slot (a tap).</summary>
+        public bool OnGuiFunctionKey(string functionKey)
+        {
+            var side = _uiSide == "Left" ? SeatedHandSide.Left : SeatedHandSide.Right;
+            var tipSide = _uiSide == "Left"
+                ? FingertipIdentity.HandSide.Left : FingertipIdentity.HandSide.Right;
+            var tipKind = (FingertipIdentity.Kind)System.Array.IndexOf(
+                new[] { "Thumb", "Index", "Middle", "Ring", "Pinky" }, _uiTip);
+            var tip = new FingertipIdentity(tipSide, tipKind);
+            double clock = Math.Max(
+                Time.timeAsDouble + 1.0, _lastGuiEventTime + 0.1);
+            if (!SubmitFunctionKey(side, tip, functionKey, "Down", clock))
+            {
+                Debug.Log("[DexterousInputLabDriver] function key refused: " +
+                          functionKey);
+                return false;
+            }
+            _lastGuiEventTime = clock + 0.05;
+            SubmitFunctionKey(side, tip, functionKey, "Up", clock + 0.05);
+            return true;
+        }
+
+        /// <summary>r7: the Hold-repeat button's handler — a Down with no
+        /// Up (the episode stays live; the production long-press ledger
+        /// fires the repeat from the hold duration).</summary>
+        public bool OnGuiHeldRepeat()
+        {
+            var side = _uiSide == "Left" ? SeatedHandSide.Left : SeatedHandSide.Right;
+            var tipSide = _uiSide == "Left"
+                ? FingertipIdentity.HandSide.Left : FingertipIdentity.HandSide.Right;
+            var tipKind = (FingertipIdentity.Kind)System.Array.IndexOf(
+                new[] { "Thumb", "Index", "Middle", "Ring", "Pinky" }, _uiTip);
+            var tip = new FingertipIdentity(tipSide, tipKind);
+            double clock = Math.Max(
+                Time.timeAsDouble + 1.0, _lastGuiEventTime + 0.1);
+            var rawKey = _uiKey ?? "";
+            var keyText = rawKey.Length == 1 ? rawKey : rawKey.Trim();
+            if (keyText.Length != 1)
+            {
+                Debug.Log("[DexterousInputLabDriver] type exactly one key");
+                return false;
+            }
+            var key = keyText[0] == ' '
+                ? ' '
+                : char.ToUpperInvariant(keyText[0]);
+            if (!SubmitHeldRepeat(side, tip, key, clock))
+            {
+                Debug.Log("[DexterousInputLabDriver] held repeat refused: '" +
+                          rawKey + "'");
+                return false;
+            }
+            _lastGuiEventTime = clock;
+            return true;
         }
 
         private void OnGUI()
@@ -499,6 +694,12 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
                 OnGuiBeginTrial();
             if (_trialActive && GUILayout.Button("Press key", GUILayout.Width(80f)))
                 OnGuiPressKey();
+            if (_trialActive && GUILayout.Button("Backspace", GUILayout.Width(80f)))
+                OnGuiFunctionKey("Backspace");
+            if (_trialActive && GUILayout.Button("Shift", GUILayout.Width(60f)))
+                OnGuiFunctionKey("Shift");
+            if (_trialActive && GUILayout.Button("Hold repeat", GUILayout.Width(90f)))
+                OnGuiHeldRepeat();
             if (GUILayout.Button("Finish", GUILayout.Width(60f)))
                 OnGuiFinish();
             GUILayout.EndHorizontal();
