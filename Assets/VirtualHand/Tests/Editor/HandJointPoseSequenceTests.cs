@@ -143,6 +143,76 @@ namespace Neuralife.VirtualHand.Diagnostics.Tests
             }
         }
 
+        // ---- r4 (review hour09): provenance/version gate is SHARED -------
+        // A program-constructed sequence must pass the same contract JSON
+        // does: unknown versions and pseudo-sources (+2, DEVICE) refuse on
+        // the Play path too, and LoadJson refuses prefixed enum numbers.
+
+        [Test]
+        public void Runner_PlayRefuses_UnknownVersion_AndDevicePseudoSource()
+        {
+            var sequence = TwoFrameSequence();
+            var labGo = new GameObject("lab3");
+            var lab = labGo.AddComponent<Diagnostics.HandJointLab>();
+            try
+            {
+                var runner = labGo.AddComponent<HandJointPoseSequenceRunner>();
+
+                // in-body: version tampered to an unknown value
+                sequence.version = 99;
+                Assert.Throws<ArgumentException>(() =>
+                    runner.Play(sequence, lab),
+                    "an unknown version must refuse on the Play path");
+                sequence.version = HandJointPoseSequence.CurrentVersion;
+
+                // in-body: the DEVICE pseudo-source (LoadJson never sees it)
+                sequence.SetSource(
+                    PoseSequenceSource.Manual);
+                sequence.source = "DEVICE";
+                Assert.Throws<ArgumentException>(() =>
+                    runner.Play(sequence, lab),
+                    "a DEVICE pseudo-source must refuse on the Play path");
+
+                // the SAME sequence with a valid label plays past the gate
+                // (refusal order: provenance BEFORE keyframes/bind)
+                sequence.SetSource(
+                    PoseSequenceSource.Replay);
+                Assert.Throws<InvalidOperationException>(
+                    () => runner.Play(sequence, lab),
+                    "a valid provenance passes the gate (next refusal is " +
+                    "the unbound lab, proving the gate passed)");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(labGo); }
+        }
+
+        [Test]
+        public void LoadJson_Refuses_PrefixedEnumNumbers_AndUnknownLabels()
+        {
+            var sequence = TwoFrameSequence();
+            string json = sequence.SaveJson();
+
+            // "+2" / " 2" slip past char.IsDigit(source[0]) and would be
+            // ACCEPTED by Enum.TryParse as enum value 2
+            foreach (var pseudo in new[] { "+2", " 2" })
+            {
+                string tampered = json.Replace(
+                    "\"source\": \"Manual\"",
+                    "\"source\": \"" + pseudo + "\"");
+                Assert.That(tampered, Is.Not.EqualTo(json),
+                    "mutation applied for '" + pseudo + "'");
+                Assert.Throws<ArgumentException>(() =>
+                    HandJointPoseSequence.LoadJson(tampered),
+                    "prefixed enum number '" + pseudo + "' must be refused");
+            }
+
+            // a non-whitelisted label refuses too
+            string device = json.Replace(
+                "\"source\": \"Manual\"", "\"source\": \"DEVICE\"");
+            Assert.Throws<ArgumentException>(() =>
+                HandJointPoseSequence.LoadJson(device),
+                "a non-whitelisted label must be refused");
+        }
+
         // ---- r3 (review hour08): malicious-mutation counterexamples -------
 
         [Test]

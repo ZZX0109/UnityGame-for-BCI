@@ -52,6 +52,13 @@ namespace Neuralife.VirtualHand.Diagnostics
             if (sequence == null || sequence.Keyframes == null || sequence.Keyframes.Count == 0)
                 throw new ArgumentException("sequence must carry at least one keyframe", nameof(sequence));
             if (lab == null) throw new ArgumentException("lab must be set", nameof(lab));
+            // r4 (review hour09): the LoadJson provenance/version contract
+            // applies to IN-MEMORY sequences too — a program-constructed
+            // sequence with an unknown version or a pseudo-source such as
+            // "DEVICE" or "+2" must not bypass LoadJson's refusal by
+            // calling Play directly.
+            HandJointPoseSequence.ValidateProvenance(
+                sequence.Version, sequence.source, nameof(sequence));
             // r3: sequence validation happens BEFORE the bind check so a
             // malicious sequence is refused on its own merits (and the lab is
             // untouched either way).

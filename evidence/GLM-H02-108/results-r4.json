@@ -1,0 +1,14 @@
+{
+ "task": "GLM-H02-108",
+ "round": "r4",
+ "runs": [
+  {
+   "platform": "EditMode",
+   "file": "targeted-r4.xml",
+   "total": 13,
+   "passed": 13,
+   "failed": 0
+  }
+ ],
+ "notes": "r4 review closure (hour09): the provenance/version contract is now ONE shared gate. (1) HandJointPoseSequence.ValidateProvenance(version, source, context) refuses unknown versions AND any source that is not the EXPLICIT whitelisted name (strict name round-trip: Enum.TryParse with ignoreCase:false + parsed.ToString() Ordinal equality refuses '2', '+2', ' 2', 'MANUAL', 'DEVICE'). (2) LoadJson delegates to it (replacing the r3 digit-only first-char check that '-'+/space-prefixed enum numbers slipped past). (3) Runner.Play calls the SAME gate before the keyframe/bind checks - a program-constructed sequence can no longer bypass LoadJson. New counterexamples: Runner_PlayRefuses_UnknownVersion_AndDevicePseudoSource (in-body version=99 and source='DEVICE' refused; the valid-label control then fails at the NEXT gate - the unbound lab - proving the provenance gate passed) and LoadJson_Refuses_PrefixedEnumNumbers_AndUnknownLabels ('+2', ' 2', 'DEVICE' all refused). Suite 13/13 EditMode green."
+}

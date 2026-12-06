@@ -115,6 +115,33 @@ namespace Neuralife.VirtualHand.Diagnostics
         /// non-finite controls are typed refusals — the returned sequence is
         /// null on any failure.
         /// </summary>
+        /// <summary>
+        /// r4 (review hour09): ONE provenance/version gate shared by
+        /// LoadJson AND the in-memory Play path — a program-constructed
+        /// sequence must pass the same contract JSON does. The source must
+        /// be the EXPLICIT NAME of a whitelisted PoseSequenceSource value:
+        /// Enum.TryParse accepts "2", "+2", " 2" and "MANUAL" spellings
+        /// that never were written labels, so the check is a strict
+        /// name round-trip instead.
+        /// </summary>
+        public static void ValidateProvenance(int version, string source,
+            string context)
+        {
+            if (version != CurrentVersion)
+                throw new ArgumentException(
+                    "unknown sequence version " + version + " (expected " +
+                    CurrentVersion + ")", context);
+            if (string.IsNullOrEmpty(source) ||
+                !Enum.TryParse(source, ignoreCase: false,
+                    out PoseSequenceSource parsed) ||
+                !string.Equals(parsed.ToString(), source,
+                    StringComparison.Ordinal))
+                throw new ArgumentException(
+                    "provenance source must be an explicit whitelisted " +
+                    "label (Manual/Replay/ModelPrediction/Assistance/" +
+                    "FinalOutput), got '" + source + "'", context);
+        }
+
         public static HandJointPoseSequence LoadJson(string json)
         {
             if (string.IsNullOrEmpty(json))
@@ -127,16 +154,7 @@ namespace Neuralife.VirtualHand.Diagnostics
                 throw new ArgumentException(
                     "unknown sequence version " + parsed.version + " (expected " + CurrentVersion + ")",
                     nameof(json));
-            // r3 (review hour08): a numeric pseudo-source ("source": 2)
-            // parses through Enum.TryParse as the enum value 2 without ever
-            // being a written label — the provenance contract requires the
-            // explicit NAME. Refuse non-numeric-only strings.
-            if (string.IsNullOrEmpty(parsed.source) ||
-                char.IsDigit(parsed.source[0]))
-                throw new ArgumentException(
-                    "json provenance source must be an explicit label, not a numeric enum value", nameof(json));
-            if (!Enum.TryParse(parsed.source, ignoreCase: true, out PoseSequenceSource _))
-                throw new ArgumentException("json carries an unknown provenance source", nameof(json));
+            ValidateProvenance(parsed.version, parsed.source, nameof(json));
             if (parsed.keyframes == null || parsed.keyframes.Count == 0)
                 throw new ArgumentException("json must carry a non-empty keyframes array", nameof(json));
 
