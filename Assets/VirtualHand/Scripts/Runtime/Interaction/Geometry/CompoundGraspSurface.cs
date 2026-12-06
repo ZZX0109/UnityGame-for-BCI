@@ -42,8 +42,15 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                  "from the per-part ids).")]
         public int objectId;
 
-        [Tooltip("The registered child colliders, in part-id order.")]
+        [Tooltip("The registered child colliders, in registration order.")]
         public List<Collider> parts = new List<Collider>();
+
+        // r2 (review hour17): PERSISTENT part identity - a part's id is
+        // assigned at registration and survives removal/reordering of
+        // OTHER parts; it is never a list index.
+        readonly Dictionary<Collider, int> partIds =
+            new Dictionary<Collider, int>();
+        int nextPartId;
 
         const int MinParts = 1;
 
@@ -61,6 +68,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             if (collider == null) return false;
             if (parts.Contains(collider)) return false;
             parts.Add(collider);
+            partIds[collider] = nextPartId++;
             return true;
         }
 
@@ -69,7 +77,35 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
         /// consumers must re-query after removal).</summary>
         public bool UnregisterPart(Collider collider)
         {
-            return collider != null && parts.Remove(collider);
+            if (collider == null) return false;
+            if (!parts.Remove(collider)) return false;
+            partIds.Remove(collider);
+            return true;
+        }
+
+        /// <summary>r2: the PERSISTENT part id for a registered collider
+        /// (survives removal/reordering of other parts); -1 when absent.</summary>
+        public int PartIdOf(Collider collider)
+        {
+            if (collider == null) return -1;
+            EnsurePartIds();
+            return partIds.TryGetValue(collider, out var id) ? id : -1;
+        }
+
+        /// <summary>
+        /// r2: parts loaded from a SAVED SCENE bypass RegisterPart (the
+        /// list is serialized). Give every unassigned part a persistent id
+        /// in list order, exactly as if it had been registered in that
+        /// order; assigned ids are never touched (removal safety).
+        /// </summary>
+        void EnsurePartIds()
+        {
+            if (parts == null) return;
+            foreach (var part in parts)
+            {
+                if (part == null || partIds.ContainsKey(part)) continue;
+                partIds[part] = nextPartId++;
+            }
         }
 
         /// <summary>
@@ -106,6 +142,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
         {
             observation = default;
             ValidateOrThrow();
+            EnsurePartIds();
             if (!IsFinite(queryPoint) || !IsFinite(maxDistanceM) ||
                 maxDistanceM < 0f)
                 return false;
@@ -118,8 +155,11 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 if (!IsQueryable(part)) continue;
                 var p = part.ClosestPoint(queryPoint);
                 var d = (p - queryPoint).sqrMagnitude;
-                // strict < keeps the LOWEST part id on equal-distance ties
-                if (d < nearestDistanceSqr)
+                // strict < keeps the LOWEST PERSISTENT part id on
+                // equal-distance ties (deterministic across removals)
+                if (d < nearestDistanceSqr ||
+                    (d == nearestDistanceSqr && nearest != null &&
+                     PartIdOf(part) < PartIdOf(nearest)))
                 {
                     nearestDistanceSqr = d;
                     nearest = part;
@@ -131,23 +171,32 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             var distance = Mathf.Sqrt(nearestDistanceSqr);
             if (distance > maxDistanceM) return false;
 
-            // Unity's ClosestPoint gives no normal: derive it from the
-            // collider's own direction (point - closest), falling back to
-            // the collider's up when the query sits ON the surface.
+            // r3 (review hour17): Unity's ClosestPoint gives no normal.
+            // When the query point is OFF the surface, the direction
+            // (query - closest) IS the geometric normal - normalized. When
+            // the query sits ON or INSIDE the surface, no real world
+            // normal exists: report a typed unavailable normal (zero +
+            // Kind suffix) instead of borrowing the collider's transform.up.
             var normal = queryPoint - nearestPoint;
+            string kind = "compound-part";
             if (normal.sqrMagnitude < 1e-10f)
-                normal = nearest.transform.up;
+            {
+                normal = Vector3.zero;
+                kind = "compound-part/normal-unavailable";
+            }
             else
+            {
                 normal.Normalize();
+            }
 
             observation = new CompoundSurfaceObservation
             {
                 ObjectId = objectId,
-                PartId = parts.IndexOf(nearest),
+                PartId = PartIdOf(nearest),
                 WorldPointM = nearestPoint,
                 WorldNormal = normal,
                 DistanceM = distance,
-                Kind = "compound-part",
+                Kind = kind,
                 Schema = CompoundSurfaceObservation.SchemaVersion,
             };
             return true;
@@ -187,6 +236,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
         public List<CompoundSurfaceObservation> ExportGeometry(Vector3 probePoint)
         {
             ValidateOrThrow();
+            EnsurePartIds();
             if (!IsFinite(probePoint))
                 throw new ArgumentException(
                     "nonfinite probe point", nameof(probePoint));
@@ -197,18 +247,24 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 if (!IsQueryable(part)) continue;
                 var closest = part.ClosestPoint(probePoint);
                 var normal = probePoint - closest;
+                string kind = "compound-part";
                 if (normal.sqrMagnitude < 1e-10f)
-                    normal = part.transform.up;
+                {
+                    normal = Vector3.zero;
+                    kind = "compound-part/normal-unavailable";
+                }
                 else
+                {
                     normal.Normalize();
+                }
                 result.Add(new CompoundSurfaceObservation
                 {
                     ObjectId = objectId,
-                    PartId = id,
+                    PartId = PartIdOf(part),
                     WorldPointM = closest,
                     WorldNormal = normal,
                     DistanceM = Vector3.Distance(probePoint, closest),
-                    Kind = "compound-part",
+                    Kind = kind,
                     Schema = CompoundSurfaceObservation.SchemaVersion,
                 });
             }

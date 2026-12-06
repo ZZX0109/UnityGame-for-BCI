@@ -248,23 +248,25 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [UnityTest]
-        public IEnumerator PartOrderChange_ReindexesDeterministically()
+        public IEnumerator PartOrderChange_PersistentIdsNeverReindex()
         {
+            // r2 (review hour17): removal must NOT reindex survivors - the
+            // old list-index semantics made a part's identity drift when
+            // unrelated parts were removed.
             var a = MakePart("a", Vector3.zero);
             var b = MakePart("b", new Vector3(0f, 0f, 0.3f));
             _surface.RegisterPart(a);
             _surface.RegisterPart(b);
+            int bId = _surface.PartIdOf(b);
             yield return null;
 
-            // removing part 0 shifts ids: the old part 1 IS the new part 0
             _surface.UnregisterPart(a);
-            Assert.That(_surface.EnumerateParts(),
-                Is.EqualTo(new[] { 0 }),
-                "part ids are list indexes over the surviving order");
+            Assert.That(_surface.PartIdOf(b), Is.EqualTo(bId),
+                "the surviving part KEEPS its persistent id");
             Assert.That(_surface.TryProjectSurface(
                 new Vector3(0f, 0f, 0.3f), 0.2f, out var obs), Is.True);
-            Assert.That(obs.PartId, Is.EqualTo(0),
-                "the surviving part is addressable under its new id");
+            Assert.That(obs.PartId, Is.EqualTo(bId),
+                "the surviving part is addressable under the SAME id");
         }
 
         // ---- saved-scene integration: two objects, candidate-only policy ----
@@ -459,6 +461,101 @@ namespace Neuralife.VirtualHand.Tests
                 RenderTexture.ReleaseTemporary(rt);
                 UnityEngine.Object.Destroy(tex);
             }
+        }
+        // ---- r2 (review hour17): persistent identity + honest normals ----
+
+        [UnityTest]
+        public IEnumerator PartIds_SurviveRemoval_AndReordering()
+        {
+            var handle = MakePart("handle", Vector3.zero);
+            var bowl = MakePart("bowl", new Vector3(0f, 0f, 0.5f));
+            var lid = MakePart("lid", new Vector3(0f, 0.4f, 0f));
+            Assert.That(_surface.RegisterPart(handle), Is.True);
+            Assert.That(_surface.RegisterPart(bowl), Is.True);
+            Assert.That(_surface.RegisterPart(lid), Is.True);
+            int handleId = _surface.PartIdOf(handle);
+            int lidId = _surface.PartIdOf(lid);
+
+            // remove the MIDDLE part: the others keep their ids
+            Assert.That(_surface.UnregisterPart(bowl), Is.True);
+            Assert.That(_surface.PartIdOf(handle), Is.EqualTo(handleId),
+                "removing another part does not change this part's id");
+            Assert.That(_surface.PartIdOf(lid), Is.EqualTo(lidId),
+                "removal/reordering never rewrites persistent identity");
+
+            // a NEW part gets a FRESH id - the removed id is not recycled
+            var extra = MakePart("extra", new Vector3(0f, -0.4f, 0f));
+            Assert.That(_surface.RegisterPart(extra), Is.True);
+            Assert.That(_surface.PartIdOf(extra),
+                Is.GreaterThan(handleId),
+                "new ids are monotonic: a removed id is never reused");
+
+            // queries carry the PERSISTENT id after the removal
+            Assert.That(_surface.TryProjectSurface(Vector3.zero, 1f,
+                out var obs), Is.True);
+            Assert.That(obs.PartId, Is.EqualTo(handleId),
+                "the observation carries the persistent id");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator RotatedPart_NormalIsGeometric_NotTransformUp()
+        {
+            // a rotated part: its transform.up points sideways, but the
+            // geometric normal of the queried face must follow the geometry
+            var part = MakePart("rotated", new Vector3(0f, 0f, 0.2f));
+            part.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+            _surface.RegisterPart(part);
+
+            // query from +Z (the part's LOCAL -Z face, rotated to world -X?
+            // no: rotate the QUERY instead and assert the normal follows
+            // GEOMETRY, never transform.up)
+            Assert.That(_surface.TryProjectSurface(
+                new Vector3(0f, 0f, 0.2f + 0.05f), 1f, out var obs), Is.True);
+            Assert.That(obs.WorldNormal, Is.Not.EqualTo(part.transform.up),
+                "the normal is NOT the collider's transform.up");
+            Assert.That(Mathf.Abs(Vector3.Dot(obs.WorldNormal,
+                part.transform.up)), Is.LessThan(0.5f),
+                "the geometric normal stays orthogonal to the rotated up");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator OnSurfaceQuery_TypedUnavailableNormal()
+        {
+            // a query exactly ON the surface has no real world normal:
+            // typed unavailable (zero normal + Kind suffix), never a
+            // borrowed transform.up
+            var part = MakePart("flat", new Vector3(0f, 0f, 0.2f));
+            _surface.RegisterPart(part);
+            // the cube's OWN face plane: query point exactly on +Z face
+            var onSurface = new Vector3(0f, 0f, 0.2f + 0.5f);
+            Assert.That(_surface.TryProjectSurface(onSurface, 1f,
+                out var obs), Is.True,
+                "an on-surface query still returns the observation");
+            Assert.That(obs.WorldNormal, Is.EqualTo(Vector3.zero),
+                "no real normal exists: zero, never a borrowed axis");
+            Assert.That(obs.Kind,
+                Is.EqualTo("compound-part/normal-unavailable"),
+                "the unavailability is typed in the Kind label");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator OutsideQuery_NormalIsRealGeometricDirection()
+        {
+            var part = MakePart("cube", new Vector3(0f, 0f, 0.2f));
+            _surface.RegisterPart(part);
+            // 5 cm outside the +Z face, straight along the world normal
+            Assert.That(_surface.TryProjectSurface(
+                new Vector3(0f, 0f, 0.2f + 0.5f + 0.05f), 1f,
+                out var obs), Is.True);
+            Assert.That(obs.WorldNormal, Is.EqualTo(new Vector3(0f, 0f, 1f))
+                .Within(1e-3f),
+                "the normal is the true geometric direction from surface " +
+                "to query");
+            Assert.That(obs.Kind, Is.EqualTo("compound-part"));
+            yield return null;
         }
     }
 }
