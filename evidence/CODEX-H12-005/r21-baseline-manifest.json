@@ -254,6 +254,11 @@
       "path": "evidence/CODEX-H12-005/r21-piano-bimanual-chord.json",
       "sha256": "1a612d99c7e9981d9f2e3e0431280053b7b9f5337b672d116f8d15396f66c428",
       "bytes": 91544
+    },
+    {
+      "path": "evidence/CODEX-H12-005/r21-delivery-report.md",
+      "sha256": "765640d53d6d9f2c1d92d9971e9ba6f9ee07bc0d8be8979ec9e1aeef703ed71f",
+      "bytes": 5560
     }
   ],
   "audit_notes": [
@@ -307,5 +312,6 @@
       }
     ]
   },
-  "evidence_count": 11
+  "evidence_count": 12,
+  "implementation_commit": "988e3eae3e135bf0c6558cd0ec9ced0833175e90"
 }
