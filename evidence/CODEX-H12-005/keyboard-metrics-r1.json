@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "task_id": "CODEX-H12-005",
+  "blackboard_version": 3259,
+  "blackboard_sha256": "4B3FA39CF7E0D4D35D66E515FDF7FA397255B2EB75AE75E12E8FE7C1110D5212",
+  "formal_scheduler": "SAFE_STOP",
+  "task_state": "BLOCKED",
+  "r20_baseline_sha": "a0fb6473cadd44de2255b57c502783893540dea2",
+  "parent_local_commit": "14cb0b08141f6415b7dbf399cb7f1d67957c86fa",
+  "changed_source_files": [
+    "Assets/VirtualHand/Scripts/H12/DexterousInputLabBridge.cs",
+    "Assets/VirtualHand/Tests/CODEXH12005ConsumerTests.cs"
+  ],
+  "metric_definitions": {
+    "cer": "Levenshtein(reference, output) / reference character count; empty or missing reference is unavailable",
+    "wpm": "committed output characters * 12 / elapsed seconds; requires finite elapsed seconds > 0",
+    "kspc": "applied key Down activations plus applied Backspace long-press/auto-repeat activations / committed output characters; zero denominator is unavailable"
+  },
+  "synthetic_known_answer": {
+    "sample": "evidence/CODEX-H12-005/Keyboard-metrics-example.synthetic.json",
+    "reference_text": "a",
+    "final_text": "a",
+    "elapsed_seconds": 6,
+    "cer": 0,
+    "wpm": 2,
+    "kspc_key_activation_count": 7,
+    "kspc_committed_character_count": 1,
+    "kspc": 7,
+    "measured": false,
+    "source": "synthetic_test_fixture / test_software_replay / InferredContact"
+  },
+  "targeted_test": {
+    "unity_version": "2022.3.62f3c1",
+    "platform": "EditMode",
+    "filter": "CODEXH12005ConsumerTests",
+    "command": "Unity.exe -batchmode -nographics -projectPath <codex-h12-005> -runTests -testPlatform EditMode -testFilter CODEXH12005ConsumerTests -testResults evidence/CODEX-H12-005/EditMode-metrics-r4.xml -logFile evidence/CODEX-H12-005/unity-editmode-metrics-r4.log",
+    "unity_exit_code": 0,
+    "result": "Passed",
+    "total": 8,
+    "passed": 8,
+    "failed": 0,
+    "skipped": 0,
+    "xml": "evidence/CODEX-H12-005/EditMode-metrics-r4.xml",
+    "log": "evidence/CODEX-H12-005/unity-editmode-metrics-r4.log",
+    "artifact_sha256": {
+      "xml": "BC414D5FA5CC1DDB77C9D7A1AB8CA0669026039940F0DC979C0B574BE3228BF1",
+      "log": "2A59065F48DEEC9E39855333FC08C446AE49D32E2D17232CC4A909CC247B40B3",
+      "synthetic_trace": "D1DC501BD052BD1ECFB267A733E952168FBD0317DF0434DABDA9A025B233FCE1"
+    },
+    "development_runs": [
+      {
+        "run": "r1",
+        "total": 8,
+        "passed": 7,
+        "failed": 1,
+        "finding": "The fixture's initial Backspace Down and two repeat firings removed all three test characters; the fixture was corrected to retain one committed character."
+      },
+      {
+        "run": "r2",
+        "total": 8,
+        "passed": 7,
+        "failed": 1,
+        "finding": "The fixture expected uppercase without Shift; corrected to compare the current lowercase bridge output."
+      },
+      {
+        "run": "r3",
+        "total": 8,
+        "passed": 8,
+        "failed": 0,
+        "unity_launcher_exit_code": 0
+      },
+      {
+        "run": "r4",
+        "total": 8,
+        "passed": 8,
+        "failed": 0,
+        "unity_process_exit_code": 0
+      }
+    ]
+  },
+  "boundary": {
+    "host_replay_contact_authorization": "unresolved; no bypass added",
+    "saved_scene_free_keyboard_or_piano_input": "not accepted or demonstrated",
+    "human_device_or_clinical_measurement": false,
+    "review_pending_submission": false,
+    "production_merge_or_push": false
+  }
+}

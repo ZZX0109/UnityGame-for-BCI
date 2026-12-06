@@ -459,14 +459,42 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
         public string ExportTrace(string referenceText, string finalText, double elapsedSeconds)
         {
             EnsureRuntime();
+            bool referenceProvided = referenceText != null;
             referenceText = referenceText ?? string.Empty;
             finalText = finalText ?? sharedText.Text;
             bool hasReference = referenceText.Length > 0;
             bool hasElapsed = IsFinite(elapsedSeconds) && elapsedSeconds > 0d;
+            int cerEditDistance = hasReference
+                ? EditDistance(referenceText, finalText)
+                : 0;
             double cer = hasReference
-                ? (double)EditDistance(referenceText, finalText) / referenceText.Length
+                ? (double)cerEditDistance / referenceText.Length
                 : double.NaN;
             double wpm = hasElapsed ? finalText.Length * 12d / elapsedSeconds : double.NaN;
+            int keyActivationCount = 0;
+            for (int i = 0; i < trace.Count; i++)
+            {
+                FingertipTextEvent item = trace[i];
+                if (!item.Accepted || !item.Applied) continue;
+
+                // Every accepted Down is a virtual key activation. Backspace's
+                // first long-press firing and later AutoRepeat events each
+                // apply another deletion and count as repeated activations.
+                if (item.Kind == "Down" ||
+                    item.Kind == "Backspace:LongPressFired" ||
+                    item.Kind.EndsWith(":AutoRepeat", StringComparison.Ordinal))
+                    keyActivationCount++;
+            }
+            bool hasCommittedCharacters = finalText.Length > 0;
+            double kspc = hasCommittedCharacters
+                ? (double)keyActivationCount / finalText.Length
+                : double.NaN;
+            string cerStatus = hasReference ? "available" :
+                referenceProvided ? "unavailable_empty_reference" : "unavailable_missing_reference";
+            string wpmStatus = hasElapsed ? "available" :
+                IsFinite(elapsedSeconds) ? "unavailable_nonpositive_clock" : "unavailable_invalid_clock";
+            string kspcStatus = hasCommittedCharacters
+                ? "available" : "unavailable_zero_committed_characters";
 
             var downsByActor = new int[FingertipIdentity.Count];
             var downsByFrame = new Dictionary<string, int>();
@@ -501,8 +529,19 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
                 .Append(",\"reference_text\":\"").Append(JsonEscape(referenceText)).Append("\"")
                 .Append(",\"final_text\":\"").Append(JsonEscape(finalText)).Append("\"")
                 .Append(",\"elapsed_seconds\":").Append(NumberOrNull(elapsedSeconds))
+                .Append(",\"committed_character_count\":").Append(finalText.Length)
                 .Append(",\"cer\":").Append(hasReference ? NumberOrNull(cer) : "null")
+                .Append(",\"cer_status\":\"").Append(cerStatus).Append("\"")
+                .Append(",\"cer_numerator_edit_distance\":").Append(hasReference ? cerEditDistance.ToString(CultureInfo.InvariantCulture) : "null")
+                .Append(",\"cer_denominator_reference_characters\":").Append(hasReference ? referenceText.Length.ToString(CultureInfo.InvariantCulture) : "null")
                 .Append(",\"wpm\":").Append(hasElapsed ? NumberOrNull(wpm) : "null")
+                .Append(",\"wpm_status\":\"").Append(wpmStatus).Append("\"")
+                .Append(",\"wpm_numerator_committed_characters\":").Append(finalText.Length)
+                .Append(",\"wpm_denominator_elapsed_seconds\":").Append(hasElapsed ? NumberOrNull(elapsedSeconds) : "null")
+                .Append(",\"kspc\":").Append(hasCommittedCharacters ? NumberOrNull(kspc) : "null")
+                .Append(",\"kspc_status\":\"").Append(kspcStatus).Append("\"")
+                .Append(",\"kspc_numerator_key_activations\":").Append(keyActivationCount)
+                .Append(",\"kspc_denominator_committed_characters\":").Append(finalText.Length)
                 .Append(",\"error_rate\":");
             int attempts = acceptedDownCount + refusedCount;
             json.Append(attempts > 0 ? NumberOrNull((double)refusedCount / attempts) : "null")

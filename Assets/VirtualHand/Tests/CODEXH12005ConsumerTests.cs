@@ -101,6 +101,112 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void KeyboardMetricsUseAppliedActivationsAndCommittedTextDenominators()
+        {
+            var root = new GameObject("CODEXH12005_KeyboardMetricsTest");
+            var board = new GameObject("Board");
+            try
+            {
+                FingertipFrameIngress ingress = root.AddComponent<FingertipFrameIngress>();
+                ingress.board = board.transform;
+                DexterousInputLabBridge bridge = root.AddComponent<DexterousInputLabBridge>();
+                bridge.board = board.transform;
+                bridge.frameIngress = ingress;
+                bridge.holdSeconds = 0.10d;
+                bridge.repeatSeconds = 0.05d;
+
+                KeyboardTargetDescriptor a = Letter('A', 1001);
+                KeyboardTargetDescriptor b = Letter('B', 1002);
+                KeyboardTargetDescriptor c = Letter('C', 1003);
+                KeyboardTargetDescriptor d = Letter('D', 1004);
+                KeyboardTargetDescriptor backspace = Function(1031, "Backspace", FunctionKey.Backspace);
+                Send(bridge, 1, 1.00d, FingerContactEventType.Down,
+                    FingerContactHand.Left, FingerContactFinger.Index, a,
+                    LetterPoint(board.transform, 'A'));
+                Send(bridge, 2, 1.01d, FingerContactEventType.Up,
+                    FingerContactHand.Left, FingerContactFinger.Index, a,
+                    LetterPoint(board.transform, 'A'));
+                Send(bridge, 3, 1.02d, FingerContactEventType.Down,
+                    FingerContactHand.Right, FingerContactFinger.Middle, b,
+                    LetterPoint(board.transform, 'B'));
+                Send(bridge, 4, 1.03d, FingerContactEventType.Up,
+                    FingerContactHand.Right, FingerContactFinger.Middle, b,
+                    LetterPoint(board.transform, 'B'));
+                Send(bridge, 5, 1.04d, FingerContactEventType.Down,
+                    FingerContactHand.Left, FingerContactFinger.Ring, c,
+                    LetterPoint(board.transform, 'C'));
+                Send(bridge, 6, 1.05d, FingerContactEventType.Up,
+                    FingerContactHand.Left, FingerContactFinger.Ring, c,
+                    LetterPoint(board.transform, 'C'));
+                Send(bridge, 7, 1.06d, FingerContactEventType.Down,
+                    FingerContactHand.Right, FingerContactFinger.Little, d,
+                    LetterPoint(board.transform, 'D'));
+                Send(bridge, 8, 1.07d, FingerContactEventType.Up,
+                    FingerContactHand.Right, FingerContactFinger.Little, d,
+                    LetterPoint(board.transform, 'D'));
+                Send(bridge, 9, 2.00d, FingerContactEventType.Down,
+                    FingerContactHand.Right, FingerContactFinger.Index, backspace,
+                    Vector3.zero);
+                Assert.That(bridge.TickFunctionKeys(2.11d, default), Is.GreaterThan(0));
+                Assert.That(bridge.TickFunctionKeys(2.17d, default), Is.GreaterThan(0));
+                Send(bridge, 10, 2.20d, FingerContactEventType.Up,
+                    FingerContactHand.Right, FingerContactFinger.Index, backspace,
+                    Vector3.zero);
+
+                Assert.That(bridge.Text, Is.EqualTo("a"));
+                string json = bridge.ExportTrace("a", bridge.Text, 6d);
+                Assert.That(json, Does.Contain("\"cer\":0"));
+                Assert.That(json, Does.Contain("\"cer_status\":\"available\""));
+                Assert.That(json, Does.Contain("\"cer_numerator_edit_distance\":0"));
+                Assert.That(json, Does.Contain("\"cer_denominator_reference_characters\":1"));
+                Assert.That(json, Does.Contain("\"wpm\":2"));
+                Assert.That(json, Does.Contain("\"wpm_denominator_elapsed_seconds\":6"));
+                Assert.That(json, Does.Contain("\"kspc\":7"));
+                Assert.That(json, Does.Contain("\"kspc_status\":\"available\""));
+                Assert.That(json, Does.Contain("\"kspc_numerator_key_activations\":7"));
+                Assert.That(json, Does.Contain("\"kspc_denominator_committed_characters\":1"));
+
+                string projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+                string evidenceDirectory = Path.Combine(projectRoot, "evidence", "CODEX-H12-005");
+                Directory.CreateDirectory(evidenceDirectory);
+                File.WriteAllText(Path.Combine(evidenceDirectory,
+                    "Keyboard-metrics-example.synthetic.json"), json + "\n");
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+                Object.DestroyImmediate(board);
+            }
+        }
+
+        [Test]
+        public void KeyboardMetricsExposeTypedUnavailableDenominators()
+        {
+            var root = new GameObject("CODEXH12005_KeyboardUnavailableMetricsTest");
+            try
+            {
+                DexterousInputLabBridge bridge = root.AddComponent<DexterousInputLabBridge>();
+                string missing = bridge.ExportTrace(null, string.Empty, double.NaN);
+                Assert.That(missing, Does.Contain("\"cer\":null"));
+                Assert.That(missing, Does.Contain("\"cer_status\":\"unavailable_missing_reference\""));
+                Assert.That(missing, Does.Contain("\"wpm\":null"));
+                Assert.That(missing, Does.Contain("\"wpm_status\":\"unavailable_invalid_clock\""));
+                Assert.That(missing, Does.Contain("\"kspc\":null"));
+                Assert.That(missing, Does.Contain("\"kspc_status\":\"unavailable_zero_committed_characters\""));
+                Assert.That(missing, Does.Contain("\"kspc_numerator_key_activations\":0"));
+                Assert.That(missing, Does.Contain("\"kspc_denominator_committed_characters\":0"));
+
+                string empty = bridge.ExportTrace(string.Empty, string.Empty, 0d);
+                Assert.That(empty, Does.Contain("\"cer_status\":\"unavailable_empty_reference\""));
+                Assert.That(empty, Does.Contain("\"wpm_status\":\"unavailable_nonpositive_clock\""));
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
         public void PianoRecordsMultiFingerChordTimingAndHoldDuration()
         {
             var piano = new VirtualPianoLabDriver(acceptsInferredContacts: true);
@@ -306,6 +412,15 @@ namespace Neuralife.VirtualHand.Tests
                 Label = label,
                 Kind = KeyboardTargetKind.Function,
                 Function = key,
+            };
+
+        private static KeyboardTargetDescriptor Letter(char key, int id) =>
+            new KeyboardTargetDescriptor
+            {
+                ObjectId = id,
+                Label = key.ToString(),
+                Kind = KeyboardTargetKind.Letter,
+                Letter = key,
             };
 
         private static Vector3 LetterPoint(Transform board, char key)
