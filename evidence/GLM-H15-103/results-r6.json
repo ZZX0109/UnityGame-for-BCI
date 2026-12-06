@@ -1,0 +1,14 @@
+{
+ "task": "GLM-H15-103",
+ "round": "r6",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "r6-final-playmode.xml",
+   "total": "6",
+   "passed": "6",
+   "failed": "0"
+  }
+ ],
+ "notes": "r6 (review hour13): the r5 commit FAILED to stage the regenerated capture - the committed PNG still dated from r4 (cropped table, no GUI). r6 re-runs the suite so the capture is regenerated with the r5 reframed camera, fixes the outline drawing's Y flip (GUI coords are top-left, the texture is bottom-up - the r5 outline landed at the bottom edge), verifies pixel-wise that the green panel outline now sits in the TOP panel area, and properly stages the new PNG. The r5 code (OnGUI handlers + change-gated submits) is untouched."
+}

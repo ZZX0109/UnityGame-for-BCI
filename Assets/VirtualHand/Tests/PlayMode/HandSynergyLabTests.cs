@@ -384,14 +384,16 @@ namespace Neuralife.VirtualHand.Tests
                 source.width, source.height, TextureFormat.RGB24, false);
             result.SetPixels(source.GetPixels());
             var rect = _lab.GuiPanelRect;
-            // convert GUI px (Game view is the capture resolution) and
-            // clamp inside the frame
+            // r6: GUI coordinates are TOP-LEFT-based while the texture is
+            // BOTTOM-UP — flip Y or the outline lands mirrored at the
+            // wrong edge (the r5 capture had it at the bottom).
+            int frameH = source.height;
+            int y0 = Mathf.Clamp(
+                frameH - (int)rect.y - (int)rect.height, 0, frameH - 1);
+            int y1 = Mathf.Clamp(frameH - (int)rect.y, 0, frameH - 1);
             int x0 = Mathf.Clamp((int)rect.x, 0, source.width - 1);
-            int y0 = Mathf.Clamp((int)rect.y, 0, source.height - 1);
             int x1 = Mathf.Clamp((int)(rect.x + rect.width), 0,
                 source.width - 1);
-            int y1 = Mathf.Clamp((int)(rect.y + rect.height), 0,
-                source.height - 1);
             var green = new Color(0.1f, 0.9f, 0.2f);
             for (int x = x0; x <= x1; x++)
             {
