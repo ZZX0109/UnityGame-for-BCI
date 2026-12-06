@@ -1,0 +1,91 @@
+{
+  "task": "Neuralife Upper Limb A; R65 saved-prefab ROM-limited minimum reach boundary",
+  "baselineCommit": "18dee42bc855ccc0a679c8fdf913b0352cc7cad5",
+  "implementationCommit": "022313eac4e2dd34334e29f455844aec913d9281",
+  "branch": "codex/upper-limb-game03-r65-minimum-reach",
+  "worktree": "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\Game03-upper-limb-r65-minimum-reach-20261207",
+  "formalScheduler": "SAFE_STOP",
+  "formalCycleStartedThisIncrement": false,
+  "taskMappingHasR65Assignment": false,
+  "protectedDirtyIntegration": {
+    "head": "b8fbd433c06519ba95c3847d489f25c5e634d4ac",
+    "dirtyCount": 32
+  },
+  "protectedAssetCount": 11,
+  "protectedAssetsUnchanged": true,
+  "governanceSnapshotsUnchanged": true,
+  "productionRuntimeChanged": false,
+  "productionMergePerformed": false,
+  "guidInventory": {
+    "baselineMetaCount": 739,
+    "finalMetaCount": 740,
+    "uniqueCount": 740,
+    "duplicateCount": 0
+  },
+  "visualScreenshotCaptured": true,
+  "humanHardwareValidation": false,
+  "softwareSimulationOnly": true,
+  "verification": {
+    "unityVersion": "2022.3.62f3c1",
+    "graphicsDeviceType": "Direct3D11",
+    "playMode": {
+      "result": "Passed",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "test": "SavedPrefabsMeasureElbowLimitAndBestEffortForInnerTargets"
+    },
+    "editMode": {
+      "result": "Passed",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "test": "Neuralife.VirtualHand.Tests.SeatedArmSolverTests.GeometryReachAndContinuity"
+    },
+    "gitDiffCheck": true,
+    "sourceDiffReverseApplyCheckPending": false,
+    "sourceDiffReverseApplyCheck": true
+  },
+  "files": [
+    {
+      "path": "Assets/VirtualHand/Tests/PlayMode/UpperLimbR65MinimumReachRuntimePlayModeTests.cs",
+      "sha256": "513D3DEAB68F139402D0F03A51C70C47FCF0E267060834CE17C954F574C42728"
+    },
+    {
+      "path": "Assets/VirtualHand/Tests/PlayMode/UpperLimbR65MinimumReachRuntimePlayModeTests.cs.meta",
+      "sha256": "9A591428114F90B5A22AC86BFDD225AC605151BEB98E91B4272EE1D0EDCC57C4"
+    },
+    {
+      "path": "evidence/R65/baseline-manifest.json",
+      "sha256": "9375220C5F693B9BD93B397C48A710A8621610664F065527F0FFEBC75B64A628"
+    },
+    {
+      "path": "evidence/R65/delivery-report.md",
+      "sha256": "DAB76574A0EAF687A5FF7F1CA781D16F4CB575AFA44CD1DAE85CE248145D9198"
+    },
+    {
+      "path": "evidence/R65/source.diff",
+      "sha256": "5497882F70749D8CF7FE33A3C6A4CC5FB1879BD7CBA72B19D5E93ACD41A39BEF"
+    },
+    {
+      "path": "evidence/R65/minimum-reach-runtime.json",
+      "sha256": "3B6160112458C1BE35C905D728880505EA7C4B27CC9FE6157A93E72738A567BB"
+    },
+    {
+      "path": "evidence/R65/r65-playmode-tests.xml",
+      "sha256": "C8F88BCAD4DB0FC98B59A7E07341A5EAC52C1D5E8439219F1E7827072110CDF0"
+    },
+    {
+      "path": "evidence/R65/r65-seated-arm-editmode.xml",
+      "sha256": "14FF127185880A3E9F87060C954AD7BBAD398739739953F931D9A3063B4AD4D7"
+    },
+    {
+      "path": "evidence/R65/visuals/left-minimum-reach.png",
+      "sha256": "7F97152509AD7F12C4E8BA29255D84D8F72CD52AAFD44737AB96FFD05C1EED27"
+    },
+    {
+      "path": "evidence/R65/visuals/bilateral-minimum-reach.png",
+      "sha256": "27E27BFD14A6EC9969D9EDE3EF23C8D5B8B104A68A422F1C85B92F855971A62C"
+    }
+  ]
+}

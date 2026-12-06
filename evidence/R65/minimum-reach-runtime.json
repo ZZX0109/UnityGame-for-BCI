@@ -1,0 +1,343 @@
+{
+    "baselineCommit": "18dee42bc855ccc0a679c8fdf913b0352cc7cad5",
+    "unityVersion": "2022.3.62f3c1",
+    "graphicsDeviceType": "Direct3D11",
+    "simulatedSoftwareOnly": true,
+    "bodyPrefabPath": "Assets/StreetCrossing/Resources/FirstPersonFullBody.prefab",
+    "handsPrefabPath": "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab",
+    "positionToleranceM": 0.009999999776482582,
+    "orientationToleranceDeg": 4.0,
+    "innerReachOffsetM": 0.05999999865889549,
+    "leftVisualScreenshotPath": "evidence/R65/visuals/left-minimum-reach.png",
+    "bilateralVisualScreenshotPath": "evidence/R65/visuals/bilateral-minimum-reach.png",
+    "sides": [
+        {
+            "side": "Left",
+            "upperArmLengthM": 0.24599941074848176,
+            "forearmLengthM": 0.24242247641086579,
+            "elbowFlexionLimitDeg": 145.0,
+            "acceptedElbowFlexionDeg": 145.0,
+            "angleCommandWasClamped": false,
+            "elbowLimitApproachFrames": 6,
+            "appliedElbowFlexionDeg": 144.6807098388672,
+            "measuredShoulderWristRadiusAtRomLimitM": 0.14820794761180879,
+            "boundaryFkActualWristResidualM": 1.134838640837188e-7,
+            "requestedInnerTargetRadiusM": 0.08820794522762299,
+            "minimumReachGapRequestedM": 0.06000000238418579,
+            "initialIkStatus": "BestEffort",
+            "finalIkStatus": "BestEffort",
+            "finalShoulderWristRadiusM": 0.1469109207391739,
+            "finalTargetPositionErrorM": 0.05873125419020653,
+            "finalTargetOrientationErrorDeg": 1.1823208332061768,
+            "appliedElbowFlexionAtFinalDeg": 145.0,
+            "maximumElbowFrameStepM": 0.003927429206669331,
+            "maximumUpperArmLengthDriftM": 4.470348358154297e-8,
+            "maximumForearmLengthDriftM": 7.450580596923828e-8,
+            "oppositeWristDriftM": 0.0,
+            "oppositeWristStartWorldM": {
+                "x": 0.16000016033649445,
+                "y": 1.1808750629425049,
+                "z": 0.19343483448028565
+            },
+            "positionToleranceM": 0.009999999776482582,
+            "orientationToleranceDeg": 4.0,
+            "outputsFinite": true,
+            "samples": [
+                {
+                    "frame": 1,
+                    "simulatedTimeS": 0.7822136878967285,
+                    "targetPositionErrorM": 0.0587904118001461,
+                    "targetOrientationErrorDeg": 1.0202813148498536,
+                    "actualShoulderWristRadiusM": 0.14697812497615815,
+                    "appliedElbowFlexionDeg": 144.98348999023438,
+                    "upperArmLengthM": 0.2459995001554489,
+                    "forearmLengthM": 0.24242255091667176
+                },
+                {
+                    "frame": 10,
+                    "simulatedTimeS": 0.9322136640548706,
+                    "targetPositionErrorM": 0.05873125419020653,
+                    "targetOrientationErrorDeg": 1.1823208332061768,
+                    "actualShoulderWristRadiusM": 0.1469109207391739,
+                    "appliedElbowFlexionDeg": 145.0,
+                    "upperArmLengthM": 0.24599945545196534,
+                    "forearmLengthM": 0.24242255091667176
+                },
+                {
+                    "frame": 20,
+                    "simulatedTimeS": 1.098880410194397,
+                    "targetPositionErrorM": 0.05873125419020653,
+                    "targetOrientationErrorDeg": 1.1823208332061768,
+                    "actualShoulderWristRadiusM": 0.1469109207391739,
+                    "appliedElbowFlexionDeg": 145.0,
+                    "upperArmLengthM": 0.24599945545196534,
+                    "forearmLengthM": 0.24242255091667176
+                },
+                {
+                    "frame": 30,
+                    "simulatedTimeS": 1.2655470371246338,
+                    "targetPositionErrorM": 0.05873125419020653,
+                    "targetOrientationErrorDeg": 1.1823208332061768,
+                    "actualShoulderWristRadiusM": 0.1469109207391739,
+                    "appliedElbowFlexionDeg": 145.0,
+                    "upperArmLengthM": 0.24599945545196534,
+                    "forearmLengthM": 0.24242255091667176
+                },
+                {
+                    "frame": 40,
+                    "simulatedTimeS": 1.4322136640548707,
+                    "targetPositionErrorM": 0.05873125419020653,
+                    "targetOrientationErrorDeg": 1.1823208332061768,
+                    "actualShoulderWristRadiusM": 0.1469109207391739,
+                    "appliedElbowFlexionDeg": 145.0,
+                    "upperArmLengthM": 0.24599945545196534,
+                    "forearmLengthM": 0.24242255091667176
+                },
+                {
+                    "frame": 50,
+                    "simulatedTimeS": 1.598880410194397,
+                    "targetPositionErrorM": 0.05873125419020653,
+                    "targetOrientationErrorDeg": 1.1823208332061768,
+                    "actualShoulderWristRadiusM": 0.1469109207391739,
+                    "appliedElbowFlexionDeg": 145.0,
+                    "upperArmLengthM": 0.24599945545196534,
+                    "forearmLengthM": 0.24242255091667176
+                },
+                {
+                    "frame": 60,
+                    "simulatedTimeS": 1.7655470371246338,
+                    "targetPositionErrorM": 0.05873125419020653,
+                    "targetOrientationErrorDeg": 1.1823208332061768,
+                    "actualShoulderWristRadiusM": 0.1469109207391739,
+                    "appliedElbowFlexionDeg": 145.0,
+                    "upperArmLengthM": 0.24599945545196534,
+                    "forearmLengthM": 0.24242255091667176
+                },
+                {
+                    "frame": 70,
+                    "simulatedTimeS": 1.9322137832641602,
+                    "targetPositionErrorM": 0.05873125419020653,
+                    "targetOrientationErrorDeg": 1.1823208332061768,
+                    "actualShoulderWristRadiusM": 0.1469109207391739,
+                    "appliedElbowFlexionDeg": 145.0,
+                    "upperArmLengthM": 0.24599945545196534,
+                    "forearmLengthM": 0.24242255091667176
+                },
+                {
+                    "frame": 80,
+                    "simulatedTimeS": 2.0988802909851076,
+                    "targetPositionErrorM": 0.05873125419020653,
+                    "targetOrientationErrorDeg": 1.1823208332061768,
+                    "actualShoulderWristRadiusM": 0.1469109207391739,
+                    "appliedElbowFlexionDeg": 145.0,
+                    "upperArmLengthM": 0.24599945545196534,
+                    "forearmLengthM": 0.24242255091667176
+                },
+                {
+                    "frame": 90,
+                    "simulatedTimeS": 2.265547037124634,
+                    "targetPositionErrorM": 0.05873125419020653,
+                    "targetOrientationErrorDeg": 1.1823208332061768,
+                    "actualShoulderWristRadiusM": 0.1469109207391739,
+                    "appliedElbowFlexionDeg": 145.0,
+                    "upperArmLengthM": 0.24599945545196534,
+                    "forearmLengthM": 0.24242255091667176
+                },
+                {
+                    "frame": 100,
+                    "simulatedTimeS": 2.43221378326416,
+                    "targetPositionErrorM": 0.05873125419020653,
+                    "targetOrientationErrorDeg": 1.1823208332061768,
+                    "actualShoulderWristRadiusM": 0.1469109207391739,
+                    "appliedElbowFlexionDeg": 145.0,
+                    "upperArmLengthM": 0.24599945545196534,
+                    "forearmLengthM": 0.24242255091667176
+                },
+                {
+                    "frame": 110,
+                    "simulatedTimeS": 2.5988805294036867,
+                    "targetPositionErrorM": 0.05873125419020653,
+                    "targetOrientationErrorDeg": 1.1823208332061768,
+                    "actualShoulderWristRadiusM": 0.1469109207391739,
+                    "appliedElbowFlexionDeg": 145.0,
+                    "upperArmLengthM": 0.24599945545196534,
+                    "forearmLengthM": 0.24242255091667176
+                },
+                {
+                    "frame": 120,
+                    "simulatedTimeS": 2.765547037124634,
+                    "targetPositionErrorM": 0.05873125419020653,
+                    "targetOrientationErrorDeg": 1.1823208332061768,
+                    "actualShoulderWristRadiusM": 0.1469109207391739,
+                    "appliedElbowFlexionDeg": 145.0,
+                    "upperArmLengthM": 0.24599945545196534,
+                    "forearmLengthM": 0.24242255091667176
+                }
+            ]
+        },
+        {
+            "side": "Right",
+            "upperArmLengthM": 0.24599941074848176,
+            "forearmLengthM": 0.24242247641086579,
+            "elbowFlexionLimitDeg": 145.0,
+            "acceptedElbowFlexionDeg": 145.0,
+            "angleCommandWasClamped": false,
+            "elbowLimitApproachFrames": 6,
+            "appliedElbowFlexionDeg": 144.6807098388672,
+            "measuredShoulderWristRadiusAtRomLimitM": 0.14820794761180879,
+            "boundaryFkActualWristResidualM": 1.134838640837188e-7,
+            "requestedInnerTargetRadiusM": 0.08820794522762299,
+            "minimumReachGapRequestedM": 0.06000000238418579,
+            "initialIkStatus": "BestEffort",
+            "finalIkStatus": "BestEffort",
+            "finalShoulderWristRadiusM": 0.14691098034381867,
+            "finalTargetPositionErrorM": 0.05873216688632965,
+            "finalTargetOrientationErrorDeg": 1.2098053693771363,
+            "appliedElbowFlexionAtFinalDeg": 145.0,
+            "maximumElbowFrameStepM": 0.003974020481109619,
+            "maximumUpperArmLengthDriftM": 4.470348358154297e-8,
+            "maximumForearmLengthDriftM": 1.4901161193847657e-8,
+            "oppositeWristDriftM": 0.0,
+            "oppositeWristStartWorldM": {
+                "x": -0.1639174073934555,
+                "y": 1.2727097272872925,
+                "z": 0.1413213014602661
+            },
+            "positionToleranceM": 0.009999999776482582,
+            "orientationToleranceDeg": 4.0,
+            "outputsFinite": true,
+            "samples": [
+                {
+                    "frame": 1,
+                    "simulatedTimeS": 2.882213830947876,
+                    "targetPositionErrorM": 0.05879068747162819,
+                    "targetOrientationErrorDeg": 1.043791651725769,
+                    "actualShoulderWristRadiusM": 0.14697787165641786,
+                    "appliedElbowFlexionDeg": 144.98348999023438,
+                    "upperArmLengthM": 0.24599935114383698,
+                    "forearmLengthM": 0.2424224615097046
+                },
+                {
+                    "frame": 10,
+                    "simulatedTimeS": 3.0322136878967287,
+                    "targetPositionErrorM": 0.05873216688632965,
+                    "targetOrientationErrorDeg": 1.2098053693771363,
+                    "actualShoulderWristRadiusM": 0.14691098034381867,
+                    "appliedElbowFlexionDeg": 145.0,
+                    "upperArmLengthM": 0.24599936604499818,
+                    "forearmLengthM": 0.2424224615097046
+                },
+                {
+                    "frame": 20,
+                    "simulatedTimeS": 3.198880434036255,
+                    "targetPositionErrorM": 0.05873216688632965,
+                    "targetOrientationErrorDeg": 1.2098053693771363,
+                    "actualShoulderWristRadiusM": 0.14691098034381867,
+                    "appliedElbowFlexionDeg": 145.0,
+                    "upperArmLengthM": 0.24599936604499818,
+                    "forearmLengthM": 0.2424224615097046
+                },
+                {
+                    "frame": 30,
+                    "simulatedTimeS": 3.3655471801757814,
+                    "targetPositionErrorM": 0.05873216688632965,
+                    "targetOrientationErrorDeg": 1.2098053693771363,
+                    "actualShoulderWristRadiusM": 0.14691098034381867,
+                    "appliedElbowFlexionDeg": 145.0,
+                    "upperArmLengthM": 0.24599936604499818,
+                    "forearmLengthM": 0.2424224615097046
+                },
+                {
+                    "frame": 40,
+                    "simulatedTimeS": 3.5322139263153078,
+                    "targetPositionErrorM": 0.05873216688632965,
+                    "targetOrientationErrorDeg": 1.2098053693771363,
+                    "actualShoulderWristRadiusM": 0.14691098034381867,
+                    "appliedElbowFlexionDeg": 145.0,
+                    "upperArmLengthM": 0.24599936604499818,
+                    "forearmLengthM": 0.2424224615097046
+                },
+                {
+                    "frame": 50,
+                    "simulatedTimeS": 3.698880434036255,
+                    "targetPositionErrorM": 0.05873216688632965,
+                    "targetOrientationErrorDeg": 1.2098053693771363,
+                    "actualShoulderWristRadiusM": 0.14691098034381867,
+                    "appliedElbowFlexionDeg": 145.0,
+                    "upperArmLengthM": 0.24599936604499818,
+                    "forearmLengthM": 0.2424224615097046
+                },
+                {
+                    "frame": 60,
+                    "simulatedTimeS": 3.8655471801757814,
+                    "targetPositionErrorM": 0.05873216688632965,
+                    "targetOrientationErrorDeg": 1.2098053693771363,
+                    "actualShoulderWristRadiusM": 0.14691098034381867,
+                    "appliedElbowFlexionDeg": 145.0,
+                    "upperArmLengthM": 0.24599936604499818,
+                    "forearmLengthM": 0.2424224615097046
+                },
+                {
+                    "frame": 70,
+                    "simulatedTimeS": 4.0322136878967289,
+                    "targetPositionErrorM": 0.05873216688632965,
+                    "targetOrientationErrorDeg": 1.2098053693771363,
+                    "actualShoulderWristRadiusM": 0.14691098034381867,
+                    "appliedElbowFlexionDeg": 145.0,
+                    "upperArmLengthM": 0.24599936604499818,
+                    "forearmLengthM": 0.2424224615097046
+                },
+                {
+                    "frame": 80,
+                    "simulatedTimeS": 4.198880672454834,
+                    "targetPositionErrorM": 0.05873216688632965,
+                    "targetOrientationErrorDeg": 1.2098053693771363,
+                    "actualShoulderWristRadiusM": 0.14691098034381867,
+                    "appliedElbowFlexionDeg": 145.0,
+                    "upperArmLengthM": 0.24599936604499818,
+                    "forearmLengthM": 0.2424224615097046
+                },
+                {
+                    "frame": 90,
+                    "simulatedTimeS": 4.365547180175781,
+                    "targetPositionErrorM": 0.05873216688632965,
+                    "targetOrientationErrorDeg": 1.2098053693771363,
+                    "actualShoulderWristRadiusM": 0.14691098034381867,
+                    "appliedElbowFlexionDeg": 145.0,
+                    "upperArmLengthM": 0.24599936604499818,
+                    "forearmLengthM": 0.2424224615097046
+                },
+                {
+                    "frame": 100,
+                    "simulatedTimeS": 4.5322136878967289,
+                    "targetPositionErrorM": 0.05873216688632965,
+                    "targetOrientationErrorDeg": 1.2098053693771363,
+                    "actualShoulderWristRadiusM": 0.14691098034381867,
+                    "appliedElbowFlexionDeg": 145.0,
+                    "upperArmLengthM": 0.24599936604499818,
+                    "forearmLengthM": 0.2424224615097046
+                },
+                {
+                    "frame": 110,
+                    "simulatedTimeS": 4.698880672454834,
+                    "targetPositionErrorM": 0.05873216688632965,
+                    "targetOrientationErrorDeg": 1.2098053693771363,
+                    "actualShoulderWristRadiusM": 0.14691098034381867,
+                    "appliedElbowFlexionDeg": 145.0,
+                    "upperArmLengthM": 0.24599936604499818,
+                    "forearmLengthM": 0.2424224615097046
+                },
+                {
+                    "frame": 120,
+                    "simulatedTimeS": 4.865547180175781,
+                    "targetPositionErrorM": 0.05873216688632965,
+                    "targetOrientationErrorDeg": 1.2098053693771363,
+                    "actualShoulderWristRadiusM": 0.14691098034381867,
+                    "appliedElbowFlexionDeg": 145.0,
+                    "upperArmLengthM": 0.24599936604499818,
+                    "forearmLengthM": 0.2424224615097046
+                }
+            ]
+        }
+    ]
+}
