@@ -1,8 +1,8 @@
 {
   "status": "OK",
   "path": "C:\\Users\\Ait\\Desktop\\Neuralife\\ops\\virtual-hand-dev\\blackboard.md",
-  "version": 3176,
-  "sha256": "d137bfcd33a7a9e0ce61b4ad43fae9e0902326c5fe58807989dbdeaa22901945",
+  "version": 3180,
+  "sha256": "d0d310b9f4bf3cb381ece33c4efb1661acff29d64da35288bb751dffc9085fd0",
   "human_projection_consistent": true,
   "tasks": 257,
   "batch_tasks": 254,
@@ -13,8 +13,8 @@
     "CANCELLED": 8,
     "IN_PROGRESS": 2,
     "PAUSED": 7,
-    "READY": 11,
-    "REVIEW_PENDING": 9,
+    "READY": 9,
+    "REVIEW_PENDING": 11,
     "TODO": 36
   },
   "formal_cycle": {
