@@ -11,16 +11,16 @@ using UnityEngine;
 namespace Neuralife.VirtualHand.Diagnostics
 {
     /// <summary>
-    /// Read-only anatomical response capture for the existing R20 demo chain.
-    /// The lab submits source-tagged MANUAL frames through the existing Host ->
-    /// Router -> Composer -> single HandRigDriver writer. It also reads routed
-    /// provenance, applied controls, the authored profile, bone transforms and
-    /// baked skinned meshes. It never writes a bone or creates a second chain.
+    /// Interactive anatomical controls and response capture for the existing
+    /// R20 demo chain. The lab submits source-tagged MANUAL frames through the
+    /// existing Host -> Router -> Composer -> single HandRigDriver writer.
+    /// Spatial wrist poses are consumed by the existing ControllerHandPair /
+    /// FirstPersonWrist path. It never writes a bone or creates a second chain.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class AnatomicalHandResponseLab : MonoBehaviour
     {
-        const string Schema = "neuralife.anatomical-hand.response.v1";
+        const string Schema = "neuralife.anatomical-hand.response.v2";
         const int RawMeshMagic = 0x48414C4E; // NLAH in little-endian byte order.
         const int RawMeshVersion = 1;
         const string ManualSourceId = "anatomical-hand-lab.manual";
@@ -34,6 +34,10 @@ namespace Neuralife.VirtualHand.Diagnostics
         {
             public HandRigDriver Driver;
             public SkinnedMeshRenderer Renderer;
+            public FirstPersonWrist Wrist;
+            public Transform WristTrackingSpace;
+            public Vector3 NeutralWristPositionM;
+            public Quaternion NeutralWristRotation = Quaternion.identity;
             public BoneRef[] Bones;
             public Baseline Baseline;
             public SideCapture LastSample;
@@ -90,6 +94,9 @@ namespace Neuralife.VirtualHand.Diagnostics
             public string license;
             public InputCapture input;
             public float[] appliedControls20;
+            public bool appliedWristReadbackValid;
+            public float[] appliedWristPositionM;
+            public float[] appliedWristRotationXyzw;
             public BindingCapture[] channelBindings;
             public BoneCapture[] bones;
             public MeshCapture mesh;
@@ -114,6 +121,10 @@ namespace Neuralife.VirtualHand.Diagnostics
             public bool hasWrist;
             public float[] wristPositionM;
             public float[] wristRotationXyzw;
+            public string wristSource;
+            public string wristSourceId;
+            public long wristEpoch;
+            public long wristRevision;
             public LaneCapture[] lanes;
         }
 
@@ -206,6 +217,16 @@ namespace Neuralife.VirtualHand.Diagnostics
         readonly float[][] _acceptedControls = new float[2][];
         readonly float[][] _savedControls = { null, null };
         readonly string[,] _controlText = new string[2, ControlChannelCount];
+        readonly Vector3[] _wristPositionM = new Vector3[2];
+        readonly Quaternion[] _wristRotation = { Quaternion.identity, Quaternion.identity };
+        readonly bool[] _hasWristDraft = new bool[2];
+        readonly Vector3[] _acceptedWristPositionM = new Vector3[2];
+        readonly Quaternion[] _acceptedWristRotation = { Quaternion.identity, Quaternion.identity };
+        readonly bool[] _acceptedHasWrist = new bool[2];
+        readonly Vector3[] _savedWristPositionM = new Vector3[2];
+        readonly Quaternion[] _savedWristRotation = { Quaternion.identity, Quaternion.identity };
+        readonly bool[] _savedHasWrist = new bool[2];
+        readonly string[,] _wristText = new string[2, 7];
         readonly bool[] _controlsDirty = { true, true };
         readonly long[] _revision = new long[2];
         readonly long[] _acceptedRevision = new long[2];
@@ -264,6 +285,7 @@ namespace Neuralife.VirtualHand.Diagnostics
                 _controlsDirty[0] = _controlsDirty[1] = true;
                 _acceptedControls[0] = _acceptedControls[1] = null;
                 _acceptedRevision[0] = _acceptedRevision[1] = 0;
+                _acceptedHasWrist[0] = _acceptedHasWrist[1] = false;
                 _status = "MANUAL input relinquished because a tracked source acquired the Host route.";
                 return;
             }
@@ -288,6 +310,7 @@ namespace Neuralife.VirtualHand.Diagnostics
             _revision[0] = _revision[1] = 0;
             _acceptedControls[0] = _acceptedControls[1] = null;
             _acceptedRevision[0] = _acceptedRevision[1] = 0;
+            _acceptedHasWrist[0] = _acceptedHasWrist[1] = false;
             _lastTimestampS[0] = _lastTimestampS[1] = -1d;
             _controlsDirty[0] = _controlsDirty[1] = true;
             _nextFrameAttemptS[0] = _nextFrameAttemptS[1] = -1d;
@@ -405,14 +428,41 @@ namespace Neuralife.VirtualHand.Diagnostics
                 return false;
             }
 
+            ControllerHandPair pair = _host.inputRouter.controllerPair;
+            FirstPersonWrist wrist = pair
+                ? sideIndex == 0 ? pair.leftWrist : pair.rightWrist
+                : null;
+            Transform trackingSpace = pair
+                ? pair.trackingOrigin ? pair.trackingOrigin : pair.transform.parent
+                : null;
+            if (!wrist || !trackingSpace || !wrist.transform.IsChildOf(trackingSpace))
+            {
+                error = driver.name + " has no existing FirstPersonWrist under the ControllerHandPair tracking origin.";
+                return false;
+            }
+
             _sides[sideIndex].Driver = driver;
             _sides[sideIndex].Renderer = renderer;
+            _sides[sideIndex].Wrist = wrist;
+            _sides[sideIndex].WristTrackingSpace = trackingSpace;
+            _sides[sideIndex].NeutralWristPositionM =
+                trackingSpace.InverseTransformPoint(wrist.transform.position);
+            _sides[sideIndex].NeutralWristRotation =
+                Quaternion.Inverse(trackingSpace.rotation) * wrist.transform.rotation;
             _sides[sideIndex].Bones = bones.ToArray();
             Array.Copy(profile.openControls, _controls[sideIndex], ControlChannelCount);
             _acceptedControls[sideIndex] = null;
             _acceptedRevision[sideIndex] = 0;
             _savedControls[sideIndex] = Copy(_controls[sideIndex]);
+            _wristPositionM[sideIndex] = _sides[sideIndex].NeutralWristPositionM;
+            _wristRotation[sideIndex] = _sides[sideIndex].NeutralWristRotation;
+            _hasWristDraft[sideIndex] = false;
+            _acceptedHasWrist[sideIndex] = false;
+            _savedWristPositionM[sideIndex] = _wristPositionM[sideIndex];
+            _savedWristRotation[sideIndex] = _wristRotation[sideIndex];
+            _savedHasWrist[sideIndex] = false;
             RefreshControlText(sideIndex);
+            RefreshWristText(sideIndex);
             return true;
         }
 
@@ -437,6 +487,7 @@ namespace Neuralife.VirtualHand.Diagnostics
             _revision[0] = _revision[1] = 0;
             _acceptedControls[0] = _acceptedControls[1] = null;
             _acceptedRevision[0] = _acceptedRevision[1] = 0;
+            _acceptedHasWrist[0] = _acceptedHasWrist[1] = false;
             _lastTimestampS[0] = _lastTimestampS[1] = -1d;
             _controlsDirty[0] = _controlsDirty[1] = true;
             _nextFrameAttemptS[0] = _nextFrameAttemptS[1] = -1d;
@@ -457,7 +508,10 @@ namespace Neuralife.VirtualHand.Diagnostics
 
             var frame = new AuthorizedHandInputFrame(side,
                 AuthorizedHandInputSource.Manual, ManualSourceId, _epoch, revision,
-                timestamp, Copy(_controls[sideIndex]));
+                timestamp, Copy(_controls[sideIndex]),
+                hasWrist: _hasWristDraft[sideIndex],
+                wristPositionM: _wristPositionM[sideIndex],
+                wristRotationXyzw: _wristRotation[sideIndex]);
             bool submitted = _host.TrySubmitAuthorizedInput(_grant, in frame, out var decision);
             if (!submitted || !decision.Accepted)
             {
@@ -472,6 +526,7 @@ namespace Neuralife.VirtualHand.Diagnostics
                     _revision[0] = _revision[1] = 0;
                     _acceptedControls[0] = _acceptedControls[1] = null;
                     _acceptedRevision[0] = _acceptedRevision[1] = 0;
+                    _acceptedHasWrist[0] = _acceptedHasWrist[1] = false;
                     _nextAuthorizationAttemptS = Time.realtimeSinceStartupAsDouble + 1d;
                 }
                 return;
@@ -481,6 +536,9 @@ namespace Neuralife.VirtualHand.Diagnostics
             // advances. The applied bone values remain an independent readback.
             _acceptedControls[sideIndex] = Copy(_controls[sideIndex]);
             _acceptedRevision[sideIndex] = revision;
+            _acceptedHasWrist[sideIndex] = _hasWristDraft[sideIndex];
+            _acceptedWristPositionM[sideIndex] = _wristPositionM[sideIndex];
+            _acceptedWristRotation[sideIndex] = _wristRotation[sideIndex];
             _lastTimestampS[sideIndex] = timestamp;
             _controlsDirty[sideIndex] = false;
             _nextFrameAttemptS[sideIndex] = -1d;
@@ -550,6 +608,111 @@ namespace Neuralife.VirtualHand.Diagnostics
             return true;
         }
 
+        /// <summary>
+        /// Draft a spatial wrist pose in the ControllerHandPair tracking-origin
+        /// frame. The pose is admitted with that side's current 20 finger
+        /// controls; the existing ControllerHandPair remains the only wrist
+        /// transform writer.
+        /// </summary>
+        public bool TrySetWristPose(SeatedHandSide side, Vector3 positionM, Quaternion rotationXyzw)
+        {
+            if (!TrySideIndex(side, out int sideIndex) || !_ready)
+                return Fail("Wrist update requires a ready Left or Right hand.");
+            if (!IsFinite(positionM))
+                return Fail("Wrist position must contain finite tracking-origin metres.");
+            if (!TryNormalizeQuaternion(rotationXyzw, out Quaternion normalized))
+                return Fail("Wrist rotation must be a finite, nonzero XYZW quaternion.");
+
+            _wristPositionM[sideIndex] = positionM;
+            _wristRotation[sideIndex] = normalized;
+            _hasWristDraft[sideIndex] = true;
+            _controlsDirty[sideIndex] = true;
+            RefreshWristText(sideIndex);
+            _status = side + " wrist pose drafted in tracking-origin metres / XYZW; awaiting Host acceptance.";
+            return true;
+        }
+
+        /// <summary>Remove this MANUAL lane's wrist pose without changing its finger controls.</summary>
+        public bool TryClearWristPose(SeatedHandSide side)
+        {
+            if (!TrySideIndex(side, out int sideIndex) || !_ready)
+                return Fail("Wrist clear requires a ready Left or Right hand.");
+            _hasWristDraft[sideIndex] = false;
+            _controlsDirty[sideIndex] = true;
+            _status = side + " wrist input cleared in the draft; awaiting Host acceptance.";
+            return true;
+        }
+
+        public bool ResetWristToNeutral(SeatedHandSide side)
+        {
+            if (!TrySideIndex(side, out int sideIndex) || !_ready || !_sides[sideIndex].Wrist)
+                return Fail("Neutral wrist reset requires a ready Left or Right hand.");
+            _wristPositionM[sideIndex] = _sides[sideIndex].NeutralWristPositionM;
+            _wristRotation[sideIndex] = _sides[sideIndex].NeutralWristRotation;
+            _hasWristDraft[sideIndex] = true;
+            _controlsDirty[sideIndex] = true;
+            RefreshWristText(sideIndex);
+            _status = side + " wrist neutral pose drafted from the bound scene pose; awaiting Host acceptance.";
+            return true;
+        }
+
+        public bool TryGetWristDraftState(SeatedHandSide side, out bool hasWrist,
+                                          out Vector3 positionM, out Quaternion rotationXyzw)
+        {
+            hasWrist = false;
+            positionM = default;
+            rotationXyzw = Quaternion.identity;
+            if (!TrySideIndex(side, out int sideIndex) || !_ready)
+                return false;
+            hasWrist = _hasWristDraft[sideIndex];
+            positionM = _wristPositionM[sideIndex];
+            rotationXyzw = _wristRotation[sideIndex];
+            return true;
+        }
+
+        public bool TryGetAcceptedWristState(SeatedHandSide side, out bool hasWrist,
+                                             out Vector3 positionM, out Quaternion rotationXyzw,
+                                             out long revision)
+        {
+            hasWrist = false;
+            positionM = default;
+            rotationXyzw = Quaternion.identity;
+            revision = 0;
+            if (!TrySideIndex(side, out int sideIndex) ||
+                _acceptedControls[sideIndex] == null ||
+                _acceptedRevision[sideIndex] <= 0)
+                return false;
+            hasWrist = _acceptedHasWrist[sideIndex];
+            positionM = _acceptedWristPositionM[sideIndex];
+            rotationXyzw = _acceptedWristRotation[sideIndex];
+            revision = _acceptedRevision[sideIndex];
+            return true;
+        }
+
+        /// <summary>Read the actual FirstPersonWrist transform in tracking-origin coordinates.</summary>
+        public bool TryGetAppliedWristPose(SeatedHandSide side, out Vector3 positionM,
+                                           out Quaternion rotationXyzw)
+        {
+            positionM = default;
+            rotationXyzw = Quaternion.identity;
+            if (!TrySideIndex(side, out int sideIndex))
+                return false;
+            SideRig rig = _sides[sideIndex];
+            if (rig.Wrist == null || rig.WristTrackingSpace == null)
+                return false;
+
+            positionM = rig.WristTrackingSpace.InverseTransformPoint(rig.Wrist.transform.position);
+            Quaternion rawRotation = Quaternion.Inverse(rig.WristTrackingSpace.rotation) *
+                                     rig.Wrist.transform.rotation;
+            if (!IsFinite(positionM) || !TryNormalizeQuaternion(rawRotation, out rotationXyzw))
+            {
+                positionM = default;
+                rotationXyzw = Quaternion.identity;
+                return false;
+            }
+            return true;
+        }
+
         public bool SaveCurrentPose(SeatedHandSide side)
         {
             if (!TrySideIndex(side, out int sideIndex) || !_ready)
@@ -557,7 +720,10 @@ namespace Neuralife.VirtualHand.Diagnostics
             if (_acceptedControls[sideIndex] == null || _acceptedControls[sideIndex].Length != ControlChannelCount)
                 return Fail("Save pose requires a MANUAL pose accepted by the Host for " + side + ".");
             _savedControls[sideIndex] = Copy(_acceptedControls[sideIndex]);
-            _status = side + " last Host-accepted 20-channel pose saved.";
+            _savedHasWrist[sideIndex] = _acceptedHasWrist[sideIndex];
+            _savedWristPositionM[sideIndex] = _acceptedWristPositionM[sideIndex];
+            _savedWristRotation[sideIndex] = _acceptedWristRotation[sideIndex];
+            _status = side + " last Host-accepted finger and spatial wrist pose saved.";
             return true;
         }
 
@@ -568,9 +734,13 @@ namespace Neuralife.VirtualHand.Diagnostics
             if (_savedControls[sideIndex] == null || _savedControls[sideIndex].Length != ControlChannelCount)
                 return Fail("No valid saved pose exists for " + side + ".");
             Array.Copy(_savedControls[sideIndex], _controls[sideIndex], ControlChannelCount);
+            _hasWristDraft[sideIndex] = _savedHasWrist[sideIndex];
+            _wristPositionM[sideIndex] = _savedWristPositionM[sideIndex];
+            _wristRotation[sideIndex] = _savedWristRotation[sideIndex];
             _controlsDirty[sideIndex] = true;
             RefreshControlText(sideIndex);
-            _status = side + " saved pose restored to the draft; awaiting Host acceptance.";
+            RefreshWristText(sideIndex);
+            _status = side + " saved finger and spatial wrist pose restored to the draft; awaiting Host acceptance.";
             return true;
         }
 
@@ -582,9 +752,13 @@ namespace Neuralife.VirtualHand.Diagnostics
             if (open == null || open.Length != ControlChannelCount)
                 return Fail("The native rig profile does not define 20 open-pose controls.");
             Array.Copy(open, _controls[sideIndex], ControlChannelCount);
+            _wristPositionM[sideIndex] = _sides[sideIndex].NeutralWristPositionM;
+            _wristRotation[sideIndex] = _sides[sideIndex].NeutralWristRotation;
+            _hasWristDraft[sideIndex] = true;
             _controlsDirty[sideIndex] = true;
             RefreshControlText(sideIndex);
-            _status = side + " open pose loaded as a draft; awaiting Host acceptance.";
+            RefreshWristText(sideIndex);
+            _status = side + " open fingers and bound neutral wrist loaded as a draft; awaiting Host acceptance.";
             return true;
         }
 
@@ -598,6 +772,30 @@ namespace Neuralife.VirtualHand.Diagnostics
         {
             for (int control = 0; control < ControlChannelCount; control++)
                 _controlText[sideIndex, control] = _controls[sideIndex][control].ToString("0.###", CultureInfo.InvariantCulture);
+        }
+
+        void RefreshWristText(int sideIndex)
+        {
+            Vector3 position = _wristPositionM[sideIndex];
+            Quaternion rotation = _wristRotation[sideIndex];
+            _wristText[sideIndex, 0] = position.x.ToString("0.###", CultureInfo.InvariantCulture);
+            _wristText[sideIndex, 1] = position.y.ToString("0.###", CultureInfo.InvariantCulture);
+            _wristText[sideIndex, 2] = position.z.ToString("0.###", CultureInfo.InvariantCulture);
+            _wristText[sideIndex, 3] = rotation.x.ToString("0.######", CultureInfo.InvariantCulture);
+            _wristText[sideIndex, 4] = rotation.y.ToString("0.######", CultureInfo.InvariantCulture);
+            _wristText[sideIndex, 5] = rotation.z.ToString("0.######", CultureInfo.InvariantCulture);
+            _wristText[sideIndex, 6] = rotation.w.ToString("0.######", CultureInfo.InvariantCulture);
+        }
+
+        static string WristSummary(Vector3 position, Quaternion rotation)
+        {
+            return "p=(" + position.x.ToString("0.000", CultureInfo.InvariantCulture) + "," +
+                   position.y.ToString("0.000", CultureInfo.InvariantCulture) + "," +
+                   position.z.ToString("0.000", CultureInfo.InvariantCulture) + ")m q=(" +
+                   rotation.x.ToString("0.0000", CultureInfo.InvariantCulture) + "," +
+                   rotation.y.ToString("0.0000", CultureInfo.InvariantCulture) + "," +
+                   rotation.z.ToString("0.0000", CultureInfo.InvariantCulture) + "," +
+                   rotation.w.ToString("0.0000", CultureInfo.InvariantCulture) + ")";
         }
 
         public bool TryCaptureBaseline(out string capturePath)
@@ -751,6 +949,19 @@ namespace Neuralife.VirtualHand.Diagnostics
                 };
             }
 
+            string wristSourceId = string.Empty;
+            if (snapshot.HasWrist && snapshot.Lanes != null)
+                for (int i = 0; i < snapshot.Lanes.Length; i++)
+                    if (snapshot.Lanes[i].Source == snapshot.WristSource &&
+                        snapshot.Lanes[i].HasWrist)
+                    {
+                        wristSourceId = snapshot.Lanes[i].SourceId;
+                        break;
+                    }
+            bool hasAppliedWristReadback =
+                TryGetAppliedWristPose(side, out Vector3 appliedWristPosition,
+                    out Quaternion appliedWristRotation);
+
             capture = new SideCapture
             {
                 side = side.ToString(),
@@ -770,9 +981,18 @@ namespace Neuralife.VirtualHand.Diagnostics
                     hasWrist = snapshot.HasWrist,
                     wristPositionM = VectorArray(snapshot.WristPositionM),
                     wristRotationXyzw = QuaternionArray(snapshot.WristRotationXyzw),
+                    wristSource = snapshot.WristSource.ToString(),
+                    wristSourceId = wristSourceId,
+                    wristEpoch = snapshot.WristEpoch,
+                    wristRevision = snapshot.WristRevision,
                     lanes = laneCaptures,
                 },
                 appliedControls20 = applied,
+                appliedWristReadbackValid = hasAppliedWristReadback,
+                appliedWristPositionM = hasAppliedWristReadback
+                    ? VectorArray(appliedWristPosition) : Array.Empty<float>(),
+                appliedWristRotationXyzw = hasAppliedWristReadback
+                    ? QuaternionArray(appliedWristRotation) : Array.Empty<float>(),
                 channelBindings = bindingCaptures,
                 bones = boneCaptures,
                 mesh = MakeMeshCapture(mesh, metrics),
@@ -1092,6 +1312,7 @@ namespace Neuralife.VirtualHand.Diagnostics
             GUILayout.EndHorizontal();
             GUILayout.Label("Joint values are normalized [0, 1]; spread channels use the profile's centered value.");
             GUILayout.Label("Per channel: draft / Host accepted / applied to rig");
+            DrawSpatialWristControls(_selectedSideIndex);
             GUILayout.Label(_status, GUI.skin.box);
             if (!string.IsNullOrEmpty(_lastCapturePath))
                 GUILayout.Label("Saved: " + _lastCapturePath);
@@ -1103,6 +1324,72 @@ namespace Neuralife.VirtualHand.Diagnostics
             GUILayout.EndScrollView();
             GUILayout.Label("Metrics describe Unity output; they are not clinical tolerances or device evidence.");
             GUILayout.EndArea();
+        }
+
+        void DrawSpatialWristControls(int sideIndex)
+        {
+            SeatedHandSide side = sideIndex == 0 ? SeatedHandSide.Left : SeatedHandSide.Right;
+            GUILayout.BeginVertical(GUI.skin.box);
+            GUILayout.Label(side + " spatial wrist pose: tracking-origin metres + XYZW quaternion.");
+            GUILayout.Label("Rigid wrist pose is independent from anatomical wrist angles.");
+
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Position XYZ (m)", GUILayout.Width(112f));
+            for (int component = 0; component < 3; component++)
+                _wristText[sideIndex, component] =
+                    GUILayout.TextField(_wristText[sideIndex, component], 12, GUILayout.Width(62f));
+            GUILayout.EndHorizontal();
+
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Rotation XYZW", GUILayout.Width(112f));
+            for (int component = 3; component < 7; component++)
+                _wristText[sideIndex, component] =
+                    GUILayout.TextField(_wristText[sideIndex, component], 12, GUILayout.Width(62f));
+            GUILayout.EndHorizontal();
+
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Apply wrist pose"))
+                TryApplyWristText(sideIndex);
+            if (GUILayout.Button("Neutral wrist"))
+                ResetWristToNeutral(side);
+            if (GUILayout.Button("Release wrist input"))
+                TryClearWristPose(side);
+            GUILayout.EndHorizontal();
+
+            string draft = _hasWristDraft[sideIndex]
+                ? WristSummary(_wristPositionM[sideIndex], _wristRotation[sideIndex])
+                : "released";
+            GUILayout.Label("Draft: " + draft);
+            if (TryGetAcceptedWristState(side, out bool acceptedHasWrist,
+                    out Vector3 acceptedPosition, out Quaternion acceptedRotation, out long acceptedRevision))
+                GUILayout.Label("Host accepted r" + acceptedRevision + ": " +
+                    (acceptedHasWrist ? WristSummary(acceptedPosition, acceptedRotation) : "released"));
+            else
+                GUILayout.Label("Host accepted: --");
+            if (TryGetAppliedWristPose(side, out Vector3 appliedPosition, out Quaternion appliedRotation))
+                GUILayout.Label("Applied wrist root: " + WristSummary(appliedPosition, appliedRotation));
+            else
+                GUILayout.Label("Applied wrist root: unavailable");
+            GUILayout.EndVertical();
+        }
+
+        void TryApplyWristText(int sideIndex)
+        {
+            var values = new float[7];
+            for (int component = 0; component < values.Length; component++)
+            {
+                if (!float.TryParse(_wristText[sideIndex, component],
+                        NumberStyles.Float, CultureInfo.InvariantCulture, out values[component]))
+                {
+                    Fail("Wrist pose needs seven finite numeric values (XYZ metres followed by XYZW).");
+                    return;
+                }
+            }
+
+            var position = new Vector3(values[0], values[1], values[2]);
+            var rotation = new Quaternion(values[3], values[4], values[5], values[6]);
+            TrySetWristPose(sideIndex == 0 ? SeatedHandSide.Left : SeatedHandSide.Right,
+                            position, rotation);
         }
 
         void DrawControlChannel(int sideIndex, int controlIndex)
@@ -1147,7 +1434,9 @@ namespace Neuralife.VirtualHand.Diagnostics
             GUILayout.Label(side + ": " + snapshot.Source + " / " + snapshot.SourceId +
                             "  epoch " + snapshot.Epoch + " revision " + snapshot.Revision +
                             "  routed=" + routed + " writes=" + snapshot.ProductionWrites +
-                            "  bones=" + (_sides[index].Bones != null ? _sides[index].Bones.Length : 0));
+                            "  wrist=" + snapshot.WristSource + ":" + snapshot.WristEpoch + "/" +
+                            snapshot.WristRevision + "  bones=" +
+                            (_sides[index].Bones != null ? _sides[index].Bones.Length : 0));
         }
 
         void DrawSampleDetails(int index, string label)
@@ -1297,6 +1586,33 @@ namespace Neuralife.VirtualHand.Diagnostics
         static float[] QuaternionArray(Quaternion value) => new[] { value.x, value.y, value.z, value.w };
         static float MaxAbs(Vector3 v) => Mathf.Max(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
         static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+        static bool IsFinite(Vector3 value) =>
+            IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z);
+
+        static bool TryNormalizeQuaternion(Quaternion value, out Quaternion normalized)
+        {
+            normalized = Quaternion.identity;
+            if (!IsFinite(value.x) || !IsFinite(value.y) ||
+                !IsFinite(value.z) || !IsFinite(value.w))
+                return false;
+
+            float max = Mathf.Max(Mathf.Max(Mathf.Abs(value.x), Mathf.Abs(value.y)),
+                                  Mathf.Max(Mathf.Abs(value.z), Mathf.Abs(value.w)));
+            if (max <= 0f)
+                return false;
+
+            float x = value.x / max;
+            float y = value.y / max;
+            float z = value.z / max;
+            float w = value.w / max;
+            float magnitude = Mathf.Sqrt(x * x + y * y + z * z + w * w);
+            if (!IsFinite(magnitude) || magnitude <= 1e-8f)
+                return false;
+
+            normalized = new Quaternion(x / magnitude, y / magnitude,
+                                        z / magnitude, w / magnitude);
+            return true;
+        }
 
         static string BoneSummary(SideCapture capture)
         {

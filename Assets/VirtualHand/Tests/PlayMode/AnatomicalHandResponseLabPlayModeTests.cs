@@ -55,6 +55,28 @@ namespace Neuralife.VirtualHand.PlayTests
 
             HandRigDriver leftDriver = host.GetHand(SeatedHandSide.Left);
             HandRigDriver rightDriver = host.GetHand(SeatedHandSide.Right);
+            Assert.That(lab.TryGetAppliedWristPose(SeatedHandSide.Left,
+                out Vector3 leftNeutralPosition, out Quaternion leftNeutralRotation), Is.True);
+            Assert.That(lab.TryGetAppliedWristPose(SeatedHandSide.Right,
+                out Vector3 rightNeutralPosition, out Quaternion rightNeutralRotation), Is.True);
+            Assert.That(lab.TryGetWristDraftState(SeatedHandSide.Left, out bool initialHasWrist,
+                out Vector3 initialDraftPosition, out Quaternion initialDraftRotation), Is.True);
+            Assert.That(initialHasWrist, Is.False);
+            Assert.That(lab.TrySetWristPose(SeatedHandSide.Left,
+                new Vector3(float.NaN, 0f, 0f), Quaternion.identity), Is.False,
+                "non-finite wrist position must be rejected");
+            Assert.That(lab.TrySetWristPose(SeatedHandSide.Left,
+                leftNeutralPosition, new Quaternion(0f, 0f, 0f, 0f)), Is.False,
+                "zero-length wrist quaternion must be rejected");
+            Assert.That(lab.TrySetWristPose(SeatedHandSide.Left,
+                leftNeutralPosition, new Quaternion(0f, float.PositiveInfinity, 0f, 1f)), Is.False,
+                "non-finite wrist quaternion must be rejected");
+            Assert.That(lab.TryGetWristDraftState(SeatedHandSide.Left, out bool afterInvalidHasWrist,
+                out Vector3 afterInvalidPosition, out Quaternion afterInvalidRotation), Is.True);
+            Assert.That(afterInvalidHasWrist, Is.EqualTo(initialHasWrist));
+            Assert.That(Vector3.Distance(afterInvalidPosition, initialDraftPosition), Is.LessThan(1e-6f));
+            Assert.That(Quaternion.Angle(afterInvalidRotation, initialDraftRotation), Is.LessThan(0.01f));
+
             float originalLeft = leftDriver.nativeProfile.openControls[0];
             float targetLeft = originalLeft < 0.5f ? 1f : 0f;
             Assert.That(lab.TrySetControl(SeatedHandSide.Left, 0, float.NaN), Is.False,
@@ -66,18 +88,60 @@ namespace Neuralife.VirtualHand.PlayTests
                                          HasRoutedManual(host, SeatedHandSide.Left), 6f);
             Assert.That(HasAcceptedControl(lab, SeatedHandSide.Left, 0, targetLeft), Is.True,
                 "the Host-accepted cache must advance when the Host admits the draft");
+
+            Vector3 leftWristTargetPosition = leftNeutralPosition + new Vector3(0.025f, -0.012f, 0.018f);
+            Quaternion leftWristTargetRotation = Quaternion.Euler(9f, 17f, -6f) * leftNeutralRotation;
+            Assert.That(lab.TrySetWristPose(SeatedHandSide.Left,
+                leftWristTargetPosition, leftWristTargetRotation), Is.True, lab.Status);
+            yield return WaitUntil(() => HasAcceptedWristPose(lab, SeatedHandSide.Left,
+                                            leftWristTargetPosition, leftWristTargetRotation) &&
+                                         HasAppliedWristPose(lab, SeatedHandSide.Left,
+                                            leftWristTargetPosition, leftWristTargetRotation), 8f);
+            Assert.That(HasAcceptedWristPose(lab, SeatedHandSide.Left,
+                leftWristTargetPosition, leftWristTargetRotation), Is.True,
+                "the accepted wrist lane must retain the left tracking-origin pose");
+            Assert.That(HasAppliedWristPose(lab, SeatedHandSide.Left,
+                leftWristTargetPosition, leftWristTargetRotation), Is.True,
+                "the existing FirstPersonWrist writer must apply the left pose");
+            Assert.That(lab.TryGetAppliedWristPose(SeatedHandSide.Right,
+                out Vector3 rightAfterLeftPosition, out Quaternion rightAfterLeftRotation), Is.True);
+            Assert.That(Vector3.Distance(rightAfterLeftPosition, rightNeutralPosition), Is.LessThan(0.001f),
+                "left wrist input must not move the right wrist");
+            Assert.That(Quaternion.Angle(rightAfterLeftRotation, rightNeutralRotation), Is.LessThan(0.1f),
+                "left wrist input must not rotate the right wrist");
+            Assert.That(Mathf.Abs(rightDriver.LastControls[0] - originalLeft), Is.LessThan(0.03f),
+                "left wrist input must not change right finger controls");
+
             Assert.That(lab.SaveCurrentPose(SeatedHandSide.Left), Is.True, lab.Status);
             Assert.That(lab.TrySetControl(SeatedHandSide.Left, 0, originalLeft), Is.True, lab.Status);
+            Vector3 changedLeftWristPosition = leftWristTargetPosition + new Vector3(-0.01f, 0.02f, 0.01f);
+            Quaternion changedLeftWristRotation = Quaternion.Euler(-8f, 5f, 11f) * leftWristTargetRotation;
+            Assert.That(lab.TrySetWristPose(SeatedHandSide.Left,
+                changedLeftWristPosition, changedLeftWristRotation), Is.True, lab.Status);
+            yield return WaitUntil(() => HasAcceptedControl(lab, SeatedHandSide.Left, 0, originalLeft) &&
+                                         HasAcceptedWristPose(lab, SeatedHandSide.Left,
+                                            changedLeftWristPosition, changedLeftWristRotation) &&
+                                         HasAppliedWristPose(lab, SeatedHandSide.Left,
+                                            changedLeftWristPosition, changedLeftWristRotation), 8f);
             Assert.That(lab.RestoreSavedPose(SeatedHandSide.Left), Is.True, lab.Status);
             Assert.That(lab.TryGetControl(SeatedHandSide.Left, 0, out float restoredDraft), Is.True);
             Assert.That(restoredDraft, Is.EqualTo(targetLeft).Within(0.001f));
 
-            yield return WaitUntil(() => Mathf.Abs(leftDriver.LastControls[0] - targetLeft) < 0.03f, 6f);
+            yield return WaitUntil(() => HasAcceptedControl(lab, SeatedHandSide.Left, 0, targetLeft) &&
+                                         HasAcceptedWristPose(lab, SeatedHandSide.Left,
+                                            leftWristTargetPosition, leftWristTargetRotation) &&
+                                         HasAppliedWristPose(lab, SeatedHandSide.Left,
+                                            leftWristTargetPosition, leftWristTargetRotation) &&
+                                         Mathf.Abs(leftDriver.LastControls[0] - targetLeft) < 0.03f, 8f);
             Assert.That(Mathf.Abs(leftDriver.LastControls[0] - targetLeft), Is.LessThan(0.03f));
+            Assert.That(HasAcceptedWristPose(lab, SeatedHandSide.Left,
+                leftWristTargetPosition, leftWristTargetRotation), Is.True,
+                "saved pose restore must restore the Host-accepted spatial wrist pose");
 
             Assert.That(lab.TryCapturePose(out string posePath), Is.True, lab.Status);
             Assert.That(File.Exists(posePath), Is.True);
             var pose = JsonUtility.FromJson<AnatomicalHandResponseLab.CaptureBundle>(File.ReadAllText(posePath));
+            Assert.That(pose.schema, Is.EqualTo("neuralife.anatomical-hand.response.v2"));
             Assert.That(pose.role, Is.EqualTo("pose"));
             Assert.That(pose.evidenceGrade, Is.EqualTo("SOFTWARE_REAL_ELENA_SCENE"));
             Assert.That(pose.sides.Length, Is.EqualTo(2));
@@ -86,6 +150,16 @@ namespace Neuralife.VirtualHand.PlayTests
             var right = pose.sides.Single(side => side.side == "Right");
             Assert.That(left.input.selectedSource, Is.EqualTo(AuthorizedHandInputSource.Manual.ToString()));
             Assert.That(left.input.selectedSourceId, Is.EqualTo("anatomical-hand-lab.manual"));
+            Assert.That(left.input.hasWrist, Is.True);
+            Assert.That(left.input.wristSource, Is.EqualTo(AuthorizedHandInputSource.Manual.ToString()));
+            Assert.That(left.input.wristSourceId, Is.EqualTo("anatomical-hand-lab.manual"));
+            Assert.That(left.input.wristEpoch, Is.EqualTo(left.input.epoch));
+            Assert.That(left.input.wristRevision, Is.EqualTo(left.input.revision));
+            Assert.That(left.appliedWristReadbackValid, Is.True);
+            Assert.That(Vector3.Distance(ReadVector3(left.appliedWristPositionM), leftWristTargetPosition),
+                Is.LessThan(0.001f));
+            Assert.That(Quaternion.Angle(ReadQuaternion(left.appliedWristRotationXyzw), leftWristTargetRotation),
+                Is.LessThan(0.1f));
             Assert.That(left.appliedControls20[0], Is.EqualTo(targetLeft).Within(0.03f));
             Assert.That(left.bones.Any(bone => bone.angleFromBaselineDeg > 0.1f), Is.True,
                 "a real Elena profile bone should report an angular response to channel 0");
@@ -122,10 +196,34 @@ namespace Neuralife.VirtualHand.PlayTests
                                   " vertices=" + right.mesh.vertexCount + " triangles=" + right.mesh.triangleCount +
                                   " displacementRmsM=" + right.mesh.displacementRmsM);
 
+            Vector3 rightWristTargetPosition = rightNeutralPosition + new Vector3(-0.021f, 0.016f, 0.013f);
+            Quaternion rightWristTargetRotation = Quaternion.Euler(-11f, 8f, 13f) * rightNeutralRotation;
+            Assert.That(lab.TrySetWristPose(SeatedHandSide.Right,
+                rightWristTargetPosition, rightWristTargetRotation), Is.True, lab.Status);
+            yield return WaitUntil(() => HasAcceptedWristPose(lab, SeatedHandSide.Right,
+                                            rightWristTargetPosition, rightWristTargetRotation) &&
+                                         HasAppliedWristPose(lab, SeatedHandSide.Right,
+                                            rightWristTargetPosition, rightWristTargetRotation), 8f);
+            Assert.That(HasAppliedWristPose(lab, SeatedHandSide.Right,
+                rightWristTargetPosition, rightWristTargetRotation), Is.True,
+                "the right wrist must accept and apply an independent pose");
+            Assert.That(lab.TryGetAppliedWristPose(SeatedHandSide.Left,
+                out Vector3 leftAfterRightPosition, out Quaternion leftAfterRightRotation), Is.True);
+            Assert.That(Vector3.Distance(leftAfterRightPosition, leftWristTargetPosition), Is.LessThan(0.001f),
+                "right wrist input must not move the left wrist");
+            Assert.That(Quaternion.Angle(leftAfterRightRotation, leftWristTargetRotation), Is.LessThan(0.1f),
+                "right wrist input must not rotate the left wrist");
+            Assert.That(Mathf.Abs(rightDriver.LastControls[0] - originalLeft), Is.LessThan(0.03f),
+                "right wrist input must not change right finger controls");
+
             Assert.That(lab.TryGetAcceptedRevision(SeatedHandSide.Left, out long acceptedRevision), Is.True);
             float refusedDraft = 0.37f;
+            Vector3 refusedWristPosition = leftWristTargetPosition + new Vector3(0.015f, 0.004f, -0.02f);
+            Quaternion refusedWristRotation = Quaternion.Euler(4f, -12f, 6f) * leftWristTargetRotation;
             host.inputRouter.enabled = false;
             Assert.That(lab.TrySetControl(SeatedHandSide.Left, 0, refusedDraft), Is.True, lab.Status);
+            Assert.That(lab.TrySetWristPose(SeatedHandSide.Left,
+                refusedWristPosition, refusedWristRotation), Is.True, lab.Status);
             Assert.That(lab.TryGetAcceptedControl(SeatedHandSide.Left, 0, out float acceptedBeforeRefusal), Is.True);
             Assert.That(acceptedBeforeRefusal, Is.EqualTo(targetLeft).Within(0.001f),
                 "editing a draft must not pre-write the Host-accepted cache");
@@ -142,14 +240,26 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(lab.TryGetAcceptedRevision(SeatedHandSide.Left, out long revisionAfterRefusal), Is.True);
             Assert.That(revisionAfterRefusal, Is.EqualTo(acceptedRevision),
                 "a refused frame must not advance the accepted revision");
+            Assert.That(HasAcceptedWristPose(lab, SeatedHandSide.Left,
+                leftWristTargetPosition, leftWristTargetRotation), Is.True,
+                "a refused frame must leave the Host-accepted wrist cache unchanged");
+            Assert.That(HasAppliedWristPose(lab, SeatedHandSide.Left,
+                leftWristTargetPosition, leftWristTargetRotation), Is.True,
+                "a refused frame must not move the applied left wrist");
 
             host.inputRouter.enabled = true;
             yield return WaitUntil(() => HasAcceptedControl(lab, SeatedHandSide.Left, 0, refusedDraft) &&
+                                         HasAcceptedWristPose(lab, SeatedHandSide.Left,
+                                            refusedWristPosition, refusedWristRotation) &&
                                          HasRoutedManual(host, SeatedHandSide.Left), 10f);
             Assert.That(HasAcceptedControl(lab, SeatedHandSide.Left, 0, refusedDraft), Is.True,
                 "the retained draft must be admitted after the router recovers");
-            yield return WaitUntil(() => Mathf.Abs(leftDriver.LastControls[0] - refusedDraft) < 0.03f, 6f);
+            yield return WaitUntil(() => Mathf.Abs(leftDriver.LastControls[0] - refusedDraft) < 0.03f &&
+                                         HasAppliedWristPose(lab, SeatedHandSide.Left,
+                                            refusedWristPosition, refusedWristRotation), 8f);
             Assert.That(Mathf.Abs(leftDriver.LastControls[0] - refusedDraft), Is.LessThan(0.03f));
+            Assert.That(HasAppliedWristPose(lab, SeatedHandSide.Left,
+                refusedWristPosition, refusedWristRotation), Is.True);
 
             yield return null;
         }
@@ -159,6 +269,44 @@ namespace Neuralife.VirtualHand.PlayTests
         {
             return lab != null && lab.TryGetAcceptedControl(side, controlIndex, out float value) &&
                    Mathf.Abs(value - expected) < 0.001f;
+        }
+
+        static bool HasAcceptedWristPose(AnatomicalHandResponseLab lab, SeatedHandSide side,
+                                         Vector3 expectedPosition, Quaternion expectedRotation)
+        {
+            return lab != null &&
+                   lab.TryGetAcceptedWristState(side, out bool hasWrist, out Vector3 position,
+                       out Quaternion rotation, out long revision) && hasWrist && revision > 0 &&
+                   IsWristPoseNear(position, rotation, expectedPosition, expectedRotation);
+        }
+
+        static bool HasAppliedWristPose(AnatomicalHandResponseLab lab, SeatedHandSide side,
+                                        Vector3 expectedPosition, Quaternion expectedRotation)
+        {
+            return lab != null && lab.TryGetAppliedWristPose(side, out Vector3 position,
+                       out Quaternion rotation) &&
+                   IsWristPoseNear(position, rotation, expectedPosition, expectedRotation);
+        }
+
+        static bool IsWristPoseNear(Vector3 position, Quaternion rotation,
+                                    Vector3 expectedPosition, Quaternion expectedRotation)
+        {
+            return Vector3.Distance(position, expectedPosition) < 0.001f &&
+                   Quaternion.Angle(rotation, expectedRotation) < 0.1f;
+        }
+
+        static Vector3 ReadVector3(float[] value)
+        {
+            Assert.That(value, Is.Not.Null);
+            Assert.That(value.Length, Is.EqualTo(3));
+            return new Vector3(value[0], value[1], value[2]);
+        }
+
+        static Quaternion ReadQuaternion(float[] value)
+        {
+            Assert.That(value, Is.Not.Null);
+            Assert.That(value.Length, Is.EqualTo(4));
+            return new Quaternion(value[0], value[1], value[2], value[3]);
         }
 
         static bool HasRoutedManual(VirtualHandHost host, SeatedHandSide side)
