@@ -1,0 +1,24 @@
+{
+ "task": "GLM-H17-122",
+ "round": "r1",
+ "platform": "PlayMode",
+ "unity": "2022.3.62f3c1 batchmode",
+ "filter": "Neuralife.VirtualHand.Rehabilitation.MirrorExerciseLabTests",
+ "total": 9,
+ "passed": 9,
+ "failed": 0,
+ "prior_accepted_regression": {
+  "HandRehabSessionLabTests": "9/9 PlayMode green",
+  "EditMode_full": "722/722 green"
+ },
+ "honesty_metrics": {
+  "mirror_only_voluntary_successes": 0,
+  "provenance": "operating=MANUAL, target=MIRROR_DERIVED, optional ACTIVE_PATIENT separately labelled",
+  "note": "CONFIGURED_SOFTWARE_PROFILE - software simulation only; no user measurement; no clinical claim"
+ },
+ "artifacts": [
+  "results.xml",
+  "scene.png",
+  "unity-playmode.log"
+ ]
+}

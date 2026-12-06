@@ -121,6 +121,36 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _trace.Add("START " + _recorder.SessionId);
         }
 
+        // ---- r? GLM-H17-122: mirror contribution isolation -----------------
+        // While a mirror-therapy adapter is attached and armed, the TARGET
+        // side's observed controls are MIRROR_DERIVED display motion, so
+        // they are excluded from voluntary scoring: mirror-only animation
+        // counts zero voluntary successes. An OPTIONAL explicit target-side
+        // patient input stays scorable ONLY when labelled ACTIVE_PATIENT.
+
+        /// <summary>The mirror adapter whose target side is excluded from
+        /// voluntary scoring (null = no mirror active; normal scoring).</summary>
+        public MirrorExerciseLabAdapter MirrorAdapter { get; set; }
+
+        /// <summary>Set true by the scene UI after an explicit, labelled
+        /// ACTIVE_PATIENT target-side input — the only path back to
+        /// voluntary scoring for the excluded side.</summary>
+        public bool TargetSideActivePatientInput { get; set; }
+
+        /// <summary>
+        /// GLM-H17-122: the side whose observed controls are currently
+        /// EXCLUDED from voluntary scoring (the mirror's target side), or
+        /// null when no mirror is armed. The operating side stays MANUAL
+        /// and scorable.
+        /// </summary>
+        public HandSide? VoluntaryExcludedSide()
+        {
+            if (MirrorAdapter == null) return null;
+            var labSide = MirrorAdapter.TargetSide;
+            if (TargetSideActivePatientInput) return null;
+            return labSide;
+        }
+
         /// <summary>Pauses dose accounting (recorded by the recorder).</summary>
         public void PauseSession()
         {
@@ -156,9 +186,13 @@ namespace Neuralife.VirtualHand.Rehabilitation
             var target = CurrentTarget();
             // the observed hand state: every pattern channel read from the lab
             float worst = 0f;
+            // GLM-H17-122: the mirror's target side carries MIRROR_DERIVED
+            // display motion — excluded from voluntary scoring entirely, so
+            // a mirrored image can never masquerade as patient movement.
+            var side = _profile.Side == RehabSide.Left ? HandSide.Left : HandSide.Right;
+            if (VoluntaryExcludedSide() == side) return;
             for (int i = 0; i < _pattern.Channels.Count; i++)
             {
-                var side = _profile.Side == RehabSide.Left ? HandSide.Left : HandSide.Right;
                 float observed = lab.GetControl(side, _pattern.Channels[i]);
                 worst = Mathf.Max(worst, Mathf.Abs(observed - target[i]));
             }
@@ -203,6 +237,16 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// the on-scene UI (and tests driving the UI path) can track it —
         /// the same vector RecordObservedPose scores against.</summary>
         public float[] CurrentTargetForDisplay() => CurrentTarget();
+
+        /// <summary>GLM-H17-122 test/UI seam: the recorder's phase clock
+        /// normalized 0..1 across the current close-open cycle (0 = cycle
+        /// start, 0.5 = close/hold boundary, 1 = cycle end). Read-only
+        /// mirror-sweep driver.</summary>
+        public float RecordedPhase01()
+        {
+            float phaseLength = 60f / _cadence;
+            return (_patternClock % phaseLength) / phaseLength;
+        }
 
         public float TargetTolerance => targetTolerance;
 
