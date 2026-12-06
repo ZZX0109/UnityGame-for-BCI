@@ -44,6 +44,10 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
         /// <summary>r3 diagnostic: the last sampler skin point (world metres).</summary>
         public Vector3 LastSkinPoint { get; private set; }
 
+        /// <summary>r4 diagnostic: the last sampler skin normal (world; the
+        /// exit-ray direction the depth measurement runs along).</summary>
+        public Vector3 LastSkinNormal { get; private set; }
+
         /// <summary>
         /// Result of one verification attempt: the (possibly promoted) sample
         /// plus the typed reason it did or did not count as engine truth.
@@ -106,6 +110,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             // the analytic projection is, by itself, only an inference
             result.Sample = ToSample(skin, target.objectId);
             LastSkinPoint = skin.HandSurfaceWorldM;
+            LastSkinNormal = skin.HandSurfaceNormalWorld;
             result.TruthSource = FingerContactTruthSource.InferredContact;
 
             // ENGINE TRUTH GATE (r3, review hour16): SIGNED REAL GEOMETRY.
@@ -142,19 +147,47 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 return false;
             }
 
-            // the engine confirms the skin point is inside the solid:
-            // ray-cast outward to measure the true exit depth. The ray must
-            // start BEHIND the surface (a Unity Raycast does not hit a
-            // collider from inside its own volume), so it starts at a point
-            // pushed probePenetrationM further inside along the normal.
-            var exitRay = new Ray(
-                skinPoint - skin.HandSurfaceNormalWorld * probePenetrationM,
-                skin.HandSurfaceNormalWorld);
-            float exit = 0f;
-            if (match.Raycast(exitRay, out var hitInfo, float.MaxValue))
-                exit = hitInfo.distance;
-            insideDepth = -(probePenetrationM + exit);
-            normal = skin.HandSurfaceNormalWorld;
+            // the engine confirms the skin point overlaps the real collider.
+            //
+            // r4 (review hour17): the DEPTH/NORMAL are the ANALYTIC
+            // projection's own geometric truth — the sampler already
+            // computed the signed distance to the configured surface and
+            // its exact world normal. r3's exit Raycast was unsound
+            // twice over: Unity never casts against a collider's
+            // backface from inside, so the ray ALWAYS missed and the
+            // code submitted -(probePenetrationM + 0) — the configured
+            // probe offset masquerading as a measured depth, plus an
+            // analytic skin normal instead of a surface normal. The fix
+            // is to stop pretending the ray measures anything:
+            //
+            //   depth  = the analytic signed distance (negative = inside
+            //            the surface, the honest geometric truth);
+            //   normal = the analytic surface normal (reliable geometry,
+            //            NOT the skin vertex normal and NOT a probe
+            //            offset);
+            //   a skin point AT/OUTSIDE the analytic surface (sd >= 0)
+            //            has zero measured penetration → typed refusal
+            //            ("surface_contact_zero_depth") — the collider
+            //            overlap alone never fabricates depth.
+            var analytic = skin.Surface;
+            if (!analytic.GeometryValid ||
+                float.IsNaN(analytic.SignedDistanceM) ||
+                float.IsInfinity(analytic.SignedDistanceM))
+            {
+                result.Reason = "analytic_depth_unavailable";
+                InferenceOnlyCount++;
+                return false;
+            }
+            if (analytic.SignedDistanceM >= -0.0005f)
+            {
+                // at/outside the analytic surface: the collider overlap
+                // is probe-radius proximity, not measured penetration
+                result.Reason = "surface_contact_zero_depth";
+                InferenceOnlyCount++;
+                return false;
+            }
+            insideDepth = analytic.SignedDistanceM;
+            normal = analytic.SurfaceNormalWorld;
 
             result.Sample.Point = closest;
             result.Sample.Normal = normal;
