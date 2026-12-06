@@ -1,0 +1,29 @@
+{
+  "task": "GLM-H08-115",
+  "round": "r1",
+  "generated_utc": "2026-12-06T09:01:49.907465+00:00",
+  "suites": [
+    {
+      "name": "playmode_targeted",
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "sha256": "13fa71502356f1a3"
+    }
+  ],
+  "spec_artifacts": [
+    "evidence/GLM-H08-115/results.xml",
+    "evidence/GLM-H08-115/physics-trace.json",
+    "evidence/GLM-H08-115/scene.png"
+  ],
+  "coverage": [
+    "unforeseen placements",
+    "hinge angle via HingeJoint",
+    "off-axis pull refusal (OffAxis)",
+    "on-axis drawer opening",
+    "CancelOnLoss no-late-force",
+    "nonfinite displacement refusal",
+    "zero command no-op",
+    "graspOwner=false everywhere"
+  ]
+}
