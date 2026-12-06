@@ -1,0 +1,134 @@
+{
+  "task": "Neuralife Upper Limb A; R66 forearm axial rotation runtime verification",
+  "created_from_commit": "9f3d592100217c29dd5c5c7b3fe358e24576381b",
+  "branch": "codex/upper-limb-game03-r66-pronation-20261207",
+  "worktree": "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\Game03-upper-limb-r66-pronation-20261207",
+  "authorized_game03_clean_baseline": "50a69610f9e31c1f588e11db49360a1c883a38ef",
+  "authorized_unitygame_r20_reference": "a0fb6473cadd44de2255b57c502783893540dea2",
+  "prior_increment": "R65 saved-prefab minimum-reach boundary",
+  "formal_scheduler": "SAFE_STOP (read from latest available R65 governance snapshot; no cycle started)",
+  "blackboard_view": {
+    "version": 3259,
+    "source_sha256": "4b3fa39cf7e0d4d35d66e515fdf7fa397255b2eb75ae75e12e8fe7c1110d5212",
+    "direction_state": "CURRENT_DEVELOPMENT_FOCUS"
+  },
+  "protected_user_worktree": {
+    "path": "C:\\Users\\Ait\\Desktop\\Neuralife\\Unity\\Game03-Integration",
+    "head": "b8fbd433c06519ba95c3847d489f25c5e634d4ac",
+    "dirty_path_count": 32,
+    "read_only": true
+  },
+  "ownership": {
+    "read_write": [
+      "Assets/VirtualHand/Tests/PlayMode/UpperLimbR66ForearmPronationPlayModeTests.cs",
+      "Assets/VirtualHand/Tests/PlayMode/UpperLimbR66ForearmPronationPlayModeTests.cs.meta",
+      "evidence/R66/*"
+    ],
+    "conditional_runtime_scope": [
+      "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbKinematics.cs",
+      "Assets/VirtualHand/Scripts/Runtime/Body/FullBodyPoseController.UpperLimb.cs"
+    ],
+    "protected": "All baseline files listed below are read-only for the R66 verification increment; the conditional runtime files remain read-only unless an R66 saved-prefab test reproduces a concrete runtime defect."
+  },
+  "files": [
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs",
+      "guid": "e9d6d7287bce49dca02e928b8e26325f",
+      "sha256": "37dab94bbf7ea47a041ca7bde144b6559802e7807d3d0b360bd3dbca82f1cac4",
+      "meta_sha256": "7317c1fed081336a4a973acacdc3382644326c59e4af91a9899af8d9f8d3d48b",
+      "ownership": "protected_read_only"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbKinematics.cs",
+      "guid": "3e922977a4a44f9e94e83bbf43dcda9e",
+      "sha256": "afaac3b19f22190d2859b47b6bd41da2a61f18bba73a2e899580baeefa81e301",
+      "meta_sha256": "3469388d9d5797edcd5ae2b0df488a041ba211bb49d659cb7e3214822e21319f",
+      "ownership": "protected_read_only"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Body/FullBodyPoseController.cs",
+      "guid": "b2c3d4e5f6a74890b1c2d3e4f5a6b708",
+      "sha256": "9712b9454bf1d4363fb7c40941ba497bf627694c63af9983a69128ba4afa6396",
+      "meta_sha256": "2f65371e79708840328e8b465426eb02edc86d81bf87dd257947416e2538094b",
+      "ownership": "protected_read_only"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Body/FullBodyPoseController.UpperLimb.cs",
+      "guid": "6b9e2b34a1244f18a95abfbdd23e11e2",
+      "sha256": "f38d1fa69d8af38802e559d6fc8a23af01987d4d0fc0aa08bc32431dcac909d2",
+      "meta_sha256": "a1baa8e82075f210d035cfb7829ebe6c9f00832b54b5ce16d189c2766c22398e",
+      "ownership": "protected_read_only"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Body/ElenaWristAligner.cs",
+      "guid": "f3d1fef9062507f44a646d1923d1bb8f",
+      "sha256": "09b68b0001cbd82b3603b6bea6a19e69ed3ca2c19f471cf433cb546919cd8e33",
+      "meta_sha256": "19c3d2d9ddcb8d1fab3a3942e1aaf34fbf3842ac15d9fac6d3269b5df34ce89c",
+      "ownership": "protected_read_only"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/SeatedArmSolver.cs",
+      "guid": "902c64e6058cc9446ab581d98ffe310d",
+      "sha256": "48ea56e5586b066022fd4f22ae41667e3164cacd07418d19249ee7d77dbcc8a5",
+      "meta_sha256": "c256e6766ca06469025e01d2298a0344be1da50e2e4471609812a6019bd5097a",
+      "ownership": "protected_read_only"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/FirstPersonWrist.cs",
+      "guid": "976520410488d8f4c9554400c8862d32",
+      "sha256": "466fb11cb980856d8b4e2c773a867cf365805ecb841fd0584a74bd50cfe31fec",
+      "meta_sha256": "d6a87b9a163695c451031cc1d12ec205368680f2fc428edf466290fdda865b60",
+      "ownership": "protected_read_only"
+    },
+    {
+      "path": "Assets/StreetCrossing/Resources/FirstPersonFullBody.prefab",
+      "guid": "a48935113e7af7840b0d62fac438835e",
+      "sha256": "c891d5049174726d9404972faec8e3f7fa11de485ac72be5c3c196acf51507dc",
+      "meta_sha256": "e7fdbe64ecf717645a74e47503de7ab93c00013a277068b09cfc04280f0e6608",
+      "ownership": "protected_read_only"
+    },
+    {
+      "path": "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab",
+      "guid": "aa867d323980c1349a248d1d48339d3f",
+      "sha256": "52a339ad6d84186fde728ab7d48c05848110716c4375ba7a10e444c9ae3a9905",
+      "meta_sha256": "1fcf0466a33b4baa7f09ef2b73637615314ab6e5d589e2dce109441d63e58f10",
+      "ownership": "protected_read_only"
+    },
+    {
+      "path": "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab",
+      "guid": "714ae2fc76729e34b82899778196734d",
+      "sha256": "5fc52c133b72ec7695ef59c9d4166f39d152a9cf84b0a6615eb94aaa172351e6",
+      "meta_sha256": "f658e44361cb61cde32ce75942f3de01af5cb942fdae016bf6adcf6e7550fd90",
+      "ownership": "protected_read_only"
+    },
+    {
+      "path": "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab",
+      "guid": "eb7b1c39537c77148bc2751297aee97d",
+      "sha256": "7f68d05e21cc7328574f220de51426c69f6e9be1340da19d6758cceaf36f7dbb",
+      "meta_sha256": "0e2bec594e1c04b4e60ac235408c4bdc5584e8fc6261b0b147bd0dce4f51fcd0",
+      "ownership": "protected_read_only"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs",
+      "guid": "c7e730ab17a89cb48a858e714b1c7051",
+      "sha256": "95022fc9a1051702997f0362f0e869b72889a99a2b7a5cb89fb806ae3e79d70a",
+      "meta_sha256": "45980274a7bc60371c79600d43378b2105c767d0193bafa2f5e0bd30027e9070",
+      "ownership": "protected_read_only"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Input/HandInputRouter.cs",
+      "guid": "b393d3b6efe89ff4694dd89f6c48c4bc",
+      "sha256": "638e612878ab14cead8cf840c003a27509719883e15845e96a8779d2c7808e0c",
+      "meta_sha256": "3ddd2208e9bf6354fb004515b944525330dce5884ec6dc5268fe3f1e2096deeb",
+      "ownership": "protected_read_only"
+    },
+    {
+      "path": "Assets/VirtualHand/Tests/PlayMode/UpperLimbR65MinimumReachRuntimePlayModeTests.cs",
+      "guid": "cba4cd5c4f18470295108c5f07da5fe7",
+      "sha256": "513d3deab68f139402d0f03a51c70c47fcf0e267060834ce17c954f574c42728",
+      "meta_sha256": "fd4778cae3ef59b37363c2ea26aef2dd0bfe802eb7b538ddc3235f690eee59a2",
+      "ownership": "protected_read_only"
+    }
+  ],
+  "formal_assignment": "No R66 formal task is mapped; this is an authorized local increment under the active long-term objective, without touching scheduler state or submitting a cycle."
+}

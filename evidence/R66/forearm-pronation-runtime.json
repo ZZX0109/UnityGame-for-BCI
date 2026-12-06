@@ -1,0 +1,184 @@
+{
+    "schemaVersion": 1,
+    "baselineCommit": "9f3d592100217c29dd5c5c7b3fe358e24576381b",
+    "unityVersion": "2022.3.62f3c1",
+    "graphicsDeviceType": "Direct3D11",
+    "simulatedSoftwareOnly": true,
+    "bodyPrefabPath": "Assets/StreetCrossing/Resources/FirstPersonFullBody.prefab",
+    "handsPrefabPath": "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab",
+    "commandMagnitudeDeg": 30.0,
+    "positionToleranceM": 0.0010000000474974514,
+    "sides": [
+        {
+            "side": "Left",
+            "expectedSideSign": -1.0,
+            "upperArmLengthM": 0.24599941074848176,
+            "forearmLengthM": 0.24242247641086579,
+            "zeroTargetJointAngleDeg": 0.0,
+            "forearmAxisLocal": {
+                "x": 1.997701417622011e-7,
+                "y": 1.0,
+                "z": -1.229354609222355e-7
+            },
+            "forearmAxisWorld": {
+                "x": 0.07085493206977844,
+                "y": 0.26892444491386416,
+                "z": 0.9605515003204346
+            },
+            "zeroForearmRotationWorld": {
+                "x": 0.012786428444087506,
+                "y": 0.795434832572937,
+                "z": 0.6044619083404541,
+                "w": -0.041783932596445087
+            },
+            "maximumWristPositionDriftM": 1.2731557319511922e-7,
+            "maximumUpperArmLengthDriftM": 0.0,
+            "maximumForearmLengthDriftM": 2.9802322387695315e-8,
+            "maximumOppositeArmPositionDriftM": 0.0,
+            "maximumOppositeArmRotationDriftDeg": 0.0,
+            "maximumWristHandPositionResidualM": 0.0,
+            "maximumWristHandRotationResidualDeg": 0.0,
+            "visualScreenshotPath": "evidence/R66/visuals/left-forearm-pronation.png",
+            "samples": [
+                {
+                    "side": "Left",
+                    "commandedPronationDeg": 30.0,
+                    "appliedPronationDeg": 30.0,
+                    "expectedSignedForearmTwistDeg": -30.0,
+                    "measuredSignedForearmTwistDeg": -29.999998092651368,
+                    "signedTwistErrorDeg": 0.0000019073486328125,
+                    "fkForearmRotationResidualDeg": 0.0,
+                    "upperArmLengthDriftM": 0.0,
+                    "forearmLengthDriftM": 2.9802322387695315e-8,
+                    "wristPositionDriftM": 1.2013700256829908e-7,
+                    "oppositeArmPositionDriftM": 0.0,
+                    "oppositeArmRotationDriftDeg": 0.0,
+                    "wristHandPositionResidualM": 0.0,
+                    "wristHandRotationResidualDeg": 0.0,
+                    "finiteOutput": true
+                },
+                {
+                    "side": "Left",
+                    "commandedPronationDeg": -30.0,
+                    "appliedPronationDeg": -30.0,
+                    "expectedSignedForearmTwistDeg": 30.0,
+                    "measuredSignedForearmTwistDeg": 30.000003814697267,
+                    "signedTwistErrorDeg": 0.000003814697265625,
+                    "fkForearmRotationResidualDeg": 0.0,
+                    "upperArmLengthDriftM": 0.0,
+                    "forearmLengthDriftM": 2.9802322387695315e-8,
+                    "wristPositionDriftM": 1.2731557319511922e-7,
+                    "oppositeArmPositionDriftM": 0.0,
+                    "oppositeArmRotationDriftDeg": 0.0,
+                    "wristHandPositionResidualM": 0.0,
+                    "wristHandRotationResidualDeg": 0.0,
+                    "finiteOutput": true
+                },
+                {
+                    "side": "Left",
+                    "commandedPronationDeg": 0.0,
+                    "appliedPronationDeg": 0.0,
+                    "expectedSignedForearmTwistDeg": 0.0,
+                    "measuredSignedForearmTwistDeg": 0.0,
+                    "signedTwistErrorDeg": 0.0,
+                    "fkForearmRotationResidualDeg": 0.0,
+                    "upperArmLengthDriftM": 0.0,
+                    "forearmLengthDriftM": 0.0,
+                    "wristPositionDriftM": 0.0,
+                    "oppositeArmPositionDriftM": 0.0,
+                    "oppositeArmRotationDriftDeg": 0.0,
+                    "wristHandPositionResidualM": 0.0,
+                    "wristHandRotationResidualDeg": 0.0,
+                    "finiteOutput": true
+                }
+            ]
+        },
+        {
+            "side": "Right",
+            "expectedSideSign": 1.0,
+            "upperArmLengthM": 0.24599941074848176,
+            "forearmLengthM": 0.24242247641086579,
+            "zeroTargetJointAngleDeg": 0.0,
+            "forearmAxisLocal": {
+                "x": -1.997701417622011e-7,
+                "y": 1.0,
+                "z": -1.229354609222355e-7
+            },
+            "forearmAxisWorld": {
+                "x": -0.07085493206977844,
+                "y": 0.26892444491386416,
+                "z": 0.9605515003204346
+            },
+            "zeroForearmRotationWorld": {
+                "x": 0.012786428444087506,
+                "y": -0.795434832572937,
+                "z": -0.6044619083404541,
+                "w": -0.041783932596445087
+            },
+            "maximumWristPositionDriftM": 1.2731557319511922e-7,
+            "maximumUpperArmLengthDriftM": 0.0,
+            "maximumForearmLengthDriftM": 2.9802322387695315e-8,
+            "maximumOppositeArmPositionDriftM": 0.0,
+            "maximumOppositeArmRotationDriftDeg": 0.0,
+            "maximumWristHandPositionResidualM": 0.0,
+            "maximumWristHandRotationResidualDeg": 0.0,
+            "visualScreenshotPath": "evidence/R66/visuals/right-forearm-pronation.png",
+            "samples": [
+                {
+                    "side": "Right",
+                    "commandedPronationDeg": 30.0,
+                    "appliedPronationDeg": 30.0,
+                    "expectedSignedForearmTwistDeg": 30.0,
+                    "measuredSignedForearmTwistDeg": 29.999998092651368,
+                    "signedTwistErrorDeg": -0.0000019073486328125,
+                    "fkForearmRotationResidualDeg": 0.0,
+                    "upperArmLengthDriftM": 0.0,
+                    "forearmLengthDriftM": 2.9802322387695315e-8,
+                    "wristPositionDriftM": 1.2013700256829908e-7,
+                    "oppositeArmPositionDriftM": 0.0,
+                    "oppositeArmRotationDriftDeg": 0.0,
+                    "wristHandPositionResidualM": 0.0,
+                    "wristHandRotationResidualDeg": 0.0,
+                    "finiteOutput": true
+                },
+                {
+                    "side": "Right",
+                    "commandedPronationDeg": -30.0,
+                    "appliedPronationDeg": -30.0,
+                    "expectedSignedForearmTwistDeg": -30.0,
+                    "measuredSignedForearmTwistDeg": -30.000003814697267,
+                    "signedTwistErrorDeg": -0.000003814697265625,
+                    "fkForearmRotationResidualDeg": 0.0,
+                    "upperArmLengthDriftM": 0.0,
+                    "forearmLengthDriftM": 2.9802322387695315e-8,
+                    "wristPositionDriftM": 1.2731557319511922e-7,
+                    "oppositeArmPositionDriftM": 0.0,
+                    "oppositeArmRotationDriftDeg": 0.0,
+                    "wristHandPositionResidualM": 0.0,
+                    "wristHandRotationResidualDeg": 0.0,
+                    "finiteOutput": true
+                },
+                {
+                    "side": "Right",
+                    "commandedPronationDeg": 0.0,
+                    "appliedPronationDeg": 0.0,
+                    "expectedSignedForearmTwistDeg": 0.0,
+                    "measuredSignedForearmTwistDeg": 0.0,
+                    "signedTwistErrorDeg": 0.0,
+                    "fkForearmRotationResidualDeg": 0.0,
+                    "upperArmLengthDriftM": 0.0,
+                    "forearmLengthDriftM": 0.0,
+                    "wristPositionDriftM": 0.0,
+                    "oppositeArmPositionDriftM": 0.0,
+                    "oppositeArmRotationDriftDeg": 0.0,
+                    "wristHandPositionResidualM": 0.0,
+                    "wristHandRotationResidualDeg": 0.0,
+                    "finiteOutput": true
+                }
+            ]
+        }
+    ],
+    "simultaneousLeftMeasuredTwistDeg": -29.999998092651368,
+    "simultaneousRightMeasuredTwistDeg": -30.000003814697267,
+    "simultaneousVisualScreenshotPath": "evidence/R66/visuals/bilateral-pronation.png"
+}
