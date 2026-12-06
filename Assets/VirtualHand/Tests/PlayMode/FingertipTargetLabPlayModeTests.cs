@@ -389,6 +389,12 @@ namespace Neuralife.VirtualHand.PlayTests
                 "the handle application produced a fresh right proposal");
             Assert.That(_bridge.Left.LastResult, Is.Not.Null,
                 "the handle application produced a fresh left proposal");
+            Assert.That(_bridge.Right.LastResult.AllReached, Is.True,
+                "both right-hand targets must be solver-reachable before the Router accepts them: " +
+                Summarize(_bridge.Right));
+            Assert.That(_bridge.Left.LastResult.AllReached, Is.True,
+                "the left-hand target must be solver-reachable before the Router accepts it: " +
+                Summarize(_bridge.Left));
 
             yield return RunRoute(30);
 
@@ -538,6 +544,18 @@ namespace Neuralife.VirtualHand.PlayTests
             foreach (var s in lab.LastStatuses)
                 if (s.Digit == digit) return s.ResidualM;
             return float.NaN;
+        }
+
+        static string Summarize(FingertipTargetLab lab)
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.Append("allReached=").Append(lab.LastResult != null && lab.LastResult.AllReached);
+            foreach (var status in lab.LastStatuses)
+                sb.Append(" digit=").Append(status.Digit)
+                    .Append(" actualErr=").Append(status.ResidualM.ToString("F5"))
+                    .Append(" solverErr=").Append(status.SolverResidualM.ToString("F5"))
+                    .Append(" refusal=").Append(status.Refusal ?? "none");
+            return sb.ToString();
         }
 
         static string RefusalOf(FingertipTargetLab lab, int digit)
