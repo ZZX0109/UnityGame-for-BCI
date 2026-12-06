@@ -6,7 +6,8 @@
     "Neuralife.VirtualHand.ContactGrasp",
     "Neuralife.VirtualHand.PhysicalGrasp",
     "UnityEngine.TestRunner",
-    "UnityEditor.TestRunner"
+    "UnityEditor.TestRunner",
+    "Neuralife.VirtualHand.WristAnatomy"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

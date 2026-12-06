@@ -1,0 +1,21 @@
+{
+ "task": "GLM-H06-122",
+ "round": "r1",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "r1-final-playmode.xml",
+   "total": "5",
+   "passed": "5",
+   "failed": "0"
+  },
+  {
+   "platform": "EditMode",
+   "file": "r1-final-editmode.xml",
+   "total": "722",
+   "passed": "722",
+   "failed": "0"
+  }
+ ],
+ "notes": "r1: operable anatomical wrist lab. Task-owned AnatomicalWristLabController (per-side FE/RU/PS in UI degrees, calibrated neutral quaternion composition through the ACCEPTED AnatomicalWristMotionMapper, submission via the ACCEPTED NeuralifeDemoController.SubmitWrist preserving the side's 20 finger channels and wrist position; MANUAL provenance; accepted-readback-vs-target display with residual; typed ROM/nonfinite refusals; pose save/restore). Saved AnatomicalWristLab.unity built by the task-owned editor builder (Host+Router+demo controller+grasp lab chain+both Elena hands+readable display). Tests: unplanned mixed angles (accepted, readback matches targets within 1 degree, residual < 0.01 rad), repeated side switching with independent side slots, save/restore round trip through the authorized path, ROM-violation refusal leaving the previous pose untouched, provenance/readback status display. EditorBuildSettings.asset gains the lab scene registration (required for the PlayMode LoadScene; declared as a necessary integration change)."
+}

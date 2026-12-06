@@ -1,0 +1,17 @@
+{
+    "name": "Neuralife.VirtualHand.WristAnatomy",
+    "rootNamespace": "Neuralife.VirtualHand.Experiments.WristAnatomy",
+    "references": [
+        "Neuralife.VirtualHand.Runtime",
+        "Neuralife.VirtualHand.PhysicalGrasp"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
