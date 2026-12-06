@@ -1,0 +1,14 @@
+{
+  "task": "GLM-H12-020",
+  "round": "r1",
+  "runs": [
+    {
+      "platform": "PlayMode",
+      "file": "results.xml",
+      "total": 4,
+      "passed": 4,
+      "failed": 0
+    }
+  ],
+  "notes": "r1: interactive DexterousInputLab + metrics over the accepted H12-022 consumer. DexterousInputLabDriver binds the existing bridge exactly once (BindExistingConsumer), starts scored trials (BeginTextTrial with arbitrary user reference), submits MANUAL-labelled frames ONLY through DexterousInputLabBridge.SubmitAuthorizedFrame, and computes CER/WPM/KSPC with typed unavailable cases (empty reference, elapsed<=0, zero committed). Known-answer tests: identical=0 CER, 1 substitution in 5 = 0.2, 50 chars/60 s = 10 WPM, 8 keys/4 chars = 2.0 KSPC. Unseen free-text integration: hi typed through the authorized frame path commits exactly once through the ONE consumer (no duplicate commits); bridge trace ledger asserted. Saved scene Scenes/Diagnostics/DexterousInputLab.unity built by DexterousInputLabBuilder.BuildScene (BuildLabScene hierarchy + driver wired to the existing bridge + capture camera); file-level wiring asserted by GUID. Experiments subfolder carries its own asmdef (DexterousInputLab) referenced by the Editor and PlayTests asmdefs. Software-only; MANUAL provenance; no device/clinical claims."
+}

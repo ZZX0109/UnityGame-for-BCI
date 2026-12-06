@@ -1,22 +1,23 @@
 {
-  "name": "Neuralife.VirtualHand.PlayTests",
-  "rootNamespace": "Neuralife.VirtualHand.PlayTests",
-  "references": [
-    "Neuralife.VirtualHand.Runtime",
-    "UnityEngine.TestRunner",
-    "UnityEditor.TestRunner"
-  ],
-  "includePlatforms": [],
-  "excludePlatforms": [],
-  "allowUnsafeCode": false,
-  "overrideReferences": true,
-  "precompiledReferences": [
-    "nunit.framework.dll"
-  ],
-  "autoReferenced": false,
-  "defineConstraints": [
-    "UNITY_INCLUDE_TESTS"
-  ],
-  "versionDefines": [],
-  "noEngineReferences": false
+    "name": "Neuralife.VirtualHand.PlayTests",
+    "rootNamespace": "Neuralife.VirtualHand.PlayTests",
+    "references": [
+        "Neuralife.VirtualHand.Runtime",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner",
+        "Neuralife.VirtualHand.Experiments.DexterousInputLab"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
 }

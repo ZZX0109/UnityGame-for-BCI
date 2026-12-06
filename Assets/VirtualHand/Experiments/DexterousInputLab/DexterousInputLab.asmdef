@@ -1,0 +1,17 @@
+{
+    "name": "Neuralife.VirtualHand.Experiments.DexterousInputLab",
+    "rootNamespace": "Neuralife.VirtualHand.Experiments.DexterousInputLab",
+    "references": [
+        "Neuralife.VirtualHand.Runtime",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
