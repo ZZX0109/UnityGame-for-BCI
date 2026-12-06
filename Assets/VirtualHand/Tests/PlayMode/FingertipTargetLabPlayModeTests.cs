@@ -16,6 +16,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -175,6 +176,70 @@ namespace Neuralife.VirtualHand.PlayTests
         }
 
         static float DegBetween(Quaternion a, Quaternion b) => Quaternion.Angle(a, b);
+
+        [Test]
+        public void PointerProjection_PreservesGrabOffsetAndTracksScreenDelta()
+        {
+            var cameraObject = new GameObject("drag projection test camera");
+            var handleObject = new GameObject("drag projection test handle");
+            try
+            {
+                var camera = cameraObject.AddComponent<Camera>();
+                cameraObject.transform.position = new Vector3(0f, 0f, -5f);
+                cameraObject.transform.rotation = Quaternion.identity;
+                camera.pixelRect = new Rect(0f, 0f, 1000f, 1000f);
+                var handle = handleObject.AddComponent<FingertipTargetHandle>();
+
+                Vector3 planePoint = new Vector3(0.3f, 0.2f, 0f);
+                Vector3 pointerStart = planePoint + new Vector3(0.12f, -0.08f, 0f);
+                Vector3 pointerEnd = pointerStart + new Vector3(0.2f, 0.15f, 0f);
+                handle.transform.position = planePoint;
+                Vector3 draggedAtStart;
+                Vector3 draggedAtEnd;
+
+                Assert.That(ProjectDragPosition(handle, camera,
+                    camera.WorldToScreenPoint(pointerStart),
+                    out draggedAtStart), Is.True);
+                Assert.That(Vector3.Distance(draggedAtStart, planePoint),
+                    Is.LessThan(0.00001f),
+                    "the initial drag event keeps the handle under the original click offset");
+
+                Assert.That(ProjectDragPosition(handle, camera,
+                    camera.WorldToScreenPoint(pointerEnd),
+                    out draggedAtEnd), Is.True);
+
+                Assert.That(Vector3.Distance(draggedAtEnd,
+                    planePoint + (pointerEnd - pointerStart)), Is.LessThan(0.00001f),
+                    "the handle follows the pointer delta on its drag plane");
+                Assert.That(Vector3.Distance(draggedAtEnd, pointerEnd),
+                    Is.EqualTo(Vector3.Distance(planePoint, pointerStart))
+                        .Within(0.00001f),
+                    "the initial click offset stays attached to the handle");
+                Assert.That(ProjectDragPosition(handle, null,
+                    camera.WorldToScreenPoint(pointerEnd),
+                    out draggedAtEnd), Is.False,
+                    "missing camera input is rejected");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(cameraObject);
+                UnityEngine.Object.DestroyImmediate(handleObject);
+            }
+        }
+
+        static bool ProjectDragPosition(FingertipTargetHandle handle,
+            Camera camera, Vector3 screenPosition, out Vector3 worldPosition)
+        {
+            MethodInfo method = typeof(FingertipTargetHandle).GetMethod(
+                "TryGetDragPosition",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(method, Is.Not.Null,
+                "the production drag-position seam exists for numeric verification");
+            object[] arguments = { camera, screenPosition, Vector3.zero };
+            bool success = (bool)method.Invoke(handle, arguments);
+            worldPosition = (Vector3)arguments[2];
+            return success;
+        }
 
         static string CapturePath(string name)
         {

@@ -21,6 +21,7 @@ namespace Neuralife.VirtualHand
         [SerializeField] public int Digit;
 
         Vector3 _dragOffset;
+        Vector3 _dragPlanePoint;
         bool _dragging;
 
         FingertipTargetLab ResolveLab()
@@ -31,25 +32,55 @@ namespace Neuralife.VirtualHand
 
         void OnMouseDrag()
         {
+            var cam = Camera.main;
+            Vector3 position;
+            if (TryGetDragPosition(cam, Input.mousePosition, out position))
+                ApplyPosition(position);
+        }
+
+        internal bool TryGetDragPosition(Camera cam, Vector3 screenPosition,
+            out Vector3 worldPosition)
+        {
+            worldPosition = Vector3.zero;
+            if (cam == null) return false;
+
             if (!_dragging)
             {
+                // Keep the pointer's original grab point relative to the
+                // handle. Project onto a plane through the handle that's
+                // parallel to the camera image plane; Euclidean camera
+                // distance is not the same as ScreenToWorldPoint's depth
+                // for off-centre targets.
+                _dragPlanePoint = transform.position;
+                Vector3 pointerOnPlane;
+                if (!TryProjectScreenPoint(cam, screenPosition,
+                    _dragPlanePoint, out pointerOnPlane)) return false;
+                _dragOffset = transform.position - pointerOnPlane;
                 _dragging = true;
-                var lab = ResolveLab();
-                if (lab != null && lab.Targets.ContainsKey(Digit))
-                {
-                    Vector3 current = lab.Targets[Digit];
-                    _dragOffset = current - Camera.main.transform.position;
-                }
             }
-            if (_dragging)
-            {
-                var cam = Camera.main;
-                if (cam == null) return;
-                float distance = Vector3.Distance(transform.position, cam.transform.position);
-                Vector3 position = cam.ScreenToWorldPoint(new Vector3(
-                    Input.mousePosition.x, Input.mousePosition.y, distance));
-                ApplyPosition(position);
-            }
+
+            Vector3 draggedPoint;
+            if (!TryProjectScreenPoint(cam, screenPosition,
+                _dragPlanePoint, out draggedPoint)) return false;
+
+            worldPosition = draggedPoint + _dragOffset;
+            return true;
+        }
+
+        internal static bool TryProjectScreenPoint(Camera cam,
+            Vector3 screenPosition, Vector3 planePoint, out Vector3 worldPosition)
+        {
+            worldPosition = Vector3.zero;
+            if (cam == null) return false;
+
+            var plane = new Plane(cam.transform.forward, planePoint);
+            Ray ray = cam.ScreenPointToRay(screenPosition);
+            float distance;
+            if (!plane.Raycast(ray, out distance) || distance < 0f)
+                return false;
+
+            worldPosition = ray.GetPoint(distance);
+            return true;
         }
 
         void OnMouseUp()
@@ -60,7 +91,11 @@ namespace Neuralife.VirtualHand
         /// <summary>Applied by the editor drag or an interaction layer.</summary>
         public void ApplyPosition(Vector3 worldPosition)
         {
-            ResolveLab()?.SetTarget(Digit, worldPosition);
+            var lab = ResolveLab();
+            if (lab == null) return;
+
+            lab.SetTarget(Digit, worldPosition);
+            transform.position = worldPosition;
         }
 
         /// <summary>Target release: the digit loses its target and the
