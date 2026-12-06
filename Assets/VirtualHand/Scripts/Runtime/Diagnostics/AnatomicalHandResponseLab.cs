@@ -18,9 +18,9 @@ namespace Neuralife.VirtualHand.Diagnostics
     /// FirstPersonWrist path. It never writes a bone or creates a second chain.
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class AnatomicalHandResponseLab : MonoBehaviour
+    public sealed partial class AnatomicalHandResponseLab : MonoBehaviour
     {
-        const string Schema = "neuralife.anatomical-hand.response.v2";
+        const string Schema = "neuralife.anatomical-hand.response.v3";
         const int RawMeshMagic = 0x48414C4E; // NLAH in little-endian byte order.
         const int RawMeshVersion = 1;
         const string ManualSourceId = "anatomical-hand-lab.manual";
@@ -111,6 +111,12 @@ namespace Neuralife.VirtualHand.Diagnostics
         {
             public string selectedSource;
             public string selectedSourceId;
+            public string controlMode;
+            public bool hasManualSynergyInput;
+            public int manualSynergyBasisRank;
+            public bool manualSynergyBasisSynthetic;
+            public string manualSynergyBasisSha256;
+            public float[] manualSynergyCoefficients;
             public long epoch;
             public long revision;
             public long routedEpoch;
@@ -286,6 +292,7 @@ namespace Neuralife.VirtualHand.Diagnostics
                 _acceptedControls[0] = _acceptedControls[1] = null;
                 _acceptedRevision[0] = _acceptedRevision[1] = 0;
                 _acceptedHasWrist[0] = _acceptedHasWrist[1] = false;
+                ResetAcceptedManualInput();
                 _status = "MANUAL input relinquished because a tracked source acquired the Host route.";
                 return;
             }
@@ -311,6 +318,7 @@ namespace Neuralife.VirtualHand.Diagnostics
             _acceptedControls[0] = _acceptedControls[1] = null;
             _acceptedRevision[0] = _acceptedRevision[1] = 0;
             _acceptedHasWrist[0] = _acceptedHasWrist[1] = false;
+            ResetAcceptedManualInput();
             _lastTimestampS[0] = _lastTimestampS[1] = -1d;
             _controlsDirty[0] = _controlsDirty[1] = true;
             _nextFrameAttemptS[0] = _nextFrameAttemptS[1] = -1d;
@@ -496,6 +504,7 @@ namespace Neuralife.VirtualHand.Diagnostics
             _acceptedControls[0] = _acceptedControls[1] = null;
             _acceptedRevision[0] = _acceptedRevision[1] = 0;
             _acceptedHasWrist[0] = _acceptedHasWrist[1] = false;
+            ResetAcceptedManualInput();
             _lastTimestampS[0] = _lastTimestampS[1] = -1d;
             _controlsDirty[0] = _controlsDirty[1] = true;
             _nextFrameAttemptS[0] = _nextFrameAttemptS[1] = -1d;
@@ -535,6 +544,7 @@ namespace Neuralife.VirtualHand.Diagnostics
                     _acceptedControls[0] = _acceptedControls[1] = null;
                     _acceptedRevision[0] = _acceptedRevision[1] = 0;
                     _acceptedHasWrist[0] = _acceptedHasWrist[1] = false;
+                    ResetAcceptedManualInput();
                     _nextAuthorizationAttemptS = Time.realtimeSinceStartupAsDouble + 1d;
                 }
                 return;
@@ -547,6 +557,7 @@ namespace Neuralife.VirtualHand.Diagnostics
             _acceptedHasWrist[sideIndex] = _hasWristDraft[sideIndex];
             _acceptedWristPositionM[sideIndex] = _wristPositionM[sideIndex];
             _acceptedWristRotation[sideIndex] = _wristRotation[sideIndex];
+            OnManualFrameAccepted(sideIndex);
             _lastTimestampS[sideIndex] = timestamp;
             _controlsDirty[sideIndex] = false;
             _nextFrameAttemptS[sideIndex] = -1d;
@@ -611,6 +622,7 @@ namespace Neuralife.VirtualHand.Diagnostics
 
             _controls[sideIndex][controlIndex] = normalizedValue;
             _controlsDirty[sideIndex] = true;
+            MarkManualJointEdit(sideIndex);
             if (formatText)
                 _controlText[sideIndex, controlIndex] = normalizedValue.ToString("0.###", CultureInfo.InvariantCulture);
             return true;
@@ -731,6 +743,7 @@ namespace Neuralife.VirtualHand.Diagnostics
             _savedHasWrist[sideIndex] = _acceptedHasWrist[sideIndex];
             _savedWristPositionM[sideIndex] = _acceptedWristPositionM[sideIndex];
             _savedWristRotation[sideIndex] = _acceptedWristRotation[sideIndex];
+            SaveAcceptedManualInput(sideIndex);
             _status = side + " last Host-accepted finger and spatial wrist pose saved.";
             return true;
         }
@@ -746,6 +759,8 @@ namespace Neuralife.VirtualHand.Diagnostics
             _wristPositionM[sideIndex] = _savedWristPositionM[sideIndex];
             _wristRotation[sideIndex] = _savedWristRotation[sideIndex];
             _controlsDirty[sideIndex] = true;
+            MarkManualJointEdit(sideIndex);
+            RestoreSavedManualInput(sideIndex);
             RefreshControlText(sideIndex);
             RefreshWristText(sideIndex);
             _status = side + " saved finger and spatial wrist pose restored to the draft; awaiting Host acceptance.";
@@ -764,6 +779,7 @@ namespace Neuralife.VirtualHand.Diagnostics
             _wristRotation[sideIndex] = _sides[sideIndex].NeutralWristRotation;
             _hasWristDraft[sideIndex] = true;
             _controlsDirty[sideIndex] = true;
+            MarkManualJointEdit(sideIndex);
             RefreshControlText(sideIndex);
             RefreshWristText(sideIndex);
             _status = side + " open fingers and bound neutral wrist loaded as a draft; awaiting Host acceptance.";
@@ -979,6 +995,16 @@ namespace Neuralife.VirtualHand.Diagnostics
                 {
                     selectedSource = snapshot.Source.ToString(),
                     selectedSourceId = snapshot.SourceId,
+                    controlMode = _acceptedControlModeProvenance[sideIndex],
+                    hasManualSynergyInput = _acceptedManualSynergyInput[sideIndex] != null,
+                    manualSynergyBasisRank = _acceptedManualSynergyInput[sideIndex] != null
+                        ? _acceptedManualSynergyInput[sideIndex].Rank : 0,
+                    manualSynergyBasisSynthetic = _acceptedManualSynergyInput[sideIndex] != null &&
+                        _acceptedManualSynergyInput[sideIndex].IsSynthetic,
+                    manualSynergyBasisSha256 = _acceptedManualSynergyInput[sideIndex] != null
+                        ? _acceptedManualSynergyInput[sideIndex].BasisSha256 : string.Empty,
+                    manualSynergyCoefficients = _acceptedManualSynergyInput[sideIndex] != null
+                        ? Copy(_acceptedManualSynergyInput[sideIndex].Coefficients) : Array.Empty<float>(),
                     epoch = snapshot.Epoch,
                     revision = snapshot.Revision,
                     routedEpoch = snapshot.RoutedEpoch,
@@ -1325,8 +1351,19 @@ namespace Neuralife.VirtualHand.Diagnostics
             if (!string.IsNullOrEmpty(_lastCapturePath))
                 GUILayout.Label("Saved: " + _lastCapturePath);
             _scroll = GUILayout.BeginScrollView(_scroll, GUILayout.Height(Mathf.Max(80f, height - 340f)));
-            for (int control = 0; control < ControlChannelCount; control++)
-                DrawControlChannel(_selectedSideIndex, control);
+            int controlMode = GUILayout.Toolbar(_controlViewIndex,
+                new[] { "JOINT CONTROL", "SYNERGY CONTROL" });
+            if (controlMode != _controlViewIndex)
+                SelectControlView(controlMode, _selectedSideIndex);
+            if (_controlViewIndex == 0)
+            {
+                for (int control = 0; control < ControlChannelCount; control++)
+                    DrawControlChannel(_selectedSideIndex, control);
+            }
+            else
+            {
+                DrawManualSynergyControls(_selectedSideIndex);
+            }
             DrawSampleDetails(0, "LEFT");
             DrawSampleDetails(1, "RIGHT");
             GUILayout.EndScrollView();

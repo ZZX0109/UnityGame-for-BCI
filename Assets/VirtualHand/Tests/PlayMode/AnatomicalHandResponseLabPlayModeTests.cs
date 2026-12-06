@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using NUnit.Framework;
 using Neuralife.VirtualHand;
+using Neuralife.VirtualHand.Control.Synergy;
 using Neuralife.VirtualHand.Diagnostics;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -141,7 +142,7 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(lab.TryCapturePose(out string posePath), Is.True, lab.Status);
             Assert.That(File.Exists(posePath), Is.True);
             var pose = JsonUtility.FromJson<AnatomicalHandResponseLab.CaptureBundle>(File.ReadAllText(posePath));
-            Assert.That(pose.schema, Is.EqualTo("neuralife.anatomical-hand.response.v2"));
+            Assert.That(pose.schema, Is.EqualTo("neuralife.anatomical-hand.response.v3"));
             Assert.That(pose.role, Is.EqualTo("pose"));
             Assert.That(pose.evidenceGrade, Is.EqualTo("SOFTWARE_REAL_ELENA_SCENE"));
             Assert.That(pose.sides.Length, Is.EqualTo(2));
@@ -264,11 +265,148 @@ namespace Neuralife.VirtualHand.PlayTests
             yield return null;
         }
 
+        [UnityTest]
+        public IEnumerator ManualSynergyCoefficientsReachElenaAndKeepManualProvenance()
+        {
+            yield return EditorSceneManager.LoadSceneInPlayMode(
+                LabScene, new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+
+            var lab = UnityEngine.Object.FindObjectOfType<AnatomicalHandResponseLab>(true);
+            yield return WaitUntil(() => lab != null && lab.IsReady, 20f);
+            Assert.That(lab, Is.Not.Null, "the anatomical scene must load the response lab");
+            Assert.That(lab.IsReady, Is.True, lab.Status);
+            var host = UnityEngine.Object.FindObjectOfType<VirtualHandHost>(true);
+            Assert.That(host, Is.Not.Null);
+            Assert.That(UnityEngine.Object.FindObjectsByType<VirtualHandHost>(FindObjectsSortMode.None).Length, Is.EqualTo(1));
+            Assert.That(UnityEngine.Object.FindObjectsByType<HandInputRouter>(FindObjectsSortMode.None).Length, Is.EqualTo(1));
+            Assert.That(UnityEngine.Object.FindObjectsByType<HandRigDriver>(FindObjectsSortMode.None).Length, Is.EqualTo(2));
+
+            yield return WaitUntil(() => HasRoutedManual(host, SeatedHandSide.Left) &&
+                                         HasRoutedManual(host, SeatedHandSide.Right), 6f);
+            Assert.That(HasRoutedManual(host, SeatedHandSide.Left), Is.True, DescribeRoute(host, SeatedHandSide.Left));
+            Assert.That(HasRoutedManual(host, SeatedHandSide.Right), Is.True, DescribeRoute(host, SeatedHandSide.Right));
+            Assert.That(lab.TryCaptureBaseline(out string baselinePath), Is.True, lab.Status);
+            Assert.That(File.Exists(baselinePath), Is.True);
+            TestContext.WriteLine("BASELINE_JSON=" + baselinePath);
+
+            HandRigDriver leftDriver = host.GetHand(SeatedHandSide.Left);
+            HandRigDriver rightDriver = host.GetHand(SeatedHandSide.Right);
+            float[] rightBefore = (float[])rightDriver.LastControls.Clone();
+            Assert.That(lab.TryGetAppliedWristPose(SeatedHandSide.Left,
+                out Vector3 leftWristBefore, out Quaternion leftWristRotationBefore), Is.True);
+            Assert.That(lab.TryGetAppliedWristPose(SeatedHandSide.Right,
+                out Vector3 rightWristBefore, out Quaternion rightWristRotationBefore), Is.True);
+            Assert.That(lab.TryGetAcceptedRevision(SeatedHandSide.Left, out long revisionBefore), Is.True);
+
+            var basis = HandSynergyBasis.Load(Resources.Load<TextAsset>("Control/H15SyntheticBasis"));
+            var decoder = new HandSynergyDecoder(basis);
+            float[] coefficients = { 1.8f, -1.4f, 1.3f, -1.1f };
+            float[] expectedControls = decoder.Decode(coefficients, null, 0f).FinalOutput;
+
+            float[] invalidFrame = (float[])leftDriver.LastControls.Clone();
+            invalidFrame[6] = float.NaN;
+            Assert.That(lab.TrySetControlFrame(SeatedHandSide.Left, new float[19]), Is.False,
+                "short control frame must be rejected atomically");
+            Assert.That(lab.TrySetControlFrame(SeatedHandSide.Left, invalidFrame), Is.False,
+                "non-finite control frame must be rejected atomically");
+            Assert.That(lab.TryApplyManualSynergyCoefficients(SeatedHandSide.Left,
+                new[] { 0f, 0f, float.NaN, 0f }), Is.False, "NaN synergy input must be rejected");
+            Assert.That(lab.TryApplyManualSynergyCoefficients(SeatedHandSide.Left,
+                new[] { 0f, 0f, 0f }), Is.False, "wrong-rank synergy input must be rejected");
+            Assert.That(lab.TryApplyManualSynergyCoefficients(SeatedHandSide.Left,
+                new[] { 0f, 0f, 0f, 3.01f }), Is.False, "coefficients beyond the software bound must be rejected");
+            Assert.That(lab.TryGetAcceptedRevision(SeatedHandSide.Left, out long revisionAfterRefusals), Is.True);
+            Assert.That(revisionAfterRefusals, Is.EqualTo(revisionBefore),
+                "refused coefficient input must not submit a Host frame");
+            for (int channel = 0; channel < rightBefore.Length; channel++)
+            {
+                Assert.That(lab.TryGetControl(SeatedHandSide.Left, channel, out float leftDraft), Is.True);
+                Assert.That(leftDraft, Is.EqualTo(leftDriver.LastControls[channel]).Within(0.001f),
+                    "refused input must not partially alter left draft channel " + channel);
+            }
+
+            Assert.That(lab.TryApplyManualSynergyCoefficients(SeatedHandSide.Left, coefficients), Is.True, lab.Status);
+            yield return WaitUntil(() => lab.TryGetAcceptedRevision(SeatedHandSide.Left, out long revision) &&
+                                         revision > revisionBefore && HasRoutedManual(host, SeatedHandSide.Left), 8f);
+            Assert.That(lab.TryGetAcceptedRevision(SeatedHandSide.Left, out long revisionAfter), Is.True);
+            Assert.That(revisionAfter, Is.GreaterThan(revisionBefore));
+            yield return WaitUntil(() => ControlsNear(leftDriver.LastControls, expectedControls, 0.002f), 8f);
+            Assert.That(ControlsNear(leftDriver.LastControls, expectedControls, 0.002f), Is.True,
+                "decoded coefficients must reach the existing HandRigDriver path");
+            Assert.That(ControlsNear(rightDriver.LastControls, rightBefore, 0.001f), Is.True,
+                "left-hand synergy input must leave the right controls unchanged");
+            Assert.That(lab.TryGetAppliedWristPose(SeatedHandSide.Left,
+                out Vector3 leftWristAfter, out Quaternion leftWristRotationAfter), Is.True);
+            Assert.That(Vector3.Distance(leftWristAfter, leftWristBefore), Is.LessThan(0.001f));
+            Assert.That(Quaternion.Angle(leftWristRotationAfter, leftWristRotationBefore), Is.LessThan(0.1f));
+            Assert.That(lab.TryGetAppliedWristPose(SeatedHandSide.Right,
+                out Vector3 rightWristAfter, out Quaternion rightWristRotationAfter), Is.True);
+            Assert.That(Vector3.Distance(rightWristAfter, rightWristBefore), Is.LessThan(0.001f));
+            Assert.That(Quaternion.Angle(rightWristRotationAfter, rightWristRotationBefore), Is.LessThan(0.1f));
+
+            Assert.That(lab.TryCapturePose(out string posePath), Is.True, lab.Status);
+            TestContext.WriteLine("SYNERGY_POSE_JSON=" + posePath);
+            var pose = JsonUtility.FromJson<AnatomicalHandResponseLab.CaptureBundle>(File.ReadAllText(posePath));
+            Assert.That(pose.schema, Is.EqualTo("neuralife.anatomical-hand.response.v3"));
+            Assert.That(pose.evidenceGrade, Is.EqualTo("SOFTWARE_REAL_ELENA_SCENE"));
+            var left = pose.sides.Single(side => side.side == "Left");
+            var right = pose.sides.Single(side => side.side == "Right");
+            Assert.That(left.input.selectedSource, Is.EqualTo(AuthorizedHandInputSource.Manual.ToString()));
+            Assert.That(left.input.selectedSourceId, Is.EqualTo("anatomical-hand-lab.manual"));
+            Assert.That(left.input.controlMode, Is.EqualTo("MANUAL_SYNERGY"));
+            Assert.That(left.input.hasManualSynergyInput, Is.True);
+            Assert.That(left.input.manualSynergyBasisRank, Is.EqualTo(4));
+            Assert.That(left.input.manualSynergyBasisSynthetic, Is.True);
+            Assert.That(left.input.manualSynergyBasisSha256, Has.Length.EqualTo(64));
+            Assert.That(left.input.manualSynergyCoefficients, Is.EqualTo(coefficients));
+            Assert.That(ControlsNear(left.input.composedControls20, expectedControls, 0.002f), Is.True);
+            Assert.That(left.mesh.metricsValid, Is.True);
+            Assert.That(left.bones.Any(bone => bone.angleFromBaselineDeg > 0.1f), Is.True,
+                "the accepted synergy frame must produce a real Elena bone response");
+            Assert.That(right.input.hasManualSynergyInput, Is.False);
+            Assert.That(right.input.controlMode, Is.EqualTo("MANUAL_JOINT"));
+
+            Assert.That(lab.SaveCurrentPose(SeatedHandSide.Left), Is.True, lab.Status);
+            float changedJointValue = expectedControls[0] < 0.5f ? 1f : 0f;
+            Assert.That(lab.TrySetControl(SeatedHandSide.Left, 0, changedJointValue), Is.True, lab.Status);
+            yield return WaitUntil(() => HasAcceptedControl(lab, SeatedHandSide.Left, 0, changedJointValue), 8f);
+            Assert.That(HasAcceptedControl(lab, SeatedHandSide.Left, 0, changedJointValue), Is.True,
+                "a direct joint edit should replace the synergy input provenance after Host admission");
+            Assert.That(lab.RestoreSavedPose(SeatedHandSide.Left), Is.True, lab.Status);
+            yield return WaitUntil(() => HasAcceptedControl(lab, SeatedHandSide.Left, 0, expectedControls[0]) &&
+                                         HasRoutedManual(host, SeatedHandSide.Left), 8f);
+            Assert.That(HasAcceptedControl(lab, SeatedHandSide.Left, 0, expectedControls[0]), Is.True,
+                "restored controls must be admitted by the Host");
+            yield return WaitUntil(() => ControlsNear(leftDriver.LastControls, expectedControls, 0.002f), 8f);
+            Assert.That(ControlsNear(leftDriver.LastControls, expectedControls, 0.002f), Is.True,
+                "pose restore should restore the saved decoded controls");
+            Assert.That(lab.TryCapturePose(out string restoredPosePath), Is.True, lab.Status);
+            TestContext.WriteLine("RESTORED_SYNERGY_POSE_JSON=" + restoredPosePath);
+            var restoredPose = JsonUtility.FromJson<AnatomicalHandResponseLab.CaptureBundle>(
+                File.ReadAllText(restoredPosePath));
+            var restoredLeft = restoredPose.sides.Single(side => side.side == "Left");
+            Assert.That(restoredLeft.input.controlMode, Is.EqualTo("MANUAL_SYNERGY"));
+            Assert.That(restoredLeft.input.manualSynergyCoefficients, Is.EqualTo(coefficients),
+                "save/restore should preserve the accepted latent input receipt");
+            yield return null;
+        }
+
         static bool HasAcceptedControl(AnatomicalHandResponseLab lab, SeatedHandSide side,
                                        int controlIndex, float expected)
         {
             return lab != null && lab.TryGetAcceptedControl(side, controlIndex, out float value) &&
                    Mathf.Abs(value - expected) < 0.001f;
+        }
+
+        static bool ControlsNear(float[] actual, float[] expected, float tolerance)
+        {
+            if (actual == null || expected == null || actual.Length != expected.Length)
+                return false;
+            for (int i = 0; i < actual.Length; i++)
+                if (Mathf.Abs(actual[i] - expected[i]) > tolerance)
+                    return false;
+            return true;
         }
 
         static bool HasAcceptedWristPose(AnatomicalHandResponseLab lab, SeatedHandSide side,

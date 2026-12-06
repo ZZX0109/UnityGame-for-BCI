@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using Neuralife.VirtualHand.Control.Synergy;
 using UnityEngine;
 using Neuralife.VirtualHand.Diagnostics;
 
@@ -7,6 +8,51 @@ namespace Neuralife.VirtualHand.Tests
     public sealed class AnatomicalHandResponseLabTests
     {
         static readonly int[] Triangle = { 0, 1, 2 };
+
+        [Test]
+        public void ManualSynergyBasisProducesBoundedTwentyControlPose()
+        {
+            TextAsset asset = Resources.Load<TextAsset>("Control/H15SyntheticBasis");
+            Assert.That(asset, Is.Not.Null);
+
+            var basis = HandSynergyBasis.Load(asset);
+            var decoder = new HandSynergyDecoder(basis);
+            var decoded = decoder.Decode(new[] { 1.8f, -1.4f, 1.3f, -1.1f }, null, 0f);
+
+            Assert.That(basis.Rank, Is.EqualTo(4));
+            Assert.That(basis.IsSynthetic, Is.True);
+            Assert.That(decoded.FinalOutput, Has.Length.EqualTo(HandSynergyBasis.ControlCount));
+            for (int i = 0; i < decoded.FinalOutput.Length; i++)
+                Assert.That(decoded.FinalOutput[i], Is.InRange(0f, 1f), "control " + i);
+        }
+
+        [Test]
+        public void ResponseCaptureRoundTripsManualSynergyProvenance()
+        {
+            var expected = new AnatomicalHandResponseLab.InputCapture
+            {
+                selectedSource = "Manual",
+                selectedSourceId = "anatomical-hand-lab.manual",
+                controlMode = "MANUAL_SYNERGY",
+                hasManualSynergyInput = true,
+                manualSynergyBasisRank = 4,
+                manualSynergyBasisSynthetic = true,
+                manualSynergyBasisSha256 = new string('A', 64),
+                manualSynergyCoefficients = new[] { 1.8f, -1.4f, 1.3f, -1.1f },
+            };
+
+            var actual = JsonUtility.FromJson<AnatomicalHandResponseLab.InputCapture>(
+                JsonUtility.ToJson(expected));
+
+            Assert.That(actual.selectedSource, Is.EqualTo("Manual"));
+            Assert.That(actual.selectedSourceId, Is.EqualTo("anatomical-hand-lab.manual"));
+            Assert.That(actual.controlMode, Is.EqualTo("MANUAL_SYNERGY"));
+            Assert.That(actual.hasManualSynergyInput, Is.True);
+            Assert.That(actual.manualSynergyBasisRank, Is.EqualTo(4));
+            Assert.That(actual.manualSynergyBasisSynthetic, Is.True);
+            Assert.That(actual.manualSynergyBasisSha256, Has.Length.EqualTo(64));
+            Assert.That(actual.manualSynergyCoefficients, Is.EqualTo(expected.manualSynergyCoefficients));
+        }
 
         [Test]
         public void CompareMeshPoints_ReportsVertexMotionAndBoundaryStrain()
