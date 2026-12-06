@@ -1,0 +1,56 @@
+{
+  "task": "Neuralife Upper Limb A; R63 spatial target validity and recovery",
+  "baselineCommit": "b1f4e0f9a0764b2c3a9b80f3c772f5d8331c7e37",
+  "implementationCommit": "ba7a9a29e7a7bc06437da0e9f02600e549fbc329",
+  "branch": "codex/upper-limb-game03-r63-target-validity-recovery",
+  "protectedAssetCount": 11,
+  "protectedAssetsUnchanged": true,
+  "guidCountAfter": 738,
+  "duplicateGuidCount": 0,
+  "formalScheduler": "SAFE_STOP",
+  "formalCycleStarted": false,
+  "protectedDirtyIntegrationHead": "b8fbd433c06519ba95c3847d489f25c5e634d4ac",
+  "protectedDirtyIntegrationCount": 32,
+  "files": [
+    {
+      "path": "evidence/R63/baseline-manifest.json",
+      "sha256": "50B0136A76F53DD5736BCF74062C6C2C3AE832808E04C3B36A2DF310CD8F53E2"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs",
+      "sha256": "37DAB94BBF7EA47A041CA7BDE144B6559802E7807D3D0B360BD3DBCA82F1CAC4"
+    },
+    {
+      "path": "Assets/VirtualHand/Tests/PlayMode/UpperLimbR63TargetValidityRecoveryPlayModeTests.cs",
+      "sha256": "022C0373E75AA8ADB9050407924802CD8D12515F24F79C9A16D3670F6A25D1FE"
+    },
+    {
+      "path": "Assets/VirtualHand/Tests/PlayMode/UpperLimbR63TargetValidityRecoveryPlayModeTests.cs.meta",
+      "sha256": "AA63414E1D5A254C27BA7EB2D69B81C670ECB3404681AD95785E563501FBF1D5"
+    },
+    {
+      "path": "evidence/R63/delivery-report.md",
+      "sha256": "FE4FF51BD420474C03E281BD499553E185D21B5B43978DEAFE3AAC1EEDAE7A37"
+    },
+    {
+      "path": "evidence/R63/source.diff",
+      "sha256": "390C686EB58ED794936584A8C46CE687F2F2CBBDBBEA9E96B13EFB7A897F59F8"
+    },
+    {
+      "path": "evidence/R63/r63-playmode-tests.xml",
+      "sha256": "4E9739F71B7E841186E29F54B27C426176803ED9D6E5A742C85D89B5CA95C2BE"
+    },
+    {
+      "path": "evidence/R63/r62-regression-tests.xml",
+      "sha256": "BB21C6B218484229A139A9EA60F6976F99932F65D075E8D427593471EB835CCC"
+    },
+    {
+      "path": "evidence/R63/r59-regression-tests.xml",
+      "sha256": "F1DC298218170599F264C1DBC4E9883719B868DB1F15E4094423FB691F782754"
+    },
+    {
+      "path": "evidence/R63/target-validity-recovery-runtime.json",
+      "sha256": "8FEF8196589D2A54E4519CED6F6ADD7A3B65AC0FE09DEA88C214A14F5EEB35A1"
+    }
+  ]
+}
