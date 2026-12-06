@@ -169,6 +169,10 @@ namespace Neuralife.VirtualHand
         private int duplicateCount;
         private int missedCount;
         private int cancelledCount;
+        private readonly Dictionary<int, long> actorLiveEpisode =
+            new Dictionary<int, long>();
+        private readonly Dictionary<long, int> episodeActor =
+            new Dictionary<long, int>();
 
         public int ConfirmedCount { get { return confirmedCount; } }
 
@@ -217,25 +221,32 @@ namespace Neuralife.VirtualHand
                 return false;
             }
 
-            if (!VirtualKeyboardGeometry.TryGetCandidate(
-                fingertipPositionMeters.x, fingertipPositionMeters.y, fingertipPositionMeters.z,
-                out var candidate))
+            // r8: the SPACE bar is a physical key OUTSIDE the A-Z grid —
+            // a thumb-declared space bypasses grid classification (validated
+            // by identity upstream) and types the space character.
+            if (key != ' ')
             {
-                missedCount++;
-                return false;
-            }
-            if (candidate.Key != char.ToUpperInvariant(key))
-            {
-                // Probe and declared key identity disagree: treat as missed.
-                missedCount++;
-                return false;
+                if (!VirtualKeyboardGeometry.TryGetCandidate(
+                    fingertipPositionMeters.x, fingertipPositionMeters.y, fingertipPositionMeters.z,
+                    out var candidate))
+                {
+                    missedCount++;
+                    return false;
+                }
+                if (candidate.Key != char.ToUpperInvariant(key))
+                {
+                    // Probe and declared key identity disagree: treat as missed.
+                    missedCount++;
+                    return false;
+                }
+                key = candidate.Key;
             }
 
             confirmedEpisodes.Add(episodeId);
             episodeFinger[episodeId] = finger;
             fingerLiveEpisode[finger] = episodeId;
-            heldByFinger[finger] = candidate.Key;
-            typed.Append(candidate.Key);
+            heldByFinger[finger] = key;
+            typed.Append(key);
             confirmedCount++;
             return true;
         }
@@ -263,6 +274,156 @@ namespace Neuralife.VirtualHand
             return heldByFinger.Remove(finger);
         }
 
+        /// <summary>
+        /// Ten-actor Down path for the spatial lab. The target identity comes
+        /// from the accepted Host event, the fingertip channel comes from the
+        /// actual (hand,digit) identity, and letters are independently
+        /// reclassified through the frozen 19 mm keyboard seam. Unlike the
+        /// legacy typing-finger API, any of the ten actors may press any key.
+        /// </summary>
+        public bool DownAny(long episodeId, int actorChannel, char key,
+            Vector3 fingertipPositionMeters, bool contactAuthorized)
+        {
+            if (actorChannel < 0 || actorChannel >= FingertipIdentity.Count ||
+                episodeId <= 0 || episodeId == long.MinValue)
+            {
+                missedCount++;
+                return false;
+            }
+            if (!contactAuthorized)
+            {
+                cancelledCount++;
+                return false;
+            }
+            if (confirmedEpisodes.Contains(episodeId) ||
+                episodeActor.ContainsKey(episodeId) ||
+                actorLiveEpisode.ContainsKey(actorChannel))
+            {
+                duplicateCount++;
+                return false;
+            }
+            if (!IsFinite(fingertipPositionMeters))
+            {
+                missedCount++;
+                return false;
+            }
+
+            char output = key;
+            if (key == ' ')
+            {
+                output = ' ';
+            }
+            else
+            {
+                char upper = char.ToUpperInvariant(key);
+                if (upper < 'A' || upper > 'Z' ||
+                    !VirtualKeyboardGeometry.TryGetCandidate(
+                        fingertipPositionMeters.x, fingertipPositionMeters.y,
+                        fingertipPositionMeters.z, out var candidate) ||
+                    candidate.Key != upper)
+                {
+                    missedCount++;
+                    return false;
+                }
+                output = char.IsLower(key) ? char.ToLowerInvariant(candidate.Key) : candidate.Key;
+            }
+
+            confirmedEpisodes.Add(episodeId);
+            actorLiveEpisode[actorChannel] = episodeId;
+            episodeActor[episodeId] = actorChannel;
+            typed.Append(output);
+            confirmedCount++;
+            return true;
+        }
+
+        /// <summary>Episode-matched release for any of the ten fingertip actors.</summary>
+        public bool UpAny(int actorChannel, long episodeId)
+        {
+            if (actorChannel < 0 || actorChannel >= FingertipIdentity.Count ||
+                !actorLiveEpisode.TryGetValue(actorChannel, out long live) ||
+                live != episodeId ||
+                !episodeActor.TryGetValue(episodeId, out int owner) || owner != actorChannel)
+            {
+                staleUpCount++;
+                return false;
+            }
+            actorLiveEpisode.Remove(actorChannel);
+            episodeActor.Remove(episodeId);
+            return true;
+        }
+
+        /// <summary>Append the Enter action to the shared visible text ledger.</summary>
+        public void AppendLineBreak()
+        {
+            typed.Append('\n');
+        }
+
+        public bool IsActorHeld(int actorChannel) =>
+            actorLiveEpisode.ContainsKey(actorChannel);
+
+        static bool IsFinite(Vector3 value) =>
+            IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z);
+
+        static bool IsFinite(float value) =>
+            !float.IsNaN(value) && !float.IsInfinity(value);
+
+        // r9: THUMB channels — independent live-episode store keyed by an
+        // explicit thumb channel id (disjoint from KeyboardLab.Finger), so
+        // a same-side thumb and index episode never alias or collide.
+        private readonly Dictionary<int, long> thumbLive =
+            new Dictionary<int, long>();
+
+        /// <summary>
+        /// r9: typed thumb Down onto the SPACE channel. Validated by
+        /// authorization + episode identity (space is off the A-Z grid);
+        /// appends the space character on admission. Transactional.
+        /// </summary>
+        public bool DownThumb(long episodeId, int thumbChannel, bool contactAuthorized)
+        {
+            if (!contactAuthorized)
+            {
+                cancelledCount++;
+                return false;
+            }
+            if (confirmedEpisodes.Contains(episodeId))
+            {
+                duplicateCount++;
+                return false;
+            }
+            if (thumbLive.ContainsKey(thumbChannel))
+            {
+                duplicateCount++;
+                return false;
+            }
+            confirmedEpisodes.Add(episodeId);
+            episodeFinger[episodeId] = KeyboardLab.Finger.LeftPinky; // provenance placeholder
+            thumbLive[thumbChannel] = episodeId;
+            typed.Append(' ');
+            confirmedCount++;
+            return true;
+        }
+
+        /// <summary>
+        /// r9: typed thumb Up by episode identity. A stale id is a counted
+        /// no-op that leaves the live hold intact.
+        /// </summary>
+        public bool UpThumb(long episodeId)
+        {
+            int? channel = null;
+            foreach (var kv in thumbLive)
+            {
+                if (kv.Value == episodeId) { channel = kv.Key; break; }
+            }
+            if (channel.HasValue) thumbLive.Remove(channel.Value);
+            return channel.HasValue;
+        }
+
+        /// <summary>r9: whether the episode id already typed through ANY channel.</summary>
+        public bool KnowsEpisode(long episodeId)
+        {
+            return confirmedEpisodes.Contains(episodeId);
+        }
+
         public bool Backspace()
         {
             if (typed.Length == 0)
@@ -280,6 +441,11 @@ namespace Neuralife.VirtualHand
             heldByFinger.Clear();
             fingerLiveEpisode.Clear();
             confirmedEpisodes.Clear();
+            // r11: thumb channels are buffer state too — a reset must not
+            // leave a stuck live space channel behind.
+            thumbLive.Clear();
+            actorLiveEpisode.Clear();
+            episodeActor.Clear();
         }
     }
 }

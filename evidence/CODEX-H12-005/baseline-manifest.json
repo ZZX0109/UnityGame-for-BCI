@@ -1,0 +1,61 @@
+{
+  "task_id": "CODEX-H12-005",
+  "recorded_at_local": "2026-12-06 Asia/Shanghai",
+  "integration_worktree": "C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261206/codex-h12-005",
+  "branch": "agent/codex-h12-005-dexterous-input-lab-20261206",
+  "authorized_r20_baseline_sha": "a0fb6473cadd44de2255b57c502783893540dea2",
+  "worktree_state_at_recording": "clean; no production code edits had been made",
+  "unity_version": "2022.3.62f3c1 (1623fc0bbb97)",
+  "source_materials": {
+    "H12-103_accepted": "3d327bd3952801664aade7cb69acd7c0a9715809",
+    "H12-106_accepted": "fefa2f442d4fde8c1df495d267d15ae08acf07c6",
+    "H12-151_accepted": "45afe8860903eca80546eae08fc5dd6597301ca3",
+    "H12-022_accepted": "f50280b581b775012a13b53b06b45be8b2b461d2",
+    "H12-020_reference_only_review_pending": "832d683172ab9a169a92723bcdaf0e5e4e051ed3",
+    "H12-105_reference_only_blocked": "5d77a1418bda2953caacec7895ca68a5861a2d0d"
+  },
+  "existing_asset_guids": {
+    "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab": "714ae2fc76729e34b82899778196734d",
+    "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab": "eb7b1c39537c77148bc2751297aee97d",
+    "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab": "aa867d323980c1349a248d1d48339d3f",
+    "Assets/VirtualHand/Experiments/ContactGrasp/Neuralife.VirtualHand.ContactGrasp.asmdef": "cdb7bf0e292309e468247d361e850ac1",
+    "Assets/VirtualHand/Scripts/H12/KeyboardBoardMeshBuilder.cs": "c0f858aea2ca59f4d8509ab69e83da65",
+    "Assets/VirtualHand/Scripts/H12/KeyboardContactBridge.cs": "e0e8007d32fb0834a905bddb80d70f7b",
+    "Assets/VirtualHand/Scripts/H12/KeyboardContactIngress.cs": "bf5ae939304d4944ebe983026be4985a",
+    "Assets/VirtualHand/Scripts/H12/KeyboardLab.cs": "84b0d77c5c36bd94e802c08c386d405b",
+    "Assets/VirtualHand/Scripts/H12/KeyboardLabSceneDriver.cs": "5e50329021bf68d488f3e94de653cb7f"
+  },
+  "asset_findings": {
+    "DexterousInputLab_folder_meta_exists_in_baseline": false,
+    "accepted_H12_source_meta_GUIDs_colliding_with_baseline": [],
+    "accepted_H12_source_meta_GUIDs_reviewed": [
+      "3daaa282bdbe9c644b5073df1fd3002d",
+      "353bdd3a800559d4b8f398624bf24d05",
+      "77b4f025c176b1c499a7caf52e2b48cb",
+      "b01347bd677943d4b81edb5d080ec472",
+      "28c8ba48853dd004eae342f13291fb13",
+      "6a0e3b690acadf64c8d8c08d7c87b58b",
+      "c6155cbf80d154c42be366889a77c42e"
+    ]
+  },
+  "ownership": {
+    "authorized_changes": "Only the CODEX-H12-005 task-spec targets, including new DexterousInputLab-specific source/scene/test files and evidence/CODEX-H12-005/**.",
+    "preserve_existing": [
+      "VirtualHandHost.cs",
+      "HandInputRouter.cs",
+      "HandRigDriver.cs",
+      "FingerContactStateMachine.cs",
+      "FingerContactEvent.cs",
+      "shared runtime assembly definitions",
+      "bilateral Elena prefabs and their existing GUIDs",
+      "ContactGraspLabDriver.cs",
+      "GLM-H12-020 owned scene/driver/builder/test paths",
+      "GLM-H12-105 candidate worktree and files"
+    ],
+    "consumer_rule": "One Host DrainFingerContactEvents call in the DexterousInputLab scene. Reuse that batch for keyboard and piano; never run another consumer or FSM in this scene."
+  },
+  "scope_status": {
+    "formal_cycle": "SAFE_STOP; not started",
+    "admin_task": "CODEX-H12-005 IN_PROGRESS"
+  }
+}

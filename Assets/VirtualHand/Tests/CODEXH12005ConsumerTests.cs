@@ -1,0 +1,280 @@
+using System.Collections.Generic;
+using System.IO;
+using Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab;
+using Neuralife.VirtualHand.Experiments.DexterousInputLab;
+using Neuralife.VirtualHand.Interaction;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace Neuralife.VirtualHand.Tests
+{
+    [TestFixture]
+    [Category("CODEXH12005")]
+    public sealed class CODEXH12005ConsumerTests
+    {
+        [Test]
+        public void TenFingerBridgeSupportsShiftEnterSpaceAndBackspaceRepeat()
+        {
+            var root = new GameObject("CODEXH12005_KeyboardConsumerTest");
+            var board = new GameObject("Board");
+            try
+            {
+                FingertipFrameIngress ingress = root.AddComponent<FingertipFrameIngress>();
+                ingress.board = board.transform;
+                DexterousInputLabBridge bridge = root.AddComponent<DexterousInputLabBridge>();
+                bridge.board = board.transform;
+                bridge.frameIngress = ingress;
+                bridge.holdSeconds = 0.10d;
+                bridge.repeatSeconds = 0.05d;
+
+                KeyboardTargetDescriptor shift = Function(1033, "Shift", FunctionKey.Shift);
+                KeyboardTargetDescriptor a = new KeyboardTargetDescriptor
+                {
+                    ObjectId = 1001,
+                    Label = "A",
+                    Kind = KeyboardTargetKind.Letter,
+                    Letter = 'A',
+                };
+                KeyboardTargetDescriptor enter = Function(1032, "Enter", FunctionKey.Enter);
+                KeyboardTargetDescriptor space = new KeyboardTargetDescriptor
+                {
+                    ObjectId = 1030,
+                    Label = "Space",
+                    Kind = KeyboardTargetKind.Space,
+                    Function = FunctionKey.Space,
+                };
+                KeyboardTargetDescriptor backspace = Function(1031, "Backspace", FunctionKey.Backspace);
+
+                Send(bridge, 1, 1.00d, FingerContactEventType.Down,
+                    FingerContactHand.Left, FingerContactFinger.Thumb, shift,
+                    Vector3.zero);
+                Assert.That(bridge.IsShiftHeld, Is.True);
+                Send(bridge, 2, 1.01d, FingerContactEventType.Down,
+                    FingerContactHand.Right, FingerContactFinger.Little, a,
+                    LetterPoint(board.transform, 'A'));
+                Assert.That(bridge.Text, Is.EqualTo("A"));
+                Send(bridge, 3, 1.02d, FingerContactEventType.Up,
+                    FingerContactHand.Right, FingerContactFinger.Little, a,
+                    LetterPoint(board.transform, 'A'));
+                Send(bridge, 4, 1.03d, FingerContactEventType.Up,
+                    FingerContactHand.Left, FingerContactFinger.Thumb, shift,
+                    Vector3.zero);
+
+                Send(bridge, 5, 1.04d, FingerContactEventType.Down,
+                    FingerContactHand.Right, FingerContactFinger.Thumb, enter,
+                    Vector3.zero);
+                Assert.That(bridge.Text, Is.EqualTo("A\n"));
+                Send(bridge, 6, 1.05d, FingerContactEventType.Up,
+                    FingerContactHand.Right, FingerContactFinger.Thumb, enter,
+                    Vector3.zero);
+
+                Send(bridge, 7, 1.06d, FingerContactEventType.Down,
+                    FingerContactHand.Left, FingerContactFinger.Thumb, space,
+                    Vector3.zero);
+                Assert.That(bridge.Text, Is.EqualTo("A\n "));
+                Send(bridge, 8, 1.07d, FingerContactEventType.Up,
+                    FingerContactHand.Left, FingerContactFinger.Thumb, space,
+                    Vector3.zero);
+
+                Send(bridge, 9, 2.00d, FingerContactEventType.Down,
+                    FingerContactHand.Right, FingerContactFinger.Index, backspace,
+                    Vector3.zero);
+                Assert.That(bridge.Text, Is.EqualTo("A\n"));
+                Assert.That(bridge.TickFunctionKeys(2.11d, default), Is.GreaterThan(0));
+                Assert.That(bridge.TickFunctionKeys(2.17d, default), Is.GreaterThan(0));
+                Assert.That(bridge.Text, Is.EqualTo(""));
+                Send(bridge, 10, 2.20d, FingerContactEventType.Up,
+                    FingerContactHand.Right, FingerContactFinger.Index, backspace,
+                    Vector3.zero);
+
+                Assert.That(bridge.AcceptedDownCount, Is.EqualTo(5));
+                Assert.That(bridge.ActiveEpisodeCount, Is.Zero);
+                Assert.That(bridge.RefusedCount, Is.Zero);
+                Assert.That(bridge.FunctionEvents, Is.Not.Empty);
+                Assert.That(bridge.ExportTrace("A", bridge.Text, 1.2d), Does.Contain("\"function_events\""));
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+                Object.DestroyImmediate(board);
+            }
+        }
+
+        [Test]
+        public void PianoRecordsMultiFingerChordTimingAndHoldDuration()
+        {
+            var piano = new VirtualPianoLabDriver(acceptsInferredContacts: true);
+            var events = new List<FingerContactEvent>
+            {
+                NoteEvent(FingerContactEventType.Down, FingerContactHand.Left,
+                    FingerContactFinger.Index, 2000, 1, 1.000d),
+                NoteEvent(FingerContactEventType.Down, FingerContactHand.Right,
+                    FingerContactFinger.Thumb, 2002, 2, 1.035d),
+                NoteEvent(FingerContactEventType.Held, FingerContactHand.Left,
+                    FingerContactFinger.Index, 2000, 3, 1.200d),
+                NoteEvent(FingerContactEventType.Up, FingerContactHand.Left,
+                    FingerContactFinger.Index, 2000, 4, 1.500d),
+                NoteEvent(FingerContactEventType.Up, FingerContactHand.Right,
+                    FingerContactFinger.Thumb, 2002, 5, 1.735d),
+            };
+            var contexts = new List<FingertipEventContext>();
+            foreach (FingerContactEvent e in events)
+                contexts.Add(new FingertipEventContext
+                {
+                    HasFrameContext = true,
+                    Timestamp = e.Time,
+                    Epoch = 7,
+                    Revision = (long)e.Sequence,
+                    InputSource = "replay",
+                    PoseControlSource = "test_software_replay",
+                    IsMeasured = false,
+                    AssistanceActive = false,
+                });
+
+            piano.ConsumeAuthorizedEvents(events, contexts);
+
+            Assert.That(piano.Player.OnsetCount, Is.EqualTo(2));
+            Assert.That(piano.Player.TerminalCount, Is.EqualTo(2));
+            Assert.That(piano.Player.Ledger[0].Finger, Is.EqualTo(FingerContactFinger.Index));
+            Assert.That(piano.Player.Ledger[1].Finger, Is.EqualTo(FingerContactFinger.Thumb));
+            Assert.That(piano.Player.Ledger[1].DeltaFromPreviousOnset, Is.EqualTo(0.035d).Within(1e-9));
+            Assert.That(piano.Player.Ledger[2].DurationSeconds, Is.EqualTo(0.5d).Within(1e-9));
+            Assert.That(piano.Player.Ledger[2].HasFrameContext, Is.True);
+            Assert.That(piano.Player.Ledger[2].Epoch, Is.EqualTo(7));
+            Assert.That(piano.Player.Ledger[3].DurationSeconds, Is.EqualTo(0.7d).Within(1e-9));
+            Assert.That(piano.Player.IsNoteActive("C4"), Is.False);
+            Assert.That(piano.Player.IsNoteActive("D4"), Is.False);
+            Assert.That(piano.ExportTrace(), Does.Contain("\"pose_source\":\"test_software_replay\""));
+        }
+
+        [Test]
+        public void PianoSyntheticExportExampleIsWrittenByRuntimeExporter()
+        {
+            var piano = new VirtualPianoLabDriver(acceptsInferredContacts: true);
+            var events = new List<FingerContactEvent>
+            {
+                NoteEvent(FingerContactEventType.Down, FingerContactHand.Left,
+                    FingerContactFinger.Index, 2000, 1, 12.000d),
+                NoteEvent(FingerContactEventType.Down, FingerContactHand.Right,
+                    FingerContactFinger.Thumb, 2002, 2, 12.025d),
+                NoteEvent(FingerContactEventType.Up, FingerContactHand.Left,
+                    FingerContactFinger.Index, 2000, 3, 12.500d),
+                NoteEvent(FingerContactEventType.Up, FingerContactHand.Right,
+                    FingerContactFinger.Thumb, 2002, 4, 12.525d),
+            };
+            var contexts = new List<FingertipEventContext>();
+            foreach (FingerContactEvent e in events)
+                contexts.Add(new FingertipEventContext
+                {
+                    HasFrameContext = true,
+                    Timestamp = e.Time,
+                    Epoch = 1,
+                    Revision = (long)e.Sequence,
+                    InputSource = "replay",
+                    PoseControlSource = "synthetic_test_fixture",
+                    IsMeasured = false,
+                    AssistanceActive = false,
+                });
+
+            piano.ConsumeAuthorizedEvents(events, contexts);
+            string json = piano.ExportTrace();
+
+            Assert.That(piano.Player.OnsetCount, Is.EqualTo(2));
+            Assert.That(piano.Player.TerminalCount, Is.EqualTo(2));
+            Assert.That(json, Does.Contain("\"measured\":false"));
+            Assert.That(json, Does.Contain("\"pose_source\":\"synthetic_test_fixture\""));
+
+            string projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            string evidenceDirectory = Path.Combine(projectRoot, "evidence", "CODEX-H12-005");
+            Directory.CreateDirectory(evidenceDirectory);
+            File.WriteAllText(Path.Combine(evidenceDirectory, "Piano-export-example.synthetic.json"), json + "\n");
+        }
+
+        [Test]
+        public void PianoRefusesInferredAndMalformedEventsWithoutCreatingNotes()
+        {
+            var piano = new VirtualPianoLabDriver(acceptsInferredContacts: false);
+            var events = new List<FingerContactEvent>
+            {
+                NoteEvent(FingerContactEventType.Down, FingerContactHand.Left,
+                    FingerContactFinger.Index, 2000, 1, 1d),
+                new FingerContactEvent
+                {
+                    Type = (FingerContactEventType)99,
+                    Hand = FingerContactHand.Right,
+                    Finger = FingerContactFinger.Middle,
+                    ObjectId = 2002,
+                    Sequence = 2,
+                    Time = 2d,
+                    TruthSource = FingerContactTruthSource.EngineCollision,
+                },
+            };
+            piano.ConsumeAuthorizedEvents(events);
+
+            Assert.That(piano.Player.OnsetCount, Is.Zero);
+            Assert.That(piano.Player.Refusals.Count, Is.EqualTo(2));
+            Assert.That(piano.Player.Refusals[0].Reason, Is.EqualTo("unauthorized-source"));
+            Assert.That(piano.Player.Refusals[1].Reason, Is.EqualTo("invalid-host-event"));
+            Assert.That(piano.Player.IsNoteActive("C4"), Is.False);
+        }
+
+        private static KeyboardTargetDescriptor Function(int id, string label, FunctionKey key) =>
+            new KeyboardTargetDescriptor
+            {
+                ObjectId = id,
+                Label = label,
+                Kind = KeyboardTargetKind.Function,
+                Function = key,
+            };
+
+        private static Vector3 LetterPoint(Transform board, char key)
+        {
+            Vector2 center = KeyboardLab.KeyCenterMeters(key);
+            return board.TransformPoint(new Vector3(center.x, 0f, center.y));
+        }
+
+        private static void Send(DexterousInputLabBridge bridge, ulong sequence, double time,
+            FingerContactEventType type, FingerContactHand hand, FingerContactFinger finger,
+            KeyboardTargetDescriptor target, Vector3 point)
+        {
+            var contact = new FingerContactEvent
+            {
+                Type = type,
+                Hand = hand,
+                Finger = finger,
+                ObjectId = target.ObjectId,
+                Point = point,
+                Normal = Vector3.up,
+                Time = time,
+                Sequence = sequence,
+                TruthSource = FingerContactTruthSource.InferredContact,
+            };
+            bridge.ConsumeHostEvent(contact, target, new FingertipEventContext
+            {
+                HasFrameContext = true,
+                Timestamp = time,
+                Epoch = 3,
+                Revision = (long)sequence,
+                InputSource = "replay",
+                PoseControlSource = "test_software_replay",
+                IsMeasured = false,
+                AssistanceActive = false,
+            });
+        }
+
+        private static FingerContactEvent NoteEvent(FingerContactEventType type,
+            FingerContactHand hand, FingerContactFinger finger, int objectId,
+            ulong sequence, double time) => new FingerContactEvent
+            {
+                Type = type,
+                Hand = hand,
+                Finger = finger,
+                ObjectId = objectId,
+                Point = Vector3.zero,
+                Normal = Vector3.up,
+                Time = time,
+                Sequence = sequence,
+                TruthSource = FingerContactTruthSource.InferredContact,
+            };
+    }
+}
