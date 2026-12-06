@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-06 19:09:12Z" end-time="2026-12-06 19:09:12Z" duration="0.1267787">
+  <test-suite type="TestSuite" id="1000" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="182" result="Passed" start-time="2026-12-06 19:09:12Z" end-time="2026-12-06 19:09:12Z" duration="0.126779" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1173" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Game03-upper-limb-r61-runtime-pose-blend-20261207/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="80" result="Passed" start-time="2026-12-06 19:09:12Z" end-time="2026-12-06 19:09:12Z" duration="0.119316" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="39768" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1174" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="76" result="Passed" start-time="2026-12-06 19:09:12Z" end-time="2026-12-06 19:09:12Z" duration="0.118652" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1175" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="76" result="Passed" start-time="2026-12-06 19:09:12Z" end-time="2026-12-06 19:09:12Z" duration="0.118172" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1176" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="61" result="Passed" start-time="2026-12-06 19:09:12Z" end-time="2026-12-06 19:09:12Z" duration="0.117617" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1148" name="UpperLimbR61RuntimePoseBlendPlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbR61RuntimePoseBlendPlayModeTests" classname="Neuralife.VirtualHand.PlayTests.UpperLimbR61RuntimePoseBlendPlayModeTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-06 19:09:12Z" end-time="2026-12-06 19:09:12Z" duration="0.116517" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1149" name="SeatedStandingTransitionsAdvanceAutomaticallyWithoutSnappingOrStretching" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbR61RuntimePoseBlendPlayModeTests.SeatedStandingTransitionsAdvanceAutomaticallyWithoutSnappingOrStretching" methodname="SeatedStandingTransitionsAdvanceAutomaticallyWithoutSnappingOrStretching" classname="Neuralife.VirtualHand.PlayTests.UpperLimbR61RuntimePoseBlendPlayModeTests" runstate="Runnable" seed="661376322" result="Passed" start-time="2026-12-06 19:09:12Z" end-time="2026-12-06 19:09:12Z" duration="0.110752" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

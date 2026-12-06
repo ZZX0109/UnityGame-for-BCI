@@ -1,0 +1,18 @@
+{
+    "baselineCommit": "d1fe01d18cf5072c8e3dfc0247d360e70f7d6c5e",
+    "unityVersion": "2022.3.62f3c1",
+    "simulatedSoftwareOnly": true,
+    "automaticRuntimeStepping": true,
+    "leftStandingFirstStepM": 0.012177632190287114,
+    "rightStandingFirstStepM": 0.012177742086350918,
+    "leftStandingTargetResidualM": 8.429369557916289e-8,
+    "rightStandingTargetResidualM": 2.528810796320613e-7,
+    "leftSeatedReturnFirstStepM": 0.009982776828110218,
+    "rightSeatedReturnFirstStepM": 0.009982941672205925,
+    "leftSeatedTargetResidualM": 1.645886982259981e-7,
+    "rightSeatedTargetResidualM": 4.71216097253091e-8,
+    "leftUpperLengthDriftM": 0.0,
+    "leftForearmLengthDriftM": 5.960464477539063e-8,
+    "rightUpperLengthDriftM": 1.4901161193847657e-8,
+    "rightForearmLengthDriftM": 1.4901161193847657e-8
+}
