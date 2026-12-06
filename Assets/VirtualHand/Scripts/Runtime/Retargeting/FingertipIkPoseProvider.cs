@@ -216,6 +216,22 @@ namespace Neuralife.VirtualHand.H05
             return positions[digit][_tipIndex[digit]];
         }
 
+        /// <summary>Predicted root-frame position of a bone in a digit chain.</summary>
+        public Vector3 PredictedChainBonePositionRoot(
+            int digit, int chainIndex, float[] currentControls20)
+        {
+            if (digit < 0 || digit > 4)
+                throw new ArgumentOutOfRangeException(nameof(digit));
+            if (chainIndex < 0 || chainIndex >= _chainLocalPos[digit].Length)
+                throw new ArgumentOutOfRangeException(nameof(chainIndex));
+            var prm = ParametersForDigit(digit, currentControls20);
+            var solved = DofsForDigit(digit);
+            var controls = ControlsForParameters(currentControls20, prm, solved);
+            var positions = AllocPositions();
+            ForwardKinematics(prm, positions, null, controls);
+            return positions[digit][chainIndex];
+        }
+
         /// <summary>Current calibrated terminal marker in solver space.</summary>
         public Vector3 PredictedEndpointPositionRoot(
             int digit, float[] currentControls20)

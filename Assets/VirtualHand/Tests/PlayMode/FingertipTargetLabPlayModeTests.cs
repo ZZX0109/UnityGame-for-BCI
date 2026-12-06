@@ -634,6 +634,27 @@ namespace Neuralife.VirtualHand.PlayTests
                     leftModelTipAtAcceptedControls)));
             Debug.Log("[H05-104-DIAG] right_local_rig=" + LocalRigState(_right) +
                 " left_local_rig=" + LocalRigState(_left));
+            Vector3[] predictedMiddleChain =
+            {
+                leftPrediction.PredictedChainBonePositionRoot(2, 0, leftDriver.LastControls),
+                leftPrediction.PredictedChainBonePositionRoot(2, 1, leftDriver.LastControls),
+                leftPrediction.PredictedChainBonePositionRoot(2, 2, leftDriver.LastControls),
+            };
+            Transform[] actualMiddleChain = { lMiddle01, lMiddle02, lMiddle03 };
+            var chainErrors = new System.Text.StringBuilder();
+            for (int chainIndex = 0; chainIndex < actualMiddleChain.Length; chainIndex++)
+            {
+                Vector3 actualRoot = leftPrediction.SolverFrame.InverseTransformPoint(
+                    actualMiddleChain[chainIndex].position);
+                chainErrors.Append("j").Append(chainIndex + 1)
+                    .Append("_error_m=").Append(Vector3.Distance(
+                        actualRoot, predictedMiddleChain[chainIndex]).ToString("F6",
+                            CultureInfo.InvariantCulture))
+                    .Append("_actual=").Append(VectorInvariant(actualRoot))
+                    .Append("_predicted=").Append(VectorInvariant(
+                        predictedMiddleChain[chainIndex])).Append(' ');
+            }
+            Debug.Log("[H05-104-KIN] " + chainErrors);
             Assert.That(rResidual, Is.LessThan(0.002f),
                 "the right index target is REACHED by the solver (residual " +
                 rResidual.ToString("F4") + " m; the r11 mismatch was the " +
