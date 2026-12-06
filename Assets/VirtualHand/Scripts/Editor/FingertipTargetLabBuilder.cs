@@ -75,7 +75,8 @@ namespace Neuralife.VirtualHand.EditorTools
             // right lab
             var rightProfile = LoadProfile("Assets/VirtualHand/Resources/Rig/ElenaFF/ElenaNativeRig_R.asset");
             var rightProvider = FingertipIkPoseProvider.BuildFromProfile(
-                rightProfile, rightRig.transform, "R", null);
+                rightProfile, rightRig.transform, "R", null,
+                useNativeProfileControlSpace: true);
             var rightDriver = rightRig.GetComponentInChildren<HandRigDriver>(true);
             var rightLab = new FingertipTargetLab(rightProvider, "R",
                 rightRig.transform, rightDriver,
@@ -91,9 +92,11 @@ namespace Neuralife.VirtualHand.EditorTools
                 "Assets/VirtualHand/Resources/Rig/ElenaFF/ElenaNativeRig_L.asset");
             FingertipIkPoseProvider leftProvider = leftProfile != null
                 ? FingertipIkPoseProvider.BuildFromProfile(
-                    leftProfile, leftRig.transform, "L", null)
+                    leftProfile, leftRig.transform, "L", null,
+                    useNativeProfileControlSpace: true)
                 : FingertipIkPoseProvider.BuildFromProfile(
-                    rightProfile, leftRig.transform, "L", null);
+                    rightProfile, leftRig.transform, "L", null,
+                    useNativeProfileControlSpace: true);
             var leftDriver = leftRig.GetComponentInChildren<HandRigDriver>(true);
             var leftLab = new FingertipTargetLab(leftProvider, "L",
                 leftRig.transform, leftDriver,

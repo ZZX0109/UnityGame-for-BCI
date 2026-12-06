@@ -138,7 +138,8 @@ namespace Neuralife.VirtualHand
                 ?? throw new InvalidOperationException(
                     "missing profile asset " + RightProfilePath);
             var rightProvider = FingertipIkPoseProvider.BuildFromProfile(
-                rightProfile, rightRoot, "R", null);
+                rightProfile, rightRoot, "R", null,
+                useNativeProfileControlSpace: true);
             _right = new FingertipTargetLab(rightProvider, "R", rightRoot,
                 rightDriver, rightDistal, rightTips);
 
@@ -147,8 +148,10 @@ namespace Neuralife.VirtualHand
             // the left rig instance (the real left prefab). Same rule here.
             var leftProfile = LoadProfileFromPath(LeftProfilePath);
             var leftProvider = leftProfile != null
-                ? FingertipIkPoseProvider.BuildFromProfile(leftProfile, leftRoot, "L", null)
-                : FingertipIkPoseProvider.BuildFromProfile(rightProfile, leftRoot, "L", null);
+                ? FingertipIkPoseProvider.BuildFromProfile(leftProfile, leftRoot, "L", null,
+                    useNativeProfileControlSpace: true)
+                : FingertipIkPoseProvider.BuildFromProfile(rightProfile, leftRoot, "L", null,
+                    useNativeProfileControlSpace: true);
             _left = new FingertipTargetLab(leftProvider, "L", leftRoot,
                 leftDriver, leftDistal, leftTips);
         }

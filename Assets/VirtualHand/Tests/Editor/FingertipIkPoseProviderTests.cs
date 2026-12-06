@@ -237,6 +237,31 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void NativeProfileControlSpace_UsesOpenControlsAndAnatomicalChannels()
+        {
+            var profile = UnityEditor.AssetDatabase.LoadAssetAtPath<ElenaNativeRigProfile>(RigPath);
+            var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+            var instance = (GameObject)UnityEngine.Object.Instantiate(prefab);
+            try
+            {
+                var provider = FingertipIkPoseProvider.BuildFromProfile(
+                    profile, instance.transform, "R", null,
+                    useNativeProfileControlSpace: true);
+
+                var open = (float[])profile.openControls.Clone();
+                Vector3 openIndexTip = provider.TipBindPosition(1);
+                var result = provider.SolveTargets(
+                    new[] { Target(1, openIndexTip.x, openIndexTip.y, openIndexTip.z) },
+                    open);
+                Assert.That(result.AllReached, Is.True,
+                    "the native open controls reproduce the captured bind target");
+                Assert.That(result.Controls[4], Is.EqualTo(profile.openControls[4]).Within(1e-5f));
+                Assert.That(result.Controls[5], Is.EqualTo(profile.openControls[5]).Within(1e-5f));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(instance); }
+        }
+
+        [Test]
         public void RealElenaPrefab_SolveAndFistTarget_StaysInsideRomAndFinite()
         {
             var profile = UnityEditor.AssetDatabase.LoadAssetAtPath<ElenaNativeRigProfile>(RigPath);

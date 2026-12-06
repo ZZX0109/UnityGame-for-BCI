@@ -774,7 +774,7 @@ namespace Neuralife.VirtualHand
             return index < 0 ? null : _nativeTransforms[index];
         }
 
-        static int NativeFlexControlForName(string name)
+        internal static int NativeFlexControlForName(string name)
         {
             int id = name.IndexOf(".R_", StringComparison.Ordinal);
             if (id >= 0) name = name.Substring(0, id);
