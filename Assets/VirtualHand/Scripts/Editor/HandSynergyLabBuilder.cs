@@ -79,7 +79,11 @@ namespace Neuralife.VirtualHand.Experiments.Synergy
             {
                 display = new GameObject(HandSynergyLabController.IntentDisplayName).transform;
                 display.SetParent(root.transform, false);
-                display.localPosition = new Vector3(0f, 0.18f, 0f);
+                // r3 (review hour09): the display must NOT overlap the
+                // hand — it sits above and to the left of the rig root so
+                // the capture camera frames text and hand separately
+                // (the r2 screenshot put the text across the palm).
+                display.localPosition = new Vector3(-0.12f, 0.30f, 0f);
                 var mesh = display.gameObject.AddComponent<TextMesh>();
                 mesh.fontSize = 48;
                 mesh.characterSize = 0.0045f;
@@ -95,6 +99,12 @@ namespace Neuralife.VirtualHand.Experiments.Synergy
                 mesh.font = font;
                 mesh.GetComponent<MeshRenderer>().sharedMaterial =
                     font.material;
+            }
+            else
+            {
+                // r3 self-heal: a committed r2 scene keeps the old
+                // on-the-hand pose — heal it idempotently.
+                display.localPosition = new Vector3(-0.12f, 0.30f, 0f);
             }
 
             return root;

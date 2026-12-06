@@ -1,0 +1,21 @@
+{
+ "task": "GLM-H15-103",
+ "round": "r3",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "results-r3.xml",
+   "total": "6",
+   "passed": "6",
+   "failed": "0"
+  },
+  {
+   "platform": "EditMode",
+   "file": "full-editmode-r3.xml",
+   "total": "732",
+   "passed": "732",
+   "failed": "0"
+  }
+ ],
+ "notes": "r3 (review hour09): runtime user-operable input - OnGUI sliders/hand-toggle/reset feed the authorized route via ApplyRuntimeInput (tests drive the runtime path via the SetGui*ForTest seams writing the same state OnGUI writes); the scene's own Update renders the FULL 20-channel x four-way readable display (user_only/assistance/final/counterfactual with channel names) into the scene TextMesh every frame; the display is offset (-0.12, 0.30) clear of the hand with an idempotent heal for the committed r2 pose. No second Host: all submissions remain host.TrySubmitIntent."
+}

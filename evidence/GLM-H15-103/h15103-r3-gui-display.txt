@@ -1,0 +1,3 @@
+HandSynergyLab r3: runtime GUI input (both hands) + self-rendered 20-channel four-way display, offset clear of the hand; text=[synergy lab  seq 2  side Left  authority 1.00
+ch | user_only...]
+saved scene Assets/VirtualHand/Scenes/Diagnostics/HandSynergyLab.unity (software simulation only)

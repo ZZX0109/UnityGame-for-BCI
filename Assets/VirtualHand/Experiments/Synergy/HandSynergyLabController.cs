@@ -294,5 +294,215 @@ namespace Neuralife.VirtualHand.Experiments.Synergy
             return rows;
         }
 
+        // ------------------------------------------------------------------
+        // r3 (review hour09): RUNTIME user-operable input. The saved scene
+        // previously only offered public setters called from tests — a
+        // person in the scene could not change intent, assistance or
+        // authority at all. OnGUI gives every runtime (Player, batchmode
+        // capture) an operable surface: sliders for the three axes, a hand
+        // toggle, and a reset button. No second Host: everything still
+        // flows through host.TrySubmitIntent.
+        // ------------------------------------------------------------------
+
+        /// <summary>Last frame's GUI state, mirrored for tests so they can
+        /// drive the RUNTIME input path instead of the public setters.</summary>
+        public float GuiIntentAxis => _guiIntent;
+        public float GuiAssistAxis => _guiAssist;
+        public float GuiAuthority => _guiAuthority;
+        public SeatedHandSide GuiSide => _guiSide;
+        public int GuiSubmitCount => _guiSubmits;
+
+        float _guiIntent = 0.5f;
+        float _guiAssist = 0f;
+        float _guiAuthority = 1f;
+        SeatedHandSide _guiSide = SeatedHandSide.Right;
+        int _guiSubmits;
+        bool _guiResetRequested;
+
+        /// <summary>
+        /// Drives the lab from the CURRENT GUI values — the same call the
+        /// sliders' change handlers make. Tests invoke this to prove the
+        /// runtime input path (GUI state -> authorized submission) works.
+        /// </summary>
+        public bool ApplyRuntimeInput()
+        {
+            userIntentAxis = _guiIntent;
+            assistanceAxis = _guiAssist;
+            authority = _guiAuthority;
+            SetNextSide(_guiSide);
+            bool ok = Submit();
+            if (ok) _guiSubmits++;
+            return ok;
+        }
+
+        /// <summary>GUI clear request consumed by OnGUI (test-visible).</summary>
+        public bool GuiResetRequested => _guiResetRequested;
+
+        /// <summary>Test seam for the GUI intent slider: identical to the
+        /// OnGUI change handler (writes the SAME _gui state field).</summary>
+        public void SetGuiIntentForTest(float axis01)
+        {
+            if (axis01 >= 0f && axis01 <= 1f) _guiIntent = axis01;
+        }
+
+        /// <summary>Test seam for the GUI hand toggle (same field OnGUI
+        /// writes).</summary>
+        public void SetGuiSideForTest(SeatedHandSide side)
+        {
+            if (side == SeatedHandSide.Left || side == SeatedHandSide.Right)
+                _guiSide = side;
+        }
+
+        /// <summary>Test seam for the GUI assistance slider.</summary>
+        public void SetGuiAssistForTest(float axis01)
+        {
+            if (axis01 >= 0f && axis01 <= 1f) _guiAssist = axis01;
+        }
+
+        /// <summary>Test seam for the GUI authority slider.</summary>
+        public void SetGuiAuthorityForTest(float value01)
+        {
+            if (value01 >= 0f && value01 <= 1f) _guiAuthority = value01;
+        }
+
+        /// <summary>Resets the GUI knobs to the session defaults.</summary>
+        public void ResetRuntimeInput()
+        {
+            _guiIntent = 0.5f;
+            _guiAssist = 0f;
+            _guiAuthority = 1f;
+            _guiSide = SeatedHandSide.Right;
+            _guiSubmits = 0;
+            _guiResetRequested = true;
+            Reset();
+        }
+
+        Rect _guiRect = new Rect(8f, 8f, 260f, 0f);
+
+        /// <summary>The scene's own display TextMesh (auto-found once).</summary>
+        TextMesh _display;
+
+        /// <summary>
+        /// r3 (review hour09): the saved scene REFRESHES ITS OWN display
+        /// every frame from the full readable state — no test has to push
+        /// text into the TextMesh, a person watching the scene sees their
+        /// GUI input land immediately.
+        /// </summary>
+        void Update()
+        {
+            if (_display == null)
+            {
+                var found = GameObject.Find(RootName);
+                if (found == null) return;
+                var t = found.transform.Find(IntentDisplayName);
+                if (t == null) return;
+                _display = t.GetComponent<TextMesh>();
+                if (_display == null) return;
+                // r3: a committed r2 scene keeps the on-the-hand display
+                // pose — heal it (the builder does the same for rebuilt
+                // scenes; this covers the loaded saved scene as-is).
+                if (t.localPosition.x > -0.05f || t.localPosition.y < 0.25f)
+                    t.localPosition = new Vector3(-0.12f, 0.30f, 0f);
+            }
+            var rows = ReadableDisplay();
+            _display.text = string.Join("\n", rows.ToArray());
+        }
+
+        void OnGUI()
+        {
+            GUILayout.BeginArea(_guiRect);
+            GUILayout.Label("Hand Synergy Lab (operable)", GUI.skin.box);
+
+            GUILayout.Label("user intent axis: " +
+                _guiIntent.ToString("F2"));
+            _guiIntent = GUILayout.HorizontalScrollbar(
+                _guiIntent, 0.05f, 0f, 1f);
+
+            GUILayout.Label("assistance axis: " +
+                _guiAssist.ToString("F2"));
+            _guiAssist = GUILayout.HorizontalScrollbar(
+                _guiAssist, 0.05f, 0f, 1f);
+
+            GUILayout.Label("authority: " +
+                _guiAuthority.ToString("F2"));
+            _guiAuthority = GUILayout.HorizontalScrollbar(
+                _guiAuthority, 0.05f, 0f, 1f);
+
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Toggle(_guiSide == SeatedHandSide.Left,
+                    "left hand"))
+            {
+                _guiSide = SeatedHandSide.Left;
+            }
+            if (GUILayout.Toggle(_guiSide == SeatedHandSide.Right,
+                    "right hand"))
+            {
+                _guiSide = SeatedHandSide.Right;
+            }
+            GUILayout.EndHorizontal();
+
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("apply"))
+            {
+                ApplyRuntimeInput();
+            }
+            if (GUILayout.Button("reset"))
+            {
+                ResetRuntimeInput();
+            }
+            GUILayout.EndHorizontal();
+
+            GUILayout.Label(_lastRefusal == "none"
+                ? "last submit: accepted"
+                : "last submit: " + _lastRefusal);
+            GUILayout.EndArea();
+        }
+
+        /// <summary>
+        /// r3 (review hour09): the FULL readable display — all 20 rig
+        /// channels x the four-way contribution split, each row labelled
+        /// with its channel name, plus the session header. Rendered by the
+        /// scene's TextMesh through <see cref="ReadableDisplay"/>; nothing
+        /// overlaps the hand (the display lives in its own screen space
+        /// above the rig, the capture camera frames it separately).
+        /// </summary>
+        static readonly string[] ChannelNames =
+        {
+            "thumb_curl", "thumb_spread", "index_curl", "index_spread",
+            "middle_curl", "middle_spread", "ring_curl", "ring_spread",
+            "little_curl", "little_spread", "thumb_abd", "index_abd",
+            "middle_abd", "ring_abd", "little_abd", "wrist_flex",
+            "wrist_dev", "palm_arch", "cup", "opposition",
+        };
+
+        public List<string> ReadableDisplay()
+        {
+            var cf = PeekNoAssistanceCounterfactual();
+            float[] userOnly = _last != null ? _last.UserOnly : null;
+            float[] assistance = _last != null
+                ? _last.AssistanceCommand : null;
+            float[] final = _last != null ? _last.FinalOutput : null;
+            float[] counterfactual = cf != null ? cf.FinalOutput : null;
+            var rows = new List<string>(24);
+            rows.Add("synergy lab  seq " + _sequence + "  side " +
+                     _nextSide + "  authority " + authority.ToString("F2"));
+            rows.Add("ch | user_only assistance final  counterfactual");
+            for (int i = 0; i < 20; i++)
+            {
+                rows.Add(string.Format("{0,-13} {1:F3} {2:F3} {3:F3} {4:F3}",
+                    ChannelNames[i],
+                    At(userOnly, i),
+                    At(assistance, i),
+                    At(final, i),
+                    At(counterfactual, i)));
+            }
+            if (_lastRefusal != "none")
+                rows.Add("last refusal: " + _lastRefusal);
+            return rows;
+        }
+
+        static float At(float[] v, int i) =>
+            v != null && i < v.Length ? v[i] : 0f;
+
     }
 }

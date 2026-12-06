@@ -205,6 +205,79 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [UnityTest]
+        public IEnumerator RuntimeGuiInput_DrivesSubmission_FullChannelDisplay_RendersItself()
+        {
+            // r3 (review hour09): the saved scene is USER-OPERABLE at
+            // runtime. The GUI knobs (sliders + hand toggle) feed the
+            // authorized route through ApplyRuntimeInput — the test drives
+            // the RUNTIME input path (GUI state -> authorized submission),
+            // not the public setters, and BOTH hands are exercised.
+            Assert.That(_lab.GuiSubmitCount, Is.EqualTo(0));
+
+            // right hand, intent 0.9 via the runtime GUI path
+            _lab.SetGuiIntentForTest(0.9f);
+            _lab.SetGuiSideForTest(SeatedHandSide.Right);
+            Assert.That(_lab.ApplyRuntimeInput(), Is.True,
+                "the runtime GUI path submits through the authorized route");
+            yield return null;
+
+            // left hand, intent 0.2 — the GUI side toggle switches hands
+            _lab.SetGuiIntentForTest(0.2f);
+            _lab.SetGuiSideForTest(SeatedHandSide.Left);
+            Assert.That(_lab.ApplyRuntimeInput(), Is.True,
+                "the GUI hand toggle drives the LEFT hand too");
+            yield return null;
+
+            Assert.That(_lab.GuiSubmitCount, Is.EqualTo(2),
+                "both runtime GUI submissions counted");
+            var rows = _lab.ExportTrace();
+            bool left = false, right = false;
+            foreach (var r in rows)
+            {
+                if (r.Contains("Left")) left = true;
+                if (r.Contains("Right")) right = true;
+            }
+            Assert.That(left && right, Is.True,
+                "runtime GUI input reached BOTH hands");
+
+            // the scene's own Update renders the FULL 20-channel x
+            // four-way readable display into the scene TextMesh — no test
+            // pushes text anywhere.
+            yield return null;
+            var display = _root.transform.Find(
+                HandSynergyLabController.IntentDisplayName);
+            var mesh = display.GetComponent<TextMesh>();
+            Assert.That(mesh.text, Is.Not.Empty,
+                "the scene rendered its own display");
+            Assert.That(mesh.text, Does.Contain("opposition"),
+                "channel 20 (opposition) is named in the display");
+            Assert.That(mesh.text, Does.Contain("thumb_curl"),
+                "channel 1 (thumb_curl) is named in the display");
+            Assert.That(mesh.text, Does.Contain("counterfactual"),
+                "the four-way split includes the counterfactual column");
+            Assert.That(mesh.text, Does.Contain("user_only"),
+                "the four-way split includes the user_only column");
+
+            // display must NOT overlap the hand: the display root sits
+            // clear of the rig (x < 0, y above the wrist origin)
+            Assert.That(display.localPosition.x, Is.LessThan(-0.05f),
+                "the display is offset LEFT of the rig root (no palm overlay)");
+            Assert.That(display.localPosition.y, Is.GreaterThan(0.25f),
+                "the display sits ABOVE the hand (no palm overlay)");
+
+            CaptureLab("h15103-r3-gui-display.png",
+                "HandSynergyLab r3: runtime GUI input (both hands) + " +
+                "self-rendered 20-channel four-way display, offset clear " +
+                "of the hand; text=[" + _bridgeText(mesh) + "]");
+        }
+
+        static string _bridgeText(TextMesh mesh)
+        {
+            var t = mesh.text ?? "";
+            return t.Length > 60 ? t.Substring(0, 60) + "..." : t;
+        }
+
+        [UnityTest]
         public IEnumerator InvalidInputs_AreRefused_WithoutStateChange()
         {
             Assert.That(_lab.SetUserIntent(0.5f), Is.True);
