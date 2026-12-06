@@ -197,6 +197,45 @@ namespace Neuralife.VirtualHand.H05
         }
 
         /// <summary>
+        /// Predicted distal-bone origin after blending the selected digit's
+        /// current flex channels toward their native fist values.
+        /// </summary>
+        public Vector3 PredictedFlexTipPositionRoot(
+            int digit, float[] currentControls20, float closureBlend)
+        {
+            if (digit < 0 || digit > 4)
+                throw new ArgumentOutOfRangeException(nameof(digit));
+            if (!_nativeProfileControlSpace)
+                return _tipBindWorld[digit];
+            if (!IsFinite(closureBlend) || closureBlend < 0f || closureBlend > 1f)
+                throw new ArgumentOutOfRangeException(nameof(closureBlend));
+            if (currentControls20 != null && currentControls20.Length != 20)
+                throw new ArgumentException(
+                    "currentControls20 must contain exactly 20 values",
+                    nameof(currentControls20));
+
+            var controls = currentControls20 != null
+                ? (float[])currentControls20.Clone()
+                : new float[20];
+            var visitedChannels = new HashSet<int>();
+            for (int dof = 0; dof < _dofCount; dof++)
+            {
+                if (_dofDigit[dof] != digit) continue;
+                int channel = ChannelOf(dof);
+                if (!visitedChannels.Add(channel)) continue;
+                float start = currentControls20 == null
+                    ? _controlOpen[dof] : controls[channel];
+                if (!IsFinite(start))
+                    throw new ArgumentException(
+                        "currentControls20 values must all be finite",
+                        nameof(currentControls20));
+                controls[channel] = Mathf.Lerp(
+                    start, _controlClosed[dof], closureBlend);
+            }
+            return PredictedTipPositionRoot(digit, controls);
+        }
+
+        /// <summary>
         /// Returns the current fingertip-origin direction of positive flexion
         /// in the solver frame. Native mode derives it from the calibrated
         /// Jacobian; legacy mode preserves the H05-102 -Y convention.

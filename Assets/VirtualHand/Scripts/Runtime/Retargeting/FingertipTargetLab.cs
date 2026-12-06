@@ -265,38 +265,55 @@ namespace Neuralife.VirtualHand
         }
 
         /// <summary>
-        /// Returns a target pullWorldM metres from the current terminal tip
-        /// along the positive-flexion tangent. Native rigs derive that
-        /// direction from their calibrated current-pose Jacobian; the legacy
-        /// solver retains its measured -Y direction. These chains are planar,
-        /// so this helper keeps automated probes inside their reachable plane.
+        /// Returns a target pulled toward finger flexion. Native rigs sample
+        /// their calibrated forward-kinematics path so probe targets lie on
+        /// the reachable pose manifold; the legacy solver retains its
+        /// measured -Y direction.
         /// </summary>
         public Vector3 CurlPlaneTargetWorld(int digit, float pullWorldM)
         {
             if (digit < 0 || digit > 4)
                 throw new ArgumentOutOfRangeException(nameof(digit));
             TryReadCurrentControls(out var currentControls);
-            Vector3 curlDirRoot = _provider.CurlDirectionRoot(
-                digit, currentControls);
-            if (curlDirRoot.sqrMagnitude < 1e-10f)
-                curlDirRoot = Vector3.down;
-            Vector3 curlDirWorld = _frame.TransformVector(curlDirRoot).normalized;
-            Vector3 tipWorld;
+            Vector3 endOffsetWorld = _tipBones != null
+                ? _tipBones[digit].position - _distalBones[digit].position
+                : Vector3.zero;
             if (_provider.UsesNativeProfileControlSpace)
             {
-                Vector3 predictedDistal = _frame.TransformPoint(
-                    _provider.PredictedTipPositionRoot(digit, currentControls));
-                Vector3 endOffset = _tipBones != null
-                    ? _tipBones[digit].position - _distalBones[digit].position
-                    : Vector3.zero;
-                tipWorld = predictedDistal + endOffset;
+                Vector3 startWorld = _frame.TransformPoint(
+                    _provider.PredictedFlexTipPositionRoot(
+                        digit, currentControls, 0f));
+                if (pullWorldM <= 0f) return startWorld + endOffsetWorld;
+
+                Vector3 fullyFlexedWorld = _frame.TransformPoint(
+                    _provider.PredictedFlexTipPositionRoot(
+                        digit, currentControls, 1f));
+                float fullDistance = Vector3.Distance(startWorld, fullyFlexedWorld);
+                if (fullDistance <= pullWorldM) return fullyFlexedWorld + endOffsetWorld;
+
+                float low = 0f, high = 1f;
+                for (int i = 0; i < 28; i++)
+                {
+                    float blend = (low + high) * 0.5f;
+                    Vector3 candidate = _frame.TransformPoint(
+                        _provider.PredictedFlexTipPositionRoot(
+                            digit, currentControls, blend));
+                    if (Vector3.Distance(startWorld, candidate) < pullWorldM)
+                        low = blend;
+                    else
+                        high = blend;
+                }
+                Vector3 pulledDistalWorld = _frame.TransformPoint(
+                    _provider.PredictedFlexTipPositionRoot(
+                        digit, currentControls, (low + high) * 0.5f));
+                return pulledDistalWorld + endOffsetWorld;
             }
-            else
-            {
-                tipWorld = _tipBones != null
-                    ? _tipBones[digit].position
-                    : _frame.TransformPoint(_provider.TipBindPosition(digit));
-            }
+
+            Vector3 curlDirWorld = _frame.TransformVector(
+                _provider.CurlDirectionRoot(digit, currentControls)).normalized;
+            Vector3 tipWorld = _tipBones != null
+                ? _tipBones[digit].position
+                : _frame.TransformPoint(_provider.TipBindPosition(digit));
             return tipWorld + curlDirWorld * pullWorldM;
         }
 
