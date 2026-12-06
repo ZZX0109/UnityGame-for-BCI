@@ -158,6 +158,35 @@ namespace Neuralife.VirtualHand.PlayTests
             return null;
         }
 
+        static float[] ControlsForDigitsAtBlend(
+            GameObject handRoot, float blend, params int[] digits)
+        {
+            var driver = handRoot.GetComponentInChildren<HandRigDriver>(true);
+            var profile = driver.nativeProfile;
+            var controls = driver.LastControls != null
+                ? (float[])driver.LastControls.Clone()
+                : (float[])profile.openControls.Clone();
+            foreach (int digit in digits)
+                for (int withinDigit = 0; withinDigit < 2; withinDigit++)
+                {
+                    int channel = digit * 4 + withinDigit;
+                    controls[channel] = Mathf.Lerp(
+                        controls[channel], profile.fistControls[channel], blend);
+                }
+            return controls;
+        }
+
+        static Vector3 PredictNativeEndpointWorld(
+            GameObject handRoot, string side, int digit, float[] controls)
+        {
+            var driver = handRoot.GetComponentInChildren<HandRigDriver>(true);
+            var provider = FingertipIkPoseProvider.BuildFromProfile(
+                driver.nativeProfile, handRoot.transform, side, null,
+                useNativeProfileControlSpace: true);
+            return provider.SolverFrame.TransformPoint(
+                provider.PredictedEndpointPositionRoot(digit, controls));
+        }
+
         /// <summary>
         /// Scene-wide handle collection: the saved scene owns exactly 10
         /// handles; a couple may sit outside the lab root (r7 save order),
@@ -291,15 +320,20 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(rMiddleHandle, Is.Not.Null, "right middle handle present");
             Assert.That(lMiddleHandle, Is.Not.Null, "left middle handle present");
 
-            // Reachable targets: a 2 cm pull along each chain's MEASURED
-            // curl direction (in the chain's curl plane — the r11 captures'
-            // 0.48/0.92 m residuals were the world-vs-rig-root frame
-            // mismatch, fixed in r12 at the lab; the probe then showed the
-            // remaining stall was OUT-OF-PLANE targets, which the planar
-            // curl chains report as typed ITERATION_LIMIT refusals).
-            Vector3 rTarget = _bridge.Right.CurlPlaneTargetWorld(1, 0.02f);
-            Vector3 rMiddleTarget = _bridge.Right.CurlPlaneTargetWorld(2, 0.02f);
-            Vector3 lTarget = _bridge.Left.CurlPlaneTargetWorld(2, 0.02f);
+            // Sample both right-hand goals from one shared native control
+            // pose. Independent per-digit curl probes can conflict through
+            // hand.R.001's shared palm closure and are correctly refused at
+            // the solver's 0.1 mm threshold. These goals are reachable as a
+            // pair, then verified against the actual rig through the Router.
+            const float flexBlend = 0.2f;
+            var rightControls = ControlsForDigitsAtBlend(_right, flexBlend, 1, 2);
+            var leftControls = ControlsForDigitsAtBlend(_left, flexBlend, 2);
+            Vector3 rTarget = PredictNativeEndpointWorld(
+                _right, "R", 1, rightControls);
+            Vector3 rMiddleTarget = PredictNativeEndpointWorld(
+                _right, "R", 2, rightControls);
+            Vector3 lTarget = PredictNativeEndpointWorld(
+                _left, "L", 2, leftControls);
             rIndexHandle.ApplyPosition(rTarget);
             rMiddleHandle.ApplyPosition(rMiddleTarget);
             lMiddleHandle.ApplyPosition(lTarget);
