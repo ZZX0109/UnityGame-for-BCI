@@ -8,7 +8,7 @@ using UnityEngine;
 namespace Neuralife.VirtualHand.UpperLimb
 {
     /// <summary>
-    /// Replays version-1/2 joint command JSONL or version-2/3 motion traces through
+    /// Replays version-1/2 joint command JSONL or version-2/3/4 motion traces through
     /// the same authorized controller path used by live software input.
     /// </summary>
     [AddComponentMenu("Neuralife/Virtual Hand/Upper Limb/Replay Player")]
@@ -210,7 +210,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             }
         }
 
-        /// <summary>Parses v1 command streams and mixed v2/v3 trace/event JSONL streams.</summary>
+        /// <summary>Parses v1 commands and mixed v2/v3/v4 trace/event JSONL streams.</summary>
         public bool TryLoadJsonl(string jsonl, out string error) =>
             TryLoadJsonl(jsonl, "provided JSONL", out error);
 
@@ -343,10 +343,19 @@ namespace Neuralife.VirtualHand.UpperLimb
             error = string.Empty;
             UpperLimbMotionFrame frame = JsonUtility.FromJson<UpperLimbMotionFrame>(line);
             if (frame.recordType != "upper_limb_motion_frame" ||
-                (frame.schemaVersion != 2 && frame.schemaVersion != 3) ||
+                (frame.schemaVersion != 2 && frame.schemaVersion != 3 && frame.schemaVersion != 4) ||
                 (frame.schemaVersion == 2 && (HasClavicleInput(frame.userInputAngles) ||
                     HasClavicleInput(frame.assistanceAngles) ||
                     HasClavicleInput(frame.finalOutputAngles) || HasClavicleInput(frame.jointAngles))) ||
+                (frame.schemaVersion == 4 && (!frame.hasKinematicReferencePose ||
+                    !IsFiniteVector(frame.kinematicShoulderPositionBodyM) ||
+                    !IsFiniteVector(frame.kinematicElbowPositionBodyM) ||
+                    !IsFiniteVector(frame.kinematicWristPositionBodyM) ||
+                    !IsFiniteQuaternion(frame.kinematicUpperArmRotationBody) ||
+                    !IsFiniteQuaternion(frame.kinematicForearmRotationBody) ||
+                    !IsFiniteQuaternion(frame.kinematicWristRotationBody) ||
+                    !IsFinitePositive(frame.calibratedUpperArmLengthM) ||
+                    !IsFinitePositive(frame.calibratedForearmLengthM))) ||
                 !frame.hasPose || !frame.isValid ||
                 (frame.side != SeatedHandSide.Left && frame.side != SeatedHandSide.Right) ||
                 !IsFiniteNonNegative(frame.timestampS) || !frame.userInputAngles.IsFinite ||
@@ -357,7 +366,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 !Enum.IsDefined(typeof(UpperLimbInputProvenance), frame.provenance) ||
                 (frame.hasConfidence && !IsValidConfidence(frame.confidence)))
             {
-                error = "The line does not satisfy the version-2/3 motion-frame contract.";
+                error = "The line does not satisfy its versioned motion-frame contract.";
                 return false;
             }
 
@@ -381,7 +390,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                  !Enum.IsDefined(typeof(UpperLimbInputProvenance), originalProvenance) ||
                  string.IsNullOrWhiteSpace(originalSourceId)))
             {
-                error = "The version-2/3 motion frame has incomplete original input provenance.";
+                error = "The motion frame has incomplete original input provenance.";
                 return false;
             }
             if (!hasOriginalInputMetadata)
@@ -427,6 +436,20 @@ namespace Neuralife.VirtualHand.UpperLimb
 
         static bool IsFiniteNonNegative(double value) =>
             !double.IsNaN(value) && !double.IsInfinity(value) && value >= 0d;
+
+        static bool IsFinitePositive(float value) =>
+            !float.IsNaN(value) && !float.IsInfinity(value) && value > 0f;
+
+        static bool IsFiniteVector(Vector3 value) =>
+            IsFiniteComponent(value.x) && IsFiniteComponent(value.y) && IsFiniteComponent(value.z);
+
+        static bool IsFiniteQuaternion(Quaternion value) =>
+            IsFiniteComponent(value.x) && IsFiniteComponent(value.y) &&
+            IsFiniteComponent(value.z) && IsFiniteComponent(value.w) &&
+            value.x * value.x + value.y * value.y + value.z * value.z + value.w * value.w > 0.000001f;
+
+        static bool IsFiniteComponent(float value) =>
+            !float.IsNaN(value) && !float.IsInfinity(value);
 
         static bool IsValidConfidence(float value) =>
             !float.IsNaN(value) && !float.IsInfinity(value) && value >= 0f && value <= 1f;

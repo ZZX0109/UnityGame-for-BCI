@@ -594,7 +594,54 @@ namespace Neuralife.VirtualHand.Tests
 
                 frame.schemaVersion = 2;
                 Assert.That(player.TryLoadJsonl(JsonUtility.ToJson(frame), out error), Is.False);
-                Assert.That(error, Does.Contain("version-2/3 motion-frame contract"));
+                Assert.That(error, Does.Contain("versioned motion-frame contract"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+            }
+        }
+
+        [Test]
+        public void ReplayPlayerLoadsV4RigReferenceFrameAndRejectsInvalidCalibration()
+        {
+            var frame = new UpperLimbMotionFrame
+            {
+                recordType = "upper_limb_motion_frame",
+                schemaVersion = 4,
+                side = SeatedHandSide.Right,
+                epoch = 3,
+                revision = 8,
+                timestampS = 0.25d,
+                provenance = UpperLimbInputProvenance.Simulated,
+                sourceId = "UpperLimbV4ContractTest",
+                hasPose = true,
+                isValid = true,
+                hasKinematicReferencePose = true,
+                kinematicShoulderPositionBodyM = new Vector3(0.21f, 0.42f, 0.02f),
+                kinematicElbowPositionBodyM = new Vector3(0.38f, 0.31f, 0.16f),
+                kinematicWristPositionBodyM = new Vector3(0.47f, 0.24f, 0.31f),
+                kinematicUpperArmRotationBody = Quaternion.identity,
+                kinematicForearmRotationBody = Quaternion.identity,
+                kinematicWristRotationBody = Quaternion.identity,
+                calibratedUpperArmLengthM = 0.30f,
+                calibratedForearmLengthM = 0.27f,
+                finalHandControls20 = new float[20]
+            };
+            GameObject owner = new GameObject("UpperLimbV4ContractTest");
+            try
+            {
+                UpperLimbReplayPlayer player = owner.AddComponent<UpperLimbReplayPlayer>();
+                Assert.That(player.TryLoadJsonl(JsonUtility.ToJson(frame), out string error), Is.True, error);
+                Assert.That(player.FrameCount, Is.EqualTo(1));
+
+                frame.calibratedUpperArmLengthM = float.NaN;
+                Assert.That(player.TryLoadJsonl(JsonUtility.ToJson(frame), out error), Is.False);
+                Assert.That(error, Does.Contain("versioned motion-frame contract"));
+
+                frame.calibratedUpperArmLengthM = 0.30f;
+                frame.hasKinematicReferencePose = false;
+                Assert.That(player.TryLoadJsonl(JsonUtility.ToJson(frame), out error), Is.False);
             }
             finally
             {
@@ -1404,7 +1451,7 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.That(System.IO.File.Exists(completedPath), Is.True);
                 Assert.That(System.IO.File.Exists(activePath), Is.False);
                 Assert.That(System.IO.Directory.GetFiles(testDirectory,
-                    "upper-limb-v3-*.ndjson").Length, Is.EqualTo(1));
+                    "upper-limb-v4-*.ndjson").Length, Is.EqualTo(1));
             }
             finally
             {
@@ -1417,7 +1464,7 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
-        public void PoseSnapshotCopiesBothHandsAndFrameUsesExplicitV3CollisionState()
+        public void PoseSnapshotCopiesBothHandsAndFrameUsesExplicitV4RigReferenceState()
         {
             GameObject owner = new GameObject("UpperLimbSnapshotContractTest");
             try
@@ -1434,7 +1481,16 @@ namespace Neuralife.VirtualHand.Tests
                 var frame = new UpperLimbMotionFrame
                 {
                     recordType = "upper_limb_motion_frame",
-                    schemaVersion = 3,
+                    schemaVersion = 4,
+                    hasKinematicReferencePose = true,
+                    kinematicShoulderPositionBodyM = new Vector3(0.2f, 0.4f, 0.0f),
+                    kinematicElbowPositionBodyM = new Vector3(0.3f, 0.3f, 0.1f),
+                    kinematicWristPositionBodyM = new Vector3(0.4f, 0.2f, 0.2f),
+                    kinematicUpperArmRotationBody = Quaternion.identity,
+                    kinematicForearmRotationBody = Quaternion.identity,
+                    kinematicWristRotationBody = Quaternion.identity,
+                    calibratedUpperArmLengthM = 0.3f,
+                    calibratedForearmLengthM = 0.27f,
                     collisionStatus = UpperLimbCollisionStatus.NotEvaluated,
                     targetReferenceFramePositionWorldM = new Vector3(0.1f, 0.2f, 0.3f),
                     hasIkSolverMetrics = true,
@@ -1446,12 +1502,14 @@ namespace Neuralife.VirtualHand.Tests
                     elbowPoleResidualM = 0.004f
                 };
                 string json = JsonUtility.ToJson(frame);
-                Assert.That(json, Does.Contain("\"schemaVersion\":3"));
+                Assert.That(json, Does.Contain("\"schemaVersion\":4"));
                 Assert.That(json, Does.Contain("\"collisionStatus\":0"));
                 Assert.That(json, Does.Contain("targetReferenceFramePositionWorldM"));
                 Assert.That(json, Does.Contain("upper_limb_motion_frame"));
                 Assert.That(json, Does.Contain("ikSolverElbowPoleReferenceBodyM"));
                 Assert.That(json, Does.Contain("elbowPoleResidualM"));
+                Assert.That(json, Does.Contain("hasKinematicReferencePose"));
+                Assert.That(json, Does.Contain("calibratedUpperArmLengthM"));
 
                 UpperLimbMotionFrame decoded = JsonUtility.FromJson<UpperLimbMotionFrame>(json);
                 Assert.That(decoded.hasConfidence, Is.False);
@@ -1462,6 +1520,8 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.That(decoded.ikSolverElbowPoleResidualM, Is.EqualTo(0.003f).Within(0.0001f));
                 Assert.That(decoded.hasElbowPoleResidual, Is.True);
                 Assert.That(decoded.elbowPoleResidualM, Is.EqualTo(0.004f).Within(0.0001f));
+                Assert.That(decoded.hasKinematicReferencePose, Is.True);
+                Assert.That(decoded.calibratedForearmLengthM, Is.EqualTo(0.27f).Within(0.0001f));
             }
             finally
             {

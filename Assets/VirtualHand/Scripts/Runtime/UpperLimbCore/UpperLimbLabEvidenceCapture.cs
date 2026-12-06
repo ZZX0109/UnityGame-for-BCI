@@ -50,7 +50,7 @@ namespace Neuralife.VirtualHand.UpperLimb
 
             LabMotionSmokeResult smoke = new LabMotionSmokeResult
             {
-                schemaVersion = 1,
+                schemaVersion = 2,
                 leftHandInputAccepted = controller && controller.LeftHandInputAccepted,
                 rightHandInputAccepted = controller && controller.RightHandInputAccepted,
                 sourceProvenance = controller ? controller.inputProvenance : UpperLimbInputProvenance.Unknown,
@@ -192,9 +192,60 @@ namespace Neuralife.VirtualHand.UpperLimb
                     smoke.rightWristQuaternionExecutionResidualDeg <= 4.5f;
 
                 smoke.motionFramesAreV2 = leftHasFrame && rightHasFrame &&
-                    leftFrame.schemaVersion == 3 && rightFrame.schemaVersion == 3 &&
+                    leftFrame.schemaVersion >= 3 && rightFrame.schemaVersion >= 3 &&
                     leftFrame.recordType == "upper_limb_motion_frame" &&
                     rightFrame.recordType == "upper_limb_motion_frame";
+                smoke.motionFramesAreV4 = leftHasFrame && rightHasFrame &&
+                    leftFrame.schemaVersion == 4 && rightFrame.schemaVersion == 4;
+                smoke.kinematicReferencePoseRecorded = smoke.motionFramesAreV4 &&
+                    leftFrame.hasKinematicReferencePose && rightFrame.hasKinematicReferencePose;
+                if (smoke.kinematicReferencePoseRecorded)
+                {
+                    smoke.leftShoulderFkPositionResidualM = Vector3.Distance(
+                        leftFrame.shoulderPositionBodyM, leftFrame.kinematicShoulderPositionBodyM);
+                    smoke.leftElbowFkPositionResidualM = Vector3.Distance(
+                        leftFrame.elbowPositionBodyM, leftFrame.kinematicElbowPositionBodyM);
+                    smoke.leftWristFkPositionResidualM = Vector3.Distance(
+                        leftFrame.wristPositionBodyM, leftFrame.kinematicWristPositionBodyM);
+                    smoke.leftShoulderFkRotationResidualDeg = Quaternion.Angle(
+                        leftFrame.shoulderRotationBody, leftFrame.kinematicUpperArmRotationBody);
+                    smoke.leftElbowFkRotationResidualDeg = Quaternion.Angle(
+                        leftFrame.elbowRotationBody, leftFrame.kinematicForearmRotationBody);
+                    smoke.leftWristFkRotationResidualDeg = Quaternion.Angle(
+                        leftFrame.wristRotationBody, leftFrame.kinematicWristRotationBody);
+                    smoke.rightShoulderFkPositionResidualM = Vector3.Distance(
+                        rightFrame.shoulderPositionBodyM, rightFrame.kinematicShoulderPositionBodyM);
+                    smoke.rightElbowFkPositionResidualM = Vector3.Distance(
+                        rightFrame.elbowPositionBodyM, rightFrame.kinematicElbowPositionBodyM);
+                    smoke.rightWristFkPositionResidualM = Vector3.Distance(
+                        rightFrame.wristPositionBodyM, rightFrame.kinematicWristPositionBodyM);
+                    smoke.rightShoulderFkRotationResidualDeg = Quaternion.Angle(
+                        rightFrame.shoulderRotationBody, rightFrame.kinematicUpperArmRotationBody);
+                    smoke.rightElbowFkRotationResidualDeg = Quaternion.Angle(
+                        rightFrame.elbowRotationBody, rightFrame.kinematicForearmRotationBody);
+                    smoke.rightWristFkRotationResidualDeg = Quaternion.Angle(
+                        rightFrame.wristRotationBody, rightFrame.kinematicWristRotationBody);
+                    smoke.leftUpperArmLengthDriftM = Vector3.Distance(
+                        leftFrame.shoulderPositionBodyM, leftFrame.elbowPositionBodyM) -
+                        leftFrame.calibratedUpperArmLengthM;
+                    smoke.leftForearmLengthDriftM = Vector3.Distance(
+                        leftFrame.elbowPositionBodyM, leftFrame.wristPositionBodyM) -
+                        leftFrame.calibratedForearmLengthM;
+                    smoke.rightUpperArmLengthDriftM = Vector3.Distance(
+                        rightFrame.shoulderPositionBodyM, rightFrame.elbowPositionBodyM) -
+                        rightFrame.calibratedUpperArmLengthM;
+                    smoke.rightForearmLengthDriftM = Vector3.Distance(
+                        rightFrame.elbowPositionBodyM, rightFrame.wristPositionBodyM) -
+                        rightFrame.calibratedForearmLengthM;
+                    smoke.leftWristHandOffsetM = Vector3.Distance(
+                        leftFrame.wristPositionWorldM, leftFrame.handPositionWorldM);
+                    smoke.rightWristHandOffsetM = Vector3.Distance(
+                        rightFrame.wristPositionWorldM, rightFrame.handPositionWorldM);
+                    smoke.leftWristHandRelativeRotationDeg = Quaternion.Angle(
+                        leftFrame.wristRotationWorld, leftFrame.handRotationWorld);
+                    smoke.rightWristHandRelativeRotationDeg = Quaternion.Angle(
+                        rightFrame.wristRotationWorld, rightFrame.handRotationWorld);
+                }
                 smoke.bodyWorldGeometryRecorded = smoke.motionFramesAreV2 &&
                     leftFrame.hasPose && rightFrame.hasPose &&
                     IsFinite(leftFrame.shoulderPositionWorldM) && IsFinite(leftFrame.elbowPositionWorldM) &&
@@ -319,7 +370,8 @@ namespace Neuralife.VirtualHand.UpperLimb
                     smoke.leftProvenance == UpperLimbInputProvenance.Simulated &&
                     smoke.rightProvenance == UpperLimbInputProvenance.Simulated &&
                     !smoke.leftHasMeasuredInput && !smoke.rightHasMeasuredInput &&
-                    smoke.motionFramesAreV2 && smoke.bodyWorldGeometryRecorded &&
+                    smoke.motionFramesAreV4 && smoke.kinematicReferencePoseRecorded &&
+                    smoke.bodyWorldGeometryRecorded &&
                     smoke.handChannelsRecorded && smoke.spatialTargetsConfigured &&
                     smoke.spatialGoalsReached && smoke.spatialGoalsSettled &&
                     smoke.ikResidualsRecorded &&
@@ -702,6 +754,30 @@ namespace Neuralife.VirtualHand.UpperLimb
             public UpperLimbIkStatus leftWristQuaternionIkStatus;
             public UpperLimbIkStatus rightWristQuaternionIkStatus;
             public bool motionFramesAreV2;
+            public bool motionFramesAreV4;
+            public bool kinematicReferencePoseRecorded;
+            public float leftShoulderFkPositionResidualM;
+            public float leftElbowFkPositionResidualM;
+            public float leftWristFkPositionResidualM;
+            public float leftShoulderFkRotationResidualDeg;
+            public float leftElbowFkRotationResidualDeg;
+            public float leftWristFkRotationResidualDeg;
+            public float rightShoulderFkPositionResidualM;
+            public float rightElbowFkPositionResidualM;
+            public float rightWristFkPositionResidualM;
+            public float rightShoulderFkRotationResidualDeg;
+            public float rightElbowFkRotationResidualDeg;
+            public float rightWristFkRotationResidualDeg;
+            public float leftUpperArmLengthDriftM;
+            public float leftForearmLengthDriftM;
+            public float rightUpperArmLengthDriftM;
+            public float rightForearmLengthDriftM;
+            // Observed wrist-to-hand transform separation; there is no calibrated
+            // attachment residual in this smoke record.
+            public float leftWristHandOffsetM;
+            public float rightWristHandOffsetM;
+            public float leftWristHandRelativeRotationDeg;
+            public float rightWristHandRelativeRotationDeg;
             public bool bodyWorldGeometryRecorded;
             public bool handChannelsRecorded;
             public bool spatialTargetsConfigured;

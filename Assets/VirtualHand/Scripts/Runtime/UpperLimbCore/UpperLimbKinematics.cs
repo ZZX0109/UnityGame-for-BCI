@@ -596,6 +596,17 @@ namespace Neuralife.VirtualHand.UpperLimb
         public Vector3 elbowPositionBodyM;
         public Vector3 wristPositionBodyM;
         public Vector3 handPositionBodyM;
+        // FK-model reference values evaluated in the same body frame as the bound-rig sample.
+        // These are software diagnostics, not direct sensor or clinical measurements.
+        public bool hasKinematicReferencePose;
+        public Vector3 kinematicShoulderPositionBodyM;
+        public Vector3 kinematicElbowPositionBodyM;
+        public Vector3 kinematicWristPositionBodyM;
+        public Quaternion kinematicUpperArmRotationBody;
+        public Quaternion kinematicForearmRotationBody;
+        public Quaternion kinematicWristRotationBody;
+        public float calibratedUpperArmLengthM;
+        public float calibratedForearmLengthM;
         public Quaternion shoulderRotationBody;
         public Quaternion elbowRotationBody;
         public Quaternion wristRotationBody;

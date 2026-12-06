@@ -82,7 +82,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             if (GUILayout.Button("收起面板", GUILayout.Width(96f)))
                 _panelCollapsed = true;
             GUILayout.EndHorizontal();
-            GUILayout.Label("双侧 10 通道（手臂 7 + 锁骨 3）· FK / 7-DOF IK · 20 通道手指 · motion frame v3");
+            GUILayout.Label("双侧 10 通道（手臂 7 + 锁骨 3）· FK / 7-DOF IK · 20 通道手指 · motion frame v4");
             DrawToolbar();
             GUILayout.Label("ROM: 工程仿真范围，不代表临床正常值或个体处方。骨骼长度来自当前绑定姿态。", GUI.skin.box);
             _scroll = GUILayout.BeginScrollView(_scroll, false, true);
