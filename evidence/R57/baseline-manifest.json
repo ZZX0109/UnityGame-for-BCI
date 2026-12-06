@@ -1,0 +1,227 @@
+{
+  "task": "Neuralife upper-limb core A2/A3: bound Elena near-extension IK continuity",
+  "phase": "R57",
+  "capturedAtLocal": "2026-12-06 22:48:08 +08:00",
+  "sourceR20Baseline": "a0fb6473cadd44de2255b57c502783893540dea2",
+  "worktree": {
+    "path": "C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261206/codex-upper-limb-forearm-r1",
+    "branch": "codex/upper-limb-forearm-r1",
+    "baselineCommit": "b37e91da3302b8ab2c724442a2b3580a6c91436b",
+    "cleanBeforeTask": true,
+    "unityVersion": "2022.3.62f3c1"
+  },
+  "previousIncrement": {
+    "phase": "R56",
+    "commit": "b37e91da3302b8ab2c724442a2b3580a6c91436b",
+    "manifest": "evidence/R56/baseline-manifest.json"
+  },
+  "authorizationBoundary": {
+    "formalScheduler": "SAFE_STOP (observed in R56 manifest)",
+    "formalCycleStarted": false,
+    "mergeOrSubmission": false,
+    "productionWorktreeModified": false
+  },
+  "scopeChange": {
+    "reason": "The bound Elena FK scan exposed that captured natural-seated forearm direction and the declared 0..145 degree elbow ROM did not share an extension reference. The corrected bound-rig run then exposed IK tolerance and branch seeding behavior at maximum reach, so runtime calibration, reach-tolerance sharing, solver handling, and replay compatibility are included in this increment.",
+    "expandedAfterBaselineCapture": true,
+    "baselineHashesRemainPreEdit": true
+  },
+  "ownedPaths": [
+    "Assets/VirtualHand/Tests/PlayMode/UpperLimbSingularityPlayModeTests.cs",
+    "Assets/VirtualHand/Tests/PlayMode/UpperLimbSingularityPlayModeTests.cs.meta",
+    "Assets/VirtualHand/Tests/UpperLimbCoreTests.cs",
+    "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbKinematics.cs",
+    "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs",
+    "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbReplayPlayer.cs",
+    "Assets/VirtualHand/Scripts/Runtime/Body/FullBodyPoseController.cs",
+    "Assets/VirtualHand/Scripts/Runtime/SeatedArmSolver.cs",
+    "evidence/R57/**"
+  ],
+  "protectedPaths": [
+    "Assets/VirtualHand/Experiments/UpperLimbCore/NeuralifeUpperLimbLab.unity",
+    "Elena hand prefabs, meshes, skins, BindPose assets, FirstPersonFullBody prefab, neutral_adult_avatar.fbx",
+    "VirtualHandHost, HandInputRouter, FingerContactStateMachine, FingerContactEvent",
+    "C:/Users/Ait/Desktop/Neuralife/Unity/Game03-Integration (dirty protected integration worktree)",
+    "other dirty upper-limb worktrees R1 and R2"
+  ],
+  "baselineAssets": {
+    "Assets/VirtualHand/Experiments/UpperLimbCore/NeuralifeUpperLimbLab.unity": {
+      "guid": "988beda355054aa4abcce4319751b743",
+      "sha256": "C6C2B68E481E1290AAA666937DF474941A5859F375BE6F3309E5949092A1C6D4"
+    },
+    "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbKinematics.cs": {
+      "guid": "3e922977a4a44f9e94e83bbf43dcda9e",
+      "sha256": "4A165DA084E8D39DA0CEC5F0B081DACE14750E68B2DCD77D53BDE616B8598048"
+    },
+    "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs": {
+      "guid": "e9d6d7287bce49dca02e928b8e26325f",
+      "sha256": "41B17A661974F37C40FB0B87C43850DA14E469B06B4561EAE73281C3696EAEDF"
+    },
+    "Assets/VirtualHand/Scripts/Runtime/Body/FullBodyPoseController.cs": {
+      "guid": "b2c3d4e5f6a74890b1c2d3e4f5a6b708",
+      "sha256": "9AD4787BBE06E4CC178567B94D86A0B957A0AA91545EDBC254BBA599004E0009"
+    },
+    "Assets/VirtualHand/Scripts/Runtime/SeatedArmSolver.cs": {
+      "guid": "902c64e6058cc9446ab581d98ffe310d",
+      "sha256": "814C17423CA247FE29B5ABF1A1CE1AD12FC45578A2E2A260EFD9DB9D7A66F20E"
+    },
+    "Assets/VirtualHand/Tests/PlayMode/UpperLimbCorePlayModeTests.cs": {
+      "guid": "95d9cc53a40d4b078917b54a633f01f8",
+      "sha256": "6255E8AEA24FB5D8817681593F0DC76498ECFB84FF320EE889044286C680FF7A"
+    }
+  },
+  "plannedNewAssetGuid": {
+    "Assets/VirtualHand/Tests/PlayMode/UpperLimbSingularityPlayModeTests.cs": "ac23d764750248b19af16b3092eb111c"
+  },
+  "acceptanceIntent": "On the saved Elena rig, derive an extension-singularity target from measured/captured arm geometry, drive the existing wrist IK consumer into and back out of the closest bound-pose singular band on both sides, then compare actual bones, branch continuity, segment lengths, opposite-side stability, and recorded motion frames. Capture pose screenshots where the Unity runner supports ScreenCapture. These are software-only engineering observations, not clinical thresholds or measured human motion.",
+  "implementationFileIdentities": {
+    "Assets/VirtualHand/Scripts/Runtime/Body/FullBodyPoseController.cs": {
+      "guid": "b2c3d4e5f6a74890b1c2d3e4f5a6b708",
+      "baselineGitBlobSha1": "807871a02e578b6680cc8a6210b5b901d9ff8f2f",
+      "baselineSha256": "9AD4787BBE06E4CC178567B94D86A0B957A0AA91545EDBC254BBA599004E0009",
+      "currentSha256": "9465DE19AF69D3E4EB53D1593E7C1F4BCA4A898836BE1A7F2A691BCF20D29725"
+    },
+    "Assets/VirtualHand/Scripts/Runtime/SeatedArmSolver.cs": {
+      "guid": "902c64e6058cc9446ab581d98ffe310d",
+      "baselineGitBlobSha1": "4bfae8819ddfcdf9f7e4424195b11158081b25f7",
+      "baselineSha256": "814C17423CA247FE29B5ABF1A1CE1AD12FC45578A2E2A260EFD9DB9D7A66F20E",
+      "currentSha256": "B3E23959F58D00292C7549EA761DDC225F5012BE3281B478F92BA41BADE3B3BE"
+    },
+    "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs": {
+      "guid": "e9d6d7287bce49dca02e928b8e26325f",
+      "baselineGitBlobSha1": "2c055e20c169ab8a4f1a06f27333e3f57c6830db",
+      "baselineSha256": "41B17A661974F37C40FB0B87C43850DA14E469B06B4561EAE73281C3696EAEDF",
+      "currentSha256": "8B9D69A8DE422762E7D5396682F2DB176627412A5B69D16160D6D50566128317"
+    },
+    "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbKinematics.cs": {
+      "guid": "3e922977a4a44f9e94e83bbf43dcda9e",
+      "baselineGitBlobSha1": "b120f57b983d5c15fe9d281197de7817e4d6ae32",
+      "baselineSha256": "4A165DA084E8D39DA0CEC5F0B081DACE14750E68B2DCD77D53BDE616B8598048",
+      "currentSha256": "FECD60F8A2B60B247A42A7E0E98BFAF423C8FAEBC234E2D0782F7CA34A3EAAD9"
+    },
+    "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbReplayPlayer.cs": {
+      "guid": "b6e36ba69e7c4384ac65a51d92e1a72f",
+      "baselineGitBlobSha1": "cb564270116190cc4a3894d7674474a440e0e88b",
+      "baselineSha256": "2FDFEA4A18F88704B0A78D0B172EEA9A4C59057FEC7894B37E4ED770F6426D51",
+      "currentSha256": "624D1FFFFE99EF6B4C1DF680563D7813BFD1BA004A19AA677060C1A0B3F4DCF5"
+    },
+    "Assets/VirtualHand/Tests/UpperLimbCoreTests.cs": {
+      "guid": "7b9d06cc7ef4424cb7534d204db188b6",
+      "baselineGitBlobSha1": "f7414def2ec41e772f3ae992a2be0f777bf8bd37",
+      "baselineSha256": "1F46935D751DBCD7BC42FF717FFB2A069C386BAEF4DC8AD65F29459B6B248BCF",
+      "currentSha256": "29AC6A63201729F677A7C44A69A56CD571F50E27A8ABF19576AEB2B59946E652"
+    },
+    "Assets/VirtualHand/Tests/PlayMode/UpperLimbSingularityPlayModeTests.cs": {
+      "guid": "ac23d764750248b19af16b3092eb111c",
+      "baselineGitBlobSha1": null,
+      "baselineSha256": null,
+      "currentSha256": "41467DE9592332D3B234E2CA4F1D755921F62E27166A4F531FC634600BEFCAEB"
+    },
+    "Assets/VirtualHand/Tests/PlayMode/UpperLimbSingularityPlayModeTests.cs.meta": {
+      "guid": "ac23d764750248b19af16b3092eb111c",
+      "baselineGitBlobSha1": null,
+      "baselineSha256": null,
+      "currentSha256": "DAEDE84C8994D3001A10653CD7E2C69C5D12FA613527985B43EFE8B7538AA66D"
+    }
+  },
+  "verification": {
+    "compile": {
+      "result": "passed",
+      "evidence": "interactive-export.log",
+      "detail": "Unity completed the post-cleanup asset refresh and script compile; CompileScripts 1.537 ms, no C# compile errors. Temporary XML exporter source and metadata were removed."
+    },
+    "editMode": {
+      "result": "passed",
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "xml": "upper-limb-focused-editmode.xml",
+      "tests": [
+        "BuiltLabBindsBothArmsAndRoutesHandThroughExistingHost",
+        "LegacyPoseSnapshotConvertsCapturedPoseRelativeElbowAnglesOnBoundRig",
+        "ReplayPlayerAppliesRecordedV2ControlsAndResumesAfterPauseThroughSceneHost"
+      ]
+    },
+    "playMode": {
+      "result": "passed",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "xml": "upper-limb-singularity-playmode.xml",
+      "test": "ActualBoundElenaRigEntersAndRecoversFromNearExtensionWithoutBranchFlip",
+      "runner": "Unity interactive Test Runner"
+    },
+    "batchModeDiagnostic": {
+      "result": "timed_out",
+      "durationSeconds": 180.0224671,
+      "xml": "upper-limb-singularity-playmode-batchmode-timeout.xml",
+      "detail": "Unity headless PlayMode child test exceeded framework timeout; the same test later passed interactively with native NUnit XML."
+    },
+    "diffCheck": "passed"
+  },
+  "boundElenaRuntimeEvidence": {
+    "provenance": "Software-generated FK targets submitted through the existing BilateralUpperLimbController on the saved Elena scene; not human or clinical validation.",
+    "singularSamplingBandMeters": 0.005,
+    "singularBandPurpose": "Defines the engineering test sample region only; not an anatomical, clinical, or safety threshold.",
+    "bothSides": {
+      "commands": 3,
+      "accepted": 3,
+      "settled": 3,
+      "timestampOrderViolations": 0,
+      "oppositeSideMaximumDriftMeters": 0,
+      "maximumSegmentLengthDriftMeters": 1.6391277313232422E-07,
+      "maximumRequestedWristResidualMeters": 0.000970273045822978,
+      "maximumActualToFkWristResidualMeters": 2.736504143285856E-07,
+      "recoveryRadialAngleDegrees": 0.0656106024980545,
+      "screenshots": [
+        "elena-near-extension-left.png",
+        "elena-near-extension-right.png"
+      ],
+      "traces": [
+        "elena-near-extension-left.ndjson",
+        "elena-near-extension-right.ndjson"
+      ]
+    },
+    "left": {
+      "measuredUpperArmMeters": 0.24599941074848175,
+      "measuredForearmMeters": 0.24242247641086578,
+      "maximumActualToRequestedWristMeters": 0.0009149766992777586,
+      "maximumActualToFkWristMeters": 2.736504143285856E-07,
+      "maximumSegmentLengthDriftMeters": 1.6391277313232422E-07,
+      "oppositeSideDriftMeters": 0,
+      "recoveryRadialAngleDegrees": 0.06255725771188736,
+      "passed": true
+    },
+    "right": {
+      "measuredUpperArmMeters": 0.24599941074848175,
+      "measuredForearmMeters": 0.24242247641086578,
+      "maximumActualToRequestedWristMeters": 0.000970273045822978,
+      "maximumActualToFkWristMeters": 2.0914775689107046E-07,
+      "maximumSegmentLengthDriftMeters": 8.940696716308594E-08,
+      "oppositeSideDriftMeters": 0,
+      "recoveryRadialAngleDegrees": 0.0656106024980545,
+      "passed": true
+    },
+    "thresholdProvenance": "Harness values: 5 mm singular sampling band, 25 mm maximum wrist-to-command residual, 1 mm bone/FK and segment-length acceptance, 0.1 mm opposite-side drift, and the solver existing 10 µm reach-classification tolerance. Engineering test bounds only."
+  },
+  "disposition": {
+    "formalCycle": "SAFE_STOP",
+    "readyForUnifiedProduction": false,
+    "reason": "No production promotion while formal scheduler remains SAFE_STOP; requires independent review and administrator-authorized cycle.",
+    "mergeOrPushOrReviewSubmission": false,
+    "sceneModified": false
+  },
+  "deliveryArtifactSha256": {
+    "evidence/R57/delivery-report.md": "4B54C236A84C105801EE85CD3435185E1FE3E896611D6B54BB4334531AA3F4C1",
+    "evidence/R57/source.diff": "0774639AFCE1D678A40C49AFDEEA9CF850621E9AF3B9A823105DA567C0F9D549",
+    "evidence/R57/upper-limb-focused-editmode.xml": "DAF1DD69A5FC35E864FCB6BA001837401696B6179A1D22CCD5EEDB103FA3C7FF",
+    "evidence/R57/upper-limb-singularity-playmode.xml": "BCDC9D5ED65A6017A844183165A8D126DC9A8D3C7F6A4B6F3EA8F6FA851C224A",
+    "evidence/R57/upper-limb-singularity-playmode-batchmode-timeout.xml": "ED7866844DB1EB12E66E475B61C2EDDA3C86F53C1A364C7066733BA49E4561D4",
+    "evidence/R57/elena-near-extension-left.json": "B733B0EC95765D0504F6224A4436602EBC24CA92EE587B20B34E8D1FFCE9E3C1",
+    "evidence/R57/elena-near-extension-left.ndjson": "50B0E7988219310C7CDA80777C2DD57D185E38E9E71A7EA268BD6EE1AE484074",
+    "evidence/R57/elena-near-extension-left.png": "7B32F40B4537AE0C799137394B63BB6BD3E4F33C0EFCC40C5922C078131D1B88",
+    "evidence/R57/elena-near-extension-right.json": "90DB2958B0D04F71641BEB52E9BD222C65370E8AAAACD97C62466EAD9E2283B8",
+    "evidence/R57/elena-near-extension-right.ndjson": "066BDFCA3D2558A41FD2F34EC2E1E2D0E122791DEF9E66B8A374E604BB4913D9",
+    "evidence/R57/elena-near-extension-right.png": "966A6E73B0CA9BC3D5331D83C0EAD7D76F873FD71562ED8D901244F7F68B5AD2"
+  }
+}

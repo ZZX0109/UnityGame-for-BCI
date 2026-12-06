@@ -769,8 +769,17 @@ namespace Neuralife.VirtualHand.Tests
                     .SelectMany(root => root.GetComponentsInChildren<BilateralUpperLimbController>(true))
                     .SingleOrDefault();
                 Assert.That(controller, Is.Not.Null);
+                Assert.That(controller.bodyController.TryGetUpperLimbGeometry(
+                    SeatedHandSide.Left, out UpperLimbArmGeometry leftGeometry), Is.True);
+                Assert.That(controller.bodyController.TryGetUpperLimbGeometry(
+                    SeatedHandSide.Right, out UpperLimbArmGeometry rightGeometry), Is.True);
                 CaptureControllerMotionFrame(controller, SeatedHandSide.Left);
                 CaptureControllerMotionFrame(controller, SeatedHandSide.Right);
+                float expectedLegacyLeftUserFlexionDeg = 25f + leftGeometry.restElbowFlexionDeg;
+                float expectedLegacyLeftTargetFlexionDeg = Mathf.Clamp(30f + leftGeometry.restElbowFlexionDeg,
+                    controller.romProfile.elbowFlexion.minDeg, controller.romProfile.elbowFlexion.maxDeg);
+                float expectedLegacyLeftAssistanceFlexionDeg =
+                    expectedLegacyLeftTargetFlexionDeg - expectedLegacyLeftUserFlexionDeg;
 
                 var handControls = new float[20];
                 handControls[3] = 0.25f;
@@ -790,6 +799,7 @@ namespace Neuralife.VirtualHand.Tests
                     confidence = 0.73f,
                     hasPose = true,
                     isValid = true,
+                    elbowFlexionConventionVersion = 0,
                     userInputAngles = new UpperLimbJointAngles { elbowFlexionDeg = 25f },
                     hasAssistance = true,
                     assistanceAngles = new UpperLimbJointAngles { elbowFlexionDeg = 5f },
@@ -801,6 +811,7 @@ namespace Neuralife.VirtualHand.Tests
                 secondFrame.timestampS = 0.2d;
                 secondFrame.provenance = UpperLimbInputProvenance.Preset;
                 secondFrame.originalProvenance = UpperLimbInputProvenance.Preset;
+                secondFrame.elbowFlexionConventionVersion = 1;
                 secondFrame.sourceId = "RightPresetReplaySource";
                 secondFrame.hasConfidence = false;
                 secondFrame.confidence = 0f;
@@ -816,7 +827,10 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.That(player.Play(), Is.True, player.Status);
                 Assert.That(player.Step(), Is.True, player.Status);
                 Assert.That(controller.inputProvenance, Is.EqualTo(UpperLimbInputProvenance.Replay));
-                Assert.That(controller.leftTarget.elbowFlexionDeg, Is.EqualTo(30f).Within(0.001f));
+                Assert.That(controller.leftTarget.elbowFlexionDeg,
+                    Is.EqualTo(Mathf.Clamp(30f + leftGeometry.restElbowFlexionDeg,
+                        controller.romProfile.elbowFlexion.minDeg,
+                        controller.romProfile.elbowFlexion.maxDeg)).Within(0.001f));
                 Assert.That(controller.GetHandControlValue(SeatedHandSide.Left, 3), Is.EqualTo(0.25f));
                 Assert.That(controller.GetHandControlValue(SeatedHandSide.Left, 7), Is.EqualTo(0.75f));
                 UpperLimbMotionFrame leftOutput = CaptureControllerMotionFrame(controller, SeatedHandSide.Left);
@@ -825,8 +839,10 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.That(leftOutput.hasConfidence, Is.True);
                 Assert.That(leftOutput.confidence, Is.EqualTo(0.73f).Within(0.0001f));
                 Assert.That(leftOutput.hasAssistance, Is.True);
-                Assert.That(leftOutput.userInputAngles.elbowFlexionDeg, Is.EqualTo(25f).Within(0.001f));
-                Assert.That(leftOutput.assistanceAngles.elbowFlexionDeg, Is.EqualTo(5f).Within(0.001f));
+                Assert.That(leftOutput.userInputAngles.elbowFlexionDeg,
+                    Is.EqualTo(expectedLegacyLeftUserFlexionDeg).Within(0.001f));
+                Assert.That(leftOutput.assistanceAngles.elbowFlexionDeg,
+                    Is.EqualTo(expectedLegacyLeftAssistanceFlexionDeg).Within(0.001f));
                 Assert.That(leftOutput.assistanceSourceId, Is.EqualTo("ReplayAssistTest"));
                 UpperLimbMotionFrame rightBeforeSample = CaptureControllerMotionFrame(controller, SeatedHandSide.Right);
                 Assert.That(rightBeforeSample.hasOriginalInputMetadata, Is.False);
@@ -837,6 +853,8 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.That(player.NextFrameIndex, Is.EqualTo(1), "Resume must keep the next frame instead of restarting the trace.");
                 Assert.That(player.IsPlaying, Is.True);
                 Assert.That(player.Step(), Is.True, player.Status);
+                Assert.That(controller.rightTarget.elbowFlexionDeg, Is.EqualTo(25f).Within(0.001f),
+                    "Version 1 replay frames already use the anatomical extension-relative convention.");
                 leftOutput = CaptureControllerMotionFrame(controller, SeatedHandSide.Left);
                 Assert.That(leftOutput.originalProvenance, Is.EqualTo(UpperLimbInputProvenance.Simulated));
                 Assert.That(leftOutput.originalSourceId, Is.EqualTo("UpperLimbReplayIntegrationTest"));
@@ -879,6 +897,56 @@ namespace Neuralife.VirtualHand.Tests
                 leftOutput = CaptureControllerMotionFrame(controller, SeatedHandSide.Left);
                 Assert.That(leftOutput.hasAssistance, Is.False);
                 Assert.That(leftOutput.assistanceSourceId, Is.Empty);
+            }
+            finally
+            {
+                EditorSceneManager.CloseScene(scene, true);
+            }
+        }
+
+        [Test]
+        public void LegacyPoseSnapshotConvertsCapturedPoseRelativeElbowAnglesOnBoundRig()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
+            try
+            {
+                BilateralUpperLimbController controller = scene.GetRootGameObjects()
+                    .SelectMany(root => root.GetComponentsInChildren<BilateralUpperLimbController>(true))
+                    .SingleOrDefault();
+                Assert.That(controller, Is.Not.Null);
+                CaptureControllerMotionFrame(controller, SeatedHandSide.Left);
+                CaptureControllerMotionFrame(controller, SeatedHandSide.Right);
+                Assert.That(controller.IsReady, Is.True, controller.LastAdmissionError);
+                Assert.That(controller.bodyController.TryGetUpperLimbGeometry(
+                    SeatedHandSide.Left, out UpperLimbArmGeometry leftGeometry), Is.True);
+                Assert.That(controller.bodyController.TryGetUpperLimbGeometry(
+                    SeatedHandSide.Right, out UpperLimbArmGeometry rightGeometry), Is.True);
+
+                var snapshot = new UpperLimbPoseSnapshot
+                {
+                    elbowFlexionConventionVersion = 0,
+                    leftTarget = new UpperLimbJointAngles { elbowFlexionDeg = 20f },
+                    rightTarget = new UpperLimbJointAngles { elbowFlexionDeg = 30f },
+                    leftHandControls20 = new float[20],
+                    rightHandControls20 = new float[20],
+                    trunkMode = controller.TrunkMode
+                };
+                Assert.That(controller.TryRestorePoseSnapshot(snapshot, out string error), Is.True, error);
+                Assert.That(controller.leftTarget.elbowFlexionDeg,
+                    Is.EqualTo(Mathf.Clamp(20f + leftGeometry.restElbowFlexionDeg,
+                        controller.romProfile.elbowFlexion.minDeg,
+                        controller.romProfile.elbowFlexion.maxDeg)).Within(0.001f));
+                Assert.That(controller.rightTarget.elbowFlexionDeg,
+                    Is.EqualTo(Mathf.Clamp(30f + rightGeometry.restElbowFlexionDeg,
+                        controller.romProfile.elbowFlexion.minDeg,
+                        controller.romProfile.elbowFlexion.maxDeg)).Within(0.001f));
+
+                snapshot.elbowFlexionConventionVersion = 1;
+                snapshot.leftTarget.elbowFlexionDeg = 41f;
+                snapshot.rightTarget.elbowFlexionDeg = 52f;
+                Assert.That(controller.TryRestorePoseSnapshot(snapshot, out error), Is.True, error);
+                Assert.That(controller.leftTarget.elbowFlexionDeg, Is.EqualTo(41f).Within(0.001f));
+                Assert.That(controller.rightTarget.elbowFlexionDeg, Is.EqualTo(52f).Within(0.001f));
             }
             finally
             {
@@ -988,6 +1056,8 @@ namespace Neuralife.VirtualHand.Tests
                     out UpperLimbArmGeometry rightGeometry), Is.True);
                 AssertNeutralRigFit(arm.bodyController, arm.bodySpace, SeatedHandSide.Right,
                     rightGeometry);
+                Assert.That(arm.RefreshSpatialTargets(), Is.True,
+                    "Saved spatial markers must be recalculated from the current bound geometry before FK comparison.");
                 Assert.That(UpperLimbKinematics.TryForward(leftGeometry, arm.leftSpatialGoalPose,
                     arm.romProfile, out UpperLimbKinematicPose leftGoalPose, out _), Is.True);
                 Assert.That(UpperLimbKinematics.TryForward(rightGeometry, arm.rightSpatialGoalPose,
@@ -1473,6 +1543,7 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.That(controller.TrySetHandControl(SeatedHandSide.Left, 4, 0.44f), Is.True);
                 UpperLimbPoseSnapshot snapshot = controller.CapturePoseSnapshot();
                 Assert.That(snapshot.schemaVersion, Is.EqualTo(2));
+                Assert.That(snapshot.elbowFlexionConventionVersion, Is.EqualTo(1));
                 Assert.That(snapshot.leftHandControls20.Length, Is.EqualTo(20));
                 Assert.That(snapshot.rightHandControls20.Length, Is.EqualTo(20));
                 snapshot.leftHandControls20[4] = 0f;
@@ -1564,7 +1635,16 @@ namespace Neuralife.VirtualHand.Tests
         static void AssertNeutralRigFit(FullBodyPoseController body, Transform bodySpace,
             SeatedHandSide side, UpperLimbArmGeometry geometry)
         {
-            Assert.That(UpperLimbKinematics.TryForward(geometry, UpperLimbJointAngles.Neutral,
+            UpperLimbJointAngles extended = UpperLimbJointAngles.Neutral;
+            Assert.That(UpperLimbKinematics.TryForward(geometry, extended,
+                UpperLimbRomProfile.LabDefault, out UpperLimbKinematicPose extensionPose, out _), Is.True);
+            Vector3 extensionUpper = extensionPose.elbowPositionBodyM - extensionPose.shoulderPositionBodyM;
+            Vector3 extensionForearm = extensionPose.wristPositionBodyM - extensionPose.elbowPositionBodyM;
+            Assert.That(Vector3.Angle(extensionUpper, extensionForearm), Is.LessThan(0.1f),
+                side + " elbow-flexion zero must represent full extension.");
+
+            extended.elbowFlexionDeg = geometry.restElbowFlexionDeg;
+            Assert.That(UpperLimbKinematics.TryForward(geometry, extended,
                 UpperLimbRomProfile.LabDefault, out UpperLimbKinematicPose pose, out _), Is.True);
             Transform elbow = side == SeatedHandSide.Left ? body.leftElbow : body.rightElbow;
             Transform wrist = side == SeatedHandSide.Left ? body.leftWrist : body.rightWrist;

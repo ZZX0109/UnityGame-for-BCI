@@ -31,6 +31,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             public string originalSourceId;
             public bool hasConfidence;
             public float confidence;
+            public int elbowFlexionConventionVersion;
             public UpperLimbJointAngles jointAngles;
             public bool hasAssistance;
             public UpperLimbJointAngles assistanceAngles;
@@ -315,7 +316,8 @@ namespace Neuralife.VirtualHand.UpperLimb
                 string.IsNullOrWhiteSpace(frame.sourceId) ||
                 (frame.side != SeatedHandSide.Left && frame.side != SeatedHandSide.Right) ||
                 frame.sequence <= 0 || !IsFiniteNonNegative(frame.timestampS) ||
-                !frame.jointAngles.IsFinite ||
+                !frame.jointAngles.IsFinite || frame.elbowFlexionConventionVersion < 0 ||
+                frame.elbowFlexionConventionVersion > 1 ||
                 (frame.hasConfidence && !IsValidConfidence(frame.confidence)))
             {
                 error = "The line does not satisfy the version-1/2 replay frame contract.";
@@ -331,6 +333,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 originalSourceId = frame.sourceId.Trim(),
                 hasConfidence = frame.hasConfidence,
                 confidence = frame.hasConfidence ? frame.confidence : 0f,
+                elbowFlexionConventionVersion = frame.elbowFlexionConventionVersion,
                 jointAngles = frame.jointAngles
             };
             sequence = frame.sequence;
@@ -358,6 +361,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                     !IsFinitePositive(frame.calibratedForearmLengthM))) ||
                 !frame.hasPose || !frame.isValid ||
                 (frame.side != SeatedHandSide.Left && frame.side != SeatedHandSide.Right) ||
+                frame.elbowFlexionConventionVersion < 0 || frame.elbowFlexionConventionVersion > 1 ||
                 !IsFiniteNonNegative(frame.timestampS) || !frame.userInputAngles.IsFinite ||
                 !IsValidHandControls(frame.finalHandControls20) ||
                 (frame.hasAssistance && (!frame.assistanceAngles.IsFinite ||
@@ -408,6 +412,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 originalSourceId = hasOriginalInputMetadata ? originalSourceId.Trim() : string.Empty,
                 hasConfidence = frame.hasConfidence,
                 confidence = frame.hasConfidence ? frame.confidence : 0f,
+                elbowFlexionConventionVersion = frame.elbowFlexionConventionVersion,
                 jointAngles = frame.userInputAngles,
                 hasAssistance = frame.hasAssistance,
                 assistanceAngles = frame.hasAssistance ? frame.assistanceAngles : default,
@@ -572,6 +577,22 @@ namespace Neuralife.VirtualHand.UpperLimb
 
         bool ApplyFrame(ReplaySample frame)
         {
+            if (frame.elbowFlexionConventionVersion == 0)
+            {
+                if (!controller || !controller.bodyController ||
+                    !controller.bodyController.TryGetUpperLimbGeometry(
+                        frame.side, out UpperLimbArmGeometry geometry))
+                {
+                    _status = "Legacy replay cannot resolve a calibrated elbow reference for this side.";
+                    return false;
+                }
+                frame.jointAngles.elbowFlexionDeg += geometry.restElbowFlexionDeg;
+                if (!frame.jointAngles.IsFinite)
+                {
+                    _status = "Legacy replay elbow conversion produced a non-finite joint target.";
+                    return false;
+                }
+            }
             bool clamped;
             bool accepted = frame.hasAssistance
                 ? controller.TrySetJointAnglesWithAssistance(

@@ -176,21 +176,37 @@ namespace Neuralife.VirtualHand.Body
 
             float sideSign = side == SeatedHandSide.Right ? 1f : -1f;
             Vector3 neutralUpperDirection = space.InverseTransformDirection(upperSegment).normalized;
-            Vector3 neutralForearmDirection = space.InverseTransformDirection(forearmSegment).normalized;
-            Vector3 forwardInBendPlane = Vector3.ProjectOnPlane(Vector3.forward, neutralForearmDirection);
-            if (forwardInBendPlane.sqrMagnitude < 0.000001f)
-                forwardInBendPlane = Vector3.ProjectOnPlane(Vector3.right, neutralForearmDirection);
-            if (forwardInBendPlane.sqrMagnitude < 0.000001f)
+            Vector3 capturedForearmDirection = space.InverseTransformDirection(forearmSegment).normalized;
+            float restElbowFlexionDeg = Vector3.Angle(neutralUpperDirection, capturedForearmDirection);
+            Vector3 elbowAxis = Vector3.Cross(neutralUpperDirection, capturedForearmDirection);
+            if (elbowAxis.sqrMagnitude < 0.000001f)
+            {
+                Vector3 forwardInBendPlane = Vector3.ProjectOnPlane(
+                    Vector3.forward, neutralUpperDirection);
+                if (forwardInBendPlane.sqrMagnitude < 0.000001f)
+                    forwardInBendPlane = Vector3.ProjectOnPlane(
+                        Vector3.right, neutralUpperDirection);
+                elbowAxis = Vector3.Cross(neutralUpperDirection, forwardInBendPlane);
+            }
+            if (elbowAxis.sqrMagnitude < 0.000001f)
                 return false;
-            forwardInBendPlane.Normalize();
-            Vector3 elbowAxis = Vector3.Cross(neutralForearmDirection, forwardInBendPlane).normalized;
-            if (Vector3.Dot(Vector3.Cross(elbowAxis, neutralForearmDirection), forwardInBendPlane) < 0f)
-                elbowAxis = -elbowAxis;
+            elbowAxis.Normalize();
 
             Quaternion bodyRotationInverse = Quaternion.Inverse(space.rotation);
             Quaternion neutralUpperRotation = bodyRotationInverse * upper.rotation;
-            Quaternion neutralForearmRotation = bodyRotationInverse * elbow.rotation;
+            Quaternion capturedForearmRotation = bodyRotationInverse * elbow.rotation;
+            Quaternion neutralForearmRotation = Quaternion.FromToRotation(
+                capturedForearmDirection, neutralUpperDirection) * capturedForearmRotation;
             Quaternion neutralHandRotation = bodyRotationInverse * wrist.rotation;
+            Vector3 capturedUpperSegmentBodyM = neutralUpperDirection * upperLength;
+            Vector3 capturedForearmSegmentBodyM = capturedForearmDirection * forearmLength;
+            Vector3 capturedReachAxisBodyM = capturedUpperSegmentBodyM + capturedForearmSegmentBodyM;
+            Vector3 capturedElbowPoleBody = Vector3.ProjectOnPlane(
+                capturedUpperSegmentBodyM, capturedReachAxisBodyM);
+            if (capturedElbowPoleBody.sqrMagnitude > 0.000001f)
+                capturedElbowPoleBody.Normalize();
+            else
+                capturedElbowPoleBody = Vector3.back;
             bool supportsClavicleArticulation = clavicle && upper.parent == clavicle;
             if (supportsClavicleArticulation)
                 CaptureClavicleAuthoredRest(side, clavicle);
@@ -210,13 +226,15 @@ namespace Neuralife.VirtualHand.Body
                 clavicleAxialRotationAxisBody = Vector3.right * sideSign,
                 upperArmLengthM = upperLength,
                 forearmLengthM = forearmLength,
+                restElbowFlexionDeg = restElbowFlexionDeg,
                 neutralUpperDirectionBody = neutralUpperDirection,
-                neutralForearmDirectionBody = neutralForearmDirection,
+                // FK starts at anatomical extension and adds positive flexion around the measured bend plane.
+                neutralForearmDirectionBody = neutralUpperDirection,
                 upperArmSegmentVectorLocalM = upper.InverseTransformDirection(upperSegment),
                 forearmSegmentVectorLocalM = elbow.InverseTransformDirection(forearmSegment),
                 neutralUpperRotationBody = neutralUpperRotation,
                 neutralForearmRotationBody = neutralForearmRotation,
-                neutralHandRelativeRotation = Quaternion.Inverse(neutralForearmRotation) * neutralHandRotation,
+                neutralHandRelativeRotation = Quaternion.Inverse(capturedForearmRotation) * neutralHandRotation,
                 shoulderFlexionAxisBody = Vector3.left,
                 shoulderAbductionAxisBody = Vector3.forward * sideSign,
                 shoulderRotationAxisBody = neutralUpperDirection * sideSign,
@@ -224,7 +242,7 @@ namespace Neuralife.VirtualHand.Body
                 forearmLongAxisLocal = elbow.InverseTransformDirection(forearmSegment).normalized,
                 wristFlexionAxisLocal = wrist.InverseTransformDirection(space.TransformDirection(Vector3.left)).normalized,
                 wristDeviationAxisLocal = wrist.InverseTransformDirection(space.TransformDirection(Vector3.forward * sideSign)).normalized,
-                stableElbowPoleBody = Vector3.back
+                stableElbowPoleBody = capturedElbowPoleBody
             };
 
             if (!geometry.IsValid)

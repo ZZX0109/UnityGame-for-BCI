@@ -1,0 +1,954 @@
+diff --git a/Assets/VirtualHand/Scripts/Runtime/Body/FullBodyPoseController.cs b/Assets/VirtualHand/Scripts/Runtime/Body/FullBodyPoseController.cs
+index 807871a..c3ed912 100644
+--- a/Assets/VirtualHand/Scripts/Runtime/Body/FullBodyPoseController.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/Body/FullBodyPoseController.cs
+@@ -176,21 +176,37 @@ namespace Neuralife.VirtualHand.Body
+ 
+             float sideSign = side == SeatedHandSide.Right ? 1f : -1f;
+             Vector3 neutralUpperDirection = space.InverseTransformDirection(upperSegment).normalized;
+-            Vector3 neutralForearmDirection = space.InverseTransformDirection(forearmSegment).normalized;
+-            Vector3 forwardInBendPlane = Vector3.ProjectOnPlane(Vector3.forward, neutralForearmDirection);
+-            if (forwardInBendPlane.sqrMagnitude < 0.000001f)
+-                forwardInBendPlane = Vector3.ProjectOnPlane(Vector3.right, neutralForearmDirection);
+-            if (forwardInBendPlane.sqrMagnitude < 0.000001f)
++            Vector3 capturedForearmDirection = space.InverseTransformDirection(forearmSegment).normalized;
++            float restElbowFlexionDeg = Vector3.Angle(neutralUpperDirection, capturedForearmDirection);
++            Vector3 elbowAxis = Vector3.Cross(neutralUpperDirection, capturedForearmDirection);
++            if (elbowAxis.sqrMagnitude < 0.000001f)
++            {
++                Vector3 forwardInBendPlane = Vector3.ProjectOnPlane(
++                    Vector3.forward, neutralUpperDirection);
++                if (forwardInBendPlane.sqrMagnitude < 0.000001f)
++                    forwardInBendPlane = Vector3.ProjectOnPlane(
++                        Vector3.right, neutralUpperDirection);
++                elbowAxis = Vector3.Cross(neutralUpperDirection, forwardInBendPlane);
++            }
++            if (elbowAxis.sqrMagnitude < 0.000001f)
+                 return false;
+-            forwardInBendPlane.Normalize();
+-            Vector3 elbowAxis = Vector3.Cross(neutralForearmDirection, forwardInBendPlane).normalized;
+-            if (Vector3.Dot(Vector3.Cross(elbowAxis, neutralForearmDirection), forwardInBendPlane) < 0f)
+-                elbowAxis = -elbowAxis;
++            elbowAxis.Normalize();
+ 
+             Quaternion bodyRotationInverse = Quaternion.Inverse(space.rotation);
+             Quaternion neutralUpperRotation = bodyRotationInverse * upper.rotation;
+-            Quaternion neutralForearmRotation = bodyRotationInverse * elbow.rotation;
++            Quaternion capturedForearmRotation = bodyRotationInverse * elbow.rotation;
++            Quaternion neutralForearmRotation = Quaternion.FromToRotation(
++                capturedForearmDirection, neutralUpperDirection) * capturedForearmRotation;
+             Quaternion neutralHandRotation = bodyRotationInverse * wrist.rotation;
++            Vector3 capturedUpperSegmentBodyM = neutralUpperDirection * upperLength;
++            Vector3 capturedForearmSegmentBodyM = capturedForearmDirection * forearmLength;
++            Vector3 capturedReachAxisBodyM = capturedUpperSegmentBodyM + capturedForearmSegmentBodyM;
++            Vector3 capturedElbowPoleBody = Vector3.ProjectOnPlane(
++                capturedUpperSegmentBodyM, capturedReachAxisBodyM);
++            if (capturedElbowPoleBody.sqrMagnitude > 0.000001f)
++                capturedElbowPoleBody.Normalize();
++            else
++                capturedElbowPoleBody = Vector3.back;
+             bool supportsClavicleArticulation = clavicle && upper.parent == clavicle;
+             if (supportsClavicleArticulation)
+                 CaptureClavicleAuthoredRest(side, clavicle);
+@@ -210,13 +226,15 @@ namespace Neuralife.VirtualHand.Body
+                 clavicleAxialRotationAxisBody = Vector3.right * sideSign,
+                 upperArmLengthM = upperLength,
+                 forearmLengthM = forearmLength,
++                restElbowFlexionDeg = restElbowFlexionDeg,
+                 neutralUpperDirectionBody = neutralUpperDirection,
+-                neutralForearmDirectionBody = neutralForearmDirection,
++                // FK starts at anatomical extension and adds positive flexion around the measured bend plane.
++                neutralForearmDirectionBody = neutralUpperDirection,
+                 upperArmSegmentVectorLocalM = upper.InverseTransformDirection(upperSegment),
+                 forearmSegmentVectorLocalM = elbow.InverseTransformDirection(forearmSegment),
+                 neutralUpperRotationBody = neutralUpperRotation,
+                 neutralForearmRotationBody = neutralForearmRotation,
+-                neutralHandRelativeRotation = Quaternion.Inverse(neutralForearmRotation) * neutralHandRotation,
++                neutralHandRelativeRotation = Quaternion.Inverse(capturedForearmRotation) * neutralHandRotation,
+                 shoulderFlexionAxisBody = Vector3.left,
+                 shoulderAbductionAxisBody = Vector3.forward * sideSign,
+                 shoulderRotationAxisBody = neutralUpperDirection * sideSign,
+@@ -224,7 +242,7 @@ namespace Neuralife.VirtualHand.Body
+                 forearmLongAxisLocal = elbow.InverseTransformDirection(forearmSegment).normalized,
+                 wristFlexionAxisLocal = wrist.InverseTransformDirection(space.TransformDirection(Vector3.left)).normalized,
+                 wristDeviationAxisLocal = wrist.InverseTransformDirection(space.TransformDirection(Vector3.forward * sideSign)).normalized,
+-                stableElbowPoleBody = Vector3.back
++                stableElbowPoleBody = capturedElbowPoleBody
+             };
+ 
+             if (!geometry.IsValid)
+diff --git a/Assets/VirtualHand/Scripts/Runtime/SeatedArmSolver.cs b/Assets/VirtualHand/Scripts/Runtime/SeatedArmSolver.cs
+index 4bfae88..5d6bcb3 100644
+--- a/Assets/VirtualHand/Scripts/Runtime/SeatedArmSolver.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/SeatedArmSolver.cs
+@@ -21,7 +21,8 @@ namespace Neuralife.VirtualHand
+         private const float MinimumArmLengthMeters = 0.0001f;
+         private const float DirectionEpsilonMeters = 0.000001f;
+         private const float PoleProjectionEpsilonSquared = 0.000001f;
+-        private const float ReachToleranceMeters = 0.00001f;
++        /// <summary>Shared 10 µm reach-classification tolerance used by the upper-limb singularity handling.</summary>
++        public const float ReachToleranceMeters = 0.00001f;
+ 
+         public struct Solution
+         {
+diff --git a/Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs b/Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs
+index 2c055e2..fbb6dbe 100644
+--- a/Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs
+@@ -193,6 +193,16 @@ namespace Neuralife.VirtualHand.UpperLimb
+                 _hasTrunkReferenceFrame = _trunkReferenceFrame.IsFinite;
+             }
+             RefreshSpatialTargets();
++            if (applyNaturalSeatedPoseOnStart)
++            {
++                // Preserve the captured seated pose while the public elbow angle now uses 0 = extension.
++                if (bodyController.TryGetUpperLimbGeometry(
++                        SeatedHandSide.Left, out UpperLimbArmGeometry leftGeometry))
++                    leftTarget.elbowFlexionDeg = leftGeometry.restElbowFlexionDeg;
++                if (bodyController.TryGetUpperLimbGeometry(
++                        SeatedHandSide.Right, out UpperLimbArmGeometry rightGeometry))
++                    rightTarget.elbowFlexionDeg = rightGeometry.restElbowFlexionDeg;
++            }
+             _leftCurrent = romProfile.Clamp(leftTarget, out _);
+             _rightCurrent = romProfile.Clamp(rightTarget, out _);
+             _leftUserInputTarget = _leftCurrent;
+@@ -795,8 +805,16 @@ namespace Neuralife.VirtualHand.UpperLimb
+         public bool RecoverToNeutral()
+         {
+             ResumeMotion();
++            UpperLimbJointAngles leftNeutral = UpperLimbJointAngles.Neutral;
++            UpperLimbJointAngles rightNeutral = UpperLimbJointAngles.Neutral;
++            if (bodyController && bodyController.TryGetUpperLimbGeometry(
++                    SeatedHandSide.Left, out UpperLimbArmGeometry leftGeometry))
++                leftNeutral.elbowFlexionDeg = leftGeometry.restElbowFlexionDeg;
++            if (bodyController && bodyController.TryGetUpperLimbGeometry(
++                    SeatedHandSide.Right, out UpperLimbArmGeometry rightGeometry))
++                rightNeutral.elbowFlexionDeg = rightGeometry.restElbowFlexionDeg;
+             bool accepted = TrySetBilateralJointAngles(
+-                UpperLimbJointAngles.Neutral, UpperLimbJointAngles.Neutral, out _, out _);
++                leftNeutral, rightNeutral, out _, out _);
+             if (accepted)
+                 EmitControlEvent(UpperLimbControlEventKind.SafeRecoveryRequested, SeatedHandSide.Unspecified,
+                     true, "Safe recovery trajectory to the calibrated neutral joint pose was requested.");
+@@ -820,6 +838,7 @@ namespace Neuralife.VirtualHand.UpperLimb
+             EnsureHandControlArrays();
+             return new UpperLimbPoseSnapshot
+             {
++                elbowFlexionConventionVersion = 1,
+                 savedAtUtc = DateTime.UtcNow.ToString("o"),
+                 leftTarget = _leftCurrent,
+                 rightTarget = _rightCurrent,
+@@ -839,6 +858,7 @@ namespace Neuralife.VirtualHand.UpperLimb
+                 return false;
+             }
+             if (snapshot == null || (snapshot.schemaVersion != 1 && snapshot.schemaVersion != 2) ||
++                snapshot.elbowFlexionConventionVersion < 0 || snapshot.elbowFlexionConventionVersion > 1 ||
+                 (snapshot.schemaVersion == 1 &&
+                  (HasClavicleInput(snapshot.leftTarget) || HasClavicleInput(snapshot.rightTarget))) ||
+                 !snapshot.leftTarget.IsFinite || !snapshot.rightTarget.IsFinite ||
+@@ -857,16 +877,37 @@ namespace Neuralife.VirtualHand.UpperLimb
+                 return false;
+             }
+ 
+-            UpperLimbJointAngles left = romProfile.Clamp(snapshot.leftTarget, out _);
+-            UpperLimbJointAngles right = romProfile.Clamp(snapshot.rightTarget, out _);
++            UpperLimbJointAngles savedLeft = snapshot.leftTarget;
++            UpperLimbJointAngles savedRight = snapshot.rightTarget;
++            if (snapshot.elbowFlexionConventionVersion == 0)
++            {
++                if (!bodyController.TryGetUpperLimbGeometry(
++                        SeatedHandSide.Left, out UpperLimbArmGeometry leftGeometry) ||
++                    !bodyController.TryGetUpperLimbGeometry(
++                        SeatedHandSide.Right, out UpperLimbArmGeometry rightGeometry))
++                {
++                    error = "Legacy pose snapshot could not resolve calibrated elbow references; no state was changed.";
++                    return false;
++                }
++                savedLeft.elbowFlexionDeg += leftGeometry.restElbowFlexionDeg;
++                savedRight.elbowFlexionDeg += rightGeometry.restElbowFlexionDeg;
++                if (!savedLeft.IsFinite || !savedRight.IsFinite)
++                {
++                    error = "Legacy pose snapshot elbow conversion produced a non-finite target; no state was changed.";
++                    return false;
++                }
++            }
++
++            UpperLimbJointAngles left = romProfile.Clamp(savedLeft, out _);
++            UpperLimbJointAngles right = romProfile.Clamp(savedRight, out _);
+             leftTarget = left;
+             rightTarget = right;
+             bool leftAssistanceChanged = StoreJointInputMetadata(
+                 SeatedHandSide.Left, left, default, string.Empty);
+             bool rightAssistanceChanged = StoreJointInputMetadata(
+                 SeatedHandSide.Right, right, default, string.Empty);
+-            _leftLimitMask = romProfile.GetLimitMask(snapshot.leftTarget);
+-            _rightLimitMask = romProfile.GetLimitMask(snapshot.rightTarget);
++            _leftLimitMask = romProfile.GetLimitMask(savedLeft);
++            _rightLimitMask = romProfile.GetLimitMask(savedRight);
+             _leftReady = _rightReady = true;
+             _leftHasIkTarget = _rightHasIkTarget = false;
+             _leftIkResult = _rightIkResult = default;
+@@ -1363,6 +1404,7 @@ namespace Neuralife.VirtualHand.UpperLimb
+                 spatialFrame = "UnityWorld(+Y-up,+Z-forward)",
+                 positionUnit = "m",
+                 angleUnit = "deg",
++                elbowFlexionConventionVersion = 1,
+                 jointIdentitySchema = "shoulder_flexion,shoulder_abduction,shoulder_rotation,elbow_flexion,forearm_pronation,wrist_flexion,wrist_deviation,clavicle_protraction,clavicle_elevation,clavicle_axial_rotation",
+                 side = side,
+                 epoch = epoch,
+diff --git a/Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbKinematics.cs b/Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbKinematics.cs
+index b120f57..b4e2038 100644
+--- a/Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbKinematics.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbKinematics.cs
+@@ -385,6 +385,8 @@ namespace Neuralife.VirtualHand.UpperLimb
+         public Vector3 clavicleAxialRotationAxisBody;
+         public float upperArmLengthM;
+         public float forearmLengthM;
++        // Flexion of the captured bound pose relative to full elbow extension.
++        public float restElbowFlexionDeg;
+         public Vector3 neutralUpperDirectionBody;
+         public Vector3 neutralForearmDirectionBody;
+         public Vector3 upperArmSegmentVectorLocalM;
+@@ -405,6 +407,7 @@ namespace Neuralife.VirtualHand.UpperLimb
+             (side == SeatedHandSide.Left || side == SeatedHandSide.Right) &&
+             IsFinite(shoulderPositionBodyM) && IsFinite(upperArmLengthM) && upperArmLengthM > 0.001f &&
+             IsFinite(forearmLengthM) && forearmLengthM > 0.001f &&
++            IsFinite(restElbowFlexionDeg) && restElbowFlexionDeg >= 0f && restElbowFlexionDeg <= 180f &&
+             IsDirection(neutralUpperDirectionBody) && IsDirection(neutralForearmDirectionBody) &&
+             IsDirection(upperArmSegmentVectorLocalM) && IsDirection(forearmSegmentVectorLocalM) &&
+             Mathf.Abs(upperArmSegmentVectorLocalM.magnitude - upperArmLengthM) <= 0.005f &&
+@@ -549,6 +552,9 @@ namespace Neuralife.VirtualHand.UpperLimb
+         public string spatialFrame;
+         public string positionUnit;
+         public string angleUnit;
++        // 1: 0 degrees is full extension; positive values bend the elbow.
++        // 0 means a legacy trace whose zero is the captured bound-pose angle.
++        public int elbowFlexionConventionVersion;
+         public string jointIdentitySchema;
+         public SeatedHandSide side;
+         public long epoch;
+@@ -672,6 +678,8 @@ namespace Neuralife.VirtualHand.UpperLimb
+     {
+         public int schemaVersion = 2;
+         public string recordType = "upper_limb_pose_snapshot";
++        // 0 means a legacy captured-pose-relative elbow angle; capture writes the current extension-relative convention.
++        public int elbowFlexionConventionVersion;
+         public string savedAtUtc;
+         public UpperLimbJointAngles leftTarget;
+         public UpperLimbJointAngles rightTarget;
+@@ -697,6 +705,8 @@ namespace Neuralife.VirtualHand.UpperLimb
+         public bool hasConfidence;
+         public float confidence;
+         public UpperLimbJointAngles jointAngles;
++        // 0 means legacy captured-pose-relative elbow angles; 1 means anatomical extension-relative angles.
++        public int elbowFlexionConventionVersion;
+     }
+ 
+     [Serializable]
+@@ -777,6 +787,8 @@ namespace Neuralife.VirtualHand.UpperLimb
+     /// </summary>
+     public static class UpperLimbKinematics
+     {
++        // Existing bound-rig FK acceptance uses 1 mm position precision; this keeps pole convergence at that engineering scale.
++        public const float ElbowPoleConvergenceToleranceMeters = 0.001f;
+         const int DofCount = 7;
+         const int PoseTaskDimension = 6;
+         const int ElbowPoleTaskDimension = 2;
+@@ -996,8 +1008,18 @@ namespace Neuralife.VirtualHand.UpperLimb
+                 return invalid;
+ 
+             Vector3 solveTarget = reach.SolvedWristPositionMeters;
++            float maximumReach = geometry.upperArmLengthM + geometry.forearmLengthM;
++            bool lockElbowAtExtension = rom.elbowFlexion.minDeg <= 0f &&
++                rom.elbowFlexion.maxDeg >= 0f &&
++                maximumReach - reach.SolvedReachMeters <= SeatedArmSolver.ReachToleranceMeters;
+             UpperLimbJointAngles current = initial;
+             UpperLimbKinematicPose currentPose = initialPose;
++            if (lockElbowAtExtension)
++            {
++                current = rom.Clamp(current.With(3, 0f), out _);
++                if (!UpperLimbKinematics.TryForward(geometry, current, rom, out currentPose, out _))
++                    return invalid;
++            }
+             float damping = options.damping;
+             int iterations = 0;
+ 
+@@ -1008,7 +1030,8 @@ namespace Neuralife.VirtualHand.UpperLimb
+                     out double[] error, out float positionErrorM,
+                     out float orientationErrorDeg, out float elbowPoleResidualM);
+                 bool elbowPoleSatisfied = options.elbowPoleWeight <= 0f ||
+-                                          elbowPoleResidualM <= options.positionToleranceM;
++                    elbowPoleResidualM <= Mathf.Min(options.positionToleranceM,
++                        ElbowPoleConvergenceToleranceMeters);
+                 if (positionErrorM <= options.positionToleranceM &&
+                     orientationErrorDeg <= options.orientationToleranceDeg &&
+                     elbowPoleSatisfied)
+@@ -1048,6 +1071,8 @@ namespace Neuralife.VirtualHand.UpperLimb
+                         step += jacobian[row, dof] * taskStep[row];
+                     dofSteps[dof] = Math.Max(-maximumStepRad, Math.Min(maximumStepRad, step));
+                 }
++                if (lockElbowAtExtension)
++                    dofSteps[3] = 0.0;
+ 
+                 bool improved = false;
+                 UpperLimbJointAngles bestCandidate = current;
+@@ -1102,7 +1127,8 @@ namespace Neuralife.VirtualHand.UpperLimb
+                 out _, out float finalPositionError,
+                 out float finalOrientationError, out float finalElbowPoleResidual);
+             bool finalElbowPoleSatisfied = options.elbowPoleWeight <= 0f ||
+-                                           finalElbowPoleResidual <= options.positionToleranceM;
++                finalElbowPoleResidual <= Mathf.Min(options.positionToleranceM,
++                    ElbowPoleConvergenceToleranceMeters);
+             bool converged = finalPositionError <= options.positionToleranceM &&
+                              finalOrientationError <= options.orientationToleranceDeg &&
+                              finalElbowPoleSatisfied;
+diff --git a/Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbReplayPlayer.cs b/Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbReplayPlayer.cs
+index cb56427..ea562bc 100644
+--- a/Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbReplayPlayer.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbReplayPlayer.cs
+@@ -31,6 +31,7 @@ namespace Neuralife.VirtualHand.UpperLimb
+             public string originalSourceId;
+             public bool hasConfidence;
+             public float confidence;
++            public int elbowFlexionConventionVersion;
+             public UpperLimbJointAngles jointAngles;
+             public bool hasAssistance;
+             public UpperLimbJointAngles assistanceAngles;
+@@ -315,7 +316,8 @@ namespace Neuralife.VirtualHand.UpperLimb
+                 string.IsNullOrWhiteSpace(frame.sourceId) ||
+                 (frame.side != SeatedHandSide.Left && frame.side != SeatedHandSide.Right) ||
+                 frame.sequence <= 0 || !IsFiniteNonNegative(frame.timestampS) ||
+-                !frame.jointAngles.IsFinite ||
++                !frame.jointAngles.IsFinite || frame.elbowFlexionConventionVersion < 0 ||
++                frame.elbowFlexionConventionVersion > 1 ||
+                 (frame.hasConfidence && !IsValidConfidence(frame.confidence)))
+             {
+                 error = "The line does not satisfy the version-1/2 replay frame contract.";
+@@ -331,6 +333,7 @@ namespace Neuralife.VirtualHand.UpperLimb
+                 originalSourceId = frame.sourceId.Trim(),
+                 hasConfidence = frame.hasConfidence,
+                 confidence = frame.hasConfidence ? frame.confidence : 0f,
++                elbowFlexionConventionVersion = frame.elbowFlexionConventionVersion,
+                 jointAngles = frame.jointAngles
+             };
+             sequence = frame.sequence;
+@@ -358,6 +361,7 @@ namespace Neuralife.VirtualHand.UpperLimb
+                     !IsFinitePositive(frame.calibratedForearmLengthM))) ||
+                 !frame.hasPose || !frame.isValid ||
+                 (frame.side != SeatedHandSide.Left && frame.side != SeatedHandSide.Right) ||
++                frame.elbowFlexionConventionVersion < 0 || frame.elbowFlexionConventionVersion > 1 ||
+                 !IsFiniteNonNegative(frame.timestampS) || !frame.userInputAngles.IsFinite ||
+                 !IsValidHandControls(frame.finalHandControls20) ||
+                 (frame.hasAssistance && (!frame.assistanceAngles.IsFinite ||
+@@ -408,6 +412,7 @@ namespace Neuralife.VirtualHand.UpperLimb
+                 originalSourceId = hasOriginalInputMetadata ? originalSourceId.Trim() : string.Empty,
+                 hasConfidence = frame.hasConfidence,
+                 confidence = frame.hasConfidence ? frame.confidence : 0f,
++                elbowFlexionConventionVersion = frame.elbowFlexionConventionVersion,
+                 jointAngles = frame.userInputAngles,
+                 hasAssistance = frame.hasAssistance,
+                 assistanceAngles = frame.hasAssistance ? frame.assistanceAngles : default,
+@@ -572,6 +577,22 @@ namespace Neuralife.VirtualHand.UpperLimb
+ 
+         bool ApplyFrame(ReplaySample frame)
+         {
++            if (frame.elbowFlexionConventionVersion == 0)
++            {
++                if (!controller || !controller.bodyController ||
++                    !controller.bodyController.TryGetUpperLimbGeometry(
++                        frame.side, out UpperLimbArmGeometry geometry))
++                {
++                    _status = "Legacy replay cannot resolve a calibrated elbow reference for this side.";
++                    return false;
++                }
++                frame.jointAngles.elbowFlexionDeg += geometry.restElbowFlexionDeg;
++                if (!frame.jointAngles.IsFinite)
++                {
++                    _status = "Legacy replay elbow conversion produced a non-finite joint target.";
++                    return false;
++                }
++            }
+             bool clamped;
+             bool accepted = frame.hasAssistance
+                 ? controller.TrySetJointAnglesWithAssistance(
+diff --git a/Assets/VirtualHand/Tests/PlayMode/UpperLimbSingularityPlayModeTests.cs b/Assets/VirtualHand/Tests/PlayMode/UpperLimbSingularityPlayModeTests.cs
+new file mode 100644
+index 0000000..1b36b80
+--- /dev/null
++++ b/Assets/VirtualHand/Tests/PlayMode/UpperLimbSingularityPlayModeTests.cs
+@@ -0,0 +1,394 @@
++using System;
++using System.Collections;
++using System.Collections.Generic;
++using System.IO;
++using Neuralife.VirtualHand;
++using Neuralife.VirtualHand.Body;
++using Neuralife.VirtualHand.UpperLimb;
++using NUnit.Framework;
++using UnityEditor.SceneManagement;
++using UnityEngine;
++using UnityEngine.SceneManagement;
++using UnityEngine.TestTools;
++
++namespace Neuralife.VirtualHand.PlayTests
++{
++    public sealed class UpperLimbSingularityPlayModeTests
++    {
++        const string ScenePath = "Assets/VirtualHand/Experiments/UpperLimbCore/NeuralifeUpperLimbLab.unity";
++        const string BaselineCommit = "b37e91da3302b8ab2c724442a2b3580a6c91436b";
++        const float SingularBandM = 0.005f;
++
++        [UnityTest]
++        public IEnumerator ActualBoundElenaRigEntersAndRecoversFromNearExtensionWithoutBranchFlip()
++        {
++            yield return RunBoundSide(SeatedHandSide.Left, "left");
++            yield return RunBoundSide(SeatedHandSide.Right, "right");
++        }
++
++        IEnumerator RunBoundSide(SeatedHandSide side, string sideName)
++        {
++            yield return EditorSceneManager.LoadSceneInPlayMode(
++                ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
++            yield return null;
++
++            BilateralUpperLimbController controller = null;
++            for (int i = 0; i < 180 && !controller; i++)
++            {
++                controller = UnityEngine.Object.FindObjectOfType<BilateralUpperLimbController>();
++                if (!controller) yield return null;
++            }
++            Assert.That(controller, Is.Not.Null, "The saved Elena lab scene did not load its controller.");
++            for (int i = 0; i < 180 && !controller.IsReady; i++)
++                yield return null;
++            Assert.That(controller.IsReady, Is.True, controller.LastAdmissionError);
++            Assert.That(controller.SetTrunkMode(UpperLimbTrunkMode.FreeReference), Is.True);
++
++            FullBodyPoseController body = controller.bodyController;
++            Assert.That(body, Is.Not.Null);
++            Assert.That(body.TryGetUpperLimbGeometry(side, out UpperLimbArmGeometry geometry), Is.True);
++            Transform bodySpace = controller.bodySpace ? controller.bodySpace : body.transform;
++            Transform upperArm = side == SeatedHandSide.Left ? body.leftUpperArm : body.rightUpperArm;
++            Transform elbow = side == SeatedHandSide.Left ? body.leftElbow : body.rightElbow;
++            Transform wrist = side == SeatedHandSide.Left ? body.leftWrist : body.rightWrist;
++            Transform otherElbow = side == SeatedHandSide.Left ? body.rightElbow : body.leftElbow;
++            Transform otherWrist = side == SeatedHandSide.Left ? body.rightWrist : body.leftWrist;
++            Assert.That(upperArm && elbow && wrist && otherElbow && otherWrist, Is.True);
++            yield return null;
++
++            Vector3 otherElbowStartBodyM = UpperLimbCoordinateFrames.WorldToBodyPosition(
++                bodySpace, otherElbow.position);
++            Vector3 otherWristStartBodyM = UpperLimbCoordinateFrames.WorldToBodyPosition(
++                bodySpace, otherWrist.position);
++            UpperLimbJointAngles initial = side == SeatedHandSide.Left
++                ? controller.LeftCurrent : controller.RightCurrent;
++
++            float minReachRadialM = float.PositiveInfinity;
++            float minReachElbowFlexionDeg = controller.romProfile.elbowFlexion.minDeg;
++            float closestNonSingularAngleDeg = float.NaN;
++            float closestNonSingularRadialM = float.PositiveInfinity;
++            for (float angle = controller.romProfile.elbowFlexion.minDeg;
++                 angle <= controller.romProfile.elbowFlexion.maxDeg + 0.0001f;
++                 angle += 0.25f)
++            {
++                UpperLimbJointAngles candidate = initial.With(3, angle);
++                if (!UpperLimbKinematics.TryForward(geometry, candidate, controller.romProfile,
++                        out UpperLimbKinematicPose pose, out _))
++                    continue;
++                Vector3 axis = pose.wristPositionBodyM - pose.shoulderPositionBodyM;
++                Vector3 radial = Vector3.ProjectOnPlane(
++                    pose.elbowPositionBodyM - pose.shoulderPositionBodyM, axis);
++                float radialM = radial.magnitude;
++                if (radialM < minReachRadialM)
++                {
++                    minReachRadialM = radialM;
++                    minReachElbowFlexionDeg = angle;
++                }
++                if (radialM >= SingularBandM && radialM < closestNonSingularRadialM)
++                {
++                    closestNonSingularRadialM = radialM;
++                    closestNonSingularAngleDeg = angle;
++                }
++            }
++
++            var evidence = new NearExtensionEvidence
++            {
++                schemaVersion = 1,
++                sourceBaselineCommit = BaselineCommit,
++                scene = ScenePath,
++                side = sideName,
++                provenance = "Targets generated from captured Elena arm geometry and submitted through the existing BilateralUpperLimbController; simulated software input only.",
++                singularBandM = SingularBandM,
++                fkMinimumElbowRadialM = minReachRadialM,
++                fkMinimumElbowFlexionDeg = minReachElbowFlexionDeg,
++                neighboringElbowFlexionDeg = closestNonSingularAngleDeg,
++                neighboringFkElbowRadialM = closestNonSingularRadialM,
++                measuredUpperArmLengthM = geometry.upperArmLengthM,
++                measuredForearmLengthM = geometry.forearmLengthM,
++                expectedOppositeSideDriftMaximumM = 0.0001f,
++                expectedSegmentLengthDriftMaximumM = 0.001f,
++                expectedActualToTargetMaximumM = 0.025f,
++                expectedActualToFkMaximumM = 0.001f
++            };
++            if (!IsFinite(minReachRadialM) || minReachRadialM >= SingularBandM ||
++                !IsFinite(closestNonSingularAngleDeg))
++                evidence.failureReason = "FK ROM scan did not produce a near-extension sample and neighbor.";
++            SaveEvidence("evidence/R57/elena-near-extension-" + sideName + ".json", evidence);
++
++            Assert.That(IsFinite(minReachRadialM), Is.True,
++                sideName + " FK did not produce any finite ROM sample.");
++            Assert.That(minReachRadialM, Is.LessThan(SingularBandM),
++                sideName + " ROM did not contain an elbow-extension sample inside the inherited 5 mm engineering band; " +
++                "minimum radial=" + minReachRadialM.ToString("F6") + " m at " +
++                minReachElbowFlexionDeg.ToString("F2") + " degrees.");
++            Assert.That(IsFinite(closestNonSingularAngleDeg), Is.True,
++                sideName + " had no neighboring elbow configuration outside the singular band.");
++
++            var traceLines = new List<string>();
++            Action<UpperLimbMotionFrame> captureFrame = frame =>
++            {
++                if (frame.schemaVersion >= 4)
++                    traceLines.Add(JsonUtility.ToJson(frame));
++            };
++            Action<UpperLimbControlEvent> captureEvent = controlEvent =>
++                traceLines.Add(JsonUtility.ToJson(controlEvent));
++            controller.MotionFrameProduced += captureFrame;
++            controller.ControlEventProduced += captureEvent;
++
++            double previousTimestampS = 0.0;
++            Vector3 neighborApproachRadial = Vector3.zero;
++            Vector3 neighborRecoveryRadial = Vector3.zero;
++            float maximumSegmentLengthDriftM = 0f;
++            float maximumActualToTargetM = 0f;
++            float maximumActualToFkM = 0f;
++            for (int step = 0; step < 3; step++)
++            {
++                float elbowAngle = step == 1 ? minReachElbowFlexionDeg : closestNonSingularAngleDeg;
++                UpperLimbJointAngles requestedAngles = initial.With(3, elbowAngle);
++                Assert.That(UpperLimbKinematics.TryForward(geometry, requestedAngles,
++                    controller.romProfile, out UpperLimbKinematicPose targetPose, out _), Is.True);
++                bool accepted = controller.TrySetWristTarget(
++                    side, targetPose.wristPositionBodyM, targetPose.wristRotationBody,
++                    out UpperLimbIkResult ikResult);
++                var sample = new NearExtensionSample
++                {
++                    step = step,
++                    stage = step == 0 ? "approach" : step == 1 ? "near_extension" : "recovery",
++                    requestedElbowFlexionDeg = elbowAngle,
++                    targetWristBodyM = targetPose.wristPositionBodyM,
++                    commandAccepted = accepted,
++                    ikStatus = ikResult.status.ToString(),
++                    solvedElbowFlexionDeg = ikResult.jointAngles.elbowFlexionDeg,
++                    ikIterations = ikResult.iterations,
++                    ikPositionResidualM = ikResult.positionResidualM,
++                    ikOrientationResidualDeg = ikResult.orientationResidualDeg,
++                    ikElbowPoleResidualM = ikResult.elbowPoleResidualM
++                };
++                evidence.samples.Add(sample);
++                evidence.commandCount++;
++                if (accepted) evidence.acceptedCommandCount++;
++                else
++                {
++                    evidence.failureReason = controller.LastAdmissionError;
++                    break;
++                }
++
++                bool settled = false;
++                UpperLimbMotionFrame frame = default;
++                for (int frameIndex = 0; frameIndex < 1800; frameIndex++)
++                {
++                    yield return null;
++                    settled = controller.TryGetMotionFrame(side, out frame) &&
++                        frame.schemaVersion >= 4 && frame.hasKinematicReferencePose &&
++                        IsSettled(frame, ikResult.jointAngles);
++                    if (settled) break;
++                }
++                sample.settled = settled;
++                if (!settled)
++                {
++                    evidence.failureReason = "The bound rig did not settle on the " + sample.stage +
++                        " target; error='" + controller.LastAdmissionError + "'.";
++                    break;
++                }
++                evidence.settledCommandCount++;
++                sample.timestampS = frame.timestampS;
++                sample.revision = frame.revision;
++                if (sample.timestampS <= previousTimestampS)
++                    evidence.nonMonotonicTimestampCount++;
++                previousTimestampS = sample.timestampS;
++
++                Vector3 shoulderBodyM = UpperLimbCoordinateFrames.WorldToBodyPosition(
++                    bodySpace, upperArm.position);
++                Vector3 elbowBodyM = UpperLimbCoordinateFrames.WorldToBodyPosition(
++                    bodySpace, elbow.position);
++                Vector3 actualWristBodyM = UpperLimbCoordinateFrames.WorldToBodyPosition(
++                    bodySpace, wrist.position);
++                Vector3 reachAxis = actualWristBodyM - shoulderBodyM;
++                Vector3 actualElbowRadial = reachAxis.sqrMagnitude > 0.000001f
++                    ? Vector3.ProjectOnPlane(elbowBodyM - shoulderBodyM, reachAxis)
++                    : Vector3.zero;
++                sample.actualElbowRadialM = actualElbowRadial.magnitude;
++                sample.actualWristBodyM = actualWristBodyM;
++                sample.actualToRequestedWristM = Vector3.Distance(
++                    actualWristBodyM, targetPose.wristPositionBodyM);
++                sample.actualToFkWristM = Vector3.Distance(
++                    actualWristBodyM, frame.kinematicWristPositionBodyM);
++                sample.actualUpperArmLengthM = Vector3.Distance(shoulderBodyM, elbowBodyM);
++                sample.actualForearmLengthM = Vector3.Distance(elbowBodyM, actualWristBodyM);
++                sample.upperArmLengthDriftM = sample.actualUpperArmLengthM - geometry.upperArmLengthM;
++                sample.forearmLengthDriftM = sample.actualForearmLengthM - geometry.forearmLengthM;
++                sample.actualWristOrientationErrorDeg = Quaternion.Angle(
++                    frame.wristRotationBody, targetPose.wristRotationBody);
++                sample.oppositeElbowDriftM = Vector3.Distance(otherElbowStartBodyM,
++                    UpperLimbCoordinateFrames.WorldToBodyPosition(bodySpace, otherElbow.position));
++                sample.oppositeWristDriftM = Vector3.Distance(otherWristStartBodyM,
++                    UpperLimbCoordinateFrames.WorldToBodyPosition(bodySpace, otherWrist.position));
++                if (step == 0) neighborApproachRadial = actualElbowRadial;
++                if (step == 2) neighborRecoveryRadial = actualElbowRadial;
++                maximumSegmentLengthDriftM = Mathf.Max(maximumSegmentLengthDriftM,
++                    Mathf.Abs(sample.upperArmLengthDriftM), Mathf.Abs(sample.forearmLengthDriftM));
++                maximumActualToTargetM = Mathf.Max(maximumActualToTargetM,
++                    sample.actualToRequestedWristM);
++                maximumActualToFkM = Mathf.Max(maximumActualToFkM, sample.actualToFkWristM);
++                evidence.maximumActualElbowRadialM = Mathf.Max(
++                    evidence.maximumActualElbowRadialM, sample.actualElbowRadialM);
++                evidence.maximumOppositeSideDriftM = Mathf.Max(evidence.maximumOppositeSideDriftM,
++                    sample.oppositeElbowDriftM, sample.oppositeWristDriftM);
++
++                if (step == 1)
++                {
++                    string projectRoot = Directory.GetParent(Application.dataPath).FullName;
++                    string screenshotPath = Path.Combine(projectRoot,
++                        "evidence", "R57", "elena-near-extension-" + sideName + ".png");
++                    yield return new WaitForEndOfFrame();
++                    ScreenCapture.CaptureScreenshot(screenshotPath);
++                    yield return null;
++                }
++            }
++
++            if (neighborApproachRadial.sqrMagnitude > 0.000001f &&
++                neighborRecoveryRadial.sqrMagnitude > 0.000001f)
++            {
++                evidence.neighborRadialRecoveryDot = Vector3.Dot(
++                    neighborApproachRadial.normalized, neighborRecoveryRadial.normalized);
++                evidence.neighborRadialRecoveryAngleDeg = Vector3.Angle(
++                    neighborApproachRadial, neighborRecoveryRadial);
++            }
++            evidence.maximumSegmentLengthDriftM = maximumSegmentLengthDriftM;
++            evidence.maximumActualToRequestedWristM = maximumActualToTargetM;
++            evidence.maximumActualToFkWristM = maximumActualToFkM;
++            evidence.oppositeSideStayedFixed = evidence.maximumOppositeSideDriftM <
++                evidence.expectedOppositeSideDriftMaximumM;
++            evidence.passed = evidence.commandCount == 3 && evidence.acceptedCommandCount == 3 &&
++                evidence.settledCommandCount == 3 && evidence.nonMonotonicTimestampCount == 0 &&
++                evidence.samples.Count == 3 && evidence.samples[1].actualElbowRadialM < SingularBandM &&
++                evidence.neighborRadialRecoveryDot > 0f && evidence.oppositeSideStayedFixed &&
++                evidence.maximumSegmentLengthDriftM <= evidence.expectedSegmentLengthDriftMaximumM &&
++                evidence.maximumActualToRequestedWristM <= evidence.expectedActualToTargetMaximumM &&
++                evidence.maximumActualToFkWristM <= evidence.expectedActualToFkMaximumM;
++
++            controller.MotionFrameProduced -= captureFrame;
++            controller.ControlEventProduced -= captureEvent;
++            SaveTrace(traceLines, "evidence/R57/elena-near-extension-" + sideName + ".ndjson");
++            SaveEvidence("evidence/R57/elena-near-extension-" + sideName + ".json", evidence);
++
++            Assert.That(evidence.commandCount, Is.EqualTo(3), evidence.failureReason);
++            Assert.That(evidence.acceptedCommandCount, Is.EqualTo(3), evidence.failureReason);
++            Assert.That(evidence.settledCommandCount, Is.EqualTo(3), evidence.failureReason);
++            Assert.That(evidence.samples[1].actualElbowRadialM, Is.LessThan(SingularBandM),
++                sideName + " actual bound elbow did not enter the inherited 5 mm engineering band.");
++            Assert.That(evidence.samples[1].solvedElbowFlexionDeg, Is.EqualTo(0f).Within(0.01f),
++                sideName + " maximum-reach IK did not select the extension singularity branch.");
++            Assert.That(evidence.nonMonotonicTimestampCount, Is.EqualTo(0));
++            Assert.That(evidence.neighborRadialRecoveryDot, Is.GreaterThan(0f),
++                sideName + " recovered on the opposite elbow branch after the near-extension target.");
++            Assert.That(evidence.oppositeSideStayedFixed, Is.True,
++                sideName + " near-extension targets moved the opposite arm.");
++            Assert.That(evidence.maximumSegmentLengthDriftM,
++                Is.LessThanOrEqualTo(evidence.expectedSegmentLengthDriftMaximumM));
++            Assert.That(evidence.maximumActualToRequestedWristM,
++                Is.LessThanOrEqualTo(evidence.expectedActualToTargetMaximumM));
++            Assert.That(evidence.maximumActualToFkWristM,
++                Is.LessThanOrEqualTo(evidence.expectedActualToFkMaximumM));
++            Assert.That(evidence.passed, Is.True, evidence.failureReason);
++            Assert.That(traceLines.Count, Is.GreaterThan(0),
++                "The near-extension sequence emitted no motion-frame or control-event records.");
++        }
++
++        static bool IsSettled(UpperLimbMotionFrame frame, UpperLimbJointAngles target)
++        {
++            if (!frame.finalOutputAngles.ApproximatelyEquals(target, 1.5f))
++                return false;
++            for (int i = 0; i < 10; i++)
++                if (Mathf.Abs(frame.jointVelocityDegS.Get(i)) > 0.5f)
++                    return false;
++            return true;
++        }
++
++        static void SaveTrace(List<string> traceLines, string relativePath)
++        {
++            string projectRoot = Directory.GetParent(Application.dataPath).FullName;
++            string path = Path.Combine(projectRoot,
++                relativePath.Replace('/', Path.DirectorySeparatorChar));
++            Directory.CreateDirectory(Path.GetDirectoryName(path));
++            File.WriteAllLines(path, traceLines);
++        }
++
++        static void SaveEvidence(string relativePath, object value)
++        {
++            string projectRoot = Directory.GetParent(Application.dataPath).FullName;
++            string path = Path.Combine(projectRoot,
++                relativePath.Replace('/', Path.DirectorySeparatorChar));
++            Directory.CreateDirectory(Path.GetDirectoryName(path));
++            File.WriteAllText(path, JsonUtility.ToJson(value, true));
++        }
++
++        static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
++
++        [Serializable]
++        sealed class NearExtensionEvidence
++        {
++            public int schemaVersion;
++            public string sourceBaselineCommit;
++            public string scene;
++            public string side;
++            public string provenance;
++            public float singularBandM;
++            public float fkMinimumElbowRadialM;
++            public float fkMinimumElbowFlexionDeg;
++            public float neighboringElbowFlexionDeg;
++            public float neighboringFkElbowRadialM;
++            public float measuredUpperArmLengthM;
++            public float measuredForearmLengthM;
++            public float expectedOppositeSideDriftMaximumM;
++            public float expectedSegmentLengthDriftMaximumM;
++            public float expectedActualToTargetMaximumM;
++            public float expectedActualToFkMaximumM;
++            public int commandCount;
++            public int acceptedCommandCount;
++            public int settledCommandCount;
++            public int nonMonotonicTimestampCount;
++            public float maximumActualElbowRadialM;
++            public float neighborRadialRecoveryDot;
++            public float neighborRadialRecoveryAngleDeg;
++            public float maximumOppositeSideDriftM;
++            public float maximumSegmentLengthDriftM;
++            public float maximumActualToRequestedWristM;
++            public float maximumActualToFkWristM;
++            public bool oppositeSideStayedFixed;
++            public bool passed;
++            public string failureReason;
++            public List<NearExtensionSample> samples = new List<NearExtensionSample>();
++        }
++
++        [Serializable]
++        sealed class NearExtensionSample
++        {
++            public int step;
++            public string stage;
++            public float requestedElbowFlexionDeg;
++            public Vector3 targetWristBodyM;
++            public bool commandAccepted;
++            public bool settled;
++            public string ikStatus;
++            public float solvedElbowFlexionDeg;
++            public int ikIterations;
++            public float ikPositionResidualM;
++            public float ikOrientationResidualDeg;
++            public float ikElbowPoleResidualM;
++            public double timestampS;
++            public long revision;
++            public Vector3 actualWristBodyM;
++            public float actualElbowRadialM;
++            public float actualToRequestedWristM;
++            public float actualToFkWristM;
++            public float actualUpperArmLengthM;
++            public float actualForearmLengthM;
++            public float upperArmLengthDriftM;
++            public float forearmLengthDriftM;
++            public float actualWristOrientationErrorDeg;
++            public float oppositeElbowDriftM;
++            public float oppositeWristDriftM;
++        }
++    }
++}
+diff --git a/Assets/VirtualHand/Tests/PlayMode/UpperLimbSingularityPlayModeTests.cs.meta b/Assets/VirtualHand/Tests/PlayMode/UpperLimbSingularityPlayModeTests.cs.meta
+new file mode 100644
+index 0000000..e2eec82
+--- /dev/null
++++ b/Assets/VirtualHand/Tests/PlayMode/UpperLimbSingularityPlayModeTests.cs.meta
+@@ -0,0 +1,11 @@
++fileFormatVersion: 2
++guid: ac23d764750248b19af16b3092eb111c
++MonoImporter:
++  externalObjects: {}
++  serializedVersion: 2
++  defaultReferences: []
++  executionOrder: 0
++  icon: {instanceID: 0}
++  userData:
++  assetBundleName:
++  assetBundleVariant:
+diff --git a/Assets/VirtualHand/Tests/UpperLimbCoreTests.cs b/Assets/VirtualHand/Tests/UpperLimbCoreTests.cs
+index f7414de..0d002c8 100644
+--- a/Assets/VirtualHand/Tests/UpperLimbCoreTests.cs
++++ b/Assets/VirtualHand/Tests/UpperLimbCoreTests.cs
+@@ -769,8 +769,17 @@ namespace Neuralife.VirtualHand.Tests
+                     .SelectMany(root => root.GetComponentsInChildren<BilateralUpperLimbController>(true))
+                     .SingleOrDefault();
+                 Assert.That(controller, Is.Not.Null);
++                Assert.That(controller.bodyController.TryGetUpperLimbGeometry(
++                    SeatedHandSide.Left, out UpperLimbArmGeometry leftGeometry), Is.True);
++                Assert.That(controller.bodyController.TryGetUpperLimbGeometry(
++                    SeatedHandSide.Right, out UpperLimbArmGeometry rightGeometry), Is.True);
+                 CaptureControllerMotionFrame(controller, SeatedHandSide.Left);
+                 CaptureControllerMotionFrame(controller, SeatedHandSide.Right);
++                float expectedLegacyLeftUserFlexionDeg = 25f + leftGeometry.restElbowFlexionDeg;
++                float expectedLegacyLeftTargetFlexionDeg = Mathf.Clamp(30f + leftGeometry.restElbowFlexionDeg,
++                    controller.romProfile.elbowFlexion.minDeg, controller.romProfile.elbowFlexion.maxDeg);
++                float expectedLegacyLeftAssistanceFlexionDeg =
++                    expectedLegacyLeftTargetFlexionDeg - expectedLegacyLeftUserFlexionDeg;
+ 
+                 var handControls = new float[20];
+                 handControls[3] = 0.25f;
+@@ -790,6 +799,7 @@ namespace Neuralife.VirtualHand.Tests
+                     confidence = 0.73f,
+                     hasPose = true,
+                     isValid = true,
++                    elbowFlexionConventionVersion = 0,
+                     userInputAngles = new UpperLimbJointAngles { elbowFlexionDeg = 25f },
+                     hasAssistance = true,
+                     assistanceAngles = new UpperLimbJointAngles { elbowFlexionDeg = 5f },
+@@ -801,6 +811,7 @@ namespace Neuralife.VirtualHand.Tests
+                 secondFrame.timestampS = 0.2d;
+                 secondFrame.provenance = UpperLimbInputProvenance.Preset;
+                 secondFrame.originalProvenance = UpperLimbInputProvenance.Preset;
++                secondFrame.elbowFlexionConventionVersion = 1;
+                 secondFrame.sourceId = "RightPresetReplaySource";
+                 secondFrame.hasConfidence = false;
+                 secondFrame.confidence = 0f;
+@@ -816,7 +827,10 @@ namespace Neuralife.VirtualHand.Tests
+                 Assert.That(player.Play(), Is.True, player.Status);
+                 Assert.That(player.Step(), Is.True, player.Status);
+                 Assert.That(controller.inputProvenance, Is.EqualTo(UpperLimbInputProvenance.Replay));
+-                Assert.That(controller.leftTarget.elbowFlexionDeg, Is.EqualTo(30f).Within(0.001f));
++                Assert.That(controller.leftTarget.elbowFlexionDeg,
++                    Is.EqualTo(Mathf.Clamp(30f + leftGeometry.restElbowFlexionDeg,
++                        controller.romProfile.elbowFlexion.minDeg,
++                        controller.romProfile.elbowFlexion.maxDeg)).Within(0.001f));
+                 Assert.That(controller.GetHandControlValue(SeatedHandSide.Left, 3), Is.EqualTo(0.25f));
+                 Assert.That(controller.GetHandControlValue(SeatedHandSide.Left, 7), Is.EqualTo(0.75f));
+                 UpperLimbMotionFrame leftOutput = CaptureControllerMotionFrame(controller, SeatedHandSide.Left);
+@@ -825,8 +839,10 @@ namespace Neuralife.VirtualHand.Tests
+                 Assert.That(leftOutput.hasConfidence, Is.True);
+                 Assert.That(leftOutput.confidence, Is.EqualTo(0.73f).Within(0.0001f));
+                 Assert.That(leftOutput.hasAssistance, Is.True);
+-                Assert.That(leftOutput.userInputAngles.elbowFlexionDeg, Is.EqualTo(25f).Within(0.001f));
+-                Assert.That(leftOutput.assistanceAngles.elbowFlexionDeg, Is.EqualTo(5f).Within(0.001f));
++                Assert.That(leftOutput.userInputAngles.elbowFlexionDeg,
++                    Is.EqualTo(expectedLegacyLeftUserFlexionDeg).Within(0.001f));
++                Assert.That(leftOutput.assistanceAngles.elbowFlexionDeg,
++                    Is.EqualTo(expectedLegacyLeftAssistanceFlexionDeg).Within(0.001f));
+                 Assert.That(leftOutput.assistanceSourceId, Is.EqualTo("ReplayAssistTest"));
+                 UpperLimbMotionFrame rightBeforeSample = CaptureControllerMotionFrame(controller, SeatedHandSide.Right);
+                 Assert.That(rightBeforeSample.hasOriginalInputMetadata, Is.False);
+@@ -837,6 +853,8 @@ namespace Neuralife.VirtualHand.Tests
+                 Assert.That(player.NextFrameIndex, Is.EqualTo(1), "Resume must keep the next frame instead of restarting the trace.");
+                 Assert.That(player.IsPlaying, Is.True);
+                 Assert.That(player.Step(), Is.True, player.Status);
++                Assert.That(controller.rightTarget.elbowFlexionDeg, Is.EqualTo(25f).Within(0.001f),
++                    "Version 1 replay frames already use the anatomical extension-relative convention.");
+                 leftOutput = CaptureControllerMotionFrame(controller, SeatedHandSide.Left);
+                 Assert.That(leftOutput.originalProvenance, Is.EqualTo(UpperLimbInputProvenance.Simulated));
+                 Assert.That(leftOutput.originalSourceId, Is.EqualTo("UpperLimbReplayIntegrationTest"));
+@@ -886,6 +904,56 @@ namespace Neuralife.VirtualHand.Tests
+             }
+         }
+ 
++        [Test]
++        public void LegacyPoseSnapshotConvertsCapturedPoseRelativeElbowAnglesOnBoundRig()
++        {
++            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
++            try
++            {
++                BilateralUpperLimbController controller = scene.GetRootGameObjects()
++                    .SelectMany(root => root.GetComponentsInChildren<BilateralUpperLimbController>(true))
++                    .SingleOrDefault();
++                Assert.That(controller, Is.Not.Null);
++                CaptureControllerMotionFrame(controller, SeatedHandSide.Left);
++                CaptureControllerMotionFrame(controller, SeatedHandSide.Right);
++                Assert.That(controller.IsReady, Is.True, controller.LastAdmissionError);
++                Assert.That(controller.bodyController.TryGetUpperLimbGeometry(
++                    SeatedHandSide.Left, out UpperLimbArmGeometry leftGeometry), Is.True);
++                Assert.That(controller.bodyController.TryGetUpperLimbGeometry(
++                    SeatedHandSide.Right, out UpperLimbArmGeometry rightGeometry), Is.True);
++
++                var snapshot = new UpperLimbPoseSnapshot
++                {
++                    elbowFlexionConventionVersion = 0,
++                    leftTarget = new UpperLimbJointAngles { elbowFlexionDeg = 20f },
++                    rightTarget = new UpperLimbJointAngles { elbowFlexionDeg = 30f },
++                    leftHandControls20 = new float[20],
++                    rightHandControls20 = new float[20],
++                    trunkMode = controller.TrunkMode
++                };
++                Assert.That(controller.TryRestorePoseSnapshot(snapshot, out string error), Is.True, error);
++                Assert.That(controller.leftTarget.elbowFlexionDeg,
++                    Is.EqualTo(Mathf.Clamp(20f + leftGeometry.restElbowFlexionDeg,
++                        controller.romProfile.elbowFlexion.minDeg,
++                        controller.romProfile.elbowFlexion.maxDeg)).Within(0.001f));
++                Assert.That(controller.rightTarget.elbowFlexionDeg,
++                    Is.EqualTo(Mathf.Clamp(30f + rightGeometry.restElbowFlexionDeg,
++                        controller.romProfile.elbowFlexion.minDeg,
++                        controller.romProfile.elbowFlexion.maxDeg)).Within(0.001f));
++
++                snapshot.elbowFlexionConventionVersion = 1;
++                snapshot.leftTarget.elbowFlexionDeg = 41f;
++                snapshot.rightTarget.elbowFlexionDeg = 52f;
++                Assert.That(controller.TryRestorePoseSnapshot(snapshot, out error), Is.True, error);
++                Assert.That(controller.leftTarget.elbowFlexionDeg, Is.EqualTo(41f).Within(0.001f));
++                Assert.That(controller.rightTarget.elbowFlexionDeg, Is.EqualTo(52f).Within(0.001f));
++            }
++            finally
++            {
++                EditorSceneManager.CloseScene(scene, true);
++            }
++        }
++
+         static UpperLimbMotionFrame CaptureControllerMotionFrame(
+             BilateralUpperLimbController controller, SeatedHandSide side)
+         {
+@@ -988,6 +1056,8 @@ namespace Neuralife.VirtualHand.Tests
+                     out UpperLimbArmGeometry rightGeometry), Is.True);
+                 AssertNeutralRigFit(arm.bodyController, arm.bodySpace, SeatedHandSide.Right,
+                     rightGeometry);
++                Assert.That(arm.RefreshSpatialTargets(), Is.True,
++                    "Saved spatial markers must be recalculated from the current bound geometry before FK comparison.");
+                 Assert.That(UpperLimbKinematics.TryForward(leftGeometry, arm.leftSpatialGoalPose,
+                     arm.romProfile, out UpperLimbKinematicPose leftGoalPose, out _), Is.True);
+                 Assert.That(UpperLimbKinematics.TryForward(rightGeometry, arm.rightSpatialGoalPose,
+@@ -1473,6 +1543,7 @@ namespace Neuralife.VirtualHand.Tests
+                 Assert.That(controller.TrySetHandControl(SeatedHandSide.Left, 4, 0.44f), Is.True);
+                 UpperLimbPoseSnapshot snapshot = controller.CapturePoseSnapshot();
+                 Assert.That(snapshot.schemaVersion, Is.EqualTo(2));
++                Assert.That(snapshot.elbowFlexionConventionVersion, Is.EqualTo(1));
+                 Assert.That(snapshot.leftHandControls20.Length, Is.EqualTo(20));
+                 Assert.That(snapshot.rightHandControls20.Length, Is.EqualTo(20));
+                 snapshot.leftHandControls20[4] = 0f;
+@@ -1564,7 +1635,16 @@ namespace Neuralife.VirtualHand.Tests
+         static void AssertNeutralRigFit(FullBodyPoseController body, Transform bodySpace,
+             SeatedHandSide side, UpperLimbArmGeometry geometry)
+         {
+-            Assert.That(UpperLimbKinematics.TryForward(geometry, UpperLimbJointAngles.Neutral,
++            UpperLimbJointAngles extended = UpperLimbJointAngles.Neutral;
++            Assert.That(UpperLimbKinematics.TryForward(geometry, extended,
++                UpperLimbRomProfile.LabDefault, out UpperLimbKinematicPose extensionPose, out _), Is.True);
++            Vector3 extensionUpper = extensionPose.elbowPositionBodyM - extensionPose.shoulderPositionBodyM;
++            Vector3 extensionForearm = extensionPose.wristPositionBodyM - extensionPose.elbowPositionBodyM;
++            Assert.That(Vector3.Angle(extensionUpper, extensionForearm), Is.LessThan(0.1f),
++                side + " elbow-flexion zero must represent full extension.");
++
++            extended.elbowFlexionDeg = geometry.restElbowFlexionDeg;
++            Assert.That(UpperLimbKinematics.TryForward(geometry, extended,
+                 UpperLimbRomProfile.LabDefault, out UpperLimbKinematicPose pose, out _), Is.True);
+             Transform elbow = side == SeatedHandSide.Left ? body.leftElbow : body.rightElbow;
+             Transform wrist = side == SeatedHandSide.Left ? body.leftWrist : body.rightWrist;

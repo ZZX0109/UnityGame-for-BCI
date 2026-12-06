@@ -385,6 +385,8 @@ namespace Neuralife.VirtualHand.UpperLimb
         public Vector3 clavicleAxialRotationAxisBody;
         public float upperArmLengthM;
         public float forearmLengthM;
+        // Flexion of the captured bound pose relative to full elbow extension.
+        public float restElbowFlexionDeg;
         public Vector3 neutralUpperDirectionBody;
         public Vector3 neutralForearmDirectionBody;
         public Vector3 upperArmSegmentVectorLocalM;
@@ -405,6 +407,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             (side == SeatedHandSide.Left || side == SeatedHandSide.Right) &&
             IsFinite(shoulderPositionBodyM) && IsFinite(upperArmLengthM) && upperArmLengthM > 0.001f &&
             IsFinite(forearmLengthM) && forearmLengthM > 0.001f &&
+            IsFinite(restElbowFlexionDeg) && restElbowFlexionDeg >= 0f && restElbowFlexionDeg <= 180f &&
             IsDirection(neutralUpperDirectionBody) && IsDirection(neutralForearmDirectionBody) &&
             IsDirection(upperArmSegmentVectorLocalM) && IsDirection(forearmSegmentVectorLocalM) &&
             Mathf.Abs(upperArmSegmentVectorLocalM.magnitude - upperArmLengthM) <= 0.005f &&
@@ -549,6 +552,9 @@ namespace Neuralife.VirtualHand.UpperLimb
         public string spatialFrame;
         public string positionUnit;
         public string angleUnit;
+        // 1: 0 degrees is full extension; positive values bend the elbow.
+        // 0 means a legacy trace whose zero is the captured bound-pose angle.
+        public int elbowFlexionConventionVersion;
         public string jointIdentitySchema;
         public SeatedHandSide side;
         public long epoch;
@@ -672,6 +678,8 @@ namespace Neuralife.VirtualHand.UpperLimb
     {
         public int schemaVersion = 2;
         public string recordType = "upper_limb_pose_snapshot";
+        // 0 means a legacy captured-pose-relative elbow angle; capture writes the current extension-relative convention.
+        public int elbowFlexionConventionVersion;
         public string savedAtUtc;
         public UpperLimbJointAngles leftTarget;
         public UpperLimbJointAngles rightTarget;
@@ -697,6 +705,8 @@ namespace Neuralife.VirtualHand.UpperLimb
         public bool hasConfidence;
         public float confidence;
         public UpperLimbJointAngles jointAngles;
+        // 0 means legacy captured-pose-relative elbow angles; 1 means anatomical extension-relative angles.
+        public int elbowFlexionConventionVersion;
     }
 
     [Serializable]
@@ -777,6 +787,8 @@ namespace Neuralife.VirtualHand.UpperLimb
     /// </summary>
     public static class UpperLimbKinematics
     {
+        // Existing bound-rig FK acceptance uses 1 mm position precision; this keeps pole convergence at that engineering scale.
+        public const float ElbowPoleConvergenceToleranceMeters = 0.001f;
         const int DofCount = 7;
         const int PoseTaskDimension = 6;
         const int ElbowPoleTaskDimension = 2;
@@ -996,8 +1008,18 @@ namespace Neuralife.VirtualHand.UpperLimb
                 return invalid;
 
             Vector3 solveTarget = reach.SolvedWristPositionMeters;
+            float maximumReach = geometry.upperArmLengthM + geometry.forearmLengthM;
+            bool lockElbowAtExtension = rom.elbowFlexion.minDeg <= 0f &&
+                rom.elbowFlexion.maxDeg >= 0f &&
+                maximumReach - reach.SolvedReachMeters <= SeatedArmSolver.ReachToleranceMeters;
             UpperLimbJointAngles current = initial;
             UpperLimbKinematicPose currentPose = initialPose;
+            if (lockElbowAtExtension)
+            {
+                current = rom.Clamp(current.With(3, 0f), out _);
+                if (!UpperLimbKinematics.TryForward(geometry, current, rom, out currentPose, out _))
+                    return invalid;
+            }
             float damping = options.damping;
             int iterations = 0;
 
@@ -1008,7 +1030,8 @@ namespace Neuralife.VirtualHand.UpperLimb
                     out double[] error, out float positionErrorM,
                     out float orientationErrorDeg, out float elbowPoleResidualM);
                 bool elbowPoleSatisfied = options.elbowPoleWeight <= 0f ||
-                                          elbowPoleResidualM <= options.positionToleranceM;
+                    elbowPoleResidualM <= Mathf.Min(options.positionToleranceM,
+                        ElbowPoleConvergenceToleranceMeters);
                 if (positionErrorM <= options.positionToleranceM &&
                     orientationErrorDeg <= options.orientationToleranceDeg &&
                     elbowPoleSatisfied)
@@ -1048,6 +1071,8 @@ namespace Neuralife.VirtualHand.UpperLimb
                         step += jacobian[row, dof] * taskStep[row];
                     dofSteps[dof] = Math.Max(-maximumStepRad, Math.Min(maximumStepRad, step));
                 }
+                if (lockElbowAtExtension)
+                    dofSteps[3] = 0.0;
 
                 bool improved = false;
                 UpperLimbJointAngles bestCandidate = current;
@@ -1102,7 +1127,8 @@ namespace Neuralife.VirtualHand.UpperLimb
                 out _, out float finalPositionError,
                 out float finalOrientationError, out float finalElbowPoleResidual);
             bool finalElbowPoleSatisfied = options.elbowPoleWeight <= 0f ||
-                                           finalElbowPoleResidual <= options.positionToleranceM;
+                finalElbowPoleResidual <= Mathf.Min(options.positionToleranceM,
+                    ElbowPoleConvergenceToleranceMeters);
             bool converged = finalPositionError <= options.positionToleranceM &&
                              finalOrientationError <= options.orientationToleranceDeg &&
                              finalElbowPoleSatisfied;

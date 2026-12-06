@@ -21,7 +21,8 @@ namespace Neuralife.VirtualHand
         private const float MinimumArmLengthMeters = 0.0001f;
         private const float DirectionEpsilonMeters = 0.000001f;
         private const float PoleProjectionEpsilonSquared = 0.000001f;
-        private const float ReachToleranceMeters = 0.00001f;
+        /// <summary>Shared 10 µm reach-classification tolerance used by the upper-limb singularity handling.</summary>
+        public const float ReachToleranceMeters = 0.00001f;
 
         public struct Solution
         {

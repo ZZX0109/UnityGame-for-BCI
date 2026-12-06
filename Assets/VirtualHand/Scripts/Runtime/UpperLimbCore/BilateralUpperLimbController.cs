@@ -193,6 +193,16 @@ namespace Neuralife.VirtualHand.UpperLimb
                 _hasTrunkReferenceFrame = _trunkReferenceFrame.IsFinite;
             }
             RefreshSpatialTargets();
+            if (applyNaturalSeatedPoseOnStart)
+            {
+                // Preserve the captured seated pose while the public elbow angle now uses 0 = extension.
+                if (bodyController.TryGetUpperLimbGeometry(
+                        SeatedHandSide.Left, out UpperLimbArmGeometry leftGeometry))
+                    leftTarget.elbowFlexionDeg = leftGeometry.restElbowFlexionDeg;
+                if (bodyController.TryGetUpperLimbGeometry(
+                        SeatedHandSide.Right, out UpperLimbArmGeometry rightGeometry))
+                    rightTarget.elbowFlexionDeg = rightGeometry.restElbowFlexionDeg;
+            }
             _leftCurrent = romProfile.Clamp(leftTarget, out _);
             _rightCurrent = romProfile.Clamp(rightTarget, out _);
             _leftUserInputTarget = _leftCurrent;
@@ -795,8 +805,16 @@ namespace Neuralife.VirtualHand.UpperLimb
         public bool RecoverToNeutral()
         {
             ResumeMotion();
+            UpperLimbJointAngles leftNeutral = UpperLimbJointAngles.Neutral;
+            UpperLimbJointAngles rightNeutral = UpperLimbJointAngles.Neutral;
+            if (bodyController && bodyController.TryGetUpperLimbGeometry(
+                    SeatedHandSide.Left, out UpperLimbArmGeometry leftGeometry))
+                leftNeutral.elbowFlexionDeg = leftGeometry.restElbowFlexionDeg;
+            if (bodyController && bodyController.TryGetUpperLimbGeometry(
+                    SeatedHandSide.Right, out UpperLimbArmGeometry rightGeometry))
+                rightNeutral.elbowFlexionDeg = rightGeometry.restElbowFlexionDeg;
             bool accepted = TrySetBilateralJointAngles(
-                UpperLimbJointAngles.Neutral, UpperLimbJointAngles.Neutral, out _, out _);
+                leftNeutral, rightNeutral, out _, out _);
             if (accepted)
                 EmitControlEvent(UpperLimbControlEventKind.SafeRecoveryRequested, SeatedHandSide.Unspecified,
                     true, "Safe recovery trajectory to the calibrated neutral joint pose was requested.");
@@ -820,6 +838,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             EnsureHandControlArrays();
             return new UpperLimbPoseSnapshot
             {
+                elbowFlexionConventionVersion = 1,
                 savedAtUtc = DateTime.UtcNow.ToString("o"),
                 leftTarget = _leftCurrent,
                 rightTarget = _rightCurrent,
@@ -839,6 +858,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 return false;
             }
             if (snapshot == null || (snapshot.schemaVersion != 1 && snapshot.schemaVersion != 2) ||
+                snapshot.elbowFlexionConventionVersion < 0 || snapshot.elbowFlexionConventionVersion > 1 ||
                 (snapshot.schemaVersion == 1 &&
                  (HasClavicleInput(snapshot.leftTarget) || HasClavicleInput(snapshot.rightTarget))) ||
                 !snapshot.leftTarget.IsFinite || !snapshot.rightTarget.IsFinite ||
@@ -857,16 +877,37 @@ namespace Neuralife.VirtualHand.UpperLimb
                 return false;
             }
 
-            UpperLimbJointAngles left = romProfile.Clamp(snapshot.leftTarget, out _);
-            UpperLimbJointAngles right = romProfile.Clamp(snapshot.rightTarget, out _);
+            UpperLimbJointAngles savedLeft = snapshot.leftTarget;
+            UpperLimbJointAngles savedRight = snapshot.rightTarget;
+            if (snapshot.elbowFlexionConventionVersion == 0)
+            {
+                if (!bodyController.TryGetUpperLimbGeometry(
+                        SeatedHandSide.Left, out UpperLimbArmGeometry leftGeometry) ||
+                    !bodyController.TryGetUpperLimbGeometry(
+                        SeatedHandSide.Right, out UpperLimbArmGeometry rightGeometry))
+                {
+                    error = "Legacy pose snapshot could not resolve calibrated elbow references; no state was changed.";
+                    return false;
+                }
+                savedLeft.elbowFlexionDeg += leftGeometry.restElbowFlexionDeg;
+                savedRight.elbowFlexionDeg += rightGeometry.restElbowFlexionDeg;
+                if (!savedLeft.IsFinite || !savedRight.IsFinite)
+                {
+                    error = "Legacy pose snapshot elbow conversion produced a non-finite target; no state was changed.";
+                    return false;
+                }
+            }
+
+            UpperLimbJointAngles left = romProfile.Clamp(savedLeft, out _);
+            UpperLimbJointAngles right = romProfile.Clamp(savedRight, out _);
             leftTarget = left;
             rightTarget = right;
             bool leftAssistanceChanged = StoreJointInputMetadata(
                 SeatedHandSide.Left, left, default, string.Empty);
             bool rightAssistanceChanged = StoreJointInputMetadata(
                 SeatedHandSide.Right, right, default, string.Empty);
-            _leftLimitMask = romProfile.GetLimitMask(snapshot.leftTarget);
-            _rightLimitMask = romProfile.GetLimitMask(snapshot.rightTarget);
+            _leftLimitMask = romProfile.GetLimitMask(savedLeft);
+            _rightLimitMask = romProfile.GetLimitMask(savedRight);
             _leftReady = _rightReady = true;
             _leftHasIkTarget = _rightHasIkTarget = false;
             _leftIkResult = _rightIkResult = default;
@@ -1363,6 +1404,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 spatialFrame = "UnityWorld(+Y-up,+Z-forward)",
                 positionUnit = "m",
                 angleUnit = "deg",
+                elbowFlexionConventionVersion = 1,
                 jointIdentitySchema = "shoulder_flexion,shoulder_abduction,shoulder_rotation,elbow_flexion,forearm_pronation,wrist_flexion,wrist_deviation,clavicle_protraction,clavicle_elevation,clavicle_axial_rotation",
                 side = side,
                 epoch = epoch,
