@@ -546,7 +546,7 @@ namespace Neuralife.VirtualHand.PlayTests
             Transform lMiddle01 = FindBone(_left, "middle_01");
             Transform lMiddle02 = FindBone(_left, "middle_02");
             Transform lMiddle03 = FindBone(_left, "middle_03");
-            Transform lPalm = FindBone(_left, "hand.R.001");
+            Transform lPalm = FindBone(_left, "hand.R.001_011");
             var leftProfile = leftDriver.nativeProfile;
             float expectedPalmWeight = (leftDriver.LastControls[4] +
                 leftDriver.LastControls[8] + leftDriver.LastControls[12] +
