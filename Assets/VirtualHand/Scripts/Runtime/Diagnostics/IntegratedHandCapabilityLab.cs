@@ -133,9 +133,14 @@ namespace Neuralife.VirtualHand.Diagnostics
                             e.Point, keyboardBoard,
                             out VirtualKeyboardGeometry.Candidate candidate))
                         continue; // off-board contact: nothing to type
+                    // r4 (review hour07): the ingress's HandleContactDown
+                    // contract takes BOARD-LOCAL metres (u=X, v=Z, n=Y).
+                    // The event point is WORLD space — r2/r3 only worked
+                    // because the lab board sat at the origin. Convert.
+                    Vector3 boardLocal = keyboardBoard.InverseTransformPoint(e.Point);
                     long episode = _nextKeyboardEpisodeId++;
                     if (keyboardIngress.HandleContactDown(
-                            episode, mapped.Value, candidate.Key, e.Point))
+                            episode, mapped.Value, candidate.Key, boardLocal))
                     {
                         liveKeyboardEpisodes[slot] = episode;
                         TypedCharacterCount++;
@@ -153,7 +158,10 @@ namespace Neuralife.VirtualHand.Diagnostics
                 {
                     if (liveKeyboardEpisodes[slot] == NoLiveKeyboardEpisode)
                         continue;
-                    keyboardIngress.HandleContactUp(
+                    // r4 (review hour07): Cancel is a DISTINCT terminal, not
+                    // a disguised Up — it takes the ingress's dedicated
+                    // cancelled path (its own counter and buffer state).
+                    keyboardIngress.HandleContactCancel(
                         liveKeyboardEpisodes[slot], mapped.Value);
                     liveKeyboardEpisodes[slot] = NoLiveKeyboardEpisode;
                 }
@@ -231,12 +239,12 @@ namespace Neuralife.VirtualHand.Diagnostics
             // rendered by UpdateTexts (which owns the status line).
             _resetReason = reason;
             // r3 (review hour06): tracking loss / epoch change also CLOSES
-            // every live keyboard episode through the ingress's cancelled
-            // path — a queued episode can never be flushed after loss.
+            // every live keyboard episode. r4 (review hour07): through the
+            // ingress's CANCELLED path (its own counter), never a normal Up.
             for (int i = 0; i < liveKeyboardEpisodes.Length; i++)
             {
                 if (liveKeyboardEpisodes[i] == NoLiveKeyboardEpisode) continue;
-                keyboardIngress.HandleContactUp(
+                keyboardIngress.HandleContactCancel(
                     liveKeyboardEpisodes[i], (KeyboardLab.Finger)i);
                 liveKeyboardEpisodes[i] = NoLiveKeyboardEpisode;
             }

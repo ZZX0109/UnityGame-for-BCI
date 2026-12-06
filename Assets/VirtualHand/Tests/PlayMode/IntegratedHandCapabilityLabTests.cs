@@ -7,6 +7,10 @@
 //   - one shared confirmed batch feeds markers AND the keyboard consumer;
 //   - a confirmed Down on the board types a character in the SAME frame;
 //   - tracking loss flags the reset.
+// r4 (review hour07): SetUp REOPENS THE COMMITTED scene file through
+// EditorSceneManager.LoadSceneAsyncInPlayMode (the repo-proven pattern from
+// FullBodyStreetCrossingTests) instead of re-assembling its content — the
+// tests below run against the exact scene bytes that ship.
 using System.Collections;
 using System.Reflection;
 using UnityEngine.SceneManagement;
@@ -24,7 +28,6 @@ namespace Neuralife.VirtualHand.Tests
 {
     public class IntegratedHandCapabilityLabTests
     {
-        GameObject _go;
         GameObject _sourceGo;
         IntegratedHandCapabilityLab _lab;
         VirtualHandHost _host;
@@ -36,70 +39,63 @@ namespace Neuralife.VirtualHand.Tests
         [UnitySetUp]
         public IEnumerator SetUp()
         {
-            // r2: UTF wraps its own InitTestScene and rejects/defers
-            // LoadScene, so the saved scene's CONTENT is assembled here with
-            // the same builder wiring; the serialized bindings of the saved
-            // scene file are asserted separately in EditMode
-            // (IntegratedLabSceneBindingTests).
-            _go = new GameObject("integrated-lab");
-            _host = _go.AddComponent<VirtualHandHost>();
-            _router = _go.AddComponent<HandInputRouter>();
-            _host.inputRouter = _router;
-            _lab = _go.AddComponent<IntegratedHandCapabilityLab>();
-            _lab.host = _host;
-            _lab.inputRouter = _router;
-            _lab.keyboardIngress = _go.AddComponent<KeyboardContactIngress>();
-            var board = new GameObject("CanonicalKeyboardBoard");
-            _lab.keyboardBoard = board.transform;
-            var status = new GameObject("status").AddComponent<TextMesh>();
-            _lab.statusText = status;
-            var text = new GameObject("text").AddComponent<TextMesh>();
-            _lab.keyboardTextDisplay = text;
-            var markers = new Transform[16];
-            for (int i = 0; i < 16; i++)
-            {
-                var marker = new GameObject("m" + i);
-                marker.SetActive(false);
-                markers[i] = marker.transform;
-            }
-            _lab.regionEventMarkers = markers;
+            // r4 (review hour07): the tests run against the COMMITTED scene
+            // file — LoadSceneAsyncInPlayMode loads it even though UTF
+            // defers plain SceneManager.LoadScene; every test reopens it in
+            // SetUp, so no state leaks between tests.
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(
+                "Assets/VirtualHand/Scenes/Diagnostics/IntegratedHandCapabilityLab.unity",
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            yield return null;
 
-            // arm the authorized route: declared synthetic source -> provider
-            // -> ConfigureTrackedReplay on the ONE router
-            _source = new FakeJointSource();
-            _clock = new ManualHandStreamClock();
-            _provider = _go.AddComponent<XRHandsPoseProvider>();
-            _provider.SetStreamClock(_clock);
-            _provider.SetSource(_source);
-            var left = Load("ElenaHand_L");
-            var right = Load("ElenaHand_R");
-            _router.ConfigureTrackedReplay(_provider, left, right);
-            _host.SetTrackedSource(_source, trustedDevice: false);
-            _host.AuthorizeDeterministicReplayContacts(true);
-            yield return null;
-            yield return null;
-            RouteOneFrame();
-            yield return null;
+            _lab = Object.FindObjectOfType<IntegratedHandCapabilityLab>();
+            Assert.That(_lab, Is.Not.Null,
+                "the committed scene carries the orchestrator");
             _host = _lab.host;
             _router = _lab.inputRouter;
-            Assert.That(_host, Is.Not.Null);
-            Assert.That(_router, Is.Not.Null);
+            Assert.That(_host, Is.Not.Null,
+                "the saved scene wires the ONE host");
+            Assert.That(_router, Is.Not.Null,
+                "the saved scene wires the router backing that host");
             Assert.That(_lab.keyboardIngress, Is.Not.Null,
                 "the keyboard ingress is wired in the saved scene");
             Assert.That(_lab.keyboardBoard, Is.Not.Null,
                 "the canonical board is wired in the saved scene");
+            Assert.That(_lab.regionEventMarkers.Length, Is.EqualTo(16),
+                "16 region markers ship in the saved scene");
 
-            // arm the scene's OWN host/router with the declared synthetic
-            // source through the scene's OWN provider
-            _sourceGo = new GameObject("r2-source");
+            // arm the scene's OWN chain: the saved prefab's router already
+            // carries a serialized trackedSource provider and its
+            // ControllerHandPair, so the tests reuse THAT provider and only
+            // point it at the declared fake source — no Configure* call
+            // (both refuse a used router by design).
+            _sourceGo = new GameObject("r4-source");
             _source = new FakeJointSource();
             _clock = new ManualHandStreamClock();
-            _provider = _sourceGo.AddComponent<XRHandsPoseProvider>();
+            _provider = _router.TrackedSource;
+            Assert.That(_provider, Is.Not.Null,
+                "the saved prefab's router ships with its tracked provider");
             _provider.SetStreamClock(_clock);
             _provider.SetSource(_source);
             _host.SetTrackedSource(_source, trustedDevice: false);
             _host.AuthorizeDeterministicReplayContacts(true);
+
+            // Presentation-layer arming. The pair's wrist bootstrap is the
+            // production display gate: ControllerHandPair.RenderMeasured
+            // derives the wrist pose from the router (epoch-0 bootstrap from
+            // the provider's accepted frame) and LIGHTS the rig root — but
+            // only when a tracking origin exists. The lab scene ships
+            // without one (trackingOrigin: 0, no parent), so the first
+            // Update pass would instead HideVisuals() the rig root forever.
+            // Give the pair a tracking origin (the hands root itself, like
+            // an integrator would) and the production path lights both rigs.
+            var handsRoot = _host.transform;
+            foreach (var pairComponent in handsRoot.GetComponentsInChildren<ControllerHandPair>(true))
+                pairComponent.trackingOrigin = handsRoot;
             yield return null;
+            yield return null;
+            RouteOneFrame();
             yield return null;
         }
 
@@ -215,6 +211,66 @@ namespace Neuralife.VirtualHand.Tests
                 "tracking loss closes every live keyboard episode");
         }
 
+        [UnityTest]
+        public IEnumerator SavedScene_TrackingLoss_TypesNonemptyText_ThenCancels()
+        {
+            // r4 (review hour07): the LOSS test against the COMMITTED scene,
+            // with a NONEMPTY typed result before the boundary.
+            yield return SubmitConfirmedDown("A");
+            yield return null;
+            Assert.That(_lab.keyboardIngress.Text, Is.Not.Empty,
+                "the committed scene typed a nonempty line before loss");
+            Assert.That(_lab.KeyboardLiveEpisodeCount(), Is.EqualTo(1));
+            int confirmedBefore = _lab.keyboardIngress.ConfirmedCount;
+
+            _source.Running = false;
+            _clock.AdvanceBy(2.0);
+            yield return null;
+            yield return null;
+
+            Assert.That(_lab.ResetFlagged, Is.True,
+                "tracking loss flagged the reset");
+            Assert.That(_lab.KeyboardLiveEpisodeCount(), Is.EqualTo(0),
+                "the loss cancelled the live hold");
+            Assert.That(_lab.keyboardIngress.CancelledCount, Is.EqualTo(1),
+                "the close went through the CANCELLED path (distinct counter), not Up");
+            Assert.That(_lab.keyboardIngress.ConfirmedCount,
+                Is.EqualTo(confirmedBefore),
+                "Cancel never re-confirms; the Down count is untouched");
+            Assert.That(_lab.keyboardIngress.Text, Is.Not.Empty,
+                "Cancel releases the hold; it does not rewrite typed history");
+        }
+
+        [UnityTest]
+        public IEnumerator SavedScene_CancelPath_DistinctFromUp()
+        {
+            // r4 (review hour07): the SAME committed scene distinguishes the
+            // two terminals. Up path: Down -> Up commits and counts NO
+            // cancellation. Cancel path: Down -> loss-close counts exactly
+            // one cancellation. Only the Cancel counter discriminates them.
+            yield return SubmitConfirmedDown("A");
+            yield return null;
+            yield return SubmitConfirmedUp();
+            yield return null;
+            yield return null;
+            Assert.That(_lab.keyboardIngress.CancelledCount, Is.EqualTo(0),
+                "a normal Up never bumps the cancelled counter");
+            Assert.That(_lab.KeyboardLiveEpisodeCount(), Is.EqualTo(0),
+                "the Up closed the episode");
+
+            // New episode, then close it through the cancelled path.
+            yield return SubmitConfirmedDown("A");
+            yield return null;
+            Assert.That(_lab.KeyboardLiveEpisodeCount(), Is.EqualTo(1),
+                "the second Down opened a fresh episode");
+            _source.Running = false;
+            _clock.AdvanceBy(2.0);
+            yield return null;
+            yield return null;
+            Assert.That(_lab.keyboardIngress.CancelledCount, Is.EqualTo(1),
+                "exactly one cancellation was counted for the second episode");
+        }
+
         /// <summary>Feeds the confirmed EXIT sample for the same right-index
         /// episode the Down opened (separation frame + exit threshold).</summary>
         IEnumerator SubmitConfirmedUp()
@@ -302,15 +358,6 @@ namespace Neuralife.VirtualHand.Tests
             _clock.AdvanceBy(1d / 60d);
             _provider.PollFromSource();
             _router.RouteInputForTesting(1f / 60f, Time.frameCount);
-        }
-
-        HandRigDriver Load(string name)
-        {
-            var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
-                "Assets/VirtualHand/Prefabs/ElenaFF/" + name + ".prefab");
-            Assert.That(prefab, Is.Not.Null);
-            return Object.Instantiate(prefab, _go.transform)
-                .GetComponentInChildren<HandRigDriver>(true);
         }
     }
 
