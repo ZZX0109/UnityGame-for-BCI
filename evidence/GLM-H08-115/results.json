@@ -1,20 +1,30 @@
 {
-  "task": "GLM-H08-115",
-  "round": "r3",
-  "generated_utc": "2026-12-06T10:49:15.206173+00:00",
-  "suites": [
-    {
-      "name": "playmode_targeted",
-      "total": 3,
-      "passed": 3,
-      "failed": 0,
-      "sha256": "376b7eed9b29d0a6"
-    }
-  ],
-  "hour18_rework_closure": {
-    "nonzero_push_recorded": "trace now carries 6 push entries (bounded 12 N at the confirmed contact point on the door free edge, gate angle 68.96->48.03 deg across them)",
-    "counterfactual": "NoContactNoDrag_DoorDoesNotMove_Counterfactual: settle-first then 6 frames rest-band assertion (<=0.5 deg) + zero push entries without contact",
-    "refusal_noise": "identical consecutive refusals deduped per object (trace refusals 147 -> 4)",
-    "gui_inferred_label": "GUI samples remain InferredContact (software simulation, never real collision)"
+ "task": "GLM-H08-115",
+ "round": "r4",
+ "platform": "PlayMode",
+ "unity": "2022.3.62f3c1 batchmode",
+ "filter": "Neuralife.VirtualHand.Tests.ConstrainedObjectLabTests",
+ "runs": {
+  "batchmode": {
+   "total": 3,
+   "passed": 3,
+   "failed": 0
+  },
+  "batchmode_nographics_independent": {
+   "total": 3,
+   "passed": 3,
+   "failed": 0
+  },
+  "editmode_regression": {
+   "total": 740,
+   "passed": 740,
+   "failed": 0
   }
+ },
+ "review_fixes": [
+  "hour19: independent batchmode runs measured door angle 0.00 -> 0.00 (delta 0.00035 deg) — author-only repro",
+  "root cause chain: (a) the world-anchored HingeJoint froze its anchor at CREATION, dragging the door back to its authored spot after the test moved it — ResetObjects now RE-ANCHORS the joint (connectedBody==null -> connectedAnchor is WORLD space) to the current pose; (b) the -X drag at the free edge had ZERO Y-axis torque (pure axial shove) and the -Z drag torqued OUTSIDE the 0..75 limit where the joint blocks everything — the drive is now +Z (in-limit torque); (c) Time.fixedDeltaTime locked at 0.02 and every displacement waits for its own physics step (frame-rate independent), and the start angle is sampled only after the hinge settles",
+  "assertions: >=6 non-zero authorized pushes AND angle delta > 0.5 deg AND the no-contact counterfactual stays within the rest band with zero pushes; GUI InferredContact remains labelled software-simulation"
+ ],
+ "provenance": "CONFIGURED_SOFTWARE_PROFILE — software simulation only; no user measurement; no force claim"
 }

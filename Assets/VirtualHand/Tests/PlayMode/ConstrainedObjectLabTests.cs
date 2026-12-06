@@ -123,22 +123,76 @@ namespace Neuralife.VirtualHand.Tests
             // ---- HINGE via GUI chain: confirm ON the door's free edge
             // (the sample point is what the frame carries), then drag -X
             // (perpendicular to the door plane -> real hinge torque) ----
-            _adapter.OnGuiContactPoint(-1.0f, 0.3f); // door free edge
-            _adapter.OnGuiNormal(-1f, 0f, 0f); // door face normal: the
-            // -X drag has a positive drive along it
+            // r4: the contact point must sit on the door's FREE edge —
+            // 0.4 m from the hinge axis (world x = -1.4) — so the -X push
+            // makes real hinge torque; a point AT the axis is a pure
+            // axial shove with no lever arm.
+            _adapter.OnGuiContactPoint(-1.4f, 0.3f); // door free edge
+            // r4: the door face normal is +Z for a swing INTO the
+            // allowed 0..75 deg limit range (the -Z torque is outside the
+            // limit and the joint blocks it completely — the third
+            // cross-machine failure mode). drive = dot(drag, normal).
+            _adapter.OnGuiNormal(0f, 0f, 1f);
             yield return GuiConfirmDown(HingeObjectId());
             Assert.That(_adapter.hingeProcessor.HasActiveContact, Is.True,
                 "the GUI chain produced a confirmed Down on the door");
+
+            // r4: let the re-anchored hinge SETTLE before sampling the
+            // start angle — the solver swings the door on the frame right
+            // after ResetObjects, and pushes fired during that transient
+            // are lost in it (the cross-machine 0.00 -> 0.00 mystery).
+            for (int settle = 0; settle < 60; settle++)
+            {
+                yield return new WaitForFixedUpdate();
+                var rb = door.GetComponent<Rigidbody>();
+                if (rb.angularVelocity.magnitude < 1e-3f &&
+                    Mathf.Abs(CurrentHingeAngle() -
+                        _adapter.hingeTransform.eulerAngles.y) < 1e-3f)
+                    break;
+            }
+            for (int calm = 0; calm < 5; calm++)
+                yield return new WaitForFixedUpdate();
             float angleBefore = CurrentHingeAngle();
+            // r4 (review hour19): the FIXEDDeltaTime is LOCKED so an
+            // independent batchmode run (any graphics/frame-rate profile)
+            // steps physics deterministically
+            float savedDeltaTime = Time.fixedDeltaTime;
+            Time.fixedDeltaTime = 0.02f;
+            int pushesBefore = CountAction("push");
             for (int drag = 0; drag < 6; drag++)
             {
-                _adapter.OnGuiDisplacement(-0.12f, 0f, 0f);
-                yield return null;                // Update consumes it
+                int before = CountAction("push");
+                _adapter.OnGuiDisplacement(0f, 0f, 0.12f);
+                // each displacement is consumed by Update into ONE bounded
+                // push command; WAIT until a physics step has actually
+                // applied it (frame-rate independent), with a hard cap
+                for (int waits = 0;
+                     waits < 20 && CountAction("push") == before;
+                     waits++)
+                    yield return new WaitForFixedUpdate();
                 yield return new WaitForFixedUpdate();
                 yield return new WaitForFixedUpdate();
             }
-            yield return new WaitForFixedUpdate();
+            // every applied push waits for one more physics step to move
+            // the door before the angle is read
+            for (int settle = 0; settle < 5; settle++)
+                yield return new WaitForFixedUpdate();
+            Time.fixedDeltaTime = savedDeltaTime;
+            var doorBody = door.GetComponent<Rigidbody>();
+            var hj = doorBody.GetComponent<HingeJoint>();
+            Debug.Log("[H08-115 r4 angle] before=" + angleBefore +
+                " after=" + CurrentHingeAngle() +
+                " angVel=" + doorBody.angularVelocity.ToString("F4") +
+                " vel=" + doorBody.velocity.ToString("F4") +
+                " useGravity=" + doorBody.useGravity +
+                " IsSleeping=" + doorBody.IsSleeping() +
+                " jointAngle=" + hj.angle.ToString("F3") +
+                " anchorW=" + doorBody.transform.TransformPoint(hj.anchor).ToString("F3") +
+                " connAnchor=" + hj.connectedAnchor.ToString("F3"));
             float angleAfter = CurrentHingeAngle();
+            Assert.That(CountAction("push"),
+                Is.GreaterThanOrEqualTo(pushesBefore + 6),
+                "all six GUI drags produced non-zero authorized pushes");
             Assert.That(Mathf.Abs(angleAfter - angleBefore),
                 Is.GreaterThan(0.5f),
                 "the GUI-driven push rotated the hinged DOOR (angle " +
@@ -171,9 +225,15 @@ namespace Neuralife.VirtualHand.Tests
 
             _adapter.OnGuiDisplacement(0.15f, 0f, 0f);
             yield return null;
-            yield return new WaitForFixedUpdate();
-            yield return new WaitForFixedUpdate();
-            yield return new WaitForFixedUpdate();
+            // r4: wait until the on-axis pull has actually been applied by
+            // a physics step (frame-rate independent), then settle
+            int pullCount = CountAction("pull");
+            for (int waits = 0;
+                 waits < 20 && CountAction("pull") == pullCount;
+                 waits++)
+                yield return new WaitForFixedUpdate();
+            for (int settle = 0; settle < 5; settle++)
+                yield return new WaitForFixedUpdate();
             float drawerDelta = drawer.transform.position.x - drawerBefore;
             Assert.That(drawerDelta, Is.GreaterThan(0.0005f),
                 "the on-axis GUI drag moved the drawer (" +
@@ -205,6 +265,10 @@ namespace Neuralife.VirtualHand.Tests
             door.transform.position = new Vector3(-1.2f, 0.5f, 0.3f);
             yield return null;
             _adapter.ResetObjects();
+            // r4: the counterfactual runs the SAME locked physics step as
+            // the push test — the rest band is measured, not assumed
+            float savedDeltaTime = Time.fixedDeltaTime;
+            Time.fixedDeltaTime = 0.02f;
             for (int settle = 0; settle < 10; settle++)
             {
                 yield return RoutedFrame();
@@ -217,6 +281,7 @@ namespace Neuralife.VirtualHand.Tests
                 yield return new WaitForFixedUpdate();
                 yield return new WaitForFixedUpdate();
             }
+            Time.fixedDeltaTime = savedDeltaTime;
             float angleAfter = CurrentHingeAngle();
             Assert.That(Mathf.Abs(angleAfter - angleBefore),
                 Is.LessThanOrEqualTo(0.5f),

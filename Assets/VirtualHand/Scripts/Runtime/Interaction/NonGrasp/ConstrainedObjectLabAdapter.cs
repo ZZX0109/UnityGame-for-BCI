@@ -331,6 +331,26 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
                 _hingeStartAngle = HingeAngle();
             if (drawerTransform != null)
                 _drawerStartPosition = drawerTransform.position;
+            // r4 (review hour19): a world-anchored HingeJoint freezes its
+            // world anchor when the joint is CREATED; an unforeseen
+            // placement of the door would leave the joint dragging the
+            // door back toward its authored spot (angle 0.00 -> 0.00,
+            // with the timing of the fight depending on the machine's
+            // frame profile). RE-ANCHOR the joint to the door's CURRENT
+            // world pose so the unforeseen placement is real physics,
+            // not a fight against a stale anchor.
+            if (hingeBody != null)
+            {
+                var hinge = hingeBody.GetComponent<HingeJoint>();
+                if (hinge != null && hinge.connectedBody == null)
+                {
+                    // connectedBody == null: connectedAnchor is in WORLD
+                    // space (Unity semantics), so pin the joint to the
+                    // door's CURRENT world hinge position directly.
+                    hinge.connectedAnchor =
+                        hingeBody.transform.TransformPoint(hinge.anchor);
+                }
+            }
         }
 
         /// <summary>
