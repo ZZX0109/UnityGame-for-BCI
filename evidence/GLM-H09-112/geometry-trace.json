@@ -1,0 +1,8 @@
+{
+  "schema": "compound-surface-observation/1.0.0",
+  "note": "software-only collider geometry; candidate observations for GeometricGraspPolicy; provenance CONFIGURED_SOFTWARE_PROFILE; no user measurement, no force claim",
+  "objects": [
+    { "objectId": 701, "partCount": 2, "selectedPartId": 1, "worldPointM": [-0.095000, 0.090000, 0.000000], "distanceM": 0.000000 },
+    { "objectId": 702, "partCount": 2, "selectedPartId": 1, "worldPointM": [0.090000, 0.030000, 0.010000], "distanceM": 0.010000 }
+  ]
+}

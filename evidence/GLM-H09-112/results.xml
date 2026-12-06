@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="10" result="Passed" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-06 08:46:39Z" end-time="2026-12-06 08:46:39Z" duration="0.4227676">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="127" result="Passed" start-time="2026-12-06 08:46:39Z" end-time="2026-12-06 08:46:39Z" duration="0.422768" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1162" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261206/glm-h09-112/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="127" result="Passed" start-time="2026-12-06 08:46:39Z" end-time="2026-12-06 08:46:39Z" duration="0.416209" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="70556" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1163" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="123" result="Passed" start-time="2026-12-06 08:46:39Z" end-time="2026-12-06 08:46:39Z" duration="0.415145" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1164" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="123" result="Passed" start-time="2026-12-06 08:46:39Z" end-time="2026-12-06 08:46:39Z" duration="0.414309" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1165" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="25" result="Passed" start-time="2026-12-06 08:46:39Z" end-time="2026-12-06 08:46:39Z" duration="0.413402" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1006" name="CompoundGraspSurfaceTests" fullname="Neuralife.VirtualHand.Tests.CompoundGraspSurfaceTests" classname="Neuralife.VirtualHand.Tests.CompoundGraspSurfaceTests" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-12-06 08:46:39Z" end-time="2026-12-06 08:46:39Z" duration="0.412388" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1013" name="DisabledPart_IsSkipped_NoStaleHit" fullname="Neuralife.VirtualHand.Tests.CompoundGraspSurfaceTests.DisabledPart_IsSkipped_NoStaleHit" methodname="DisabledPart_IsSkipped_NoStaleHit" classname="Neuralife.VirtualHand.Tests.CompoundGraspSurfaceTests" runstate="Runnable" seed="29945118" result="Passed" start-time="2026-12-06 08:46:39Z" end-time="2026-12-06 08:46:39Z" duration="0.013614" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1011" name="EqualDistance_TieBreaksToLowestPartId" fullname="Neuralife.VirtualHand.Tests.CompoundGraspSurfaceTests.EqualDistance_TieBreaksToLowestPartId" methodname="EqualDistance_TieBreaksToLowestPartId" classname="Neuralife.VirtualHand.Tests.CompoundGraspSurfaceTests" runstate="Runnable" seed="744950263" result="Passed" start-time="2026-12-06 08:46:39Z" end-time="2026-12-06 08:46:39Z" duration="0.001271" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1009" name="ExportGeometry_OrderedAndVersioned" fullname="Neuralife.VirtualHand.Tests.CompoundGraspSurfaceTests.ExportGeometry_OrderedAndVersioned" methodname="ExportGeometry_OrderedAndVersioned" classname="Neuralife.VirtualHand.Tests.CompoundGraspSurfaceTests" runstate="Runnable" seed="1574127444" result="Passed" start-time="2026-12-06 08:46:39Z" end-time="2026-12-06 08:46:39Z" duration="0.002108" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1012" name="NonfiniteQueries_AreRefused" fullname="Neuralife.VirtualHand.Tests.CompoundGraspSurfaceTests.NonfiniteQueries_AreRefused" methodname="NonfiniteQueries_AreRefused" classname="Neuralife.VirtualHand.Tests.CompoundGraspSurfaceTests" runstate="Runnable" seed="2099981588" result="Passed" start-time="2026-12-06 08:46:39Z" end-time="2026-12-06 08:46:39Z" duration="0.001944" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1015" name="PartOrderChange_ReindexesDeterministically" fullname="Neuralife.VirtualHand.Tests.CompoundGraspSurfaceTests.PartOrderChange_ReindexesDeterministically" methodname="PartOrderChange_ReindexesDeterministically" classname="Neuralife.VirtualHand.Tests.CompoundGraspSurfaceTests" runstate="Runnable" seed="1011572495" result="Passed" start-time="2026-12-06 08:46:39Z" end-time="2026-12-06 08:46:39Z" duration="0.001493" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1007" name="Registration_PartIds_StableAndDistinctFromObject" fullname="Neuralife.VirtualHand.Tests.CompoundGraspSurfaceTests.Registration_PartIds_StableAndDistinctFromObject" methodname="Registration_PartIds_StableAndDistinctFromObject" classname="Neuralife.VirtualHand.Tests.CompoundGraspSurfaceTests" runstate="Runnable" seed="1170962644" result="Passed" start-time="2026-12-06 08:46:39Z" end-time="2026-12-06 08:46:39Z" duration="0.000951" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1014" name="RotatedScaledRoot_WorldGeometryFollows" fullname="Neuralife.VirtualHand.Tests.CompoundGraspSurfaceTests.RotatedScaledRoot_WorldGeometryFollows" methodname="RotatedScaledRoot_WorldGeometryFollows" classname="Neuralife.VirtualHand.Tests.CompoundGraspSurfaceTests" runstate="Runnable" seed="2016044878" result="Passed" start-time="2026-12-06 08:46:39Z" end-time="2026-12-06 08:46:39Z" duration="0.001487" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1016" name="SavedLabScene_TwoObjectsStayDistinct_PolicyGetsCandidatesOnly" fullname="Neuralife.VirtualHand.Tests.CompoundGraspSurfaceTests.SavedLabScene_TwoObjectsStayDistinct_PolicyGetsCandidatesOnly" methodname="SavedLabScene_TwoObjectsStayDistinct_PolicyGetsCandidatesOnly" classname="Neuralife.VirtualHand.Tests.CompoundGraspSurfaceTests" runstate="Runnable" seed="1831901337" result="Passed" start-time="2026-12-06 08:46:39Z" end-time="2026-12-06 08:46:39Z" duration="0.376174" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[Creating missing MeshRenderer component for TextMesh in Label_Cup_objectId701_softwareOnlyGeometry.
+Creating missing MeshRenderer component for TextMesh in Label_Key_objectId702_softwareOnlyGeometry.
+]]></output>
+              </test-case>
+              <test-case id="1008" name="TryProjectSurface_NearestPart_WorldPointAndNormal" fullname="Neuralife.VirtualHand.Tests.CompoundGraspSurfaceTests.TryProjectSurface_NearestPart_WorldPointAndNormal" methodname="TryProjectSurface_NearestPart_WorldPointAndNormal" classname="Neuralife.VirtualHand.Tests.CompoundGraspSurfaceTests" runstate="Runnable" seed="1498825076" result="Passed" start-time="2026-12-06 08:46:39Z" end-time="2026-12-06 08:46:39Z" duration="0.005369" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1010" name="UnregisterPart_And_BrokenSet_Refusals" fullname="Neuralife.VirtualHand.Tests.CompoundGraspSurfaceTests.UnregisterPart_And_BrokenSet_Refusals" methodname="UnregisterPart_And_BrokenSet_Refusals" classname="Neuralife.VirtualHand.Tests.CompoundGraspSurfaceTests" runstate="Runnable" seed="276628037" result="Passed" start-time="2026-12-06 08:46:39Z" end-time="2026-12-06 08:46:39Z" duration="0.000965" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
