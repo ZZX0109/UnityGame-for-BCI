@@ -1,0 +1,238 @@
+{
+  "schemaVersion": 1,
+  "phase": "R53",
+  "objective": "Upper-limb FK reference trace and actual-scene bilateral isolation evidence",
+  "createdAtUtc": "2026-12-06T08:01:47.127835+00:00",
+  "branch": "codex/upper-limb-core-r2",
+  "worktree": "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\VH72-dev-20261206\\codex-upper-limb-core-r2",
+  "baseCommit": "952db599b9c2274537951af71b1be77ba8f7d273",
+  "sourceCommit": "73f6de8b1df89e73dfa4d8b30af58a5d21f683c6",
+  "sourceFiles": [
+    "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs",
+    "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbKinematics.cs",
+    "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbLabEvidenceCapture.cs",
+    "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbLabPanel.cs",
+    "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbReplayPlayer.cs",
+    "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbTraceRecorder.cs",
+    "Assets/VirtualHand/Tests/PlayMode/UpperLimbCorePlayModeTests.cs",
+    "Assets/VirtualHand/Tests/PlayMode/UpperLimbCorePlayModeTests.cs.meta",
+    "Assets/VirtualHand/Tests/UpperLimbCoreTests.cs",
+    "Tools/analyze_upper_limb_trace.py",
+    "Tools/tests/test_upper_limb_trace_metrics.py",
+    "docs/UPPER_LIMB_CORE.md"
+  ],
+  "runtimeCallChain": [
+    "BilateralUpperLimbController evaluates the current rig geometry and final output angles with UpperLimbKinematics.TryForward.",
+    "UpperLimbMotionFrame schema v4 carries bound-rig values, FK-model reference values, and calibrated segment lengths.",
+    "UpperLimbTraceRecorder writes v4 NDJSON; UpperLimbReplayPlayer continues to accept v2/v3 and validates v4 reference fields.",
+    "Tools/analyze_upper_limb_trace.py produces per-side residual, segment, timing, dynamics, branch, opposite-side, and recovery diagnostics."
+  ],
+  "tests": {
+    "unityVersion": "2022.3.62f3c1 (1623fc0bbb97) revision 1451004",
+    "editMode": {
+      "suite": "Neuralife.VirtualHand.Tests.UpperLimbCoreTests",
+      "result": {
+        "id": "2",
+        "testcasecount": "41",
+        "result": "Passed",
+        "total": "41",
+        "passed": "41",
+        "failed": "0",
+        "inconclusive": "0",
+        "skipped": "0",
+        "asserts": "0",
+        "engine-version": "3.5.0.0",
+        "clr-version": "4.0.30319.42000",
+        "start-time": "2026-12-06 07:46:56Z",
+        "end-time": "2026-12-06 07:46:56Z",
+        "duration": "0.2082228"
+      },
+      "xml": "evidence/R53/upper-limb-core-editmode.xml",
+      "log": "evidence/R53/upper-limb-core-editmode.log"
+    },
+    "playMode": {
+      "test": "ActualScenePublishesV4FkTraceForBilateralIndependentMotion",
+      "result": {
+        "id": "2",
+        "testcasecount": "1",
+        "result": "Passed",
+        "total": "1",
+        "passed": "1",
+        "failed": "0",
+        "inconclusive": "0",
+        "skipped": "0",
+        "asserts": "0",
+        "engine-version": "3.5.0.0",
+        "clr-version": "4.0.30319.42000",
+        "start-time": "2026-12-06 07:53:06Z",
+        "end-time": "2026-12-06 07:53:07Z",
+        "duration": "0.7187266"
+      },
+      "xml": "evidence/R53/upper-limb-core-playmode.xml",
+      "log": "evidence/R53/upper-limb-core-playmode.log",
+      "scene": "Assets/VirtualHand/Experiments/UpperLimbCore/NeuralifeUpperLimbLab.unity",
+      "checks": [
+        "left-only then right-only 8 degree shoulder-flexion targets settled",
+        "opposite elbow/wrist positions remained under 0.1 mm at each unilateral snapshot",
+        "opposite upper-arm/forearm rotations remained under 0.01 degrees",
+        "both sides compared against a fresh FK evaluation"
+      ]
+    },
+    "traceAnalyzerPython": {
+      "command": "python -m unittest discover -s Tools/tests -p test_upper_limb_trace_metrics.py -v",
+      "passed": 6,
+      "failed": 0,
+      "coverage": [
+        "malformed JSON lines",
+        "NaN/nonfinite samples",
+        "duplicate timestamps",
+        "FK and segment metrics",
+        "elbow branch and opposite-side diagnostics",
+        "recovery/event diagnostics"
+      ]
+    }
+  },
+  "player": {
+    "buildReport": "evidence/R53/player-build.log",
+    "buildReportedBytes": 107999485,
+    "outputDirectory": "C:\\Users\\Ait\\AppData\\Local\\Temp\\NeuralifeUpperLimb-R53-player",
+    "outputDirectoryFileBytes": 108000568,
+    "executable": "C:\\Users\\Ait\\AppData\\Local\\Temp\\NeuralifeUpperLimb-R53-player\\NeuralifeUpperLimbLab.exe",
+    "executableBytes": 666624,
+    "executableSha256": "059c313352892718258a120b87bdc6fc7c23ce67181084abe14f86f204f5dddb",
+    "smoke": {
+      "passed": true,
+      "bilateralJointTargetsReached": [
+        true,
+        true
+      ],
+      "wristQuaternionTargetsReached": [
+        true,
+        true
+      ],
+      "spatialGoalsSettled": [
+        true,
+        true
+      ],
+      "collisionProxyNonPenetrating": true,
+      "handOnlyInputIndependent": true,
+      "hasMeasuredInput": [
+        false,
+        false
+      ],
+      "provenanceCode": 2,
+      "provenance": "Simulated"
+    },
+    "screenshot": {
+      "path": "evidence/R53/player-runtime/upper-limb-lab-runtime.png",
+      "width": 1280,
+      "height": 800,
+      "sha256": "8dbf7eb921ae71f661cf41ee0bbc6bd10dc4c6a338a63086862782e5eee091a9"
+    },
+    "runtimeLog": "evidence/R53/player-runtime/player.log"
+  },
+  "traces": {
+    "savedScenePlayMode": {
+      "trace": "evidence/R53/scene-motion-v4.ndjson",
+      "analysis": "evidence/R53/scene-motion-v4-analysis.json",
+      "traceSha256": "91997a6fa36aaabbbd44e427d508ecbdc0904e0c5dcb4be81ceea5ebb53bb767",
+      "sourceCommit": "73f6de8b1df89e73dfa4d8b30af58a5d21f683c6",
+      "records": {
+        "controlEvents": 0,
+        "malformedLines": 0,
+        "motionFrames": 1896,
+        "totalRecords": 1896,
+        "unknownRecords": {}
+      },
+      "sides": {
+        "left": {
+          "motionFrames": 948,
+          "fkReferenceFrames": 948,
+          "provenance": {
+            "Simulated": 948
+          },
+          "elbowBranchMismatchSamples": 0
+        },
+        "right": {
+          "motionFrames": 948,
+          "fkReferenceFrames": 948,
+          "provenance": {
+            "Simulated": 948
+          },
+          "elbowBranchMismatchSamples": 0
+        }
+      },
+      "maxPositionResidualRmsMm": 0.000113822039000414,
+      "maxOrientationResidualDeg": 3.893806920213427e-05,
+      "maxAbsoluteSegmentLengthDriftUm": 0.18804788851078946,
+      "clinicalThresholdsApplied": false,
+      "humanOrDeviceValidationClaimed": false
+    },
+    "standalonePlayer": {
+      "trace": "evidence/R53/player-runtime/upper-limb-v4-20261206T074830291Z-3d90ab1b70f445898c62adc7cdd1f4cd.ndjson",
+      "analysis": "evidence/R53/player-runtime/player-trace-analysis.json",
+      "traceSha256": "18a657048702934bf21141127312b73d01b97570805e3def754ab40a4376ed1e",
+      "sourceCommit": "73f6de8b1df89e73dfa4d8b30af58a5d21f683c6",
+      "records": {
+        "controlEvents": 2,
+        "malformedLines": 0,
+        "motionFrames": 84,
+        "totalRecords": 86,
+        "unknownRecords": {}
+      },
+      "sides": {
+        "left": {
+          "motionFrames": 42,
+          "fkReferenceFrames": 42,
+          "provenance": {
+            "Simulated": 42
+          },
+          "elbowBranchMismatchSamples": 0
+        },
+        "right": {
+          "motionFrames": 42,
+          "fkReferenceFrames": 42,
+          "provenance": {
+            "Simulated": 42
+          },
+          "elbowBranchMismatchSamples": 0
+        }
+      },
+      "maxPositionResidualRmsMm": 0.00015090655699996953,
+      "maxOrientationResidualDeg": 2.5896236867758322e-05,
+      "maxAbsoluteSegmentLengthDriftUm": 0.28001890431395005,
+      "clinicalThresholdsApplied": false,
+      "humanOrDeviceValidationClaimed": false
+    }
+  },
+  "baseline": {
+    "manifest": "evidence/R53/baseline-manifest.json",
+    "blackboardStatus": "evidence/R53/blackboard-status.json",
+    "r20Anchor": "a0fb6473cadd44de2255b57c502783893540dea2",
+    "game03ReferenceCommit": "50a69610f9e31c1f588e11db49360a1c883a38ef",
+    "game03PrefabBytesEqual": false,
+    "sharedHostRouterHandDriverContactAndGraspChanged": false,
+    "originalPrefabMeshBindPoseOrElenaAssetChanged": false
+  },
+  "blackboard": {
+    "version": 3166,
+    "sha256": "b30bd460f104effa6d8c3c243eb7ab701efac310d728ccc7c8bfc82c12b2ab80",
+    "humanProjectionConsistent": true,
+    "formalCycle": "SAFE_STOP",
+    "scheduler": "SAFE_STOP",
+    "r19Integration": "TODO",
+    "h06_130": "ABSENT",
+    "blackboardMutationPerformed": false
+  },
+  "limits": [
+    "FK residuals compare the software FK model with bound rig values in the same Unity simulation; they do not measure real sensor, human, or clinical accuracy.",
+    "Player smoke intentionally moves both sides and its near-input opposite-side observations are not an isolation test. Isolation evidence comes from the sequential unilateral saved-scene PlayMode test.",
+    "No human participant, sensor, HID, EEG, EMG, IMU, first-person, or VR validation was performed.",
+    "No independent calibrated wrist-to-palm bind target exists in this evidence; reported wrist-hand values are transform offset and relative rotation only.",
+    "No malformed or invalid stream was injected into the scene/player runtime, so runtime track-loss/rejection recovery time is not established by these traces.",
+    "R2 FirstPersonFullBody prefab YAML differs from the clean Game03 reference despite sharing its GUID. These results apply only to the R2 isolated worktree variant.",
+    "This R53 isolated software validation is not a production integration or clinical validation. Do not merge into production; R19 remains TODO and the formal scheduler remains SAFE_STOP."
+  ],
+  "productionReadiness": "NOT READY: isolated R53 software evidence only; production Game03 integration remains blocked by current Blackboard state.",
+  "logHandling": "Unity text logs were normalized to LF and local Player connection endpoint lines were redacted; NUnit XML and trace/smoke evidence remain unchanged."
+}
