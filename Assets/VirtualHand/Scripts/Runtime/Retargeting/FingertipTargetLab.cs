@@ -281,9 +281,22 @@ namespace Neuralife.VirtualHand
             if (curlDirRoot.sqrMagnitude < 1e-10f)
                 curlDirRoot = Vector3.down;
             Vector3 curlDirWorld = _frame.TransformVector(curlDirRoot).normalized;
-            Vector3 tipWorld = _tipBones != null
-                ? _tipBones[digit].position
-                : _frame.TransformPoint(_provider.TipBindPosition(digit));
+            Vector3 tipWorld;
+            if (_provider.UsesNativeProfileControlSpace)
+            {
+                Vector3 predictedDistal = _frame.TransformPoint(
+                    _provider.PredictedTipPositionRoot(digit, currentControls));
+                Vector3 endOffset = _tipBones != null
+                    ? _tipBones[digit].position - _distalBones[digit].position
+                    : Vector3.zero;
+                tipWorld = predictedDistal + endOffset;
+            }
+            else
+            {
+                tipWorld = _tipBones != null
+                    ? _tipBones[digit].position
+                    : _frame.TransformPoint(_provider.TipBindPosition(digit));
+            }
             return tipWorld + curlDirWorld * pullWorldM;
         }
 

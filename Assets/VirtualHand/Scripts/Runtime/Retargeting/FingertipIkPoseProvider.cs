@@ -182,6 +182,20 @@ namespace Neuralife.VirtualHand.H05
 
         public Vector3 TipBindPosition(int digit) => _tipBindWorld[digit];
 
+        /// <summary>Current calibrated distal-bone origin in solver space.</summary>
+        public Vector3 PredictedTipPositionRoot(
+            int digit, float[] currentControls20)
+        {
+            if (digit < 0 || digit > 4)
+                throw new ArgumentOutOfRangeException(nameof(digit));
+            if (!_nativeProfileControlSpace)
+                return _tipBindWorld[digit];
+            var prm = ParametersForDigit(digit, currentControls20);
+            var positions = AllocPositions();
+            ForwardKinematics(prm, positions);
+            return positions[digit][_tipIndex[digit]];
+        }
+
         /// <summary>
         /// Returns the current fingertip-origin direction of positive flexion
         /// in the solver frame. Native mode derives it from the calibrated
@@ -192,26 +206,7 @@ namespace Neuralife.VirtualHand.H05
             if (digit < 0 || digit > 4)
                 throw new ArgumentOutOfRangeException(nameof(digit));
             if (!_nativeProfileControlSpace) return Vector3.down;
-            if (currentControls20 != null && currentControls20.Length != 20)
-                throw new ArgumentException(
-                    "currentControls20 must contain exactly 20 values",
-                    nameof(currentControls20));
-
-            var prm = new float[_dofCount];
-            for (int dof = 0; dof < _dofCount; dof++)
-            {
-                prm[dof] = _minRad[dof];
-                if (_dofDigit[dof] != digit || currentControls20 == null) continue;
-                float control = currentControls20[ChannelOf(dof)];
-                if (!IsFinite(control))
-                    throw new ArgumentException(
-                        "currentControls20 values must all be finite",
-                        nameof(currentControls20));
-                float span = _maxRad[dof] - _minRad[dof];
-                prm[dof] = _minRad[dof] +
-                    ControlToNormalized(dof, control) * span;
-            }
-            Project(prm);
+            var prm = ParametersForDigit(digit, currentControls20);
             var positions = AllocPositions();
             ForwardKinematics(prm, positions);
             var target = new FingertipIkTarget
@@ -236,6 +231,30 @@ namespace Neuralife.VirtualHand.H05
             return direction.sqrMagnitude > 1e-10f
                 ? direction.normalized
                 : Vector3.zero;
+        }
+
+        float[] ParametersForDigit(int digit, float[] currentControls20)
+        {
+            if (currentControls20 != null && currentControls20.Length != 20)
+                throw new ArgumentException(
+                    "currentControls20 must contain exactly 20 values",
+                    nameof(currentControls20));
+            var prm = new float[_dofCount];
+            for (int dof = 0; dof < _dofCount; dof++)
+            {
+                prm[dof] = _minRad[dof];
+                if (_dofDigit[dof] != digit || currentControls20 == null) continue;
+                float control = currentControls20[ChannelOf(dof)];
+                if (!IsFinite(control))
+                    throw new ArgumentException(
+                        "currentControls20 values must all be finite",
+                        nameof(currentControls20));
+                float span = _maxRad[dof] - _minRad[dof];
+                prm[dof] = _minRad[dof] +
+                    ControlToNormalized(dof, control) * span;
+            }
+            Project(prm);
+            return prm;
         }
 
 
