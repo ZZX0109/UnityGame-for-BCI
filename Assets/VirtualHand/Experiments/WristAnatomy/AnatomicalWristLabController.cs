@@ -54,11 +54,14 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
             public Quaternion? LastAcceptedRotation;
             public long LastAcceptedEpoch;
             public long LastAcceptedRevision;
+            public double LastAcceptedTimestampS;
             public bool ReadbackPending;
             public long PendingAfterEpoch;
             public long PendingAfterRevision;
+            public double PendingAfterTimestampS;
             public AnatomicalWristPose? LastActual;
             public Vector3? LastActualPositionM;
+            public Quaternion? LastActualRotation;
             public string RouterReadbackStatus = "unavailable";
             public string LastRefusal = "none";
         }
@@ -229,9 +232,10 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
             return state.Mapper;
         }
 
-        /// <summary>Reads the actual wrist presenter pose in tracking-origin
-        /// coordinates. This is read-only; the write remains in the existing
-        /// ControllerHandPair/FirstPersonWrist output path.</summary>
+        /// <summary>Reads the current Elena rig root Transform in
+        /// tracking-origin coordinates. This is a real presenter output
+        /// readback, not the authorized-input snapshot; the write remains in
+        /// the existing ControllerHandPair/FirstPersonWrist path.</summary>
         public bool TryGetActualWristPose(SeatedHandSide side, out Pose pose)
         {
             if (!TryGetWristTransformPose(side, out pose))
@@ -268,11 +272,12 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
         /// of its source lane through the existing authorized input snapshot.</summary>
         bool TryGetRoutedWristPose(SeatedHandSide side, out Pose pose,
             out AuthorizedHandInputSource source, out long epoch,
-            out long revision)
+            out long revision, out double timestampS)
         {
             pose = default;
             source = default;
             epoch = revision = 0;
+            timestampS = 0d;
             if (demo == null || _inputRouter == null ||
                 !_inputRouter.isActiveAndEnabled ||
                 !demo.TryGetSnapshot(side, out var snapshot) ||
@@ -291,6 +296,7 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
                 snapshot.WristRotationXyzw);
             epoch = sourceLane.RoutedEpoch;
             revision = sourceLane.RoutedRevision;
+            timestampS = sourceLane.TimestampS;
             return true;
         }
 
@@ -320,7 +326,7 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
             pose = default;
             epoch = revision = 0;
             if (!TryGetRoutedWristPose(side, out pose,
-                    out var source, out epoch, out revision) ||
+                    out var source, out epoch, out revision, out _) ||
                 source != AuthorizedHandInputSource.Manual ||
                 !IsFinite(pose.position) || !IsFinite(pose.rotation))
                 return false;
@@ -332,7 +338,7 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
         {
             position = default;
             if (TryGetRoutedWristPose(side, out var routed,
-                    out _, out _, out _) && IsFinite(routed.position))
+                    out _, out _, out _, out _) && IsFinite(routed.position))
             {
                 position = routed.position;
                 return true;
@@ -351,7 +357,8 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
             var mapper = MapperFor(side);
             if (mapper == null || demo == null ||
                 !TryGetRoutedWristPose(side, out var routedPose,
-                    out var source, out long epoch, out long revision))
+                    out var source, out long epoch, out long revision,
+                    out double timestampS))
             {
                 state.RouterReadbackStatus = "no active MANUAL wrist output";
                 if (state.ReadbackPending)
@@ -374,8 +381,9 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
                 revision <= state.PendingAfterRevision)
             {
                 state.RouterReadbackStatus = string.Format(
-                    "MANUAL pending after {0}:{1}",
-                    state.PendingAfterEpoch, state.PendingAfterRevision);
+                    "MANUAL pending after {0}:{1} @ {2:F3}s",
+                    state.PendingAfterEpoch, state.PendingAfterRevision,
+                    state.PendingAfterTimestampS);
                 state.LastRefusal = "readback-pending";
                 return false;
             }
@@ -386,8 +394,9 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
             state.LastAcceptedRotation = routedPose.rotation;
             state.LastAcceptedEpoch = epoch;
             state.LastAcceptedRevision = revision;
-            state.RouterReadbackStatus = string.Format("MANUAL {0}:{1}",
-                epoch, revision);
+            state.LastAcceptedTimestampS = timestampS;
+            state.RouterReadbackStatus = string.Format(
+                "MANUAL {0}:{1} @ {2:F3}s", epoch, revision, timestampS);
             state.ReadbackPending = false;
             if (wasPending)
                 state.LastRefusal = "none";
@@ -404,10 +413,12 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
             {
                 state.LastActual = null;
                 state.LastActualPositionM = null;
+                state.LastActualRotation = null;
                 return;
             }
             state.LastActual = mapper.DecomposePose(pose.rotation);
             state.LastActualPositionM = pose.position;
+            state.LastActualRotation = pose.rotation;
         }
 
         static bool IsFinite(Vector3 value) =>
@@ -533,11 +544,14 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
                 Quaternion command = mapper.ComposeCommand(pose);
                 long priorEpoch = s.LastAcceptedEpoch;
                 long priorRevision = s.LastAcceptedRevision;
+                double priorTimestampS = s.LastAcceptedTimestampS;
                 if (TryGetRoutedWristPose(_nextSide, out _, out _,
-                        out long routedEpoch, out long routedRevision))
+                        out long routedEpoch, out long routedRevision,
+                        out double routedTimestampS))
                 {
                     priorEpoch = routedEpoch;
                     priorRevision = routedRevision;
+                    priorTimestampS = routedTimestampS;
                 }
                 // Preserve the position read from the authorized Router
                 // output (or the current Elena wrist if no routed pose exists).
@@ -553,6 +567,7 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
                 // previous readback until a newer source revision appears.
                 s.PendingAfterEpoch = priorEpoch;
                 s.PendingAfterRevision = priorRevision;
+                s.PendingAfterTimestampS = priorTimestampS;
                 s.ReadbackPending = true;
                 s.LastRefusal = "readback-pending";
                 if (RefreshRouterReadback(_nextSide))
@@ -697,15 +712,14 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
         }
 
         /// <summary>
-        /// r1: one READABLE block per side — target, accepted readback,
-        /// residual, axis provenance and source. The operator sees WHAT
-        /// was accepted, not just what was requested.
+        /// One readable block per side keeps the command, authorized routed
+        /// input, actual rig Transform and their pose error distinct.
         /// </summary>
         public string ReadableStatus()
         {
             var l = ReadableSide(SeatedHandSide.Left);
             var r = ReadableSide(SeatedHandSide.Right);
-            return "anatomical wrist lab (MANUAL software command)\n" + l
+            return "anatomical wrist lab (MANUAL software command; software rig only)\n" + l
                  + "\n" + r;
         }
 
@@ -730,11 +744,23 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
                     s.LastActualPositionM.Value.y,
                     s.LastActualPositionM.Value.z)
                 : "unavailable";
+            string error = s.LastAcceptedRotation != null &&
+                           s.LastActualRotation != null &&
+                           s.LastAcceptedPositionM != null &&
+                           s.LastActualPositionM != null
+                ? string.Format("{0:F2} deg / {1:F2} mm",
+                    Quaternion.Angle(s.LastAcceptedRotation.Value,
+                        s.LastActualRotation.Value),
+                    Vector3.Distance(s.LastAcceptedPositionM.Value,
+                        s.LastActualPositionM.Value) * 1000f)
+                : "unavailable";
             return string.Format(
-                "{0}: target FE {1:F1} RU {2:F1} PS {3:F1} deg | Router {4} accepted: {5} " +
-                "| Elena actual: {6} | axes: {7} | refusal: {8}",
+                "{0}: CMD FE {1:F1} RU {2:F1} PS {3:F1} deg | AUTH INPUT {4}: {5}\n" +
+                "  RIG ACTUAL (Elena wrist Transform, software): {6} " +
+                "| actual-auth error: {7} " +
+                "| axes: {8} | refusal: {9}",
                 side, s.FlexionExtDeg, s.RadialUlnarDeg, s.PronationSupDeg,
-                s.RouterReadbackStatus, accepted, actual,
+                s.RouterReadbackStatus, accepted, actual, error,
                 AxisProvenance(side), s.LastRefusal);
         }
     }

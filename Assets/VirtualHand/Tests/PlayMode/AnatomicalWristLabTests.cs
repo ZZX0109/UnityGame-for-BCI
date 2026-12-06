@@ -203,6 +203,69 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [UnityTest]
+        public IEnumerator DisconnectedPresenter_AuthorizedInputAdvances_ActualRigStaysPut()
+        {
+            var side = SeatedHandSide.Right;
+            var pair = _root.GetComponent<ControllerHandPair>();
+            _lab.SetNextSide(side);
+            Assert.That(_lab.SetAnatomicalAngles(8.0, -6.0, 11.0), Is.True);
+            Assert.That(_lab.SubmitNext(), Is.True);
+            yield return WaitForRouterOutput(side);
+            Assert.That(_lab.TryGetManualRouterWristPose(side,
+                out var firstRouted, out _, out _), Is.True);
+            yield return WaitForPresentedPose(side, firstRouted);
+
+            var wristTransform = pair.rightWrist.transform;
+            var beforePresenterTransform = new Pose(
+                wristTransform.position, wristTransform.rotation);
+            Assert.That(_lab.TryGetActualWristPose(side, out var beforeActual),
+                Is.True);
+            Assert.That(_lab.demo.TryGetSnapshot(side, out var beforeSnapshot),
+                Is.True);
+            pair.rightWrist = null; // disconnect only this wrist presenter
+
+            _lab.SetNextSide(side);
+            Assert.That(_lab.SetAnatomicalAngles(-13.0, 9.0, -16.0), Is.True);
+            Assert.That(_lab.SubmitNext(), Is.True,
+                "the authorized MANUAL input remains admissible without its presenter");
+            yield return WaitForRouterOutput(side);
+            float actualDeadline = Time.realtimeSinceStartup + 5f;
+            while (_lab.ActualReadback(side).HasValue &&
+                   Time.realtimeSinceStartup < actualDeadline)
+                yield return null; // wait for the actual sample to be cleared
+
+            Assert.That(_lab.demo.TryGetSnapshot(side, out var afterSnapshot),
+                Is.True);
+            Assert.That(afterSnapshot.HasWrist, Is.True);
+            Assert.That(afterSnapshot.WristSource,
+                Is.EqualTo(AuthorizedHandInputSource.Manual));
+            bool newerInput =
+                afterSnapshot.WristEpoch > beforeSnapshot.WristEpoch ||
+                (afterSnapshot.WristEpoch == beforeSnapshot.WristEpoch &&
+                 afterSnapshot.WristRevision > beforeSnapshot.WristRevision);
+            Assert.That(newerInput, Is.True,
+                "the authorized input epoch/revision advances after disconnection");
+            Assert.That(_lab.TryGetManualRouterWristPose(side, out var routed,
+                out _, out _), Is.True);
+            Assert.That(Quaternion.Angle(beforeActual.rotation, routed.rotation),
+                Is.GreaterThan(5f),
+                "the authorized routed pose moves while the presenter is disconnected");
+            Assert.That(Vector3.Distance(wristTransform.position,
+                beforePresenterTransform.position), Is.LessThan(0.0001f));
+            Assert.That(Quaternion.Angle(wristTransform.rotation,
+                beforePresenterTransform.rotation), Is.LessThan(0.1f),
+                "the real wrist Transform does not follow the new authorized input");
+            Assert.That(_lab.TryGetActualWristPose(side, out _), Is.False,
+                "disconnected presenter has no actual Transform readback");
+            Assert.That(_lab.ActualReadback(side), Is.Null,
+                "the UI state must not retain a stale actual readback");
+            Assert.That(_lab.ReadableStatus(),
+                Does.Contain("RIG ACTUAL (Elena wrist Transform, software): unavailable"));
+
+            pair.rightWrist = wristTransform.GetComponent<FirstPersonWrist>();
+        }
+
+        [UnityTest]
         public IEnumerator RepeatedSideSwitching_BothHandsIndependent()
         {
             // right first
@@ -339,10 +402,18 @@ namespace Neuralife.VirtualHand.Tests
                 "the provenance label is MANUAL software command");
             Assert.That(status, Does.Contain("software-reference"),
                 "the axis provenance is explicitly labelled");
-            Assert.That(status, Does.Contain("accepted"),
-                "the status shows the accepted readback");
-            Assert.That(status, Does.Contain("Elena actual"),
-                "the status also shows the actual presented skeleton readback");
+            Assert.That(status, Does.Contain("CMD"),
+                "the operator command draft is distinct");
+            Assert.That(status, Does.Contain("AUTH INPUT"),
+                "the authorized routed input is distinct");
+            Assert.That(status, Does.Contain("@"),
+                "the routed source timestamp is shown with epoch/revision");
+            Assert.That(status, Does.Contain("RIG ACTUAL (Elena wrist Transform, software)"),
+                "the actual virtual rig transform is separately labelled");
+            Assert.That(status, Does.Contain("actual-auth error"),
+                "the actual-to-authorized pose residual is displayed");
+            Assert.That(status, Does.Contain("software rig only"),
+                "the UI does not imply device measurement");
         }
     }
 }
