@@ -1,0 +1,14 @@
+{
+ "task": "GLM-H17-121",
+ "round": "r7",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "targeted-r7.xml",
+   "total": 9,
+   "passed": 9,
+   "failed": 0
+  }
+ ],
+ "notes": "r7 review closure (hour14): the delivery must not carry the r5 auto-backfill evidence alongside the human-scale proof. (1) The r5-era test RuntimeUi_DrivesBilateralAllChannels_ProducesEvidence - the only caller of the per-frame CurrentTargetForDisplay backfill loop that produced 14284 changes - is REMOVED from the suite; CurrentTargetForDisplay itself stays as a read-only display helper on the controller (no test backfills the target any more). (2) The stale capture h17121-r4-ui-driven-scene.png (UI changes=14284, counted=0 in its r5 form) is deleted from evidence. (3) The ONLY operability proof is the r6 finite human-scale sequence (HumanScaleDiscreteUiActions_ProduceSuccessAndFailure): 28 discrete UI changes, press/hold/release with real waits, completing a repetition; the unoperated session adds no successes (snapshot assertion). Suite 9/9 PlayMode green (10 minus the removed backfill test)."
+}

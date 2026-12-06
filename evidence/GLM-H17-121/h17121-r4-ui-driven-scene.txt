@@ -1,1 +1,0 @@
-HandRehabSessionLab r4: bilateral all-channel UI bank (left+right x 20 channels); UI-driven session, MANUAL provenance; counted=1; software simulation only
