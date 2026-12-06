@@ -1,18 +1,20 @@
 {
   "task": "GLM-H08-115",
-  "round": "r2",
-  "generated_utc": "2026-12-06T09:57:41.783079+00:00",
+  "round": "r3",
+  "generated_utc": "2026-12-06T10:49:15.206173+00:00",
   "suites": [
     {
       "name": "playmode_targeted",
-      "total": 2,
-      "passed": 2,
+      "total": 3,
+      "passed": 3,
       "failed": 0,
-      "sha256": "223f6fd28b641f81"
+      "sha256": "376b7eed9b29d0a6"
     }
   ],
-  "hour17_rework_closure": {
-    "runtime_input": "adapter Update drains the scene Host confirmed batch -> existing processors -> ApplyForceCommand; GUI handlers (target pick / confirm x3 / release / displacement drag) are the user entry, honest InferredContact provenance; EnsureTrackedWiring rebinds the plain-C# replay source (scene-owned provider/rigs persisted by the builder)",
-    "tests_scene_path_only": "tests drive ONLY the public GUI handlers; zero direct processor/ApplyForceCommand scene-bypass calls (ManualHandStreamClock is the only seam)"
+  "hour18_rework_closure": {
+    "nonzero_push_recorded": "trace now carries 6 push entries (bounded 12 N at the confirmed contact point on the door free edge, gate angle 68.96->48.03 deg across them)",
+    "counterfactual": "NoContactNoDrag_DoorDoesNotMove_Counterfactual: settle-first then 6 frames rest-band assertion (<=0.5 deg) + zero push entries without contact",
+    "refusal_noise": "identical consecutive refusals deduped per object (trace refusals 147 -> 4)",
+    "gui_inferred_label": "GUI samples remain InferredContact (software simulation, never real collision)"
   }
 }

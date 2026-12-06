@@ -120,15 +120,19 @@ namespace Neuralife.VirtualHand.Tests
             yield return null;
             _adapter.ResetObjects();
 
-            // ---- HINGE via GUI chain: confirm on the door, then the
-            // displacement drag (+Z push at the offset point) ----
+            // ---- HINGE via GUI chain: confirm ON the door's free edge
+            // (the sample point is what the frame carries), then drag -X
+            // (perpendicular to the door plane -> real hinge torque) ----
+            _adapter.OnGuiContactPoint(-1.0f, 0.3f); // door free edge
+            _adapter.OnGuiNormal(-1f, 0f, 0f); // door face normal: the
+            // -X drag has a positive drive along it
             yield return GuiConfirmDown(HingeObjectId());
             Assert.That(_adapter.hingeProcessor.HasActiveContact, Is.True,
                 "the GUI chain produced a confirmed Down on the door");
             float angleBefore = CurrentHingeAngle();
-            for (int drag = 0; drag < 5; drag++)
+            for (int drag = 0; drag < 6; drag++)
             {
-                _adapter.OnGuiDisplacement(0f, 0f, 0.12f);
+                _adapter.OnGuiDisplacement(-0.12f, 0f, 0f);
                 yield return null;                // Update consumes it
                 yield return new WaitForFixedUpdate();
                 yield return new WaitForFixedUpdate();
@@ -142,6 +146,12 @@ namespace Neuralife.VirtualHand.Tests
                 angleAfter.ToString("F2") + " deg) through the joint");
             Assert.That(_adapter.hingeProcessor.IsOwner, Is.False,
                 "non-grasp lab: never a grasp owner");
+            // r3 (review hour18): the trace MUST record the non-zero
+            // authorized push that caused the rotation
+            int recordedPush = CountAction("push");
+            Assert.That(recordedPush, Is.GreaterThanOrEqualTo(1),
+                "the trace records at least one non-zero authorized push "
+                + "on the door");
             yield return GuiRelease();
 
             // ---- DRAWER via GUI chain: confirm, then an OFF-AXIS drag
@@ -182,6 +192,48 @@ namespace Neuralife.VirtualHand.Tests
                 "never a grasp owner anywhere in the trace");
             Assert.That(traceText.Contains("software physics queries"),
                 Is.True, "the trace carries the software-query provenance");
+        }
+
+        [UnityTest]
+        public IEnumerator NoContactNoDrag_DoorDoesNotMove_Counterfactual()
+        {
+            // r3 (review hour18) COUNTERFACTUAL: the same frame count with
+            // NO contact and NO drag must leave the door angle within the
+            // physics-rest band - the rotation in the other test is
+            // caused by the authorized push, not by physics rebound.
+            var door = GameObject.Find("HingeDoor");
+            door.transform.position = new Vector3(-1.2f, 0.5f, 0.3f);
+            yield return null;
+            _adapter.ResetObjects();
+            for (int settle = 0; settle < 10; settle++)
+            {
+                yield return RoutedFrame();
+                yield return new WaitForFixedUpdate();
+            }
+            float angleBefore = CurrentHingeAngle();
+            for (int frame = 0; frame < 6; frame++)
+            {
+                yield return RoutedFrame();
+                yield return new WaitForFixedUpdate();
+                yield return new WaitForFixedUpdate();
+            }
+            float angleAfter = CurrentHingeAngle();
+            Assert.That(Mathf.Abs(angleAfter - angleBefore),
+                Is.LessThanOrEqualTo(0.5f),
+                "COUNTERFACTUAL: without contact and without drag the "
+                + "door angle stays in the rest band (" +
+                angleBefore.ToString("F2") + " -> " +
+                angleAfter.ToString("F2") + " deg)");
+            Assert.That(CountAction("push"), Is.EqualTo(0),
+                "no push command exists without authorized contact");
+        }
+
+        int CountAction(string action)
+        {
+            int n = 0;
+            foreach (var t in _adapter.Trace)
+                if (t.Action == action) n++;
+            return n;
         }
 
         [UnityTest]

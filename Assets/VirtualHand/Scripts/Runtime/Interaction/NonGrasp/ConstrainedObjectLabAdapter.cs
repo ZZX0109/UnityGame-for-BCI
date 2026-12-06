@@ -171,6 +171,24 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
             GUILayout.EndArea();
         }
 
+        /// <summary>r3: the contact-point field's handler (the same
+        /// pattern as the other GUI handlers) - the sample Point must sit
+        /// ON the target body (an off-body point makes AddForceAtPosition
+        /// a pure torque/miss).</summary>
+        public void OnGuiContactPoint(float x, float z)
+        {
+            _guiContactPoint = new Vector3(x, 0.44f, z);
+        }
+
+        /// <summary>r3: the contact-NORMAL handler - the push command's
+        /// drive is dot(displacement, normal), so the operator's declared
+        /// normal picks which drag direction drives the push.</summary>
+        public void OnGuiNormal(float x, float y, float z)
+        {
+            _guiNormal = new Vector3(x, y, z);
+        }
+        Vector3 _guiNormal = Vector3.up;
+
         /// <summary>The target-pick buttons' handler (r2).</summary>
         public void OnGuiTargetSelected(int objectId)
         {
@@ -214,7 +232,7 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
                 Region = FingerContactRegion.Tip,
                 SignedDistance = signedDistance,
                 Point = _guiContactPoint,
-                Normal = Vector3.up,
+                Normal = _guiNormal,
                 Valid = true,
                 TruthSource = FingerContactTruthSource.InferredContact,
             }, epoch, revision);
@@ -253,6 +271,11 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
         }
 
         ConstrainedLabReplaySource _labSource;
+
+        /// <summary>r3: last traced refusal per object id (refusal-run
+        /// dedup: identical consecutive refusals are not re-logged).</summary>
+        readonly Dictionary<int, string> _lastRefusalByObject =
+            new Dictionary<int, string>();
 
         /// <summary>r2: the scene's own live replay source (null until
         /// EnsureTrackedWiring rebinds it after a scene reload).</summary>
@@ -321,18 +344,24 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
         public string ApplyForceCommand(int objectId, NonGraspMotionCommand cmd)
         {
             // a zero command is the processor's typed refusal carrier —
-            // record typed refusals (OffAxis, NoContact, ...); the
-            // per-frame None-zero stream (episode idle) is NOT traced
-            // (it would drown the real refusals in noise)
+            // record typed refusals (OffAxis, ...) ONCE per contiguous
+            // run (the per-frame NoContact stream otherwise drowns the
+            // real refusals); a same-refusal repeat is not traced again
             if (cmd.Force == Vector3.zero)
             {
                 if (cmd.Refusal == NonGraspMotionRefusal.None)
                     return "zero-command";
                 string zeroRefusal = cmd.Refusal.ToString();
+                if (_lastRefusalByObject.TryGetValue(objectId, out var prev)
+                    && prev == zeroRefusal)
+                    return zeroRefusal; // dedup: same run continues
+                _lastRefusalByObject[objectId] = zeroRefusal;
                 Trace.Add(Make(objectId, "refusal", "0",
                     CurrentGate(objectId), zeroRefusal));
                 return zeroRefusal;
             }
+            _lastRefusalByObject.Remove(objectId); // a non-zero command
+            // ends any refusal run - the NEXT refusal is traced again
             if (float.IsNaN(cmd.Force.x) || float.IsNaN(cmd.Force.y) ||
                 float.IsNaN(cmd.Force.z) || float.IsInfinity(cmd.Force.x) ||
                 float.IsInfinity(cmd.Force.y) || float.IsInfinity(cmd.Force.z))
