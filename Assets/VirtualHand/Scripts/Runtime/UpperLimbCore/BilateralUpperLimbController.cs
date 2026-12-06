@@ -72,6 +72,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         public UpperLimbInputProvenance inputProvenance = UpperLimbInputProvenance.Simulated;
         public UpperLimbTrunkMode trunkMode = UpperLimbTrunkMode.FixedReference;
         public string sourceId = "Neuralife.UpperLimbCore.Lab";
+        [Tooltip("When enabled, initialize the full-body arms to the idle pose matching FullBodyPoseController.Seated.")]
         public bool applyNaturalSeatedPoseOnStart = true;
 
         [Header("Joint state")]
@@ -203,7 +204,9 @@ namespace Neuralife.VirtualHand.UpperLimb
         {
             ResolveReferences();
             if (applyNaturalSeatedPoseOnStart && bodyController)
-                bodyController.ApplyPose(FullBodyPoseController.PoseNaturalSeated);
+                bodyController.ApplyPose(bodyController.Seated
+                    ? FullBodyPoseController.PoseNaturalSeated
+                    : FullBodyPoseController.PoseStanding);
             EnsureHandControlArrays();
             ResolveHandRoots();
             if (bodySpace)
