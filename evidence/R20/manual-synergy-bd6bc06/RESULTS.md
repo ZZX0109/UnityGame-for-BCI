@@ -61,3 +61,5 @@ These mesh ratios are diagnostic measurements; no approved skin-quality threshol
 This verifies manual low-dimensional control of Elena assets inside Unity. It does not establish model inference, real-device tracking, physical contact, grip stability, patient performance, clinical ROM, or an asset repair acceptance threshold. No geometry or prefab repair was performed in this slice.
 
 `SHA256SUMS.txt` is a file-integrity manifest for the copied artifacts only. None of its values are used as an independent anatomical reference or acceptance oracle.
+
+The local .gitattributes disables Git newline conversion for evidence payloads so SHA256SUMS.txt tracks the exact committed bytes.
