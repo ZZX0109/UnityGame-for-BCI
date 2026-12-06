@@ -204,6 +204,7 @@
     "playModeXml": "evidence/R58/upper-limb-r58-playmode.xml",
     "playMode": { "result": "Passed", "passed": 1, "failed": 0, "testedAgainst": "saved Game03 body prefab plus existing FirstPersonHands/Host/Router/Elena hand drivers" },
     "runtimeMetrics": "evidence/R58/upper-limb-r58-playmode-evidence.json",
+    "completeSourceDiff": "evidence/R58/source.diff",
     "visualScreenshot": "not captured; validation ran headless and makes no visual screenshot claim",
     "measured": {
       "leftWristMoveM": 0.1240756,
@@ -220,6 +221,8 @@
     "measurementScope": "Unity software simulation using saved prefabs; not human or clinical validation"
   },
   "finalAudit": {
+    "implementationCommit": "9c3d185b6e0a85324c3d83ae0dfd00681952c5ba",
+    "deliveryReport": "evidence/R58/delivery-report.md",
     "unityMetaFileCount": 732,
     "uniqueGuidCount": 732,
     "duplicateGuidCount": 0,
