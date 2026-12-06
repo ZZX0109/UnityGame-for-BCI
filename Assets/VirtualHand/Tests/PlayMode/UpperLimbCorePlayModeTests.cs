@@ -196,6 +196,303 @@ namespace Neuralife.VirtualHand.PlayTests
         }
 
         [UnityTest]
+        public IEnumerator ActualLeftAndRightWristsCrossMidlineWithoutElbowBranchFlip()
+        {
+            yield return RunActualMidlineCrossing(SeatedHandSide.Left, "left");
+            yield return RunActualMidlineCrossing(SeatedHandSide.Right, "right");
+        }
+
+        IEnumerator RunActualMidlineCrossing(SeatedHandSide side, string sideName)
+        {
+            yield return EditorSceneManager.LoadSceneInPlayMode(
+                ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+
+            BilateralUpperLimbController controller = null;
+            for (int i = 0; i < 180 && !controller; i++)
+            {
+                controller = Object.FindObjectOfType<BilateralUpperLimbController>();
+                if (!controller) yield return null;
+            }
+            Assert.That(controller, Is.Not.Null, "The saved UpperLimbLab scene did not load its controller.");
+            for (int i = 0; i < 180 && !controller.IsReady; i++)
+                yield return null;
+            Assert.That(controller.IsReady, Is.True, controller.LastAdmissionError);
+
+            FullBodyPoseController body = controller.bodyController;
+            Assert.That(body, Is.Not.Null);
+            if (!controller.SetTrunkMode(UpperLimbTrunkMode.FreeReference))
+            {
+                Assert.Fail("The live body-frame target reference could not be selected.");
+                yield break;
+            }
+
+            Assert.That(body.TryGetUpperLimbGeometry(side, out UpperLimbArmGeometry geometry), Is.True);
+            Transform upperArm = side == SeatedHandSide.Left ? body.leftUpperArm : body.rightUpperArm;
+            Transform elbow = side == SeatedHandSide.Left ? body.leftElbow : body.rightElbow;
+            Transform wrist = side == SeatedHandSide.Left ? body.leftWrist : body.rightWrist;
+            Transform otherElbow = side == SeatedHandSide.Left ? body.rightElbow : body.leftElbow;
+            Transform otherWrist = side == SeatedHandSide.Left ? body.rightWrist : body.leftWrist;
+            Transform otherUpper = side == SeatedHandSide.Left ? body.rightUpperArm : body.leftUpperArm;
+            Assert.That(upperArm && elbow && wrist && otherElbow && otherWrist && otherUpper, Is.True);
+
+            Transform bodySpace = controller.bodySpace ? controller.bodySpace : body.transform;
+            Vector3 initialWristBodyM = UpperLimbCoordinateFrames.WorldToBodyPosition(
+                bodySpace, wrist.position);
+            Quaternion targetRotationBody = UpperLimbCoordinateFrames.WorldToBodyRotation(
+                bodySpace, wrist.rotation);
+            Vector3 otherElbowStartBodyM = UpperLimbCoordinateFrames.WorldToBodyPosition(
+                bodySpace, otherElbow.position);
+            Vector3 otherWristStartBodyM = UpperLimbCoordinateFrames.WorldToBodyPosition(
+                bodySpace, otherWrist.position);
+            Quaternion otherUpperStartBody = UpperLimbCoordinateFrames.WorldToBodyRotation(
+                bodySpace, otherUpper.rotation);
+            Quaternion otherForearmStartBody = UpperLimbCoordinateFrames.WorldToBodyRotation(
+                bodySpace, otherElbow.rotation);
+            float startingSideSign = side == SeatedHandSide.Left ? -1f : 1f;
+            float finalTargetX = side == SeatedHandSide.Left ? 0.04f : -0.04f;
+            bool startsOnOwnSide = initialWristBodyM.x * startingSideSign > 0f;
+
+            Vector3 approachTargetBodyM = initialWristBodyM;
+            approachTargetBodyM.y = Mathf.Max(initialWristBodyM.y + 0.30f, 0.55f);
+            approachTargetBodyM.z = Mathf.Max(initialWristBodyM.z + 0.10f, 0.42f);
+            var waypoints = new List<Vector3> { approachTargetBodyM };
+            const int CrossingWaypointCount = 10;
+            for (int step = 1; step <= CrossingWaypointCount; step++)
+            {
+                float t = step / (float)CrossingWaypointCount;
+                waypoints.Add(new Vector3(
+                    Mathf.Lerp(approachTargetBodyM.x, finalTargetX, t),
+                    approachTargetBodyM.y,
+                    approachTargetBodyM.z));
+            }
+
+            var traceLines = new List<string>();
+            System.Action<UpperLimbMotionFrame> captureFrame = frame =>
+            {
+                if (frame.schemaVersion >= 4)
+                    traceLines.Add(JsonUtility.ToJson(frame));
+            };
+            System.Action<UpperLimbControlEvent> captureEvent = controlEvent =>
+                traceLines.Add(JsonUtility.ToJson(controlEvent));
+            controller.MotionFrameProduced += captureFrame;
+            controller.ControlEventProduced += captureEvent;
+            yield return null;
+
+            var evidence = new MidlineCrossingEvidence
+            {
+                schemaVersion = 1,
+                scene = ScenePath,
+                side = sideName,
+                provenance = "Simulated wrist targets on the saved Elena rig; no measured participant or device input.",
+                targetReferenceFrame = UpperLimbTrunkMode.FreeReference.ToString(),
+                singularRadialBandM = 0.005f,
+                initialWristBodyM = initialWristBodyM,
+                finalTargetXBodyM = finalTargetX,
+                startsOnOwnSide = startsOnOwnSide,
+                expectedOtherSidePositionHoldM = 0.0001f,
+                expectedOtherSideRotationHoldDeg = 0.01f,
+                expectedActualToFkMaximumM = 0.001f,
+                expectedSegmentLengthMaximumDriftM = 0.001f,
+                expectedReachableEndpointResidualM = 0.025f,
+                expectedRequestedTargetResidualM = 0.025f,
+                expectedWristOrientationResidualDeg = 8f
+            };
+            Vector3 previousElbowRadial = Vector3.zero;
+            bool hasPreviousElbowRadial = false;
+            float minimumElbowRadialM = float.PositiveInfinity;
+            float minimumConsecutiveElbowRadialDot = 1f;
+            double previousSettledTimestampS = double.NegativeInfinity;
+            for (int waypointIndex = 0; waypointIndex < waypoints.Count; waypointIndex++)
+            {
+                Vector3 targetBodyM = waypoints[waypointIndex];
+                bool accepted = controller.TrySetWristTarget(
+                    side, targetBodyM, targetRotationBody, out UpperLimbIkResult ikResult);
+                var sample = new MidlineWaypointEvidence
+                {
+                    waypointIndex = waypointIndex,
+                    requestedWristBodyM = targetBodyM,
+                    commandAccepted = accepted,
+                    ikStatus = ikResult.status.ToString(),
+                    ikPositionResidualM = ikResult.positionResidualM,
+                    ikOrientationResidualDeg = ikResult.orientationResidualDeg,
+                    ikElbowPoleResidualM = ikResult.elbowPoleResidualM
+                };
+                evidence.waypoints.Add(sample);
+                evidence.commandCount++;
+                if (accepted) evidence.acceptedCommandCount++;
+                else
+                {
+                    evidence.failureReason = controller.LastAdmissionError;
+                    break;
+                }
+
+                bool settled = false;
+                UpperLimbMotionFrame frame = default;
+                for (int frameIndex = 0; frameIndex < 1800; frameIndex++)
+                {
+                    yield return null;
+                    bool hasFrame = controller.TryGetMotionFrame(side, out frame) &&
+                        frame.schemaVersion == 4 && frame.hasKinematicReferencePose;
+                    settled = hasFrame && IsSettled(frame, ikResult.jointAngles);
+                    if (settled) break;
+                }
+                sample.settled = settled;
+                if (!settled)
+                {
+                    evidence.failureReason = "The actual bound arm did not settle on waypoint " + waypointIndex +
+                        "; error='" + controller.LastAdmissionError + "'.";
+                    break;
+                }
+                evidence.settledCommandCount++;
+                sample.timestampS = frame.timestampS;
+                sample.revision = frame.revision;
+                if (frame.timestampS <= previousSettledTimestampS)
+                    evidence.nonMonotonicSettledTimestampCount++;
+                previousSettledTimestampS = frame.timestampS;
+
+                Vector3 shoulderBodyM = UpperLimbCoordinateFrames.WorldToBodyPosition(
+                    bodySpace, upperArm.position);
+                Vector3 elbowBodyM = UpperLimbCoordinateFrames.WorldToBodyPosition(
+                    bodySpace, elbow.position);
+                Vector3 actualWristBodyM = UpperLimbCoordinateFrames.WorldToBodyPosition(
+                    bodySpace, wrist.position);
+                Vector3 reachAxis = actualWristBodyM - shoulderBodyM;
+                if (reachAxis.sqrMagnitude > 0.000001f)
+                    reachAxis.Normalize();
+                Vector3 elbowRadial = Vector3.ProjectOnPlane(elbowBodyM - shoulderBodyM, reachAxis);
+                sample.shoulderBodyM = shoulderBodyM;
+                sample.elbowBodyM = elbowBodyM;
+                sample.actualWristBodyM = actualWristBodyM;
+                sample.elbowRadialMagnitudeM = elbowRadial.magnitude;
+                sample.actualToReachableEndpointResidualM = Vector3.Distance(
+                    actualWristBodyM, ikResult.reachableWristBodyM);
+                sample.actualToRequestedTargetResidualM = Vector3.Distance(
+                    actualWristBodyM, targetBodyM);
+                sample.actualToFkWristResidualM = Vector3.Distance(
+                    actualWristBodyM, frame.kinematicWristPositionBodyM);
+                sample.measuredUpperArmLengthM = Vector3.Distance(shoulderBodyM, elbowBodyM);
+                sample.measuredForearmLengthM = Vector3.Distance(elbowBodyM, actualWristBodyM);
+                sample.upperArmLengthDriftM = sample.measuredUpperArmLengthM - geometry.upperArmLengthM;
+                sample.forearmLengthDriftM = sample.measuredForearmLengthM - geometry.forearmLengthM;
+                sample.actualWristOrientationErrorDeg = Quaternion.Angle(
+                    frame.wristRotationBody, targetRotationBody);
+                sample.oppositeElbowDriftM = Vector3.Distance(otherElbowStartBodyM,
+                    UpperLimbCoordinateFrames.WorldToBodyPosition(bodySpace, otherElbow.position));
+                sample.oppositeWristDriftM = Vector3.Distance(otherWristStartBodyM,
+                    UpperLimbCoordinateFrames.WorldToBodyPosition(bodySpace, otherWrist.position));
+                sample.oppositeUpperRotationDriftDeg = Quaternion.Angle(otherUpperStartBody,
+                    UpperLimbCoordinateFrames.WorldToBodyRotation(bodySpace, otherUpper.rotation));
+                sample.oppositeForearmRotationDriftDeg = Quaternion.Angle(otherForearmStartBody,
+                    UpperLimbCoordinateFrames.WorldToBodyRotation(bodySpace, otherElbow.rotation));
+
+                minimumElbowRadialM = Mathf.Min(minimumElbowRadialM, elbowRadial.magnitude);
+                if (elbowRadial.magnitude < evidence.singularRadialBandM)
+                    evidence.singularElbowRadialSampleCount++;
+                else
+                {
+                    elbowRadial.Normalize();
+                    if (hasPreviousElbowRadial)
+                    {
+                        float radialDot = Vector3.Dot(previousElbowRadial, elbowRadial);
+                        minimumConsecutiveElbowRadialDot = Mathf.Min(
+                            minimumConsecutiveElbowRadialDot, radialDot);
+                        sample.elbowRadialStepDeg = Vector3.Angle(
+                            previousElbowRadial, elbowRadial);
+                        evidence.maximumElbowRadialStepDeg = Mathf.Max(
+                            evidence.maximumElbowRadialStepDeg, sample.elbowRadialStepDeg);
+                        if (radialDot < 0f)
+                            evidence.elbowBranchFlipCount++;
+                    }
+                    previousElbowRadial = elbowRadial;
+                    hasPreviousElbowRadial = true;
+                }
+
+                evidence.maximumActualToReachableEndpointResidualM = Mathf.Max(
+                    evidence.maximumActualToReachableEndpointResidualM,
+                    sample.actualToReachableEndpointResidualM);
+                evidence.maximumActualToRequestedTargetResidualM = Mathf.Max(
+                    evidence.maximumActualToRequestedTargetResidualM,
+                    sample.actualToRequestedTargetResidualM);
+                evidence.maximumActualToFkWristResidualM = Mathf.Max(
+                    evidence.maximumActualToFkWristResidualM, sample.actualToFkWristResidualM);
+                evidence.maximumAbsoluteUpperArmLengthDriftM = Mathf.Max(
+                    evidence.maximumAbsoluteUpperArmLengthDriftM, Mathf.Abs(sample.upperArmLengthDriftM));
+                evidence.maximumAbsoluteForearmLengthDriftM = Mathf.Max(
+                    evidence.maximumAbsoluteForearmLengthDriftM, Mathf.Abs(sample.forearmLengthDriftM));
+                evidence.maximumOppositeSidePositionDriftM = Mathf.Max(
+                    evidence.maximumOppositeSidePositionDriftM,
+                    sample.oppositeElbowDriftM, sample.oppositeWristDriftM);
+                evidence.maximumOppositeSideRotationDriftDeg = Mathf.Max(
+                    evidence.maximumOppositeSideRotationDriftDeg,
+                    sample.oppositeUpperRotationDriftDeg, sample.oppositeForearmRotationDriftDeg);
+                evidence.maximumActualWristOrientationErrorDeg = Mathf.Max(
+                    evidence.maximumActualWristOrientationErrorDeg,
+                    sample.actualWristOrientationErrorDeg);
+                if (actualWristBodyM.x * startingSideSign < 0f)
+                    evidence.actualWristCrossedMidline = true;
+                evidence.finalActualOnOppositeSide = actualWristBodyM.x * startingSideSign < 0f;
+                evidence.finalActualWristBodyM = actualWristBodyM;
+            }
+
+            evidence.minimumElbowRadialMagnitudeM =
+                float.IsInfinity(minimumElbowRadialM) ? 0f : minimumElbowRadialM;
+            evidence.minimumConsecutiveElbowRadialDot = hasPreviousElbowRadial &&
+                evidence.waypoints.Count > 1 ? minimumConsecutiveElbowRadialDot : 0f;
+            evidence.oppositeSideStayedFixed = evidence.maximumOppositeSidePositionDriftM <
+                evidence.expectedOtherSidePositionHoldM &&
+                evidence.maximumOppositeSideRotationDriftDeg < evidence.expectedOtherSideRotationHoldDeg;
+            evidence.passed = evidence.startsOnOwnSide && evidence.commandCount == waypoints.Count &&
+                evidence.acceptedCommandCount == waypoints.Count &&
+                evidence.settledCommandCount == waypoints.Count && evidence.actualWristCrossedMidline &&
+                evidence.finalActualOnOppositeSide &&
+                evidence.elbowBranchFlipCount == 0 && evidence.singularElbowRadialSampleCount == 0 &&
+                evidence.nonMonotonicSettledTimestampCount == 0 && evidence.oppositeSideStayedFixed &&
+                evidence.maximumActualToReachableEndpointResidualM <= evidence.expectedReachableEndpointResidualM &&
+                evidence.maximumActualToRequestedTargetResidualM <= evidence.expectedRequestedTargetResidualM &&
+                evidence.maximumActualWristOrientationErrorDeg <= evidence.expectedWristOrientationResidualDeg &&
+                evidence.maximumActualToFkWristResidualM <= evidence.expectedActualToFkMaximumM &&
+                evidence.maximumAbsoluteUpperArmLengthDriftM <= evidence.expectedSegmentLengthMaximumDriftM &&
+                evidence.maximumAbsoluteForearmLengthDriftM <= evidence.expectedSegmentLengthMaximumDriftM;
+
+            controller.MotionFrameProduced -= captureFrame;
+            controller.ControlEventProduced -= captureEvent;
+            SaveTrace(traceLines, "evidence/R55/scene-midline-" + sideName + "-v4.ndjson");
+            SaveJson("evidence/R55/scene-midline-" + sideName + "-runtime.json", evidence);
+
+            Assert.That(evidence.startsOnOwnSide, Is.True,
+                sideName + " wrist did not begin on its assigned side of the midline.");
+            Assert.That(evidence.commandCount, Is.EqualTo(waypoints.Count), evidence.failureReason);
+            Assert.That(evidence.acceptedCommandCount, Is.EqualTo(waypoints.Count), evidence.failureReason);
+            Assert.That(evidence.settledCommandCount, Is.EqualTo(waypoints.Count), evidence.failureReason);
+            Assert.That(evidence.actualWristCrossedMidline, Is.True,
+                sideName + " actual wrist bone did not pass across body X=0.");
+            Assert.That(evidence.finalActualOnOppositeSide, Is.True,
+                sideName + " actual wrist did not remain across the midline at the final target.");
+            Assert.That(evidence.singularElbowRadialSampleCount, Is.EqualTo(0),
+                "This crossing path must remain outside the 5 mm singular band.");
+            Assert.That(evidence.elbowBranchFlipCount, Is.EqualTo(0),
+                sideName + " elbow radial changed bend hemisphere across the crossing path.");
+            Assert.That(evidence.nonMonotonicSettledTimestampCount, Is.EqualTo(0));
+            Assert.That(evidence.oppositeSideStayedFixed, Is.True,
+                "The non-target arm moved during a unilateral wrist crossing.");
+            Assert.That(evidence.maximumActualToReachableEndpointResidualM,
+                Is.LessThanOrEqualTo(evidence.expectedReachableEndpointResidualM));
+            Assert.That(evidence.maximumActualToRequestedTargetResidualM,
+                Is.LessThanOrEqualTo(evidence.expectedRequestedTargetResidualM));
+            Assert.That(evidence.maximumActualWristOrientationErrorDeg,
+                Is.LessThanOrEqualTo(evidence.expectedWristOrientationResidualDeg));
+            Assert.That(evidence.maximumActualToFkWristResidualM,
+                Is.LessThanOrEqualTo(evidence.expectedActualToFkMaximumM));
+            Assert.That(evidence.maximumAbsoluteUpperArmLengthDriftM,
+                Is.LessThanOrEqualTo(evidence.expectedSegmentLengthMaximumDriftM));
+            Assert.That(evidence.maximumAbsoluteForearmLengthDriftM,
+                Is.LessThanOrEqualTo(evidence.expectedSegmentLengthMaximumDriftM));
+            Assert.That(evidence.passed, Is.True, evidence.failureReason);
+            Assert.That(traceLines.Count, Is.GreaterThan(0), "The crossing scene emitted no v4 trace records.");
+        }
+
+        [UnityTest]
         public IEnumerator ActualSceneRejectsNonFiniteJointTargetThenRecoversWithoutPoseCorruption()
         {
             yield return EditorSceneManager.LoadSceneInPlayMode(
@@ -637,6 +934,83 @@ namespace Neuralife.VirtualHand.PlayTests
             public double recoveryTimestampS;
             public double recoveryLatencyS;
             public bool passed;
+        }
+
+        [System.Serializable]
+        sealed class MidlineCrossingEvidence
+        {
+            public int schemaVersion;
+            public string scene;
+            public string side;
+            public string provenance;
+            public string targetReferenceFrame;
+            public float singularRadialBandM;
+            public Vector3 initialWristBodyM;
+            public float finalTargetXBodyM;
+            public Vector3 finalActualWristBodyM;
+            public bool startsOnOwnSide;
+            public bool actualWristCrossedMidline;
+            public bool finalActualOnOppositeSide;
+            public int commandCount;
+            public int acceptedCommandCount;
+            public int settledCommandCount;
+            public int elbowBranchFlipCount;
+            public int singularElbowRadialSampleCount;
+            public int nonMonotonicSettledTimestampCount;
+            public float minimumElbowRadialMagnitudeM;
+            public float minimumConsecutiveElbowRadialDot;
+            public float maximumElbowRadialStepDeg;
+            public float maximumActualToReachableEndpointResidualM;
+            public float maximumActualToRequestedTargetResidualM;
+            public float maximumActualToFkWristResidualM;
+            public float maximumAbsoluteUpperArmLengthDriftM;
+            public float maximumAbsoluteForearmLengthDriftM;
+            public float maximumOppositeSidePositionDriftM;
+            public float maximumOppositeSideRotationDriftDeg;
+            public float maximumActualWristOrientationErrorDeg;
+            public float expectedOtherSidePositionHoldM;
+            public float expectedOtherSideRotationHoldDeg;
+            public float expectedActualToFkMaximumM;
+            public float expectedSegmentLengthMaximumDriftM;
+            public float expectedReachableEndpointResidualM;
+            public float expectedRequestedTargetResidualM;
+            public float expectedWristOrientationResidualDeg;
+            public bool oppositeSideStayedFixed;
+            public bool passed;
+            public string failureReason;
+            public List<MidlineWaypointEvidence> waypoints = new List<MidlineWaypointEvidence>();
+        }
+
+        [System.Serializable]
+        sealed class MidlineWaypointEvidence
+        {
+            public int waypointIndex;
+            public Vector3 requestedWristBodyM;
+            public bool commandAccepted;
+            public string ikStatus;
+            public bool settled;
+            public double timestampS;
+            public long revision;
+            public float ikPositionResidualM;
+            public float ikOrientationResidualDeg;
+            public float ikElbowPoleResidualM;
+            public Vector3 shoulderBodyM;
+            public Vector3 elbowBodyM;
+            public Vector3 actualWristBodyM;
+            public float elbowRadialMagnitudeM;
+            public float elbowRadialStepDeg;
+            public float actualToReachableEndpointResidualM;
+            public float actualToRequestedTargetResidualM;
+            public float actualToFkWristResidualM;
+            public float measuredUpperArmLengthM;
+            public float measuredForearmLengthM;
+            public float upperArmLengthDriftM;
+            public float forearmLengthDriftM;
+            public float actualWristOrientationErrorDeg;
+            public float oppositeElbowDriftM;
+            public float oppositeWristDriftM;
+            public float oppositeUpperRotationDriftDeg;
+            public float oppositeForearmRotationDriftDeg;
         }
 
         static void AssertVectorClose(Vector3 expected, Vector3 actual, float toleranceMeters)
