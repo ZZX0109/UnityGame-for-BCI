@@ -16,8 +16,10 @@ namespace Neuralife.VirtualHand
     /// <summary>
     /// Runtime bridge: holds the two side labs and serves the latest IK
     /// proposals to the production Router as an IHandPoseProvider.
-    /// SourceCategory is "manual" — the targets are user-dragged handles,
-    /// and the lab must never claim device or measured provenance.
+    /// TargetInputSourceCategory is "manual" for the operator's handle
+    /// targets. SourceCategory is "inferred" because the 20-channel pose
+    /// exposed to the Router is produced by inverse kinematics, not entered
+    /// directly by the operator and not measured by a device.
     /// r6: the wiring survives a scene reopen. The serialized hand-root
     /// names are enough to rebuild everything non-serialized lazily in
     /// EnsureLabs(); nothing depends on editor-time state.
@@ -50,7 +52,10 @@ namespace Neuralife.VirtualHand
 
         public string ProviderName => "FingertipTargetLab";
         public bool IsActive => true;
-        public string SourceCategory => "manual";
+        public string TargetInputSourceCategory => "manual";
+        public string SourceCategory => "inferred";
+        public string TargetInputAuthorizationScope => "scene-local-manual-control";
+        public string InferenceAuthorizationScope => "router-registered-ik-proposal";
 
         public float[] GetPose(SeatedHandSide side)
         {
@@ -63,9 +68,7 @@ namespace Neuralife.VirtualHand
                 EnsureLabs();
             var lab = side == SeatedHandSide.Left ? _left : _right;
             if (lab == null) return null;
-            var result = lab.LastResult;
-            if (result == null) return null; // no targets: contribute nothing
-            return result.Controls;
+            return lab.GetPoseProposal();
         }
 
         public bool TryGetWrist(SeatedHandSide side, out Vector3 worldPosition,
@@ -117,12 +120,27 @@ namespace Neuralife.VirtualHand
                 throw new InvalidOperationException(
                     "hand root(s) missing: " + LeftHandRootName + " / " + RightHandRootName);
 
+            var leftDriver = leftRoot.GetComponentInChildren<HandRigDriver>(true);
+            var rightDriver = rightRoot.GetComponentInChildren<HandRigDriver>(true);
+            if (!leftDriver || !rightDriver || !leftDriver.IsMirrored || rightDriver.IsMirrored)
+                throw new InvalidOperationException(
+                    "expected distinct real Elena left/right drivers with left mirrored and right native");
+            Transform[] leftDistal = ResolveBones(leftRoot,
+                new[] { "thumb_03", "index_03", "middle_03", "ring_03", "pinky_03" });
+            Transform[] rightDistal = ResolveBones(rightRoot,
+                new[] { "thumb_03", "index_03", "middle_03", "ring_03", "pinky_03" });
+            Transform[] leftTips = ResolveBones(leftRoot,
+                new[] { "thumb_03.R_end", "index_03.R_end", "middle_03.R_end", "ring_03.R_end", "pinky_03.R_end" });
+            Transform[] rightTips = ResolveBones(rightRoot,
+                new[] { "thumb_03.R_end", "index_03.R_end", "middle_03.R_end", "ring_03.R_end", "pinky_03.R_end" });
+
             var rightProfile = LoadProfileFromPath(RightProfilePath)
                 ?? throw new InvalidOperationException(
                     "missing profile asset " + RightProfilePath);
             var rightProvider = FingertipIkPoseProvider.BuildFromProfile(
                 rightProfile, rightRoot, "R", null);
-            _right = new FingertipTargetLab(rightProvider, "R", rightRoot);
+            _right = new FingertipTargetLab(rightProvider, "R", rightRoot,
+                rightDriver, rightDistal, rightTips);
 
             // The left profile asset may not exist in this baseline; the
             // builder already solved that by binding the right geometry to
@@ -131,7 +149,33 @@ namespace Neuralife.VirtualHand
             var leftProvider = leftProfile != null
                 ? FingertipIkPoseProvider.BuildFromProfile(leftProfile, leftRoot, "L", null)
                 : FingertipIkPoseProvider.BuildFromProfile(rightProfile, leftRoot, "L", null);
-            _left = new FingertipTargetLab(leftProvider, "L", leftRoot);
+            _left = new FingertipTargetLab(leftProvider, "L", leftRoot,
+                leftDriver, leftDistal, leftTips);
+        }
+
+        public void RefreshObservedStatus()
+        {
+            _left?.RefreshObservedStatus();
+            _right?.RefreshObservedStatus();
+        }
+
+        static Transform[] ResolveBones(Transform root, string[] segments)
+        {
+            var found = new Transform[segments.Length];
+            var all = root.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < segments.Length; i++)
+            {
+                foreach (var bone in all)
+                    if (ElenaNativeRigProfile.MatchesBone(bone.name, segments[i]))
+                    {
+                        found[i] = bone;
+                        break;
+                    }
+                if (found[i] == null)
+                    throw new InvalidOperationException(
+                        "missing actual Elena fingertip chain transform " + segments[i]);
+            }
+            return found;
         }
 
         static ElenaNativeRigProfile LoadProfileFromPath(string path)

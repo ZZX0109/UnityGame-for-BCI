@@ -29,6 +29,7 @@ namespace Neuralife.VirtualHand
         public UnityEngine.UI.Text StatusText;
 
         const string CanvasName = "LabStatusCanvas";
+        FingertipTargetHandle[] _sceneHandles;
 
         void Awake()
         {
@@ -72,6 +73,8 @@ namespace Neuralife.VirtualHand
             if (Bridge == null) EnsureBridge();
             if (Router == null) EnsureRouter();
             if (StatusCanvas == null || StatusText == null) EnsureCanvas();
+            RefreshHandleMarkers();
+            Bridge?.RefreshObservedStatus();
             // r8: NO RouteInput here — the router's own Update is the
             // single per-frame drive; a second call applied the same
             // proposal twice per frame (no frame guard in the provider
@@ -176,6 +179,44 @@ namespace Neuralife.VirtualHand
             }
         }
 
+        void RefreshHandleMarkers()
+        {
+            if (Bridge == null) return;
+            if (_sceneHandles == null)
+            {
+                var found = new List<FingertipTargetHandle>();
+                foreach (var handle in Resources.FindObjectsOfTypeAll<FingertipTargetHandle>())
+                    if (handle != null && handle.gameObject.scene.IsValid() &&
+                        handle.gameObject.scene == gameObject.scene)
+                        found.Add(handle);
+                _sceneHandles = found.ToArray();
+            }
+            foreach (var handle in _sceneHandles)
+            {
+                FingertipTargetLab lab = Bridge.GetLab(handle.Side);
+                if (lab != null && lab.Targets.TryGetValue(handle.Digit, out var target))
+                    handle.SetMarkerPosition(target);
+                else
+                    handle.ResetMarkerPosition();
+            }
+        }
+
+        /// <summary>
+        /// Clears one hand's target epoch and returns its handles to their
+        /// saved-scene positions. The other hand and its proposal are untouched.
+        /// </summary>
+        public bool ResetHand(string side)
+        {
+            if (Bridge == null) EnsureBridge();
+            var lab = Bridge != null ? Bridge.GetLab(side) : null;
+            if (lab == null) return false;
+            lab.ClearAll();
+            RefreshHandleMarkers();
+            RefreshTargetLabels();
+            RefreshStatus();
+            return true;
+        }
+
         void AppendLabels(string side, FingertipTargetLab lab, HashSet<string> seen)
         {
             if (lab == null) return;
@@ -201,8 +242,11 @@ namespace Neuralife.VirtualHand
                 }
                 mesh.gameObject.transform.position = status.TargetPosition
                     + new Vector3(0f, 0.07f, 0f);
-                mesh.text = id
-                    + " r=" + status.ResidualM.ToString("F4") + "m"
+                mesh.text = id + " MANUAL->INFERRED"
+                    + " target=" + FormatPosition(status.TargetPosition)
+                    + " actual=" + FormatPosition(status.AchievedPosition)
+                    + " err=" + status.ResidualM.ToString("F4") + "m"
+                    + " solver=" + status.SolverResidualM.ToString("F4") + "m"
                     + (status.Reached ? " REACHED" : "")
                     + (string.IsNullOrEmpty(status.Refusal)
                         ? "" : " [" + status.Refusal + "]");
@@ -231,7 +275,10 @@ namespace Neuralife.VirtualHand
             {
                 sb.Append(side).Append(' ').Append(DigitName(status.Digit))
                     .Append(": ").Append(status.Reached ? "reached" : "unreached")
-                    .Append(" residual=").Append(status.ResidualM.ToString("F4")).Append("m");
+                    .Append(" target=").Append(FormatPosition(status.TargetPosition))
+                    .Append(" actual=").Append(FormatPosition(status.AchievedPosition))
+                    .Append(" error=").Append(status.ResidualM.ToString("F4")).Append("m")
+                    .Append(" solver=").Append(status.SolverResidualM.ToString("F4")).Append("m");
                 if (!string.IsNullOrEmpty(status.Refusal))
                     sb.Append(" refusal=").Append(status.Refusal);
                 sb.Append('\n');
@@ -250,5 +297,9 @@ namespace Neuralife.VirtualHand
                 default: return digit.ToString();
             }
         }
+
+        static string FormatPosition(Vector3 p) =>
+            "(" + p.x.ToString("F3") + "," + p.y.ToString("F3") + "," +
+            p.z.ToString("F3") + ")m";
     }
 }

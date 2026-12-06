@@ -22,6 +22,15 @@ namespace Neuralife.VirtualHand
 
         Vector3 _dragOffset;
         bool _dragging;
+        Vector3 _initialWorldPosition;
+        bool _hasInitialWorldPosition;
+        public Vector3 InitialWorldPosition => _initialWorldPosition;
+
+        void Awake()
+        {
+            _initialWorldPosition = transform.position;
+            _hasInitialWorldPosition = true;
+        }
 
         FingertipTargetLab ResolveLab()
         {
@@ -31,25 +40,23 @@ namespace Neuralife.VirtualHand
 
         void OnMouseDrag()
         {
+            var cam = Camera.main;
+            if (cam == null) return;
+
+            // ScreenToWorldPoint's z is camera-forward depth, not Euclidean
+            // distance from the camera. Preserve the clicked point on the
+            // handle so the first drag frame does not snap the target.
+            float depth = cam.WorldToScreenPoint(transform.position).z;
+            if (!(depth > 0f)) return;
+            Vector3 screen = Input.mousePosition;
+            screen.z = depth;
+            Vector3 cursorWorld = cam.ScreenToWorldPoint(screen);
             if (!_dragging)
             {
                 _dragging = true;
-                var lab = ResolveLab();
-                if (lab != null && lab.Targets.ContainsKey(Digit))
-                {
-                    Vector3 current = lab.Targets[Digit];
-                    _dragOffset = current - Camera.main.transform.position;
-                }
+                _dragOffset = transform.position - cursorWorld;
             }
-            if (_dragging)
-            {
-                var cam = Camera.main;
-                if (cam == null) return;
-                float distance = Vector3.Distance(transform.position, cam.transform.position);
-                Vector3 position = cam.ScreenToWorldPoint(new Vector3(
-                    Input.mousePosition.x, Input.mousePosition.y, distance));
-                ApplyPosition(position);
-            }
+            ApplyPosition(cursorWorld + _dragOffset);
         }
 
         void OnMouseUp()
@@ -60,14 +67,35 @@ namespace Neuralife.VirtualHand
         /// <summary>Applied by the editor drag or an interaction layer.</summary>
         public void ApplyPosition(Vector3 worldPosition)
         {
-            ResolveLab()?.SetTarget(Digit, worldPosition);
+            var lab = ResolveLab();
+            if (lab == null) return;
+            // SetTarget rejects non-finite or invalid input before the
+            // visible marker moves, keeping the target and marker atomic.
+            lab.SetTarget(Digit, worldPosition);
+            transform.position = worldPosition;
+        }
+
+        /// <summary>Synchronizes the visible marker with the accepted lab target.</summary>
+        public void SetMarkerPosition(Vector3 worldPosition)
+        {
+            transform.position = worldPosition;
+        }
+
+        /// <summary>Returns an un-targeted marker to its saved-scene position.</summary>
+        public void ResetMarkerPosition()
+        {
+            if (_hasInitialWorldPosition)
+                transform.position = _initialWorldPosition;
         }
 
         /// <summary>Target release: the digit loses its target and the
         /// remaining fingers re-solve independently.</summary>
         public void Release()
         {
-            ResolveLab()?.ClearTarget(Digit);
+            var lab = ResolveLab();
+            if (lab == null) return;
+            lab.ClearTarget(Digit);
+            ResetMarkerPosition();
         }
     }
 }

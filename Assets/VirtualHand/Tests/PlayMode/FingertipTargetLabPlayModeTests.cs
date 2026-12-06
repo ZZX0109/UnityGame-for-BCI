@@ -179,7 +179,7 @@ namespace Neuralife.VirtualHand.PlayTests
         static string CapturePath(string name)
         {
             return Path.Combine(Application.dataPath, "..", "evidence",
-                "GLM-H05-104", name);
+                "GLM-H05-104-CodexB2-20261206", name);
         }
 
         static readonly UnityEngine.Color[] MarkerColors =
@@ -230,8 +230,9 @@ namespace Neuralife.VirtualHand.PlayTests
         }
 
         /// <summary>
-        /// THE acceptance core, on the SAVED scene: two-fingertip targets per
-        /// hand applied through the real HANDLE components (the production
+        /// THE acceptance core, on the SAVED scene: simultaneous targets on
+        /// two fingers of one hand plus a target on the other, applied through
+        /// the real HANDLE components (the production
         /// OnMouseDrag entry point) move the ACTUAL bones through the router
         /// route. r12: convergence is PROVEN numerically — the IK residual
         /// passes the reached gate and the achieved world tip lands within
@@ -241,14 +242,26 @@ namespace Neuralife.VirtualHand.PlayTests
         [UnityTest]
         public IEnumerator SavedScene_HandleAppliedTwoTipCombos_MoveBonesThroughRouter()
         {
+            Assert.That(_bridge.TargetInputSourceCategory, Is.EqualTo("manual"));
+            Assert.That(_bridge.SourceCategory, Is.EqualTo("inferred"),
+                "the Router receives an IK-derived pose, not the raw manual target");
             Transform rIndex = FindBone(_right, "index_01");
-            Transform rIndexTip = FindBone(_right, "index_03");
+            Transform rIndexTip = FindBone(_right, "index_03.R_end");
+            Transform rMiddle = FindBone(_right, "middle_01");
+            Transform rMiddleTip = FindBone(_right, "middle_03.R_end");
+            Transform rRing = FindBone(_right, "ring_01");
             Transform lThumb = FindBone(_left, "thumb_base");
-            Transform lMiddleTip = FindBone(_left, "middle_03");
-            Assert.That(rIndex && rIndexTip && lThumb && lMiddleTip, Is.True);
+            Transform lMiddle = FindBone(_left, "middle_01");
+            Transform lMiddleTip = FindBone(_left, "middle_03.R_end");
+            Assert.That(rIndex && rIndexTip && rMiddle && rMiddleTip && rRing &&
+                lThumb && lMiddle && lMiddleTip, Is.True);
             Quaternion rIndexRotBefore = rIndex.localRotation;
+            Quaternion rMiddleRotBefore = rMiddle.localRotation;
+            Quaternion rRingRotBefore = rRing.localRotation;
             Quaternion lThumbRotBefore = lThumb.localRotation;
+            Quaternion lMiddleRotBefore = lMiddle.localRotation;
             Vector3 rTipBefore = rIndexTip.position;
+            Vector3 rMiddleTipBefore = rMiddleTip.position;
             Vector3 lTipBefore = lMiddleTip.position;
 
             // THROUGH THE HANDLES: find the saved scene's own handle
@@ -262,17 +275,20 @@ namespace Neuralife.VirtualHand.PlayTests
                 foundPairs.Append(h.Side).Append(h.Digit).Append(' ');
             Assert.That(handles.Length, Is.GreaterThanOrEqualTo(9),
                 "the saved scene carries the target handles; found: " + foundPairs);
-            FingertipTargetHandle rIndexHandle = null, lMiddleHandle = null;
+            FingertipTargetHandle rIndexHandle = null, rMiddleHandle = null,
+                lMiddleHandle = null;
             var pairDump = new System.Text.StringBuilder();
             foreach (var h in handles)
             {
                 pairDump.Append(h.Side).Append(':').Append(h.Digit)
                     .Append(h.gameObject.activeInHierarchy ? " on;" : " OFF;");
                 if (h.Side == "R" && h.Digit == 1) rIndexHandle = h;
+                if (h.Side == "R" && h.Digit == 2) rMiddleHandle = h;
                 if (h.Side == "L" && h.Digit == 2) lMiddleHandle = h;
             }
             Assert.That(rIndexHandle, Is.Not.Null,
                 "right index handle present; pairs: " + pairDump);
+            Assert.That(rMiddleHandle, Is.Not.Null, "right middle handle present");
             Assert.That(lMiddleHandle, Is.Not.Null, "left middle handle present");
 
             // Reachable targets: a 2 cm pull along each chain's MEASURED
@@ -282,9 +298,93 @@ namespace Neuralife.VirtualHand.PlayTests
             // remaining stall was OUT-OF-PLANE targets, which the planar
             // curl chains report as typed ITERATION_LIMIT refusals).
             Vector3 rTarget = _bridge.Right.CurlPlaneTargetWorld(1, 0.02f);
+            Vector3 rMiddleTarget = _bridge.Right.CurlPlaneTargetWorld(2, 0.02f);
             Vector3 lTarget = _bridge.Left.CurlPlaneTargetWorld(2, 0.02f);
             rIndexHandle.ApplyPosition(rTarget);
+            rMiddleHandle.ApplyPosition(rMiddleTarget);
             lMiddleHandle.ApplyPosition(lTarget);
+            Assert.That(Vector3.Distance(rIndexHandle.transform.position, rTarget),
+                Is.LessThan(1e-6f), "the visible right target handle follows its accepted target");
+            Assert.That(Vector3.Distance(rMiddleHandle.transform.position, rMiddleTarget),
+                Is.LessThan(1e-6f), "the second right target handle follows its accepted target");
+            Assert.That(Vector3.Distance(lMiddleHandle.transform.position, lTarget),
+                Is.LessThan(1e-6f), "the visible left target handle follows its accepted target");
+            var rightInput = _bridge.Right.LatestTargetInputs[1];
+            var rightMiddleInput = _bridge.Right.LatestTargetInputs[2];
+            var leftInput = _bridge.Left.LatestTargetInputs[2];
+            Assert.That(rightInput.SourceId, Is.EqualTo("fingertip-target-manual-R-index"));
+            Assert.That(rightInput.SourceCategory, Is.EqualTo("manual"));
+            Assert.That(rightInput.AuthorizationScope, Is.EqualTo("scene-local-manual-control"));
+            Assert.That(rightInput.Hand, Is.EqualTo(SeatedHandSide.Right));
+            Assert.That(rightInput.Epoch, Is.GreaterThan(0));
+            Assert.That(rightInput.Revision, Is.GreaterThan(0));
+            Assert.That(rightInput.TimestampSeconds, Is.GreaterThan(0.0));
+            Assert.That(rightMiddleInput.SourceId,
+                Is.EqualTo("fingertip-target-manual-R-middle"));
+            Assert.That(rightMiddleInput.Revision, Is.EqualTo(1));
+            Assert.That(leftInput.SourceId, Is.EqualTo("fingertip-target-manual-L-middle"));
+            Assert.That(leftInput.Hand, Is.EqualTo(SeatedHandSide.Left));
+            Assert.That(_bridge.Right.InferenceSourceCategory, Is.EqualTo("inferred"));
+            Assert.That(_bridge.Right.InferenceSourceId, Is.EqualTo("fingertip-ik-R"));
+            Assert.That(_bridge.Right.InferenceAuthorizationScope,
+                Is.EqualTo("router-registered-ik-proposal"));
+            Assert.That(_bridge.Right.InferenceEpoch, Is.EqualTo(rightInput.Epoch));
+            Assert.That(_bridge.Right.InferenceRevision, Is.GreaterThan(0));
+            Assert.That(_bridge.Right.InferenceTimestampSeconds, Is.GreaterThan(0.0));
+            var rightRingInput = new FingertipTargetInputSample(
+                "fingertip-target-manual-R-ring", "manual",
+                "scene-local-manual-control", SeatedHandSide.Right, 3,
+                rightInput.WorldPositionM, false, rightInput.Epoch, 1,
+                rightInput.TimestampSeconds);
+            Assert.That(_bridge.Right.TryApplyTargetInput(rightRingInput,
+                out var independentSourceRefusal), Is.True,
+                "each digit source owns an independent revision and timestamp stream: " +
+                independentSourceRefusal);
+            Assert.That(_bridge.Right.LatestTargetInputs[1].Revision, Is.EqualTo(1));
+            Assert.That(_bridge.Right.LatestTargetInputs[3].Revision, Is.EqualTo(1));
+            long revisionBeforeSpoof = _bridge.Right.TargetRevision;
+            var spoofedDeviceInput = new FingertipTargetInputSample(
+                rightInput.SourceId, "device", rightInput.AuthorizationScope,
+                rightInput.Hand, rightInput.Digit, rightInput.WorldPositionM, true,
+                rightInput.Epoch, rightInput.Revision + 1,
+                Time.realtimeSinceStartupAsDouble);
+            Assert.That(_bridge.Right.TryApplyTargetInput(spoofedDeviceInput,
+                out var spoofedDeviceRefusal), Is.False);
+            Assert.That(spoofedDeviceRefusal,
+                Is.EqualTo("source-identity-or-authorization-mismatch"),
+                "manual input cannot relabel itself as a measured device source");
+            var unauthorizedInput = new FingertipTargetInputSample(
+                rightInput.SourceId, rightInput.SourceCategory, "other-session",
+                rightInput.Hand, rightInput.Digit, rightInput.WorldPositionM, true,
+                rightInput.Epoch, rightInput.Revision + 1,
+                Time.realtimeSinceStartupAsDouble);
+            Assert.That(_bridge.Right.TryApplyTargetInput(unauthorizedInput,
+                out var unauthorizedRefusal), Is.False);
+            Assert.That(unauthorizedRefusal,
+                Is.EqualTo("source-identity-or-authorization-mismatch"));
+            Assert.That(_bridge.Right.TargetRevision, Is.EqualTo(revisionBeforeSpoof));
+            Assert.That(_bridge.Right.TryApplyTargetInput(rightInput, out var duplicateRefusal),
+                Is.False);
+            Assert.That(duplicateRefusal, Is.EqualTo("duplicate-or-out-of-order-revision"));
+            long revisionBeforeStale = _bridge.Right.TargetRevision;
+            Vector3 targetBeforeStale = _bridge.Right.Targets[1];
+            var staleInput = new FingertipTargetInputSample(
+                rightInput.SourceId, rightInput.SourceCategory,
+                rightInput.AuthorizationScope, rightInput.Hand, rightInput.Digit,
+                rightInput.WorldPositionM, true, rightInput.Epoch,
+                rightInput.Revision + 1, Time.realtimeSinceStartupAsDouble - 1.0);
+            Assert.That(_bridge.Right.TryApplyTargetInput(staleInput, out var staleRefusal),
+                Is.False);
+            Assert.That(staleRefusal, Is.EqualTo("stale-target-input"));
+            Assert.That(_bridge.Right.TargetRevision, Is.EqualTo(revisionBeforeStale));
+            Assert.That(_bridge.Right.Targets[1], Is.EqualTo(targetBeforeStale),
+                "a stale target cannot pollute the accepted target cache");
+            long revisionBeforeNaN = _bridge.Right.TargetRevision;
+            Vector3 markerBeforeNaN = rIndexHandle.transform.position;
+            Assert.Throws<ArgumentException>(() => rIndexHandle.ApplyPosition(
+                new Vector3(float.NaN, 0f, 0f)));
+            Assert.That(_bridge.Right.TargetRevision, Is.EqualTo(revisionBeforeNaN));
+            Assert.That(rIndexHandle.transform.position, Is.EqualTo(markerBeforeNaN));
             Assert.That(_bridge.Right.LastResult, Is.Not.Null,
                 "the handle application produced a fresh right proposal");
             Assert.That(_bridge.Left.LastResult, Is.Not.Null,
@@ -302,21 +402,39 @@ namespace Neuralife.VirtualHand.PlayTests
 
             // ACTUAL BONES MOVED (joint rotation AND tip displacement).
             float rIndexRot = DegBetween(rIndexRotBefore, rIndex.localRotation);
+            float rMiddleRot = DegBetween(rMiddleRotBefore, rMiddle.localRotation);
+            float rNonTargetRot = DegBetween(rRingRotBefore, rRing.localRotation);
             float lThumbRot = DegBetween(lThumbRotBefore, lThumb.localRotation);
+            float lMiddleRot = DegBetween(lMiddleRotBefore, lMiddle.localRotation);
             float rTipMoved = Vector3.Distance(rIndexTip.position, rTipBefore);
+            float rMiddleTipMoved = Vector3.Distance(rMiddleTip.position,
+                rMiddleTipBefore);
             float lTipMoved = Vector3.Distance(lMiddleTip.position, lTipBefore);
             Assert.That(rIndexRot, Is.GreaterThan(2f),
                 "the right index joint visibly rotated (" + rIndexRot.ToString("F2") + " deg)");
             Assert.That(rTipMoved, Is.GreaterThan(0.002f),
                 "the right index tip bone visibly moved (" + rTipMoved.ToString("F4") + " m)");
-            Assert.That(lThumbRot, Is.GreaterThan(2f),
-                "the left thumb joint visibly rotated (" + lThumbRot.ToString("F2") + " deg)");
+            Assert.That(rMiddleRot, Is.GreaterThan(2f),
+                "the second right middle target visibly rotated its joint (" +
+                rMiddleRot.ToString("F2") + " deg)");
+            Assert.That(lMiddleRot, Is.GreaterThan(2f),
+                "the left middle MCP visibly rotated (" + lMiddleRot.ToString("F2") + " deg)");
+            Assert.That(rNonTargetRot, Is.LessThan(0.1f),
+                "the non-target right ring finger stays at its accepted baseline (" +
+                rNonTargetRot.ToString("F3") + " deg)");
+            Assert.That(lThumbRot, Is.LessThan(0.1f),
+                "the non-target left thumb stays at its accepted baseline (" +
+                lThumbRot.ToString("F3") + " deg)");
             Assert.That(lTipMoved, Is.GreaterThan(0.002f),
                 "the left middle tip bone visibly moved (" + lTipMoved.ToString("F4") + " m)");
+            Assert.That(rMiddleTipMoved, Is.GreaterThan(0.002f),
+                "the second right middle tip visibly moved (" +
+                rMiddleTipMoved.ToString("F4") + " m)");
 
             // r12 (review): the residual is REACHED, not merely shown —
             // both sides' IK residuals sit inside the solver's own gate.
             float rResidual = ResidualOf(_bridge.Right, 1);
+            float rMiddleResidual = ResidualOf(_bridge.Right, 2);
             float lResidual = ResidualOf(_bridge.Left, 2);
             Assert.That(rResidual, Is.LessThan(0.01f),
                 "the right index target is REACHED by the solver (residual " +
@@ -325,21 +443,38 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(lResidual, Is.LessThan(0.01f),
                 "the left middle target is REACHED by the solver (residual " +
                 lResidual.ToString("F4") + " m)");
+            Assert.That(rMiddleResidual, Is.LessThan(0.01f),
+                "the second same-hand target is REACHED by the solver (residual " +
+                rMiddleResidual.ToString("F4") + " m)");
+            Assert.That(Vector3.Distance(rIndexTip.position, rTarget), Is.LessThan(0.01f),
+                "the real right index end node reaches the manual target");
+            Assert.That(Vector3.Distance(rMiddleTip.position, rMiddleTarget), Is.LessThan(0.01f),
+                "the real right middle end node reaches the second manual target");
+            Assert.That(Vector3.Distance(lMiddleTip.position, lTarget), Is.LessThan(0.01f),
+                "the real left middle end node reaches the manual target");
 
             // r12 (review): the labels are the SCENE's own — the runner
             // builds world-space TextMeshes per active target, carrying
             // identity + numeric residual + reached/refusal status.
             yield return null; // one frame for the runner to refresh labels
             TextMesh rLabel = RunnerLabel("R_index");
+            TextMesh rMiddleLabel = RunnerLabel("R_middle");
             TextMesh lLabel = RunnerLabel("L_middle");
             Assert.That(rLabel, Is.Not.Null,
                 "the runner's own R_index label exists in the unaugmented scene");
+            Assert.That(rMiddleLabel, Is.Not.Null,
+                "the runner's own R_middle label exists in the unaugmented scene");
             Assert.That(lLabel, Is.Not.Null,
                 "the runner's own L_middle label exists in the unaugmented scene");
             Assert.That(rLabel.text, Does.Contain("R_index")
                 , "the scene label carries the target identity");
             Assert.That(rLabel.text, Does.Contain("REACHED"),
-                "the scene label carries the reached status: " + rLabel.text);
+                "the scene label carries actual end-node reach: " + rLabel.text);
+            Assert.That(rLabel.text, Does.Contain("target="));
+            Assert.That(rLabel.text, Does.Contain("actual="));
+            Assert.That(rLabel.text, Does.Contain("err="));
+            Assert.That(rMiddleLabel.text, Does.Contain("REACHED"),
+                "the second same-hand fingertip label reports measured reach");
             Assert.That(lLabel.text, Does.Contain("L_middle"),
                 "the scene label carries the target identity");
 
@@ -348,21 +483,34 @@ namespace Neuralife.VirtualHand.PlayTests
                 "the real FingertipTargetHandle components; the labels are the " +
                 "scene's own (runner-built world-space TextMeshes, no test overlay); " +
                 "actual Elena bones driven through the production HandInputRouter; " +
-                "R_index residual=" + rResidual.ToString("F4") + "m L_middle residual=" +
+                "R_index residual=" + rResidual.ToString("F4") + "m R_middle residual=" +
+                rMiddleResidual.ToString("F4") + "m L_middle residual=" +
                 lResidual.ToString("F4") + "m");
 
             // r12 (review): the honest unreachable status — an OUT-OF-PLANE
             // target (world +Z off the curl plane) is a legal input but the
             // planar curl chain stalls at its plane; the lab reports the
             // typed refusal and the scene's own label carries it.
-            _bridge.Right.ClearAll();
+            var runner = UnityEngine.Object.FindAnyObjectByType<FingertipTargetLabRunner>();
+            Assert.That(runner, Is.Not.Null, "the saved scene contains the reset control");
+            Assert.That(runner.ResetHand("R"), Is.True,
+                "the right-hand reset clears only the right target epoch");
+            Assert.That(_bridge.Right.Targets.Count, Is.EqualTo(0));
+            Assert.That(_bridge.Left.Targets.ContainsKey(2), Is.True,
+                "resetting the right hand preserves the left target");
             yield return RunRoute(2);
-            Vector3 outOfPlane = FindBone(_right, "index_03").position
+            Assert.That(_bridge.Left.LastResult, Is.Not.Null,
+                "the left-hand proposal continues after a right-only reset");
+            Vector3 outOfPlane = FindBone(_right, "index_03.R_end").position
                                  + new Vector3(0f, 0f, 0.01f);
             rIndexHandle.ApplyPosition(outOfPlane);
             Assert.That(_bridge.Right.LastResult, Is.Not.Null,
-                "the out-of-plane target still produces a best-effort proposal");
+                "the out-of-plane target produces an explicit solver result");
+            Vector3 rTipBeforeRefusedTarget = rIndexTip.position;
             yield return RunRoute(30);
+            Assert.That(Vector3.Distance(rIndexTip.position, rTipBeforeRefusedTarget),
+                Is.LessThan(1e-5f),
+                "a nonconverged target does not apply a best-effort pose to the bones");
             float oopResidual = ResidualOf(_bridge.Right, 1);
             string oopRefusal = RefusalOf(_bridge.Right, 1);
             Assert.That(oopResidual, Is.GreaterThan(0.005f),
@@ -403,15 +551,15 @@ namespace Neuralife.VirtualHand.PlayTests
         public IEnumerator SavedScene_SideIndependence_UntouchedHandStaysPut()
         {
             Transform lIndex = FindBone(_left, "index_01");
-            Transform rIndexTip = FindBone(_right, "index_03");
+            Transform rIndexTip = FindBone(_right, "index_03.R_end");
             Assert.That(lIndex && rIndexTip, Is.True);
             Vector3 lIndexBefore = lIndex.position;
 
             // Right-side target THROUGH the right index handle.
+            var rightLab = _bridge.Right;
             foreach (var h in SceneHandles())
                 if (h.Side == "R" && h.Digit == 1)
-                    h.ApplyPosition(FindBone(_right, "index_03").position +
-                        new Vector3(0f, -0.05f, 0f));
+                    h.ApplyPosition(rightLab.CurlPlaneTargetWorld(1, 0.02f));
             yield return RunRoute(30);
 
             float lDrift = Vector3.Distance(lIndex.position, lIndexBefore);
@@ -449,7 +597,9 @@ namespace Neuralife.VirtualHand.PlayTests
         [UnityTest]
         public IEnumerator ClearTargets_StopsProposals()
         {
-            _bridge.Right.SetTarget(1, FindBone(_right, "index_03").position);
+            _bridge.Right.SetTarget(1, FindBone(_right, "index_03.R_end").position);
+            var acceptedInput = _bridge.Right.LatestTargetInputs[1];
+            long oldEpoch = _bridge.Right.TargetEpoch;
             // Warm-up tolerance: the first PlayMode frames after a scene
             // load may carry no route write yet (dt=0, first driver bind);
             // wait until the route consumed the proposal, up to 15 frames.
@@ -458,11 +608,24 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(_router.ControlWrites(SeatedHandSide.Right), Is.GreaterThanOrEqualTo(1));
 
             _bridge.Right.ClearAll();
+            Assert.That(_bridge.Right.TargetEpoch, Is.EqualTo(oldEpoch + 1));
+            Assert.That(_bridge.Right.LatestTargetInputs[1].Active, Is.False);
+            Assert.That(_bridge.Right.TryApplyTargetInput(acceptedInput,
+                out var oldEpochRefusal), Is.False);
+            Assert.That(oldEpochRefusal, Is.EqualTo("stale-or-unrecognized-epoch"));
             yield return RunRoute(3);
             Assert.That(_bridge.Right.LastResult, Is.Null,
                 "with no targets the lab contributes nothing");
             Assert.That(_router.ActiveProviderRight, Is.Null,
                 "the router revoked the bridge when it stopped proposing");
+            FingertipTargetHandle rightHandle = null;
+            foreach (var handle in SceneHandles())
+                if (handle.Side == "R" && handle.Digit == 1)
+                    rightHandle = handle;
+            Assert.That(rightHandle, Is.Not.Null);
+            Assert.That(Vector3.Distance(rightHandle.transform.position,
+                rightHandle.InitialWorldPosition), Is.LessThan(1e-6f),
+                "clearing targets returns the visible marker to its saved-scene position");
             Capture("h05104-r12-cleared.png",
                 "H05-104 r12: SAVED scene after ClearAll — the lab stops proposing " +
                 "and the route falls back (no active provider on the right)");
