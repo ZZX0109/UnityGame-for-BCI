@@ -172,6 +172,7 @@ namespace Neuralife.VirtualHand.H05
 
         public string Side => _side;
         public int DofCount => _dofCount;
+        public bool UsesNativeProfileControlSpace => _nativeProfileControlSpace;
 
         /// <summary>hour17 r2: bind-pose position of a chain's tip bone in
         /// the SAME rig-root frame the solver and targets use (frozen at
@@ -180,6 +181,63 @@ namespace Neuralife.VirtualHand.H05
         Vector3[] _tipBindWorld = new Vector3[5];
 
         public Vector3 TipBindPosition(int digit) => _tipBindWorld[digit];
+
+        /// <summary>
+        /// Returns the current fingertip-origin direction of positive flexion
+        /// in the solver frame. Native mode derives it from the calibrated
+        /// Jacobian; legacy mode preserves the H05-102 -Y convention.
+        /// </summary>
+        public Vector3 CurlDirectionRoot(int digit, float[] currentControls20)
+        {
+            if (digit < 0 || digit > 4)
+                throw new ArgumentOutOfRangeException(nameof(digit));
+            if (!_nativeProfileControlSpace) return Vector3.down;
+            if (currentControls20 != null && currentControls20.Length != 20)
+                throw new ArgumentException(
+                    "currentControls20 must contain exactly 20 values",
+                    nameof(currentControls20));
+
+            var prm = new float[_dofCount];
+            for (int dof = 0; dof < _dofCount; dof++)
+            {
+                prm[dof] = _minRad[dof];
+                if (_dofDigit[dof] != digit || currentControls20 == null) continue;
+                float control = currentControls20[ChannelOf(dof)];
+                if (!IsFinite(control))
+                    throw new ArgumentException(
+                        "currentControls20 values must all be finite",
+                        nameof(currentControls20));
+                float span = _maxRad[dof] - _minRad[dof];
+                prm[dof] = _minRad[dof] +
+                    ControlToNormalized(dof, control) * span;
+            }
+            Project(prm);
+            var positions = AllocPositions();
+            ForwardKinematics(prm, positions);
+            var target = new FingertipIkTarget
+            {
+                Digit = digit,
+                Position = positions[digit][_tipIndex[digit]],
+            };
+            float[][] jacobian = BuildJacobian(positions,
+                new[] { target }, prm);
+            Vector3 direction = Vector3.zero;
+            Vector3 largestColumn = Vector3.zero;
+            for (int dof = 0; dof < _dofCount; dof++)
+            {
+                if (_dofDigit[dof] != digit) continue;
+                Vector3 column = new Vector3(
+                    jacobian[dof][0], jacobian[dof][1], jacobian[dof][2]);
+                direction += column;
+                if (column.sqrMagnitude > largestColumn.sqrMagnitude)
+                    largestColumn = column;
+            }
+            if (direction.sqrMagnitude < 1e-10f) direction = largestColumn;
+            return direction.sqrMagnitude > 1e-10f
+                ? direction.normalized
+                : Vector3.zero;
+        }
+
 
         // hour17 r2: parity-export accessors (the Python oracle replays
         // the same FK from the same frozen geometry + controls).

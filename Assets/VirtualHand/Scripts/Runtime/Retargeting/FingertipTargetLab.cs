@@ -265,21 +265,22 @@ namespace Neuralife.VirtualHand
         }
 
         /// <summary>
-        /// r12: the WORLD position of a target `pullWorldM` metres from the
-        /// digit's bind-pose tip along the chain's measured curl direction
-        /// (the solver frame's -Y — the direction the curl DOFs actually
-        /// move the tip, probe-verified). The chains are PLANAR curl
-        /// solvers: a target off that plane stalls the DLS at the plane
-        /// and is reported honestly as a typed ITERATION_LIMIT refusal,
-        /// so callers that need REACHED semantics aim inside the plane
-        /// (compute here, apply through the handle — the production path).
+        /// Returns a target pullWorldM metres from the current terminal tip
+        /// along the positive-flexion tangent. Native rigs derive that
+        /// direction from their calibrated current-pose Jacobian; the legacy
+        /// solver retains its measured -Y direction. These chains are planar,
+        /// so this helper keeps automated probes inside their reachable plane.
         /// </summary>
         public Vector3 CurlPlaneTargetWorld(int digit, float pullWorldM)
         {
             if (digit < 0 || digit > 4)
                 throw new ArgumentOutOfRangeException(nameof(digit));
-            Vector3 curlDirWorld = _frame.TransformVector(
-                new Vector3(0f, -1f, 0f)).normalized;
+            TryReadCurrentControls(out var currentControls);
+            Vector3 curlDirRoot = _provider.CurlDirectionRoot(
+                digit, currentControls);
+            if (curlDirRoot.sqrMagnitude < 1e-10f)
+                curlDirRoot = Vector3.down;
+            Vector3 curlDirWorld = _frame.TransformVector(curlDirRoot).normalized;
             Vector3 tipWorld = _tipBones != null
                 ? _tipBones[digit].position
                 : _frame.TransformPoint(_provider.TipBindPosition(digit));
