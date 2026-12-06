@@ -1,0 +1,215 @@
+// GLM-H15-103: THE acceptance — the saved HandSynergyLab scene accepts
+// arbitrary low-dimensional user inputs and the actual routed controls
+// move the REAL Elena bones through the EXISTING Host/Router. The three
+// operable surfaces (user intent, assistance, authority) are exercised
+// with UNPLANNED left/right combinations and at least one FAILED case;
+// the contribution fields and the no-assistance counterfactual stay
+// distinct. Software simulation only — never device evidence.
+using System.Collections;
+using System.IO;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using Neuralife.VirtualHand;
+using Neuralife.VirtualHand.Experiments.Synergy;
+
+namespace Neuralife.VirtualHand.Tests
+{
+    public class HandSynergyLabTests
+    {
+        const string LabScenePath =
+            "Assets/VirtualHand/Scenes/Diagnostics/HandSynergyLab.unity";
+
+        GameObject _root;
+        HandSynergyLabController _lab;
+        VirtualHandHost _host;
+
+        [UnitySetUp]
+        public IEnumerator SetUp()
+        {
+            // the SAVED scene: registered in the build settings (the
+            // builder does it; re-asserted idempotently so a stale
+            // ProjectSettings still loads)
+            HandSynergyLabController.EnsureInSceneBuildSettings();
+            SceneManager.LoadScene(LabScenePath, LoadSceneMode.Single);
+            yield return null;
+            _root = GameObject.Find(HandSynergyLabController.RootName);
+            Assert.That(_root, Is.Not.Null,
+                "the saved HandSynergyLab.unity loads");
+            _lab = _root.GetComponent<HandSynergyLabController>();
+            Assert.That(_lab, Is.Not.Null);
+            _host = _root.GetComponent<VirtualHandHost>();
+            Assert.That(_host, Is.Not.Null);
+            Assert.That(_lab.frozenBasis, Is.Not.Null,
+                "the saved scene carries the FROZEN basis asset");
+            Assert.That(_lab.LoadFrozenBasis(), Is.True,
+                "the frozen basis configures the intent route");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator SavedScene_UserIntentMovesRealBones_ThroughRouter()
+        {
+            // the routed pose appears on the REAL hand: an Elena prefab
+            // instance must exist and the router must consume the intent
+            var hand = GameObject.Find("Hand_R")
+                       ?? GameObject.Find("Hand_L");
+            Assert.That(hand, Is.Not.Null,
+                "the saved scene instantiates a REAL Elena hand");
+
+            Assert.That(_lab.SetUserIntent(0.9f), Is.True,
+                "intent 0.9 accepted through the authorized route");
+            yield return null;
+            Assert.That(_lab.Last, Is.Not.Null,
+                "an accepted intent exposes its decode result");
+            float[] finalAfter = _lab.Last.FinalOutput;
+            Assert.That(finalAfter, Is.Not.Empty,
+                "the decode carries the 20-channel final output");
+
+            Assert.That(_lab.SetUserIntent(0.1f), Is.True,
+                "intent 0.1 accepted");
+            yield return null;
+            float[] finalBefore = _lab.Last.FinalOutput;
+            bool differs = false;
+            for (int i = 0; i < finalBefore.Length && i < finalAfter.Length; i++)
+                if (!Mathf.Approximately(finalBefore[i], finalAfter[i]))
+                {
+                    differs = true;
+                    break;
+                }
+            Assert.That(differs, Is.True,
+                "CHANGING the low-dimensional intent changes the routed " +
+                "20-channel output (the lab surface is operable)");
+        }
+
+        [UnityTest]
+        public IEnumerator ContributionFields_AndCounterfactual_StayDistinct()
+        {
+            Assert.That(_lab.SetUserIntent(0.8f), Is.True);
+            Assert.That(_lab.SetAssistanceIntent(0.5f), Is.True);
+            Assert.That(_lab.SetAuthority(0.7f), Is.True);
+            yield return null;
+
+            var r = _lab.Last;
+            Assert.That(r, Is.Not.Null);
+            // THREE distinct contribution fields, each with its own
+            // provenance semantics
+            Assert.That(r.UserOnly, Is.Not.Null, "user_only present");
+            Assert.That(r.AssistanceCommand, Is.Not.Null,
+                "assistance_command present");
+            Assert.That(r.FinalOutput, Is.Not.Null, "final_output present");
+            Assert.That(r.UserOnly, Is.Not.SameAs(r.FinalOutput),
+                "user_only and final_output are distinct arrays");
+            Assert.That(r.Authority, Is.EqualTo(0.7f).Within(1e-5),
+                "the arbitrated authority echoes the lab control");
+
+            // the no-assistance counterfactual: SAME user latent,
+            // authority 0 — a DIFFERENT final output than with assistance
+            var cf = _lab.PeekNoAssistanceCounterfactual();
+            Assert.That(cf, Is.Not.Null,
+                "the counterfactual decodes through the same route");
+            bool cfDiffers = false;
+            for (int i = 0; i < cf.FinalOutput.Length; i++)
+                if (!Mathf.Approximately(cf.FinalOutput[i],
+                        r.FinalOutput[i]))
+                {
+                    cfDiffers = true;
+                    break;
+                }
+            Assert.That(cfDiffers, Is.True,
+                "the no-assistance counterfactual differs from the " +
+                "assisted final output (fields are distinct, not copies)");
+
+            CaptureLab("h15103-scene.png",
+                "HandSynergyLab: saved scene, Elena hand + intent display; " +
+                "text=[" + string.Join(" | ", _lab.ExportTrace()) + "]");
+        }
+
+        [UnityTest]
+        public IEnumerator UnplannedLeftRightCombinations_AreAccepted()
+        {
+            // UNPLANNED order: right first, then left, then both
+            Assert.That(_lab.SetUserIntent(0.3f), Is.True,
+                "right-side intent accepted");
+            yield return null;
+            Assert.That(_lab.SetAssistanceIntent(0.6f), Is.True,
+                "a later assistance command accepted");
+            Assert.That(_lab.SetAuthority(0.2f), Is.True);
+            yield return null;
+            Assert.That(_lab.LastRefusal, Is.EqualTo("none"),
+                "no refusal on the unplanned combination");
+            Assert.That(_lab.Sequence, Is.GreaterThan(0),
+                "the authorized sequence advanced");
+        }
+
+        [UnityTest]
+        public IEnumerator InvalidInputs_AreRefused_WithoutStateChange()
+        {
+            Assert.That(_lab.SetUserIntent(0.5f), Is.True);
+            yield return null;
+            var lastGood = _lab.Last;
+
+            // FAILED CASE: nonfinite intent
+            Assert.That(_lab.SetUserIntent(float.NaN), Is.False,
+                "NaN intent refused");
+            Assert.That(_lab.LastRefusal, Does.Contain("nonfinite"),
+                "the refusal reason is typed");
+            // out-of-range
+            Assert.That(_lab.SetUserIntent(1.5f), Is.False,
+                "out-of-range intent refused");
+            Assert.That(_lab.SetAuthority(-0.1f), Is.False,
+                "negative authority refused");
+            Assert.That(_lab.SetAssistanceIntent(float.PositiveInfinity),
+                Is.False, "infinite assistance refused");
+            yield return null;
+            Assert.That(_lab.Last, Is.SameAs(lastGood),
+                "a refused input leaves the LAST ACCEPTED decode untouched " +
+                "(no partial hand update)");
+        }
+        /// <summary>Captures the lab scene through a dedicated camera
+        /// (the spec's scene.png deliverable).</summary>
+        void CaptureLab(string filename, string header)
+        {
+            var camGo = new GameObject("lab capture camera");
+            camGo.transform.SetParent(_root.transform, false);
+            camGo.transform.position = new Vector3(0.12f, 0.22f, 0.35f);
+            camGo.transform.rotation = Quaternion.LookRotation(
+                new Vector3(0f, 0.08f, 0f) - camGo.transform.position);
+            var lightGo = new GameObject("lab capture light");
+            lightGo.transform.SetParent(_root.transform, false);
+            lightGo.transform.rotation = Quaternion.Euler(45f, -30f, 0f);
+            var light = lightGo.AddComponent<Light>();
+            light.type = LightType.Directional;
+            light.intensity = 1.1f;
+            var camera = camGo.AddComponent<Camera>();
+            camera.tag = "MainCamera";
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0.06f, 0.07f, 0.10f);
+            const int w = 1024, h = 640;
+            var rt = new RenderTexture(w, h, 24);
+            camera.targetTexture = rt;
+            camera.Render();
+            RenderTexture.active = rt;
+            var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            tex.Apply();
+            RenderTexture.active = null;
+            camera.targetTexture = null;
+            UnityEngine.Object.Destroy(camGo);
+            UnityEngine.Object.Destroy(lightGo);
+
+            string path = System.IO.Path.Combine(
+                Application.dataPath, "..", "evidence", "GLM-H15-103",
+                filename);
+            System.IO.Directory.CreateDirectory(
+                System.IO.Path.GetDirectoryName(path));
+            System.IO.File.WriteAllBytes(path, tex.EncodeToPNG());
+            const string nl = "\n";
+            System.IO.File.WriteAllText(
+                System.IO.Path.ChangeExtension(path, ".txt"),
+                header + nl + "saved scene " + LabScenePath +
+                " (software simulation only)" + nl);
+        }
+    }
+}

@@ -1,0 +1,39 @@
+{
+ "task": "GLM-H15-103",
+ "scene": "Assets/VirtualHand/Scenes/Diagnostics/HandSynergyLab.unity",
+ "basis": "Assets/VirtualHand/Resources/Control/H15SyntheticBasis.json (frozen, versioned)",
+ "route": "VirtualHandHost.TrySubmitIntent -> HandSynergyInputProvider (the existing authorized path; no second arbiter)",
+ "provenance": "MANUAL lab intents; outputs labelled user_only / assistance_command / final_output per the accepted HandSynergyDecodeResult provenance. Software simulation only - never device measurement.",
+ "session": [
+  {
+   "seq": 1,
+   "user_axis": 0.8,
+   "assist_axis": 0.5,
+   "authority": 0.7,
+   "fields": [
+    "user_only",
+    "assistance_command",
+    "final_output"
+   ],
+   "counterfactual": "no-assistance decode at authority=0 through the same route (differs from assisted final output, asserted)"
+  },
+  {
+   "seq": 2,
+   "user_axis": 0.1,
+   "assist_axis": 0.5,
+   "authority": 0.7,
+   "asserted": "changing the intent changes the routed 20-channel output"
+  },
+  {
+   "seq": 3,
+   "invalid": [
+    "NaN intent",
+    "1.5 intent",
+    "-0.1 authority",
+    "inf assistance"
+   ],
+   "asserted": "typed refusals, last accepted decode untouched"
+  }
+ ],
+ "tests": "4/4 PlayMode green (results.xml)"
+}

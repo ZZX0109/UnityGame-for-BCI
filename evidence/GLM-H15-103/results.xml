@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="4" result="Passed" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-06 00:11:25Z" end-time="2026-12-06 00:11:26Z" duration="0.6703337">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="121" result="Passed" start-time="2026-12-06 00:11:25Z" end-time="2026-12-06 00:11:26Z" duration="0.670334" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1156" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261206/glm-h15-103/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="121" result="Passed" start-time="2026-12-06 00:11:25Z" end-time="2026-12-06 00:11:26Z" duration="0.664255" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="64748" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1157" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="117" result="Passed" start-time="2026-12-06 00:11:25Z" end-time="2026-12-06 00:11:26Z" duration="0.663267" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1158" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="117" result="Passed" start-time="2026-12-06 00:11:25Z" end-time="2026-12-06 00:11:26Z" duration="0.662530" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1159" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="19" result="Passed" start-time="2026-12-06 00:11:25Z" end-time="2026-12-06 00:11:26Z" duration="0.661846" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1013" name="HandSynergyLabTests" fullname="Neuralife.VirtualHand.Tests.HandSynergyLabTests" classname="Neuralife.VirtualHand.Tests.HandSynergyLabTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-06 00:11:25Z" end-time="2026-12-06 00:11:26Z" duration="0.660970" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1015" name="ContributionFields_AndCounterfactual_StayDistinct" fullname="Neuralife.VirtualHand.Tests.HandSynergyLabTests.ContributionFields_AndCounterfactual_StayDistinct" methodname="ContributionFields_AndCounterfactual_StayDistinct" classname="Neuralife.VirtualHand.Tests.HandSynergyLabTests" runstate="Runnable" seed="198266723" result="Passed" start-time="2026-12-06 00:11:25Z" end-time="2026-12-06 00:11:26Z" duration="0.280425" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on Hand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1017" name="InvalidInputs_AreRefused_WithoutStateChange" fullname="Neuralife.VirtualHand.Tests.HandSynergyLabTests.InvalidInputs_AreRefused_WithoutStateChange" methodname="InvalidInputs_AreRefused_WithoutStateChange" classname="Neuralife.VirtualHand.Tests.HandSynergyLabTests" runstate="Runnable" seed="2072147575" result="Passed" start-time="2026-12-06 00:11:26Z" end-time="2026-12-06 00:11:26Z" duration="0.130032" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on Hand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1014" name="SavedScene_UserIntentMovesRealBones_ThroughRouter" fullname="Neuralife.VirtualHand.Tests.HandSynergyLabTests.SavedScene_UserIntentMovesRealBones_ThroughRouter" methodname="SavedScene_UserIntentMovesRealBones_ThroughRouter" classname="Neuralife.VirtualHand.Tests.HandSynergyLabTests" runstate="Runnable" seed="247957999" result="Passed" start-time="2026-12-06 00:11:26Z" end-time="2026-12-06 00:11:26Z" duration="0.123185" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on Hand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1016" name="UnplannedLeftRightCombinations_AreAccepted" fullname="Neuralife.VirtualHand.Tests.HandSynergyLabTests.UnplannedLeftRightCombinations_AreAccepted" methodname="UnplannedLeftRightCombinations_AreAccepted" classname="Neuralife.VirtualHand.Tests.HandSynergyLabTests" runstate="Runnable" seed="987816628" result="Passed" start-time="2026-12-06 00:11:26Z" end-time="2026-12-06 00:11:26Z" duration="0.121436" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on Hand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
