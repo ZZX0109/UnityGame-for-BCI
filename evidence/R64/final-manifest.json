@@ -1,7 +1,7 @@
 {
   "task": "Neuralife Upper Limb A; R64 saved-prefab midline and singularity continuity",
   "baselineCommit": "b72b13db54d8222c1b0ea9d85d11bd52cc7b9415",
-  "implementationCommit": "b1dcb9c876c949cb9b6ef2f81667e6a46d7298dc",
+  "implementationCommit": "345697b3111dba3814f9306c7328b5baf43b716b",
   "branch": "codex/upper-limb-game03-r64-runtime-midline-singularity",
   "formalScheduler": "SAFE_STOP",
   "formalCycleStarted": false,
@@ -46,7 +46,7 @@
   "files": [
     {
       "path": "Assets/VirtualHand/Tests/PlayMode/UpperLimbR64RuntimeReachContinuityPlayModeTests.cs",
-      "sha256": "58D6FCD0FAADA324BF0351D4C8A956FA78848190207632EAC83488F7542ED408"
+      "sha256": "AD7161243D213A2A42BCE0CB194D2664C77FC788CCED6E7F230F84141698A55B"
     },
     {
       "path": "Assets/VirtualHand/Tests/PlayMode/UpperLimbR64RuntimeReachContinuityPlayModeTests.cs.meta",
@@ -58,15 +58,15 @@
     },
     {
       "path": "evidence/R64/delivery-report.md",
-      "sha256": "3BB5D90B963B0D79EFFC10878450B13E54B8D07900107DAFC24EEAF252A760DE"
+      "sha256": "5A550CF23855E9490D958C4DFDD61568CBA78EA974E7812B8D8A2B858B900B75"
     },
     {
       "path": "evidence/R64/source.diff",
-      "sha256": "452D9DAA6124683CA38A80D767195AC1A7EFD5FE6763A268D45DDDEB647CCD5D"
+      "sha256": "EA8B8B0D727C25AD552B7F3D1E31D7D02975489D38C4004838CEC158012F170C"
     },
     {
       "path": "evidence/R64/r64-playmode-tests.xml",
-      "sha256": "69D5AC1CAA2389A72B09F4B76E3C4A5B1809F14A49C3324F093FDCF3C58A17CE"
+      "sha256": "D02DAE419B85FFD7321A74E62635D46D82676044DD26EB1CB0B718A28A218FC6"
     },
     {
       "path": "evidence/R64/r64-seated-arm-editmode.xml",
@@ -78,13 +78,34 @@
     },
     {
       "path": "evidence/R64/midline-runtime.json",
-      "sha256": "87B7A14B9C8D1217D7F5D1327385F50478B14A6145E0F872E4E84A0BD7FDF93C"
+      "sha256": "B9A121261ED13BD45E8988113D078D4D5746F148F9CBFE096BA985F22D7DC2F6"
     },
     {
       "path": "evidence/R64/near-extension-runtime.json",
       "sha256": "1407FBE5F1752A49AEEEC1017F6E7E0E09CE5A0CC981B709F777C80E3C0A4634"
+    },
+    {
+      "path": "evidence/R64/visuals/left-cross-midline.png",
+      "sha256": "20A9AEE7981BE473C49466F2BC026FF18965839176D9AFA7064F5D87C3F84005"
+    },
+    {
+      "path": "evidence/R64/visuals/bilateral-cross-midline.png",
+      "sha256": "CF99A6DAE51837A74858FF5571C8E53FF3627EED38E30469A89522BE12B6823C"
     }
   ],
-  "visualScreenshotCaptured": false,
-  "humanHardwareValidation": false
+  "visualScreenshotCaptured": true,
+  "humanHardwareValidation": false,
+  "visualEvidence": {
+    "capture": "Unity PlayMode Camera.Render on saved body and Elena hands prefab instances",
+    "graphicsDeviceType": "Direct3D11",
+    "resolutionPx": {
+      "width": 1280,
+      "height": 720
+    },
+    "softwareSimulationOnly": true,
+    "paths": [
+      "evidence/R64/visuals/left-cross-midline.png",
+      "evidence/R64/visuals/bilateral-cross-midline.png"
+    ]
+  }
 }

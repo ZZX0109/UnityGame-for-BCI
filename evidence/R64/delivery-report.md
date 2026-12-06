@@ -3,7 +3,7 @@
 ## 基线、工作区和边界
 
 - 基线 SHA：`b72b13db54d8222c1b0ea9d85d11bd52cc7b9415`（R63 证据提交）。
-- 实现/测试 SHA：`b1dcb9c876c949cb9b6ef2f81667e6a46d7298dc`。
+- 实现/测试 SHA：`b1dcb9c876c949cb9b6ef2f81667e6a46d7298dc`；运行视觉采集测试增量 SHA：`345697b3111dba3814f9306c7328b5baf43b716b`。
 - 分支：`codex/upper-limb-game03-r64-runtime-midline-singularity`。
 - 独立工作树：`C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-upper-limb-r64-runtime-midline-singularity-20261207`。
 - 修改前基线、文件归属、11 项保护资产 GUID/哈希、治理快照和 GUID 总表见 `baseline-manifest.json`。
@@ -21,6 +21,11 @@
 ## 保存人体 Prefab 运行结果
 
 在 Unity `2022.3.62f3c1` 中实例化 `Assets/StreetCrossing/Resources/FirstPersonFullBody.prefab` 与 `Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab`，测量实际骨骼。逐帧记录在 `midline-runtime.json` 和 `near-extension-runtime.json`。
+
+跨中线 PlayMode 夹具还使用 Unity `Direct3D11` 临时相机，对同一保存 Prefab 实例的运行姿态直接渲染 1280×720 PNG；相机依据实际可见网格边界取景。左图在左腕越过中线后采集，双侧图在左右各自完成跨中线运动后采集。图像是运行时画面，不是示意图或离线合成图：
+
+- 左侧跨中线：[left-cross-midline.png](visuals/left-cross-midline.png)
+- 双侧跨中线：[bilateral-cross-midline.png](visuals/bilateral-cross-midline.png)
 
 | 指标 | 左侧 | 右侧 |
 |---|---:|---:|
@@ -40,6 +45,7 @@
 ## 定向验证
 
 - R64 保存人体 Prefab 跨中线与伸肘邻域 PlayMode：`r64-playmode-tests.xml`，2/2 通过。
+- PlayMode 同时检查可见人体渲染内容并保存左右侧运行截图；图形设备为 Direct3D11。
 - `SeatedArmSolverTests` EditMode：`r64-seated-arm-editmode.xml`，1/1 通过（解析连续性补充检查）。
 - R58 保存全身 Prefab 几何/单侧写入 EditMode：`r64-saved-body-editmode.xml`，2/2 通过。
 - 实现差异 `source.diff` 为完整零上下文补丁；`git apply --check --reverse --unidiff-zero` 通过。源码 `git diff --check` 通过。
@@ -49,7 +55,7 @@
 
 11 项受保护 Prefab、模型、既有 Host/Router/Provider/Aligner 的 SHA-256 和 GUID 均与 R64 基线一致；GUID 总数由 738 增至 739，重复数为 0。保护工作区 `Game03-Integration` 仍为 HEAD `b8fbd433c06519ba95c3847d489f25c5e634d4ac`、32 项原有 dirty。本轮没有改动该工作区。
 
-本轮未生成截图/视频，也没有真实追踪硬件或人体验证。结果证明当前软件控制路径在这两个保存 Prefab 上能跨越身体中线，并稳定通过全伸肘邻域；不能推广到不同体型、任意姿势、站姿/VR 或临床场景。最大/最小可达矩阵、跟踪中断、多源切换以及 A4–A6 仍需继续验证/接入。软件仿真不等于真实运动或康复效果。
+本轮生成了 Unity 软件运行截图，但未生成视频；没有真实追踪硬件或人体验证。结果证明当前软件控制路径在这两个保存 Prefab 上能跨越身体中线，并稳定通过全伸肘邻域；不能推广到不同体型、任意姿势、站姿/VR 或临床场景。最大/最小可达矩阵、跟踪中断、多源切换以及 A4–A6 仍需继续验证/接入。软件仿真不等于真实运动或康复效果。
 
 Scheduler 仍为 `SAFE_STOP`、冻结周期预算为 0；没有启动正式周期、提交 `REVIEW_PENDING` 或合并生产分支。
 

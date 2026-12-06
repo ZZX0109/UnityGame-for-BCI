@@ -7,6 +7,9 @@
     "positionToleranceM": 0.009999999776482582,
     "orientationToleranceDeg": 4.0,
     "minimumCrossMidlineDepthM": 0.029999999329447748,
+    "graphicsDeviceType": "Direct3D11",
+    "leftVisualScreenshotPath": "evidence/R64/visuals/left-cross-midline.png",
+    "bilateralVisualScreenshotPath": "evidence/R64/visuals/bilateral-cross-midline.png",
     "left": {
         "side": "Left",
         "targetMotionFrames": 300,
