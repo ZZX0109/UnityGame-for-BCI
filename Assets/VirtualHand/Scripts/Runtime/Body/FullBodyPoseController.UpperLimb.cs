@@ -175,11 +175,15 @@ namespace Neuralife.VirtualHand.Body
                 Transform clavicle = ResolveUpperLimbClavicle(side, upper);
                 if (!clavicle || upper.parent != clavicle)
                     return false;
-                clavicle.rotation = space.rotation * pose.clavicleRotationBody;
+                clavicle.rotation = BlendPoseTransitionRotation(
+                    side, clavicle, space.rotation * pose.clavicleRotationBody);
             }
-            upper.rotation = space.rotation * pose.upperArmRotationBody;
-            elbow.rotation = space.rotation * pose.forearmRotationBody;
-            wrist.rotation = space.rotation * pose.wristRotationBody;
+            upper.rotation = BlendPoseTransitionRotation(side, upper,
+                space.rotation * pose.upperArmRotationBody);
+            elbow.rotation = BlendPoseTransitionRotation(side, elbow,
+                space.rotation * pose.forearmRotationBody);
+            wrist.rotation = BlendPoseTransitionRotation(side, wrist,
+                space.rotation * pose.wristRotationBody);
 
             var solution = new SeatedArmSolver.Solution
             {

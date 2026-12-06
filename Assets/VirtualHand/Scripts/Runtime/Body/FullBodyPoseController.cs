@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using Neuralife.VirtualHand;
+using Neuralife.VirtualHand.UpperLimb;
 
 namespace Neuralife.VirtualHand.Body
 {
@@ -50,8 +51,13 @@ namespace Neuralife.VirtualHand.Body
         public Vector3 stableElbowPole = Vector3.down;
 
         [Header("Transitions")]
-        [Tooltip("When enabled, ApplyPose solves the new pose without snapping the bound transforms; call BlendTowardCurrent every frame to glide them toward the latest solution.")]
+        [Tooltip("When enabled, ApplyPose solves without snapping. Set autoUpdatePoseTransitions to drive LateUpdate, or step BlendTowardCurrent manually.")]
         public bool blendPoseTransitions = false;
+        [Tooltip("When enabled, LateUpdate advances enabled pose transitions. Disable only when another runtime driver calls BlendTowardCurrent itself.")]
+        public bool autoUpdatePoseTransitions = true;
+        [Min(0.01f)]
+        [Tooltip("Smoothstep duration used when the existing bilateral joint driver applies input during a body-pose transition.")]
+        public float poseTransitionDurationSeconds = 0.25f;
 
         sealed class ArmRest
         {
@@ -59,8 +65,18 @@ namespace Neuralife.VirtualHand.Body
             public Quaternion upperLocal, elbowLocal;
         }
 
+        sealed class ArmPoseTransition
+        {
+            public bool active;
+            public float elapsedSeconds;
+            public Transform clavicle, upper, elbow, wrist;
+            public Quaternion clavicleStart, upperStart, elbowStart, wristStart;
+        }
+
         readonly ArmRest _leftRest = new ArmRest();
         readonly ArmRest _rightRest = new ArmRest();
+        readonly ArmPoseTransition _leftPoseTransition = new ArmPoseTransition();
+        readonly ArmPoseTransition _rightPoseTransition = new ArmPoseTransition();
         bool _seated = true;
         string _currentPoseName = PoseNaturalSeated;
         Vector3 _leftPreviousElbow;
@@ -79,6 +95,12 @@ namespace Neuralife.VirtualHand.Body
 
         SeatedArmSolver.Solution _leftSolution;
         SeatedArmSolver.Solution _rightSolution;
+
+        void LateUpdate()
+        {
+            if (autoUpdatePoseTransitions)
+                BlendTowardCurrent(Time.deltaTime);
+        }
 
         /// <summary>Seat or stand the avatar.  Crossing modes auto-applies the mode's idle pose.</summary>
         public bool Seated
@@ -115,7 +137,20 @@ namespace Neuralife.VirtualHand.Body
                 return false;
             }
 
-            if (_currentPoseName != resolved)
+            bool poseChanged = _currentPoseName != resolved;
+            bool transitionInProgress = _leftPoseTransition.active || _rightPoseTransition.active;
+            bool prepareTransition = blendPoseTransitions && (poseChanged || transitionInProgress);
+            if (prepareTransition)
+            {
+                CapturePoseTransitionStart(SeatedHandSide.Left, _leftPoseTransition);
+                CapturePoseTransitionStart(SeatedHandSide.Right, _rightPoseTransition);
+            }
+            else if (!blendPoseTransitions)
+            {
+                _leftPoseTransition.active = _rightPoseTransition.active = false;
+            }
+
+            if (poseChanged)
                 _hasLeftPreviousElbow = _hasRightPreviousElbow = false;
             InvalidateUpperLimbGeometry();
             _currentPoseName = resolved;
@@ -123,6 +158,11 @@ namespace Neuralife.VirtualHand.Body
             // tracked elbow hint belongs to the previous session's hemisphere.
             _hasLeftTrackedPreviousElbow = _hasRightTrackedPreviousElbow = false;
             SolveCurrentPose();
+            if (prepareTransition)
+            {
+                PrimePoseTransitionGeometry(SeatedHandSide.Left, _leftPoseTransition, _leftSolution);
+                PrimePoseTransitionGeometry(SeatedHandSide.Right, _rightPoseTransition, _rightSolution);
+            }
             return true;
         }
 
@@ -478,14 +518,18 @@ namespace Neuralife.VirtualHand.Body
 
         /// <summary>
         /// Glides the bound elbow/wrist transforms toward the latest solved pose and blends the
-        /// bound upper arm bones toward the solved shoulder-to-elbow alignment.  Returns false
-        /// when <paramref name="deltaTime"/> is not positive or <see cref="blendPoseTransitions"/>
-        /// is off; otherwise applies one exponential smoothing step (τ = 0.15 s) and returns true.
+        /// bound upper arm bones toward the solved shoulder-to-elbow alignment. When
+        /// <see cref="autoUpdatePoseTransitions"/> is enabled the runtime calls this from
+        /// LateUpdate; external drivers can disable that option and step it themselves. Returns
+        /// false when <paramref name="deltaTime"/> is invalid or <see cref="blendPoseTransitions"/>
+        /// is off; otherwise applies one exponential smoothing step (τ = 0.15 s).
         /// </summary>
         public bool BlendTowardCurrent(float deltaTime)
         {
-            if (deltaTime <= 0f || !blendPoseTransitions)
+            if (!(deltaTime > 0f) || float.IsInfinity(deltaTime) || !blendPoseTransitions)
                 return false;
+            AdvancePoseTransition(_leftPoseTransition, deltaTime);
+            AdvancePoseTransition(_rightPoseTransition, deltaTime);
             float k = 1f - Mathf.Exp(-deltaTime / 0.15f);
             Transform space = bodySpace != null ? bodySpace : transform;
             if (!_leftContinuousControlActive)
@@ -493,6 +537,77 @@ namespace Neuralife.VirtualHand.Body
             if (!_rightContinuousControlActive)
                 BlendArm(SeatedHandSide.Right, _rightSolution, rightElbow, rightWrist, k, space);
             return true;
+        }
+
+        void CapturePoseTransitionStart(SeatedHandSide side, ArmPoseTransition transition)
+        {
+            transition.active = false;
+            transition.elapsedSeconds = 0f;
+            transition.upper = side == SeatedHandSide.Left ? leftUpperArm : rightUpperArm;
+            transition.elbow = side == SeatedHandSide.Left ? leftElbow : rightElbow;
+            transition.wrist = side == SeatedHandSide.Left ? leftWrist : rightWrist;
+            transition.clavicle = ResolveUpperLimbClavicle(side, transition.upper);
+            if (transition.clavicle) transition.clavicleStart = transition.clavicle.rotation;
+            if (transition.upper) transition.upperStart = transition.upper.rotation;
+            if (transition.elbow) transition.elbowStart = transition.elbow.rotation;
+            if (transition.wrist) transition.wristStart = transition.wrist.rotation;
+        }
+
+        void PrimePoseTransitionGeometry(
+            SeatedHandSide side, ArmPoseTransition transition, SeatedArmSolver.Solution solution)
+        {
+            if (!solution.IsValid || !transition.upper || !transition.elbow || !transition.wrist ||
+                !transition.elbow.IsChildOf(transition.upper) || !transition.wrist.IsChildOf(transition.elbow))
+                return;
+
+            Transform space = bodySpace != null ? bodySpace : transform;
+            BlendArm(side, solution, transition.elbow, transition.wrist, 1f, space);
+            bool hasTargetGeometry = TryGetUpperLimbGeometry(side, out UpperLimbArmGeometry geometry) &&
+                                     geometry.IsValid;
+            RestorePoseTransitionStart(transition);
+            if (!hasTargetGeometry)
+                return;
+            transition.elapsedSeconds = 0f;
+            transition.active = true;
+        }
+
+        void RestorePoseTransitionStart(ArmPoseTransition transition)
+        {
+            if (transition.clavicle) transition.clavicle.rotation = transition.clavicleStart;
+            if (transition.upper) transition.upper.rotation = transition.upperStart;
+            if (transition.elbow) transition.elbow.rotation = transition.elbowStart;
+            if (transition.wrist) transition.wrist.rotation = transition.wristStart;
+        }
+
+        void AdvancePoseTransition(ArmPoseTransition transition, float deltaTime)
+        {
+            if (!transition.active)
+                return;
+            float duration = float.IsNaN(poseTransitionDurationSeconds) || float.IsInfinity(poseTransitionDurationSeconds)
+                ? 0.25f : Mathf.Max(0.01f, poseTransitionDurationSeconds);
+            transition.elapsedSeconds = Mathf.Min(duration, transition.elapsedSeconds + deltaTime);
+            if (transition.elapsedSeconds >= duration)
+                transition.active = false;
+        }
+
+        Quaternion BlendPoseTransitionRotation(SeatedHandSide side, Transform joint, Quaternion target)
+        {
+            ArmPoseTransition transition = side == SeatedHandSide.Left
+                ? _leftPoseTransition : _rightPoseTransition;
+            if (!blendPoseTransitions || !transition.active)
+                return target;
+
+            float duration = float.IsNaN(poseTransitionDurationSeconds) || float.IsInfinity(poseTransitionDurationSeconds)
+                ? 0.25f : Mathf.Max(0.01f, poseTransitionDurationSeconds);
+            float t = Mathf.Clamp01(transition.elapsedSeconds / duration);
+            t = t * t * (3f - 2f * t);
+            Quaternion start;
+            if (joint == transition.clavicle) start = transition.clavicleStart;
+            else if (joint == transition.upper) start = transition.upperStart;
+            else if (joint == transition.elbow) start = transition.elbowStart;
+            else if (joint == transition.wrist) start = transition.wristStart;
+            else return target;
+            return Quaternion.Slerp(start, target, t);
         }
 
         void BlendArm(
