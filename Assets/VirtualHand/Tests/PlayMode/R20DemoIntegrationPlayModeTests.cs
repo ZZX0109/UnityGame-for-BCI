@@ -54,6 +54,22 @@ namespace Neuralife.VirtualHand.PlayTests
                 yield return null;
         }
 
+        static string DescribeSnapshot(AuthorizedHandInputSnapshot snapshot)
+        {
+            string lanes = string.Join(";", snapshot.Lanes.Select(lane =>
+                lane.Source + "[active=" + lane.Active + ",wrist=" + lane.HasWrist +
+                ",routed=" + lane.Routed + ",epoch=" + lane.Epoch +
+                ",revision=" + lane.Revision + ",routedEpoch=" + lane.RoutedEpoch +
+                ",routedRevision=" + lane.RoutedRevision + ",rejected=" + lane.RejectedFrames + "]"));
+            return "active=" + snapshot.Active + ", output=" + snapshot.Source +
+                ", outputEpoch=" + snapshot.Epoch + ", outputRevision=" + snapshot.Revision +
+                ", outputRouted=" + snapshot.RoutedEpoch + "/" + snapshot.RoutedRevision +
+                ", wrist=" + snapshot.HasWrist + ", wristSource=" + snapshot.WristSource +
+                ", wristEpoch=" + snapshot.WristEpoch + ", wristRevision=" + snapshot.WristRevision +
+                ", writes=" + snapshot.ProductionWrites + ", refusal=" + snapshot.LastRefusal +
+                ", lanes=" + lanes;
+        }
+
         [UnityTest]
         public IEnumerator HubEntersAllFourModesWithoutSecondProductionChain()
         {
@@ -741,8 +757,10 @@ namespace Neuralife.VirtualHand.PlayTests
             }, 2f);
             Assert.That(controller.TryGetSnapshot(SeatedHandSide.Left, out leftSnapshot), Is.True);
             Assert.That(controller.TryGetSnapshot(SeatedHandSide.Right, out rightSnapshot), Is.True);
-            Assert.That(leftSnapshot.HasWrist, Is.True, "router publishes the mapped left wrist");
-            Assert.That(rightSnapshot.HasWrist, Is.True, "router publishes the mapped right wrist");
+            Assert.That(leftSnapshot.HasWrist, Is.True,
+                "router publishes the mapped left wrist; " + DescribeSnapshot(leftSnapshot));
+            Assert.That(rightSnapshot.HasWrist, Is.True,
+                "router publishes the mapped right wrist; " + DescribeSnapshot(rightSnapshot));
             leftManual = leftSnapshot.Lanes.First(l => l.Source == AuthorizedHandInputSource.Manual);
             rightManual = rightSnapshot.Lanes.First(l => l.Source == AuthorizedHandInputSource.Manual);
             Assert.That(leftSnapshot.WristSource, Is.EqualTo(AuthorizedHandInputSource.Manual));
