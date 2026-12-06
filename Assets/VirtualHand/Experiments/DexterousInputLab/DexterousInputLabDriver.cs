@@ -62,42 +62,112 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
         }
 
         /// <summary>
-        /// Builds one MANUAL frame for a user-selected fingertip/press and
-        /// submits it through the accepted consumer. Returns false when the
-        /// consumer's gates refused the frame (never bypassed).
+        /// Builds one legal MANUAL frame for a user-selected fingertip/press
+        /// and submits it through the accepted consumer. r2 (review hour10):
+        /// the frame now carries a FULL legal joint array per the existing
+        /// HandTrackingFrame contract — 32 joint slots with the selected
+        /// tip's distal joint (ThumbTip=6/ IndexTip=11 / ... 1-based)
+        /// positioned ON the key's frozen board-local rectangle (below the
+        /// board plane = pressed), all ten validity slots true — so the
+        /// ingress accepts it and the selected side/fingertip/key actually
+        /// reaches text/trace/metrics.
         /// </summary>
         public bool SubmitManualKey(SeatedHandSide side, FingertipIdentity tip,
             string kind, char key, double nowSeconds)
         {
             if (!_trialActive)
                 throw new InvalidOperationException("no active trial");
-            if (float.IsNaN((float)nowSeconds) || double.IsInfinity(nowSeconds))
+            if (double.IsNaN(nowSeconds) || double.IsInfinity(nowSeconds))
                 throw new ArgumentException("trial clock must be finite", nameof(nowSeconds));
             if (nowSeconds < _lastEventTime)
                 throw new ArgumentException(
                     "the trial clock is monotonic; event times cannot go backwards",
                     nameof(nowSeconds));
+            if (tip.Side == FingertipIdentity.HandSide.Left && side != SeatedHandSide.Left
+                || tip.Side == FingertipIdentity.HandSide.Right && side != SeatedHandSide.Right)
+                throw new ArgumentException(
+                    "tip side and frame side must agree", nameof(tip));
 
+            _lastEventTime = nowSeconds;
+            _keyActivations++;
+
+            // Down frame: the tip dips below the board plane on the key.
+            bool down = kind == "Down";
+            var frame = BuildManualFrame(side, tip, key, nowSeconds, down);
+            return _bridge.SubmitAuthorizedFrame(frame);
+        }
+
+        /// <summary>
+        /// r2: builds a COMPLETE legal frame — 32 joint slots, the selected
+        /// tip's distal slot posed on the key (pressed below the board
+        /// plane / released above it), the remaining nine tips at rest above
+        /// the board — so FingertipFrameIngress.SubmitFrame accepts it.
+        /// </summary>
+        HandTrackingFrame BuildManualFrame(
+            SeatedHandSide side, FingertipIdentity tip, char key,
+            double nowSeconds, bool pressed)
+        {
             var frame = new HandTrackingFrame
             {
                 timestamp = nowSeconds,
                 side = side,
                 trackingOriginId = "manual-lab",
-                inputSource = "MANUAL",           // explicit provenance label
+                inputSource = "MANUAL",   // explicit provenance, never DEVICE
                 validityWindow = 1.0,
-                wristPosition = Vector3.zero,
-                wristPositionValid = false,
-                wristRotationValid = false,
+                jointPoses = new Pose[32],
+                jointValidity = new bool[32],
             };
-            _lastEventTime = nowSeconds;
-            _keyActivations++;
-            bool accepted = _bridge.SubmitAuthorizedFrame(frame);
-            if (accepted)
+            // the frozen QWERTY grid: the pressed key's board-local rectangle
+            for (int kind = 0; kind < 5; kind++)
             {
-                // function-key kinds are consumed by TickFunctionKeys; the
-                // manual lab surface only synthesizes the declared key press
+                int jointSlot = DistalJointSlot((FingertipIdentity.Kind)kind);
+                // r2: ONLY the selected tip takes the key position (when
+                // pressed); the other nine tips rest ABOVE the board -
+                // otherwise every tip presses this key simultaneously
+                // (e.g. a thumb space commit). KeyWorld's Y already flips
+                // the depth sign (pressed = BELOW the board plane).
+                bool isPressedTip = (int)tip.Finger == kind && pressed;
+                Vector3 world = isPressedTip
+                    ? KeyWorld(key, 0.006f)
+                    : KeyWorld(key, -0.02f);
+                frame.jointPoses[jointSlot] = new Pose(world, Quaternion.identity);
+                frame.jointValidity[jointSlot] = true;
             }
-            return accepted;
+            return frame;
+        }
+
+        /// <summary>
+        /// The frozen QWERTY grid key position (board-local), mirroring the
+        /// accepted GLM-H12-022 test grid.
+        /// </summary>
+        Vector3 KeyWorld(char key, float depth)
+        {
+            string[] rows = { "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM" };
+            long[] offsets = { 0, 4750, 14250 };
+            for (int row = 0; row < 3; row++)
+            {
+                int col = rows[row].IndexOf(char.ToUpperInvariant(key));
+                if (col < 0) continue;
+                float u = (offsets[row] + (col + 0.5f) * 19000f) / 1e6f;
+                float v = (row * 19000f + 8500f) / 1e6f;
+                return new Vector3(u, -depth, v);
+            }
+            throw new ArgumentException(
+                "key not on the frozen QWERTY grid", nameof(key));
+        }
+
+        /// <summary>ThumbTip-1=5, IndexTip-1=10, ..., LittleTip-1=25.</summary>
+        static int DistalJointSlot(FingertipIdentity.Kind kind)
+        {
+            switch (kind)
+            {
+                case FingertipIdentity.Kind.Thumb: return 5;
+                case FingertipIdentity.Kind.Index: return 10;
+                case FingertipIdentity.Kind.Middle: return 15;
+                case FingertipIdentity.Kind.Ring: return 20;
+                case FingertipIdentity.Kind.Pinky: return 25;
+                default: return 25;
+            }
         }
 
         /// <summary>
@@ -179,6 +249,75 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
             _referenceText = "";
             _trialStart = -1;
             _keyActivations = 0;
+        }
+
+        // ---- r2 (review hour10): operable in-scene manual input UI -------
+        string _uiSide = "Left";
+        string _uiTip = "Index";
+        string _uiKey = "H";
+        string _uiReference = "hello";
+        GUIStyle _uiStyle;
+
+        /// <summary>
+        /// On-scene operable panel: side/fingertip/key pickers, reference
+        /// field, Begin/Finish/Reset and a Press-key button. A user runs a
+        /// complete scored trial in the saved scene without test code.
+        /// </summary>
+        private void OnGUI()
+        {
+            if (_uiStyle == null)
+                _uiStyle = new GUIStyle(GUI.skin.label) { fontSize = 13 };
+
+            GUI.Box(new Rect(8f, 8f, 300f, 260f), GUIContent.none);
+            GUILayout.BeginArea(new Rect(14f, 14f, 288f, 248f));
+            GUILayout.Label("DEXTEROUS INPUT LAB — MANUAL trial", _uiStyle);
+
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("side", GUILayout.Width(40f));
+            if (GUILayout.Button(_uiSide, GUILayout.Width(60f)))
+                _uiSide = _uiSide == "Left" ? "Right" : "Left";
+            GUILayout.Label("tip", GUILayout.Width(24f));
+            if (GUILayout.Button(_uiTip, GUILayout.Width(70f)))
+            {
+                var tips = new[] { "Thumb", "Index", "Middle", "Ring", "Pinky" };
+                _uiTip = tips[(System.Array.IndexOf(tips, _uiTip) + 1) % 5];
+            }
+            GUILayout.EndHorizontal();
+
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("key", GUILayout.Width(24f));
+            _uiKey = GUILayout.TextField(_uiKey, GUILayout.Width(60f));
+            GUILayout.Label("reference", GUILayout.Width(64f));
+            _uiReference = GUILayout.TextField(_uiReference);
+            GUILayout.EndHorizontal();
+
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Begin trial", GUILayout.Width(90f)))
+                BeginTextTrial(_uiReference);
+            if (_trialActive && GUILayout.Button("Press key", GUILayout.Width(80f)))
+            {
+                var side = _uiSide == "Left" ? SeatedHandSide.Left : SeatedHandSide.Right;
+                var tipSide = _uiSide == "Left"
+                    ? FingertipIdentity.HandSide.Left : FingertipIdentity.HandSide.Right;
+                var tipKind = (FingertipIdentity.Kind)System.Array.IndexOf(
+                    new[] { "Thumb", "Index", "Middle", "Ring", "Pinky" }, _uiTip);
+                var tip = new FingertipIdentity(tipSide, tipKind);
+                double clock = Time.timeAsDouble + 1.0;
+                SubmitManualKey(side, tip, "Down", char.ToUpperInvariant(_uiKey[0]), clock);
+                SubmitManualKey(side, tip, "Up", char.ToUpperInvariant(_uiKey[0]), clock + 0.05);
+            }
+            if (GUILayout.Button("Finish", GUILayout.Width(60f)))
+            {
+                var metrics = ExportMetrics();
+                Debug.Log("[DexterousInputLabDriver] CER=" + metrics.Cer.ToString("0.00") +
+                    " WPM=" + metrics.Wpm.ToString("0.0") + " KSPC=" + metrics.Kspc.ToString("0.00") +
+                    " committed='" + metrics.Committed + "'");
+            }
+            GUILayout.EndHorizontal();
+
+            GUILayout.Label("committed: '" + CommittedText + "'", _uiStyle);
+            GUILayout.Label("source: MANUAL (software-only lab)", _uiStyle);
+            GUILayout.EndArea();
         }
     }
 

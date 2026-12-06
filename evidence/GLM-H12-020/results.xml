@@ -1,30 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
-<test-run id="2" testcasecount="4" result="Passed" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-06 02:12:41Z" end-time="2026-12-06 02:12:41Z" duration="0.1453433">
-  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="81" result="Passed" start-time="2026-12-06 02:12:41Z" end-time="2026-12-06 02:12:41Z" duration="0.145343" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+<test-run id="2" testcasecount="4" result="Passed" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-06 02:37:06Z" end-time="2026-12-06 02:37:06Z" duration="0.1521381">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="81" result="Passed" start-time="2026-12-06 02:37:06Z" end-time="2026-12-06 02:37:06Z" duration="0.152138" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
     <properties />
-    <test-suite type="Assembly" id="1106" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261206/glm-h12-020/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="81" result="Passed" start-time="2026-12-06 02:12:41Z" end-time="2026-12-06 02:12:41Z" duration="0.138910" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <test-suite type="Assembly" id="1106" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH72-dev-20261206/glm-h12-020/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="81" result="Passed" start-time="2026-12-06 02:37:06Z" end-time="2026-12-06 02:37:06Z" duration="0.145953" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
       <properties>
-        <property name="_PID" value="53384" />
+        <property name="_PID" value="58648" />
         <property name="_APPDOMAIN" value="Unity Child Domain" />
         <property name="platform" value="PlayMode" />
       </properties>
-      <test-suite type="TestSuite" id="1107" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="77" result="Passed" start-time="2026-12-06 02:12:41Z" end-time="2026-12-06 02:12:41Z" duration="0.138110" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <test-suite type="TestSuite" id="1107" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="77" result="Passed" start-time="2026-12-06 02:37:06Z" end-time="2026-12-06 02:37:06Z" duration="0.145101" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
         <properties />
-        <test-suite type="TestSuite" id="1108" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="77" result="Passed" start-time="2026-12-06 02:12:41Z" end-time="2026-12-06 02:12:41Z" duration="0.137566" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <test-suite type="TestSuite" id="1108" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="77" result="Passed" start-time="2026-12-06 02:37:06Z" end-time="2026-12-06 02:37:06Z" duration="0.144571" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
           <properties />
-          <test-suite type="TestSuite" id="1110" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="25" result="Passed" start-time="2026-12-06 02:12:41Z" end-time="2026-12-06 02:12:41Z" duration="0.136941" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <test-suite type="TestSuite" id="1110" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="25" result="Passed" start-time="2026-12-06 02:37:06Z" end-time="2026-12-06 02:37:06Z" duration="0.143897" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
             <properties />
-            <test-suite type="TestFixture" id="1077" name="DexterousInputLabTests" fullname="Neuralife.VirtualHand.Tests.DexterousInputLabTests" classname="Neuralife.VirtualHand.Tests.DexterousInputLabTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-06 02:12:41Z" end-time="2026-12-06 02:12:41Z" duration="0.135891" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <test-suite type="TestFixture" id="1077" name="DexterousInputLabTests" fullname="Neuralife.VirtualHand.Tests.DexterousInputLabTests" classname="Neuralife.VirtualHand.Tests.DexterousInputLabTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-06 02:37:06Z" end-time="2026-12-06 02:37:06Z" duration="0.142851" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
               <properties />
-              <test-case id="1079" name="Cer_KnownAnswer_Formula" fullname="Neuralife.VirtualHand.Tests.DexterousInputLabTests.Cer_KnownAnswer_Formula" methodname="Cer_KnownAnswer_Formula" classname="Neuralife.VirtualHand.Tests.DexterousInputLabTests" runstate="Runnable" seed="190199620" result="Passed" start-time="2026-12-06 02:12:41Z" end-time="2026-12-06 02:12:41Z" duration="0.008275" asserts="0">
+              <test-case id="1079" name="Cer_KnownAnswer_Formula" fullname="Neuralife.VirtualHand.Tests.DexterousInputLabTests.Cer_KnownAnswer_Formula" methodname="Cer_KnownAnswer_Formula" classname="Neuralife.VirtualHand.Tests.DexterousInputLabTests" runstate="Runnable" seed="165147116" result="Passed" start-time="2026-12-06 02:37:06Z" end-time="2026-12-06 02:37:06Z" duration="0.008537" asserts="0">
                 <properties />
               </test-case>
-              <test-case id="1078" name="SavedScene_Exists_WithConsumerWiring" fullname="Neuralife.VirtualHand.Tests.DexterousInputLabTests.SavedScene_Exists_WithConsumerWiring" methodname="SavedScene_Exists_WithConsumerWiring" classname="Neuralife.VirtualHand.Tests.DexterousInputLabTests" runstate="Runnable" seed="783262270" result="Passed" start-time="2026-12-06 02:12:41Z" end-time="2026-12-06 02:12:41Z" duration="0.003271" asserts="0">
+              <test-case id="1078" name="SavedScene_Exists_WithConsumerWiring" fullname="Neuralife.VirtualHand.Tests.DexterousInputLabTests.SavedScene_Exists_WithConsumerWiring" methodname="SavedScene_Exists_WithConsumerWiring" classname="Neuralife.VirtualHand.Tests.DexterousInputLabTests" runstate="Runnable" seed="604767931" result="Passed" start-time="2026-12-06 02:37:06Z" end-time="2026-12-06 02:37:06Z" duration="0.003408" asserts="0">
                 <properties>
                   <property name="_JOINTYPE" value="UnityCombinatorial" />
                 </properties>
               </test-case>
-              <test-case id="1081" name="UnseenFreeText_Trial_CommitsOnce_PerEpisode" fullname="Neuralife.VirtualHand.Tests.DexterousInputLabTests.UnseenFreeText_Trial_CommitsOnce_PerEpisode" methodname="UnseenFreeText_Trial_CommitsOnce_PerEpisode" classname="Neuralife.VirtualHand.Tests.DexterousInputLabTests" runstate="Runnable" seed="1398119197" result="Passed" start-time="2026-12-06 02:12:41Z" end-time="2026-12-06 02:12:41Z" duration="0.118310" asserts="0">
+              <test-case id="1081" name="UnseenFreeText_Trial_ThroughSubmitManualKey" fullname="Neuralife.VirtualHand.Tests.DexterousInputLabTests.UnseenFreeText_Trial_ThroughSubmitManualKey" methodname="UnseenFreeText_Trial_ThroughSubmitManualKey" classname="Neuralife.VirtualHand.Tests.DexterousInputLabTests" runstate="Runnable" seed="546774357" result="Passed" start-time="2026-12-06 02:37:06Z" end-time="2026-12-06 02:37:06Z" duration="0.124917" asserts="0">
                 <properties>
                   <property name="_JOINTYPE" value="UnityCombinatorial" />
                 </properties>
@@ -35,7 +35,7 @@
 [HandRigDriver] native profile active (69 bones, 21 control bindings).
 ]]></output>
               </test-case>
-              <test-case id="1080" name="Wpm_And_Kspc_KnownAnswer_AndUnavailable" fullname="Neuralife.VirtualHand.Tests.DexterousInputLabTests.Wpm_And_Kspc_KnownAnswer_AndUnavailable" methodname="Wpm_And_Kspc_KnownAnswer_AndUnavailable" classname="Neuralife.VirtualHand.Tests.DexterousInputLabTests" runstate="Runnable" seed="1493083704" result="Passed" start-time="2026-12-06 02:12:41Z" end-time="2026-12-06 02:12:41Z" duration="0.000379" asserts="0">
+              <test-case id="1080" name="Wpm_And_Kspc_KnownAnswer_AndUnavailable" fullname="Neuralife.VirtualHand.Tests.DexterousInputLabTests.Wpm_And_Kspc_KnownAnswer_AndUnavailable" methodname="Wpm_And_Kspc_KnownAnswer_AndUnavailable" classname="Neuralife.VirtualHand.Tests.DexterousInputLabTests" runstate="Runnable" seed="1200117945" result="Passed" start-time="2026-12-06 02:37:06Z" end-time="2026-12-06 02:37:06Z" duration="0.000399" asserts="0">
                 <properties />
               </test-case>
             </test-suite>

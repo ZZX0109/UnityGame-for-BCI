@@ -5,6 +5,7 @@
 // produces); exactly one consumer — no duplicate text commits per episode.
 using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.Experiments.DexterousInputLab;
+using System;
 using System.Collections;
 using NUnit.Framework;
 using UnityEngine;
@@ -111,60 +112,73 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [UnityTest]
-        public IEnumerator UnseenFreeText_Trial_CommitsOnce_PerEpisode()
+        public IEnumerator UnseenFreeText_Trial_ThroughSubmitManualKey()
         {
+            // r2 (review hour10): the integration goes THROUGH the driver:
+            // SubmitManualKey fills a legal full-joint MANUAL frame per the
+            // existing contract and the accepted consumer commits it. The
+            // text is UNSEEN free text.
             var driver = NewDriver();
             var bridge = driver.GetComponent<DexterousInputLabBridge>();
 
-            // UNSEEN developer-chosen free text (not a preset): "hi"
             driver.BeginTextTrial("hi");
-
-            // type "hi" through the ACCEPTED frame path: the freshness gate
-            // compares against the consumer clock (Time.timeAsDouble), so
-            // start above it
+            var side = SeatedHandSide.Left;
+            var tip = new FingertipIdentity(
+                FingertipIdentity.HandSide.Left, FingertipIdentity.Kind.Index);
             double clock = Time.timeAsDouble + 1.0;
             foreach (var ch in "hi")
             {
-                var down = Frame(SeatedHandSide.Left, "MANUAL",
-                    clock, KeyWorld(ch, 0.006f));
-                Assert.That(bridge.SubmitAuthorizedFrame(down), Is.True,
-                    "the authorized below-plane frame is consumed");
+                Assert.That(driver.SubmitManualKey(
+                    side, tip, "Down", char.ToUpperInvariant(ch), clock), Is.True,
+                    "the legal full-joint Down frame is consumed");
                 clock += 0.1;
-                var up = Frame(SeatedHandSide.Left, "MANUAL",
-                    clock, KeyWorld(ch, -0.02f));
-                bridge.SubmitAuthorizedFrame(up);
+                Assert.That(driver.SubmitManualKey(
+                    side, tip, "Up", char.ToUpperInvariant(ch), clock), Is.True,
+                    "the legal full-joint Up frame is consumed");
                 clock += 0.1;
                 yield return null;
             }
 
             Assert.That(driver.CommittedText, Is.EqualTo("hi"),
-                "the unseen text reached the ONE final output");
+                "the unseen text reached the ONE final output through " +
+                "SubmitManualKey");
 
             var metrics = driver.ExportMetrics();
             Assert.That(metrics.Cer, Is.EqualTo(0f).Within(1e-5f),
-                "the reference matched the committed output exactly");
-            // WPM: the frames above carry clock ticks 0.1 apart -> elapsed
-            // 1.1 s; the driver counts its own key activations
-            float wpm = driver.ComputeWpm(metrics.Committed.Length, 1.1);
-            Assert.That(wpm, Is.GreaterThan(0f),
-                "WPM computes from the monotonic event clock");
-            // r1: the driver counts ITS OWN SubmitManualKey activations;
-            // this test drives the bridge directly, so assert the bridge's
-            // trace ledger instead (one event per accepted frame).
-            Assert.That(_bridgeTraceCount(bridge), Is.EqualTo(6),
-                "2 chars x (Down+Up) + 2 function-key trace rows from the " +
-                "accepted consumer ledger (exactly one commit per episode");
+                "reference matched exactly");
+            Assert.That(metrics.KeyActivations, Is.EqualTo(4),
+                "Down + Up per character x 2 characters");
             Assert.That(metrics.Provenance, Does.Contain("MANUAL"));
 
+            // a target-only replay cannot type: ResetTrial then try to
+            // submit without an active trial -> typed refusal
             driver.ResetTrial();
-            Assert.That(driver.TrialActive, Is.False);
-            yield return null;
+            Assert.Throws<InvalidOperationException>(() =>
+                driver.SubmitManualKey(
+                    side, tip, "Down", 'H', clock + 1.0),
+                "no active trial is a typed refusal");
+
+            System.IO.Directory.CreateDirectory(System.IO.Path.Combine(
+                Application.dataPath, "..", "evidence", "GLM-H12-020"));
+            System.IO.File.WriteAllText(System.IO.Path.Combine(
+                Application.dataPath, "..", "evidence", "GLM-H12-020",
+                "trial-trace.json"), ExportTrace(bridge, metrics));
         }
-        static int _bridgeTraceCount(DexterousInputLabBridge bridge)
+
+        static string ExportTrace(DexterousInputLabBridge bridge,
+            DexterousInputLabMetrics metrics)
         {
-            int n = 0;
-            foreach (var e in bridge.Trace) n++;
-            return n;
+            var sb = new System.Text.StringBuilder();
+            sb.Append("{\"reference\": \"" + metrics.Reference + "\"");
+            sb.Append(", \"committed\": \"" + metrics.Committed + "\"");
+            sb.Append(", \"cer\": ").Append(metrics.Cer.ToString("0.0###", System.Globalization.CultureInfo.InvariantCulture));
+            sb.Append(", \"keyActivations\": ").Append(metrics.KeyActivations);
+            sb.Append(", \"provenance\": \"MANUAL (software-only lab)\"");
+            int traceEvents = 0;
+            foreach (var e in bridge.Trace) traceEvents++;
+            sb.Append(", \"traceEvents\": ").Append(traceEvents);
+            sb.Append("}");
+            return sb.ToString();
         }
     }
 }

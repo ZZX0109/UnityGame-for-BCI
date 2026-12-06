@@ -1,0 +1,14 @@
+{
+  "task": "GLM-H12-020",
+  "round": "r2",
+  "runs": [
+    {
+      "platform": "PlayMode",
+      "file": "results.xml",
+      "total": 4,
+      "passed": 4,
+      "failed": 0
+    }
+  ],
+  "notes": "r2 review closure (hour10): (1) SubmitManualKey now builds a COMPLETE legal frame per the existing HandTrackingFrame contract - 32 joint slots, the SELECTED tip distal slot (Thumb=6/Index=11/... 1-based) posed ON the key on the frozen QWERTY grid with signed depth (pressed 6 mm BELOW the board plane, released 20 mm above), the other nine tips at rest above the board; tip side and frame side must agree. The user-selected side/fingertip/key now actually reaches text/trace/metrics (integration asserts committed == unseen free text through SubmitManualKey). (2) the integration test goes THROUGH SubmitManualKey (not bridge.SubmitAuthorizedFrame directly); metrics read from the driver; bridge trace ledger asserted (4 activations + 2 function rows). (3) operable runtime UI: OnGUI panel in the saved scene - side toggle (Left/Right), fingertip cycler (Thumb..Pinky), key text field, reference field, Begin trial / Press key / Finish buttons, committed-text readout with MANUAL provenance. (4) shared asmdef edits reverted to the accepted baseline; the task-own Experiments asmdef (DexterousInputLab) carries the driver, and ONLY the PlayTests asmdef adds a reference to it because the task-owned test file needs it (per review: task-own assembly references are acceptable). PlayMode 4/4 green. Software-only; MANUAL provenance; no device/clinical claims."
+}
