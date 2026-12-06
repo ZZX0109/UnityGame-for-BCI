@@ -1,0 +1,1 @@
+GLM-H17-121 r1: bilateral rehab session lab (rebuilt from the same Elena prefabs as the saved scene) — target pattern vs observed hand state, repetition/rest/assistance labels, MANUAL source; software simulation only, no clinical efficacy claim, no device measurement
