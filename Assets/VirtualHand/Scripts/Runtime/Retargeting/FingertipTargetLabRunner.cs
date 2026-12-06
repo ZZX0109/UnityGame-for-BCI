@@ -49,6 +49,20 @@ namespace Neuralife.VirtualHand
             EnsureCanvas();
         }
 
+        void Start()
+        {
+            EnsureBridge();
+            if (Bridge != null && Bridge.Left == null && Bridge.Right == null)
+            {
+                try { Bridge.RebuildLabs(); }
+                catch (System.Exception e)
+                {
+                    Debug.LogWarning("[FingertipTargetLabRunner] lab initialization failed: " + e.Message);
+                }
+            }
+            RefreshHandleMarkers();
+        }
+
         /// <summary>
         /// r10: HandInputRouter.providers is an IHandPoseProvider[] — Unity
         /// does not serialize interface arrays, so the registration made by
@@ -197,7 +211,12 @@ namespace Neuralife.VirtualHand
                 if (lab != null && lab.Targets.TryGetValue(handle.Digit, out var target))
                     handle.SetMarkerPosition(target);
                 else
+                {
+                    if (lab != null)
+                        handle.InitializeHomePosition(
+                            lab.CurlPlaneTargetWorld(handle.Digit, 0f));
                     handle.ResetMarkerPosition();
+                }
             }
         }
 

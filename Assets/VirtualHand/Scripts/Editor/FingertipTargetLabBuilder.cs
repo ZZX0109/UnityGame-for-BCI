@@ -76,8 +76,13 @@ namespace Neuralife.VirtualHand.EditorTools
             var rightProfile = LoadProfile("Assets/VirtualHand/Resources/Rig/ElenaFF/ElenaNativeRig_R.asset");
             var rightProvider = FingertipIkPoseProvider.BuildFromProfile(
                 rightProfile, rightRig.transform, "R", null);
+            var rightDriver = rightRig.GetComponentInChildren<HandRigDriver>(true);
             var rightLab = new FingertipTargetLab(rightProvider, "R",
-                rightRig.transform);
+                rightRig.transform, rightDriver,
+                ResolveBones(rightRig.transform,
+                    new[] { "thumb_03", "index_03", "middle_03", "ring_03", "pinky_03" }),
+                ResolveBones(rightRig.transform,
+                    new[] { "thumb_03.R_end", "index_03.R_end", "middle_03.R_end", "ring_03.R_end", "pinky_03.R_end" }));
 
             // left lab from the REAL left prefab transforms when the left
             // profile asset exists; otherwise a right-geometry provider
@@ -89,8 +94,13 @@ namespace Neuralife.VirtualHand.EditorTools
                     leftProfile, leftRig.transform, "L", null)
                 : FingertipIkPoseProvider.BuildFromProfile(
                     rightProfile, leftRig.transform, "L", null);
+            var leftDriver = leftRig.GetComponentInChildren<HandRigDriver>(true);
             var leftLab = new FingertipTargetLab(leftProvider, "L",
-                leftRig.transform);
+                leftRig.transform, leftDriver,
+                ResolveBones(leftRig.transform,
+                    new[] { "thumb_03", "index_03", "middle_03", "ring_03", "pinky_03" }),
+                ResolveBones(leftRig.transform,
+                    new[] { "thumb_03.R_end", "index_03.R_end", "middle_03.R_end", "ring_03.R_end", "pinky_03.R_end" }));
 
             bridge.Bind(leftLab, rightLab);
 
@@ -110,8 +120,8 @@ namespace Neuralife.VirtualHand.EditorTools
             foreach (var go in UnityEngine.Object.FindObjectsOfType<GameObject>(true))
                 if (go != null && go.name.StartsWith("Target_"))
                     UnityEngine.Object.DestroyImmediate(go);
-            CreateHandles(root.transform, rightLab, rightProvider, "R");
-            CreateHandles(root.transform, leftLab, leftProvider, "L");
+            CreateHandles(root.transform, rightLab, "R");
+            CreateHandles(root.transform, leftLab, "L");
 
             // r6: per-frame runner + status canvas (recreated when missing
             // after a reopen; the runner self-heals in Awake/OnEnable too).
@@ -155,20 +165,35 @@ namespace Neuralife.VirtualHand.EditorTools
             return profile;
         }
 
-        static void CreateHandles(Transform root, FingertipTargetLab lab,
-            FingertipIkPoseProvider provider, string side)
+        static Transform[] ResolveBones(Transform root, string[] segments)
+        {
+            var found = new Transform[segments.Length];
+            var all = root.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < segments.Length; i++)
+            {
+                foreach (var bone in all)
+                    if (ElenaNativeRigProfile.MatchesBone(bone.name, segments[i]))
+                    {
+                        found[i] = bone;
+                        break;
+                    }
+                if (found[i] == null)
+                    throw new InvalidOperationException(
+                        "missing Elena fingertip transform " + segments[i]);
+            }
+            return found;
+        }
+
+        static void CreateHandles(Transform root, FingertipTargetLab lab, string side)
         {
             string[] digits = { "Thumb", "Index", "Middle", "Ring", "Little" };
             for (int d = 0; d < 5; d++)
             {
                 var handle = new GameObject($"Target_{side}_{digits[d]}");
                 handle.transform.SetParent(root, false);
-                // r12: TipBindPosition lives in the SOLVER's rig-root frame
-                // (frozen at construction) — place the world handle through
-                // the solver frame boundary, at the actual bind-pose tip.
-                handle.transform.position =
-                    provider.SolverFrame.TransformPoint(
-                        provider.TipBindPosition(d));
+                // Seed the handle from the live terminal end-node, not the
+                // distal bone origin used by the accepted IK provider.
+                handle.transform.position = lab.CurlPlaneTargetWorld(d, 0f);
                 // r12: the handle is a VISIBLE, draggable scene object — a
                 // small sphere body (captured by GameView renders) plus the
                 // collider OnMouseDrag needs to fire at all.

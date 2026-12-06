@@ -19,6 +19,38 @@ namespace Neuralife.VirtualHand.Tests
         const string RigPath = "Assets/VirtualHand/Resources/Rig/ElenaFF/ElenaNativeRig_R.asset";
         const string PrefabPath = "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab";
 
+        static FingertipTargetLab BuildLiveLab(
+            FingertipIkPoseProvider provider, Transform root)
+        {
+            var driver = root.GetComponentInChildren<HandRigDriver>(true);
+            Assert.That(driver, Is.Not.Null,
+                "the live route fixture must have the production driver");
+            return new FingertipTargetLab(provider, "R", provider.SolverFrame,
+                driver,
+                ResolveBones(root,
+                    new[] { "thumb_03", "index_03", "middle_03", "ring_03", "pinky_03" }),
+                ResolveBones(root,
+                    new[] { "thumb_03.R_end", "index_03.R_end", "middle_03.R_end", "ring_03.R_end", "pinky_03.R_end" }));
+        }
+
+        static Transform[] ResolveBones(Transform root, string[] segments)
+        {
+            var found = new Transform[segments.Length];
+            var all = root.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < segments.Length; i++)
+            {
+                foreach (var bone in all)
+                    if (ElenaNativeRigProfile.MatchesBone(bone.name, segments[i]))
+                    {
+                        found[i] = bone;
+                        break;
+                    }
+                Assert.That(found[i], Is.Not.Null,
+                    "the live route fixture is missing " + segments[i]);
+            }
+            return found;
+        }
+
         [Test]
         public void Runner_DrivesProductionRouter_BridgeFrameIsAttributed()
         {
@@ -38,7 +70,7 @@ namespace Neuralife.VirtualHand.Tests
                 // and a runner that carries the router reference.
                 var provider = FingertipIkPoseProvider.BuildFromProfile(
                     profile, instance.transform, "R", null);
-                var lab = new FingertipTargetLab(provider, "R", provider.SolverFrame);
+                var lab = BuildLiveLab(provider, instance.transform);
                 var rootGo = new GameObject("lab root");
                 rootGo.transform.SetParent(instance.transform, false);
                 var bridge = rootGo.AddComponent<FingertipTargetLabBridge>();
@@ -49,8 +81,7 @@ namespace Neuralife.VirtualHand.Tests
                 runner.Router = router;
 
                 // A target the solver can reach: near the index tip bind.
-                var indexTip = provider.TipBindPosition(1);
-                lab.SetTarget(1, indexTip + new Vector3(0f, -0.002f, 0f));
+                lab.SetTarget(1, lab.CurlPlaneTargetWorld(1, 0.002f));
                 Assert.That(lab.LastResult, Is.Not.Null,
                     "the lab holds a fresh proposal before the route runs");
 
@@ -119,7 +150,7 @@ namespace Neuralife.VirtualHand.Tests
                 var router = instance.AddComponent<HandInputRouter>();
                 var provider = FingertipIkPoseProvider.BuildFromProfile(
                     profile, instance.transform, "R", null);
-                var lab = new FingertipTargetLab(provider, "R", provider.SolverFrame);
+                var lab = BuildLiveLab(provider, instance.transform);
                 var rootGo = new GameObject("lab root");
                 rootGo.transform.SetParent(instance.transform, false);
                 var bridge = rootGo.AddComponent<FingertipTargetLabBridge>();
@@ -129,8 +160,7 @@ namespace Neuralife.VirtualHand.Tests
                 runner.Bridge = bridge;
                 runner.Router = router;
 
-                var indexTip = provider.TipBindPosition(1);
-                lab.SetTarget(1, indexTip + new Vector3(0f, -0.002f, 0f));
+                lab.SetTarget(1, lab.CurlPlaneTargetWorld(1, 0.002f));
                 var proposal = lab.LastResult;
                 Assert.That(proposal, Is.Not.Null);
 
@@ -212,7 +242,7 @@ namespace Neuralife.VirtualHand.Tests
 
                 var provider = FingertipIkPoseProvider.BuildFromProfile(
                     profile, instance.transform, "R", null);
-                var lab = new FingertipTargetLab(provider, "R", provider.SolverFrame);
+                var lab = BuildLiveLab(provider, instance.transform);
                 var rootGo = new GameObject("lab root");
                 rootGo.transform.SetParent(instance.transform, false);
                 var bridge = rootGo.AddComponent<FingertipTargetLabBridge>();
@@ -222,8 +252,7 @@ namespace Neuralife.VirtualHand.Tests
                 runner.Bridge = bridge;
                 runner.Router = router;
 
-                var indexTip = provider.TipBindPosition(1);
-                lab.SetTarget(1, indexTip + new Vector3(0f, -0.002f, 0f));
+                lab.SetTarget(1, lab.CurlPlaneTargetWorld(1, 0.002f));
                 var proposal = lab.LastResult;
                 Assert.That(proposal, Is.Not.Null);
 

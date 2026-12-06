@@ -102,6 +102,16 @@ namespace Neuralife.VirtualHand
         double _inferenceTimestamp = double.NegativeInfinity;
         const float ActualTipToleranceM = 0.01f;
 
+        /// <summary>
+        /// Solver-only overload for deterministic diagnostics that have no
+        /// live rig endpoint. Bridge/scene control must use the live-rig
+        /// overload so proposals preserve the driver's current channels.
+        /// </summary>
+        public FingertipTargetLab(FingertipIkPoseProvider provider, string side,
+            Transform frame) : this(provider, side, frame, null, null, null)
+        {
+        }
+
         public FingertipTargetLab(FingertipIkPoseProvider provider, string side,
             Transform frame, HandRigDriver driver, Transform[] distalBones,
             Transform[] tipBones)
@@ -113,15 +123,23 @@ namespace Neuralife.VirtualHand
             // the rigRoot argument); a null frame is a wiring error
             _frame = (provider.SolverFrame != null ? provider.SolverFrame : frame)
                 ?? throw new ArgumentNullException(nameof(frame));
-            _driver = driver ? driver : throw new ArgumentNullException(nameof(driver));
-            if (distalBones == null || distalBones.Length != 5 ||
-                tipBones == null || tipBones.Length != 5)
-                throw new ArgumentException("five distal bones and actual tip bones are required");
-            for (int digit = 0; digit < 5; digit++)
-                if (distalBones[digit] == null || tipBones[digit] == null)
-                    throw new ArgumentException("all five distal and fingertip transforms must resolve");
-            _distalBones = (Transform[])distalBones.Clone();
-            _tipBones = (Transform[])tipBones.Clone();
+            _driver = driver;
+            if (_driver)
+            {
+                if (distalBones == null || distalBones.Length != 5 ||
+                    tipBones == null || tipBones.Length != 5)
+                    throw new ArgumentException("five distal bones and actual tip bones are required");
+                for (int digit = 0; digit < 5; digit++)
+                    if (distalBones[digit] == null || tipBones[digit] == null)
+                        throw new ArgumentException("all five distal and fingertip transforms must resolve");
+                _distalBones = (Transform[])distalBones.Clone();
+                _tipBones = (Transform[])tipBones.Clone();
+            }
+            else if (distalBones != null || tipBones != null)
+            {
+                throw new ArgumentException(
+                    "a live driver is required when live bone transforms are supplied");
+            }
             _side = side;
             for (int digit = 0; digit < 5; digit++)
                 _lastSourceTimestamps[digit] = double.NegativeInfinity;
@@ -262,7 +280,9 @@ namespace Neuralife.VirtualHand
                 throw new ArgumentOutOfRangeException(nameof(digit));
             Vector3 curlDirWorld = _frame.TransformVector(
                 new Vector3(0f, -1f, 0f)).normalized;
-            Vector3 tipWorld = _tipBones[digit].position;
+            Vector3 tipWorld = _tipBones != null
+                ? _tipBones[digit].position
+                : _frame.TransformPoint(_provider.TipBindPosition(digit));
             return tipWorld + curlDirWorld * pullWorldM;
         }
 
@@ -313,6 +333,11 @@ namespace Neuralife.VirtualHand
                 Resolve(null);
                 return null;
             }
+            if (!_driver)
+            {
+                MarkUnavailableControlState();
+                return null;
+            }
             if (!TryReadCurrentControls(out var currentControls))
             {
                 MarkUnavailableControlState();
@@ -325,6 +350,7 @@ namespace Neuralife.VirtualHand
         /// <summary>Refreshes visible residuals from the actual scene tip transforms.</summary>
         public void RefreshObservedStatus()
         {
+            if (_tipBones == null) return;
             foreach (var status in _lastStatuses)
             {
                 if (status.Digit < 0 || status.Digit >= _tipBones.Length ||
@@ -410,10 +436,14 @@ namespace Neuralife.VirtualHand
                 // polling this provider each Router frame closes that offset
                 // as the distal chain rotates.
                 int digit = kv.Key;
-                Vector3 endOffsetWorld = _tipBones[digit].position -
-                                         _distalBones[digit].position;
-                Vector3 distalBoneGoalWorld = kv.Value - endOffsetWorld;
-                Vector3 solverFrame = _frame.InverseTransformPoint(distalBoneGoalWorld);
+                Vector3 solverGoalWorld = kv.Value;
+                if (_tipBones != null)
+                {
+                    Vector3 endOffsetWorld = _tipBones[digit].position -
+                                             _distalBones[digit].position;
+                    solverGoalWorld -= endOffsetWorld;
+                }
+                Vector3 solverFrame = _frame.InverseTransformPoint(solverGoalWorld);
                 targets.Add(new FingertipIkTarget
                 { Digit = kv.Key, Position = solverFrame });
             }
@@ -439,12 +469,16 @@ namespace Neuralife.VirtualHand
                     Digit = tip.Digit,
                     // The UI target is the real end-marker world position.
                     TargetPosition = _targets[tip.Digit],
-                    AchievedPosition = _tipBones[tip.Digit].position,
-                    ResidualM = Vector3.Distance(
-                        _targets[tip.Digit], _tipBones[tip.Digit].position),
+                    AchievedPosition = _tipBones != null
+                        ? _tipBones[tip.Digit].position
+                        : _frame.TransformPoint(tip.AchievedPosition),
+                    ResidualM = _tipBones != null
+                        ? Vector3.Distance(_targets[tip.Digit],
+                            _tipBones[tip.Digit].position)
+                        : tip.ResidualM,
                     SolverResidualM = tip.ResidualM,
-                    Reached = tip.Reached && Vector3.Distance(
-                        _targets[tip.Digit], _tipBones[tip.Digit].position) <= ActualTipToleranceM,
+                    Reached = tip.Reached && (_tipBones == null || Vector3.Distance(
+                        _targets[tip.Digit], _tipBones[tip.Digit].position) <= ActualTipToleranceM),
                     Refusal = tip.Refusal,
                 });
             }
@@ -455,7 +489,15 @@ namespace Neuralife.VirtualHand
         bool TryReadCurrentControls(out float[] controls)
         {
             controls = null;
-            var current = _driver != null ? _driver.LastControls : null;
+            if (!_driver)
+            {
+                // Solver-only diagnostic calls have no scene writer; a rest
+                // baseline makes their FK result deterministic. GetPoseProposal
+                // explicitly refuses to route this synthetic pose.
+                controls = new float[20];
+                return true;
+            }
+            var current = _driver.LastControls;
             if (current == null || current.Length != 20) return false;
             var copy = (float[])current.Clone();
             for (int i = 0; i < copy.Length; i++)
@@ -475,9 +517,13 @@ namespace Neuralife.VirtualHand
                 {
                     Digit = target.Key,
                     TargetPosition = target.Value,
-                    AchievedPosition = _tipBones[target.Key].position,
-                    ResidualM = Vector3.Distance(target.Value,
-                        _tipBones[target.Key].position),
+                    AchievedPosition = _tipBones != null
+                        ? _tipBones[target.Key].position
+                        : _frame.TransformPoint(_provider.TipBindPosition(target.Key)),
+                    ResidualM = _tipBones != null
+                        ? Vector3.Distance(target.Value, _tipBones[target.Key].position)
+                        : Vector3.Distance(target.Value,
+                            _frame.TransformPoint(_provider.TipBindPosition(target.Key))),
                     Reached = false,
                     Refusal = "ACCEPTED_CONTROL_STATE_UNAVAILABLE",
                 });

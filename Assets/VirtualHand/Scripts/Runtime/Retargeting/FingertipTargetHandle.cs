@@ -24,6 +24,7 @@ namespace Neuralife.VirtualHand
         bool _dragging;
         Vector3 _initialWorldPosition;
         bool _hasInitialWorldPosition;
+        bool _liveHomeInitialized;
         public Vector3 InitialWorldPosition => _initialWorldPosition;
 
         void Awake()
@@ -78,6 +79,16 @@ namespace Neuralife.VirtualHand
         /// <summary>Synchronizes the visible marker with the accepted lab target.</summary>
         public void SetMarkerPosition(Vector3 worldPosition)
         {
+            transform.position = worldPosition;
+        }
+
+        /// <summary>Adopts the rig's bind-pose tip as this marker's reset location once.</summary>
+        public void InitializeHomePosition(Vector3 worldPosition)
+        {
+            if (_liveHomeInitialized) return;
+            _initialWorldPosition = worldPosition;
+            _hasInitialWorldPosition = true;
+            _liveHomeInitialized = true;
             transform.position = worldPosition;
         }
 
