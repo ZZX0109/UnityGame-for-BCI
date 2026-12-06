@@ -1,12 +1,14 @@
-// GLM-H08-113 r3: the saved NonGraspInteractionLab scene is driven END-TO-
+// GLM-H08-113 r6: the saved NonGraspInteractionLab scene is driven END-TO-
 // END through the REAL contact authority — the scene's own Host and its
-// contact FSM. No test injects a synthetic FingerContactEvent anywhere:
-// each interaction is produced by submitting positioned FingerContactSamples
-// through host.SubmitFingerContact (epoch/revision taken from
-// TryGetContactFrame, NeedsSeparation cleared, then TWO in-zone frames
-// confirming Down per the FSM contract), after which the runner drains the
-// CONFIRMED batch exactly as production does. The runner's injection seam
-// is internal — unreachable from any runtime caller.
+// contact FSM — and, since r6 (review hour14), the scene carries its OWN
+// tracked chain (router + Elena rigs + XRHandsPoseProvider, all persisted
+// by the builder). The tests ADOPT that chain (EnsureTrackedWiring rebinds
+// the non-serializable replay source) instead of injecting one; the only
+// test seam is the manual stream clock (determinism, not behavior). Every
+// GUI interaction is produced by the runner's PUBLIC GUI handlers — the
+// exact methods the OnGUI controls call — including the DISPLACEMENT drag,
+// whose accumulated delta is consumed by Update exactly as an operator's
+// drag would be.
 using System.Collections;
 using NUnit.Framework;
 using UnityEngine;
@@ -25,7 +27,7 @@ namespace Neuralife.VirtualHand.Tests
         GameObject _root;
         NonGraspInteractionLabRunner _runner;
         VirtualHandHost _host;
-        FakeJointSource _source;
+        NonGraspLabReplaySource _source;
         ManualHandStreamClock _clock;
         XRHandsPoseProvider _provider;
         HandInputRouter _router;
@@ -65,38 +67,26 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(_host, Is.Not.Null,
                 "the saved scene wires its own Host as sole authority");
 
-            // r3 (review hour10): arm the scene's OWN Host with the
-            // declared synthetic tracked source through the authorized
-            // replay seam — the SAME production chain the accepted
-            // integrated lab uses. Nothing bypasses the Host: every
-            // interaction in the tests is born from host.SubmitFingerContact
-            // and dies in host.DrainFingerContactEvents.
-            _source = new FakeJointSource();
+            // r6 (review hour14): the saved scene ships its OWN tracked
+            // chain — router, provider, rigs, all persisted. The tests
+            // adopt it: inject ONLY the manual stream clock (test
+            // determinism seam), then let EnsureTrackedWiring rebind the
+            // plain-C# replay source through the production seams.
+            _provider = _runner.trackedProvider;
+            Assert.That(_provider, Is.Not.Null,
+                "the saved scene carries its own tracked provider");
+            Assert.That(_host.inputRouter, Is.Not.Null,
+                "the saved scene carries its own input router");
             _clock = new ManualHandStreamClock();
-            _router = _root.GetComponent<HandInputRouter>();
-            if (_router == null)
-                _router = _root.AddComponent<HandInputRouter>();
-            _host.inputRouter = _router;
-            // the public configure seam: the tracked-replay entry binds the
-            // provider AND the two Elena rigs (distinct, correct mirror
-            // flags) so the router's per-side drivers exist — the same
-            // production entry the accepted integrated lab uses.
-            var providerGo = new GameObject("r3-provider");
-            providerGo.transform.SetParent(_root.transform, false);
-            _provider = providerGo.AddComponent<XRHandsPoseProvider>();
             _provider.SetStreamClock(_clock);
-            _provider.SetSource(_source);
-            var left = InstantiateRig("ElenaHand_L");
-            var right = InstantiateRig("ElenaHand_R");
-            _router.ConfigureTrackedReplay(_provider, left, right);
-            _host.SetTrackedSource(_source, trustedDevice: false);
-            _host.AuthorizeDeterministicReplayContacts(true);
-            // r5 (review hour13): the GUI's lost-tracking button REALLY
-            // stops the tracked source — the callback is the device
-            // integration seam (the fake source's Running flag here).
-            _runner.SourceStoppedCallback = () => { _source.Running = false; };
-            yield return null;
-            yield return null;
+            _runner.EnsureTrackedWiring();
+            _source = _runner.LabSource;
+            Assert.That(_source, Is.Not.Null,
+                "EnsureTrackedWiring rebound a live replay source");
+            Assert.That(_host.AttachedTrackedSource, Is.Not.Null);
+            _router = _host.inputRouter;
+            Assert.That(_router.TrackedSource, Is.EqualTo(_provider),
+                "the scene router's tracked source is the scene provider");
         }
 
         [UnityTearDown]
@@ -119,6 +109,16 @@ namespace Neuralife.VirtualHand.Tests
             button.transform.position = buttonAt;
         }
 
+        /// <summary>One deterministic routed frame through the scene's
+        /// own chain (manual clock advance + provider poll + route).</summary>
+        IEnumerator RoutedFrame()
+        {
+            _clock.AdvanceBy(1d / 60d);
+            _provider.PollFromSource();
+            _router.RouteInputForTesting(1f / 60f, Time.frameCount);
+            yield return null;
+        }
+
         /// <summary>
         /// Produces ONE confirmed contact interaction END-TO-END: the
         /// FSM contract needs a separated sample (clears NeedsSeparation)
@@ -132,10 +132,7 @@ namespace Neuralife.VirtualHand.Tests
             float[] signedDistances = { 0.05f, -0.01f, -0.01f };
             foreach (var d in signedDistances)
             {
-                _clock.AdvanceBy(1d / 60d);
-                _provider.PollFromSource();
-                _router.RouteInputForTesting(1f / 60f, Time.frameCount);
-                yield return null;
+                yield return RoutedFrame();
                 Assert.That(_host.TryGetContactFrame(SeatedHandSide.Right,
                     out _, out long epoch, out long revision), Is.True,
                     "precondition: a fresh authorized frame exists");
@@ -168,10 +165,7 @@ namespace Neuralife.VirtualHand.Tests
             // separated samples close the episode in the confirmed batch.
             for (int i = 0; i < 2; i++)
             {
-                _clock.AdvanceBy(1d / 60d);
-                _provider.PollFromSource();
-                _router.RouteInputForTesting(1f / 60f, Time.frameCount);
-                yield return null;
+                yield return RoutedFrame();
                 Assert.That(_host.TryGetContactFrame(SeatedHandSide.Right,
                     out _, out long epoch, out long revision), Is.True);
                 _host.SubmitFingerContact(new FingerContactSample
@@ -252,11 +246,12 @@ namespace Neuralife.VirtualHand.Tests
         [UnityTest]
         public IEnumerator TrackingLoss_KillsTheLiveInteraction_NoLateAction()
         {
-            // r4 (review hour12): a REAL tracking loss — the provider
-            // source STOPS producing (IsRunning=false) and the epoch is
-            // invalidated — NOT a SendTerminal Up. The FSM hold must die
-            // through the Cancel path and the processor must emit no late
-            // force command even when a user displacement arrives late.
+            // r4 (review hour12): a REAL tracking loss — the scene's own
+            // replay source STOPS producing (IsRunning=false) and the
+            // epoch goes stale — NOT a SendTerminal Up. The FSM hold must
+            // die through the Cancel path and the processor must emit no
+            // late force command even when a user displacement arrives
+            // late.
             PlaceObjectsUnforeseen(
                 new Vector3(-0.5f, 0.5f, 0f), Vector3.zero, Vector3.zero);
             yield return ConfirmDownAt(PushObjectId(),
@@ -291,33 +286,61 @@ namespace Neuralife.VirtualHand.Tests
         [UnityTest]
         public IEnumerator OnGuiChain_ProducesConfirmedEvents_AtUnforeseenPositions()
         {
-            // r5 (review hour13): the test drives the RUNNER's PUBLIC GUI
-            // handlers — the exact methods the OnGUI buttons forward to —
-            // NOT the test-private ConfirmDownAt helper. The chain:
-            // target pick -> confirm contact (3 FSM samples) -> confirmed
-            // batch -> press, at an UNFORESEEN position; then the GUI
-            // lost-tracking button REALLY stops the source.
+            // r6 (review hour14): the test drives the RUNNER's PUBLIC GUI
+            // handlers — the exact methods the OnGUI controls forward to.
+            // New in r6: the DISPLACEMENT drag handler moves the REAL
+            // cube through Update's SetUserDisplacement consumption, and
+            // the lost-tracking button REALLY stops the scene's own
+            // source chain (Running=false + host detach — no test
+            // callback is involved anywhere).
             PlaceObjectsUnforeseen(
                 new Vector3(1.4f, 0.5f, -0.3f), Vector3.zero, Vector3.zero);
             yield return null;
 
             _runner.OnGuiTargetSelected(PressObjectId());
-            yield return null;
+            yield return RoutedFrame();
             _runner.OnGuiConfirmContactClicked(); // separation frame
-            yield return null;
+            yield return RoutedFrame();
             _runner.OnGuiConfirmContactClicked(); // in-zone 1
-            yield return null;
+            yield return RoutedFrame();
             _runner.OnGuiConfirmContactClicked(); // in-zone 2 -> Down
-            yield return null;
+            yield return RoutedFrame();
             Assert.That(_runner.pressProcessor.IsPressed, Is.True,
                 "the GUI handler chain pressed the button at an " +
                 "unforeseen position through the Host's FSM");
 
-            // the GUI lost-tracking button REALLY stops the source
+            // close the press episode, then operate the PUSH target via
+            // the GUI displacement handler ONLY (the OnGUI anchor
+            // scrollbars forward to the same method).
+            yield return SendTerminal(PressObjectId(),
+                FingerContactEventType.Up);
+            _runner.OnGuiTargetSelected(PushObjectId());
+            yield return RoutedFrame();
+            yield return ConfirmDownAt(PushObjectId(),
+                new Vector3(1.4f, 0.44f, -0.3f));
+            var pushBefore = _runner.pushBody.position;
+            _runner.OnGuiDisplacement(0f, 0.04f, 0f); // the GUI drag delta
+            yield return null;                        // Update consumes it
+            _runner.StepAll();
+            yield return new WaitForFixedUpdate();
+            yield return new WaitForFixedUpdate();
+            float pushMove = Vector3.Distance(
+                _runner.pushBody.position, pushBefore);
+            Assert.That(pushMove, Is.GreaterThan(0.0005f),
+                "the GUI displacement handler moved the REAL cube (" +
+                pushMove.ToString("F4") + " m) — the operable path, not " +
+                "a test-only SetUserDisplacement call");
+
+            // the GUI lost-tracking button REALLY stops the scene's own
+            // chain: the lab source stops AND the host detaches it.
             _runner.OnGuiLostTrackingClicked();
+            Assert.That(_runner.SourceStopped, Is.True);
             Assert.That(_source.Running, Is.False,
-                "the lost-tracking button stops the tracked source " +
-                "(real loss, not a fake invalid sample)");
+                "the lost-tracking button stops the scene's own tracked " +
+                "source (real loss, not a fake invalid sample)");
+            Assert.That(_host.AttachedTrackedSource, Is.Null,
+                "the host detached the stopped source (no test callback " +
+                "was involved)");
             _clock.AdvanceBy(2.0);
             yield return null;
             yield return null;
@@ -340,53 +363,5 @@ namespace Neuralife.VirtualHand.Tests
         int SlideObjectId() => NonGraspInteractionLabBuilder.SlideObjectId;
         int PressObjectId() =>
             NonGraspInteractionLabBuilder.PressObjectId;
-
-        static HandRigDriver InstantiateRig(string prefabName)
-        {
-            var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<
-                GameObject>(
-                "Assets/VirtualHand/Prefabs/ElenaFF/" + prefabName + ".prefab");
-            Assert.That(prefab, Is.Not.Null,
-                "the Elena rig prefab exists: " + prefabName);
-            var go = (GameObject)Object.Instantiate(prefab);
-            go.name = prefabName;
-            return go.GetComponentInChildren<HandRigDriver>(true);
-        }
-    }
-
-    /// <summary>Minimal declared synthetic source (26 joints, replay
-    /// provenance) carrying the epoch interface the provider watermark
-    /// consumes — the same declared-source pattern the accepted
-    /// integrated capability lab tests use.</summary>
-    class FakeJointSource : ITrackedJointEpochSource
-    {
-        public bool Running = true;
-        double _timestamp;
-
-        public double Timestamp => _timestamp;
-        public bool IsRunning => Running;
-        public string TrackingOriginId => "nongrasp-lab-origin";
-        public string InputSource => "replay";
-        public long GetSourceEpoch(SeatedHandSide side) => 1;
-
-        public bool TryGetJoints(SeatedHandSide side,
-                                 out TrackedJointSample[] samples)
-        {
-            if (!Running) { samples = null; return false; }
-            _timestamp += 1d / 60d;
-            samples = new TrackedJointSample[26];
-            for (int i = 0; i < 26; i++)
-            {
-                samples[i] = new TrackedJointSample
-                {
-                    JointId = i + 1,
-                    Pose = new Pose(new Vector3(
-                        side == SeatedHandSide.Left ? -0.08f : 0.08f,
-                        0.03f, 0f), Quaternion.identity),
-                    IsValid = true,
-                };
-            }
-            return true;
-        }
     }
 }

@@ -1,0 +1,36 @@
+{
+  "task": "GLM-H08-113",
+  "round": "r6",
+  "generated_utc": "2026-12-06T07:14:21.175785Z",
+  "suites": [
+    {
+      "name": "playmode_targeted",
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "sha256": "4bdbab0d4bf4bbaf"
+    },
+    {
+      "name": "playmode_full",
+      "total": 145,
+      "passed": 127,
+      "failed": 18,
+      "skipped": 0,
+      "sha256": "c44ef4e31b03ab94",
+      "pre_existing_failures_baseline": {
+        "baseline_commit": "8a13e97 (r5)",
+        "baseline_failed_same_18": true,
+        "note": "identical 18 failures reproduced with changes stashed; test-side-trace churn restored via checkout"
+      }
+    },
+    {
+      "name": "editmode_full",
+      "total": 740,
+      "passed": 740,
+      "failed": 0,
+      "skipped": 0,
+      "sha256": "bcf4168c372ffa9e"
+    }
+  ]
+}

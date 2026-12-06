@@ -9,6 +9,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Neuralife.VirtualHand.Tracking;
 
 namespace Neuralife.VirtualHand.Interaction.NonGrasp
 {
@@ -44,6 +45,11 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
         public Rigidbody pushBody;
         public Rigidbody slideBody;
 
+        [Tooltip("The scene's OWN tracked-source provider (wired by the "
+            + "builder and persisted in the saved scene). The lost-tracking "
+            + "button stops THIS chain for real — never a test callback.")]
+        public XRHandsPoseProvider trackedProvider;
+
         [Tooltip("Status text (optional HUD).")]
         public UnityEngine.UI.Text statusText;
 
@@ -71,7 +77,7 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
 
         void OnGUI()
         {
-            GUILayout.BeginArea(new Rect(8f, 8f, 260f, 300f));
+            GUILayout.BeginArea(new Rect(8f, 8f, 260f, 480f));
             GUILayout.Label("Non-grasp lab (operable)");
             GUILayout.Label("samples are GUI-synthesized (InferredContact), "
                 + "NOT engine collisions");
@@ -108,11 +114,38 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
             {
                 OnGuiLostTrackingClicked();
             }
+            if (_guiTargetId != 0)
+            {
+                // r6 (review hour14): the operable DISPLACEMENT control.
+                // Three anchor scrollbars (X/Y/Z); dragging one calls the
+                // SAME public OnGuiDisplacement handler the tests drive,
+                // and Update feeds the accumulated world delta into
+                // SetUserDisplacement — the accepted contract (one
+                // bounded command, consumed by the next Step). The Y
+                // axis is what makes an UP-normal push drivable.
+                GUILayout.Label("hand anchor drag (world m)");
+                _guiAnchorX = GUILayout.HorizontalScrollbar(
+                    _guiAnchorX, 0.02f, -0.3f, 0.3f);
+                _guiAnchorY = GUILayout.VerticalScrollbar(
+                    _guiAnchorY, 0.02f, -0.3f, 0.3f);
+                _guiAnchorZ = GUILayout.HorizontalScrollbar(
+                    _guiAnchorZ, 0.02f, -0.3f, 0.3f);
+                var anchorDelta = new Vector3(_guiAnchorX, _guiAnchorY, _guiAnchorZ)
+                                  - _guiAnchorLast;
+                _guiAnchorLast = new Vector3(_guiAnchorX, _guiAnchorY, _guiAnchorZ);
+                if (anchorDelta.sqrMagnitude > 0f)
+                    OnGuiDisplacement(anchorDelta.x, anchorDelta.y, anchorDelta.z);
+                if (GUILayout.Button("recenter anchor"))
+                {
+                    _guiAnchorX = _guiAnchorY = _guiAnchorZ = 0f;
+                    _guiAnchorLast = Vector3.zero;
+                }
+            }
             GUILayout.Label(_guiStatus);
             GUILayout.EndArea();
         }
 
-        /// <summary>r5: whether the operator stopped the source (the GUI
+        /// <summary>r6: whether the operator stopped the source (the GUI
         /// "lost tracking" button) — read by the loss test.</summary>
         public bool SourceStopped => _sourceStopped;
         bool _sourceStopped;
@@ -120,6 +153,9 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
         void SubmitGuiSample(float signedDistance)
         {
             if (host == null) return;
+            // r6: the saved scene carries its own tracked chain — the
+            // first GUI use lazily completes the wiring (idempotent).
+            EnsureTrackedWiring();
             if (!host.TryGetContactFrame(SeatedHandSide.Right,
                     out _, out long epoch, out long revision))
             {
@@ -156,6 +192,8 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
         {
             _guiTargetId = objectId;
             _guiStep = 0;
+            _guiAnchorX = _guiAnchorY = _guiAnchorZ = 0f;
+            _guiAnchorLast = Vector3.zero;
         }
 
         /// <summary>The "confirm contact" button's handler: submits ONE
@@ -174,37 +212,88 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
             _guiStep = 0;
         }
 
-        /// <summary>The "lost tracking" button's handler: REALLY stops
-        /// the tracked source (IsRunning=false) — the same thing a device
-        /// unplug does — instead of sending a fake invalid sample.</summary>
+        /// <summary>The "lost tracking" button's handler: REALLY stops the
+        /// tracked source chain. r6 (review hour14): no test callback — the
+        /// button detaches the LIVE attached source through the host's
+        /// public TryDetachTrackedSource (provider goes inert, frames stop,
+        /// the FSM stale path cancels), and stops the lab-owned replay
+        /// source; the provider component gate covers trusted routes.</summary>
         public void OnGuiLostTrackingClicked()
         {
+            EnsureTrackedWiring();
             _sourceStopped = true;
-            if (_sourceStoppedCallback != null) _sourceStoppedCallback();
+            if (_labSource != null) _labSource.Running = false;
+            bool detached = false;
+            if (host != null && host.AttachedTrackedSource != null)
+                detached = host.TryDetachTrackedSource(
+                    host.AttachedTrackedSource);
+            if (!detached)
+            {
+                var provider = trackedProvider;
+                if (host != null && host.inputRouter != null &&
+                    host.inputRouter.TrackedSource != null)
+                    provider = host.inputRouter.TrackedSource;
+                if (provider != null) provider.enabled = false;
+            }
             _guiStatus = "source stopped: real tracking loss";
         }
 
-        /// <summary>r5: wired by the test to stop the FAKE source; in a
-        /// device integration this is the subsystem stop callback.</summary>
-        public System.Action SourceStoppedCallback
+        /// <summary>
+        /// r6 (review hour14): an operable DISPLACEMENT path — OnGUI's
+        /// anchor scrollbars call THIS public handler with the drag delta;
+        /// the accumulated world delta is fed into SetUserDisplacement by
+        /// Update (one bounded command per Step, the accepted contract), so
+        /// push/slide are completable from the interface alone. The tests
+        /// drive the same handler the OnGUI control calls.
+        /// </summary>
+        Vector3 _guiDisplacement = Vector3.zero;
+        float _guiAnchorX, _guiAnchorY, _guiAnchorZ;
+        Vector3 _guiAnchorLast;
+
+        public void OnGuiDisplacement(float dx, float dy, float dz)
         {
-            get { return _sourceStoppedCallback; }
-            set { _sourceStoppedCallback = value; }
+            _guiDisplacement += new Vector3(dx, dy, dz);
         }
-        System.Action _sourceStoppedCallback;
 
         /// <summary>
-        /// r5 (review hour13): an operable DISPLACEMENT path — the GUI's
-        /// displacement slider feeds the SAME SetUserDisplacement the
-        /// processors consume, so push/slide are completable from the
-        /// interface alone (no test-only call needed).
+        /// r6 (review hour14): the saved scene carries its OWN real
+        /// tracked-source chain (router + Elena rigs + provider, all built
+        /// by the lab builder). This lazy, idempotent wiring REBINDS the
+        /// non-serializable replay source through the production seams
+        /// whenever the attached source is missing — the scene is operable
+        /// WITHOUT any test injection. An already-live chain (a test's or
+        /// a previous wiring) is adopted untouched.
         /// </summary>
-        Vector2 _guiDisplacement = Vector2.zero;
-
-        void OnGuiDisplacement(float dx, float dz)
+        public void EnsureTrackedWiring()
         {
-            _guiDisplacement = new Vector2(dx, dz);
+            EnsureProcessors();
+            if (host == null) return;
+            var router = host.inputRouter;
+            if (router == null)
+            {
+                router = GetComponent<HandInputRouter>();
+                if (router == null) router = gameObject.AddComponent<HandInputRouter>();
+                host.inputRouter = router;
+            }
+            var provider = trackedProvider != null
+                ? trackedProvider
+                : router.TrackedSource;
+            if (provider == null) return; // no chain in this scene
+            trackedProvider = provider;
+            if (host.AttachedTrackedSource != null) return; // live already
+            // the scene cannot serialize the plain-C# source: rebind a
+            // fresh declared replay source through the production seams
+            _labSource = new NonGraspLabReplaySource();
+            provider.SetSource(_labSource);
+            host.SetTrackedSource(_labSource, trustedDevice: false);
+            host.AuthorizeDeterministicReplayContacts(true);
         }
+
+        NonGraspLabReplaySource _labSource;
+
+        /// <summary>r6: the scene's own live replay source (null until
+        /// EnsureTrackedWiring rebinds it after a scene reload).</summary>
+        public NonGraspLabReplaySource LabSource => _labSource;
 
         void Update()
         {
@@ -215,14 +304,14 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
                 var batch = host.DrainFingerContactEvents();
                 if (batch != null && batch.Length > 0) FeedBatch(batch);
             }
-            // r5 (review hour13): the GUI's displacement control is the
-            // operable path for push/slide — the held target's processor
-            // consumes it the same way a test's SetUserDisplacement would.
+            // r6 (review hour14): the GUI's anchor drag is the operable
+            // path for push/slide — the held target's processor consumes
+            // the accumulated world delta the same way a test's
+            // SetUserDisplacement would.
             if (_guiDisplacement.sqrMagnitude > 0f && _guiTargetId != 0)
             {
-                SetUserDisplacement(_guiTargetId,
-                    new Vector3(_guiDisplacement.x, 0f, _guiDisplacement.y));
-                _guiDisplacement = Vector2.zero;
+                SetUserDisplacement(_guiTargetId, _guiDisplacement);
+                _guiDisplacement = Vector3.zero;
             }
             StepAll();
         }
@@ -399,6 +488,44 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
                 SimulatedForceN = "-",
                 GraspOwner = false,
             };
+        }
+    }
+
+    /// <summary>
+    /// The lab's OWN declared synthetic tracked source (r6): 26 canonical
+    /// joints at a fixed valid pose, a new timestamp (and therefore a new
+    /// revision) on every read so per-finger sample gates stay live.
+    /// Honest provenance: a replay label, never a device claim.
+    /// </summary>
+    public sealed class NonGraspLabReplaySource : ITrackedJointEpochSource
+    {
+        public bool Running = true;
+        double _timestamp;
+
+        public double Timestamp => _timestamp;
+        public bool IsRunning => Running;
+        public string TrackingOriginId => "nongrasp-lab-origin";
+        public string InputSource => "replay";
+        public long GetSourceEpoch(SeatedHandSide side) => 1;
+
+        public bool TryGetJoints(SeatedHandSide side,
+                                 out TrackedJointSample[] samples)
+        {
+            if (!Running) { samples = null; return false; }
+            _timestamp += 1d / 60d;
+            samples = new TrackedJointSample[26];
+            for (int i = 0; i < 26; i++)
+            {
+                samples[i] = new TrackedJointSample
+                {
+                    JointId = i + 1,
+                    Pose = new Pose(new Vector3(
+                        side == SeatedHandSide.Left ? -0.08f : 0.08f,
+                        0.03f, 0f), Quaternion.identity),
+                    IsValid = true,
+                };
+            }
+            return true;
         }
     }
 }

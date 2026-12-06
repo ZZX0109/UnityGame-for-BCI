@@ -4,6 +4,7 @@
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using Neuralife.VirtualHand.Tracking;
 using Scene = UnityEngine.SceneManagement.Scene;
 
 namespace Neuralife.VirtualHand.Interaction.NonGrasp
@@ -78,6 +79,57 @@ namespace Neuralife.VirtualHand.Interaction.NonGrasp
             runner.pressProcessor = pressProcessor;
             runner.pushBody = pushBody;
             runner.slideBody = slideBody;
+
+            // r6 (review hour14): the saved scene carries its OWN real
+            // tracked-source chain — Elena rigs + XRHandsPoseProvider +
+            // HandInputRouter wired through the SAME production seams the
+            // acceptance tests use (ConfigureTrackedReplay /
+            // SetTrackedSource). The lost-tracking button stops THIS
+            // chain; no test injection is needed to make the scene
+            // operable. Idempotent: a rebuilt scene adopts existing
+            // components instead of duplicating them.
+            var router = root.GetComponent<HandInputRouter>()
+                         ?? root.AddComponent<HandInputRouter>();
+            host.inputRouter = router;
+            var providerGo = root.transform.Find("TrackedProvider")?.gameObject;
+            if (providerGo == null)
+            {
+                providerGo = new GameObject("TrackedProvider");
+                providerGo.transform.SetParent(root.transform, false);
+            }
+            var provider = providerGo.GetComponent<XRHandsPoseProvider>()
+                           ?? providerGo.AddComponent<XRHandsPoseProvider>();
+            runner.trackedProvider = provider;
+            HandRigDriver rigLeft = null, rigRight = null;
+            foreach (var driver in root.GetComponentsInChildren<HandRigDriver>(true))
+            {
+                if (driver.IsMirrored) rigLeft = driver;
+                else rigRight = driver;
+            }
+            if (rigLeft == null || rigRight == null)
+            {
+                foreach (var prefabName in new[] { "ElenaHand_L", "ElenaHand_R" })
+                {
+                    var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
+                        "Assets/VirtualHand/Prefabs/ElenaFF/" + prefabName + ".prefab");
+                    if (prefab == null) continue;
+                    var rig = (GameObject)UnityEditor.PrefabUtility.InstantiatePrefab(
+                        prefab, root.transform.gameObject.scene);
+                    rig.name = prefabName;
+                    rig.transform.SetParent(root.transform, false);
+                }
+                foreach (var driver in root.GetComponentsInChildren<HandRigDriver>(true))
+                {
+                    if (driver.IsMirrored) rigLeft = driver;
+                    else rigRight = driver;
+                }
+            }
+            if (rigLeft != null && rigRight != null)
+                router.ConfigureTrackedReplay(provider, rigLeft, rigRight);
+            // NOTE: the plain-C# replay source and the host's replay
+            // contact authorization are RUNTIME state (not serializable);
+            // NonGraspInteractionLabRunner.EnsureTrackedWiring binds them
+            // idempotently on first GUI use after every scene load.
 
             // a capture camera + light so the scene is openable/legible
             var camGo = new GameObject("MainCamera");
