@@ -36,12 +36,14 @@ namespace Neuralife.VirtualHand.Tracking
 
         /// <summary>
         /// Assemble a <see cref="HandTrackingFrame"/> from source samples.
-        /// Samples carry official ids (1..26); anything else is rejected and
-        /// the corresponding joint is marked invalid. A null sample array is
-        /// rejected outright; a short array (missing joints) or an array with
-        /// extra sentinel entries only degrades the affected joints — it never
-        /// discards the whole frame. Wrist pose and validity are taken from
-        /// the Wrist=1 sample. The returned frame is a pure snapshot —
+        /// The live typed provider requires exactly 26 samples in official
+        /// ID-minus-one order. Missing measurements must occupy their canonical
+        /// slot with IsValid=false; this preserves a valid typed payload so the
+        /// retargeter can use remaining valid segments and fall back when data
+        /// is insufficient. Null, short, or long arrays and invalid, duplicate,
+        /// or misordered IDs may still produce diagnostic pose/validity tables,
+        /// but the live typed provider refuses them. Wrist pose and validity
+        /// come from the Wrist=1 sample. The returned frame is a pure snapshot;
         /// HandTrackingFrame public fields are not modified.
         /// </summary>
         public static HandTrackingFrame BuildFrame(
