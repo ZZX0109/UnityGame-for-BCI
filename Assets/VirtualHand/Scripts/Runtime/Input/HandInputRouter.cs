@@ -22,6 +22,31 @@ namespace Neuralife.VirtualHand
         FinalOutput = 6
     }
 
+    /// <summary>One routed wrist pose with its accepted source provenance.</summary>
+    internal readonly struct RoutedWristSample
+    {
+        public Pose Pose { get; }
+        public AuthorizedHandInputSource Source { get; }
+        public string SourceId { get; }
+        public double TimestampS { get; }
+        public long Epoch { get; }
+        public long Revision { get; }
+        public bool Measured { get; }
+
+        internal RoutedWristSample(Pose pose, AuthorizedHandInputSource source,
+                                   string sourceId, double timestampS,
+                                   long epoch, long revision, bool measured)
+        {
+            Pose = pose;
+            Source = source;
+            SourceId = sourceId ?? string.Empty;
+            TimestampS = timestampS;
+            Epoch = epoch;
+            Revision = revision;
+            Measured = measured;
+        }
+    }
+
     /// <summary>Typed, fail-closed admission and routing result.</summary>
     public enum AuthorizedHandInputRefusal
     {
@@ -722,10 +747,12 @@ namespace Neuralife.VirtualHand
             return ownsNewTick;
         }
 
-        internal bool TryGetTrackedWrist(SeatedHandSide side, out Pose pose)
+        internal bool TryGetRoutedWristPose(SeatedHandSide side,
+                                            out RoutedWristSample sample)
         {
-            pose = default;
-            if (!isActiveAndEnabled)
+            sample = default;
+            if (!isActiveAndEnabled ||
+                (side != SeatedHandSide.Left && side != SeatedHandSide.Right))
                 return false;
             Side route = side == SeatedHandSide.Left ? _left :
                          side == SeatedHandSide.Right ? _right : null;
@@ -740,10 +767,16 @@ namespace Neuralife.VirtualHand
                 if (route.Epoch == 0)
                 {
                     if (trackedSource.TryGetAcceptedFrame(side, out var bootstrap,
-                                                          out _, out _) &&
+                                                          out long epoch, out long revision) &&
                         bootstrap.wristPositionValid && bootstrap.wristRotationValid)
                     {
-                        pose = new Pose(bootstrap.wristPosition, bootstrap.wristRotation);
+                        bool measured = trackedSource.IsMeasuredFrame(bootstrap);
+                        sample = new RoutedWristSample(
+                            new Pose(bootstrap.wristPosition, bootstrap.wristRotation),
+                            measured ? AuthorizedHandInputSource.Device
+                                     : SourceFromLabel(bootstrap.inputSource),
+                            bootstrap.trackingOriginId, bootstrap.timestamp,
+                            epoch, revision, measured);
                         return true;
                     }
                 }
@@ -752,17 +785,43 @@ namespace Neuralife.VirtualHand
                          route.Epoch == epoch && route.Revision == revision &&
                          frame.wristPositionValid && frame.wristRotationValid)
                 {
-                    pose = new Pose(frame.wristPosition, frame.wristRotation);
+                    bool measured = trackedSource.IsMeasuredFrame(frame);
+                    sample = new RoutedWristSample(
+                        new Pose(frame.wristPosition, frame.wristRotation),
+                        measured ? AuthorizedHandInputSource.Device
+                                 : SourceFromLabel(frame.inputSource),
+                        frame.trackingOriginId, frame.timestamp,
+                        epoch, revision, measured);
                     return true;
                 }
             }
 
             if (route == null)
                 return false;
-            var ingress = route.Ingress;
-            if (!ingress.Provider.TryGetWrist(side, out var position, out var rotation))
+            if (!TryGetAuthorizedInputSnapshot(side, out var snapshot) ||
+                !snapshot.HasWrist)
                 return false;
-            pose = new Pose(position, rotation);
+
+            AuthorizedHandInputLaneSnapshot wristLane = default;
+            bool foundWristLane = false;
+            foreach (var lane in snapshot.Lanes)
+            {
+                if (lane.Source != snapshot.WristSource)
+                    continue;
+                wristLane = lane;
+                foundWristLane = true;
+                break;
+            }
+            if (!foundWristLane || !wristLane.Active || !wristLane.HasWrist ||
+                !wristLane.Routed || wristLane.Epoch != snapshot.WristEpoch ||
+                wristLane.Revision != snapshot.WristRevision)
+                return false;
+
+            bool isMeasuredDevice = wristLane.Source == AuthorizedHandInputSource.Device;
+            sample = new RoutedWristSample(
+                new Pose(snapshot.WristPositionM, snapshot.WristRotationXyzw),
+                wristLane.Source, wristLane.SourceId, wristLane.TimestampS,
+                wristLane.Epoch, wristLane.Revision, isMeasuredDevice);
             return true;
         }
 

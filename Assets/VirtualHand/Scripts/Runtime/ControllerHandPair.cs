@@ -14,7 +14,18 @@ namespace Neuralife.VirtualHand
         public Transform trackingOrigin;
         [Tooltip("Seated body midline: position is a point on the plane and right is its normal.")]
         public Transform sagittalPlane;
-        public enum PoseSource { Hidden, Controller, Mirror, Tracked }
+        public enum PoseSource
+        {
+            Hidden,
+            Controller,
+            Mirror,
+            // Reserved for measured DEVICE wrist samples only.
+            Tracked,
+            Manual,
+            Replay,
+            Inference,
+            Assistance
+        }
         public PoseSource LeftSource { get; private set; }
         public PoseSource RightSource { get; private set; }
 
@@ -36,7 +47,7 @@ namespace Neuralife.VirtualHand
         private bool hasSavedSeatedSettings;
         private float leftPhysicalGrip, rightPhysicalGrip;
         private PoseSource leftCandidate, rightCandidate;
-        private bool mirrorFromTracked;
+        private bool mirrorFromMeasured;
         private double samplesAt = double.NegativeInfinity;
 
         public bool TryGetPhysicalGrip(SeatedHandSide side, float maxAgeSeconds, out float grip)
@@ -71,7 +82,7 @@ namespace Neuralife.VirtualHand
         {
             samplesAt = double.NegativeInfinity;
             LeftSource = RightSource = leftCandidate = rightCandidate = PoseSource.Hidden;
-            mirrorFromTracked = false;
+            mirrorFromMeasured = false;
             if (leftWrist) leftWrist.ApplyTrackedPose(Pose.identity, false);
             if (rightWrist) rightWrist.ApplyTrackedPose(Pose.identity, false);
         }
@@ -107,7 +118,7 @@ namespace Neuralife.VirtualHand
             rightPhysicalGrip = right.grip;
             samplesAt = Time.realtimeSinceStartupAsDouble;
             RenderWrists(left, right);
-            mirrorFromTracked = LeftSource == PoseSource.Tracked || RightSource == PoseSource.Tracked;
+            mirrorFromMeasured = LeftSource == PoseSource.Tracked || RightSource == PoseSource.Tracked;
             leftCandidate = CaptureCandidate(SeatedHandSide.Left, LeftSource, leftHand, leftControls, left.grip, right.grip);
             rightCandidate = CaptureCandidate(SeatedHandSide.Right, RightSource, rightHand, rightControls, right.grip, left.grip);
         }
@@ -129,14 +140,14 @@ namespace Neuralife.VirtualHand
             if (!CanRender)
                 return null;
             var source = side == SeatedHandSide.Left ? leftCandidate : rightCandidate;
-            return source == PoseSource.Controller || (source == PoseSource.Mirror && !mirrorFromTracked)
+            return source == PoseSource.Controller || (source == PoseSource.Mirror && !mirrorFromMeasured)
                 ? (side == SeatedHandSide.Left ? leftControls : rightControls) : null;
         }
 
         internal bool IsMirroringTracked(SeatedHandSide side, out SeatedHandSide other)
         {
             other = side == SeatedHandSide.Left ? SeatedHandSide.Right : SeatedHandSide.Left;
-            return CanRender && mirrorFromTracked &&
+            return CanRender && mirrorFromMeasured &&
                 (side == SeatedHandSide.Left ? leftCandidate : rightCandidate) == PoseSource.Mirror;
         }
 
@@ -166,8 +177,9 @@ namespace Neuralife.VirtualHand
                 operatingHand != SeatedHandSide.Unspecified && side != operatingHand) return PoseSource.Hidden;
             bool permitted = ShouldDisplayHand(side);
             if (permitted && inputRouter && inputRouter.controllerPair == this &&
-                inputRouter.TryGetTrackedWrist(side, out var pose) && wrist.ApplyCalibratedWristPose(pose))
-                return PoseSource.Tracked;
+                inputRouter.TryGetRoutedWristPose(side, out var routedWrist) &&
+                wrist.ApplyCalibratedWristPose(routedWrist.Pose))
+                return ToPoseSource(routedWrist);
             var source = wrist.ApplyTrackedPose(sample.pose, sample.tracked && permitted)
                 ? PoseSource.Controller : PoseSource.Hidden;
             // Single visibility authority: a side already owned by an admitted
@@ -179,6 +191,22 @@ namespace Neuralife.VirtualHand
                 inputRouter.HasAdmittedSoftwareLane(side))
                 wrist.ShowVisualsForSoftwareLane();
             return source;
+        }
+
+        static PoseSource ToPoseSource(in RoutedWristSample sample)
+        {
+            if (sample.Measured && sample.Source == AuthorizedHandInputSource.Device)
+                return PoseSource.Tracked;
+
+            switch (sample.Source)
+            {
+                case AuthorizedHandInputSource.Manual: return PoseSource.Manual;
+                case AuthorizedHandInputSource.Replay: return PoseSource.Replay;
+                case AuthorizedHandInputSource.Assistance: return PoseSource.Assistance;
+                case AuthorizedHandInputSource.Inference:
+                case AuthorizedHandInputSource.Device:
+                default: return PoseSource.Inference;
+            }
         }
 
         PoseSource RenderMirror(SeatedHandSide side, FirstPersonWrist source, Transform origin, FirstPersonWrist target)
@@ -282,7 +310,7 @@ namespace Neuralife.VirtualHand
         {
             if (source == PoseSource.Controller)
                 return BuildGrip(side, hand, controls, grip) ? source : PoseSource.Hidden;
-            if (source == PoseSource.Mirror && !mirrorFromTracked)
+            if (source == PoseSource.Mirror && !mirrorFromMeasured)
                 return BuildGrip(SeatedHandSide.Unspecified, hand, controls, mirroredGrip) ? source : PoseSource.Hidden;
             return source;
         }

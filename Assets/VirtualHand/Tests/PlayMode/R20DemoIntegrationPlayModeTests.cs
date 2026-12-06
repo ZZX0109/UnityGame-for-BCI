@@ -654,6 +654,14 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(controller.TryGetSnapshot(SeatedHandSide.Right, out rightSnapshot), Is.True);
             Assert.That(leftSnapshot.HasWrist, Is.True, "router publishes the mapped left wrist");
             Assert.That(rightSnapshot.HasWrist, Is.True, "router publishes the mapped right wrist");
+            leftManual = leftSnapshot.Lanes.First(l => l.Source == AuthorizedHandInputSource.Manual);
+            rightManual = rightSnapshot.Lanes.First(l => l.Source == AuthorizedHandInputSource.Manual);
+            Assert.That(leftSnapshot.WristSource, Is.EqualTo(AuthorizedHandInputSource.Manual));
+            Assert.That(rightSnapshot.WristSource, Is.EqualTo(AuthorizedHandInputSource.Manual));
+            Assert.That(leftSnapshot.WristEpoch, Is.EqualTo(leftManual.Epoch));
+            Assert.That(leftSnapshot.WristRevision, Is.EqualTo(leftManual.Revision));
+            Assert.That(rightSnapshot.WristEpoch, Is.EqualTo(rightManual.Epoch));
+            Assert.That(rightSnapshot.WristRevision, Is.EqualTo(rightManual.Revision));
             var pair = UnityEngine.Object.FindAnyObjectByType<ControllerHandPair>();
             Assert.That(pair, Is.Not.Null, "the authored wrist presenter is present");
             pair.ApplyBeforeRenderWristSamples(default, default);
@@ -661,8 +669,10 @@ namespace Neuralife.VirtualHand.PlayTests
                 NeuralifeDemoController.DemoHand.Left, out var displayedLeft, out var leftSource), Is.True);
             Assert.That(controller.TryGetDisplayedWristPose(
                 NeuralifeDemoController.DemoHand.Right, out var displayedRight, out var rightSource), Is.True);
-            Assert.That(leftSource, Is.EqualTo(ControllerHandPair.PoseSource.Tracked));
-            Assert.That(rightSource, Is.EqualTo(ControllerHandPair.PoseSource.Tracked));
+            Assert.That(leftSource, Is.EqualTo(ControllerHandPair.PoseSource.Manual),
+                "software MANUAL wrist remains distinguishable from measured tracking");
+            Assert.That(rightSource, Is.EqualTo(ControllerHandPair.PoseSource.Manual),
+                "software MANUAL wrist remains distinguishable from measured tracking");
             Assert.That(Vector3.Distance(displayedLeft.position, leftPosition), Is.LessThan(1e-4f));
             Assert.That(Vector3.Distance(displayedRight.position, rightPosition), Is.LessThan(1e-4f));
             Assert.That(Quaternion.Angle(displayedLeft.rotation, expectedLeftRotation),
