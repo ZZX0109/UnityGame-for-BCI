@@ -62,8 +62,12 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
 
         /// <summary>
         /// Begins a scored text trial against the declared reference. The
-        /// reference may be any user-chosen text (unforeseen free text); the
-        /// trial clock is monotonic and starts at zero.
+        /// reference may be any user-chosen text, but ONLY the 26 letters
+        /// of the frozen QWERTY grid can be typed in this lab build
+        /// (r4, review hour12: space, punctuation and function keys are
+        /// outside the frozen grid and are refused - the metrics honestly
+        /// report a letters-only capability). The trial clock is monotonic
+        /// and starts at zero.
         /// </summary>
         public void BeginTextTrial(string referenceText)
         {
@@ -117,20 +121,20 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
             bool onGrid = IsOnFrozenGrid(key);
             if (!onGrid) return false;
 
-            // r3: the counters advance only AFTER every validation passed.
-            _lastEventTime = nowSeconds;
-            _keyActivations++;
-
+            // r4 (review hour12): NOTHING is committed before the consumer's
+            // verdict - the frame is submitted first and the timing state
+            // (clock + activation counter) only advances when the bridge
+            // ACCEPTED it. A refused frame used to leave _lastEventTime
+            // advanced (only the activation was rolled back), which shifted
+            // the WPM denominator and the monotonic-clock gate.
             bool down = kind == "Down";
             var frame = BuildManualFrame(side, tip, key, nowSeconds, down);
             bool accepted = _bridge.SubmitAuthorizedFrame(frame);
-            // r3: a REFUSED frame does not count as a key activation — the
-            // KSPC denominator must reflect real user actions.
-            if (!accepted)
-            {
-                _keyActivations = Math.Max(0, _keyActivations - 1);
-            }
-            return accepted;
+            if (!accepted) return false;
+
+            _lastEventTime = nowSeconds;
+            _keyActivations++;
+            return true;
         }
 
         /// <summary>r3: whether the key sits on the frozen QWERTY grid.</summary>
@@ -283,7 +287,8 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
                 Kspc = ComputeKspc(_keyActivations, text.Length),
                 KeyActivations = _keyActivations,
                 ElapsedSeconds = elapsed,
-                Provenance = "MANUAL (software-only lab; never device)",
+                Provenance = "MANUAL letters-only (frozen QWERTY grid; " +
+                             "software-only lab, never device)",
             };
         }
 

@@ -265,5 +265,52 @@ namespace Neuralife.VirtualHand.Tests
             driver.ResetTrial();
             yield return null;
         }
+
+        [UnityTest]
+        public IEnumerator RefusedBridgeFrame_LeavesTimingUntouched()
+        {
+            // r4 (review hour12): a CONTROLLABLE bridge refusal must leave
+            // BOTH the activation counter AND the trial clock untouched.
+            // The stale-frame gate is the lever: pushing the consumer clock
+            // far into the future makes the next frame older than its own
+            // validity window, so the bridge refuses it.
+            DexterousInputLabBridge bridge;
+            var driver = NewDriverWithBridge(out bridge);
+            driver.BeginTextTrial("hi");
+            double baseT = Time.timeAsDouble + 1.0;
+
+            // an accepted Down opens the episode and commits the timing state
+            Assert.That(driver.SubmitManualKey(
+                SeatedHandSide.Left, LeftIndex(), "Down", 'H', baseT), Is.True);
+
+            bridge.frameIngress.SetConsumerClockForTest(() => baseT + 10.0);
+            bool accepted = driver.SubmitManualKey(
+                SeatedHandSide.Left, LeftIndex(), "Down", 'J', baseT + 1.5);
+            Assert.That(accepted, Is.False,
+                "a frame stale beyond its own window is refused by the bridge");
+            Assert.That(driver.ExportMetrics().KeyActivations, Is.EqualTo(1),
+                "a refused frame does not count as an activation");
+            Assert.That(driver.ExportMetrics().ElapsedSeconds,
+                Is.EqualTo(baseT).Within(1e-6),
+                "a refused frame must not advance the trial clock " +
+                "(the WPM denominator stays at the last ACCEPTED event)");
+
+            // restore the real clock: a legal frame BETWEEN the last
+            // accepted time and the refused one must still pass - with
+            // r3's advanced clock this would throw the monotonic-gate
+            // ArgumentException instead of committing.
+            bridge.frameIngress.SetConsumerClockForTest(null);
+            Assert.That(driver.SubmitManualKey(
+                SeatedHandSide.Left, LeftIndex(), "Up", 'H', baseT + 0.5),
+                Is.True, "the refused frame left the monotonic gate unharmed");
+            Assert.That(driver.CommittedText, Is.EqualTo("h"),
+                "the episode closes on the legal Up (grid keys commit " +
+                "lowercase), not poisoned by the refused frame");
+            Assert.That(driver.ExportMetrics().KeyActivations, Is.EqualTo(2));
+            Assert.That(driver.ExportMetrics().ElapsedSeconds,
+                Is.EqualTo(baseT + 0.5).Within(1e-6));
+            driver.ResetTrial();
+            yield return null;
+        }
     }
 }

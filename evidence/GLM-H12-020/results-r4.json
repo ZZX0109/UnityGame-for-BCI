@@ -1,0 +1,15 @@
+{
+  "task": "GLM-H12-020",
+  "round": "r4",
+  "runs": [
+    {
+      "platform": "PlayMode",
+      "file": "results.xml",
+      "total": 7,
+      "passed": 7,
+      "failed": 0
+    }
+  ],
+  "notes": "r4 review closure (hour12): (1) SubmitManualKey commits NOTHING before the consumer verdict - the frame goes to SubmitAuthorizedFrame first and _lastEventTime/_keyActivations advance ONLY on acceptance; the r3 rollback dance (advance then decrement on refusal) is gone, so a refused frame can no longer shift the WPM denominator or poison the monotonic-clock gate. (2) Counterexample RefusedBridgeFrame_LeavesTimingUntouched drives a CONTROLLABLE bridge refusal through the ingress stale-frame gate (SetConsumerClockForTest pushed +10 s makes the next frame older than its own validity window): refused -> KeyActivations stay 1, ElapsedSeconds stays at the last ACCEPTED event; clock restored, a legal Up BETWEEN the last accepted time and the refused one still commits (r3's poisoned clock would have thrown the monotonic-gate ArgumentException) and the episode closes 'h'. (3) Honesty: capability re-scoped from 'any free text' to letters-only - the 26-letter frozen QWERTY grid is what the lab can type; space/punctuation/function keys are off-grid refusals; Provenance now reads 'MANUAL letters-only (frozen QWERTY grid; software-only lab, never device)'. PlayMode 7/7 green (results.xml).",
+  "userOperableCapability": "In the saved DexterousInputLab scene a user picks side/fingertip/key, types a letters-only reference, runs Begin-Press-Finish and gets CER/WPM/KSPC computed only on accepted keystrokes of that trial; refused frames (off-grid keys, stale frames) leave timing and counts exactly as before the attempt."
+}
