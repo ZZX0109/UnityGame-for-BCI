@@ -18,6 +18,10 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
     {
         DexterousInputLabBridge _bridge;
         string _referenceText = "";
+        // r3 (review hour11): consumer-history isolation — the baseline text
+        // snapshot at BeginTextTrial; metrics only count the NEW commits of
+        // this trial, never the consumer's accumulated prior text.
+        string _baselineText = "";
         double _trialStart = -1;
         double _lastEventTime = -1;
         int _keyActivations;
@@ -29,8 +33,21 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
         /// <summary>The declared reference text for the current trial.</summary>
         public string ReferenceText => _referenceText;
 
-        /// <summary>The consumer's committed text (read-only view).</summary>
-        public string CommittedText => _bridge != null ? _bridge.Text : "";
+        /// <summary>
+        /// r3: THIS trial's committed text — everything the consumer appended
+        /// after the trial began (the consumer's prior history is excluded).
+        /// </summary>
+        public string CommittedText
+        {
+            get
+            {
+                if (_bridge == null) return "";
+                var full = _bridge.Text ?? "";
+                return _trialActive || _baselineText.Length <= full.Length
+                    ? full.Substring(Mathf.Min(_baselineText.Length, full.Length))
+                    : "";
+            }
+        }
 
         /// <summary>Bind to the ACCEPTED H12-022 consumer exactly once.</summary>
         public DexterousInputLabBridge BindExistingConsumer(DexterousInputLabBridge bridge)
@@ -55,6 +72,7 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
             if (referenceText == null)
                 throw new ArgumentNullException(nameof(referenceText));
             _referenceText = referenceText;
+            _baselineText = _bridge.Text ?? ""; // history isolation baseline
             _trialStart = 0.0;
             _lastEventTime = 0.0;
             _keyActivations = 0;
@@ -87,14 +105,41 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
                 || tip.Side == FingertipIdentity.HandSide.Right && side != SeatedHandSide.Right)
                 throw new ArgumentException(
                     "tip side and frame side must agree", nameof(tip));
+            // r3 (review hour11): kind must be a known phase and the key must
+            // be on the frozen grid BEFORE the clock/activation counters move
+            // — an invalid key or kind used to advance the trial clock and
+            // pollute the WPM/KSPC denominators.
+            if (kind != "Down" && kind != "Up")
+                throw new ArgumentException(
+                    "kind must be Down or Up", nameof(kind));
+            // r3: an OFF-GRID key is a TYPED REFUSED FRAME (return false),
+            // not an exception - the clock/activation counters never move.
+            bool onGrid = IsOnFrozenGrid(key);
+            if (!onGrid) return false;
 
+            // r3: the counters advance only AFTER every validation passed.
             _lastEventTime = nowSeconds;
             _keyActivations++;
 
-            // Down frame: the tip dips below the board plane on the key.
             bool down = kind == "Down";
             var frame = BuildManualFrame(side, tip, key, nowSeconds, down);
-            return _bridge.SubmitAuthorizedFrame(frame);
+            bool accepted = _bridge.SubmitAuthorizedFrame(frame);
+            // r3: a REFUSED frame does not count as a key activation — the
+            // KSPC denominator must reflect real user actions.
+            if (!accepted)
+            {
+                _keyActivations = Math.Max(0, _keyActivations - 1);
+            }
+            return accepted;
+        }
+
+        /// <summary>r3: whether the key sits on the frozen QWERTY grid.</summary>
+        static bool IsOnFrozenGrid(char key)
+        {
+            string[] rows = { "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM" };
+            foreach (var row in rows)
+                if (row.IndexOf(char.ToUpperInvariant(key)) >= 0) return true;
+            return false;
         }
 
         /// <summary>
@@ -296,15 +341,27 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
                 BeginTextTrial(_uiReference);
             if (_trialActive && GUILayout.Button("Press key", GUILayout.Width(80f)))
             {
-                var side = _uiSide == "Left" ? SeatedHandSide.Left : SeatedHandSide.Right;
-                var tipSide = _uiSide == "Left"
-                    ? FingertipIdentity.HandSide.Left : FingertipIdentity.HandSide.Right;
-                var tipKind = (FingertipIdentity.Kind)System.Array.IndexOf(
-                    new[] { "Thumb", "Index", "Middle", "Ring", "Pinky" }, _uiTip);
-                var tip = new FingertipIdentity(tipSide, tipKind);
-                double clock = Time.timeAsDouble + 1.0;
-                SubmitManualKey(side, tip, "Down", char.ToUpperInvariant(_uiKey[0]), clock);
-                SubmitManualKey(side, tip, "Up", char.ToUpperInvariant(_uiKey[0]), clock + 0.05);
+                // r3 (review hour11): the editable key field can be emptied
+                // (or hold multiple characters) — guard BEFORE indexing [0].
+                var keyText = (_uiKey ?? "").Trim();
+                if (keyText.Length != 1)
+                {
+                    Debug.Log("[DexterousInputLabDriver] type exactly one key");
+                }
+                else
+                {
+                    var side = _uiSide == "Left" ? SeatedHandSide.Left : SeatedHandSide.Right;
+                    var tipSide = _uiSide == "Left"
+                        ? FingertipIdentity.HandSide.Left : FingertipIdentity.HandSide.Right;
+                    var tipKind = (FingertipIdentity.Kind)System.Array.IndexOf(
+                        new[] { "Thumb", "Index", "Middle", "Ring", "Pinky" }, _uiTip);
+                    var tip = new FingertipIdentity(tipSide, tipKind);
+                    double clock = Time.timeAsDouble + 1.0;
+                    SubmitManualKey(side, tip, "Down",
+                        char.ToUpperInvariant(keyText[0]), clock);
+                    SubmitManualKey(side, tip, "Up",
+                        char.ToUpperInvariant(keyText[0]), clock + 0.05);
+                }
             }
             if (GUILayout.Button("Finish", GUILayout.Width(60f)))
             {

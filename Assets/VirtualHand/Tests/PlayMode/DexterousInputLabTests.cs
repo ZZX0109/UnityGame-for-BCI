@@ -58,7 +58,10 @@ namespace Neuralife.VirtualHand.Tests
         {
             var root = DexterousInputLabBridge.BuildLabScene();
             Assert.That(root, Is.Not.Null, "the lab hierarchy builds");
-            var driver = root.AddComponent<DexterousInputLabDriver>();
+            // the lab root persists across tests in a play session: reuse
+            // the existing driver instead of a rejected duplicate AddComponent
+            var driver = root.GetComponent<DexterousInputLabDriver>()
+                         ?? root.AddComponent<DexterousInputLabDriver>();
             driver.BindExistingConsumer(root.GetComponent<DexterousInputLabBridge>());
             return driver;
         }
@@ -179,6 +182,88 @@ namespace Neuralife.VirtualHand.Tests
             sb.Append(", \"traceEvents\": ").Append(traceEvents);
             sb.Append("}");
             return sb.ToString();
+        }
+
+        // ---- r3 (review hour11): adversarial counterexamples --------------
+
+        static DexterousInputLabDriver NewDriverWithBridge(
+            out DexterousInputLabBridge bridge)
+        {
+            var root = DexterousInputLabBridge.BuildLabScene();
+            Assert.That(root, Is.Not.Null, "the lab root builds");
+            bridge = root.GetComponent<DexterousInputLabBridge>();
+            Assert.That(bridge, Is.Not.Null, "the lab root carries the bridge");
+            // get-or-add: the persisted lab root already carries a driver
+            var driver = root.GetComponent<DexterousInputLabDriver>()
+                         ?? root.AddComponent<DexterousInputLabDriver>();
+            driver.BindExistingConsumer(bridge);
+            return driver;
+        }
+
+        static FingertipIdentity LeftIndex() =>
+            new FingertipIdentity(
+                FingertipIdentity.HandSide.Left,
+                FingertipIdentity.Kind.Index);
+
+        [UnityTest]
+        public IEnumerator RefusedFrame_DoesNotAdvanceActivations()
+        {
+            DexterousInputLabBridge bridge;
+            var driver = NewDriverWithBridge(out bridge);
+            driver.BeginTextTrial("hi");
+            double clock = Time.timeAsDouble + 1.0;
+
+            // an OFF-GRID key builds an illegal frame the ingress refuses
+            bool accepted = driver.SubmitManualKey(
+                SeatedHandSide.Left, LeftIndex(), "Down", '1', clock);
+            Assert.That(accepted, Is.False, "off-grid key is refused");
+            // r3: the refusal must NOT advance the activation counter
+            Assert.That(driver.ExportMetrics().KeyActivations, Is.EqualTo(0),
+                "a refused frame does not count as a key activation");
+            driver.ResetTrial();
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator SecondTrial_MetricsExcludePriorText()
+        {
+            DexterousInputLabBridge bridge;
+            var driver = NewDriverWithBridge(out bridge);
+
+            // trial 1: type "hi"
+            driver.BeginTextTrial("hi");
+            double clock = Time.timeAsDouble + 1.0;
+            foreach (var ch in "hi")
+            {
+                driver.SubmitManualKey(SeatedHandSide.Left, LeftIndex(),
+                    "Down", char.ToUpperInvariant(ch), clock);
+                clock += 0.1;
+                driver.SubmitManualKey(SeatedHandSide.Left, LeftIndex(),
+                    "Up", char.ToUpperInvariant(ch), clock);
+                clock += 0.1;
+            }
+            driver.ResetTrial();
+
+            // trial 2: a fresh reference must NOT include trial 1 text
+            driver.BeginTextTrial("ok");
+            Assert.That(driver.CommittedText, Is.EqualTo(""),
+                "trial 2 starts from an empty committed text");
+            foreach (var ch in "ok")
+            {
+                driver.SubmitManualKey(SeatedHandSide.Left, LeftIndex(),
+                    "Down", char.ToUpperInvariant(ch), clock);
+                clock += 0.1;
+                driver.SubmitManualKey(SeatedHandSide.Left, LeftIndex(),
+                    "Up", char.ToUpperInvariant(ch), clock);
+                clock += 0.1;
+            }
+            Assert.That(driver.CommittedText, Is.EqualTo("ok"),
+                "trial 2 counts only its own commits");
+            var metrics = driver.ExportMetrics();
+            Assert.That(metrics.Cer, Is.EqualTo(0f).Within(1e-5f),
+                "trial 2 CER excludes trial 1 text");
+            driver.ResetTrial();
+            yield return null;
         }
     }
 }

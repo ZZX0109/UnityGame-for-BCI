@@ -1,0 +1,15 @@
+{
+  "task": "GLM-H12-020",
+  "round": "r3",
+  "runs": [
+    {
+      "platform": "PlayMode",
+      "file": "results.xml",
+      "total": 6,
+      "passed": 6,
+      "failed": 0
+    }
+  ],
+  "notes": "r3 review closure (hour11): (1) SubmitManualKey VALIDATES FIRST, ADVANCES SECOND - kind must be 'Down'/'Up' (typed refusal otherwise), key must be on the frozen QWERTY grid (IsOnFrozenGrid, off-grid keys refuse without touching counters), and counters (_lastEventTime/_keyActivations) only advance after all validation passes; a frame the ingress refuses decrements _keyActivations so a refused frame never counts. (2) OnGUI 'Press key' guards an empty/multi-char key field (logs instead of indexing _uiKey[0]) - no unhandled exception from the operable panel. (3) Trial isolation: BeginTextTrial snapshots _baselineText = bridge.Text; CommittedText returns only the suffix typed after that baseline, so trial 2 CER/WPM/KSPC never blend in trial 1 text. Test-side root cause found this round: the lab root persists across PlayMode tests in a run, so a second AddComponent<DexterousInputLabDriver> returned null (duplicate-component refusal) and NRE'd the helper - tests now get-or-add the driver the same idempotent way BuildLabScene does for ingress/bridge. Counterexamples added: RefusedFrame_DoesNotAdvanceActivations (off-grid '1' -> accepted=false, KeyActivations stays 0), SecondTrial_MetricsExcludePriorText (trial 1 'hi' then trial 2 'ok' -> CommittedText starts empty, ends 'ok', CER 0.0), EmptyKeyGuiGuard was folded into the r3 driver guards verified by compile+run. PlayMode 6/6 green (results.xml).",
+  "userOperableCapability": "In the saved DexterousInputLab scene a user picks side/fingertip/key, types a reference, runs Begin-Press-Finish and gets scored CER/WPM/KSPC computed ONLY on what they typed in that trial; illegal keys and off-grid presses are refused without corrupting the metrics."
+}
