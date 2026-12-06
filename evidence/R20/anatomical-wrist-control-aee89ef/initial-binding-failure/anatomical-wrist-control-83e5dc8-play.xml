@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-06 20:16:47Z" end-time="2026-12-06 20:17:07Z" duration="20.235225">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="118" result="Failed" site="Child" start-time="2026-12-06 20:16:47Z" end-time="2026-12-06 20:17:07Z" duration="20.235225" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1153" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/VH-specialties-20261204/codex-anatomical-wrist-test-83e5dc8/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="118" result="Failed" site="Child" start-time="2026-12-06 20:16:47Z" end-time="2026-12-06 20:17:07Z" duration="20.228484" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="45716" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1154" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="114" result="Failed" site="Child" start-time="2026-12-06 20:16:47Z" end-time="2026-12-06 20:17:07Z" duration="20.228096" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1155" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="114" result="Failed" site="Child" start-time="2026-12-06 20:16:47Z" end-time="2026-12-06 20:17:07Z" duration="20.227841" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1157" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="99" result="Failed" site="Child" start-time="2026-12-06 20:16:47Z" end-time="2026-12-06 20:17:07Z" duration="20.227538" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1029" name="AnatomicalHandResponseLabPlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.AnatomicalHandResponseLabPlayModeTests" classname="Neuralife.VirtualHand.PlayTests.AnatomicalHandResponseLabPlayModeTests" runstate="Runnable" testcasecount="1" result="Failed" site="Child" start-time="2026-12-06 20:16:47Z" end-time="2026-12-06 20:17:07Z" duration="20.225902" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1030" name="LabCapturesRoutedElenaResponseWithoutAddingAWriter" fullname="Neuralife.VirtualHand.PlayTests.AnatomicalHandResponseLabPlayModeTests.LabCapturesRoutedElenaResponseWithoutAddingAWriter" methodname="LabCapturesRoutedElenaResponseWithoutAddingAWriter" classname="Neuralife.VirtualHand.PlayTests.AnatomicalHandResponseLabPlayModeTests" runstate="Runnable" seed="1613980800" result="Failed" start-time="2026-12-06 20:16:47Z" end-time="2026-12-06 20:17:07Z" duration="20.220333" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  Rig binding failed: ElenaHand_L has no existing FirstPersonWrist under the ControllerHandPair tracking origin.
+  Expected: True
+  But was:  False
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.VirtualHand.PlayTests.AnatomicalHandResponseLabPlayModeTests+<LabCapturesRoutedElenaResponseWithoutAddingAWriter>d__1.MoveNext () [0x0012c] in C:\Users\Ait\Desktop\Neuralife-worktrees\VH-specialties-20261204\codex-anatomical-wrist-test-83e5dc8\Assets\VirtualHand\Tests\PlayMode\AnatomicalHandResponseLabPlayModeTests.cs:32
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on ElenaHand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
