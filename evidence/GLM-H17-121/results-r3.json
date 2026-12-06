@@ -1,0 +1,14 @@
+{
+  "task": "GLM-H17-121",
+  "round": "r3",
+  "runs": [
+    {
+      "platform": "PlayMode",
+      "file": "results.xml",
+      "total": 8,
+      "passed": 8,
+      "failed": 0
+    }
+  ],
+  "notes": "r3 review closure (hour09): (1) evidence path collisions fixed - the success/failure run writes session-trace-nonpreset.json (UNIQUE), the target-only run writes session-trace-targetonly.json; the committed nonpreset trace carries the NONZERO separation (FINISH targetCycles=10 observedSuccesses=8 with both observed-tracked and untracked REP lines). (2) operable scene UI - the controller now carries OnGUI: pattern selection buttons (flat/hook/full-fist/table/single-index via SelectPatternById), Start/Pause/Resume/Finish buttons, and an observed-input slider bank for the right hand through the lab SetControl; Finish writes the trace to persistentDataPath for the user. (3) synthetic input stays labelled MANUAL/CONFIGURED_SOFTWARE_PROFILE - never device. PlayMode 8/8 green."
+}

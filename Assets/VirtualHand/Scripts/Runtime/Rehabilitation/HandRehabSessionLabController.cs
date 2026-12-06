@@ -251,5 +251,100 @@ namespace Neuralife.VirtualHand.Rehabilitation
             sb.Append("]}");
             return sb.ToString();
         }
+
+        // ---- r3 (review hour09): operable user entry points ---------------
+        // The saved scene must let a user actually RUN a session: pick a
+        // pattern, start/pause/resume/finish, and drive the observed hand
+        // input — not only tests calling methods directly.
+
+        /// <summary>Preset pattern ids the on-scene UI offers.</summary>
+        public string[] SelectablePatterns =>
+            new[] { "flat_hand", "hook_fist", "full_fist", "table_hand", "single_index" };
+
+        /// <summary>
+        /// User-facing pattern selection by id (wired to the on-scene UI).
+        /// </summary>
+        public void SelectPatternById(string patternId)
+        {
+            HandExercisePattern pattern = patternId switch
+            {
+                "flat_hand" => HandExercisePattern.FlatHand(),
+                "hook_fist" => HandExercisePattern.HookFist(),
+                "full_fist" => HandExercisePattern.FullFist(),
+                "table_hand" => HandExercisePattern.TableHand(),
+                "single_index" => HandExercisePattern.SingleFinger("index"),
+                _ => throw new ArgumentException("unknown pattern id: " + patternId, nameof(patternId)),
+            };
+            var profile = new RehabExerciseProfile(
+                "profile_" + patternId, patternId, pattern,
+                RehabSide.Right, RehabTrainingMode.Guided,
+                FingerControlProfileKind.Independent,
+                repetitions: 3, holdSeconds: 0.3f, restSeconds: 0.2f,
+                cadencePerMinute: 60f, difficultyMin: 0f, difficultyMax: 1f);
+            SelectPattern(profile, pattern);
+        }
+
+        /// <summary>
+        /// User-facing observed-input entry: applies one control value to one
+        /// hand THROUGH the lab (the same authorized path the sliders use).
+        /// The saved-scene UI calls this; tests may drive it directly.
+        /// </summary>
+        public bool ApplyObservedControl(HandSide side, int controlIndex, float value)
+        {
+            if (lab == null || !lab.IsBound) return false;
+            return lab.SetControl(side, controlIndex, value);
+        }
+
+        private string _uiSelected = "flat_hand";
+        private GUIStyle _uiStyle;
+
+        /// <summary>
+        /// On-scene operable controls: pattern buttons, Start/Pause/Resume/
+        /// Finish, and an observed-input slider bank for the right hand.
+        /// </summary>
+        private void OnGUI()
+        {
+            if (_uiStyle == null)
+                _uiStyle = new GUIStyle(GUI.skin.label) { fontSize = 14 };
+
+            GUI.Box(new Rect(8f, 8f, 320f, 250f), GUIContent.none);
+            GUILayout.BeginVertical();
+            GUILayout.Space(6f);
+            GUILayout.Label("REHAB SESSION — pick a pattern:", _uiStyle);
+            foreach (string id in SelectablePatterns)
+            {
+                if (GUILayout.Button(id, GUILayout.Width(280f)))
+                    _uiSelected = id;
+            }
+            GUILayout.Label("selected: " + _uiSelected, _uiStyle);
+
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Start", GUILayout.Width(70f)))
+            {
+                SelectPatternById(_uiSelected);
+                StartSession();
+            }
+            if (GUILayout.Button("Pause", GUILayout.Width(70f))) PauseSession();
+            if (GUILayout.Button("Resume", GUILayout.Width(70f))) ResumeSession();
+            if (GUILayout.Button("Finish", GUILayout.Width(70f)))
+            {
+                FinishSession();
+                System.IO.File.WriteAllText(System.IO.Path.Combine(
+                    Application.persistentDataPath, "rehab-session-trace.json"),
+                    ExportTraceJson());
+            }
+            GUILayout.EndHorizontal();
+
+            if (lab != null && lab.IsBound && _state == SessionState.Running)
+            {
+                GUILayout.Label("observed input (right hand, control 0):", _uiStyle);
+                float current = lab.GetControl(HandSide.Right, 0);
+                float next = GUILayout.HorizontalSlider(current, 0f, 1f, GUILayout.Width(280f));
+                if (!Mathf.Approximately(current, next))
+                    ApplyObservedControl(HandSide.Right, 0, next);
+            }
+            GUILayout.Label(State + "  counted=" + CountedRepetitions, _uiStyle);
+            GUILayout.EndVertical();
+        }
     }
 }

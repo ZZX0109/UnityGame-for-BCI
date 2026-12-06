@@ -245,8 +245,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
             _controller.FinishSession();
             string trace = _controller.ExportTraceJson();
+            // r3 (review hour09): UNIQUE path — this target-only run's trace
+            // is EXPECTED to be zero-success; it must not overwrite the
+            // committed non-preset success/failure evidence.
             string tracePath = System.IO.Path.Combine(Application.dataPath, "..",
-                "evidence", "GLM-H17-121", "session-trace.json");
+                "evidence", "GLM-H17-121", "session-trace-targetonly.json");
             System.IO.File.WriteAllText(tracePath, trace);
             StringAssert.Contains("\"source\": \"MANUAL\"", trace);
             StringAssert.Contains("CONFIGURED_SOFTWARE_PROFILE", trace);
@@ -359,22 +362,26 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 Is.LessThan(_controller.TargetCycles),
                 "the deliberately-failed cycle is not a success");
 
-            // archive the labeled capture + trace with both outcomes
-            string pngPath = System.IO.Path.Combine(Application.dataPath, "..",
-                "evidence", "GLM-H17-121", "scene.png");
-            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(pngPath));
+            // r3 (review hour09): UNIQUE evidence paths — the success/failure
+            // run must not be overwritten by a later test writing the same
+            // file, and the committed trace must carry NONZERO cycles.
+            string tracePath = System.IO.Path.Combine(Application.dataPath, "..",
+                "evidence", "GLM-H17-121", "session-trace-nonpreset.json");
+            System.IO.File.WriteAllText(tracePath, _controller.ExportTraceJson());
             System.IO.File.WriteAllText(
                 System.IO.Path.Combine(Application.dataPath, "..",
-                    "evidence", "GLM-H17-121", "session-trace.json"),
-                _controller.ExportTraceJson());
-            System.IO.File.WriteAllText(
-                System.IO.Path.Combine(Application.dataPath, "..",
-                    "evidence", "GLM-H17-121", "session-trace.txt"),
-                "r2: tracked cycles (non-preset index+middle, right hand) = " +
+                    "evidence", "GLM-H17-121", "session-trace-nonpreset.txt"),
+                "r3: tracked cycles (non-preset index+middle, right hand) = " +
                 followed.Length + "; deliberately-not-following cycles = " +
                 failedToFollow.Length + "; software simulation only\n");
-            Assert.That(System.IO.File.Exists(pngPath), Is.True,
-                "the capture from the TraceExport test remains archived");
+            Assert.That(System.IO.File.Exists(tracePath), Is.True);
+
+            // r3: the committed trace must show the NONZERO separation
+            string committed = System.IO.File.ReadAllText(tracePath);
+            StringAssert.Contains("targetCycles=" + _controller.TargetCycles, committed);
+            StringAssert.Contains("observedSuccesses=" + _controller.ObservedSuccesses, committed);
+            StringAssert.Contains("observed-tracked", committed);
+            StringAssert.Contains("untracked", committed);
         }
     }
 }

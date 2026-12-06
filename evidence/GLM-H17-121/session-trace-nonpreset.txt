@@ -1,0 +1,1 @@
+r3: tracked cycles (non-preset index+middle, right hand) = 13029; deliberately-not-following cycles = 3141; software simulation only
