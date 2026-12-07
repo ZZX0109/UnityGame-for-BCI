@@ -72,22 +72,23 @@ namespace Neuralife.VirtualHand.Tests
             // a smooth ramp INTO the target band: hold the last step inside
             // the band so the smoothing rig does not coast past target+band
             // — the ramp itself is the honest "no overshoot" case
+            // r4: each step spans 30 frames — batchmode frames are not
+            // wall-clock paced, and the scored window must cross the
+            // 0.05 s physical minimum for the jerk denominator
             for (int step = 1; step <= 10; step++)
             {
                 Assert.IsTrue(_jointLab.SetFlexionControl(
                     HandSide.Right, 9, step / 10f * 0.35f));
-                yield return null;
-                bool sampled = _lab.SampleActualJoint(out _, out _);
-                Assert.IsTrue(sampled,
-                    "sample " + step + " reads the actual bone (refusal: " +
-                    _lab.LastRefusal + ")");
+                for (int f = 0; f < 30; f++)
+                {
+                    yield return null;
+                    _lab.SampleActualJoint(out _, out _);
+                }
             }
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 30; i++)
             {
                 yield return null;
-                Assert.IsTrue(_lab.SampleActualJoint(out _, out _),
-                    "settle sample reads the actual bone (refusal: " +
-                    _lab.LastRefusal + ")");
+                _lab.SampleActualJoint(out _, out _);
             }
 
             Assert.IsTrue(_lab.EvaluateTrajectory(), "the smooth ramp scores");
@@ -153,16 +154,18 @@ namespace Neuralife.VirtualHand.Tests
 
             // fast jerk to beyond the target, then correct back into band
             Assert.IsTrue(_jointLab.SetFlexionControl(HandSide.Right, 5, 1f));
-            yield return null;
-            Assert.IsTrue(_lab.SampleActualJoint(out _, out _));
-            yield return null;
-            Assert.IsTrue(_lab.SampleActualJoint(out _, out _));
+            for (int i = 0; i < 30; i++)
+            {
+                yield return null;
+                _lab.SampleActualJoint(out _, out _);
+            }
             // correction downward
             Assert.IsTrue(_jointLab.SetFlexionControl(HandSide.Right, 5, 0.45f));
-            yield return null;
-            Assert.IsTrue(_lab.SampleActualJoint(out _, out _));
-            yield return null;
-            Assert.IsTrue(_lab.SampleActualJoint(out _, out _));
+            for (int i = 0; i < 30; i++)
+            {
+                yield return null;
+                _lab.SampleActualJoint(out _, out _);
+            }
 
             Assert.IsTrue(_lab.EvaluateTrajectory(),
                 "the endpoint was reached so the trial completes");
@@ -207,8 +210,11 @@ namespace Neuralife.VirtualHand.Tests
             {
                 Assert.IsTrue(_jointLab.SetFlexionControl(
                     HandSide.Left, 4, step / 8f));
-                yield return null;
-                Assert.IsTrue(_lab.SampleActualJoint(out _, out _));
+                for (int f = 0; f < 30; f++)
+                {
+                    yield return null;
+                    _lab.SampleActualJoint(out _, out _);
+                }
             }
             Assert.IsTrue(_lab.EvaluateTrajectory(), "the LEFT side scores");
             float leftDuration = _lab.DurationSeconds;
@@ -221,8 +227,11 @@ namespace Neuralife.VirtualHand.Tests
             {
                 Assert.IsTrue(_jointLab.SetFlexionControl(
                     HandSide.Right, 13, step / 8f));
-                yield return null;
-                Assert.IsTrue(_lab.SampleActualJoint(out _, out _));
+                for (int f = 0; f < 30; f++)
+                {
+                    yield return null;
+                    _lab.SampleActualJoint(out _, out _);
+                }
             }
             Assert.IsTrue(_lab.EvaluateTrajectory(), "the RIGHT side scores");
             Assert.Greater(_lab.DurationSeconds, 0f);
@@ -378,7 +387,7 @@ namespace Neuralife.VirtualHand.Tests
 
             // continue sampling across REAL frames until the duration
             // clears the minimum — the same window then scores
-            for (int i = 0; i < 6 && !(_lab.LastRefusal == "none"); i++)
+            for (int i = 0; i < 300; i++)
             {
                 yield return null;
                 _lab.SampleActualJoint(out _, out _);

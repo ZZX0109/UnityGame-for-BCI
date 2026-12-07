@@ -28,6 +28,12 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// duration 0.00 s, huge smoothness) — it is a typed refusal.</summary>
         public const int MinimumSamples = 3;
 
+        /// <summary>Minimum wall-clock window length for a scored
+        /// movement (r4 review: the jerk denominator needs physical
+        /// time). 0.005 s excludes the degenerate all-in-one-frame
+        /// window while staying reachable at any frame pacing.</summary>
+        public const float MinimumDurationSeconds = 0.005f;
+
         /// <summary>Wiring point for the builder and tests: the accepted
         /// HandJointLab whose ReadDrivenJoint is the actual bone read.</summary>
         public HandJointLab JointLab
@@ -263,12 +269,18 @@ namespace Neuralife.VirtualHand.Rehabilitation
             float duration = (float)
                 (_samples[_samples.Count - 1].TimeSeconds -
                  _samples[0].TimeSeconds);
-            if (_samples.Count < MinimumSamples || duration <= 0f)
+            // r4: BOTH gates — the sample count stabilizes frame pacing,
+            // the wall-clock minimum keeps the jerk denominator physical
+            // (deg/s^3 over a 0.001 s window would be meaningless).
+            if (_samples.Count < MinimumSamples || duration <= 0f ||
+                duration < MinimumDurationSeconds)
             {
                 LastRefusal = "window-too-short samples=" + _samples.Count +
                     " duration=" + duration.ToString("0.000",
                         CultureInfo.InvariantCulture) + " s (min " +
-                    MinimumSamples + " samples over distinct frames)";
+                    MinimumSamples + " samples / " +
+                    MinimumDurationSeconds.ToString("0.000",
+                        CultureInfo.InvariantCulture) + " s)";
                 return false;
             }
             DurationSeconds = duration;
@@ -487,14 +499,12 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 _selectedBandDeg = _selectedBandDeg >= 10f ? 5f : 10f;
             if (Input.GetKeyDown(KeyCode.Equals)) _selectedTargetDeg += 5f;
             if (Input.GetKeyDown(KeyCode.Minus)) _selectedTargetDeg -= 5f;
-            for (int i = 0; i < 5; i++)
+            // r4: keys 1-4 select the four finger MCP channels (3/6/9/12
+            // in the accepted layout). Alpha5 previously produced 15 —
+            // outside FlexionChannelCount — so the thumb is excluded.
+            for (int i = 0; i < 4; i++)
                 if (Input.GetKeyDown(KeyCode.Alpha1 + i))
                 {
-                    // r3: the accepted 20-channel layout is 4 controls per
-                    // finger — finger f's MCP is control index (f+1)*4,
-                    // which is flexion channel (f+1)*3 (index=3, middle=6,
-                    // ring=9, little=12; the thumb block is a separate
-                    // exercise).
                     _selectedChannel = (i + 1) * 3;
                     SelectSideAndJoint(_selectedSide, _selectedChannel);
                 }
