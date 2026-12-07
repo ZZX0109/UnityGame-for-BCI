@@ -1148,5 +1148,66 @@ namespace Neuralife.VirtualHand.Tests
                 "the other side's cache is preserved");
         }
 
+        [Test]
+        public void CalibratedPoseWrite_ReportsInvalidSideAndLengthWithoutTouchingEitherTarget()
+        {
+            var providerGo = TrackNGO(new GameObject("calibrated-pose-contract"));
+            var provider = providerGo.AddComponent<XRHandsPoseProvider>();
+            var values = new float[20];
+            for (int i = 0; i < values.Length; i++) values[i] = 0.25f;
+            var poses = StraightHandPoses();
+            var validity = new bool[26];
+            for (int i = 0; i < validity.Length; i++) validity[i] = true;
+            Assert.IsTrue(provider.SubmitTypedJointPayload(SeatedHandSide.Right,
+                TypedFrom(poses, validity, "right-valid-cache")));
+            Assert.IsTrue(provider.TryGetRetargetedControls(SeatedHandSide.Right, new float[20]));
+            var rightTargetBefore = (float[])ReadCalibratedTarget(provider, SeatedHandSide.Right).Clone();
+
+            Assert.IsFalse(provider.TrySetCalibratedPose((SeatedHandSide)99, values, out var sideStatus));
+            Assert.AreEqual(CalibratedPoseWriteStatus.InvalidHandSide, sideStatus);
+            Assert.IsFalse(provider.TrySetCalibratedPose(SeatedHandSide.Left,
+                new float[19], out var lengthStatus));
+            Assert.AreEqual(CalibratedPoseWriteStatus.InvalidLength, lengthStatus);
+
+            CollectionAssert.AreEqual(new float[20], ReadCalibratedTarget(provider, SeatedHandSide.Left));
+            CollectionAssert.AreEqual(rightTargetBefore,
+                ReadCalibratedTarget(provider, SeatedHandSide.Right));
+            Assert.IsFalse(provider.TryGetRetargetedControls((SeatedHandSide)99, new float[20]),
+                "an invalid hand enum must not alias the right-hand cache");
+        }
+
+        [Test]
+        public void CalibratedPoseWrite_RejectsNonFiniteAndOutOfRangeValuesAtomically()
+        {
+            var providerGo = TrackNGO(new GameObject("calibrated-pose-atomic"));
+            var provider = providerGo.AddComponent<XRHandsPoseProvider>();
+            var accepted = new float[20];
+            for (int i = 0; i < accepted.Length; i++) accepted[i] = 0.35f;
+            Assert.IsTrue(provider.TrySetCalibratedPose(SeatedHandSide.Left, accepted, out var acceptedStatus));
+            Assert.AreEqual(CalibratedPoseWriteStatus.Accepted, acceptedStatus);
+
+            var invalid = (float[])accepted.Clone();
+            invalid[7] = float.NaN;
+            Assert.IsFalse(provider.TrySetCalibratedPose(SeatedHandSide.Left, invalid, out var nanStatus));
+            Assert.AreEqual(CalibratedPoseWriteStatus.NonFiniteValue, nanStatus);
+            CollectionAssert.AreEqual(accepted, ReadCalibratedTarget(provider, SeatedHandSide.Left),
+                "a rejected vector must not partially overwrite the last accepted target");
+
+            invalid[7] = 1.01f;
+            Assert.IsFalse(provider.TrySetCalibratedPose(SeatedHandSide.Left, invalid, out var rangeStatus));
+            Assert.AreEqual(CalibratedPoseWriteStatus.OutOfNormalizedRange, rangeStatus);
+            CollectionAssert.AreEqual(accepted, ReadCalibratedTarget(provider, SeatedHandSide.Left),
+                "out-of-contract channels must leave the previous target intact");
+        }
+
+        private static float[] ReadCalibratedTarget(XRHandsPoseProvider provider, SeatedHandSide side)
+        {
+            string fieldName = side == SeatedHandSide.Left ? "_leftTarget" : "_rightTarget";
+            var field = typeof(XRHandsPoseProvider).GetField(fieldName,
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            Assert.IsNotNull(field, "the calibrated target field must exist for the atomicity assertion");
+            return (float[])field.GetValue(provider);
+        }
+
     }
 }

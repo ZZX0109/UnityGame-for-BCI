@@ -48,6 +48,16 @@ namespace Neuralife.VirtualHand
         public long revision;
     }
 
+    /// <summary>Result of validating a normalized 20-channel calibrated pose write.</summary>
+    public enum CalibratedPoseWriteStatus
+    {
+        Accepted = 0,
+        InvalidHandSide = 1,
+        InvalidLength = 2,
+        NonFiniteValue = 3,
+        OutOfNormalizedRange = 4
+    }
+
     /// <summary>
     /// Optical hand-tracking provider that reads
     /// <c>XRHandSubsystem.updatedHands</c> and maps XRHandJoint poses
@@ -173,8 +183,8 @@ namespace Neuralife.VirtualHand
         //
         // On acceptance the bridged legacy table (enum-indexed, slot 0 empty)
         // is consumed by the LIVE retargeter: HandJointRetargeter.FillControls
-        // produces the 20-control array that is pushed into the calibrated
-        // pose sink (SetCalibratedPose) and exposed via
+        // produces the 20-control array that is pushed into the validated
+        // calibrated pose sink (TrySetCalibratedPose) and exposed via
         // TryGetRetargetedControls. A refused payload invalidates the side
         // and leaves the previously retargeted controls untouched (fail
         // closed).
@@ -204,6 +214,8 @@ namespace Neuralife.VirtualHand
         /// </summary>
         public bool TryGetRetargetedControls(SeatedHandSide side, float[] destination)
         {
+            if (side != SeatedHandSide.Left && side != SeatedHandSide.Right)
+                return false;
             bool valid = side == SeatedHandSide.Left ? _leftControlsValid : _rightControlsValid;
             var last = side == SeatedHandSide.Left ? _leftLastControls : _rightLastControls;
             if (!valid || destination == null || destination.Length != 20)
@@ -226,6 +238,9 @@ namespace Neuralife.VirtualHand
 
         bool RetargetTypedPayload(SeatedHandSide side, PublicJointSample[] typedPayload)
         {
+            if (side != SeatedHandSide.Left && side != SeatedHandSide.Right)
+                return false;
+
             var target = side == SeatedHandSide.Left ? _leftLegacySlots : _rightLegacySlots;
 
             var check = JointLayoutBridge.ToLegacySlots(typedPayload, target);
@@ -262,7 +277,14 @@ namespace Neuralife.VirtualHand
                 HandJointRetargeter.FillIndependentControls(controls, poses, validity, fallback);
             else
                 HandJointRetargeter.FillControls(controls, poses, validity, fallback);
-            SetCalibratedPose(side, controls);
+            if (!TrySetCalibratedPose(side, controls, out _))
+            {
+                if (side == SeatedHandSide.Left)
+                    _leftPayloadValid = _leftControlsValid = false;
+                else
+                    _rightPayloadValid = _rightControlsValid = false;
+                return false;
+            }
 
             Array.Copy(controls, last, 20);
             if (side == SeatedHandSide.Left)
@@ -314,15 +336,52 @@ namespace Neuralife.VirtualHand
         }
 
         /// <summary>
-        /// Updates the internal target from a calibrated joint array.
-        /// Called by the retargeter once per XR update.
+        /// Compatibility wrapper that updates the internal target from a
+        /// calibrated array when the normalized 20-channel contract is valid.
+        /// Use <see cref="TrySetCalibratedPose"/> to inspect a refusal reason.
         /// </summary>
         public void SetCalibratedPose(SeatedHandSide side, float[] jointValues20)
         {
+            TrySetCalibratedPose(side, jointValues20, out _);
+        }
+
+        /// <summary>
+        /// Atomically validates and writes a normalized 20-channel control pose.
+        /// On refusal, the existing target is left unchanged and the returned
+        /// status identifies the invalid input condition.
+        /// </summary>
+        public bool TrySetCalibratedPose(SeatedHandSide side, float[] jointValues20,
+                                         out CalibratedPoseWriteStatus status)
+        {
+            if (side != SeatedHandSide.Left && side != SeatedHandSide.Right)
+            {
+                status = CalibratedPoseWriteStatus.InvalidHandSide;
+                return false;
+            }
             if (jointValues20 == null || jointValues20.Length != 20)
-                return;
+            {
+                status = CalibratedPoseWriteStatus.InvalidLength;
+                return false;
+            }
+            for (int i = 0; i < jointValues20.Length; i++)
+            {
+                float value = jointValues20[i];
+                if (float.IsNaN(value) || float.IsInfinity(value))
+                {
+                    status = CalibratedPoseWriteStatus.NonFiniteValue;
+                    return false;
+                }
+                if (value < 0f || value > 1f)
+                {
+                    status = CalibratedPoseWriteStatus.OutOfNormalizedRange;
+                    return false;
+                }
+            }
+
             float[] target = side == SeatedHandSide.Left ? _leftTarget : _rightTarget;
             System.Array.Copy(jointValues20, target, 20);
+            status = CalibratedPoseWriteStatus.Accepted;
+            return true;
         }
 
         public void SetWrist(SeatedHandSide side, Vector3 worldPos, Quaternion worldRot)
