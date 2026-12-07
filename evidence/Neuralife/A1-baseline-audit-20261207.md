@@ -43,7 +43,7 @@ R20 不包含 StreetTrackedHands、FingertipIkPoseProvider 或 AnatomicalWristMo
 
 对生产基线的 `ElenaHand_R.glb` 做了独立只读解析：Git blob `0847a240524bf97e11ae9ff532d6109817229413`，文件 SHA256 `3eb51d0b612fb4b5f3b63c9e32ac145be191abcfd38ca7d3c5cf4fe0a7ee2d58`。该 blob 与 H01 审查工作树相同，网格源、69 个 skin joints、单 primitive、16,330 个顶点。`hand.R.001_011`（slot 14）没有正权重顶点；`hand.R_02`（slot 2）有 3,154 个，`pulse.R_01`（slot 1）有 2,619 个，后两者在 2,619 个顶点上均有正权重。
 
-这修正了仅看骨名映射会漏掉的权重事实：生产 Retargeter 的 Palm 名称表指向 `hand.R.001_011`，而这个 GLB joint 没有直接蒙皮权重。H01 候选也用 `hand.R.001*` 作为 seam 掩码的 palm 槽，故在源 GLB `JOINTS_0/WEIGHTS_0` 中，其 seam 掩码为 0；`seamMax: 0` 不能证明非空 seam 区域通过。该审计只测源 GLB accessor，没有确认 Unity 导入后的骨骼槽顺序或 `BakeMesh` 结果，不能据此断言运行时控制无效。可复算脚本和 JSON 在 [H01 审查分支](https://github.com/ZZX0109/UnityGame-for-BCI/tree/codex/review-h01-103-source-freeze-20261208/evidence/reviews)。最新公开管理检查点为 `BCI-Game/codex/virtual-hand@8db414f5da3c2f44886353c8a743a5f7c35fcad3`；该提交的 `A_BLACKBOARD.md` blob `0092346701add00ba39e824d360220fe69fe9c54` 仍将 H01 标为 `REVIEW_PENDING`。记录中的 72 小时 Unity 周期授权已于 2026-12-03 10:51:17 +08 结束且不自动续期，本轮没有运行 Unity。
+这修正了仅看骨名映射会漏掉的权重事实：生产 Retargeter 的 Palm 名称表指向 `hand.R.001_011`，而这个 GLB joint 没有直接蒙皮权重。H01 候选也用 `hand.R.001*` 作为 seam 掩码的 palm 槽，故在源 GLB `JOINTS_0/WEIGHTS_0` 中，其 seam 掩码为 0；`seamMax: 0` 不能证明非空 seam 区域通过。该审计只测源 GLB accessor，没有确认 Unity 导入后的骨骼槽顺序或 `BakeMesh` 结果，不能据此断言运行时控制无效。可复算脚本和 JSON 在 [H01 审查分支](https://github.com/ZZX0109/UnityGame-for-BCI/tree/codex/review-h01-103-source-freeze-20261208/evidence/reviews)。本次重新核验的最新公开管理检查点为 `BCI-Game/codex/virtual-hand@2c32d5a06c8359c7d8fe834ed096d4a35095d42e`；该提交的 `A_BLACKBOARD.md` blob `523526f8b78899d7c754bf4b4d036d3004613e8a` 仍将 H01 标为 `REVIEW_PENDING`。记录中的 72 小时 Unity 周期授权已于 2026-12-03 10:51:17 +08 结束且不自动续期，本轮没有运行 Unity。
 
 ## 追踪参考与控制链
 
@@ -129,7 +129,7 @@ R20 的 FillControls 并未从 26 个关节独立估计 20 个自由度：拇指
 
 | 任务 | 管理基线状态 | 本地候选 SHA | 公开远端核验 |
 | --- | --- | --- | --- |
-| GLM-H05-104 | ACCEPTED（v3512 独立复核） | c1c86470e6e91a59f5b1160c374549228acde405 | 管理分支 `8db414f5...` 的正式板列为 ACCEPTED；独立回执与 PlayMode XML 的 SHA256 已复核。公开同名任务分支仍指向基线 `3bf4e7faf08e1a4e32e4f9ce825347ac9e80a713`，候选从该基线 ahead 9 commits。任务规格禁止 push/main merge；详见[精确 SHA 对账记录](https://github.com/ZZX0109/UnityGame-for-BCI/blob/codex/neuralife-a1-h05-sha-reconcile-20261208/evidence/Neuralife/A1-H05-104-sha-reconciliation-20261208.md)。 |
+| GLM-H05-104 | ACCEPTED（v3512 独立复核） | c1c86470e6e91a59f5b1160c374549228acde405 | 管理分支 `2c32d5a0...` 的正式板列为 ACCEPTED；独立回执与 PlayMode XML 的 SHA256 已复核。公开同名任务分支仍指向基线 `3bf4e7faf08e1a4e32e4f9ce825347ac9e80a713`，候选从该基线 ahead 9 commits。任务规格禁止 push/main merge；详见[精确 SHA 对账记录](https://github.com/ZZX0109/UnityGame-for-BCI/blob/codex/neuralife-a1-h05-sha-reconcile-20261208/evidence/Neuralife/A1-H05-104-sha-reconciliation-20261208.md)。 |
 | GLM-H06-110 | ACCEPTED | b454bd60ea0d13323f372c9654fc060ba555802b | 精确候选 SHA 可从公开分支 `agent/glm-h06-122-anatomical-wrist-lab-20261206` 到达（作为祖先）；单独 H06-110 分支头为 a32dd4afdf7f5999c5ab4ad8cc5252ac1f86e3fe。 |
 | GLM-H06-111 | ACCEPTED | 681bc06dfa2c37c940b2ae8c7591e00cfaf15ab9 | 精确 SHA 已核验为公开分支 `agent/glm-h06-122-anatomical-wrist-lab-20261206` 的祖先。 |
 | GLM-H06-122 | ACCEPTED | 388d041128765b27f35d47ac33fcbdbd5b3bd6be | 与公开分支 `agent/glm-h06-122-anatomical-wrist-lab-20261206` 的分支头完全一致（已用 `git ls-remote` 核验）。 |
