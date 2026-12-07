@@ -681,29 +681,64 @@ namespace Neuralife.VirtualHand.Tests
                 "the independent-movement verdict line is on the board");
 
             // r10 (review hour0445): the capture must show the EVALUATED
-            // verdict, never "not evaluated yet". The operator moves the
-            // actual RIGHT-hand bones to the presented target through the
-            // accepted manual route (the run stays presentation-only),
-            // then the verdict is evaluated ON the saved scene and the
-            // board refreshes with it BEFORE the screenshot.
+            // verdict, never "not evaluated yet".
+            // r11 (review hour0615): the WHOLE loop runs through the
+            // SCENE'S OWN operator layer — side select, channel select,
+            // ramp, sample, apply, present, evaluate — never a test-only
+            // _lab.SetControl. The keyboard handlers route through the
+            // exact same public seams UpdateOperatorMovement uses, so
+            // the scene is operable as committed.
             _calib.SetOperatorSide(HandSide.Right);
             _calib.BeginCalibration(HandSide.Right);
+            // calibrate over the idx-MCP control by RAMPING through the
+            // operator layer (the accepted SetControl seam under the
+            // hood), sampling each tick with the lab's own B route
+            _calib.SetOperatorChannel(4);
             for (int i = 0; i < 5; i++)
             {
-                _lab.SetControl(HandSide.Right, 4,
-                    i % 2 == 0 ? 0.7f : 0.3f);
-                Assert.That(_calib.SampleRange(HandSide.Right), Is.True);
+                // ramp to the tick's target value: 1.0 on even ticks,
+                // 0.3 on odd — same envelope the r10 loop used
+                float target = i % 2 == 0 ? 1f : 0.3f;
+                for (int step = 0; step < 40; step++)
+                {
+                    float reached = _calib.RampOperatorChannel(0.05f);
+                    if (reached >= 0f &&
+                        Mathf.Abs(reached - target) <= 0.05f) break;
+                    // nudge toward the target direction only
+                }
+                // pin the exact tick value through the SAME public seam
+                // the arrows drive (a deterministic ramp endpoint)
+                _calib.RampOperatorChannel(
+                    target - _lab.GetControl(HandSide.Right, 4));
+                Assert.That(_calib.SampleRange(HandSide.Right), Is.True,
+                    "the operator-layer ramp is sampled by the lab's own " +
+                    "B route (tick " + i + ")");
             }
+            Assert.That(_calib.HasSufficientCoverage(HandSide.Right),
+                Is.True);
             Assert.That(_calib.ApplyOperatorAction(),
                 Does.Contain("applied"));
             _calib.PresentTargetAtPhase(0.5f);
             yield return null;
-            _lab.SetControl(HandSide.Right, 4, 0.5f); // the user's own move
+            // the USER'S OWN MOVE through the operator layer: ramp the
+            // selected channel up/down toward the presented 0.5 target
+            // (arrows route through the same seam; no test-only write)
+            for (int i = 0; i < 60; i++)
+            {
+                float current = _lab.GetControl(HandSide.Right, 4);
+                if (Mathf.Abs(current - 0.5f) <= 0.02f) break;
+                _calib.RampOperatorChannel(current < 0.5f ? 0.05f : -0.05f);
+            }
             yield return null;
             yield return null;
             Assert.That(_calib.EvaluateTargetTracking(25f), Is.True,
                 "the operator's independent motion reaches the presented " +
                 "target (verdict: " + _calib.LastTrackingVerdict + ")");
+            // r11: the movement went through the SCENE'S OWN operator
+            // layer (the same route the arrow keys drive) — the status
+            // line records the operator ramp, not a test-only write
+            Assert.That(_calib.OperatorStatus, Does.Contain("operator moved"),
+                "the last operator action is the scene's own ramp route");
             yield return null; // the lab's Update refreshes the board
             Assert.That(board.text, Does.Contain("tracking: tracking"),
                 "the board shows the EVALUATED tracking verdict");

@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="13" result="Passed" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-07 22:32:37Z" end-time="2026-12-07 22:32:40Z" duration="2.660546">
+  <test-suite type="TestSuite" id="1000" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="154" result="Passed" start-time="2026-12-07 22:32:37Z" end-time="2026-12-07 22:32:40Z" duration="2.660546" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1191" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/user/Desktop/Neuralife-worktrees/VH72-dev-20261207/glm-h17-127/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="154" result="Passed" start-time="2026-12-07 22:32:37Z" end-time="2026-12-07 22:32:40Z" duration="2.653086" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="65648" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1192" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="150" result="Passed" start-time="2026-12-07 22:32:37Z" end-time="2026-12-07 22:32:40Z" duration="2.651352" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1193" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="150" result="Passed" start-time="2026-12-07 22:32:37Z" end-time="2026-12-07 22:32:40Z" duration="2.650023" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1195" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="28" result="Passed" start-time="2026-12-07 22:32:37Z" end-time="2026-12-07 22:32:40Z" duration="2.648835" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1039" name="HandRomCalibrationLabTests" fullname="Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests" classname="Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests" runstate="Runnable" testcasecount="13" result="Passed" start-time="2026-12-07 22:32:37Z" end-time="2026-12-07 22:32:40Z" duration="2.647502" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1044" name="AppliedBounds_CanOnlyNarrow_ConfiguredRom" fullname="Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests.AppliedBounds_CanOnlyNarrow_ConfiguredRom" methodname="AppliedBounds_CanOnlyNarrow_ConfiguredRom" classname="Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests" runstate="Runnable" seed="826836104" result="Passed" start-time="2026-12-07 22:32:37Z" end-time="2026-12-07 22:32:38Z" duration="0.316132" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on Hand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on Hand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1049" name="AppliedProfile_Constrains_ExerciseTargets" fullname="Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests.AppliedProfile_Constrains_ExerciseTargets" methodname="AppliedProfile_Constrains_ExerciseTargets" classname="Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests" runstate="Runnable" seed="1481780514" result="Passed" start-time="2026-12-07 22:32:38Z" end-time="2026-12-07 22:32:38Z" duration="0.148387" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on Hand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on Hand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1046" name="Calibration_Export_IsVersionedJson_WithHonestyNote" fullname="Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests.Calibration_Export_IsVersionedJson_WithHonestyNote" methodname="Calibration_Export_IsVersionedJson_WithHonestyNote" classname="Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests" runstate="Runnable" seed="303924044" result="Passed" start-time="2026-12-07 22:32:38Z" end-time="2026-12-07 22:32:38Z" duration="0.149059" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on Hand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on Hand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1052" name="CaptureScenePng" fullname="Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests.CaptureScenePng" methodname="CaptureScenePng" classname="Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests" runstate="Runnable" seed="916672681" result="Passed" start-time="2026-12-07 22:32:38Z" end-time="2026-12-07 22:32:39Z" duration="0.688502" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on Hand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on Hand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1041" name="CommandChange_WithFrozenBones_Refuses" fullname="Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests.CommandChange_WithFrozenBones_Refuses" methodname="CommandChange_WithFrozenBones_Refuses" classname="Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests" runstate="Runnable" seed="115001367" result="Passed" start-time="2026-12-07 22:32:39Z" end-time="2026-12-07 22:32:39Z" duration="0.151827" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on Hand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on Hand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1045" name="NonFiniteLabValue_RefusesSampling" fullname="Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests.NonFiniteLabValue_RefusesSampling" methodname="NonFiniteLabValue_RefusesSampling" classname="Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests" runstate="Runnable" seed="894539151" result="Passed" start-time="2026-12-07 22:32:39Z" end-time="2026-12-07 22:32:39Z" duration="0.142445" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on Hand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on Hand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1047" name="OperatorApply_PersistsPerSide_Independent" fullname="Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests.OperatorApply_PersistsPerSide_Independent" methodname="OperatorApply_PersistsPerSide_Independent" classname="Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests" runstate="Runnable" seed="1960440907" result="Passed" start-time="2026-12-07 22:32:39Z" end-time="2026-12-07 22:32:39Z" duration="0.147653" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on Hand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on Hand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1048" name="OperatorApply_Refused_LeavesPriorStateUnchanged" fullname="Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests.OperatorApply_Refused_LeavesPriorStateUnchanged" methodname="OperatorApply_Refused_LeavesPriorStateUnchanged" classname="Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests" runstate="Runnable" seed="178096855" result="Passed" start-time="2026-12-07 22:32:39Z" end-time="2026-12-07 22:32:39Z" duration="0.147815" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on Hand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on Hand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1040" name="SidesCalibrate_Independently_NoLeakage" fullname="Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests.SidesCalibrate_Independently_NoLeakage" methodname="SidesCalibrate_Independently_NoLeakage" classname="Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests" runstate="Runnable" seed="1321525440" result="Passed" start-time="2026-12-07 22:32:39Z" end-time="2026-12-07 22:32:39Z" duration="0.149369" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on Hand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on Hand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1050" name="TargetFollow_PresentsOnly_UserMovesIndependently" fullname="Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests.TargetFollow_PresentsOnly_UserMovesIndependently" methodname="TargetFollow_PresentsOnly_UserMovesIndependently" classname="Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests" runstate="Runnable" seed="1586721456" result="Passed" start-time="2026-12-07 22:32:39Z" end-time="2026-12-07 22:32:39Z" duration="0.151946" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on Hand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on Hand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1051" name="TrackingVerdict_MissingBoneRefuses_TwoTargetCase" fullname="Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests.TrackingVerdict_MissingBoneRefuses_TwoTargetCase" methodname="TrackingVerdict_MissingBoneRefuses_TwoTargetCase" classname="Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests" runstate="Runnable" seed="1947937443" result="Passed" start-time="2026-12-07 22:32:39Z" end-time="2026-12-07 22:32:40Z" duration="0.149286" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on Hand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on Hand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1043" name="UnderSampledCalibration_RefusesApply" fullname="Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests.UnderSampledCalibration_RefusesApply" methodname="UnderSampledCalibration_RefusesApply" classname="Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests" runstate="Runnable" seed="40780688" result="Passed" start-time="2026-12-07 22:32:40Z" end-time="2026-12-07 22:32:40Z" duration="0.152173" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on Hand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on Hand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+              <test-case id="1042" name="ValidBone_NotFollowingCommand_Refuses" fullname="Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests.ValidBone_NotFollowingCommand_Refuses" methodname="ValidBone_NotFollowingCommand_Refuses" classname="Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests" runstate="Runnable" seed="1412595498" result="Passed" start-time="2026-12-07 22:32:40Z" end-time="2026-12-07 22:32:40Z" duration="0.145172" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[HandRigDriver] HandProportions applied to 20 bones on Hand_L.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] HandProportions applied to 20 bones on Hand_R.
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

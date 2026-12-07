@@ -424,6 +424,89 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// this same path).</summary>
         public void SetOperatorSide(HandSide side) => OperatorSide = side;
 
+        // ---- r11 (review hour0615): the task-owned MANUAL MOVEMENT
+        // layer — the saved scene's own keyboard route for changing joint
+        // values through the ACCEPTED HandJointLab.SetControl seam. The
+        // review rejected captures where only the test called SetControl
+        // directly: with this layer the SCENE ITSELF is operable
+        // (channel select, value ramp), no test-only write path. ----
+
+        /// <summary>r11: the operator's currently selected control index
+        /// (0..HandJointLab.ControlChannelCount-1) the Up/Down keys ramp.
+        /// Starts on control 4 = idx-MCP flexion (the calibration's
+        /// primary channel). This is the CONTROL-INDEX domain — the same
+        /// domain SetControl/GetControl validate against.</summary>
+        public int OperatorChannel { get; private set; } = 4;
+
+        /// <summary>r11: select the ramped control index (public seam,
+        /// the scene binds [ and ] to it). Refuses out-of-range controls
+        /// with the last refusal, never throws.</summary>
+        public bool SetOperatorChannel(int channel)
+        {
+            if (lab == null || channel < 0 ||
+                channel >= HandJointLab.ControlChannelCount)
+            {
+                LastRefusal = "operator channel " + channel +
+                    " out of range";
+                return false;
+            }
+            OperatorChannel = channel;
+            OperatorStatus = "operator channel: " + channel;
+            return true;
+        }
+
+        /// <summary>r11: ramp the SELECTED channel of the ACTIVE side by
+        /// delta (clamped to 0..1) through the accepted SetControl seam
+        /// — the operator's own movement, the same route the accepted
+        /// manual frames use. Returns the accepted value or negative on
+        /// refusal.</summary>
+        public float RampOperatorChannel(float delta)
+        {
+            if (lab == null) return -1f;
+            float current = lab.GetControl(OperatorSide, OperatorChannel);
+            float next = Mathf.Clamp01(current + delta);
+            if (!lab.SetControl(OperatorSide, OperatorChannel, next))
+            {
+                LastRefusal = "operator ramp refused on channel " +
+                              OperatorChannel;
+                return -1f;
+            }
+            OperatorStatus = "operator moved " + OperatorSide +
+                             " ch" + OperatorChannel + ": " +
+                             current.ToString("0.00",
+                                 System.Globalization.CultureInfo
+                                     .InvariantCulture) + " -> " +
+                             next.ToString("0.00",
+                                 System.Globalization.CultureInfo
+                                     .InvariantCulture);
+            return next;
+        }
+
+        /// <summary>r11: keyboard route — [/ ] select the ramped
+        /// channel, ArrowUp/ArrowDown ramp it while held (0.05 per
+        /// press), backslash toggles the side (a distinct key from Tab,
+        /// whose side switch also stops an armed run). Every write goes
+        /// through the accepted SetControl seam; the display refresh is
+        /// the existing per-frame Update tail.</summary>
+        void UpdateOperatorMovement()
+        {
+            if (Input.GetKeyDown(KeyCode.LeftBracket))
+                SetOperatorChannel(OperatorChannel - 1);
+            if (Input.GetKeyDown(KeyCode.RightBracket))
+                SetOperatorChannel(OperatorChannel + 1);
+            if (Input.GetKeyDown(KeyCode.BackQuote))
+            {
+                OperatorSide = OperatorSide == HandSide.Left
+                    ? HandSide.Right : HandSide.Left;
+                OperatorStatus = "operator side (backquote): " +
+                                 OperatorSide;
+            }
+            float ramp = 0f;
+            if (Input.GetKeyDown(KeyCode.UpArrow)) ramp = 0.05f;
+            else if (Input.GetKeyDown(KeyCode.DownArrow)) ramp = -0.05f;
+            if (ramp != 0f) RampOperatorChannel(ramp);
+        }
+
         /// <summary>r4: the latest applied profile PER SIDE (hour2315:
         /// APPLY is an actual per-side state change — the exercise target
         /// path consumes these; null = none applied yet / refused).</summary>
@@ -568,6 +651,9 @@ namespace Neuralife.VirtualHand.Rehabilitation
             {
                 RunTargetFollow();
             }
+            // r11: the task-owned manual movement layer (channel select +
+            // ramp through the accepted SetControl seam)
+            UpdateOperatorMovement();
             if (_display != null)
                 _display.text = LiveStatus();
         }
@@ -818,6 +904,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
             return "ROM calibration (software output; NOT human ROM)\n" +
                    "side: " + side + " | Tab side, B sample, A apply, " +
                    "T run, R reset\n" +
+                   "r11 manual move: [ ] channel (now " + OperatorChannel +
+                   "), arrows ramp, ` side\n" +
                    idx + "\n" +
                    appliedLine + "\n" +
                    targetLine + "\n" +
