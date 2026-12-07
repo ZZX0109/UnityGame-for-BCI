@@ -895,22 +895,20 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(mesh.text, Does.Contain(unseen),
                 "the on-scene TextMesh shows the committed text");
 
-            // r12 (review hour0145b): v3 needs the bilateral hands VISIBLE
-            // in the interactive scene. The hands stay ACTIVE at board
-            // scale, flanking the board from BEHIND-SIDE (forearms run
-            // out of frame; keys, placard and screen stay legible). The
-            // presses are synthetic-MANUAL ingress (provenance-labelled
-            // in the trace); the hands show the typing posture.
+            // r13 (review hour0345): the bilateral hands belong to the
+            // COMMITTED saved scene — the builder instantiates them at
+            // board scale over the key rows. The test asserts their
+            // presence instead of mutating the scene (the r12
+            // test-only-mutation rejection), then leaves every transform
+            // exactly as committed.
             foreach (var handName in new[] { "Hand_L", "Hand_R" })
             {
                 var hand = root.transform.Find(handName);
-                if (hand == null) continue;
-                hand.gameObject.SetActive(true);
-                hand.localScale = new Vector3(0.12f, 0.12f, 0.12f);
-                hand.localPosition = new Vector3(
-                    handName.EndsWith("_L") ? -0.06f : 0.06f,
-                    0.005f, 0.06f);
-                hand.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                Assert.That(hand, Is.Not.Null,
+                    "the COMMITTED saved scene itself carries " + handName +
+                    " at board scale over the keys (no test-side mutation)");
+                Assert.That(hand.gameObject.activeSelf, Is.True,
+                    handName + " is active in the saved scene");
             }
 
             // an OPERABLE-CONTROLS placard: the review demanded visible
@@ -945,17 +943,25 @@ namespace Neuralife.VirtualHand.Tests
             // readable scene image: frame keyboard + hands + text screen
             var camGo = new GameObject("evidence-camera");
             camGo.transform.SetParent(root.transform, false);
-            // r11: high overhead look-down — keyboard front-centre, both
-            // scaled hands on it, controls placard behind, text screen
-            // above; nothing oversized, nothing hidden
-            camGo.transform.localPosition = new Vector3(0f, 0.55f, 0.42f);
+            // r13: tight overhead look-down matching the BOARD-SCALE scene
+            // — board front-centre with both committed hands ON the keys,
+            // controls placard behind, text screen above; nothing
+            // oversized, nothing hidden
+            camGo.transform.localPosition = new Vector3(0f, 0.30f, 0.24f);
             camGo.transform.rotation = Quaternion.LookRotation(
-                new Vector3(0f, -0.02f, 0.02f) - camGo.transform.position);
+                new Vector3(0f, 0.01f, 0.02f) - camGo.transform.position);
             var cam = camGo.AddComponent<Camera>();
             cam.fieldOfView = 50f;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.06f, 0.07f, 0.10f);
             yield return null;
+            // r13 diag: prove what the committed scene ACTUALLY renders
+            var hl = root.transform.Find("Hand_L");
+            var hr = root.transform.Find("Hand_R");
+            Debug.Log($"[r13-diag] handL={(hl != null ? hl.localScale.x.ToString("0.###") : "null")} " +
+                $"handR={(hr != null ? hr.localScale.x.ToString("0.###") : "null")} " +
+                $"camY={camGo.transform.localPosition.y:0.##} " +
+                $"hlPos={(hl != null ? hl.localPosition.ToString("0.####") : "null")}");
 
             const int w = 1280, h = 720;
             var rt = RenderTexture.GetTemporary(w, h, 24);
@@ -972,7 +978,7 @@ namespace Neuralife.VirtualHand.Tests
             var dir = System.IO.Path.Combine(Application.dataPath, "..",
                 "evidence", "GLM-H12-020");
             System.IO.Directory.CreateDirectory(dir);
-            var pngPath = System.IO.Path.Combine(dir, "r12-saved-scene.png");
+            var pngPath = System.IO.Path.Combine(dir, "r13-saved-scene.png");
             System.IO.File.WriteAllBytes(pngPath, tex.EncodeToPNG());
 
             // content gate: the frame is real scene content (r9b framing

@@ -1,0 +1,101 @@
+{
+  "task": "GLM-H12-020",
+  "round": "r13",
+  "suite": "DexterousInputLabTests (PlayMode)",
+  "total": 18,
+  "passed": 18,
+  "failed": 0,
+  "cases": [
+    {
+      "name": "Backspace_FunctionKeySlot_DeletesOneChar",
+      "result": "Passed",
+      "duration": 0.024724
+    },
+    {
+      "name": "BilateralConcurrency_TwoHandsIndependent",
+      "result": "Passed",
+      "duration": 0.16475
+    },
+    {
+      "name": "Cer_KnownAnswer_Formula",
+      "result": "Passed",
+      "duration": 0.001818
+    },
+    {
+      "name": "DuplicateDown_IsAbsorbed_ByHysteresis",
+      "result": "Passed",
+      "duration": 0.007995
+    },
+    {
+      "name": "EpochCancel_FreesHolds_NoText",
+      "result": "Passed",
+      "duration": 0.008188
+    },
+    {
+      "name": "GuiPath_TypesFreeText_WithSpaces",
+      "result": "Passed",
+      "duration": 0.013028
+    },
+    {
+      "name": "HeldRepeat_DownWithoutUp_KeepsEpisodeLive",
+      "result": "Passed",
+      "duration": 0.007026
+    },
+    {
+      "name": "RefusedBridgeFrame_LeavesTimingUntouched",
+      "result": "Passed",
+      "duration": 0.007889
+    },
+    {
+      "name": "RefusedFrame_DoesNotAdvanceActivations",
+      "result": "Passed",
+      "duration": 0.006569
+    },
+    {
+      "name": "RefusedGuiPress_AdvancesNeitherClockNorUp",
+      "result": "Passed",
+      "duration": 0.006256
+    },
+    {
+      "name": "SameKeyTwoFingers_BothCommit_NoDuplicate",
+      "result": "Passed",
+      "duration": 0.00719
+    },
+    {
+      "name": "SavedScene_BilateralFreeText_OnScreenText_Metrics_Trace",
+      "result": "Passed",
+      "duration": 0.195734
+    },
+    {
+      "name": "SavedScene_Exists_WithConsumerWiring",
+      "result": "Passed",
+      "duration": 0.00456
+    },
+    {
+      "name": "SecondTrial_MetricsExcludePriorText",
+      "result": "Passed",
+      "duration": 0.00967
+    },
+    {
+      "name": "ShiftChord_FunctionKeySlot_UppercasesNextLetter",
+      "result": "Passed",
+      "duration": 0.002564
+    },
+    {
+      "name": "Space_AndFreeText_ThroughThumbChannel",
+      "result": "Passed",
+      "duration": 0.008872
+    },
+    {
+      "name": "UnseenFreeText_Trial_ThroughSubmitManualKey",
+      "result": "Passed",
+      "duration": 0.009145
+    },
+    {
+      "name": "Wpm_And_Kspc_KnownAnswer_AndUnavailable",
+      "result": "Passed",
+      "duration": 0.000409
+    }
+  ],
+  "note": "generated from the actual NUnit XML test run; committed-scene hands verified present (scale 0.1) with no test-side mutation; r13-saved-scene.png captured the same frame as the committed trace"
+}
