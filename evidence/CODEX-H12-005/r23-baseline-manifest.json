@@ -1,0 +1,84 @@
+{
+  "task": "CODEX-H12-005 / R23 concurrent keyboard input closure",
+  "created_utc": "2026-12-07T02:50:20.5952152Z",
+  "worktree": "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\codex-h12-005-r23-20261207",
+  "branch": "codex/h12-005-r23-20261207",
+  "base_sha": "a26d9c25560fcf24f28fe853aa7ed6b260e10d77",
+  "authorized_r20_sha": "a0fb6473cadd44de2255b57c502783893540dea2",
+  "r22_candidate_sha": "a26d9c25560fcf24f28fe853aa7ed6b260e10d77",
+  "accepted_dependencies": {
+    "h12_103": "3d327bd3952801664aade7cb69acd7c0a9715809",
+    "h12_106": "fefa2f442d4fde8c1df495d267d15ae08acf07c6",
+    "h12_151": "45afe8860903eca80546eae08fc5dd6597301ca3",
+    "h12_022": "f50280b581b775012a13b53b06b45be8b2b461d2",
+    "h08_003": "accepted per CODEX-H12-005 spec"
+  },
+  "blackboard": {
+    "canonical_version": null,
+    "canonical_updated_at": null,
+    "canonical_sha256": "fb1ac20fed67272ab92f95b4e37f53a1348d23b96a7dbbc2b5f5eb3b8870de06",
+    "view_version": 3279,
+    "view_manifest_sha256": "fb1ac20fed67272ab92f95b4e37f53a1348d23b96a7dbbc2b5f5eb3b8870de06",
+    "view_actual_sha256": "311dd8402c41d5c9ba3f598421a5083eac3d5b5bb4fff7f9bbac78127d34a268",
+    "task_state": "BLOCKED",
+    "scheduler_status": "SAFE_STOP",
+    "formal_cycle_started_at": "2026-11-30T10:51:17+08:00",
+    "formal_cycle_deadline": "2026-12-03T10:51:17+08:00",
+    "formal_cycle_not_started_by_this_work": true
+  },
+  "admin_snapshots": {
+    "functional_task_mapping_board_version": "2116",
+    "active_workspace_audit_board_version": 2139,
+    "long_term_pool_audit_board_version": 2210,
+    "public_file_ownership_sha256": "b67bce9925aa5c4953d801659b4c0e4669f6ae270f855ca809bcd7009c31ea5f",
+    "task_spec_sha256": "ff5bc9e0089c05b277f86e072434a268d3b21ed1d7250cfc3648778e70b4a082"
+  },
+  "scope": "one PlayMode regression in CODEX-H12-005-owned lab tests: two different hands/fingers contact distinct keyboard targets concurrently and both release; do not modify shared runtime, scenes, prefabs, H12-020 or H12-105",
+  "baseline_assets": [
+    {
+      "path": "Assets/VirtualHand/Experiments/DexterousInputLab/Scenes/DexterousInputLab.unity",
+      "sha256": "c99624e60ad8749189d9bcb05750f28e0e64e2c57776a4c0d2830f28797c94af",
+      "meta_guid": "5053926e37dd97a4fa50a582b95bf0e9"
+    },
+    {
+      "path": "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_L.prefab",
+      "sha256": "5fc52c133b72ec7695ef59c9d4166f39d152a9cf84b0a6615eb94aaa172351e6",
+      "meta_guid": "714ae2fc76729e34b82899778196734d"
+    },
+    {
+      "path": "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab",
+      "sha256": "7f68d05e21cc7328574f220de51426c69f6e9be1340da19d6758cceaf36f7dbb",
+      "meta_guid": "eb7b1c39537c77148bc2751297aee97d"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs",
+      "sha256": "8590f06bfe63bbe54d8d5d4fcd57d5fab4e6a60bccf812a6388a8099f80caaa9",
+      "meta_guid": "c7e730ab17a89cb48a858e714b1c7051"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Input/HandInputRouter.cs",
+      "sha256": "5e84dc59dcfe7a4a72a7a2519baedd6ffc3e4210d9ecece4ef41a56b8e196e31",
+      "meta_guid": "b393d3b6efe89ff4694dd89f6c48c4bc"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs",
+      "sha256": "a0669aaaaf37c4711e693f0d6ed29b07ef5556a8cead10ea80b2c0e1af2c5059",
+      "meta_guid": "bbb18b175f55a4f4986a980237ceb7a8"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Interaction/FingerContactStateMachine.cs",
+      "sha256": "8d6601dd8e62500e3cc40f7125b07958431941c95f311450aa733a6cc75d6034",
+      "meta_guid": "753c4152e5670064f82fa0368f4ec8b7"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Interaction/FingerContactEvent.cs",
+      "sha256": "f1746b3cb346c5926484f46701ca8d7991c564615a53a5fc8a50fd2a27021584",
+      "meta_guid": "58edf7efdc575d545bb04666c6863e5d"
+    },
+    {
+      "path": "Assets/VirtualHand/Tests/PlayMode/CODEXH12005ScenePlayModeTests.cs",
+      "sha256": "0ac4804c995a99b823aa723ae89400475e0876c2b5c2dcc04045d49d479039db",
+      "meta_guid": "c7f81d359a0e47f8a44cba5551200501"
+    }
+  ]
+}
