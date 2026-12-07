@@ -1,0 +1,22 @@
+{
+    "baselineCommit": "b1f4e0f9a0764b2c3a9b80f3c772f5d8331c7e37",
+    "unityVersion": "2022.3.62f3c1",
+    "simulatedSoftwareOnly": true,
+    "bodyPrefabPath": "Assets/StreetCrossing/Resources/FirstPersonFullBody.prefab",
+    "handsPrefabPath": "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab",
+    "initialIkStatus": "Converged",
+    "recoveryIkStatus": "Converged",
+    "positionToleranceM": 0.009999999776482582,
+    "orientationToleranceDeg": 4.0,
+    "disabledTargetRejected": true,
+    "endEffectorTargetAfterLoss": false,
+    "spatialTargetAfterLoss": false,
+    "disabledHoldDriftM": 0.0,
+    "rightWristDriftDuringLossM": 0.0,
+    "recoveryGapM": 0.07762258499860764,
+    "firstRecoveryStepM": 0.014005311764776707,
+    "recoveryFrames": 4,
+    "recoveryGameTimeS": 0.06666667014360428,
+    "recoveredPositionResidualM": 0.007451095152646303,
+    "recoveredOrientationResidualDeg": 1.040035605430603
+}
