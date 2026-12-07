@@ -75,6 +75,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         public int DrainedEventCount { get; private set; }
         public int SourceChangeCount { get; private set; }
         public int MissingFrameCount { get; private set; }
+        public int MissingSamplerCount { get; private set; }
         public string LastRefusal => lastRefusal;
         public IReadOnlyList<FingerContactEvent> LastDrainedEvents => lastDrained;
         public IReadOnlyDictionary<int, int> ActiveObjectByActor => activeObjectByActor;
@@ -160,13 +161,27 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         {
             SeatedHandSide side = hand == FingerContactHand.Left
                 ? SeatedHandSide.Left : SeatedHandSide.Right;
-            if (!host.TryGetContactFrame(side, out HandTrackingFrame frame,
-                    out long epoch, out long revision) ||
-                !inputRouter.TryGetRoutedFrame(side, out _, out long routedEpoch,
-                    out long routedRevision, out bool measured) ||
-                epoch != routedEpoch || revision != routedRevision)
+            if (!inputRouter.TryGetRoutedFrame(side, out HandTrackingFrame routedFrame,
+                    out long routedEpoch, out long routedRevision, out bool measured))
             {
                 MissingFrameCount++;
+                lastRefusal = "missing_routed_frame:" + hand;
+                return;
+            }
+            if (!host.TryGetContactFrame(side, out HandTrackingFrame frame,
+                    out long epoch, out long revision))
+            {
+                MissingFrameCount++;
+                lastRefusal = inputRouter.IsFreshRoutedSample(side)
+                    ? "host_rejected_contact_frame:" + hand
+                    : "stale_routed_frame:" + hand;
+                return;
+            }
+            if (epoch != routedEpoch || revision != routedRevision ||
+                frame.timestamp != routedFrame.timestamp)
+            {
+                MissingFrameCount++;
+                lastRefusal = "routed_epoch_revision_mismatch:" + hand;
                 return;
             }
 
@@ -200,7 +215,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             if (sampler == null)
             {
                 lastRefusal = "missing_hand_sampler:" + hand;
-                MissingFrameCount++;
+                MissingSamplerCount++;
                 return;
             }
 

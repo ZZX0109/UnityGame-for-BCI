@@ -293,6 +293,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         private void RefreshKeyboardFeedback()
         {
             if (contactRouter == null || keyboardVisuals == null) return;
+            if (_propertyBlock == null) _propertyBlock = new MaterialPropertyBlock();
             for (int i = 0; i < keyboardVisuals.Length; i++)
             {
                 Renderer renderer = keyboardVisuals[i].KeyRenderer;
@@ -309,8 +310,9 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         private void OnGUI()
         {
             if (contactRouter == null || keyboard == null) return;
+            float panelHeight = showDiagnostics ? 320f : 200f;
             GUILayout.BeginArea(new Rect(Mathf.Max(300, Screen.width * 0.24f), 10,
-                Mathf.Min(650, Screen.width * 0.52f), 200), GUI.skin.box);
+                Mathf.Min(650, Screen.width * 0.52f), panelHeight), GUI.skin.box);
             GUILayout.BeginHorizontal();
             GUILayout.Label("Dexterous Input Lab", GUI.skin.label);
             if (GUILayout.Button("Keyboard", GUILayout.Width(90))) SetMode(DexterousInputLabMode.Keyboard);
@@ -372,6 +374,39 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                     " · events: " + contactRouter.DrainedEventCount +
                     " · submit refusals: " + contactRouter.HostSubmitRefusals +
                     " · missing fresh frames: " + contactRouter.MissingFrameCount);
+                if (trackedProvider != null)
+                    GUILayout.Label("Provider accepted frames L/R: " +
+                        trackedProvider.AcceptedSamples(SeatedHandSide.Left) + "/" +
+                        trackedProvider.AcceptedSamples(SeatedHandSide.Right) +
+                        " · typed valid L/R: " +
+                        trackedProvider.IsTypedPayloadValid(SeatedHandSide.Left) + "/" +
+                        trackedProvider.IsTypedPayloadValid(SeatedHandSide.Right));
+                bool routedLeft = inputRouter != null && inputRouter.TryGetRoutedFrame(
+                    SeatedHandSide.Left, out _, out _, out _, out _);
+                bool routedRight = inputRouter != null && inputRouter.TryGetRoutedFrame(
+                    SeatedHandSide.Right, out _, out _, out _, out _);
+                bool freshLeft = inputRouter != null && inputRouter.IsFreshRoutedSample(
+                    SeatedHandSide.Left);
+                bool freshRight = inputRouter != null && inputRouter.IsFreshRoutedSample(
+                    SeatedHandSide.Right);
+                bool hostLeft = host != null && host.TryGetContactFrame(
+                    SeatedHandSide.Left, out _, out _, out _);
+                bool hostRight = host != null && host.TryGetContactFrame(
+                    SeatedHandSide.Right, out _, out _, out _);
+                var samplers = contactRouter.handSamplers;
+                bool leftSampler = samplers != null && samplers.Length > 0 &&
+                    samplers[0] != null;
+                bool rightSampler = samplers != null && samplers.Length > 1 &&
+                    samplers[1] != null;
+                GUILayout.Label("Routed L/R: " + routedLeft + "/" + routedRight +
+                    " · fresh: " + freshLeft + "/" + freshRight +
+                    " · Host contact frame: " + hostLeft + "/" + hostRight);
+                GUILayout.Label("Contact samplers L/R present/resolved: " +
+                    leftSampler + "/" + (leftSampler && samplers[0].IsResolved) + " · " +
+                    rightSampler + "/" + (rightSampler && samplers[1].IsResolved) +
+                    " · missing samplers: " + contactRouter.MissingSamplerCount +
+                    " · last refusal: " + (string.IsNullOrEmpty(contactRouter.LastRefusal)
+                        ? "none" : contactRouter.LastRefusal));
                 GUILayout.Label("Keyboard candidates: " + keyboard.CandidateCount +
                     " · accepted downs: " + keyboard.AcceptedDownCount +
                     " · typed refusals: " + keyboard.RefusedCount +
