@@ -12,7 +12,7 @@
 | 管理基线 | `ZZX0109/BCI-Game` `1cb689992dc5201bf4270dc0ecc9c94c66c58833` |
 | A2 工作分支父提交 | `a0fb6473cadd44de2255b57c502783893540dea2` |
 
-A1 的本地精确候选对象复核见 [A1-baseline-audit-20261207.md](A1-baseline-audit-20261207.md)：H05/H06 提交 SHA 与随提交测试 XML 已从 Git 对象库验证；GitHub 精确引用仍未找到，因此未导入候选提交。
+A1 的精确提交对象、历史 XML 和当前 refs 对账见 [A1-baseline-audit-20261207.md](A1-baseline-audit-20261207.md)：公开 H06-122 ref 精确指向验收 SHA，H06-110/111 是其祖先；这组提交仍未进入 R20。H05-104 精确候选仍不在公开 H05 分支历史。未导入候选提交。
 
 ## 变更范围
 
@@ -88,7 +88,7 @@ R19 文件的 `source_type=REPLAY`、`physics_source=UNITY_SIMULATION`，坐标�
 
 | 文件 | SHA-256（GitHub 文件内容；按仓库 LF 规范化） |
 | --- | --- |
-| `A1-baseline-audit-20261207.md` | `78bcf557122fd89be2dcb6e5af70081c64a3e64a9bc6e20d67046b276a344b31` |
+| `A1-baseline-audit-20261207.md` | `26a71822f9e6e339127d4b00ea2ecb28c8d6eae1f270cad4e004c1824cc534c5` |
 | `A2-editmode-main-final.xml` | `03029fef473a07a86c97b0319cad26675957da4e62e360191a9f3f759b0d5816` |
 | `A2-editmode-editor-final.xml` | `d7c4c6baba850807e8eb9f8ec27dae3afe35c7e21f3d822f4734b9773f6e04a0` |
 | `A2-editmode-avatar-final.xml` | `c434cd29722115fc70e19c92c8ac2376ccd7669c7cd0ac40e928bc089e6e9208` |
