@@ -14,6 +14,12 @@ namespace Neuralife.VirtualHand.UpperLimb
     {
         public UpperLimbJointAngles jointAngles;
         public float commonHumerusRotationDeg;
+        public float humerothoracicRotationDeg;
+        public float shoulderOrientationResidualDeg;
+        public float shoulderJacobianRankMetric;
+        public int shoulderSolverIterations;
+        public bool shoulderMapped;
+        public bool shoulderRomLimited;
         public float elbowFlexionDeltaDeg;
         public float forearmPronationDeltaDeg;
         public float runtimeForearmPronationDeltaDeg;
@@ -26,7 +32,9 @@ namespace Neuralife.VirtualHand.UpperLimb
     /// stable ISB option-1 frame, then decomposes elbow flexion around the neutral
     /// option-2 humerus Z axis and forearm axial rotation around forearm Y. Option 2
     /// is retained as a hinge reference; its pose-dependent frame delta is not used
-    /// as humerus motion. This version does not infer shoulder or wrist channels.
+    /// as humerus motion. When calibrated with avatar geometry, the stable humerus
+    /// delta is thorax-compensated and inverse-fitted to the existing shoulder FK.
+    /// Wrist channels remain outside this mapper.
     /// </summary>
     [Serializable]
     public struct UpperLimbAnatomicalElbowCalibration
@@ -36,7 +44,12 @@ namespace Neuralife.VirtualHand.UpperLimb
         public UpperLimbAnatomicalSegmentFrame neutralHumerusOption1Frame;
         public UpperLimbAnatomicalSegmentFrame neutralHumerusOption2Frame;
         public UpperLimbAnatomicalSegmentFrame neutralForearmFrame;
+        public UpperLimbAnatomicalSegmentFrame neutralThoraxFrame;
         public UpperLimbJointAngles neutralJointAngles;
+        public bool hasShoulderCalibration;
+        public UpperLimbArmGeometry shoulderGeometry;
+        public UpperLimbRomProfile shoulderRomProfile;
+        public Quaternion neutralAvatarUpperRotationBody;
         public UpperLimbAxisCalibrationProvenance provenance;
         public string calibrationId;
         public string sourceId;
@@ -49,6 +62,9 @@ namespace Neuralife.VirtualHand.UpperLimb
             (side == SeatedHandSide.Left || side == SeatedHandSide.Right) &&
             neutralHumerusOption1Frame.IsValid && neutralHumerusOption2Frame.IsValid && neutralForearmFrame.IsValid &&
             neutralJointAngles.IsFinite &&
+            (!hasShoulderCalibration ||
+                (neutralThoraxFrame.IsValid && shoulderGeometry.IsValid && shoulderGeometry.side == side &&
+                 shoulderRomProfile.IsValid && IsRotation(neutralAvatarUpperRotationBody))) &&
             (provenance == UpperLimbAxisCalibrationProvenance.AnatomicalLandmarks ||
              provenance == UpperLimbAxisCalibrationProvenance.ManualEdit) &&
             (!syntheticFixture || provenance == UpperLimbAxisCalibrationProvenance.ManualEdit) &&
@@ -76,6 +92,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 neutralHumerusOption1Frame = neutralFrames.humerusOption1,
                 neutralHumerusOption2Frame = neutralFrames.humerus,
                 neutralForearmFrame = neutralFrames.forearm,
+                neutralThoraxFrame = neutralFrames.thorax,
                 neutralJointAngles = neutralJointAngles,
                 provenance = neutralFrames.provenance,
                 calibrationId = neutralFrames.calibrationId,
@@ -92,6 +109,52 @@ namespace Neuralife.VirtualHand.UpperLimb
                 return false;
             }
 
+            error = null;
+            return true;
+        }
+
+        /// <summary>
+        /// Creates a combined shoulder/elbow calibration against the exact geometry,
+        /// ROM profile, and FK used by the bound avatar runtime.
+        /// </summary>
+        public static bool TryCreate(
+            UpperLimbAnatomicalFrameSet neutralFrames,
+            UpperLimbJointAngles neutralJointAngles,
+            UpperLimbArmGeometry geometry,
+            UpperLimbRomProfile romProfile,
+            out UpperLimbAnatomicalElbowCalibration calibration,
+            out string error)
+        {
+            calibration = default;
+            if (!TryCreate(neutralFrames, neutralJointAngles, out calibration, out error))
+                return false;
+            if (!geometry.IsValid || geometry.side != neutralFrames.side || !romProfile.IsValid)
+            {
+                calibration = default;
+                error = "A valid same-side avatar geometry and ROM profile are required for shoulder mapping.";
+                return false;
+            }
+
+            UpperLimbJointAngles acceptedNeutral = romProfile.Clamp(neutralJointAngles, out bool wasClamped);
+            if (wasClamped || !acceptedNeutral.ApproximatelyEquals(neutralJointAngles, 0.0001f) ||
+                !UpperLimbKinematics.TryForward(geometry, neutralJointAngles, romProfile,
+                    out UpperLimbKinematicPose neutralPose, out bool fkClamped) || fkClamped)
+            {
+                calibration = default;
+                error = "Neutral avatar joint angles must be finite, supported, and inside the supplied ROM profile.";
+                return false;
+            }
+
+            calibration.hasShoulderCalibration = true;
+            calibration.shoulderGeometry = geometry;
+            calibration.shoulderRomProfile = romProfile;
+            calibration.neutralAvatarUpperRotationBody = neutralPose.upperArmRotationBody;
+            if (!calibration.IsValid)
+            {
+                calibration = default;
+                error = "The combined anatomical shoulder/elbow calibration failed validation.";
+                return false;
+            }
             error = null;
             return true;
         }
@@ -129,6 +192,53 @@ namespace Neuralife.VirtualHand.UpperLimb
             if (!currentFrames.forearm.TryGetDeltaFrom(
                     neutralForearmFrame, out Quaternion forearmDeltaBody, out error))
                 return false;
+
+            UpperLimbJointAngles mappedJoints = neutralJointAngles;
+            bool shoulderMapped = false;
+            float humerothoracicRotationDeg = 0f;
+            float shoulderResidualDeg = 0f;
+            float shoulderRankMetric = 1f;
+            int shoulderIterations = 0;
+            bool shoulderRomLimited = false;
+            if (hasShoulderCalibration)
+            {
+                if (!currentFrames.thorax.TryGetDeltaFrom(
+                        neutralThoraxFrame, out Quaternion thoraxDeltaBody, out error))
+                    return false;
+
+                // Both deltas are left-acting rotations in the calibrated body frame.
+                // Removing the thorax delta prevents whole-trunk motion from being
+                // re-labelled as shoulder motion.
+                Quaternion humerothoracicDelta =
+                    (Quaternion.Inverse(thoraxDeltaBody) * humerusDeltaBody).normalized;
+                humerothoracicRotationDeg = Quaternion.Angle(Quaternion.identity, humerothoracicDelta);
+                Quaternion targetUpperRotationBody =
+                    (humerothoracicDelta * neutralAvatarUpperRotationBody).normalized;
+                if (!UpperLimbAnatomicalShoulderSolver.TrySolve(
+                        shoulderGeometry, shoulderRomProfile, neutralJointAngles,
+                        targetUpperRotationBody, out UpperLimbJointAngles shoulderJoints,
+                        out shoulderResidualDeg, out shoulderRankMetric, out shoulderIterations,
+                        out shoulderRomLimited, out error))
+                {
+                    result = new UpperLimbAnatomicalElbowMapResult
+                    {
+                        jointAngles = neutralJointAngles,
+                        commonHumerusRotationDeg = Quaternion.Angle(Quaternion.identity, humerusDeltaBody),
+                        humerothoracicRotationDeg = humerothoracicRotationDeg,
+                        shoulderOrientationResidualDeg = shoulderResidualDeg,
+                        shoulderJacobianRankMetric = shoulderRankMetric,
+                        shoulderSolverIterations = shoulderIterations,
+                        shoulderMapped = false,
+                        shoulderRomLimited = shoulderRomLimited
+                    };
+                    return false;
+                }
+
+                mappedJoints.shoulderFlexionDeg = shoulderJoints.shoulderFlexionDeg;
+                mappedJoints.shoulderAbductionDeg = shoulderJoints.shoulderAbductionDeg;
+                mappedJoints.shoulderRotationDeg = shoulderJoints.shoulderRotationDeg;
+                shoulderMapped = true;
+            }
 
             Vector3 elbowFlexionAxisBody = neutralHumerusOption2Frame.axisZBody.normalized;
             Vector3 neutralForearmLongAxisBody = neutralForearmFrame.axisYBody.normalized;
@@ -173,7 +283,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             float forearmNonAxialResidualDeg = Quaternion.Angle(Quaternion.identity, forearmSwing);
             float sideSign = side == SeatedHandSide.Right ? 1f : -1f;
             float runtimeForearmPronationDeltaDeg = -sideSign * forearmPronationDeltaDeg;
-            UpperLimbJointAngles target = neutralJointAngles;
+            UpperLimbJointAngles target = mappedJoints;
             target.elbowFlexionDeg += elbowFlexionDeltaDeg;
             target.forearmPronationDeg += runtimeForearmPronationDeltaDeg;
             if (!target.IsFinite || !IsFinite(carryingAngleResidualDeg) ||
@@ -187,6 +297,12 @@ namespace Neuralife.VirtualHand.UpperLimb
             {
                 jointAngles = target,
                 commonHumerusRotationDeg = Quaternion.Angle(Quaternion.identity, humerusDeltaBody),
+                humerothoracicRotationDeg = humerothoracicRotationDeg,
+                shoulderOrientationResidualDeg = shoulderResidualDeg,
+                shoulderJacobianRankMetric = shoulderRankMetric,
+                shoulderSolverIterations = shoulderIterations,
+                shoulderMapped = shoulderMapped,
+                shoulderRomLimited = shoulderRomLimited,
                 elbowFlexionDeltaDeg = elbowFlexionDeltaDeg,
                 forearmPronationDeltaDeg = forearmPronationDeltaDeg,
                 runtimeForearmPronationDeltaDeg = runtimeForearmPronationDeltaDeg,
@@ -283,5 +399,285 @@ namespace Neuralife.VirtualHand.UpperLimb
             value.x * value.x + value.y * value.y + value.z * value.z + value.w * value.w > 0.000001f;
 
         static bool IsDirection(Vector3 value) => IsFinite(value) && value.sqrMagnitude > 0.000001f;
+    }
+
+    /// <summary>
+    /// Fits the stable, thorax-relative humerus orientation to the three shoulder
+    /// channels in the production FK. It does not substitute generic Euler angles
+    /// for the avatar's calibrated axis order.
+    /// </summary>
+    public static class UpperLimbAnatomicalShoulderSolver
+    {
+        const int MaximumIterations = 40;
+        const float FiniteDifferenceDeg = 0.5f;
+        const float MaximumStepDeg = 18f;
+        const float OrientationToleranceDeg = 0.25f;
+        const float SingularRankMetricThreshold = 0.00001f;
+
+        public static bool TrySolve(
+            UpperLimbArmGeometry geometry,
+            UpperLimbRomProfile romProfile,
+            UpperLimbJointAngles initial,
+            Quaternion targetUpperRotationBody,
+            out UpperLimbJointAngles solved,
+            out float orientationResidualDeg,
+            out float jacobianRankMetric,
+            out int iterations,
+            out bool romLimited,
+            out string error)
+        {
+            solved = initial;
+            orientationResidualDeg = float.PositiveInfinity;
+            jacobianRankMetric = 0f;
+            iterations = 0;
+            romLimited = false;
+            if (!geometry.IsValid || !romProfile.IsValid || !initial.IsFinite ||
+                !IsRotation(targetUpperRotationBody))
+            {
+                error = "Valid shoulder geometry, ROM, joint angles, and target rotation are required.";
+                return false;
+            }
+
+            UpperLimbJointAngles current = romProfile.Clamp(initial, out bool initialWasClamped);
+            if (initialWasClamped || !current.ApproximatelyEquals(initial, 0.0001f))
+            {
+                error = "The neutral shoulder seed lies outside the supplied ROM profile.";
+                romLimited = true;
+                return false;
+            }
+
+            targetUpperRotationBody = targetUpperRotationBody.normalized;
+            double damping = 0.001;
+            bool encounteredLimit = false;
+            for (int iteration = 0; iteration < MaximumIterations; iteration++)
+            {
+                iterations = iteration + 1;
+                if (!UpperLimbKinematics.TryForward(geometry, current, romProfile,
+                        out UpperLimbKinematicPose currentPose, out bool wasClamped) || wasClamped)
+                {
+                    error = "The shoulder FK rejected a candidate pose.";
+                    return false;
+                }
+
+                Vector3 rotationError = RotationVector(
+                    targetUpperRotationBody * Quaternion.Inverse(currentPose.upperArmRotationBody));
+                orientationResidualDeg = rotationError.magnitude * Mathf.Rad2Deg;
+                if (!TryBuildJacobian(geometry, romProfile, current,
+                        out Vector3 column0, out Vector3 column1, out Vector3 column2,
+                        out jacobianRankMetric))
+                {
+                    error = "The shoulder orientation Jacobian could not be evaluated.";
+                    return false;
+                }
+                if (jacobianRankMetric <= SingularRankMetricThreshold)
+                {
+                    error = "Shoulder channels are locally singular; orientation is not uniquely observable at this pose.";
+                    romLimited = encounteredLimit;
+                    return false;
+                }
+                if (orientationResidualDeg <= OrientationToleranceDeg)
+                {
+                    solved = current;
+                    romLimited = false;
+                    error = null;
+                    return true;
+                }
+
+                double g00 = Vector3.Dot(column0, column0);
+                double g01 = Vector3.Dot(column0, column1);
+                double g02 = Vector3.Dot(column0, column2);
+                double g11 = Vector3.Dot(column1, column1);
+                double g12 = Vector3.Dot(column1, column2);
+                double g22 = Vector3.Dot(column2, column2);
+                double a00 = g00 + damping;
+                double a11 = g11 + damping;
+                double a22 = g22 + damping;
+                double r0 = Vector3.Dot(column0, rotationError);
+                double r1 = Vector3.Dot(column1, rotationError);
+                double r2 = Vector3.Dot(column2, rotationError);
+                if (!TrySolveSymmetric3x3(a00, g01, g02, a11, g12, a22,
+                        r0, r1, r2, out double step0, out double step1, out double step2))
+                {
+                    error = "The damped shoulder update could not be solved.";
+                    return false;
+                }
+
+                double stepMagnitude = Math.Sqrt(step0 * step0 + step1 * step1 + step2 * step2);
+                double maximumStepRad = MaximumStepDeg * Mathf.Deg2Rad;
+                if (stepMagnitude > maximumStepRad)
+                {
+                    double scale = maximumStepRad / stepMagnitude;
+                    step0 *= scale;
+                    step1 *= scale;
+                    step2 *= scale;
+                }
+
+                bool improved = false;
+                for (int lineSearch = 0; lineSearch < 6; lineSearch++)
+                {
+                    double scale = Math.Pow(0.5, lineSearch);
+                    UpperLimbJointAngles requested = current;
+                    requested.shoulderFlexionDeg += (float)(step0 * scale * Mathf.Rad2Deg);
+                    requested.shoulderAbductionDeg += (float)(step1 * scale * Mathf.Rad2Deg);
+                    requested.shoulderRotationDeg += (float)(step2 * scale * Mathf.Rad2Deg);
+                    UpperLimbJointAngles candidate = romProfile.Clamp(requested, out bool candidateClamped);
+                    encounteredLimit |= candidateClamped;
+                    if (!UpperLimbKinematics.TryForward(geometry, candidate, romProfile,
+                            out UpperLimbKinematicPose candidatePose, out bool candidateFkClamped) ||
+                        candidateFkClamped)
+                        continue;
+
+                    Vector3 candidateError = RotationVector(
+                        targetUpperRotationBody * Quaternion.Inverse(candidatePose.upperArmRotationBody));
+                    float candidateResidualRad = candidateError.magnitude;
+                    if (candidateResidualRad < rotationError.magnitude - 0.000001f)
+                    {
+                        current = candidate;
+                        damping = Math.Max(0.000001, damping * 0.35);
+                        improved = true;
+                        break;
+                    }
+                }
+
+                if (!improved)
+                {
+                    damping *= 10.0;
+                    encounteredLimit |= IsAtShoulderRomBoundary(current, romProfile, 0.01f);
+                    if (damping > 1.0)
+                        break;
+                }
+            }
+
+            if (UpperLimbKinematics.TryForward(geometry, current, romProfile,
+                    out UpperLimbKinematicPose finalPose, out _))
+            {
+                orientationResidualDeg = Quaternion.Angle(
+                    targetUpperRotationBody, finalPose.upperArmRotationBody);
+                TryBuildJacobian(geometry, romProfile, current,
+                    out _, out _, out _, out jacobianRankMetric);
+            }
+            solved = current;
+            romLimited = encounteredLimit || IsAtShoulderRomBoundary(current, romProfile, 0.01f);
+            error = romLimited
+                ? "Shoulder target is not reachable inside the configured ROM profile; residual=" + orientationResidualDeg.ToString("F3") + " deg."
+                : "Shoulder orientation did not converge within tolerance; residual=" + orientationResidualDeg.ToString("F3") + " deg.";
+            return false;
+        }
+
+        static bool TryBuildJacobian(
+            UpperLimbArmGeometry geometry,
+            UpperLimbRomProfile romProfile,
+            UpperLimbJointAngles current,
+            out Vector3 column0,
+            out Vector3 column1,
+            out Vector3 column2,
+            out float rankMetric)
+        {
+            column0 = Vector3.zero;
+            column1 = Vector3.zero;
+            column2 = Vector3.zero;
+            rankMetric = 0f;
+            if (!TryColumn(0, geometry, romProfile, current, out column0) ||
+                !TryColumn(1, geometry, romProfile, current, out column1) ||
+                !TryColumn(2, geometry, romProfile, current, out column2))
+                return false;
+
+            double g00 = Vector3.Dot(column0, column0);
+            double g01 = Vector3.Dot(column0, column1);
+            double g02 = Vector3.Dot(column0, column2);
+            double g11 = Vector3.Dot(column1, column1);
+            double g12 = Vector3.Dot(column1, column2);
+            double g22 = Vector3.Dot(column2, column2);
+            double denominator = g00 * g11 * g22;
+            if (double.IsNaN(denominator) || double.IsInfinity(denominator) || denominator <= 1e-12)
+                return false;
+            double determinant = g00 * (g11 * g22 - g12 * g12) -
+                g01 * (g01 * g22 - g12 * g02) + g02 * (g01 * g12 - g11 * g02);
+            rankMetric = Mathf.Clamp01((float)(determinant / denominator));
+            return IsFinite(rankMetric);
+        }
+
+        static bool TryColumn(
+            int shoulderDof,
+            UpperLimbArmGeometry geometry,
+            UpperLimbRomProfile romProfile,
+            UpperLimbJointAngles current,
+            out Vector3 column)
+        {
+            column = Vector3.zero;
+            int jointIndex = shoulderDof;
+            float value = current.Get(jointIndex);
+            UpperLimbJointAngles plus = romProfile.Clamp(
+                current.With(jointIndex, value + FiniteDifferenceDeg), out _);
+            UpperLimbJointAngles minus = romProfile.Clamp(
+                current.With(jointIndex, value - FiniteDifferenceDeg), out _);
+            float deltaRad = (plus.Get(jointIndex) - minus.Get(jointIndex)) * Mathf.Deg2Rad;
+            if (Mathf.Abs(deltaRad) < 0.000001f ||
+                !UpperLimbKinematics.TryForward(geometry, plus, romProfile,
+                    out UpperLimbKinematicPose plusPose, out _) ||
+                !UpperLimbKinematics.TryForward(geometry, minus, romProfile,
+                    out UpperLimbKinematicPose minusPose, out _))
+                return false;
+
+            column = RotationVector(
+                plusPose.upperArmRotationBody * Quaternion.Inverse(minusPose.upperArmRotationBody)) / deltaRad;
+            return IsFinite(column);
+        }
+
+        static bool TrySolveSymmetric3x3(
+            double a00, double a01, double a02,
+            double a11, double a12, double a22,
+            double r0, double r1, double r2,
+            out double x0, out double x1, out double x2)
+        {
+            double c00 = a11 * a22 - a12 * a12;
+            double c01 = a02 * a12 - a01 * a22;
+            double c02 = a01 * a12 - a02 * a11;
+            double c11 = a00 * a22 - a02 * a02;
+            double c12 = a01 * a02 - a00 * a12;
+            double c22 = a00 * a11 - a01 * a01;
+            double determinant = a00 * c00 + a01 * c01 + a02 * c02;
+            if (double.IsNaN(determinant) || double.IsInfinity(determinant) || Math.Abs(determinant) < 1e-12)
+            {
+                x0 = x1 = x2 = 0.0;
+                return false;
+            }
+
+            x0 = (c00 * r0 + c01 * r1 + c02 * r2) / determinant;
+            x1 = (c01 * r0 + c11 * r1 + c12 * r2) / determinant;
+            x2 = (c02 * r0 + c12 * r1 + c22 * r2) / determinant;
+            return !double.IsNaN(x0) && !double.IsInfinity(x0) &&
+                   !double.IsNaN(x1) && !double.IsInfinity(x1) &&
+                   !double.IsNaN(x2) && !double.IsInfinity(x2);
+        }
+
+        static bool IsAtShoulderRomBoundary(
+            UpperLimbJointAngles joints, UpperLimbRomProfile rom, float toleranceDeg) =>
+            Mathf.Abs(joints.shoulderFlexionDeg - rom.shoulderFlexion.minDeg) <= toleranceDeg ||
+            Mathf.Abs(joints.shoulderFlexionDeg - rom.shoulderFlexion.maxDeg) <= toleranceDeg ||
+            Mathf.Abs(joints.shoulderAbductionDeg - rom.shoulderAbduction.minDeg) <= toleranceDeg ||
+            Mathf.Abs(joints.shoulderAbductionDeg - rom.shoulderAbduction.maxDeg) <= toleranceDeg ||
+            Mathf.Abs(joints.shoulderRotationDeg - rom.shoulderRotation.minDeg) <= toleranceDeg ||
+            Mathf.Abs(joints.shoulderRotationDeg - rom.shoulderRotation.maxDeg) <= toleranceDeg;
+
+        static Vector3 RotationVector(Quaternion rotation)
+        {
+            rotation = rotation.normalized;
+            if (rotation.w < 0f)
+                rotation = new Quaternion(-rotation.x, -rotation.y, -rotation.z, -rotation.w);
+            rotation.ToAngleAxis(out float angleDeg, out Vector3 axis);
+            if (angleDeg > 180f)
+                angleDeg -= 360f;
+            if (Mathf.Abs(angleDeg) < 0.0001f || axis.sqrMagnitude < 0.000001f)
+                return Vector3.zero;
+            return axis.normalized * (angleDeg * Mathf.Deg2Rad);
+        }
+
+        static bool IsRotation(Quaternion value) =>
+            IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z) && IsFinite(value.w) &&
+            value.x * value.x + value.y * value.y + value.z * value.z + value.w * value.w > 0.000001f;
+
+        static bool IsFinite(Vector3 value) => IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z);
+        static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
     }
 }

@@ -420,6 +420,189 @@ namespace Neuralife.VirtualHand.PlayTests
             });
         }
 
+        [UnityTest]
+        public IEnumerator AnatomicalShoulderChannelsDriveSavedBilateralRigThroughJointInputFrames()
+        {
+            GameObject prefab = Resources.Load<GameObject>(BodyResource);
+            Assert.IsNotNull(prefab, "The saved FirstPersonFullBody resource is required.");
+            _bodyObject = Object.Instantiate(prefab);
+            FullBodyPoseController body = _bodyObject.GetComponentInChildren<FullBodyPoseController>(true);
+            Assert.IsNotNull(body);
+            Assert.IsTrue(body.ApplyPose(FullBodyPoseController.PoseNaturalSeated));
+
+            _handRigObject = new GameObject("B2.AnatomicalShoulder.TestHandRig");
+            HandInputRouter router = _handRigObject.AddComponent<HandInputRouter>();
+            VirtualHandHost host = _handRigObject.AddComponent<VirtualHandHost>();
+            host.inputRouter = router;
+            Assert.IsTrue(BilateralUpperLimbRuntimeInstaller.TryInstall(
+                _bodyObject, _handRigObject, _handRigObject.transform,
+                out BilateralUpperLimbController runtime, out string installError), installError);
+            Assert.IsNotNull(runtime);
+            runtime.preventProxyPenetration = false;
+            runtime.maximumJointSpeedDegPerSecond = 1000f;
+            runtime.maximumJointAccelerationDegPerSecondSquared = 10000f;
+            yield return null;
+            yield return null;
+            Assert.IsTrue(runtime.IsReady);
+
+            Assert.IsTrue(body.TryGetUpperLimbGeometry(
+                SeatedHandSide.Left, out UpperLimbArmGeometry leftGeometry));
+            Assert.IsTrue(body.TryGetUpperLimbGeometry(
+                SeatedHandSide.Right, out UpperLimbArmGeometry rightGeometry));
+            UpperLimbRomProfile rom = runtime.romProfile;
+            UpperLimbAnatomicalFrameSet neutralLeftFrames = BuildFrames(SeatedHandSide.Left, Vector3.zero);
+            UpperLimbAnatomicalFrameSet neutralRightFrames = BuildFrames(SeatedHandSide.Right, Vector3.zero);
+            UpperLimbJointAngles leftNeutralJoints = runtime.LeftCurrent;
+            UpperLimbJointAngles rightNeutralJoints = runtime.RightCurrent;
+            Assert.IsTrue(UpperLimbAnatomicalElbowCalibration.TryCreate(
+                neutralLeftFrames, leftNeutralJoints, leftGeometry, rom,
+                out UpperLimbAnatomicalElbowCalibration leftCalibration, out string leftCalibrationError),
+                leftCalibrationError);
+            Assert.IsTrue(UpperLimbAnatomicalElbowCalibration.TryCreate(
+                neutralRightFrames, rightNeutralJoints, rightGeometry, rom,
+                out UpperLimbAnatomicalElbowCalibration rightCalibration, out string rightCalibrationError),
+                rightCalibrationError);
+
+            UpperLimbJointAngles leftRequested = leftNeutralJoints;
+            leftRequested.shoulderFlexionDeg = Mathf.Clamp(leftRequested.shoulderFlexionDeg + 27f,
+                rom.shoulderFlexion.minDeg, rom.shoulderFlexion.maxDeg);
+            leftRequested.shoulderAbductionDeg = Mathf.Clamp(leftRequested.shoulderAbductionDeg + 19f,
+                rom.shoulderAbduction.minDeg, rom.shoulderAbduction.maxDeg);
+            leftRequested.shoulderRotationDeg = Mathf.Clamp(leftRequested.shoulderRotationDeg - 13f,
+                rom.shoulderRotation.minDeg, rom.shoulderRotation.maxDeg);
+            Assert.IsTrue(UpperLimbKinematics.TryForward(leftGeometry, leftNeutralJoints, rom,
+                out UpperLimbKinematicPose leftNeutralPose, out bool leftNeutralClamped));
+            Assert.IsFalse(leftNeutralClamped);
+            Assert.IsTrue(UpperLimbKinematics.TryForward(leftGeometry, leftRequested, rom,
+                out UpperLimbKinematicPose leftRequestedPose, out bool leftRequestedClamped));
+            Assert.IsFalse(leftRequestedClamped);
+            Quaternion leftShoulderDelta = leftRequestedPose.upperArmRotationBody *
+                Quaternion.Inverse(leftNeutralPose.upperArmRotationBody);
+            UpperLimbAnatomicalFrameSet leftMovedFrames = CreateSegmentMotion(
+                neutralLeftFrames, leftShoulderDelta, Quaternion.identity);
+            Assert.IsTrue(leftCalibration.TryCreateJointInputFrame(
+                leftMovedFrames, 1, 1, 1.25d, "SyntheticShoulderClock",
+                out UpperLimbJointInputFrame leftInput,
+                out UpperLimbAnatomicalElbowMapResult leftMapped, out string leftMapError), leftMapError);
+            Assert.IsTrue(leftMapped.shoulderMapped);
+            Assert.That(leftMapped.shoulderOrientationResidualDeg, Is.LessThanOrEqualTo(0.25f));
+            Assert.That(leftMapped.jointAngles.shoulderFlexionDeg,
+                Is.EqualTo(leftRequested.shoulderFlexionDeg).Within(0.5f));
+            Assert.That(leftMapped.jointAngles.shoulderAbductionDeg,
+                Is.EqualTo(leftRequested.shoulderAbductionDeg).Within(0.5f));
+            Assert.That(leftMapped.jointAngles.shoulderRotationDeg,
+                Is.EqualTo(leftRequested.shoulderRotationDeg).Within(0.5f));
+
+            UpperLimbJointAngles rightRequested = rightNeutralJoints;
+            rightRequested.shoulderFlexionDeg = Mathf.Clamp(rightRequested.shoulderFlexionDeg + 21f,
+                rom.shoulderFlexion.minDeg, rom.shoulderFlexion.maxDeg);
+            rightRequested.shoulderAbductionDeg = Mathf.Clamp(rightRequested.shoulderAbductionDeg + 16f,
+                rom.shoulderAbduction.minDeg, rom.shoulderAbduction.maxDeg);
+            rightRequested.shoulderRotationDeg = Mathf.Clamp(rightRequested.shoulderRotationDeg - 11f,
+                rom.shoulderRotation.minDeg, rom.shoulderRotation.maxDeg);
+            Assert.IsTrue(UpperLimbKinematics.TryForward(rightGeometry, rightNeutralJoints, rom,
+                out UpperLimbKinematicPose rightNeutralPose, out bool rightNeutralClamped));
+            Assert.IsFalse(rightNeutralClamped);
+            Assert.IsTrue(UpperLimbKinematics.TryForward(rightGeometry, rightRequested, rom,
+                out UpperLimbKinematicPose rightRequestedPose, out bool rightRequestedClamped));
+            Assert.IsFalse(rightRequestedClamped);
+            Quaternion rightShoulderDelta = rightRequestedPose.upperArmRotationBody *
+                Quaternion.Inverse(rightNeutralPose.upperArmRotationBody);
+            UpperLimbAnatomicalFrameSet rightMovedFrames = CreateSegmentMotion(
+                neutralRightFrames, rightShoulderDelta, Quaternion.identity);
+            Assert.IsTrue(rightCalibration.TryCreateJointInputFrame(
+                rightMovedFrames, 1, 1, 1.25d, "SyntheticShoulderClock",
+                out UpperLimbJointInputFrame rightInput,
+                out UpperLimbAnatomicalElbowMapResult rightMapped, out string rightMapError), rightMapError);
+            Assert.IsTrue(rightMapped.shoulderMapped);
+
+            ArmSnapshot leftBefore = CaptureArm(body, SeatedHandSide.Left);
+            ArmSnapshot rightBefore = CaptureArm(body, SeatedHandSide.Right);
+            Assert.IsTrue(runtime.TrySetJointInputFrame(
+                leftInput, 5d, out UpperLimbJointAngles leftAccepted, out bool leftClamped),
+                runtime.LastAdmissionError);
+            Assert.IsFalse(leftClamped);
+            for (int i = 0; i < 90; i++)
+                yield return null;
+            ArmSnapshot leftAfterLeftInput = CaptureArm(body, SeatedHandSide.Left);
+            ArmSnapshot rightAfterLeftInput = CaptureArm(body, SeatedHandSide.Right);
+            Transform anatomicalBodySpace = body.bodySpace ? body.bodySpace : body.transform;
+            float leftActualRotationResidualDeg = Quaternion.Angle(
+                leftAfterLeftInput.upperRotation * Quaternion.Inverse(leftBefore.upperRotation),
+                anatomicalBodySpace.rotation * leftShoulderDelta * Quaternion.Inverse(anatomicalBodySpace.rotation));
+            float rightDriftDuringLeftM = MeasurePositionDrift(rightBefore, rightAfterLeftInput);
+            float rightRotationDriftDuringLeftDeg = MeasureRotationDrift(rightBefore, rightAfterLeftInput);
+            Assert.That(MeasurePositionDrift(leftBefore, leftAfterLeftInput), Is.GreaterThan(0.01f));
+            Assert.That(leftActualRotationResidualDeg, Is.LessThanOrEqualTo(3f));
+            Assert.That(rightDriftDuringLeftM, Is.LessThanOrEqualTo(PositionToleranceM));
+            Assert.That(rightRotationDriftDuringLeftDeg, Is.LessThanOrEqualTo(RotationToleranceDeg));
+            Assert.That(leftAccepted.shoulderFlexionDeg,
+                Is.EqualTo(leftMapped.jointAngles.shoulderFlexionDeg).Within(0.5f));
+
+            Assert.IsTrue(runtime.TrySetJointInputFrame(
+                rightInput, 5d, out UpperLimbJointAngles rightAccepted, out bool rightClamped),
+                runtime.LastAdmissionError);
+            Assert.IsFalse(rightClamped);
+            for (int i = 0; i < 90; i++)
+                yield return null;
+            ArmSnapshot leftAfterRightInput = CaptureArm(body, SeatedHandSide.Left);
+            ArmSnapshot rightAfterRightInput = CaptureArm(body, SeatedHandSide.Right);
+            float leftDriftDuringRightM = MeasurePositionDrift(leftAfterLeftInput, leftAfterRightInput);
+            float leftRotationDriftDuringRightDeg = MeasureRotationDrift(leftAfterLeftInput, leftAfterRightInput);
+            float rightActualRotationResidualDeg = Quaternion.Angle(
+                rightAfterRightInput.upperRotation * Quaternion.Inverse(rightBefore.upperRotation),
+                anatomicalBodySpace.rotation * rightShoulderDelta * Quaternion.Inverse(anatomicalBodySpace.rotation));
+            Assert.That(MeasurePositionDrift(rightBefore, rightAfterRightInput), Is.GreaterThan(0.01f));
+            Assert.That(rightActualRotationResidualDeg, Is.LessThanOrEqualTo(3f));
+            Assert.That(leftDriftDuringRightM, Is.LessThanOrEqualTo(PositionToleranceM));
+            Assert.That(leftRotationDriftDuringRightDeg, Is.LessThanOrEqualTo(RotationToleranceDeg));
+            Assert.That(rightAccepted.shoulderAbductionDeg,
+                Is.EqualTo(rightMapped.jointAngles.shoulderAbductionDeg).Within(0.5f));
+            Assert.That(Vector3.Distance(body.leftUpperArm.position, body.leftElbow.position),
+                Is.EqualTo(leftGeometry.upperArmLengthM).Within(PositionToleranceM));
+            Assert.That(Vector3.Distance(body.leftElbow.position, body.leftWrist.position),
+                Is.EqualTo(leftGeometry.forearmLengthM).Within(PositionToleranceM));
+            Assert.That(Vector3.Distance(body.rightUpperArm.position, body.rightElbow.position),
+                Is.EqualTo(rightGeometry.upperArmLengthM).Within(PositionToleranceM));
+            Assert.That(Vector3.Distance(body.rightElbow.position, body.rightWrist.position),
+                Is.EqualTo(rightGeometry.forearmLengthM).Within(PositionToleranceM));
+            Assert.IsTrue(runtime.TryGetMotionFrame(SeatedHandSide.Left, out UpperLimbMotionFrame leftMotion));
+            Assert.IsTrue(runtime.TryGetMotionFrame(SeatedHandSide.Right, out UpperLimbMotionFrame rightMotion));
+            Assert.AreEqual(UpperLimbInputProvenance.KinematicInference, leftMotion.provenance);
+            Assert.AreEqual(UpperLimbInputProvenance.KinematicInference, rightMotion.provenance);
+            Assert.AreEqual(SyntheticSourceId, leftMotion.sourceId);
+            Assert.AreEqual(SyntheticSourceId, rightMotion.sourceId);
+
+            const string shoulderScreenshotPath = "evidence/B2/anatomical-frames/shoulder-rig-runtime.png";
+            CaptureShoulderRigImage(body, shoulderScreenshotPath);
+            WriteShoulderEvidence(new ShoulderDriveEvidence
+            {
+                testName = nameof(AnatomicalShoulderChannelsDriveSavedBilateralRigThroughJointInputFrames),
+                bodyPrefabPath = BodyPrefabPath,
+                runtimeInstaller = nameof(BilateralUpperLimbRuntimeInstaller.TryInstall),
+                runtimeScreenshotPath = shoulderScreenshotPath,
+                syntheticFixture = true,
+                inputProvenance = UpperLimbInputProvenance.KinematicInference.ToString(),
+                sourceId = SyntheticSourceId,
+                leftOrientationResidualDeg = leftMapped.shoulderOrientationResidualDeg,
+                rightOrientationResidualDeg = rightMapped.shoulderOrientationResidualDeg,
+                leftActualUpperRotationResidualDeg = leftActualRotationResidualDeg,
+                rightActualUpperRotationResidualDeg = rightActualRotationResidualDeg,
+                leftJacobianRankMetric = leftMapped.shoulderJacobianRankMetric,
+                rightJacobianRankMetric = rightMapped.shoulderJacobianRankMetric,
+                leftSolverIterations = leftMapped.shoulderSolverIterations,
+                rightSolverIterations = rightMapped.shoulderSolverIterations,
+                leftMovingArmDisplacementM = MeasurePositionDrift(leftBefore, leftAfterLeftInput),
+                rightOppositeSideDriftDuringLeftInputM = rightDriftDuringLeftM,
+                rightMovingArmDisplacementM = MeasurePositionDrift(rightBefore, rightAfterRightInput),
+                leftOppositeSideDriftDuringRightInputM = leftDriftDuringRightM,
+                leftUpperArmLengthM = Vector3.Distance(body.leftUpperArm.position, body.leftElbow.position),
+                leftForearmLengthM = Vector3.Distance(body.leftElbow.position, body.leftWrist.position),
+                rightUpperArmLengthM = Vector3.Distance(body.rightUpperArm.position, body.rightElbow.position),
+                rightForearmLengthM = Vector3.Distance(body.rightElbow.position, body.rightWrist.position)
+            });
+        }
+
         [UnityTearDown]
         public IEnumerator TearDown()
         {
@@ -490,6 +673,32 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.IsTrue(UpperLimbAnatomicalFrameBuilder.TryBuild(
                 landmarks, out UpperLimbAnatomicalFrameSet frames, out string error), error);
             return frames;
+        }
+
+        static UpperLimbAnatomicalFrameSet CreateSegmentMotion(
+            UpperLimbAnatomicalFrameSet neutralFrames,
+            Quaternion humerusRotation,
+            Quaternion thoraxRotation)
+        {
+            return new UpperLimbAnatomicalFrameSet
+            {
+                schemaVersion = neutralFrames.schemaVersion,
+                side = neutralFrames.side,
+                calibrationId = neutralFrames.calibrationId,
+                sourceId = neutralFrames.sourceId,
+                sourceFrameId = neutralFrames.sourceFrameId,
+                calibrationPoseId = neutralFrames.calibrationPoseId,
+                evidenceReference = neutralFrames.evidenceReference,
+                provenance = neutralFrames.provenance,
+                syntheticFixture = neutralFrames.syntheticFixture,
+                humerusForearmReferenceAngleDeg = neutralFrames.humerusForearmReferenceAngleDeg,
+                thorax = RotateFrame(neutralFrames.thorax, thoraxRotation),
+                clavicle = neutralFrames.clavicle,
+                scapula = neutralFrames.scapula,
+                humerusOption1 = RotateFrame(neutralFrames.humerusOption1, humerusRotation),
+                humerus = RotateFrame(neutralFrames.humerus, humerusRotation),
+                forearm = RotateFrame(neutralFrames.forearm, humerusRotation)
+            };
         }
 
         static UpperLimbAnatomicalFrameSet CreateKnownElbowMotion(
@@ -600,6 +809,68 @@ namespace Neuralife.VirtualHand.PlayTests
             File.WriteAllText(path, JsonUtility.ToJson(evidence, true));
         }
 
+        static void WriteShoulderEvidence(ShoulderDriveEvidence evidence)
+        {
+            string path = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "evidence", "B2",
+                "anatomical-frames", "shoulder-jcs-playmode.json"));
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            File.WriteAllText(path, JsonUtility.ToJson(evidence, true));
+        }
+
+        static void CaptureShoulderRigImage(FullBodyPoseController body, string relativePath)
+        {
+            UnityEngine.Rendering.AmbientMode previousAmbientMode = RenderSettings.ambientMode;
+            Color previousAmbientLight = RenderSettings.ambientLight;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.72f, 0.74f, 0.78f, 1f);
+            Transform space = body.bodySpace ? body.bodySpace : body.transform;
+            Vector3 center = (body.leftUpperArm.position + body.rightUpperArm.position +
+                body.leftElbow.position + body.rightElbow.position) * 0.25f;
+            var cameraObject = new GameObject("B2.ShoulderEvidence.Camera");
+            Camera camera = cameraObject.AddComponent<Camera>();
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0.93f, 0.95f, 0.98f, 1f);
+            camera.orthographic = true;
+            camera.orthographicSize = 0.78f;
+            camera.aspect = 16f / 9f;
+            camera.nearClipPlane = 0.05f;
+            camera.farClipPlane = 8f;
+            camera.cullingMask = ~0;
+            camera.transform.position = center + space.forward * 2.5f;
+            camera.transform.rotation = Quaternion.LookRotation(center - camera.transform.position, space.up);
+
+            var lightObject = new GameObject("B2.ShoulderEvidence.Light");
+            Light keyLight = lightObject.AddComponent<Light>();
+            keyLight.type = LightType.Directional;
+            keyLight.intensity = 1.6f;
+            lightObject.transform.rotation = Quaternion.Euler(45f, -25f, 0f);
+
+            var renderTexture = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32);
+            renderTexture.antiAliasing = 4;
+            Assert.IsTrue(renderTexture.Create(), "The shoulder evidence render target must be created.");
+            camera.targetTexture = renderTexture;
+            camera.Render();
+
+            RenderTexture previousTarget = RenderTexture.active;
+            RenderTexture.active = renderTexture;
+            var image = new Texture2D(renderTexture.width, renderTexture.height, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0f, 0f, renderTexture.width, renderTexture.height), 0, 0);
+            image.Apply();
+            string absolutePath = Path.GetFullPath(Path.Combine(Application.dataPath, "..", relativePath));
+            Directory.CreateDirectory(Path.GetDirectoryName(absolutePath));
+            File.WriteAllBytes(absolutePath, image.EncodeToPNG());
+
+            RenderTexture.active = previousTarget;
+            camera.targetTexture = null;
+            renderTexture.Release();
+            Object.Destroy(image);
+            Object.Destroy(renderTexture);
+            Object.Destroy(cameraObject);
+            Object.Destroy(lightObject);
+            RenderSettings.ambientMode = previousAmbientMode;
+            RenderSettings.ambientLight = previousAmbientLight;
+        }
+
         [Serializable]
         sealed class PrefabDriveEvidence
         {
@@ -665,6 +936,34 @@ namespace Neuralife.VirtualHand.PlayTests
             public float rightMovingArmDisplacementM;
             public float leftOppositeSideDriftDuringRightInputM;
             public float leftOppositeSideRotationDriftDuringRightInputDeg;
+            public float leftUpperArmLengthM;
+            public float leftForearmLengthM;
+            public float rightUpperArmLengthM;
+            public float rightForearmLengthM;
+        }
+
+        [Serializable]
+        sealed class ShoulderDriveEvidence
+        {
+            public string testName;
+            public string bodyPrefabPath;
+            public string runtimeInstaller;
+            public string runtimeScreenshotPath;
+            public bool syntheticFixture;
+            public string inputProvenance;
+            public string sourceId;
+            public float leftOrientationResidualDeg;
+            public float rightOrientationResidualDeg;
+            public float leftActualUpperRotationResidualDeg;
+            public float rightActualUpperRotationResidualDeg;
+            public float leftJacobianRankMetric;
+            public float rightJacobianRankMetric;
+            public int leftSolverIterations;
+            public int rightSolverIterations;
+            public float leftMovingArmDisplacementM;
+            public float rightOppositeSideDriftDuringLeftInputM;
+            public float rightMovingArmDisplacementM;
+            public float leftOppositeSideDriftDuringRightInputM;
             public float leftUpperArmLengthM;
             public float leftForearmLengthM;
             public float rightUpperArmLengthM;
