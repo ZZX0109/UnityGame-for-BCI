@@ -73,7 +73,7 @@ Retargeter 的 XR Hands 契约使用 Wrist=1、Palm=2、LittleTip=26；数组长
 
 CSV 每侧有 21 条绑定记录、20 个唯一通道；拇指 MCP 通道绑到两个骨段。NativeRig ControlBinding 保存 bonePath、centered、influence，没有逐侧显式旋转轴。本次静态盘点不能证明左右侧的实际轴向、符号和姿态残差，需在实际 Prefab/场景验证。
 
-R20 的 FillControls 并未从 26 个关节独立估计 20 个自由度：拇指通道 0/1/2 复制同一 curl，通道 3 保留 fallback；其余手指的 MCP/PIP 使用同一 curl、DIP 是 0.9 倍；展开只从 index、ring、little 的关节方向计算，中指展开保留 fallback。当前可独立观测的主要是五个 curl 和三个展开值；拇指对掌和中指展开没有由此路径测量。
+R20 的 FillControls 并未从 26 个关节独立估计 20 个自由度：拇指通道 0/1/2 复制同一 curl，通道 3 保留 fallback；其余手指的 MCP/PIP 使用同一 curl、DIP 是 0.9 倍；展开只从 index、ring、little 的关节方向计算，中指展开保留 fallback。当前可独立观测的主要是五个 curl 和三个展开值；拇指对掌和中指展开没有由此路径测量。 SetSpread 还对角度取绝对值再归一化，因此三个已计算的展开通道丢失方向符号，只表达非负张开量，不能表示带符号的外展/内收输入。
 
 ## H05/H06 候选 SHA 对账
 
