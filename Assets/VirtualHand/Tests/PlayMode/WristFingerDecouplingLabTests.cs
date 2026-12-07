@@ -416,6 +416,51 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [UnityTest]
+        public IEnumerator NaNStabilityBand_Refused_NeverCompletes()
+        {
+            // hour2045: a NaN band makes `MaxFingerDriftDeg > band`
+            // always false — drift could never refuse and a drifted
+            // trial would complete. The config gate must refuse BEFORE
+            // scoring, with no state change.
+            _lab.SetNextSide(SeatedHandSide.Right);
+            yield return PoseBones(SeatedHandSide.Right, 17, 0);
+            Assert.That(_lab.CaptureFingerBaseline(), Is.True);
+            _lab.stabilityBandDeg = double.NaN;
+            yield return PoseBones(SeatedHandSide.Right, 0, 5.0);
+            Assert.That(_lab.EvaluateStability(0.1, out var refusal),
+                Is.False,
+                "a NaN stability band refuses the evaluation");
+            Assert.That(refusal, Is.EqualTo("invalid-stability-band"));
+            Assert.That(_lab.State(SeatedHandSide.Right),
+                Is.EqualTo(WristFingerDecouplingLab.StateReady),
+                "no state change: the trial did not complete");
+            Assert.That(_lab.Completions(SeatedHandSide.Right),
+                Is.EqualTo(0));
+        }
+
+        [UnityTest]
+        public IEnumerator NegativeProgressGoal_Refused_NeverCompletes()
+        {
+            // hour2045: a negative goal makes `progress >= goal` true on
+            // the FIRST sample — instant completion without motion. The
+            // config gate must refuse with no state change.
+            _lab.SetNextSide(SeatedHandSide.Right);
+            yield return PoseBones(SeatedHandSide.Right, 17, 0);
+            Assert.That(_lab.CaptureFingerBaseline(), Is.True);
+            _lab.wristProgressGoalDeg = -5.0;
+            yield return PoseBones(SeatedHandSide.Right, 0, 1.0);
+            Assert.That(_lab.EvaluateStability(0.1, out var refusal),
+                Is.False,
+                "a negative progress goal refuses the evaluation");
+            Assert.That(refusal, Is.EqualTo("invalid-progress-goal"));
+            Assert.That(_lab.State(SeatedHandSide.Right),
+                Is.EqualTo(WristFingerDecouplingLab.StateReady),
+                "no state change: the trial did not complete");
+            Assert.That(_lab.Completions(SeatedHandSide.Right),
+                Is.EqualTo(0));
+        }
+
+        [UnityTest]
         public IEnumerator Visual_SavedScene_Capture()
         {
             // review hour1915: both hands visible, readable (unclipped)

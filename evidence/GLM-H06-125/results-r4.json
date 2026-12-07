@@ -1,0 +1,87 @@
+{
+  "task": "GLM-H06-125",
+  "round": "r4",
+  "generated_utc": "2026-12-07T14:23:46.973859+00:00",
+  "suite": "Neuralife.VirtualHand.Tests.WristFingerDecouplingLabTests",
+  "platform": "PlayMode",
+  "unity": "2022.3.62f3c1 batchmode -runTests",
+  "summary": {
+    "total": 12,
+    "passed": 12,
+    "failed": 0
+  },
+  "acceptance_map": {
+    "NaNStabilityBand_Refused_NeverCompletes": "hour2045: a NaN band made every drift comparison false - the config gate now refuses BEFORE scoring (typed invalid-stability-band, no state change, 0 completions)",
+    "NegativeProgressGoal_Refused_NeverCompletes": "hour2045: a negative goal completed instantly - refused (typed invalid-progress-goal, no state change, 0 completions)",
+    "all other cases": "unchanged r3 suite stays green (per-frame sampling, whole-trial peak, echo refusal, duplicates, baseline mismatch, capture)"
+  },
+  "cases": [
+    {
+      "name": "BaselineBoneMismatch_Refused",
+      "result": "Passed",
+      "duration_s": 1.086
+    },
+    {
+      "name": "BetweenPresses_DriftSpike_IsCaught",
+      "result": "Passed",
+      "duration_s": 0.869
+    },
+    {
+      "name": "DriftSpike_ThenRecovery_NeverCompletes",
+      "result": "Passed",
+      "duration_s": 0.945
+    },
+    {
+      "name": "DuplicateCompletion_Refused",
+      "result": "Passed",
+      "duration_s": 0.865
+    },
+    {
+      "name": "InputEcho_NoActualMotion_CannotComplete",
+      "result": "Passed",
+      "duration_s": 0.836
+    },
+    {
+      "name": "InvalidDt_Refused",
+      "result": "Passed",
+      "duration_s": 0.818
+    },
+    {
+      "name": "MissingBaseline_And_ResetSide_TypedBehaviour",
+      "result": "Passed",
+      "duration_s": 0.838
+    },
+    {
+      "name": "NaNStabilityBand_Refused_NeverCompletes",
+      "result": "Passed",
+      "duration_s": 0.924
+    },
+    {
+      "name": "NegativeProgressGoal_Refused_NeverCompletes",
+      "result": "Passed",
+      "duration_s": 0.928
+    },
+    {
+      "name": "OppositeHand_And_FingerControls_Unouched",
+      "result": "Passed",
+      "duration_s": 0.857
+    },
+    {
+      "name": "UnseenPosture_StableDuringWristMotion_Completes",
+      "result": "Passed",
+      "duration_s": 1.134
+    },
+    {
+      "name": "Visual_SavedScene_Capture",
+      "result": "Passed",
+      "duration_s": 1.287
+    }
+  ],
+  "rework_fixes": [
+    "ConfigError() validates public stabilityBandDeg (refuse NaN/Inf/<=0 -> invalid-stability-band) and wristProgressGoalDeg (refuse NaN/Inf/<0 -> invalid-progress-goal) BEFORE any scoring in EvaluateStability",
+    "the r3 per-frame recorder honours the same gate: invalid config sets AutoRefusal instead of silently reporting none while drift comparisons are meaningless",
+    "two new counterexamples assert typed refusal + no state change + zero completions"
+  ],
+  "honesty": "actual Elena bone sampling and the no-patient-measurement framing are unchanged; software simulation only",
+  "capture": "evidence/GLM-H06-125/h06125-r2-scene.png (unchanged framing accepted in r3 review)"
+}

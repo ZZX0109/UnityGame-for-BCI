@@ -217,6 +217,25 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
             return true;
         }
 
+        /// <summary>r4 (review hour2045): config validation gate —
+        /// NaN/non-finite/out-of-range public config must refuse the
+        /// evaluation BEFORE any scoring happens: a NaN stability band
+        /// makes every drift comparison false (completion despite
+        /// drift) and a negative goal completes instantly. Returns an
+        /// error string or null when the config is usable.</summary>
+        public string ConfigError()
+        {
+            if (double.IsNaN(stabilityBandDeg) ||
+                double.IsInfinity(stabilityBandDeg) ||
+                stabilityBandDeg <= 0)
+                return "invalid-stability-band";
+            if (double.IsNaN(wristProgressGoalDeg) ||
+                double.IsInfinity(wristProgressGoalDeg) ||
+                wristProgressGoalDeg < 0)
+                return "invalid-progress-goal";
+            return null;
+        }
+
         /// <summary>(Spec function: EvaluateStability.) One evaluation
         /// step on the CURRENT side. A step counts as wrist motion only
         /// when the ACTUAL wrist bone moved (progress grows); the finger
@@ -230,6 +249,17 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
             if (!IsFinite(dt) || dt <= 0)
             {
                 refusal = "invalid-dt";
+                Side(_nextSide).LastRefusal = refusal;
+                return false;
+            }
+            // r4 (review hour2045): config validation BEFORE any scoring
+            // — a NaN stability band makes every drift comparison false
+            // (completion despite drift) and a negative goal completes
+            // instantly; refuse with no state change
+            var configError = ConfigError();
+            if (configError != null)
+            {
+                refusal = configError;
                 Side(_nextSide).LastRefusal = refusal;
                 return false;
             }
@@ -397,6 +427,15 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
                 var s = Side(side);
                 if (!s.HasBaseline || s.State == "complete")
                     continue;
+                // r4: the per-frame recorder honours the same config
+                // gate — a NaN band must not silently report "none"
+                var configError = ConfigError();
+                if (configError != null)
+                {
+                    s.AutoEvaluated = true;
+                    s.AutoRefusal = configError;
+                    continue;
+                }
                 var savedNext = _nextSide;
                 _nextSide = side;
                 if (SampleActualPose(out var drift, out var progress,
