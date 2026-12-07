@@ -1,0 +1,710 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+using Neuralife.VirtualHand;
+using UnityEngine;
+
+namespace Neuralife.VirtualHand.Diagnostics
+{
+    public sealed partial class AnatomicalHandResponseLab
+    {
+        const int MotionTraceChannelCount = 20;
+        const int DefaultMotionTraceFrameLimit = 1800;
+        const int MaxMotionTraceFrameLimit = 3600;
+
+        [Serializable]
+        public sealed class MotionTraceBundle
+        {
+            public string schema;
+            public string evidenceGrade;
+            public string interpretationLimit;
+            public string trialId;
+            public string targetedSide;
+            public int targetedControlChannel;
+            public int frameLimit;
+            public string capturedUtc;
+            public string unityVersion;
+            public string sceneName;
+            public string observationClock;
+            public string sourceClockRule;
+            public string coordinateAndUnitRule;
+            public string measurementLayer;
+            public string[] metricDefinitions;
+            public string[] unavailableMetrics;
+            public MotionTraceSideMetadata[] sides;
+            public MotionTraceFrame[] frames;
+        }
+
+        [Serializable]
+        public sealed class MotionTraceSideMetadata
+        {
+            public string side;
+            public string[] bonePaths;
+            public string[] targetBonePaths;
+            public MotionTraceControlBinding[] controlBindings;
+            public int boneCount;
+        }
+
+        [Serializable]
+        public sealed class MotionTraceControlBinding
+        {
+            public int control;
+            public string bonePath;
+            public bool centered;
+            public float influence;
+        }
+
+        [Serializable]
+        public sealed class MotionTraceFrame
+        {
+            public long frameIndex;
+            public double observedRealtimeS;
+            public double elapsedRealtimeS;
+            public float frameDeltaS;
+            public MotionTraceSideFrame left;
+            public MotionTraceSideFrame right;
+        }
+
+        [Serializable]
+        public sealed class MotionTraceSideFrame
+        {
+            public string side;
+            public bool snapshotAvailable;
+            public bool inputActive;
+            public bool routed;
+            public string source;
+            public string sourceId;
+            public string provenance;
+            public string lastRefusal;
+            public long epoch;
+            public long revision;
+            public long routedEpoch;
+            public long routedRevision;
+            public bool sourceSequenceAvailable;
+            public long sourceSequence;
+            public double sourceTimestampS;
+            public string sourceTimestampClockDomain;
+            public long productionWrites;
+            public bool hasWrist;
+            public float[] wristPositionM;
+            public float[] wristRotationXyzw;
+            public float[] composedControls20;
+            public float[] appliedControls20;
+            public float[] controlErrorByChannel20;
+            public bool controlErrorValid;
+            public int controlErrorDenominator;
+            public float controlErrorRmsNormalized;
+            public bool controlJitterValid;
+            public int controlJitterDenominator;
+            public float controlJitterRmsNormalizedPerSecond;
+            public bool isTargetSide;
+            public float targetBoneRotationDeltaRmsDeg;
+            public int targetBoneRotationDenominator;
+            public bool targetBoneRotationValid;
+            public float nonTargetBoneRotationDeltaRmsDeg;
+            public int nonTargetBoneRotationDenominator;
+            public bool nonTargetBoneRotationValid;
+            public bool oppositeHandControlDeviationValid;
+            public int oppositeHandControlDeviationDenominator;
+            public float oppositeHandControlDeviationRmsNormalized;
+            public float[] boneLocalRotationsXyzw;
+            public float[] boneLocalPositionsUnityUnits;
+            public float[] boneWorldPositionsUnityUnits;
+            public bool manualSynergyAvailable;
+            public int manualSynergyRank;
+            public bool manualSynergyBasisSynthetic;
+            public string manualSynergyBasisSha256;
+            public float[] manualSynergyCoefficients;
+            public bool trackedJointValidity26Available;
+            public bool[] trackedJointValidity26;
+            public int trackedJointValidityDenominator;
+            public bool fingertipTargetsAvailable;
+            public float[] fingertipTargetsWorldM;
+            public bool ikResultAvailable;
+            public string ikStatus;
+            public bool ikResidualAvailable;
+            public float[] fingertipResidualWorldM;
+        }
+
+        [SerializeField, Range(1, MaxMotionTraceFrameLimit)] int motionTraceFrameLimit = DefaultMotionTraceFrameLimit;
+
+        readonly List<MotionTraceFrame> _motionTraceFrames = new List<MotionTraceFrame>();
+        readonly float[][] _motionTraceBaselineControls = new float[2][];
+        readonly Quaternion[][] _motionTraceBaselineRotations = new Quaternion[2][];
+        readonly bool[][] _motionTraceTargetBoneMasks = new bool[2][];
+        readonly float[][] _motionTracePreviousControls = new float[2][];
+        readonly bool[] _motionTracePreviousRouteValid = new bool[2];
+        readonly long[] _motionTracePreviousEpoch = new long[2];
+        readonly string[] _motionTracePreviousSourceId = new string[2];
+        readonly AuthorizedHandInputSource[] _motionTracePreviousSource = new AuthorizedHandInputSource[2];
+
+        bool _motionTraceRecording;
+        bool _motionTracePanelExpanded;
+        string _motionTraceTrialId = "unpreset-motion-trial";
+        string _motionTraceStatus = string.Empty;
+        string _motionTraceLastPath = string.Empty;
+        string _motionTraceLastSha256 = string.Empty;
+        int _motionTraceTargetSideIndex;
+        int _motionTraceTargetControlChannel = -1;
+        long _motionTraceFrameIndex;
+        double _motionTraceStartedRealtimeS;
+
+        public bool IsMotionTraceRecording => _motionTraceRecording;
+        public int MotionTraceFrameCount => _motionTraceFrames.Count;
+        public string MotionTraceLastPath => _motionTraceLastPath;
+        public string MotionTraceLastSha256 => _motionTraceLastSha256;
+
+        /// <summary>
+        /// Starts read-only frame sampling of both actual Elena rigs. A channel
+        /// of -1 denotes a whole-hand stimulus such as synergy; 0..19 denotes a
+        /// single-channel trial. The method never submits input or writes bones.
+        /// </summary>
+        public bool TryBeginMotionTrace(string trialId, SeatedHandSide targetedSide,
+            int targetedControlChannel, out string error)
+        {
+            error = string.Empty;
+            if (_motionTraceRecording)
+                return TraceFail("A motion trace is already recording.", out error);
+            if (!_ready || _host == null)
+                return TraceFail("The existing Host, Router and Elena rigs are not ready.", out error);
+            if (!TrySideIndex(targetedSide, out int targetSideIndex))
+                return TraceFail("The target side must be Left or Right.", out error);
+            if (targetedControlChannel < -1 || targetedControlChannel >= MotionTraceChannelCount)
+                return TraceFail("The target control must be -1 (whole hand) or a channel in [0, 19].", out error);
+
+            for (int sideIndex = 0; sideIndex < 2; sideIndex++)
+            {
+                SeatedHandSide side = sideIndex == 0 ? SeatedHandSide.Left : SeatedHandSide.Right;
+                SideRig rig = _sides[sideIndex];
+                if (rig == null || !rig.Driver || rig.Bones == null || rig.Bones.Length == 0)
+                    return TraceFail("The " + side + " Elena rig is not bound to the existing driver.", out error);
+                if (!_host.TryGetAuthorizedInputSnapshot(side, out var snapshot) ||
+                    !snapshot.Active || snapshot.Epoch != snapshot.RoutedEpoch ||
+                    snapshot.Revision != snapshot.RoutedRevision)
+                    return TraceFail("The " + side + " side has no currently routed authorized frame.", out error);
+                if (!HasTraceControlFrame(snapshot.ComposedControls20) ||
+                    !HasTraceControlFrame(rig.Driver.LastControls))
+                    return TraceFail("The " + side + " side does not expose exactly 20 controls at the route and driver boundaries.", out error);
+            }
+
+            _motionTraceTargetSideIndex = targetSideIndex;
+            _motionTraceTargetControlChannel = targetedControlChannel;
+            _motionTraceFrames.Clear();
+            _motionTraceFrameIndex = 0;
+            _motionTraceStartedRealtimeS = Time.realtimeSinceStartupAsDouble;
+            _motionTraceLastPath = string.Empty;
+            _motionTraceLastSha256 = string.Empty;
+
+            for (int sideIndex = 0; sideIndex < 2; sideIndex++)
+            {
+                SideRig rig = _sides[sideIndex];
+                _motionTraceBaselineControls[sideIndex] = TraceClone(rig.Driver.LastControls);
+                _motionTraceBaselineRotations[sideIndex] = new Quaternion[rig.Bones.Length];
+                _motionTraceTargetBoneMasks[sideIndex] = new bool[rig.Bones.Length];
+                _motionTracePreviousControls[sideIndex] = null;
+                _motionTracePreviousRouteValid[sideIndex] = false;
+                _motionTracePreviousEpoch[sideIndex] = 0;
+                _motionTracePreviousSourceId[sideIndex] = string.Empty;
+                _motionTracePreviousSource[sideIndex] = default;
+
+                for (int boneIndex = 0; boneIndex < rig.Bones.Length; boneIndex++)
+                    _motionTraceBaselineRotations[sideIndex][boneIndex] = rig.Bones[boneIndex].Transform.localRotation;
+
+                if (sideIndex == targetSideIndex)
+                {
+                    BuildTargetBoneMask(rig, targetedControlChannel,
+                        _motionTraceTargetBoneMasks[sideIndex]);
+                    if (targetedControlChannel >= 0 &&
+                        !ContainsTrue(_motionTraceTargetBoneMasks[sideIndex]))
+                        return TraceFail("UNSUPPORTED: the selected control has no mapped Elena bone in this rig profile.", out error);
+                }
+            }
+
+            _motionTraceTrialId = string.IsNullOrWhiteSpace(trialId)
+                ? "unpreset-motion-trial" : trialId.Trim();
+            _motionTraceStatus = "Recording both Elena hands; vary only the declared target, then stop to export.";
+            _motionTraceRecording = true;
+            error = string.Empty;
+            return true;
+        }
+
+        /// <summary>Stops sampling and writes one hashed JSON trajectory under persistentDataPath.</summary>
+        public bool TryEndMotionTrace(out string jsonPath, out string sha256, out string error)
+        {
+            jsonPath = string.Empty;
+            sha256 = string.Empty;
+            error = string.Empty;
+            if (!_motionTraceRecording)
+                return TraceFail("No motion trace is recording.", out error);
+
+            _motionTraceRecording = false;
+            if (_motionTraceFrames.Count == 0)
+                return TraceFail("The trace stopped without any sampled frames.", out error);
+
+            try
+            {
+                var bundle = BuildMotionTraceBundle();
+                string root = Path.Combine(Application.persistentDataPath,
+                    "Neuralife", "HandMotionTraces");
+                Directory.CreateDirectory(root);
+                string safeTrial = SafeTraceFileName(_motionTraceTrialId);
+                string stamp = DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmssfff'Z'", CultureInfo.InvariantCulture);
+                string path = Path.Combine(root, "AnatomicalHandMotion-" + stamp + "-" + safeTrial + ".json");
+                File.WriteAllText(path, JsonUtility.ToJson(bundle, true), new UTF8Encoding(false));
+                sha256 = TraceFileSha256(path);
+                jsonPath = path;
+                _motionTraceLastPath = path;
+                _motionTraceLastSha256 = sha256;
+                _motionTraceStatus = "Saved " + path + " (SHA256 " + sha256 + ")";
+                error = string.Empty;
+                return true;
+            }
+            catch (Exception exception)
+            {
+                return TraceFail("Could not export the motion trace: " + exception.Message, out error);
+            }
+        }
+
+        void LateUpdate()
+        {
+            if (!_motionTraceRecording)
+                return;
+            if (_motionTraceFrames.Count >= Mathf.Clamp(motionTraceFrameLimit, 1, MaxMotionTraceFrameLimit))
+            {
+                if (TryEndMotionTrace(out _, out _, out string error))
+                    _motionTraceStatus = "Frame limit reached; " + _motionTraceStatus;
+                else
+                    _motionTraceStatus = error;
+                return;
+            }
+
+            double observed = Time.realtimeSinceStartupAsDouble;
+            double elapsed = Math.Max(0d, observed - _motionTraceStartedRealtimeS);
+            double delta = _motionTraceFrames.Count == 0
+                ? 0d : Math.Max(0d, observed - _motionTraceFrames[_motionTraceFrames.Count - 1].observedRealtimeS);
+            var frame = new MotionTraceFrame
+            {
+                frameIndex = _motionTraceFrameIndex++,
+                observedRealtimeS = observed,
+                elapsedRealtimeS = elapsed,
+                frameDeltaS = (float)delta,
+                left = CaptureMotionTraceSide(0, delta),
+                right = CaptureMotionTraceSide(1, delta),
+            };
+            _motionTraceFrames.Add(frame);
+        }
+
+        MotionTraceSideFrame CaptureMotionTraceSide(int sideIndex, double deltaS)
+        {
+            SeatedHandSide side = sideIndex == 0 ? SeatedHandSide.Left : SeatedHandSide.Right;
+            SideRig rig = _sides[sideIndex];
+            AuthorizedHandInputSnapshot snapshot = default;
+            bool snapshotAvailable = _host != null &&
+                _host.TryGetAuthorizedInputSnapshot(side, out snapshot);
+
+            float[] composed = snapshotAvailable ? TraceClone(snapshot.ComposedControls20) : Array.Empty<float>();
+            float[] applied = rig != null && rig.Driver ? TraceClone(rig.Driver.LastControls) : Array.Empty<float>();
+            bool routed = snapshotAvailable && snapshot.Active &&
+                snapshot.Epoch == snapshot.RoutedEpoch && snapshot.Revision == snapshot.RoutedRevision;
+
+            var sample = new MotionTraceSideFrame
+            {
+                side = side.ToString(),
+                snapshotAvailable = snapshotAvailable,
+                inputActive = snapshotAvailable && snapshot.Active,
+                routed = routed,
+                source = snapshotAvailable ? snapshot.Source.ToString() : string.Empty,
+                sourceId = snapshotAvailable ? snapshot.SourceId ?? string.Empty : string.Empty,
+                provenance = snapshotAvailable ? snapshot.Source.ToString() : "UNAVAILABLE",
+                lastRefusal = snapshotAvailable ? snapshot.LastRefusal.ToString() : "SNAPSHOT_UNAVAILABLE",
+                epoch = snapshotAvailable ? snapshot.Epoch : 0,
+                revision = snapshotAvailable ? snapshot.Revision : 0,
+                routedEpoch = snapshotAvailable ? snapshot.RoutedEpoch : 0,
+                routedRevision = snapshotAvailable ? snapshot.RoutedRevision : 0,
+                sourceSequenceAvailable = false,
+                sourceSequence = 0,
+                sourceTimestampS = snapshotAvailable ? snapshot.TimestampS : 0d,
+                sourceTimestampClockDomain = "UNDECLARED; do not subtract from observedRealtimeS",
+                productionWrites = snapshotAvailable ? snapshot.ProductionWrites : 0,
+                hasWrist = snapshotAvailable && snapshot.HasWrist,
+                wristPositionM = snapshotAvailable && snapshot.HasWrist
+                    ? TraceVector(snapshot.WristPositionM) : Array.Empty<float>(),
+                wristRotationXyzw = snapshotAvailable && snapshot.HasWrist
+                    ? TraceQuaternion(snapshot.WristRotationXyzw) : Array.Empty<float>(),
+                composedControls20 = composed,
+                appliedControls20 = applied,
+                controlErrorByChannel20 = new float[MotionTraceChannelCount],
+                targetBoneRotationDeltaRmsDeg = 0f,
+                nonTargetBoneRotationDeltaRmsDeg = 0f,
+                oppositeHandControlDeviationRmsNormalized = 0f,
+                trackedJointValidity26Available = false,
+                trackedJointValidity26 = Array.Empty<bool>(),
+                trackedJointValidityDenominator = 0,
+                fingertipTargetsAvailable = false,
+                fingertipTargetsWorldM = Array.Empty<float>(),
+                ikResultAvailable = false,
+                ikStatus = "NOT_EXPOSED_BY_CURRENT_LAB_SNAPSHOT",
+                ikResidualAvailable = false,
+                fingertipResidualWorldM = Array.Empty<float>(),
+            };
+
+            sample.controlErrorValid = routed && TryComputeControlError(
+                composed, applied, sample.controlErrorByChannel20,
+                out sample.controlErrorRmsNormalized,
+                out sample.controlErrorDenominator);
+
+            bool sameSourceEpoch = routed && _motionTracePreviousRouteValid[sideIndex] &&
+                snapshot.Epoch == _motionTracePreviousEpoch[sideIndex] &&
+                snapshot.Source == _motionTracePreviousSource[sideIndex] &&
+                string.Equals(snapshot.SourceId ?? string.Empty,
+                    _motionTracePreviousSourceId[sideIndex] ?? string.Empty, StringComparison.Ordinal);
+            sample.controlJitterValid = sameSourceEpoch && deltaS > 0d &&
+                TryComputeControlJitter(_motionTracePreviousControls[sideIndex], applied,
+                    deltaS, out sample.controlJitterRmsNormalizedPerSecond,
+                    out sample.controlJitterDenominator);
+
+            sample.isTargetSide = sideIndex == _motionTraceTargetSideIndex;
+            if (rig != null && rig.Bones != null)
+                CaptureBoneMotion(sample, sideIndex, rig);
+
+            if (sideIndex != _motionTraceTargetSideIndex &&
+                _motionTraceBaselineControls[sideIndex] != null)
+            {
+                sample.oppositeHandControlDeviationValid = TryComputeControlError(
+                    _motionTraceBaselineControls[sideIndex], applied, null,
+                    out sample.oppositeHandControlDeviationRmsNormalized,
+                    out sample.oppositeHandControlDeviationDenominator);
+            }
+
+            ManualSynergyInput synergy = _acceptedManualSynergyInput[sideIndex];
+            if (synergy != null)
+            {
+                sample.manualSynergyAvailable = true;
+                sample.manualSynergyRank = synergy.Rank;
+                sample.manualSynergyBasisSynthetic = synergy.IsSynthetic;
+                sample.manualSynergyBasisSha256 = synergy.BasisSha256 ?? string.Empty;
+                sample.manualSynergyCoefficients = TraceClone(synergy.Coefficients);
+            }
+            else
+            {
+                sample.manualSynergyAvailable = false;
+                sample.manualSynergyRank = 0;
+                sample.manualSynergyBasisSynthetic = false;
+                sample.manualSynergyBasisSha256 = string.Empty;
+                sample.manualSynergyCoefficients = Array.Empty<float>();
+            }
+
+            _motionTracePreviousControls[sideIndex] = TraceClone(applied);
+            _motionTracePreviousRouteValid[sideIndex] = routed;
+            _motionTracePreviousEpoch[sideIndex] = snapshotAvailable ? snapshot.Epoch : 0;
+            _motionTracePreviousSourceId[sideIndex] = snapshotAvailable ? snapshot.SourceId ?? string.Empty : string.Empty;
+            _motionTracePreviousSource[sideIndex] = snapshotAvailable
+                ? snapshot.Source : default;
+            return sample;
+        }
+
+        void CaptureBoneMotion(MotionTraceSideFrame sample, int sideIndex, SideRig rig)
+        {
+            int count = rig.Bones.Length;
+            sample.boneLocalRotationsXyzw = new float[count * 4];
+            sample.boneLocalPositionsUnityUnits = new float[count * 3];
+            sample.boneWorldPositionsUnityUnits = new float[count * 3];
+            double targetSquares = 0d, nonTargetSquares = 0d;
+            int targetCount = 0, nonTargetCount = 0;
+            bool[] targetMask = _motionTraceTargetBoneMasks[sideIndex];
+            Quaternion[] baseline = _motionTraceBaselineRotations[sideIndex];
+
+            for (int i = 0; i < count; i++)
+            {
+                Transform bone = rig.Bones[i].Transform;
+                Quaternion rotation = bone.localRotation;
+                Vector3 localPosition = bone.localPosition;
+                Vector3 worldPosition = bone.position;
+                int rotationOffset = i * 4;
+                int positionOffset = i * 3;
+                sample.boneLocalRotationsXyzw[rotationOffset] = rotation.x;
+                sample.boneLocalRotationsXyzw[rotationOffset + 1] = rotation.y;
+                sample.boneLocalRotationsXyzw[rotationOffset + 2] = rotation.z;
+                sample.boneLocalRotationsXyzw[rotationOffset + 3] = rotation.w;
+                sample.boneLocalPositionsUnityUnits[positionOffset] = localPosition.x;
+                sample.boneLocalPositionsUnityUnits[positionOffset + 1] = localPosition.y;
+                sample.boneLocalPositionsUnityUnits[positionOffset + 2] = localPosition.z;
+                sample.boneWorldPositionsUnityUnits[positionOffset] = worldPosition.x;
+                sample.boneWorldPositionsUnityUnits[positionOffset + 1] = worldPosition.y;
+                sample.boneWorldPositionsUnityUnits[positionOffset + 2] = worldPosition.z;
+
+                float angle = Quaternion.Angle(baseline[i], rotation);
+                if (!TraceIsFinite(angle)) continue;
+                if (targetMask != null && i < targetMask.Length && targetMask[i])
+                {
+                    targetSquares += angle * angle;
+                    targetCount++;
+                }
+                else
+                {
+                    nonTargetSquares += angle * angle;
+                    nonTargetCount++;
+                }
+            }
+
+            sample.targetBoneRotationDenominator = targetCount;
+            sample.targetBoneRotationValid = targetCount > 0;
+            sample.targetBoneRotationDeltaRmsDeg = targetCount > 0
+                ? (float)Math.Sqrt(targetSquares / targetCount) : 0f;
+            sample.nonTargetBoneRotationDenominator = nonTargetCount;
+            sample.nonTargetBoneRotationValid = nonTargetCount > 0;
+            sample.nonTargetBoneRotationDeltaRmsDeg = nonTargetCount > 0
+                ? (float)Math.Sqrt(nonTargetSquares / nonTargetCount) : 0f;
+        }
+
+        MotionTraceBundle BuildMotionTraceBundle()
+        {
+            var metadata = new MotionTraceSideMetadata[2];
+            for (int sideIndex = 0; sideIndex < 2; sideIndex++)
+            {
+                SideRig rig = _sides[sideIndex];
+                var paths = new string[rig.Bones.Length];
+                var targets = new List<string>();
+                var bindings = new List<MotionTraceControlBinding>();
+                bool[] targetMask = _motionTraceTargetBoneMasks[sideIndex];
+                for (int i = 0; i < rig.Bones.Length; i++)
+                {
+                    paths[i] = rig.Bones[i].Path;
+                    if (targetMask != null && i < targetMask.Length && targetMask[i])
+                        targets.Add(rig.Bones[i].Path);
+                }
+                if (rig.Driver.nativeProfile != null && rig.Driver.nativeProfile.bindings != null)
+                {
+                    for (int i = 0; i < rig.Driver.nativeProfile.bindings.Length; i++)
+                    {
+                        var binding = rig.Driver.nativeProfile.bindings[i];
+                        if (binding == null) continue;
+                        bindings.Add(new MotionTraceControlBinding
+                        {
+                            control = binding.control,
+                            bonePath = binding.bonePath,
+                            centered = binding.centered,
+                            influence = binding.influence,
+                        });
+                    }
+                }
+                metadata[sideIndex] = new MotionTraceSideMetadata
+                {
+                    side = sideIndex == 0 ? "Left" : "Right",
+                    bonePaths = paths,
+                    targetBonePaths = targets.ToArray(),
+                    controlBindings = bindings.ToArray(),
+                    boneCount = paths.Length,
+                };
+            }
+
+            return new MotionTraceBundle
+            {
+                schema = "neuralife.anatomical-hand.motion-trace.v1",
+                evidenceGrade = "SOFTWARE_ELENA_SCENE",
+                interpretationLimit = "Software scene trace; not optical-device, human, patient, or clinical measurement.",
+                trialId = _motionTraceTrialId,
+                targetedSide = _motionTraceTargetSideIndex == 0 ? "Left" : "Right",
+                targetedControlChannel = _motionTraceTargetControlChannel,
+                frameLimit = Mathf.Clamp(motionTraceFrameLimit, 1, MaxMotionTraceFrameLimit),
+                capturedUtc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture),
+                unityVersion = Application.unityVersion,
+                sceneName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name,
+                observationClock = "Time.realtimeSinceStartupAsDouble; seconds from Unity process start",
+                sourceClockRule = "Router source timestamp is retained verbatim; clock domain is undeclared, so latency is not inferred by subtraction.",
+                coordinateAndUnitRule = "Bone rotations are local XYZW quaternions; bone local/world positions use Unity units; wrist positions use the snapshot's meters field. No conversion is inferred. Router controls are normalized [0,1].",
+                measurementLayer = "VirtualHandHost authorized snapshot / HandInputRouter composed 20 controls / HandRigDriver.LastControls and actual Elena Transform readback, sampled in LateUpdate.",
+                metricDefinitions = new[]
+                {
+                    "controlErrorRmsNormalized: RMS(composedControls20 - appliedControls20) on an authorized routed frame; denominator = finite paired channels, maximum 20; Router-to-Driver boundary.",
+                    "controlJitterRmsNormalizedPerSecond: RMS(frame-to-frame applied control difference / observed frame delta seconds); denominator = finite paired channel differences, maximum 20; Driver output.",
+                    "targetBoneRotationDeltaRmsDeg: RMS geodesic local rotation change from trace-start baseline for bones bound to the selected channel; denominator = bound bones; actual rig readback.",
+                    "nonTargetBoneRotationDeltaRmsDeg: RMS geodesic local rotation change from trace-start baseline for bones not bound to the selected channel; denominator = unbound bones; actual rig readback.",
+                    "oppositeHandControlDeviationRmsNormalized: RMS opposite-hand applied controls from trace-start baseline; denominator = finite channels, maximum 20; bilateral output.",
+                },
+                unavailableMetrics = new[]
+                {
+                    "26-joint validity and source sequence are not exposed by the current authorized snapshot.",
+                    "Fingertip targets/residuals and IK reachable/unreachable status are not exposed by this lab snapshot.",
+                    "Latency is not calculated because source and observation clock domains are not declared as shared.",
+                    "Synergy coefficients are recorded when present, but decoded-target error is not separately estimated.",
+                },
+                sides = metadata,
+                frames = _motionTraceFrames.ToArray(),
+            };
+        }
+
+        void DrawMotionTraceControls()
+        {
+            _motionTracePanelExpanded = GUILayout.Toggle(_motionTracePanelExpanded,
+                _motionTraceRecording ? "MOTION TRACE • RECORDING" : "Motion quality trace",
+                "Button");
+            if (!_motionTracePanelExpanded)
+                return;
+
+            GUILayout.BeginVertical(GUI.skin.box);
+            GUILayout.Label("Start before the motion. Change only the declared side/target, then stop to export.");
+            GUILayout.Label("Frame cap: " + Mathf.Clamp(motionTraceFrameLimit, 1, MaxMotionTraceFrameLimit).ToString(CultureInfo.InvariantCulture));
+            _motionTraceTrialId = GUILayout.TextField(_motionTraceTrialId, 64);
+            _motionTraceTargetSideIndex = GUILayout.Toolbar(_motionTraceTargetSideIndex,
+                new[] { "LEFT TARGET", "RIGHT TARGET" });
+            GUILayout.BeginHorizontal();
+            bool wholeHand = _motionTraceTargetControlChannel < 0;
+            wholeHand = GUILayout.Toggle(wholeHand, "Whole hand / synergy", "Button");
+            if (wholeHand)
+                _motionTraceTargetControlChannel = -1;
+            else
+            {
+                if (_motionTraceTargetControlChannel < 0) _motionTraceTargetControlChannel = 0;
+                GUILayout.Label("Channel " + _motionTraceTargetControlChannel, GUILayout.Width(90f));
+                _motionTraceTargetControlChannel = Mathf.Clamp(Mathf.RoundToInt(
+                    GUILayout.HorizontalSlider(_motionTraceTargetControlChannel, 0f, 19f)), 0, 19);
+            }
+            GUILayout.EndHorizontal();
+
+            if (!_motionTraceRecording)
+            {
+                if (GUILayout.Button("Start bilateral frame recording"))
+                {
+                    SeatedHandSide side = _motionTraceTargetSideIndex == 0
+                        ? SeatedHandSide.Left : SeatedHandSide.Right;
+                    if (!TryBeginMotionTrace(_motionTraceTrialId, side,
+                        _motionTraceTargetControlChannel, out string error))
+                        _motionTraceStatus = error;
+                }
+            }
+            else
+            {
+                GUILayout.Label("Frames: " + _motionTraceFrames.Count.ToString(CultureInfo.InvariantCulture));
+                if (GUILayout.Button("Stop and export hashed trace"))
+                {
+                    if (!TryEndMotionTrace(out _, out _, out string error))
+                        _motionTraceStatus = error;
+                }
+            }
+            if (!string.IsNullOrEmpty(_motionTraceStatus))
+                GUILayout.Label(_motionTraceStatus, GUI.skin.box);
+            if (!string.IsNullOrEmpty(_motionTraceLastPath))
+                GUILayout.Label("Last trace SHA256: " + _motionTraceLastSha256);
+            GUILayout.EndVertical();
+        }
+
+        public static bool TryComputeControlError(float[] target, float[] actual,
+            float[] errorByChannel, out float rms, out int denominator)
+        {
+            rms = 0f;
+            denominator = 0;
+            if (!HasTraceControlFrame(target) || !HasTraceControlFrame(actual) ||
+                (errorByChannel != null && errorByChannel.Length != MotionTraceChannelCount))
+                return false;
+
+            double squares = 0d;
+            for (int channel = 0; channel < MotionTraceChannelCount; channel++)
+            {
+                float difference = target[channel] - actual[channel];
+                if (!TraceIsFinite(difference)) continue;
+                if (errorByChannel != null) errorByChannel[channel] = difference;
+                squares += difference * difference;
+                denominator++;
+            }
+            if (denominator == 0) return false;
+            rms = (float)Math.Sqrt(squares / denominator);
+            return TraceIsFinite(rms);
+        }
+
+        public static bool TryComputeControlJitter(float[] previous, float[] current,
+            double deltaSeconds, out float rmsPerSecond, out int denominator)
+        {
+            rmsPerSecond = 0f;
+            denominator = 0;
+            if (!HasTraceControlFrame(previous) || !HasTraceControlFrame(current) ||
+                double.IsNaN(deltaSeconds) || double.IsInfinity(deltaSeconds) || deltaSeconds <= 0d)
+                return false;
+
+            double squares = 0d;
+            for (int channel = 0; channel < MotionTraceChannelCount; channel++)
+            {
+                double rate = (current[channel] - previous[channel]) / deltaSeconds;
+                if (double.IsNaN(rate) || double.IsInfinity(rate)) continue;
+                squares += rate * rate;
+                denominator++;
+            }
+            if (denominator == 0) return false;
+            rmsPerSecond = (float)Math.Sqrt(squares / denominator);
+            return TraceIsFinite(rmsPerSecond);
+        }
+
+        bool TraceFail(string message, out string error)
+        {
+            error = message;
+            _motionTraceStatus = message;
+            return false;
+        }
+
+        static void BuildTargetBoneMask(SideRig rig, int targetChannel, bool[] mask)
+        {
+            if (targetChannel < 0)
+            {
+                for (int i = 0; i < mask.Length; i++) mask[i] = true;
+                return;
+            }
+            if (rig.Driver.nativeProfile == null || rig.Driver.nativeProfile.bindings == null)
+                return;
+            for (int bindingIndex = 0; bindingIndex < rig.Driver.nativeProfile.bindings.Length; bindingIndex++)
+            {
+                var binding = rig.Driver.nativeProfile.bindings[bindingIndex];
+                if (binding == null || binding.control != targetChannel)
+                    continue;
+                for (int boneIndex = 0; boneIndex < rig.Bones.Length; boneIndex++)
+                    if (string.Equals(rig.Bones[boneIndex].Path, binding.bonePath, StringComparison.Ordinal))
+                        mask[boneIndex] = true;
+            }
+        }
+
+        static bool ContainsTrue(bool[] values)
+        {
+            if (values == null) return false;
+            for (int i = 0; i < values.Length; i++)
+                if (values[i]) return true;
+            return false;
+        }
+
+        static bool HasTraceControlFrame(float[] values) =>
+            values != null && values.Length == MotionTraceChannelCount;
+
+        static float[] TraceClone(float[] values) =>
+            values == null ? Array.Empty<float>() : (float[])values.Clone();
+
+        static float[] TraceVector(Vector3 value) => new[] { value.x, value.y, value.z };
+
+        static float[] TraceQuaternion(Quaternion value) =>
+            new[] { value.x, value.y, value.z, value.w };
+
+        static bool TraceIsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+
+        static string SafeTraceFileName(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return "trial";
+            char[] invalid = Path.GetInvalidFileNameChars();
+            var chars = value.ToCharArray();
+            for (int i = 0; i < chars.Length; i++)
+                if (Array.IndexOf(invalid, chars[i]) >= 0 || char.IsWhiteSpace(chars[i])) chars[i] = '-';
+            return new string(chars);
+        }
+
+        static string TraceFileSha256(string path)
+        {
+            using (var sha = SHA256.Create())
+            using (var stream = File.OpenRead(path))
+            {
+                byte[] hash = sha.ComputeHash(stream);
+                var builder = new StringBuilder(hash.Length * 2);
+                for (int i = 0; i < hash.Length; i++) builder.Append(hash[i].ToString("x2", CultureInfo.InvariantCulture));
+                return builder.ToString();
+            }
+        }
+    }
+}

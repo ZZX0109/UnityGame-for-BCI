@@ -10,6 +10,49 @@ namespace Neuralife.VirtualHand.Tests
         static readonly int[] Triangle = { 0, 1, 2 };
 
         [Test]
+        public void MotionTrace_ControlErrorUsesFinitePairsAndDeclaresItsDenominator()
+        {
+            var target = new float[20];
+            var applied = new float[20];
+            var perChannel = new float[20];
+            target[0] = 1f;
+            target[1] = 0.5f;
+            target[2] = float.NaN;
+            applied[0] = 0.5f;
+            applied[1] = 0.5f;
+
+            bool valid = AnatomicalHandResponseLab.TryComputeControlError(
+                target, applied, perChannel, out float rms, out int denominator);
+
+            Assert.That(valid, Is.True);
+            Assert.That(denominator, Is.EqualTo(19), "the NaN pair must not enter the denominator");
+            Assert.That(rms, Is.EqualTo(Mathf.Sqrt(0.25f / 19f)).Within(1e-6f));
+            Assert.That(perChannel[0], Is.EqualTo(0.5f).Within(1e-6f));
+            Assert.That(perChannel[1], Is.EqualTo(0f).Within(1e-6f));
+        }
+
+        [Test]
+        public void MotionTrace_JitterIsNormalizedControlRateAndRejectsZeroTime()
+        {
+            var previous = new float[20];
+            var current = new float[20];
+            previous[1] = 0.5f;
+            current[0] = 0.5f;
+            current[1] = 0.5f;
+            previous[2] = float.NaN;
+
+            bool valid = AnatomicalHandResponseLab.TryComputeControlJitter(
+                previous, current, 0.5d, out float rmsPerSecond, out int denominator);
+
+            Assert.That(valid, Is.True);
+            Assert.That(denominator, Is.EqualTo(19));
+            Assert.That(rmsPerSecond, Is.EqualTo(Mathf.Sqrt(1f / 19f)).Within(1e-6f));
+            Assert.That(AnatomicalHandResponseLab.TryComputeControlJitter(
+                previous, current, 0d, out _, out _), Is.False,
+                "a zero-duration interval cannot produce a jitter rate");
+        }
+
+        [Test]
         public void ManualSynergyBasisProducesBoundedTwentyControlPose()
         {
             TextAsset asset = Resources.Load<TextAsset>("Control/H15SyntheticBasis");

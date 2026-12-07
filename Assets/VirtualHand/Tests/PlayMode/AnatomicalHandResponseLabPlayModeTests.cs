@@ -326,6 +326,8 @@ namespace Neuralife.VirtualHand.PlayTests
                     "refused input must not partially alter left draft channel " + channel);
             }
 
+            Assert.That(lab.TryBeginMotionTrace("manual-synergy", SeatedHandSide.Left,
+                -1, out string traceStartError), Is.True, traceStartError);
             Assert.That(lab.TryApplyManualSynergyCoefficients(SeatedHandSide.Left, coefficients), Is.True, lab.Status);
             yield return WaitUntil(() => lab.TryGetAcceptedRevision(SeatedHandSide.Left, out long revision) &&
                                          revision > revisionBefore && HasRoutedManual(host, SeatedHandSide.Left), 8f);
@@ -336,6 +338,40 @@ namespace Neuralife.VirtualHand.PlayTests
                 "decoded coefficients must reach the existing HandRigDriver path");
             Assert.That(ControlsNear(rightDriver.LastControls, rightBefore, 0.001f), Is.True,
                 "left-hand synergy input must leave the right controls unchanged");
+            yield return null;
+            yield return null;
+            Assert.That(lab.TryEndMotionTrace(out string tracePath, out string traceSha256,
+                out string traceEndError), Is.True, traceEndError);
+            Assert.That(File.Exists(tracePath), Is.True);
+            Assert.That(traceSha256, Has.Length.EqualTo(64));
+            TestContext.WriteLine("MOTION_TRACE_JSON=" + tracePath);
+            TestContext.WriteLine("MOTION_TRACE_SHA256=" + traceSha256);
+            var motionTrace = JsonUtility.FromJson<AnatomicalHandResponseLab.MotionTraceBundle>(
+                File.ReadAllText(tracePath));
+            Assert.That(motionTrace.schema, Is.EqualTo("neuralife.anatomical-hand.motion-trace.v1"));
+            Assert.That(motionTrace.evidenceGrade, Is.EqualTo("SOFTWARE_ELENA_SCENE"));
+            Assert.That(motionTrace.targetedSide, Is.EqualTo("Left"));
+            Assert.That(motionTrace.targetedControlChannel, Is.EqualTo(-1));
+            Assert.That(motionTrace.sides, Has.Length.EqualTo(2));
+            Assert.That(motionTrace.sides[0].controlBindings, Is.Not.Empty,
+                "the trajectory must carry the left control-to-bone mapping");
+            Assert.That(motionTrace.sides[1].controlBindings, Is.Not.Empty,
+                "the trajectory must carry the right control-to-bone mapping");
+            Assert.That(motionTrace.frames.Length, Is.GreaterThanOrEqualTo(3));
+            var lastTraceFrame = motionTrace.frames[motionTrace.frames.Length - 1];
+            Assert.That(lastTraceFrame.left.routed, Is.True);
+            Assert.That(lastTraceFrame.left.source, Is.EqualTo(AuthorizedHandInputSource.Manual.ToString()));
+            Assert.That(lastTraceFrame.left.manualSynergyAvailable, Is.True);
+            Assert.That(lastTraceFrame.left.manualSynergyCoefficients, Is.EqualTo(coefficients));
+            Assert.That(lastTraceFrame.left.appliedControls20, Has.Length.EqualTo(20));
+            Assert.That(lastTraceFrame.left.boneLocalRotationsXyzw.Length, Is.GreaterThan(0));
+            Assert.That(lastTraceFrame.left.controlErrorValid, Is.True);
+            Assert.That(lastTraceFrame.left.controlErrorDenominator, Is.EqualTo(20));
+            Assert.That(lastTraceFrame.right.oppositeHandControlDeviationValid, Is.True);
+            Assert.That(lastTraceFrame.right.oppositeHandControlDeviationDenominator, Is.EqualTo(20));
+            Assert.That(lastTraceFrame.right.oppositeHandControlDeviationRmsNormalized, Is.LessThan(0.001f));
+            Assert.That(lastTraceFrame.left.trackedJointValidity26Available, Is.False);
+            Assert.That(lastTraceFrame.left.ikResultAvailable, Is.False);
             Assert.That(lab.TryGetAppliedWristPose(SeatedHandSide.Left,
                 out Vector3 leftWristAfter, out Quaternion leftWristRotationAfter), Is.True);
             Assert.That(Vector3.Distance(leftWristAfter, leftWristBefore), Is.LessThan(0.001f));

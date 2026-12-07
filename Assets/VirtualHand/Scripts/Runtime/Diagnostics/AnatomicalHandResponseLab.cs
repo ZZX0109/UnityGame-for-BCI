@@ -305,6 +305,8 @@ namespace Neuralife.VirtualHand.Diagnostics
 
         void OnDisable()
         {
+            if (_motionTraceRecording)
+                TryEndMotionTrace(out _, out _, out _);
             if (_host != null && _grant != null)
             {
                 _host.EndAuthorizedInput(_grant, SeatedHandSide.Left);
@@ -1334,6 +1336,7 @@ namespace Neuralife.VirtualHand.Diagnostics
                 TryCapturePose(out _);
             showBoneAxes = GUILayout.Toggle(showBoneAxes, "Bone axes", "Button", GUILayout.Width(100f));
             GUILayout.EndHorizontal();
+            DrawMotionTraceControls();
             _selectedSideIndex = GUILayout.Toolbar(_selectedSideIndex, new[] { "LEFT HAND", "RIGHT HAND" });
             SeatedHandSide selectedSide = _selectedSideIndex == 0 ? SeatedHandSide.Left : SeatedHandSide.Right;
             GUILayout.BeginHorizontal();
