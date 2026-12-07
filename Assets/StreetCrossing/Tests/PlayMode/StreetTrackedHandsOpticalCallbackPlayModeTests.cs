@@ -1,16 +1,21 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Reflection;
 using NUnit.Framework;
 using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.Body;
+using Neuralife.VirtualHand.UpperLimb;
 using StreetCrossing.Integration;
 using Unity.Collections;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.XR.Hands;
 using UnityEngine.XR.Hands.ProviderImplementation;
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
 
 namespace StreetCrossing.Tests.PlayMode
 {
@@ -25,6 +30,8 @@ namespace StreetCrossing.Tests.PlayMode
         const string HandTrackingFeatureType = "UnityEngine.XR.Hands.OpenXR.HandTracking";
 
         GameObject _body;
+        GameObject _handsInstance;
+        GameObject _playerRoot;
         Transform _trackingSpace;
         XRHandSubsystem _subsystem;
         FieldInfo _handTrackingSubsystemField;
@@ -32,7 +39,15 @@ namespace StreetCrossing.Tests.PlayMode
         StreetTrackedHands _trackedHands;
         HandGestureRecognizer _recognizer;
         FullBodyPoseController _poseController;
+        BilateralUpperLimbController _runtimeController;
+        ControllerHandPair _handPair;
+        HandInputRouter _router;
+        UpperLimbHandPoseProvider _upperLimbProvider;
         HandRigDriver _leftDriver, _rightDriver;
+        bool _ownsBody;
+        bool _ownsHandsInstance;
+        bool _ownsPlayerRoot;
+        bool _ownsTrackedHands;
         float _previousCaptureDeltaTime;
         bool _captureDeltaTimeOverridden;
 
@@ -113,6 +128,371 @@ namespace StreetCrossing.Tests.PlayMode
                 "the left hand should recover from fresh optical samples");
         }
 
+#if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator OpticalCallbackRunsThroughBilateralControllerAndExistingHandRouter()
+        {
+            CreateSyntheticSubsystem();
+            _previousCaptureDeltaTime = Time.captureDeltaTime;
+            Time.captureDeltaTime = 1f / 60f;
+            _captureDeltaTimeOverridden = true;
+
+            GameObject bodyPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                StreetCrossingFullBodyBinding.BodyPrefabPath);
+            GameObject handsPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab");
+            Assert.IsNotNull(bodyPrefab, "The shipping Game03 full-body prefab is required.");
+            Assert.IsNotNull(handsPrefab, "The existing FirstPersonHands prefab is required.");
+
+            _playerRoot = new GameObject("B1 shared first-person player root");
+            _ownsPlayerRoot = true;
+            _playerRoot.transform.SetPositionAndRotation(
+                new Vector3(0.6f, 0f, -0.8f), Quaternion.Euler(0f, 27f, 0f));
+            _body = UnityEngine.Object.Instantiate(bodyPrefab);
+            _ownsBody = true;
+            _body.transform.SetParent(_playerRoot.transform, false);
+            _body.transform.localPosition = Vector3.zero;
+            _body.transform.localRotation = Quaternion.identity;
+            _poseController = _body.GetComponentInChildren<FullBodyPoseController>(true);
+            Assert.IsNotNull(_poseController);
+            Assert.IsTrue(_poseController.ApplyPose(FullBodyPoseController.PoseDesktopHandsVisible));
+            ElenaWristAligner.HealBody(_body.transform);
+
+            foreach (HandRigDriver driver in _body.GetComponentsInChildren<HandRigDriver>(true))
+            {
+                Assert.IsTrue(driver && driver.CacheBones(),
+                    "Both embedded Elena hand rigs must resolve their finger bones.");
+                if (driver.IsMirrored) _leftDriver = driver;
+                else _rightDriver = driver;
+            }
+            Assert.IsNotNull(_leftDriver);
+            Assert.IsNotNull(_rightDriver);
+
+            _handsInstance = UnityEngine.Object.Instantiate(handsPrefab);
+            _ownsHandsInstance = true;
+            _handsInstance.transform.SetParent(_playerRoot.transform, false);
+            _handsInstance.transform.localPosition = Vector3.zero;
+            _handsInstance.transform.localRotation = Quaternion.identity;
+            _handsInstance.transform.localScale = Vector3.one;
+            _handPair = _handsInstance.GetComponent<ControllerHandPair>();
+            _router = _handsInstance.GetComponent<HandInputRouter>();
+            Assert.IsNotNull(_handsInstance.GetComponent<VirtualHandHost>());
+            Assert.IsNotNull(_router);
+            Assert.IsNotNull(_handPair);
+
+            var originObject = new GameObject("B1 synthetic optical tracking origin");
+            _trackingSpace = originObject.transform;
+            _trackingSpace.SetPositionAndRotation(
+                new Vector3(2.4f, 1.2f, -1.1f), Quaternion.Euler(0f, -41f, 0f));
+
+            Assert.IsTrue(BilateralUpperLimbRuntimeInstaller.TryInstall(
+                    _body, _handsInstance, _handsInstance.transform,
+                    out _runtimeController, out string installError), installError);
+            Assert.IsNotNull(_runtimeController);
+            _runtimeController.preventProxyPenetration = false;
+            _runtimeController.applyNaturalSeatedPoseOnStart = true;
+            _runtimeController.maximumJointSpeedDegPerSecond = 1000f;
+            _runtimeController.maximumJointAccelerationDegPerSecondSquared = 10000f;
+
+            _trackedHands = _body.AddComponent<StreetTrackedHands>();
+            _ownsTrackedHands = true;
+            _trackedHands.useTrackedControllerFallback = false;
+            _trackedHands.controlSmoothingSeconds = 0.016f;
+            _trackedHands.Bind(_poseController, _trackingSpace);
+
+            yield return null;
+            yield return null;
+            Assert.IsTrue(_runtimeController.IsReady, _runtimeController.LastAdmissionError);
+            _upperLimbProvider = _handsInstance.GetComponent<UpperLimbHandPoseProvider>();
+            Assert.IsNotNull(_upperLimbProvider,
+                "The runtime must add its hand provider to the existing host.");
+            Assert.AreEqual(1, _handsInstance.GetComponentsInChildren<VirtualHandHost>(true).Length);
+            Assert.AreEqual(1, _handsInstance.GetComponentsInChildren<HandInputRouter>(true).Length);
+            Assert.AreEqual(1, _handsInstance.GetComponentsInChildren<UpperLimbHandPoseProvider>(true).Length);
+
+            Vector3 leftStart = _poseController.leftWrist.position;
+            Vector3 rightStart = _poseController.rightWrist.position;
+            Vector3 leftTarget = leftStart - _body.transform.right * 0.015f;
+            Vector3 rightTarget = rightStart + _body.transform.right * 0.015f;
+            SetSyntheticHands(leftTarget, rightStart, fist: false);
+            for (int i = 0; i < 60; i++)
+            {
+                _subsystem.TryUpdateHands(XRHandSubsystem.UpdateType.Dynamic);
+                yield return null;
+            }
+
+            Assert.AreEqual(StreetTrackedHands.InputSource.OpticalHandTracking, _trackedHands.LeftSource);
+            Assert.AreEqual(StreetTrackedHands.InputSource.OpticalHandTracking, _trackedHands.RightSource);
+            AssertTrackedWristOwner(SeatedHandSide.Left);
+            AssertTrackedWristOwner(SeatedHandSide.Right);
+            Assert.Less(Vector3.Distance(_poseController.leftWrist.position, leftTarget), 0.012f,
+                "The bilateral solver should drive the saved left wrist to its callback target.");
+            Assert.Less(Vector3.Distance(_poseController.rightWrist.position, rightStart), 0.003f,
+                "The unchanged right target should not drift during left optical motion.");
+
+            leftStart = _poseController.leftWrist.position;
+            rightStart = _poseController.rightWrist.position;
+            leftTarget = leftStart;
+            rightTarget = rightStart + _body.transform.right * 0.015f;
+            SetSyntheticHands(leftTarget, rightTarget, fist: false);
+            for (int i = 0; i < 60; i++)
+            {
+                _subsystem.TryUpdateHands(XRHandSubsystem.UpdateType.Dynamic);
+                yield return null;
+            }
+
+            AssertTrackedWristOwner(SeatedHandSide.Left);
+            AssertTrackedWristOwner(SeatedHandSide.Right);
+            Assert.Less(Vector3.Distance(_poseController.rightWrist.position, rightTarget), 0.012f,
+                "The bilateral solver should drive the saved right wrist to its callback target.");
+            Assert.Less(Vector3.Distance(_poseController.leftWrist.position, leftTarget), 0.003f,
+                "The unchanged left target should not drift during right optical motion.");
+
+            SetSyntheticHands(leftTarget, rightTarget, fist: true);
+            for (int i = 0; i < 20; i++)
+            {
+                _subsystem.TryUpdateHands(XRHandSubsystem.UpdateType.Dynamic);
+                yield return null;
+            }
+            Assert.AreSame(_upperLimbProvider, _router.ActiveProviderLeft,
+                "The existing router must select the shared provider for the left callback.");
+            Assert.AreSame(_upperLimbProvider, _router.ActiveProviderRight,
+                "The existing router must select the shared provider for the right callback.");
+            Assert.IsTrue(_upperLimbProvider.TryGetSample(SeatedHandSide.Left,
+                out UpperLimbHandPoseProvider.Sample leftHandSample));
+            Assert.IsTrue(_upperLimbProvider.TryGetSample(SeatedHandSide.Right,
+                out UpperLimbHandPoseProvider.Sample rightHandSample));
+            Assert.AreEqual(UpperLimbInputProvenance.SensorMeasured, leftHandSample.provenance);
+            Assert.AreEqual(UpperLimbInputProvenance.SensorMeasured, rightHandSample.provenance);
+            float leftIndexFistCurl = _upperLimbProvider.GetPose(SeatedHandSide.Left)[4];
+            float rightMiddleFistCurl = _upperLimbProvider.GetPose(SeatedHandSide.Right)[8];
+            Assert.Greater(leftIndexFistCurl, 0.75f,
+                "OpenXR finger joints should reach the existing left-hand router as a fist pose.");
+            Assert.Greater(rightMiddleFistCurl, 0.75f,
+                "OpenXR finger joints should reach the existing right-hand router as a fist pose.");
+            int hiddenEmbeddedHandRendererCount = SetEmbeddedHandRenderersVisible(_body, false);
+            Assert.Greater(hiddenEmbeddedHandRendererCount, 0,
+                "Routed first-person hands must replace, not overlap, the body's embedded hands.");
+            float leftRoutedWristResidualM = Vector3.Distance(_handPair.leftWrist.transform.position,
+                _poseController.leftWrist.position);
+            float rightRoutedWristResidualM = Vector3.Distance(_handPair.rightWrist.transform.position,
+                _poseController.rightWrist.position);
+            Assert.Less(leftRoutedWristResidualM, 0.001f);
+            Assert.Less(rightRoutedWristResidualM, 0.001f);
+
+            StreetTrackedHandsSyntheticProvider.Left = null;
+            StreetTrackedHandsSyntheticProvider.Right = BuildAnatomicalHand(
+                SeatedHandSide.Right, rightTarget, fist: false);
+            for (int i = 0; i < 3; i++)
+            {
+                _subsystem.TryUpdateHands(XRHandSubsystem.UpdateType.Dynamic);
+                yield return null;
+            }
+            Assert.AreEqual(StreetTrackedHands.InputSource.NaturalRest, _trackedHands.LeftSource);
+            bool rightContinuedDuringLeftLoss =
+                _trackedHands.RightSource == StreetTrackedHands.InputSource.OpticalHandTracking;
+            Assert.IsTrue(rightContinuedDuringLeftLoss,
+                "Loss on the left must not interrupt fresh right optical input.");
+
+            SetSyntheticHands(leftTarget, rightTarget, fist: false);
+            for (int i = 0; i < 8; i++)
+            {
+                _subsystem.TryUpdateHands(XRHandSubsystem.UpdateType.Dynamic);
+                yield return null;
+            }
+            Assert.AreEqual(StreetTrackedHands.InputSource.OpticalHandTracking, _trackedHands.LeftSource,
+                "A fresh callback should reclaim the left input after one-sided loss.");
+            float leftIndexRecoveredOpen = _upperLimbProvider.GetPose(SeatedHandSide.Left)[4];
+            float rightMiddleRecoveredOpen = _upperLimbProvider.GetPose(SeatedHandSide.Right)[8];
+            Assert.Less(leftIndexRecoveredOpen, 0.25f,
+                "Fresh open-hand input should restore the left finger pose after recovery.");
+            Assert.Less(rightMiddleRecoveredOpen, 0.25f,
+                "Fresh open-hand input should keep the right finger pose open after recovery.");
+            AssertTrackedWristOwner(SeatedHandSide.Left);
+            AssertTrackedWristOwner(SeatedHandSide.Right);
+
+            var evidence = new B1OpticalRuntimeEvidence
+            {
+                schemaVersion = 1,
+                unityVersion = Application.unityVersion,
+                graphicsDeviceType = SystemInfo.graphicsDeviceType.ToString(),
+                simulatedSoftwareOnly = true,
+                inputSubsystem = "Synthetic XRHandSubsystem through OpenXR HandTracking callback slot",
+                bodyPrefabPath = StreetCrossingFullBodyBinding.BodyPrefabPath,
+                handsPrefabPath = "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab",
+                hostCount = _handsInstance.GetComponentsInChildren<VirtualHandHost>(true).Length,
+                routerCount = _handsInstance.GetComponentsInChildren<HandInputRouter>(true).Length,
+                providerCount = _handsInstance.GetComponentsInChildren<UpperLimbHandPoseProvider>(true).Length,
+                embeddedHandRenderersHidden = hiddenEmbeddedHandRendererCount > 0,
+                hiddenEmbeddedHandRendererCount = hiddenEmbeddedHandRendererCount,
+                leftInputSource = _trackedHands.LeftSource.ToString(),
+                rightInputSource = _trackedHands.RightSource.ToString(),
+                leftWristTargetWorldM = leftTarget,
+                rightWristTargetWorldM = rightTarget,
+                leftWristActualWorldM = _poseController.leftWrist.position,
+                rightWristActualWorldM = _poseController.rightWrist.position,
+                leftWristResidualM = Vector3.Distance(leftTarget, _poseController.leftWrist.position),
+                rightWristResidualM = Vector3.Distance(rightTarget, _poseController.rightWrist.position),
+                leftProviderSelected = ReferenceEquals(_upperLimbProvider, _router.ActiveProviderLeft),
+                rightProviderSelected = ReferenceEquals(_upperLimbProvider, _router.ActiveProviderRight),
+                leftIndexFistCurl = leftIndexFistCurl,
+                rightMiddleFistCurl = rightMiddleFistCurl,
+                leftIndexRecoveredOpen = leftIndexRecoveredOpen,
+                rightMiddleRecoveredOpen = rightMiddleRecoveredOpen,
+                leftRoutedWristResidualM = leftRoutedWristResidualM,
+                rightRoutedWristResidualM = rightRoutedWristResidualM,
+                leftLossRecovered = _trackedHands.LeftSource == StreetTrackedHands.InputSource.OpticalHandTracking,
+                rightContinuedDuringLeftLoss = rightContinuedDuringLeftLoss,
+                capturePath = "evidence/B1/scene-runtime/openxr-bilateral-e2e.png"
+            };
+            string outputRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            string jsonPath = Path.Combine(outputRoot,
+                "evidence/B1/scene-runtime/openxr-bilateral-e2e.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(jsonPath));
+            File.WriteAllText(jsonPath, JsonUtility.ToJson(evidence, true),
+                new System.Text.UTF8Encoding(false));
+            CaptureArmComposition(_poseController,
+                Path.Combine(outputRoot, evidence.capturePath));
+        }
+
+        void AssertTrackedWristOwner(SeatedHandSide side)
+        {
+            Assert.IsTrue(_runtimeController.TryGetWristTargetInputMetadata(
+                side, out UpperLimbInputProvenance provenance, out string sourceId));
+            Assert.AreEqual(UpperLimbInputProvenance.SensorMeasured, provenance);
+            Assert.AreEqual("Neuralife.StreetTrackedHands.OpenXR", sourceId);
+        }
+
+        static void CaptureArmComposition(FullBodyPoseController body, string path)
+        {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
+                return;
+            const int width = 1280;
+            const int height = 720;
+            Transform bodySpace = body.bodySpace ? body.bodySpace : body.transform;
+            Vector3 center = (body.leftUpperArm.position + body.rightUpperArm.position +
+                body.leftWrist.position + body.rightWrist.position) * 0.25f;
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            GameObject cameraObject = new GameObject("B1 OpenXR end-to-end evidence camera");
+            GameObject lightObject = new GameObject("B1 OpenXR end-to-end evidence light");
+            Camera camera = cameraObject.AddComponent<Camera>();
+            Light light = lightObject.AddComponent<Light>();
+            var target = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32);
+            Texture2D image = null;
+            RenderTexture previous = RenderTexture.active;
+            RenderTexture previousTarget = camera.targetTexture;
+            UnityEngine.Rendering.AmbientMode previousAmbientMode = RenderSettings.ambientMode;
+            Color previousAmbientLight = RenderSettings.ambientLight;
+            Color previousAmbientSky = RenderSettings.ambientSkyColor;
+            Color previousAmbientEquator = RenderSettings.ambientEquatorColor;
+            Color previousAmbientGround = RenderSettings.ambientGroundColor;
+            try
+            {
+                RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+                RenderSettings.ambientSkyColor = new Color(0.48f, 0.52f, 0.60f);
+                RenderSettings.ambientEquatorColor = new Color(0.34f, 0.34f, 0.38f);
+                RenderSettings.ambientGroundColor = new Color(0.20f, 0.20f, 0.23f);
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = new Color(0.08f, 0.10f, 0.14f, 1f);
+                camera.fieldOfView = 48f;
+                camera.aspect = width / (float)height;
+                camera.nearClipPlane = 0.05f;
+                camera.farClipPlane = 20f;
+                camera.cullingMask = ~0;
+                camera.transform.position = center + bodySpace.forward * 1.25f + bodySpace.up * 0.04f;
+                camera.transform.rotation = Quaternion.LookRotation(center - camera.transform.position, bodySpace.up);
+                light.type = LightType.Directional;
+                light.intensity = 1.8f;
+                light.transform.rotation = Quaternion.Euler(35f, -30f, 0f);
+                camera.targetTexture = target;
+                camera.Render();
+                RenderTexture.active = target;
+                image = new Texture2D(width, height, TextureFormat.RGB24, false);
+                image.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                image.Apply();
+                File.WriteAllBytes(path, image.EncodeToPNG());
+            }
+            finally
+            {
+                camera.targetTexture = previousTarget;
+                RenderTexture.active = previous;
+                RenderSettings.ambientMode = previousAmbientMode;
+                RenderSettings.ambientLight = previousAmbientLight;
+                RenderSettings.ambientSkyColor = previousAmbientSky;
+                RenderSettings.ambientEquatorColor = previousAmbientEquator;
+                RenderSettings.ambientGroundColor = previousAmbientGround;
+                UnityEngine.Object.DestroyImmediate(cameraObject);
+                UnityEngine.Object.DestroyImmediate(lightObject);
+                if (image) UnityEngine.Object.DestroyImmediate(image);
+                target.Release();
+                UnityEngine.Object.DestroyImmediate(target);
+            }
+        }
+
+        static int SetEmbeddedHandRenderersVisible(GameObject body, bool visible)
+        {
+            int count = 0;
+            string[] handRoots = { "ElenaHand_L", "ElenaHand_R" };
+            Transform[] transforms = body.GetComponentsInChildren<Transform>(true);
+            for (int side = 0; side < handRoots.Length; side++)
+            {
+                Transform handRoot = null;
+                for (int i = 0; i < transforms.Length; i++)
+                {
+                    if (transforms[i].name == handRoots[side])
+                    {
+                        handRoot = transforms[i];
+                        break;
+                    }
+                }
+                if (!handRoot) continue;
+                Renderer[] renderers = handRoot.GetComponentsInChildren<Renderer>(true);
+                for (int i = 0; i < renderers.Length; i++)
+                {
+                    renderers[i].enabled = visible;
+                    count++;
+                }
+            }
+            return count;
+        }
+
+        [Serializable]
+        sealed class B1OpticalRuntimeEvidence
+        {
+            public int schemaVersion;
+            public string unityVersion;
+            public string graphicsDeviceType;
+            public bool simulatedSoftwareOnly;
+            public string inputSubsystem;
+            public string bodyPrefabPath;
+            public string handsPrefabPath;
+            public int hostCount;
+            public int routerCount;
+            public int providerCount;
+            public bool embeddedHandRenderersHidden;
+            public int hiddenEmbeddedHandRendererCount;
+            public string leftInputSource;
+            public string rightInputSource;
+            public Vector3 leftWristTargetWorldM;
+            public Vector3 rightWristTargetWorldM;
+            public Vector3 leftWristActualWorldM;
+            public Vector3 rightWristActualWorldM;
+            public float leftWristResidualM;
+            public float rightWristResidualM;
+            public bool leftProviderSelected;
+            public bool rightProviderSelected;
+            public float leftIndexFistCurl;
+            public float rightMiddleFistCurl;
+            public float leftIndexRecoveredOpen;
+            public float rightMiddleRecoveredOpen;
+            public float leftRoutedWristResidualM;
+            public float rightRoutedWristResidualM;
+            public bool leftLossRecovered;
+            public bool rightContinuedDuringLeftLoss;
+            public string capturePath;
+        }
+#endif
+
         void CreateSyntheticSubsystem()
         {
             string id = "neuralife.street.hands-test." + Guid.NewGuid().ToString("N");
@@ -165,9 +545,11 @@ namespace StreetCrossing.Tests.PlayMode
 
             var originObject = new GameObject("Synthetic tracking origin");
             _trackingSpace = originObject.transform;
+            _ownsBody = true;
             _trackingSpace.SetPositionAndRotation(new Vector3(2.4f, 1.2f, -1.1f), Quaternion.Euler(0f, -41f, 0f));
 
             _trackedHands = _body.AddComponent<StreetTrackedHands>();
+            _ownsTrackedHands = true;
             _trackedHands.useTrackedControllerFallback = false;
             _trackedHands.controlSmoothingSeconds = 0.016f;
             _trackedHands.Bind(_poseController, _trackingSpace);
@@ -276,16 +658,34 @@ namespace StreetCrossing.Tests.PlayMode
                 Time.captureDeltaTime = _previousCaptureDeltaTime;
                 _captureDeltaTimeOverridden = false;
             }
+            if (_ownsTrackedHands && _trackedHands)
+                _trackedHands.enabled = false;
             if (_handTrackingSubsystemField != null)
                 _handTrackingSubsystemField.SetValue(null, _previousHandTrackingSubsystem);
             StreetTrackedHandsSyntheticProvider.Left = StreetTrackedHandsSyntheticProvider.Right = null;
-            if (_body) UnityEngine.Object.Destroy(_body);
+            if (_ownsTrackedHands && _trackedHands) UnityEngine.Object.Destroy(_trackedHands);
+            if (_ownsHandsInstance && _handsInstance) UnityEngine.Object.Destroy(_handsInstance);
+            if (_ownsBody && _body) UnityEngine.Object.Destroy(_body);
+            if (_ownsPlayerRoot && _playerRoot) UnityEngine.Object.Destroy(_playerRoot);
             if (_trackingSpace) UnityEngine.Object.Destroy(_trackingSpace.gameObject);
             if (_subsystem != null)
             {
                 if (_subsystem.running) _subsystem.Stop();
                 _subsystem.Destroy();
             }
+            _body = null;
+            _handsInstance = null;
+            _trackedHands = null;
+            _trackingSpace = null;
+            _runtimeController = null;
+            _handPair = null;
+            _router = null;
+            _upperLimbProvider = null;
+            _leftDriver = _rightDriver = null;
+            _ownsBody = false;
+            _ownsHandsInstance = false;
+            _ownsPlayerRoot = false;
+            _ownsTrackedHands = false;
             yield return null;
         }
 
