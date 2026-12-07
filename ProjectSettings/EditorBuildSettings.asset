@@ -13,6 +13,4 @@ EditorBuildSettings:
     guid: 8675aed9bc7489d4fa636dcbb6dd872b
   m_configObjects:
     com.unity.xr.management.loader_settings: {fileID: 11400000, guid: 28a7eb0e6c44eb24eb55e5bd4119c83f, type: 2}
-    com.unity.xr.openxr.settings4: {fileID: 11400000, guid: da54d11d6b969ea459be62e5971f8999, type: 2}  - enabled: 1
-    path: Assets/VirtualHand/Scenes/Diagnostics/ThumbOppositionContactLab.unity
-    guid: 910050da03623044b9160a39eba4e94d
+    com.unity.xr.openxr.settings4: {fileID: 11400000, guid: da54d11d6b969ea459be62e5971f8999, type: 2}

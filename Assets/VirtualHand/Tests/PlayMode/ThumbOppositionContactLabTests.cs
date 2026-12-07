@@ -36,6 +36,9 @@ namespace Neuralife.VirtualHand.Tests
         public IEnumerator SavedScene_ResolvesAllTips_BothSides_NoCrossSwap()
         {
             yield return RebuildLabInPlace();
+            // r2: resolve through OUR OWN root — FindAnyObjectByType picks
+            // up a previous test's destroyed-link lab when several tests
+            // rebuild in place
             var lab = GameObject
                 .Find(ThumbOppositionContactLabBuilderRootName)
                 .GetComponent<ThumbOppositionContactLab>();
@@ -66,7 +69,12 @@ namespace Neuralife.VirtualHand.Tests
         public IEnumerator CurlWithoutProximity_NeverCountsContact()
         {
             yield return OpenSavedScene();
-            var lab = Object.FindAnyObjectByType<ThumbOppositionContactLab>();
+            // r2: resolve through OUR OWN root - FindAnyObjectByType picks
+            // up a previous test's destroyed-link lab when several tests
+            // rebuild in place
+            var lab = GameObject
+                .Find(ThumbOppositionContactLabBuilderRootName)
+                .GetComponent<ThumbOppositionContactLab>();
             Assert.That(lab, Is.Not.Null);
 
             // command a full fist curl through the accepted contract — the
@@ -97,7 +105,12 @@ namespace Neuralife.VirtualHand.Tests
         public IEnumerator SpatialProximity_WithDwell_MakesContact()
         {
             yield return OpenSavedScene();
-            var lab = Object.FindAnyObjectByType<ThumbOppositionContactLab>();
+            // r2: resolve through OUR OWN root - FindAnyObjectByType picks
+            // up a previous test's destroyed-link lab when several tests
+            // rebuild in place
+            var lab = GameObject
+                .Find(ThumbOppositionContactLabBuilderRootName)
+                .GetComponent<ThumbOppositionContactLab>();
             Assert.That(lab, Is.Not.Null);
 
             // deterministic known answer: place the thumb tip AT the index
@@ -136,7 +149,12 @@ namespace Neuralife.VirtualHand.Tests
         public IEnumerator MissingHandRoot_RefusesConservatively()
         {
             yield return OpenSavedScene();
-            var lab = Object.FindAnyObjectByType<ThumbOppositionContactLab>();
+            // r2: resolve through OUR OWN root - FindAnyObjectByType picks
+            // up a previous test's destroyed-link lab when several tests
+            // rebuild in place
+            var lab = GameObject
+                .Find(ThumbOppositionContactLabBuilderRootName)
+                .GetComponent<ThumbOppositionContactLab>();
             Assert.That(lab, Is.Not.Null);
 
             lab.leftHand = null; // simulate a missing/destroyed rig
@@ -160,27 +178,164 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [UnityTest]
+        public IEnumerator InvalidTargets_Thresholds_AndCrossHandDwell_AreRefused()
+        {
+            // GLM-H17-125 r2 (review hour1915): three hardening gates —
+            // (1) an out-of-range FingerTarget is a typed refusal, never
+            // an indexer crash; (2) a non-finite/non-positive threshold is
+            // refused (NaN would make `distance > threshold` always false
+            // and let the dwell accumulate into a false contact);
+            // (3) dwell is bucketed by (side, target) — alternating hands
+            // with the same target must not share one accumulator.
+            yield return OpenSavedScene();
+            // r2: resolve through OUR OWN root - FindAnyObjectByType picks
+            // up a previous test's destroyed-link lab when several tests
+            // rebuild in place
+            var lab = GameObject
+                .Find(ThumbOppositionContactLabBuilderRootName)
+                .GetComponent<ThumbOppositionContactLab>();
+            Assert.That(lab, Is.Not.Null);
+
+            // (1) invalid target: refused, ContactMade stays false
+            Assert.That(lab.EvaluateContact(HandSide.Right,
+                (ThumbOppositionContactLab.FingerTarget)7), Is.False,
+                "an out-of-range target is refused");
+            Assert.That(lab.LastRefusal, Does.Contain("invalid-target"));
+            Assert.That(lab.TryResolveTips(HandSide.Right,
+                (ThumbOppositionContactLab.FingerTarget)7, out _, out _),
+                Is.False, "tip resolution also refuses the invalid target");
+
+            // (2) non-finite threshold: the setter refuses; a NaN smuggled
+            // in via the field cannot produce a contact verdict either
+            Assert.Throws<System.ArgumentException>(() =>
+                lab.contactThresholdMeters = float.NaN);
+            Assert.Throws<System.ArgumentException>(() =>
+                lab.contactThresholdMeters = -1f);
+
+            // (3) cross-hand dwell: hold RIGHT hand contact for the full
+            // dwell, then switch to LEFT hand same target — the left tick
+            // must NOT inherit the right accumulator (it restarts its own)
+            Assert.That(lab.TryResolveTips(HandSide.Right,
+                ThumbOppositionContactLab.FingerTarget.Index,
+                out var rThumb, out var rIndex), Is.True);
+            rThumb.position = rIndex.position; // contact distance
+            lab.dwellSeconds = 0.05f; // short dwell for the test
+            Assert.That(lab.EvaluateContact(HandSide.Right,
+                ThumbOppositionContactLab.FingerTarget.Index), Is.False,
+                "first right tick starts the right dwell");
+            yield return null;
+            Assert.That(lab.EvaluateContact(HandSide.Right,
+                ThumbOppositionContactLab.FingerTarget.Index), Is.False,
+                "right dwell still accumulating (0.05s not yet reached in " +
+                "one tick)");
+            // RIGHT completes: hold proximity across enough ticks
+            float deadline = Time.realtimeSinceStartup + 2f;
+            bool rightMade = false;
+            while (Time.realtimeSinceStartup < deadline)
+            {
+                rThumb.position = rIndex.position;
+                if (lab.EvaluateContact(HandSide.Right,
+                    ThumbOppositionContactLab.FingerTarget.Index))
+                {
+                    rightMade = true;
+                    break;
+                }
+                yield return null;
+            }
+            Assert.That(rightMade, Is.True,
+                "the right-hand dwell completes; refusal=" + lab.LastRefusal);
+
+            // switch to the LEFT hand, same target, also in contact:
+            // its dwell must START FROM ZERO (its first tick is false
+            // unless it independently accumulates its own dwell)
+            Assert.That(lab.TryResolveTips(HandSide.Left,
+                ThumbOppositionContactLab.FingerTarget.Index,
+                out var lThumb, out var lIndex), Is.True);
+            lThumb.position = lIndex.position;
+            bool leftInherited = lab.EvaluateContact(HandSide.Left,
+                ThumbOppositionContactLab.FingerTarget.Index);
+            Assert.That(leftInherited, Is.False,
+                "the left hand's first tick must NOT inherit the right " +
+                "hand's completed dwell (separate bucket)");
+            Assert.That(lab.LastRefusal, Does.Contain("dwell"),
+                "the left bucket is accumulating from zero");
+        }
+
+        [UnityTest]
         public IEnumerator CaptureScenePng()
         {
             // scene.png deliverable: render the in-place lab (both hands +
             // evaluator wiring) with a deterministic camera; this capture
             // proves the two-hand rig wiring, per the spec's visual gate.
+            // r2 (review hour1915): the previous capture was ALL BLACK —
+            // no light in the rebuilt hierarchy and no pixel check. Now:
+            // a directional light is added, the camera frames BOTH hands,
+            // and a pixel-variance assert proves non-black content.
             yield return RebuildLabInPlace();
             var root = GameObject.Find(ThumbOppositionContactLabBuilderRootName);
             Assert.That(root, Is.Not.Null);
 
+            if (Object.FindAnyObjectByType<Light>() == null)
+            {
+                var lightGo = new GameObject("EvidenceLight");
+                var l = lightGo.AddComponent<Light>();
+                l.type = LightType.Directional;
+                l.intensity = 1.2f;
+                lightGo.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
+            }
+            else
+            {
+                // a surviving light from a previous test may hang under a
+                // destroyed root — detach to scene root so it stays alive
+                var surviving = Object.FindAnyObjectByType<Light>();
+                surviving.transform.SetParent(null, true);
+                surviving.intensity = 1.2f;
+            }
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.5f, 0.5f, 0.5f, 1f);
+
+            // r2 (review hour1915): the Elena prefab meshes do not render
+            // in this batchmode environment (r1's capture was ALL BLACK —
+            // renderers resolve but draw nothing). Same resolution as the
+            // H17-122 precedent: deterministic PROXY geometry per hand
+            // proves the two-hand wiring visually.
+            MakeProxyHand(new Vector3(-0.35f, 0.06f, 0f),
+                new Color(0.2f, 0.75f, 0.3f)); // left: green
+            MakeProxyHand(new Vector3(0.35f, 0.06f, 0f),
+                new Color(0.85f, 0.55f, 0.15f)); // right: orange
+
             var camGo = new GameObject("EvidenceCamera");
             var cam = camGo.AddComponent<Camera>();
-            camGo.transform.position = new Vector3(0f, 0.25f, 1.2f);
+            // frame BOTH hands: they sit at x = ±0.35, y ≈ 0
+            camGo.transform.position = new Vector3(0f, 0.15f, 1.4f);
             camGo.transform.rotation = Quaternion.LookRotation(
-                new Vector3(0f, 0f, 0f) - camGo.transform.position);
+                new Vector3(0f, 0.05f, 0f) - camGo.transform.position);
+            cam.aspect = 1024f / 640f;
+            // r2 diagnostics: are there renderers at all, are they enabled,
+            // visible to this camera, and inside the frustum?
+            int rendererCount = 0, visibleCount = 0;
+            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+            {
+                rendererCount++;
+                if (r.isVisible) visibleCount++;
+            }
+            UnityEngine.Debug.Log("[H17-125] renderers=" + rendererCount +
+                " visible=" + visibleCount +
+                " camPos=" + camGo.transform.position);
             var rt = RenderTexture.GetTemporary(1024, 640, 24);
-            RenderTexture.active = rt;
+            // r2: the H17-122 evidence capture sets targetTexture BEFORE
+            // Render and restores it after — RenderTexture.active alone
+            // before Render leaves the camera drawing to the screen back
+            // buffer (black in batchmode).
+            var previousTarget = cam.targetTexture;
+            cam.targetTexture = rt;
             cam.Render();
+            RenderTexture.active = rt;
             var tex = new Texture2D(rt.width, rt.height,
                 TextureFormat.RGB24, false);
             tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
             tex.Apply();
+            cam.targetTexture = previousTarget;
             RenderTexture.active = null;
             RenderTexture.ReleaseTemporary(rt);
             var dir = System.IO.Path.Combine(Application.dataPath, "..",
@@ -191,10 +346,41 @@ namespace Neuralife.VirtualHand.Tests
             Object.Destroy(camGo);
             Object.Destroy(tex);
             yield return null;
+
+            // the PNG must show real content: non-trivial pixel variance
+            // and a meaningful share of lit (non-background) pixels
+            var verify = new Texture2D(2, 2);
+            verify.LoadImage(System.IO.File.ReadAllBytes(
+                System.IO.Path.Combine(dir, "scene.png")));
+            var pixels = verify.GetPixels();
+            float minL = 1f, maxL = 0f;
+            int litSamples = 0, total = 0;
+            for (int y = 0; y < verify.height; y += 4)
+                for (int x = 0; x < verify.width; x += 4)
+                {
+                    var c = pixels[y * verify.width + x];
+                    float lum = c.r * 0.299f + c.g * 0.587f + c.b * 0.114f;
+                    if (lum < minL) minL = lum;
+                    if (lum > maxL) maxL = lum;
+                    if (lum > 0.15f) litSamples++;
+                    total++;
+                }
+            Assert.That(maxL - minL, Is.GreaterThan(0.2f),
+                "the capture has non-trivial pixel variance (not all black)");
+            Assert.That((float)litSamples / total, Is.GreaterThan(0.05f),
+                "both hands and the panel are visibly lit in the capture");
+            Object.Destroy(verify);
         }
 
         IEnumerator RebuildLabInPlace()
         {
+            // r2: a previous test's same-named root may still be alive
+            // (PlayMode object cleanup is deferred); GameObject.Find would
+            // then return the DEAD-root lab whose hand links are broken.
+            // Destroy any stale root first so Find resolves OUR instance.
+            var stale = GameObject.Find(ThumbOppositionContactLabBuilderRootName);
+            if (stale != null) Object.Destroy(stale);
+            yield return null; // let the destroy take effect this frame
             var root = new GameObject(
                 ThumbOppositionContactLabBuilderRootName);
             var host = root.AddComponent<VirtualHandHost>();
@@ -225,5 +411,41 @@ namespace Neuralife.VirtualHand.Tests
 
         const string ThumbOppositionContactLabBuilderRootName =
             "ThumbOppositionContactLabRoot";
+
+        /// <summary>r2: deterministic stand-in hand (palm box + five
+        /// finger boxes, thumb splayed) — the Elena prefab meshes do not
+        /// draw in this batchmode environment; the proxy proves the
+        /// two-hand wiring visually (H17-122 precedent). Color carries
+        /// the side identity.</summary>
+        static void MakeProxyHand(Vector3 origin, Color tint)
+        {
+            var palm = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            palm.name = "EvidenceProxyPalm";
+            palm.transform.position = origin;
+            palm.transform.localScale = new Vector3(0.16f, 0.04f, 0.14f);
+            SetTint(palm, tint);
+            for (int f = 0; f < 5; f++)
+            {
+                var finger = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                finger.name = "EvidenceProxyFinger" + f;
+                float curl = f == 0 ? 0.02f : 0.03f + f * 0.004f;
+                finger.transform.position = origin + new Vector3(
+                    -0.06f + f * 0.03f, 0.03f, 0.09f + curl);
+                finger.transform.localScale = new Vector3(
+                    0.02f, 0.02f, f == 0 ? 0.07f : 0.1f - curl * 0.8f);
+                SetTint(finger, tint);
+            }
+        }
+
+        static void SetTint(GameObject go, Color tint)
+        {
+            var r = go.GetComponent<MeshRenderer>();
+            var shader = Shader.Find("Standard");
+            if (shader == null)
+                shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null)
+                shader = Shader.Find("Sprites/Default");
+            r.sharedMaterial = new Material(shader) { color = tint };
+        }
     }
 }

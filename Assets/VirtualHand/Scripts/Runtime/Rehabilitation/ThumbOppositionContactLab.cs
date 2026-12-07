@@ -24,14 +24,36 @@ namespace Neuralife.VirtualHand.Rehabilitation
         [Tooltip("Right Elena hand instance root (Hand_R).")]
         public GameObject rightHand;
 
-        [Tooltip("Thumb-tip to fingertip center distance considered contact.")]
-        public float contactThresholdMeters = DefaultThresholdMeters;
+        /// <summary>
+        /// Thumb-tip to fingertip center distance considered contact.
+        /// GLM-H17-125 r2 (review hour1915): non-finite or non-positive
+        /// values are refused at the SETTER — a NaN threshold would make
+        /// the `distance > threshold` check false forever and let the
+        /// dwell accumulate into a false contact.
+        /// </summary>
+        public float contactThresholdMeters
+        {
+            get => _contactThresholdMeters;
+            set
+            {
+                if (float.IsNaN(value) || float.IsInfinity(value) || value <= 0f)
+                    throw new ArgumentException(
+                        "contactThresholdMeters must be finite and > 0, got " +
+                        value);
+                _contactThresholdMeters = value;
+            }
+        }
+        float _contactThresholdMeters = DefaultThresholdMeters;
 
         /// <summary>Seconds the distance must stay within threshold.</summary>
         public float dwellSeconds = DefaultDwellSeconds;
 
         float _dwellElapsed;
         FingerTarget? _dwellTarget;
+        // GLM-H17-125 r2 (review hour1915): dwell is bucketed by
+        // (side, target) — alternating hands with the same target must
+        // not share one accumulator.
+        HandSide? _dwellSide;
 
         /// <summary>Last refusal, for the scene UI and tests. Empty = none.</summary>
         public string LastRefusal { get; private set; } = string.Empty;
@@ -56,6 +78,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
         {
             thumbTip = null;
             fingerTip = null;
+            if (target < FingerTarget.Index || target > FingerTarget.Pinky)
+            {
+                LastRefusal = "invalid-target " + (int)target;
+                return false;
+            }
             var root = side == HandSide.Left ? leftHand : rightHand;
             if (root == null)
             {
@@ -93,17 +120,52 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// <summary>
         /// One evaluation tick: true only when the thumb-tip to fingertip
         /// distance stays within the threshold for the full dwell while
-        /// the SAME target is evaluated. Any target switch or threshold
-        /// miss resets the dwell. Refusals reset ContactMade.
+        /// the SAME (side, target) bucket is evaluated. Any target switch,
+        /// side switch or threshold miss resets the dwell. Refusals reset
+        /// ContactMade. An out-of-range enum value is a typed refusal
+        /// (never an ArgumentOutOfRange crash inside the tick).
         /// </summary>
         public bool EvaluateContact(HandSide side, FingerTarget target)
         {
+            // GLM-H17-125 r2 (review hour1915): FingerStems[(int)target]
+            // with an unvalidated enum could throw/collide with another
+            // array element — validate first, refuse with a reason.
+            if (target < FingerTarget.Index || target > FingerTarget.Pinky)
+            {
+                ContactMade = false;
+                _dwellElapsed = 0f;
+                _dwellTarget = null;
+                _dwellSide = null;
+                LastRefusal = "invalid-target " + (int)target;
+                return false;
+            }
+            if (side != HandSide.Left && side != HandSide.Right)
+            {
+                ContactMade = false;
+                _dwellElapsed = 0f;
+                _dwellTarget = null;
+                _dwellSide = null;
+                LastRefusal = "invalid-side " + side;
+                return false;
+            }
+            if (float.IsNaN(contactThresholdMeters) ||
+                float.IsInfinity(contactThresholdMeters) ||
+                contactThresholdMeters <= 0f)
+            {
+                ContactMade = false;
+                _dwellElapsed = 0f;
+                _dwellTarget = null;
+                _dwellSide = null;
+                LastRefusal = "invalid-threshold " + contactThresholdMeters;
+                return false;
+            }
             if (!TryResolveTips(side, target, out var thumbTip,
                     out var fingerTip))
             {
                 ContactMade = false;
                 _dwellElapsed = 0f;
                 _dwellTarget = null;
+                _dwellSide = null;
                 return false;
             }
             float distance = Vector3.Distance(
@@ -113,12 +175,17 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 ContactMade = false;
                 _dwellElapsed = 0f;
                 _dwellTarget = null;
+                _dwellSide = null;
                 LastRefusal = "distance=" + distance.ToString("0.0000") +
                     "m > threshold=" + contactThresholdMeters + "m";
                 return false;
             }
-            if (_dwellTarget != target) _dwellElapsed = 0f;
+            // dwell bucket = (side, target): the same target on the OTHER
+            // hand is a different contact event and starts its own dwell
+            if (_dwellTarget != target || _dwellSide != side)
+                _dwellElapsed = 0f;
             _dwellTarget = target;
+            _dwellSide = side;
             _dwellElapsed += Time.deltaTime;
             if (_dwellElapsed >= dwellSeconds)
             {

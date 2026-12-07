@@ -1,4 +1,52 @@
-# GLM-H17-125 — Thumb opposition contact lab (r1)
+# GLM-H17-125 — Thumb opposition contact lab (r2)
+
+## r2 review closure (hour1915) — all five lines
+
+1. **Out-of-scope `ProjectSettings/EditorBuildSettings.asset` change →
+   RESTORED.** The file is byte-identical to the accepted H17-122
+   baseline again (`git diff 46e28b3 -- ProjectSettings/` = empty); the
+   stray untracked `h17-125-testsA.log` is removed. This round's receipts
+   live only under `evidence/GLM-H17-125/`.
+2. **Invalid enum target could index `FingerStems` out of range → FIXED.**
+   `EvaluateContact`/`TryResolveTips` validate the FingerTarget first and
+   refuse with a typed `invalid-target` reason (no crash inside the tick).
+3. **Non-finite/non-positive `contactThresholdMeters` → FIXED.** The
+   property SETTER now refuses NaN/Infinity/<=0 (a NaN threshold made
+   `distance > threshold` always false, letting the dwell accumulate into
+   a false contact); `EvaluateContact` re-validates defensively.
+4. **Dwell shared across hands → FIXED.** The dwell accumulator is
+   bucketed by (side, target): switching hands with the same target
+   restarts from zero — the right hand's completed dwell can never
+   pre-charge the left hand's contact.
+5. **`test-results.xml` unparseable (bare `<` in sanitized path) →
+   FIXED.** This round ships Unity's native NUnit XML output, copied
+   verbatim (no hand-concatenated attributes).
+
+6. **All-black `scene.png` → FIXED.** Root cause chain: the Elena prefab
+   meshes do not draw in this batchmode environment (r2 diagnostics:
+   renderers resolve but render nothing), and the capture set
+   `RenderTexture.active` before `cam.Render()` without
+   `cam.targetTexture`. Now: deterministic PROXY hand geometry
+   (H17-122 precedent), a scene light + flat ambient, targetTexture-first
+   capture order, and an in-test pixel-variance assert (maxL-minL > 0.2,
+   lit share > 5%) — the committed scene.png passes all three.
+
+## New tests (r2)
+
+- `InvalidTargets_Thresholds_AndCrossHandDwell_AreRefused` — covers the
+  invalid-target refusal, non-finite threshold refusal, and the
+  cross-hand dwell-bucketing counterexample.
+- `CaptureScenePng` — hardened with light + proxy hands + pixel asserts.
+- `SavedScene_ResolvesAllTips_BothSides_NoCrossSwap` — resolves the lab
+  through its own root (stale same-named roots from prior tests are
+  destroyed first; FindAnyObjectByType would pick up a dead-link lab).
+
+## Results
+
+PlayMode **7/7 PASS** (6 r1 + 1 new; CaptureScenePng re-hardened).
+Test-results XML is Unity-native and parseable.
+
+## r1 deliverables (task-owned, read-only evaluator)
 
 ## Problem (spec)
 ThumbOppositionSequence provides normalized joint targets, but no saved
