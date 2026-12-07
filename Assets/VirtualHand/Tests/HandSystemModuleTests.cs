@@ -108,6 +108,52 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(19, wrong.Length);
         }
 
+        [Test]
+        public void XrJointArray_MapsOfficialWristPalmOrderIntoLegacySlots()
+        {
+            var source = new Pose[26];
+            var sourceValid = new bool[26];
+            for (int i = 0; i < source.Length; i++)
+            {
+                source[i] = new Pose(new Vector3(i + 1, i + 2, i + 3), Quaternion.identity);
+                sourceValid[i] = true;
+            }
+            var destination = new Pose[(int)TrackedJoint.JointCount];
+            var destinationValid = new bool[(int)TrackedJoint.JointCount];
+
+            Assert.IsTrue(HandJointRetargeter.TryCopyXrJointPoseArray(
+                source, sourceValid, destination, destinationValid));
+            Assert.AreEqual(source[0].position, destination[(int)TrackedJoint.Wrist].position,
+                "XR Hands entry 0 is Wrist, while the legacy table stores Wrist in slot 2.");
+            Assert.AreEqual(source[1].position, destination[(int)TrackedJoint.Palm].position,
+                "XR Hands entry 1 is Palm, while the legacy table stores Palm in slot 1.");
+            for (int sourceIndex = 2; sourceIndex < source.Length; sourceIndex++)
+                Assert.AreEqual(source[sourceIndex].position,
+                    destination[sourceIndex + 1].position,
+                    "The XR/retargeter mapping diverged at source index " + sourceIndex + ".");
+            Assert.IsFalse(destinationValid[0], "Legacy slot zero is reserved.");
+            for (int i = 1; i < destinationValid.Length; i++)
+                Assert.IsTrue(destinationValid[i], "Mapped joint slot " + i + " was lost.");
+        }
+
+        [Test]
+        public void XrJointArray_RejectsMalformedValidPoseWithoutMutatingDestination()
+        {
+            var source = new Pose[26];
+            var sourceValid = new bool[26];
+            sourceValid[0] = true;
+            source[0] = new Pose(new Vector3(float.NaN, 0f, 0f), Quaternion.identity);
+            var destination = new Pose[(int)TrackedJoint.JointCount];
+            var destinationValid = new bool[(int)TrackedJoint.JointCount];
+            destination[(int)TrackedJoint.Wrist] = new Pose(Vector3.one, Quaternion.identity);
+            destinationValid[(int)TrackedJoint.Wrist] = true;
+
+            Assert.IsFalse(HandJointRetargeter.TryCopyXrJointPoseArray(
+                source, sourceValid, destination, destinationValid));
+            Assert.AreEqual(Vector3.one, destination[(int)TrackedJoint.Wrist].position);
+            Assert.IsTrue(destinationValid[(int)TrackedJoint.Wrist]);
+        }
+
         // ------------------------------------------------------------------
         // Tracking validity
         // ------------------------------------------------------------------

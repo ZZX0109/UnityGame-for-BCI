@@ -27,6 +27,7 @@ namespace Neuralife.VirtualHand.Editor
                     "Assets/VirtualHand/Shaders/AvatarBlueOutline.shader");
                 root.AddComponent<HandInputRouter>();
                 root.AddComponent<VirtualHandHost>();
+                root.AddComponent<XRHandsPoseProvider>();
 
                 PrefabUtility.SaveAsPrefabAsset(root, PrefabPath, out bool saved);
                 if (!saved) throw new InvalidOperationException("Could not save first-person hand prefab.");

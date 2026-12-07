@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace Neuralife.VirtualHand
@@ -20,6 +21,49 @@ namespace Neuralife.VirtualHand
 
         public IHandPoseProvider ActiveProviderLeft => _activeLeft;
         public IHandPoseProvider ActiveProviderRight => _activeRight;
+
+        /// <summary>Registers a live provider at the requested arbitration priority.</summary>
+        public bool RegisterProvider(IHandPoseProvider provider, bool highestPriority = true)
+        {
+            if (provider == null)
+                return false;
+            IHandPoseProvider[] current = providers ?? Array.Empty<IHandPoseProvider>();
+            for (int i = 0; i < current.Length; i++)
+                if (ReferenceEquals(current[i], provider))
+                    return true;
+
+            var next = new IHandPoseProvider[current.Length + 1];
+            if (highestPriority)
+            {
+                Array.Copy(current, next, current.Length);
+                next[next.Length - 1] = provider;
+            }
+            else
+            {
+                next[0] = provider;
+                Array.Copy(current, 0, next, 1, current.Length);
+            }
+            providers = next;
+            return true;
+        }
+
+        /// <summary>Removes one provider without disturbing the remaining priority order.</summary>
+        public bool UnregisterProvider(IHandPoseProvider provider)
+        {
+            if (provider == null || providers == null)
+                return false;
+            int index = Array.FindIndex(providers, item => ReferenceEquals(item, provider));
+            if (index < 0)
+                return false;
+            var next = new IHandPoseProvider[providers.Length - 1];
+            if (index > 0) Array.Copy(providers, 0, next, 0, index);
+            if (index < providers.Length - 1)
+                Array.Copy(providers, index + 1, next, index, providers.Length - index - 1);
+            providers = next;
+            if (ReferenceEquals(_activeLeft, provider)) _activeLeft = null;
+            if (ReferenceEquals(_activeRight, provider)) _activeRight = null;
+            return true;
+        }
 
         void Awake()
         {

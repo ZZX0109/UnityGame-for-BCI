@@ -43,8 +43,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 976520410488d8f4c9554400c8862d32, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
+  m_Name:
+  m_EditorClassIdentifier:
   trackingSpace: {fileID: 0}
   visualRoot: {fileID: 3491478688012015746}
   wristPositionOffset: {x: 0, y: 0, z: 0}
@@ -233,6 +233,7 @@ GameObject:
   - component: {fileID: 7716112411074413157}
   - component: {fileID: 7244699229524444981}
   - component: {fileID: 8256265380787306563}
+  - component: {fileID: 8353809885554285202}
   m_Layer: 0
   m_Name: FirstPersonHands
   m_TagString: Untagged
@@ -341,6 +342,25 @@ MonoBehaviour:
   guidanceOverlayEnabled: 1
   guidance: {fileID: 0}
   appearance: {fileID: 0}
+--- !u!114 &8353809885554285202
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7496087637423772821}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3fd4acdc56b0fa04281dc81805948194, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  maxMissingFrames: 5
+  smoothing: 0.08
+  maximumFrameAgeSeconds: 0.15
+  trackingOrigin: {fileID: 0}
+  handTrackingCalibration: {fileID: 0}
+  wristPositionOffset: {x: 0, y: 0, z: 0}
+  wristRotationOffsetEuler: {x: 0, y: 0, z: 0}
 --- !u!1 &9014624311200593230
 GameObject:
   m_ObjectHideFlags: 0

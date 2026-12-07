@@ -4,13 +4,11 @@ using UnityEngine;
 namespace Neuralife.VirtualHand
 {
     /// <summary>
-    /// The joint identifiers this retargeter understands, in the same order as
-    /// Unity's <c>XRHandJointID</c> so the two can be mapped 1:1 without a
-    /// compile-time dependency on the XR Hands package.
-    ///
-    /// IMPORTANT: this mirror must stay in the same order as XRHandJointID. When
-    /// the package becomes available, convert with
-    /// <c>(TrackedJoint)(int)xrJointId</c> and verify the count matches.
+    /// The internal slot identifiers used by the Elena retargeter. This legacy
+    /// layout keeps Palm and Wrist in the order used by the original hand code;
+    /// Unity XR Hands uses Wrist then Palm. Convert through
+    /// <see cref="HandJointRetargeter.TryCopyXrJointPoseArray"/> instead of
+    /// casting XRHandJointID values to this enum.
     /// </summary>
     public enum TrackedJoint
     {
@@ -72,6 +70,57 @@ namespace Neuralife.VirtualHand
     /// </summary>
     public static class HandJointRetargeter
     {
+        /// <summary>
+        /// Copies the official, zero-based 26-joint XR Hands array into the
+        /// retargeter's 27-slot legacy table (slot zero is unused). The legacy
+        /// table stores Palm at slot 1 and Wrist at slot 2, so the first two
+        /// source entries are deliberately swapped. Invalid joints remain
+        /// invalid; valid entries with non-finite poses reject the whole frame.
+        /// </summary>
+        public static bool TryCopyXrJointPoseArray(
+            Pose[] sourcePoses26, bool[] sourceValidity26,
+            Pose[] destinationPoses27, bool[] destinationValidity27)
+        {
+            if (sourcePoses26 == null || sourcePoses26.Length != 26 ||
+                sourceValidity26 == null || sourceValidity26.Length != 26 ||
+                destinationPoses27 == null || destinationPoses27.Length != (int)TrackedJoint.JointCount ||
+                destinationValidity27 == null || destinationValidity27.Length != (int)TrackedJoint.JointCount)
+                return false;
+
+            for (int sourceIndex = 0; sourceIndex < sourcePoses26.Length; sourceIndex++)
+            {
+                if (!sourceValidity26[sourceIndex])
+                    continue;
+                Pose pose = sourcePoses26[sourceIndex];
+                if (!IsFinite(pose.position) || !IsValidRotation(pose.rotation))
+                    return false;
+            }
+
+            Array.Clear(destinationPoses27, 0, destinationPoses27.Length);
+            Array.Clear(destinationValidity27, 0, destinationValidity27.Length);
+            for (int sourceIndex = 0; sourceIndex < sourcePoses26.Length; sourceIndex++)
+            {
+                int destinationIndex = sourceIndex == 0 ? (int)TrackedJoint.Wrist :
+                    sourceIndex == 1 ? (int)TrackedJoint.Palm : sourceIndex + 1;
+                if (!sourceValidity26[sourceIndex])
+                    continue;
+                Pose pose = sourcePoses26[sourceIndex];
+                pose.rotation = pose.rotation.normalized;
+                destinationPoses27[destinationIndex] = pose;
+                destinationValidity27[destinationIndex] = true;
+            }
+            return true;
+        }
+
+        static bool IsFinite(Vector3 value) =>
+            IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z);
+
+        static bool IsValidRotation(Quaternion value) =>
+            IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z) && IsFinite(value.w) &&
+            value.x * value.x + value.y * value.y + value.z * value.z + value.w * value.w > 0.000001f;
+
+        static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+
         /// <summary>Elena bone name for each tracked joint, or null when unmapped.</summary>
         static readonly string[] ElenaBoneForJoint = BuildBoneTable();
 

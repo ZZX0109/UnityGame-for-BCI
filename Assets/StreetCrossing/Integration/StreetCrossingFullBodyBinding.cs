@@ -333,6 +333,10 @@ namespace StreetCrossing.Integration
             UpperLimbController.preventProxyPenetration = false;
             UpperLimbController.applyNaturalSeatedPoseOnStart = true;
             UpperLimbController.sourceId = "Neuralife.StreetCrossing.UpperLimb";
+            // StreetTrackedHands already submits optical/controller wrist targets
+            // through this controller. The generic router bridge is for hosts that
+            // do not have that adapter, so keep one wrist-input owner per side here.
+            UpperLimbController.followRoutedWristProviders = trackedHands == null;
 
             // Gesture pose mapping writes whole-body poses. In this mode the
             // bilateral controller owns arm motion through the existing bone writer.

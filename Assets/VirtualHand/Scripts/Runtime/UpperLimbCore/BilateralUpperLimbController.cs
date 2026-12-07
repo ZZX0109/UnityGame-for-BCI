@@ -63,6 +63,8 @@ namespace Neuralife.VirtualHand.UpperLimb
         public string sourceId = "Neuralife.UpperLimbCore.Lab";
         [Tooltip("When enabled, initialize the full-body arms to the idle pose matching FullBodyPoseController.Seated.")]
         public bool applyNaturalSeatedPoseOnStart = true;
+        [Tooltip("Bridge routed hand-provider wrist samples into this arm runtime. Disable when another tracked-hand adapter already owns wrist targets.")]
+        public bool followRoutedWristProviders = true;
 
         [Header("Joint state")]
         public UpperLimbJointAngles leftTarget;
@@ -338,6 +340,75 @@ namespace Neuralife.VirtualHand.UpperLimb
                 ref _leftTimestamp, ref _leftAdmission, out _leftFrame);
             ApplySide(SeatedHandSide.Right, _rightCurrent, ref _rightRevision,
                 ref _rightTimestamp, ref _rightAdmission, out _rightFrame);
+        }
+
+        void LateUpdate()
+        {
+            if (!followRoutedWristProviders || !_started || !_inputRouter || !_inputRouter.isActiveAndEnabled)
+                return;
+            FollowRoutedWristProvider(SeatedHandSide.Left, _inputRouter.ActiveProviderLeft);
+            FollowRoutedWristProvider(SeatedHandSide.Right, _inputRouter.ActiveProviderRight);
+        }
+
+        void FollowRoutedWristProvider(SeatedHandSide side, IHandPoseProvider provider)
+        {
+            if (provider == null || !HandRigDriver.IsValidControlArray(provider.GetPose(side)) ||
+                !provider.TryGetWrist(side, out Vector3 worldPosition, out Quaternion worldRotation) ||
+                !TryGetWristProviderMetadata(provider, side,
+                    out UpperLimbInputProvenance provenance, out string sourceId))
+                return;
+
+            bool sameSource = IsWristTargetInputSource(side, sourceId);
+            Vector3 previousTarget = side == SeatedHandSide.Left
+                ? _leftIkTarget : _rightIkTarget;
+            Quaternion previousRotation = side == SeatedHandSide.Left
+                ? _leftIkRotation : _rightIkRotation;
+            Vector3 bodyTarget = UpperLimbCoordinateFrames.WorldToBodyPosition(bodySpace, worldPosition);
+            Quaternion bodyRotation = UpperLimbCoordinateFrames.WorldToBodyRotation(bodySpace, worldRotation);
+            if (sameSource && Vector3.Distance(previousTarget, bodyTarget) <= 0.0005f &&
+                Quaternion.Angle(previousRotation, bodyRotation) <= 0.25f)
+                return;
+
+            TrySetWristTargetWorld(side, worldPosition, worldRotation,
+                provenance, sourceId, out _);
+        }
+
+        static bool TryGetWristProviderMetadata(
+            IHandPoseProvider provider, SeatedHandSide side,
+            out UpperLimbInputProvenance provenance, out string sourceId)
+        {
+            provenance = UpperLimbInputProvenance.Unknown;
+            sourceId = string.Empty;
+            if (provider is UpperLimbHandPoseProvider upperProvider &&
+                upperProvider.TryGetSample(side, out UpperLimbHandPoseProvider.Sample sample) &&
+                sample.isValid && sample.hasWrist)
+            {
+                provenance = sample.provenance;
+                sourceId = sample.sourceId;
+            }
+            else
+            {
+                sourceId = provider is XRHandsPoseProvider ? "OpenXR.Hands" : provider.ProviderName;
+                switch (provider.SourceCategory)
+                {
+                    case "device":
+                    case "device_measured":
+                        provenance = UpperLimbInputProvenance.SensorMeasured;
+                        break;
+                    case "device_estimate":
+                        provenance = UpperLimbInputProvenance.DeviceEstimate;
+                        break;
+                    case "inferred":
+                    case "inference":
+                        provenance = UpperLimbInputProvenance.KinematicInference;
+                        break;
+                }
+            }
+
+            return (provenance == UpperLimbInputProvenance.SensorMeasured ||
+                    provenance == UpperLimbInputProvenance.DeviceEstimate ||
+                    provenance == UpperLimbInputProvenance.KinematicInference) &&
+                   !string.IsNullOrWhiteSpace(sourceId);
         }
 
         /// <summary>Sets one side's target joint values; the other side is untouched.</summary>
