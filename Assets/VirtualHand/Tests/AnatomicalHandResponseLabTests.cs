@@ -32,24 +32,57 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
-        public void MotionTrace_JitterIsNormalizedControlRateAndRejectsZeroTime()
+        public void MotionTrace_ControlSlewRateUsesNormalizedControlPerSecond()
         {
             var previous = new float[20];
             var current = new float[20];
+            var rateByChannel = new float[20];
+            var validByChannel = new bool[20];
             previous[1] = 0.5f;
             current[0] = 0.5f;
             current[1] = 0.5f;
             previous[2] = float.NaN;
 
-            bool valid = AnatomicalHandResponseLab.TryComputeControlJitter(
-                previous, current, 0.5d, out float rmsPerSecond, out int denominator);
+            bool valid = AnatomicalHandResponseLab.TryComputeControlRate(
+                previous, current, 0.5d, rateByChannel, validByChannel,
+                out float rmsPerSecond, out int denominator);
 
             Assert.That(valid, Is.True);
             Assert.That(denominator, Is.EqualTo(19));
             Assert.That(rmsPerSecond, Is.EqualTo(Mathf.Sqrt(1f / 19f)).Within(1e-6f));
-            Assert.That(AnatomicalHandResponseLab.TryComputeControlJitter(
-                previous, current, 0d, out _, out _), Is.False,
-                "a zero-duration interval cannot produce a jitter rate");
+            Assert.That(rateByChannel[0], Is.EqualTo(1f).Within(1e-6f));
+            Assert.That(validByChannel[2], Is.False, "the NaN pair must not enter the rate denominator");
+            Assert.That(AnatomicalHandResponseLab.TryComputeControlRate(
+                previous, current, 0d, rateByChannel, validByChannel, out _, out _), Is.False,
+                "a zero-duration interval cannot produce a control rate");
+        }
+
+        [Test]
+        public void MotionTrace_JitterProxyUsesThreeFramesAndFiniteSecondDifferences()
+        {
+            var previousRate = new float[20];
+            var currentRate = new float[20];
+            var previousValid = new bool[20];
+            var currentValid = new bool[20];
+            for (int i = 0; i < 20; i++)
+            {
+                previousValid[i] = true;
+                currentValid[i] = true;
+                currentRate[i] = 2f;
+            }
+            previousValid[3] = false;
+
+            bool valid = AnatomicalHandResponseLab.TryComputeControlJitterProxy(
+                previousRate, previousValid, 0.25d, currentRate, currentValid, 0.25d,
+                out float rmsPerSecondSquared, out int denominator);
+
+            Assert.That(valid, Is.True);
+            Assert.That(denominator, Is.EqualTo(19));
+            Assert.That(rmsPerSecondSquared, Is.EqualTo(8f).Within(1e-6f));
+            Assert.That(AnatomicalHandResponseLab.TryComputeControlJitterProxy(
+                previousRate, previousValid, 0d, currentRate, currentValid, 0.25d,
+                out _, out _), Is.False,
+                "the jitter proxy needs two positive adjacent frame intervals");
         }
 
         [Test]

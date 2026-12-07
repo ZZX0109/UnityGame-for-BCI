@@ -119,6 +119,14 @@ namespace Neuralife.VirtualHand.Diagnostics
             public bool controlErrorValid;
             public int controlErrorDenominator;
             public float controlErrorRmsNormalized;
+            public bool controlSlewRateValid;
+            public int controlSlewRateDenominator;
+            public float controlSlewRateRmsNormalizedPerSecond;
+            public bool controlJitterProxyValid;
+            public int controlJitterProxyDenominator;
+            public float controlJitterProxyRmsNormalizedPerSecond2;
+            // Schema-v1 compatibility: these legacy fields contain control slew rate,
+            // not a jitter measurement. New readers should use controlSlewRate*.
             public bool controlJitterValid;
             public int controlJitterDenominator;
             public float controlJitterRmsNormalizedPerSecond;
@@ -183,6 +191,24 @@ namespace Neuralife.VirtualHand.Diagnostics
         readonly Quaternion[][] _motionTraceBaselineRotations = new Quaternion[2][];
         readonly bool[][] _motionTraceTargetBoneMasks = new bool[2][];
         readonly float[][] _motionTracePreviousControls = new float[2][];
+        readonly float[][] _motionTracePreviousControlRates =
+        {
+            new float[MotionTraceChannelCount], new float[MotionTraceChannelCount],
+        };
+        readonly bool[][] _motionTracePreviousControlRateValid =
+        {
+            new bool[MotionTraceChannelCount], new bool[MotionTraceChannelCount],
+        };
+        readonly float[][] _motionTraceCurrentControlRates =
+        {
+            new float[MotionTraceChannelCount], new float[MotionTraceChannelCount],
+        };
+        readonly bool[][] _motionTraceCurrentControlRateValid =
+        {
+            new bool[MotionTraceChannelCount], new bool[MotionTraceChannelCount],
+        };
+        readonly double[] _motionTracePreviousControlRateDeltaS = new double[2];
+        readonly bool[] _motionTracePreviousControlRateAvailable = new bool[2];
         readonly bool[] _motionTracePreviousRouteValid = new bool[2];
         readonly long[] _motionTracePreviousEpoch = new long[2];
         readonly string[] _motionTracePreviousSourceId = new string[2];
@@ -402,6 +428,8 @@ namespace Neuralife.VirtualHand.Diagnostics
                 targetBoneRotationDeltaRmsDeg = 0f,
                 nonTargetBoneRotationDeltaRmsDeg = 0f,
                 oppositeHandControlDeviationRmsNormalized = 0f,
+                controlSlewRateRmsNormalizedPerSecond = 0f,
+                controlJitterProxyRmsNormalizedPerSecond2 = 0f,
                 trackedJointFrameAvailable = false,
                 trackedJointFrameFresh = false,
                 trackedJointSourceRunning = false,
@@ -450,10 +478,45 @@ namespace Neuralife.VirtualHand.Diagnostics
                 snapshot.Source == _motionTracePreviousSource[sideIndex] &&
                 string.Equals(snapshot.SourceId ?? string.Empty,
                     _motionTracePreviousSourceId[sideIndex] ?? string.Empty, StringComparison.Ordinal);
-            sample.controlJitterValid = sameSourceEpoch && deltaS > 0d &&
-                TryComputeControlJitter(_motionTracePreviousControls[sideIndex], applied,
-                    deltaS, out sample.controlJitterRmsNormalizedPerSecond,
-                    out sample.controlJitterDenominator);
+            bool controlRateValid = sameSourceEpoch && deltaS > 0d &&
+                TryComputeControlRate(_motionTracePreviousControls[sideIndex], applied,
+                    deltaS, _motionTraceCurrentControlRates[sideIndex],
+                    _motionTraceCurrentControlRateValid[sideIndex],
+                    out sample.controlSlewRateRmsNormalizedPerSecond,
+                    out sample.controlSlewRateDenominator);
+            sample.controlSlewRateValid = controlRateValid;
+            sample.controlJitterValid = controlRateValid;
+            sample.controlJitterDenominator = sample.controlSlewRateDenominator;
+            sample.controlJitterRmsNormalizedPerSecond =
+                sample.controlSlewRateRmsNormalizedPerSecond;
+
+            sample.controlJitterProxyValid = controlRateValid &&
+                _motionTracePreviousControlRateAvailable[sideIndex] &&
+                TryComputeControlJitterProxy(
+                    _motionTracePreviousControlRates[sideIndex],
+                    _motionTracePreviousControlRateValid[sideIndex],
+                    _motionTracePreviousControlRateDeltaS[sideIndex],
+                    _motionTraceCurrentControlRates[sideIndex],
+                    _motionTraceCurrentControlRateValid[sideIndex], deltaS,
+                    out sample.controlJitterProxyRmsNormalizedPerSecond2,
+                    out sample.controlJitterProxyDenominator);
+
+            if (controlRateValid)
+            {
+                Array.Copy(_motionTraceCurrentControlRates[sideIndex],
+                    _motionTracePreviousControlRates[sideIndex], MotionTraceChannelCount);
+                Array.Copy(_motionTraceCurrentControlRateValid[sideIndex],
+                    _motionTracePreviousControlRateValid[sideIndex], MotionTraceChannelCount);
+                _motionTracePreviousControlRateDeltaS[sideIndex] = deltaS;
+                _motionTracePreviousControlRateAvailable[sideIndex] = true;
+            }
+            else
+            {
+                Array.Clear(_motionTracePreviousControlRateValid[sideIndex], 0,
+                    MotionTraceChannelCount);
+                _motionTracePreviousControlRateAvailable[sideIndex] = false;
+                _motionTracePreviousControlRateDeltaS[sideIndex] = 0d;
+            }
 
             sample.isTargetSide = sideIndex == _motionTraceTargetSideIndex;
             if (rig != null && rig.Bones != null)
@@ -835,7 +898,8 @@ namespace Neuralife.VirtualHand.Diagnostics
                     "trackedJointPositionsTrackingOriginSourceUnits and trackedJointRotationsTrackingOriginXyzw: 26 pre-retarget poses per hand, index 0 = official ID 1; positions are tracking-origin-local with units undeclared by ITrackedJointSource and preserved without conversion; rotations are raw XYZW quaternions; trackedJointPoseFinite26 marks numerically serializable poses.",
                     "controlErrorRmsNormalized: RMS(composedControls20 - appliedControls20) on an authorized routed frame; denominator = finite paired channels, maximum 20; Router-to-Driver boundary.",
                     "sourceLaneControls20: 20 controls submitted on the selected authorized source lane when exposed; this is the preferred Replay payload. Legacy or unauthorised-provider frames may omit it.",
-                    "controlJitterRmsNormalizedPerSecond: RMS(frame-to-frame applied control difference / observed frame delta seconds); denominator = finite paired channel differences, maximum 20; Driver output.",
+                    "controlSlewRateRmsNormalizedPerSecond: in the 20-channel normalized control space, RMS(frame-to-frame applied control difference / observed frame delta seconds); unit = normalized control/s; denominator = finite paired channels, maximum 20; measurement layer = Driver output. Legacy schema-v1 controlJitterRmsNormalizedPerSecond mirrors this rate and is not a jitter value.",
+                    "controlJitterProxyRmsNormalizedPerSecond2: in the 20-channel normalized control space, RMS of 2*(current control rate - previous control rate)/(current frame delta + previous frame delta); unit = normalized control/s^2; denominator = finite paired rates, maximum 20, requiring three consecutive frames in the same routed source epoch; measurement layer = Driver output. This discrete smoothness proxy does not isolate frequency-domain tremor.",
                     "targetBoneRotationDeltaRmsDeg: RMS geodesic local rotation change from trace-start baseline for bones bound to the selected channel; denominator = bound bones; actual rig readback.",
                     "nonTargetBoneRotationDeltaRmsDeg: RMS geodesic local rotation change from trace-start baseline for bones not bound to the selected channel; denominator = unbound bones; actual rig readback.",
                     "oppositeHandControlDeviationRmsNormalized: RMS opposite-hand applied controls from trace-start baseline; denominator = finite channels, maximum 20; bilateral output.",
@@ -848,6 +912,7 @@ namespace Neuralife.VirtualHand.Diagnostics
                     "Fingertip targets/residuals and IK reachable/unreachable status are not exposed by this lab snapshot.",
                     "Latency is not calculated because source and observation clock domains are not declared as shared.",
                     "Synergy coefficients are recorded when present, but decoded-target error is not separately estimated.",
+                    "Frequency-domain hand tremor is not measured; the control jitter proxy is a discrete second-difference smoothness indicator only.",
                 },
                 sides = metadata,
                 frames = _motionTraceFrames.ToArray(),
@@ -934,26 +999,85 @@ namespace Neuralife.VirtualHand.Diagnostics
             return TraceIsFinite(rms);
         }
 
-        public static bool TryComputeControlJitter(float[] previous, float[] current,
-            double deltaSeconds, out float rmsPerSecond, out int denominator)
+        public static bool TryComputeControlRate(float[] previous, float[] current,
+            double deltaSeconds, float[] rateByChannel, bool[] validByChannel,
+            out float rmsPerSecond, out int denominator)
         {
             rmsPerSecond = 0f;
             denominator = 0;
             if (!HasTraceControlFrame(previous) || !HasTraceControlFrame(current) ||
+                rateByChannel == null || rateByChannel.Length != MotionTraceChannelCount ||
+                validByChannel == null || validByChannel.Length != MotionTraceChannelCount ||
                 double.IsNaN(deltaSeconds) || double.IsInfinity(deltaSeconds) || deltaSeconds <= 0d)
                 return false;
 
+            Array.Clear(rateByChannel, 0, rateByChannel.Length);
+            Array.Clear(validByChannel, 0, validByChannel.Length);
             double squares = 0d;
             for (int channel = 0; channel < MotionTraceChannelCount; channel++)
             {
                 double rate = (current[channel] - previous[channel]) / deltaSeconds;
                 if (double.IsNaN(rate) || double.IsInfinity(rate)) continue;
+                rateByChannel[channel] = (float)rate;
+                if (!TraceIsFinite(rateByChannel[channel])) continue;
+                validByChannel[channel] = true;
                 squares += rate * rate;
                 denominator++;
             }
             if (denominator == 0) return false;
             rmsPerSecond = (float)Math.Sqrt(squares / denominator);
             return TraceIsFinite(rmsPerSecond);
+        }
+
+        public static bool TryComputeControlJitterProxy(float[] previousRate,
+            bool[] previousRateValid, double previousDeltaSeconds,
+            float[] currentRate, bool[] currentRateValid, double currentDeltaSeconds,
+            out float rmsPerSecondSquared, out int denominator)
+        {
+            rmsPerSecondSquared = 0f;
+            denominator = 0;
+            if (previousRate == null || previousRate.Length != MotionTraceChannelCount ||
+                previousRateValid == null || previousRateValid.Length != MotionTraceChannelCount ||
+                currentRate == null || currentRate.Length != MotionTraceChannelCount ||
+                currentRateValid == null || currentRateValid.Length != MotionTraceChannelCount ||
+                double.IsNaN(previousDeltaSeconds) || double.IsInfinity(previousDeltaSeconds) ||
+                previousDeltaSeconds <= 0d || double.IsNaN(currentDeltaSeconds) ||
+                double.IsInfinity(currentDeltaSeconds) || currentDeltaSeconds <= 0d)
+                return false;
+
+            double intervalBetweenRateMidpoints = previousDeltaSeconds + currentDeltaSeconds;
+            if (double.IsNaN(intervalBetweenRateMidpoints) ||
+                double.IsInfinity(intervalBetweenRateMidpoints) ||
+                intervalBetweenRateMidpoints <= 0d)
+                return false;
+
+            double squares = 0d;
+            for (int channel = 0; channel < MotionTraceChannelCount; channel++)
+            {
+                if (!previousRateValid[channel] || !currentRateValid[channel] ||
+                    !TraceIsFinite(previousRate[channel]) || !TraceIsFinite(currentRate[channel]))
+                    continue;
+
+                double acceleration = 2d * (currentRate[channel] - previousRate[channel]) /
+                    intervalBetweenRateMidpoints;
+                if (double.IsNaN(acceleration) || double.IsInfinity(acceleration))
+                    continue;
+                squares += acceleration * acceleration;
+                denominator++;
+            }
+
+            if (denominator == 0) return false;
+            rmsPerSecondSquared = (float)Math.Sqrt(squares / denominator);
+            return TraceIsFinite(rmsPerSecondSquared);
+        }
+
+        [Obsolete("This legacy helper computes control slew rate, not jitter. Use TryComputeControlRate.")]
+        public static bool TryComputeControlJitter(float[] previous, float[] current,
+            double deltaSeconds, out float rmsPerSecond, out int denominator)
+        {
+            return TryComputeControlRate(previous, current, deltaSeconds,
+                new float[MotionTraceChannelCount], new bool[MotionTraceChannelCount],
+                out rmsPerSecond, out denominator);
         }
 
         bool TraceFail(string message, out string error)
