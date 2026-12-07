@@ -631,5 +631,81 @@ namespace Neuralife.VirtualHand.Rehabilitation
             Assert.That(_controller.VoluntaryExcludedSide(), Is.Null,
                 "no mirror adapter means no excluded side");
         }
+
+        [UnityTest]
+        public IEnumerator MidCycleSourceSwitch_CannotRebrandSamples_MixedSourceMarked()
+        {
+            // GLM-H17-124 r2 (review hour1715): the mutable session-wide
+            // source label must NOT re-brand samples recorded earlier. A
+            // cycle that starts under REPLAY and has its label switched to
+            // MANUAL mid-cycle is attributed to REPLAY (the source live
+            // when the cycle started) and explicitly marked mixed-source —
+            // the reviewer's re-branding vector is closed.
+            _controller.SetSourceLabel("REPLAY");
+            _controller.SelectPattern(
+                FlatProfile(RehabSide.Right), HandExercisePattern.FlatHand());
+            _controller.StartSession();
+
+            var pattern = HandExercisePattern.FlatHand();
+            float elapsed = 0f;
+            bool switched = false;
+            const float runSeconds = 2.5f; // ~2 full cycles at 60 cpm
+            while (elapsed < runSeconds)
+            {
+                float dt = Time.unscaledDeltaTime;
+                elapsed += dt;
+                float phaseLength = 60f / 60f; // 60 cpm -> 1 s cycle
+                float phase01 = (elapsed % phaseLength) / phaseLength;
+                float normalized = phase01 <= 0.5f ? phase01 * 2f : (1f - phase01) * 2f;
+                var target = pattern.TargetAt(normalized);
+                for (int i = 0; i < pattern.Channels.Count; i++)
+                    _lab.SetControl(Diagnostics.HandSide.Right,
+                        pattern.Channels[i], target[i]);
+                // ONE label flip, mid-session (after ~1.2 s: inside or just
+                // after the first cycle)
+                if (!switched && elapsed >= 1.2f)
+                {
+                    _controller.SetSourceLabel("MANUAL");
+                    switched = true;
+                }
+                yield return null;
+            }
+            Assert.That(switched, Is.True, "the label flip happened");
+
+            _controller.FinishSession();
+            var repLines = new System.Collections.Generic.List<string>();
+            foreach (var line in _controller.Trace)
+                if (line.StartsWith("REP ") &&
+                    line.Contains("software-match"))
+                    repLines.Add(line);
+            Assert.That(repLines.Count, Is.GreaterThanOrEqualTo(1),
+                "matched cycles exist");
+            // Invariants: (1) every REP line carries a frozen source;
+            // (2) cycles that STARTED before the flip keep src=REPLAY —
+            // they are never re-branded to plain MANUAL; (3) the cycle
+            // SPANNING the flip (frozen REPLAY, label changed inside it)
+            // is explicitly marked mixed-source; (4) cycles that started
+            // cleanly after the flip are plain src=MANUAL — legitimate.
+            bool hasReplayFrozen = false, hasMixed = false, hasManual = false;
+            foreach (var line in repLines)
+            {
+                if (line.Contains("src=REPLAY")) hasReplayFrozen = true;
+                if (line.Contains("src=MANUAL")) hasManual = true;
+                if (line.Contains("mixed-source")) hasMixed = true;
+            }
+            Assert.That(hasReplayFrozen, Is.True,
+                "early samples keep their REPLAY attribution — the mutable " +
+                "session label cannot re-brand them");
+            Assert.That(hasMixed, Is.True,
+                "the cycle spanning the label flip is marked mixed-source");
+            Assert.That(hasManual, Is.True,
+                "cycles started after the flip are attributed to MANUAL");
+            // the FIRST cycle (started under REPLAY, flipped mid-cycle or
+            // just after) can never be silently re-branded to plain MANUAL
+            StringAssert.Contains("src=REPLAY",
+                string.Join("|", repLines));
+            string json = _controller.ExportTraceJson();
+            StringAssert.Contains("mixed-source", json);
+        }
     }
 }

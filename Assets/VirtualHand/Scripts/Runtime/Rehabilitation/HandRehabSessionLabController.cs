@@ -49,6 +49,15 @@ namespace Neuralife.VirtualHand.Rehabilitation
         int _countedRepetitions;
         readonly List<string> _trace = new List<string>();
         string _sourceLabel = "MANUAL";
+        // GLM-H17-124 r2 (review hour1715): the source SNAPSHOT for the
+        // CURRENT repetition cycle, frozen when the cycle's Closing phase
+        // is first observed. The session-wide label stays mutable (the UI
+        // can relabel future samples), but a counted cycle is attributed
+        // to the source that was live when IT started — and labelled
+        // mixed-source when the label changed during it.
+        string _cycleSource = "MANUAL";
+        bool _cycleSourceChanged;
+        bool _cycleSourceFrozen;
 
         public SessionState State => _state;
         public HandExercisePattern Pattern => _pattern;
@@ -120,6 +129,10 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _countedRepetitions = 0;
             _activePatientInputSeq = 0;
             _mirrorWriteSeq = 0;
+            // GLM-H17-124 r2: the cycle-source snapshot re-arms per session
+            _cycleSource = _sourceLabel;
+            _cycleSourceChanged = false;
+            _cycleSourceFrozen = false;
             // r4: a new session re-arms the authorized credential bar —
             // the chain keeps its epoch/revision across sessions, so the
             // first qualifying frame of THIS session must be newer than
@@ -343,6 +356,19 @@ namespace Neuralife.VirtualHand.Rehabilitation
             var target = CurrentTarget();
             // the observed hand state: every pattern channel read from the lab
             float worst = 0f;
+            // GLM-H17-124 r2 (review hour1715): freeze the cycle's source
+            // attribution ONCE, when the cycle's Closing phase is first
+            // observed. Samples already recorded keep their label even if
+            // the session-wide label changes mid-cycle; a change DURING the
+            // cycle marks the whole cycle mixed-source.
+            if (phase == RehabSessionRecorder.RepetitionPhase.Closing &&
+                !_cycleSourceFrozen)
+            {
+                _cycleSource = _sourceLabel;
+                _cycleSourceChanged = false;
+                _cycleSourceFrozen = true;
+            }
+            if (_sourceLabel != _cycleSource) _cycleSourceChanged = true;
             // GLM-H17-122: the mirror's target side carries MIRROR_DERIVED
             // display motion — excluded from voluntary scoring entirely, so
             // a mirrored image can never masquerade as patient movement.
@@ -459,10 +485,15 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 if (_closingObserved && _holdingObserved)
                 {
                     _countedRepetitions++;
-                    // GLM-H17-124: the match is SOFTWARE output — the
-                    // trace never calls it a patient success.
+                    // GLM-H17-124 r2 (review hour1715): the REP line carries
+                    // the source SNAPSHOT frozen when this cycle STARTED —
+                    // not the mutable session-wide label. A caller that
+                    // switches SetSourceLabel mid-cycle cannot re-brand
+                    // samples recorded under an earlier label; if the label
+                    // changed during the cycle, the line says so.
                     _trace.Add("REP " + _countedRepetitions +
-                        " software-match src=" + _sourceLabel +
+                        " software-match src=" + _cycleSource +
+                        (_cycleSourceChanged ? " mixed-source" : "") +
                         " t=" + _recorder.SessionElapsedS.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
                 }
                 else
@@ -472,6 +503,9 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 }
                 _closingObserved = false;
                 _holdingObserved = false;
+                // GLM-H17-124 r2: the NEXT cycle freezes its own source
+                // snapshot when its Closing phase is first observed
+                _cycleSourceFrozen = false;
             }
         }
 

@@ -1,4 +1,32 @@
-# GLM-H17-124 — Provenance-safe session scoring (r1)
+# GLM-H17-124 — Provenance-safe session scoring (r2)
+
+Task: `GLM-H17-124` (P0-REHAB-PROVENANCE-SCORING, parent H17-121).
+Baseline `46e28b3` (H17-122 r10, ACCEPTED); r1 was `34d41dd` (12/12) —
+reviewed REWORK (hour1715). This round closes both review lines.
+Worktree `glm-h17-124`, single writer.
+
+## r2 review closure (hour1715)
+
+- **R-1 "rewrote accepted H17-121 evidence outside the task's write
+  scope" → FIXED.** The five files under `evidence/GLM-H17-121/` are
+  restored to the ACCEPTED baseline state (`git checkout 46e28b3 --
+  evidence/GLM-H17-121/`); this round's receipts live ONLY under
+  `evidence/GLM-H17-124/`. (The earlier rewrite was the suite's own
+  honest-field regeneration, but the reviewer is right: accepted
+  evidence is history, not this task's output.)
+- **R-2 "REP lines use the mutable session-wide `_sourceLabel`; a
+  mid-cycle flip re-brands earlier samples" → FIXED.** The controller
+  now FREEZES a per-cycle source snapshot (`_cycleSource`) when a
+  cycle's Closing phase is first observed; the REP line reports that
+  snapshot, and a label change DURING the cycle marks the whole line
+  `mixed-source`. The re-branding vector is closed by construction and
+  by the new counterexample test
+  `MidCycleSourceSwitch_CannotRebrandSamples_MixedSourceMarked`
+  (REPLAY→MANUAL flip mid-session: early cycles stay `src=REPLAY`, the
+  spanning cycle is `mixed-source`, post-flip cycles are honestly
+  `src=MANUAL`).
+
+## r1 content (unchanged in substance)
 
 Task: `GLM-H17-124` (P0-REHAB-PROVENANCE-SCORING, parent H17-121).
 Baseline `46e28b3` (H17-122 r10, ACCEPTED). Worktree `glm-h17-124`, single writer.

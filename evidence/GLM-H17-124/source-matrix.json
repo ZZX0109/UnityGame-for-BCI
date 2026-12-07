@@ -1,7 +1,12 @@
 {
   "task": "GLM-H17-124",
-  "generated": "2026-12-07T17:20+08:00",
-  "baseline": "46e28b3 (H17-122 r10, ACCEPTED)",
+  "generated": "2026-12-07T17:50+08:00",
+  "round": "r2",
+  "r2_review_closure": {
+    "R1_h17_121_evidence_rewrite": "FIXED - the five accepted H17-121 evidence files restored to baseline 46e28b3 state; this round's receipts live only under evidence/GLM-H17-124/",
+    "R2_mutable_source_rebranding": "FIXED - per-cycle source snapshot frozen at the cycle's first Closing observation; REP lines report the snapshot; a mid-cycle label change marks the line mixed-source; counterexample test MidCycleSourceSwitch_CannotRebrandSamples_MixedSourceMarked (REPLAY->MANUAL flip: early cycles stay REPLAY, spanning cycle mixed-source, post-flip cycles MANUAL)"
+  },
+  "baseline": "46e28b3 (H17-122 r10, ACCEPTED); r1 was 34d41dd",
   "controller": "HandRehabSessionLabController",
   "provenance_model": {
     "principle": "Value equality between the lab output and the pattern target proves nothing about WHO wrote the lab. Every lane in TrustedSourceLabels (MANUAL, REPLAY, MODEL_PREDICTION, ASSISTANCE, FINAL_OUTPUT) is a SOFTWARE lane. Verified voluntary contribution stays ZERO until a causal authorized-frame -> observed-output link exists (owned downstream by Codex).",
@@ -28,12 +33,13 @@
   "public_interface_changes": "NONE — no Host/Router/Driver/Composer edits; controller-internal counting/labels only (spec forbidden_scope respected; r7's Router/Host edit reverted upstream in r8/r9/r10).",
   "tests": {
     "suite": "Neuralife.VirtualHand.Rehabilitation.HandRehabSessionLabTests",
-    "result": "12/12 PASS",
+    "result": "13/13 PASS",
     "file": "test-results.xml",
     "new_cases": [
       "ReplaySource_Match_IsSoftwareOnly_NeverVerifiedVoluntary",
       "AssistanceMatch_AndSessionBoundarySourceSwitch_StayHonest",
-      "MirrorExclusionPath_RemainsAvailableWithoutAdapter"
+      "MirrorExclusionPath_RemainsAvailableWithoutAdapter",
+      "MidCycleSourceSwitch_CannotRebrandSamples_MixedSourceMarked"
     ]
   }
 }
