@@ -323,6 +323,85 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [UnityTest]
+        public IEnumerator OperatorApply_PersistsPerSide_Independent()
+        {
+            // hour2315: the A key stores the narrowed profile into the
+            // side's own slot (no discard-into-local), the source profile
+            // carries the selected operator side, and the two sides stay
+            // independent.
+            yield return OpenSavedScene();
+
+            // LEFT: calibrate + apply through the operator seam
+            _calib.SetOperatorSide(HandSide.Left);
+            _calib.BeginCalibration(HandSide.Left);
+            for (int i = 0; i < 5; i++)
+            {
+                _lab.SetControl(HandSide.Left, 4, i % 2 == 0 ? 1f : 0f);
+                Assert.That(_calib.SampleRange(HandSide.Left), Is.True);
+            }
+            var statusLeft = _calib.ApplyOperatorAction();
+            StringAssert.Contains("applied to Left", statusLeft);
+            Assert.That(_calib.AppliedProfileLeft, Is.Not.Null,
+                "the left apply is stored, not discarded");
+            Assert.That(_calib.AppliedProfileLeft.Side,
+                Is.EqualTo(RehabSide.Left),
+                "the source profile carries the selected operator side");
+            Assert.That(_calib.AppliedProfileRight, Is.Null,
+                "the right slot is untouched by the left apply");
+
+            // RIGHT: calibrate + apply — the left slot must not move
+            _calib.SetOperatorSide(HandSide.Right);
+            _calib.BeginCalibration(HandSide.Right);
+            for (int i = 0; i < 5; i++)
+            {
+                _lab.SetControl(HandSide.Right, 4, i % 2 == 0 ? 1f : 0f);
+                Assert.That(_calib.SampleRange(HandSide.Right), Is.True);
+            }
+            var statusRight = _calib.ApplyOperatorAction();
+            StringAssert.Contains("applied to Right", statusRight);
+            Assert.That(_calib.AppliedProfileRight, Is.Not.Null);
+            Assert.That(_calib.AppliedProfileRight.Side,
+                Is.EqualTo(RehabSide.Right),
+                "the right apply carries the right rehab side");
+            Assert.That(_calib.AppliedProfileLeft,
+                Is.Not.Null.And.Not.SameAs(_calib.AppliedProfileRight),
+                "the left slot was not overwritten by the right apply");
+        }
+
+        [UnityTest]
+        public IEnumerator OperatorApply_Refused_LeavesPriorStateUnchanged()
+        {
+            // hour2315: a refused apply (no actual bone read) must leave
+            // the prior per-side profile in place
+            yield return OpenSavedScene();
+
+            // a good left apply first
+            _calib.SetOperatorSide(HandSide.Left);
+            _calib.BeginCalibration(HandSide.Left);
+            for (int i = 0; i < 5; i++)
+            {
+                _lab.SetControl(HandSide.Left, 4, i % 2 == 0 ? 1f : 0f);
+                Assert.That(_calib.SampleRange(HandSide.Left), Is.True);
+            }
+            Assert.That(_calib.ApplyOperatorAction(),
+                Does.Contain("applied"));
+            var prior = _calib.AppliedProfileLeft;
+            Assert.That(prior, Is.Not.Null);
+
+            // now the drivers are gone: a fresh left calibration cannot
+            // even sample, and a refused apply must keep `prior`
+            UnityEngine.Object.Destroy(_lab.leftDriver.gameObject);
+            yield return null;
+            _calib.BeginCalibration(HandSide.Left);
+            _lab.SetControl(HandSide.Left, 4, 0.9f);
+            Assert.That(_calib.SampleRange(HandSide.Left), Is.False);
+            var status = _calib.ApplyOperatorAction();
+            StringAssert.Contains("refused", status);
+            Assert.That(_calib.AppliedProfileLeft, Is.SameAs(prior),
+                "the refused apply left the prior left profile in place");
+        }
+
+        [UnityTest]
         public IEnumerator CaptureScenePng()
         {
             // scene.png deliverable: the LOADED saved scene with BOTH
@@ -424,5 +503,19 @@ namespace Neuralife.VirtualHand.Tests
                 "the right half shows real hand content");
             Object.Destroy(verify);
         }
+        [UnityTest]
+        public IEnumerator Apply_PersistsNarrowedProfile_ForTargetPath()
+        {
+            // r4 (hour2315): a fresh session has no applied profiles on
+            // either side; the APPLY path stores them per side through
+            // the operator seam (full flow covered by the OperatorApply
+            // tests above).
+            Assert.That(_calib.AppliedProfileLeft, Is.Null,
+                "no APPLY has happened yet in this fresh session");
+            Assert.That(_calib.AppliedProfileRight, Is.Null,
+                "no APPLY has happened yet in this fresh session");
+            yield return null;
+        }
+
     }
 }

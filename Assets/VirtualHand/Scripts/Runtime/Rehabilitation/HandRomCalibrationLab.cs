@@ -419,8 +419,23 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// <summary>The side the operator keys act on (Tab toggles).</summary>
         public HandSide OperatorSide { get; private set; } = HandSide.Left;
 
-        /// <summary>Status snapshot for the scene display (last apply
-        /// result or refusal).</summary>
+        /// <summary>r4: public operator seam for selecting the active
+        /// side (the scene binds Tab to ToggleOperatorSide; tests drive
+        /// this same path).</summary>
+        public void SetOperatorSide(HandSide side) => OperatorSide = side;
+
+        /// <summary>r4: the latest applied profile PER SIDE (hour2315:
+        /// APPLY is an actual per-side state change — the exercise target
+        /// path consumes these; null = none applied yet / refused).</summary>
+        public RehabExerciseProfile AppliedProfileLeft { get; private set; }
+        public RehabExerciseProfile AppliedProfileRight { get; private set; }
+
+        /// <summary>r4: the applied profile of the operator's current
+        /// side (null when none has been applied to it yet).</summary>
+        public RehabExerciseProfile AppliedProfileFor(HandSide side) =>
+            side == HandSide.Left
+                ? AppliedProfileLeft : AppliedProfileRight;
+
         public string OperatorStatus { get; private set; } =
             "Tab side | B sample | A apply | R reset";
 
@@ -429,7 +444,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// <summary>The scene's own operator channel: Tab toggles the
         /// active side, B samples a tick, A applies the profile bounds,
         /// R resets. The display refreshes itself every frame (accepted
-        /// H06-123 pattern); scoring never depends on it.</summary>
+        /// H06-123 pattern); scoring never depends on it. r4: a refused
+        /// apply leaves both per-side profiles untouched.</summary>
         void Update()
         {
             if (_display == null)
@@ -453,11 +469,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             }
             if (Input.GetKeyDown(KeyCode.A))
             {
-                var p = ApplyProfileBounds(
-                    ApplyProfileSourceProfile(), OperatorSide);
-                OperatorStatus = p != null
-                    ? "applied to " + OperatorSide + " profile"
-                    : "apply refused: " + LastRefusal;
+                OperatorStatus = ApplyOperatorAction();
             }
             if (Input.GetKeyDown(KeyCode.R))
             {
@@ -468,14 +480,39 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 _display.text = LiveStatus();
         }
 
+        /// <summary>r4: the A-key handler, extracted as a public operator
+        /// seam (the scene GUI and tests drive the same path). Applies
+        /// the narrowed profile for the operator side and stores it in
+        /// that side's slot; a refused apply changes nothing.</summary>
+        public string ApplyOperatorAction()
+        {
+            var p = ApplyProfileBounds(
+                ApplyProfileSourceProfile(), OperatorSide);
+            if (p != null)
+            {
+                if (OperatorSide == HandSide.Left)
+                    AppliedProfileLeft = p;
+                else
+                    AppliedProfileRight = p;
+                return "applied to " + OperatorSide + " profile (" +
+                    p.ProfileId + ")";
+            }
+            return "apply refused: " + LastRefusal +
+                   " (prior profiles unchanged)";
+        }
+
         /// <summary>The baseline profile the operator's APPLY copies
-        /// from (the exercise's configured flat profile). Apply always
-        /// produces a NEW narrowed copy; the source is never mutated.</summary>
+        /// from (the exercise's configured flat profile). r4 (hour2315):
+        /// the RehabSide follows the selected operator side instead of a
+        /// hardcoded Right. Apply always produces a NEW narrowed copy;
+        /// the source is never mutated.</summary>
         RehabExerciseProfile ApplyProfileSourceProfile()
         {
+            var rehabSide = OperatorSide == HandSide.Left
+                ? RehabSide.Left : RehabSide.Right;
             return new RehabExerciseProfile(
                 "profile_flat", "Flat hand demo",
-                HandExercisePattern.FlatHand(), RehabSide.Right,
+                HandExercisePattern.FlatHand(), rehabSide,
                 RehabTrainingMode.Guided,
                 FingerControlProfileKind.Independent,
                 repetitions: 2, holdSeconds: 0.2f, restSeconds: 0.1f,
@@ -484,8 +521,10 @@ namespace Neuralife.VirtualHand.Rehabilitation
         }
 
         /// <summary>Readable live status: operator side, live bone and
-        /// command ranges for the active side's index MCP, and the last
-        /// operator action — dark text on the scene's own light board.</summary>
+        /// command ranges for the active side's index MCP, the per-side
+        /// applied-profile state and the last operator action. r4
+        /// (hour2315): de-overlapped — the key hint appears exactly once
+        /// and the applied profile is a separate labeled line.</summary>
         string LiveStatus()
         {
             var side = OperatorSide;
@@ -503,11 +542,17 @@ namespace Neuralife.VirtualHand.Rehabilitation
                         .CultureInfo.InvariantCulture) +
                     " | samples " + n;
             }
+            var applied = AppliedProfileFor(side);
+            string appliedLine = applied != null
+                ? "applied profile: " + applied.ProfileId + " (side " +
+                  side + ", rehab " + applied.Side + ")"
+                : "applied profile: none yet (side " + side + ")";
             return "ROM calibration (software output; NOT human ROM)\n" +
-                   "side: " + side + " | keys: Tab side, B sample, " +
-                   "A apply, R reset\n" +
+                   "side: " + side + " | Tab side, B sample, A apply, " +
+                   "R reset\n" +
                    idx + "\n" +
-                   OperatorStatus;
+                   appliedLine + "\n" +
+                   "last: " + OperatorStatus;
         }
     }
 }

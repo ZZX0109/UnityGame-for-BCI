@@ -1,0 +1,85 @@
+{
+  "task": "GLM-H17-127",
+  "round": "r4",
+  "generated_utc": "2026-12-07T15:56:25.119555+00:00",
+  "suite": "Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests",
+  "platform": "PlayMode",
+  "unity": "2022.3.62f3c1 batchmode -runTests",
+  "summary": {
+    "total": 11,
+    "passed": 11,
+    "failed": 0
+  },
+  "acceptance_map": {
+    "OperatorApply_PersistsPerSide_Independent": "hour2315: APPLY stores the narrowed profile into the side slot (AppliedProfileLeft/Right), source profile carries the selected operator side (RehabSide follows), L/R slots independent",
+    "OperatorApply_Refused_LeavesPriorStateUnchanged": "a refused apply (destroyed rig -> sampling refuses) leaves the prior per-side profile exactly in place",
+    "Apply_PersistsNarrowedProfile_ForTargetPath": "fresh session: both slots null before any APPLY",
+    "CaptureScenePng": "status board de-overlapped: key hint exactly once, separate applied-profile line, dark-on-sky readable, both real hands visible",
+    "others": "r2/r3 gates kept green: bone-follow consistency, no-bone-coverage skip, actual-bone-unavailable refusal, side isolation, non-finite refusals, versioned export"
+  },
+  "cases": [
+    {
+      "name": "AppliedBounds_CanOnlyNarrow_ConfiguredRom",
+      "result": "Passed",
+      "duration_s": 0.285
+    },
+    {
+      "name": "Apply_PersistsNarrowedProfile_ForTargetPath",
+      "result": "Passed",
+      "duration_s": 0.002
+    },
+    {
+      "name": "Calibration_Export_IsVersionedJson_WithHonestyNote",
+      "result": "Passed",
+      "duration_s": 0.126
+    },
+    {
+      "name": "CaptureScenePng",
+      "result": "Passed",
+      "duration_s": 0.422
+    },
+    {
+      "name": "CommandChange_WithFrozenBones_Refuses",
+      "result": "Passed",
+      "duration_s": 0.13
+    },
+    {
+      "name": "NonFiniteLabValue_RefusesSampling",
+      "result": "Passed",
+      "duration_s": 0.127
+    },
+    {
+      "name": "OperatorApply_PersistsPerSide_Independent",
+      "result": "Passed",
+      "duration_s": 0.131
+    },
+    {
+      "name": "OperatorApply_Refused_LeavesPriorStateUnchanged",
+      "result": "Passed",
+      "duration_s": 0.125
+    },
+    {
+      "name": "SidesCalibrate_Independently_NoLeakage",
+      "result": "Passed",
+      "duration_s": 0.131
+    },
+    {
+      "name": "UnderSampledCalibration_RefusesApply",
+      "result": "Passed",
+      "duration_s": 0.13
+    },
+    {
+      "name": "ValidBone_NotFollowingCommand_Refuses",
+      "result": "Passed",
+      "duration_s": 0.13
+    }
+  ],
+  "rework_fixes": [
+    "per-side applied-profile slots (AppliedProfileLeft/Right); the A key stores the result through the public ApplyOperatorAction seam - no discard into a local",
+    "ApplyProfileSourceProfile now builds the RehabSide from the selected operator side instead of hardcoded Right",
+    "a refused apply leaves prior per-side profiles untouched (asserted)",
+    "status board de-overlapped: key hint once, applied profile a separate labeled line"
+  ],
+  "honesty": "ranges derive only from channels whose actual Elena bones measurably follow the commands; software output ranges, NOT measured human ROM",
+  "capture": "evidence/GLM-H17-127/scene.png"
+}
