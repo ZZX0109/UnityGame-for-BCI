@@ -1,0 +1,102 @@
+{
+ "task": "GLM-H12-020",
+ "round": "r14",
+ "suite": "Neuralife.VirtualHand.Tests.DexterousInputLabTests",
+ "platform": "PlayMode",
+ "unity": "2022.3.62f3c1 batchmode -runTests",
+ "summary": {
+  "total": "18",
+  "passed": "18",
+  "failed": "0"
+ },
+ "cases": [
+  {
+   "name": "Backspace_FunctionKeySlot_DeletesOneChar",
+   "result": "Passed"
+  },
+  {
+   "name": "BilateralConcurrency_TwoHandsIndependent",
+   "result": "Passed"
+  },
+  {
+   "name": "Cer_KnownAnswer_Formula",
+   "result": "Passed"
+  },
+  {
+   "name": "DuplicateDown_IsAbsorbed_ByHysteresis",
+   "result": "Passed"
+  },
+  {
+   "name": "EpochCancel_FreesHolds_NoText",
+   "result": "Passed"
+  },
+  {
+   "name": "GuiPath_TypesFreeText_WithSpaces",
+   "result": "Passed"
+  },
+  {
+   "name": "HeldRepeat_DownWithoutUp_KeepsEpisodeLive",
+   "result": "Passed"
+  },
+  {
+   "name": "RefusedBridgeFrame_LeavesTimingUntouched",
+   "result": "Passed"
+  },
+  {
+   "name": "RefusedFrame_DoesNotAdvanceActivations",
+   "result": "Passed"
+  },
+  {
+   "name": "RefusedGuiPress_AdvancesNeitherClockNorUp",
+   "result": "Passed"
+  },
+  {
+   "name": "SameKeyTwoFingers_BothCommit_NoDuplicate",
+   "result": "Passed"
+  },
+  {
+   "name": "SavedScene_BilateralFreeText_OnScreenText_Metrics_Trace",
+   "result": "Passed"
+  },
+  {
+   "name": "SavedScene_Exists_WithConsumerWiring",
+   "result": "Passed"
+  },
+  {
+   "name": "SecondTrial_MetricsExcludePriorText",
+   "result": "Passed"
+  },
+  {
+   "name": "ShiftChord_FunctionKeySlot_UppercasesNextLetter",
+   "result": "Passed"
+  },
+  {
+   "name": "Space_AndFreeText_ThroughThumbChannel",
+   "result": "Passed"
+  },
+  {
+   "name": "UnseenFreeText_Trial_ThroughSubmitManualKey",
+   "result": "Passed"
+  },
+  {
+   "name": "Wpm_And_Kspc_KnownAnswer_AndUnavailable",
+   "result": "Passed"
+  }
+ ],
+ "receipts": {
+  "codeSha": "3a195b57c99fc02b59753003d4f4f0f79512337d",
+  "codeShaNote": "the r14 code+evidence commit, measured from a clean tree BEFORE this receipts file exists",
+  "evidenceHeadSha": "final-HEAD-after-receipts-commit (documented in the receipt commit message; a file cannot contain its own committing SHA)",
+  "unityExitCode": "0",
+  "exitCodeSource": "measured by the runner, not hardcoded",
+  "capture": "r14-saved-scene.png",
+  "sceneRebuildLog": "r14-buildscene.log"
+ },
+ "review_responses": {
+  "hour0445 point 1 (hands obscure keyboard, live UI clipped)": "the task-owned builder now commits board-scale (0.06) LabHand_L/R roots flanking the key field and the capture camera is pulled back so the FULL text screen is in frame; r14-saved-scene.png is eyeball-verified: both hands, visible keyboard, complete TEXT/trace line and complete OPERABLE CONTROLS placard",
+  "hour0445 point 2 (shared DexterousInputLabBridge.cs edited outside task scope)": "the shared bridge is REVERTED to the accepted H12-022 content (git-identical to eedcb338); all scene customization moved into the task-owned DexterousInputLabBuilder, which renames the lab hands LabHand_* so the bridge's baseline display follower stays inert, and the task-owned driver does the display-only chain-bend follow itself",
+  "hour0445 point 3 (r13 XML malformed)": "r14-playmode.xml regenerates from the same Unity run and parses (18/18 PASS, exit 0); the corruption source was the log sanitizer injecting angle brackets into an XML attribute — sanitizing now uses plain 'user' with no brackets, verified by re-parsing after sanitize",
+  "kept from r13": "committed saved scene carries the bilateral hands (no test-side mutation), the test asserts their presence and board scale, PlayMode suite is the only change surface"
+ },
+ "result": "PASS"
+}
