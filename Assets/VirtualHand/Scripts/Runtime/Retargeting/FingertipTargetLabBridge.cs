@@ -1,11 +1,10 @@
 // Task-owned H05-104 r6: interactive fingertip-target lab scene wiring.
-// The bridge persists its wiring (serialized hand-root names + provider
-// scene paths) and REBUILDS the non-serialized labs/providers in
-// Awake/OnEnable, so a reopened FingertipTargetLab.unity self-heals. A
-// per-frame runner serves the latest IK proposals to the production
-// HandInputRouter through the authorized IHandPoseProvider contract, and a
-// status canvas shows residual/refusal/reached per target. No bone
-// Transform writes anywhere.
+// The bridge persists its wiring (serialized hand-root names + profile
+// paths); the runner rebuilds the non-serialized labs after scene reopen. A
+// per-frame runner submits proposals through VirtualHandHost's authorized
+// software-frame API; this bridge is deliberately not an IHandPoseProvider,
+// so the IK lab cannot enter the router's legacy provider polling path.
+// No bone Transform writes anywhere.
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -14,15 +13,14 @@ using Neuralife.VirtualHand.H05;
 namespace Neuralife.VirtualHand
 {
     /// <summary>
-    /// Runtime bridge: holds the two side labs and serves the latest IK
-    /// proposals to the production Router as an IHandPoseProvider.
-    /// SourceCategory is "manual" — the targets are user-dragged handles,
-    /// and the lab must never claim device or measured provenance.
-    /// r6: the wiring survives a scene reopen. The serialized hand-root
-    /// names are enough to rebuild everything non-serialized lazily in
-    /// EnsureLabs(); nothing depends on editor-time state.
+    /// Runtime bridge: holds the two side labs and their latest IK
+    /// proposals. The runner forwards those proposals as authorized Host
+    /// frames with MANUAL provenance; this class cannot be polled as a
+    /// direct Router provider.
+    /// The serialized hand-root names and profile paths let the scene
+    /// runner rebuild the non-serialized labs after a scene reopen.
     /// </summary>
-    public class FingertipTargetLabBridge : MonoBehaviour, IHandPoseProvider
+    public class FingertipTargetLabBridge : MonoBehaviour
     {
         [Tooltip("Names of the child GameObjects carrying each hand rig (reopened-scene rebind anchors).")]
         [SerializeField] public string LeftHandRootName = "Hand_L";
@@ -37,7 +35,6 @@ namespace Neuralife.VirtualHand
 
         FingertipTargetLab _left;
         FingertipTargetLab _right;
-        bool _rebuildFailed;
 
         public FingertipTargetLab Left => _left;
         public FingertipTargetLab Right => _right;
@@ -46,58 +43,6 @@ namespace Neuralife.VirtualHand
         {
             _left = left;
             _right = right;
-        }
-
-        public string ProviderName => "FingertipTargetLab";
-        public bool IsActive => true;
-        public string SourceCategory => "manual";
-
-        public float[] GetPose(SeatedHandSide side)
-        {
-            // The production Router polls here every frame: this is the
-            // lazy self-heal point for a reopened scene. r8: the heal is
-            // only attempted when BOTH labs are missing — a caller that
-            // explicitly Bind()s one side (tests, partial wiring) must not
-            // have its binding clobbered by a failed anchor rebuild.
-            if (_left == null && _right == null)
-                EnsureLabs();
-            var lab = side == SeatedHandSide.Left ? _left : _right;
-            if (lab == null) return null;
-            var result = lab.LastResult;
-            if (result == null) return null; // no targets: contribute nothing
-            return result.Controls;
-        }
-
-        public bool TryGetWrist(SeatedHandSide side, out Vector3 worldPosition,
-            out Quaternion worldRotation)
-        {
-            worldPosition = Vector3.zero;
-            worldRotation = Quaternion.identity;
-            return false; // the lab does not drive the wrist
-        }
-
-        /// <summary>
-        /// Lazy, idempotent rebuild: when a side lab is missing (first
-        /// enable or a scene reopen), rebuild BOTH labs from the serialized
-        /// hand root name and profile path — one attempt per side; a failed
-        /// rebuild degrades to "no proposal" instead of throwing through
-        /// the Router.
-        /// </summary>
-        void EnsureLabs()
-        {
-            if (_left != null && _right != null) return;
-            if (_rebuildFailed) return; // a failed rebuild stays failed until explicitly reset
-            try
-            {
-                RebuildLabs();
-            }
-            catch (Exception e)
-            {
-                // A half-built reopened scene must degrade to "no proposal"
-                // rather than spam exceptions through the Router.
-                _rebuildFailed = true;
-                Debug.LogWarning("[FingertipTargetLabBridge] rebuild deferred-failed: " + e.Message);
-            }
         }
 
         internal FingertipTargetLab GetLab(string side)

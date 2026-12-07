@@ -1,18 +1,19 @@
-// Task-owned H05-104 r8: status runner for the fingertip-target lab.
-// The production HandInputRouter drives the route ITSELF in its own
-// Update (once per frame, frame-guarded smoothing); this runner only
-// keeps the lab's per-target status canvas honest. Calling RouteInput
-// here as well applied the same proposal twice per frame (the provider
-// branch has no frame guard) — r8 removes that second drive.
+// Neuralife A4: authorized-frame publisher and status runner for the
+// fingertip-target lab. The runner submits one versioned MANUAL frame per
+// active hand through VirtualHandHost. HandInputRouter remains the only
+// component that writes the Elena rigs; the IK bridge is not registered as
+// a polled IHandPoseProvider.
 using System.Collections.Generic;
+using System.Threading;
 using UnityEngine;
+using Neuralife.VirtualHand.H05;
 
 namespace Neuralife.VirtualHand
 {
     /// <summary>
-    /// Sits next to the FingertipTargetLabBridge and refreshes the
-    /// per-target status readout (residual, reached, refusal) every frame.
-    /// The control route belongs to the production HandInputRouter alone.
+    /// Sits next to the FingertipTargetLabBridge, submits its proposals via
+    /// the existing Host authorization seam, and refreshes the per-target
+    /// status readout. It never writes a bone or calls Router.RouteInput.
     /// </summary>
     public class FingertipTargetLabRunner : MonoBehaviour
     {
@@ -22,6 +23,9 @@ namespace Neuralife.VirtualHand
         [Tooltip("Production router (reference only, status display). Auto-resolved when empty.")]
         public HandInputRouter Router;
 
+        [Tooltip("The existing Host that authorizes IK frames. Auto-resolved when empty.")]
+        public VirtualHandHost Host;
+
         [Tooltip("Status canvas text refreshed every frame. Auto-created when empty.")]
         public Canvas StatusCanvas;
 
@@ -29,12 +33,25 @@ namespace Neuralife.VirtualHand
         public UnityEngine.UI.Text StatusText;
 
         const string CanvasName = "LabStatusCanvas";
+        public const string AuthorizedSourceId = "fingertip-target-lab";
+        static long s_epochSequence = System.DateTime.UtcNow.Ticks;
+        readonly long[] _sideEpochs = new long[2];
+        readonly long[] _sideRevisions = new long[2];
+        readonly double[] _lastTimestamps = { -1d, -1d };
+        readonly bool[] _sideSubmitted = new bool[2];
+        AuthorizedHandInputGrant _grant;
+        double _nextAuthorizationAttemptS;
+        double _nextLabBindAttemptS;
+        string _routeStatus = "WAITING_FOR_HOST";
+        string _labBindError = string.Empty;
 
         void Awake()
         {
             EnsureBridge();
             EnsureRouter();
-            EnsureProviderRegistration();
+            EnsureHost();
+            EnsureLabs();
+            RemoveLegacyBridgeProvider();
             EnsureCanvas();
         }
 
@@ -44,38 +61,20 @@ namespace Neuralife.VirtualHand
             // self-heal here is harmless and covers all re-entry orders.
             EnsureBridge();
             EnsureRouter();
-            EnsureProviderRegistration();
+            EnsureHost();
+            EnsureLabs();
+            RemoveLegacyBridgeProvider();
             EnsureCanvas();
-        }
-
-        /// <summary>
-        /// r10: HandInputRouter.providers is an IHandPoseProvider[] — Unity
-        /// does not serialize interface arrays, so the registration made by
-        /// the builder does NOT survive a scene reload. Re-register the
-        /// bridge here so the SAVED scene routes after a fresh load (the
-        /// router keeps polling in its own Update; this only fixes the
-        /// provider list, never a second drive).
-        /// </summary>
-        void EnsureProviderRegistration()
-        {
-            if (Router == null || Bridge == null) return;
-            var list = Router.providers != null
-                ? new System.Collections.Generic.List<IHandPoseProvider>(Router.providers)
-                : new System.Collections.Generic.List<IHandPoseProvider>();
-            if (list.Contains((IHandPoseProvider)Bridge)) return;
-            list.Add(Bridge);
-            Router.providers = list.ToArray();
         }
 
         void Update()
         {
             if (Bridge == null) EnsureBridge();
             if (Router == null) EnsureRouter();
+            if (Host == null) EnsureHost();
+            EnsureLabs();
             if (StatusCanvas == null || StatusText == null) EnsureCanvas();
-            // r8: NO RouteInput here — the router's own Update is the
-            // single per-frame drive; a second call applied the same
-            // proposal twice per frame (no frame guard in the provider
-            // branch). This component only keeps the display honest.
+            SubmitAuthorizedFrames();
             RefreshStatus();
             // r12 (review): the SCENE's own per-target labels — target
             // identity + numeric residual + source/refusal on task-owned
@@ -97,6 +96,188 @@ namespace Neuralife.VirtualHand
             Router = GetComponent<HandInputRouter>();
             if (Router == null)
                 Router = GetComponentInChildren<HandInputRouter>(true);
+        }
+
+        void EnsureHost()
+        {
+            if (Host != null) return;
+            Host = GetComponent<VirtualHandHost>();
+            if (Host == null)
+                Host = GetComponentInChildren<VirtualHandHost>(true);
+        }
+
+        void RemoveLegacyBridgeProvider()
+        {
+            if (Router == null || Router.providers == null) return;
+            var kept = new List<IHandPoseProvider>(Router.providers.Length);
+            bool removed = false;
+            foreach (var provider in Router.providers)
+            {
+                if (provider != null && string.Equals(provider.ProviderName,
+                        "FingertipTargetLab", System.StringComparison.Ordinal))
+                {
+                    removed = true;
+                    continue;
+                }
+                kept.Add(provider);
+            }
+            if (removed)
+                Router.providers = kept.ToArray();
+        }
+
+        void EnsureLabs()
+        {
+            if (Bridge == null || Bridge.Left != null || Bridge.Right != null)
+                return;
+            double now = Time.realtimeSinceStartupAsDouble;
+            if (now < _nextLabBindAttemptS) return;
+            _nextLabBindAttemptS = now + 1d;
+            try
+            {
+                // Labs/providers are non-serialized and rebuilt after a
+                // scene reopen. A missing asset must not emit a bad frame.
+                Bridge.RebuildLabs();
+                _labBindError = string.Empty;
+            }
+            catch (System.Exception exception)
+            {
+                _labBindError = exception.Message;
+            }
+        }
+
+        void SubmitAuthorizedFrames()
+        {
+            if (Bridge == null || Router == null || Host == null)
+            {
+                _routeStatus = "WAITING_FOR_EXISTING_HOST_ROUTER_BRIDGE";
+                return;
+            }
+            if (!Host.isActiveAndEnabled || !Router.isActiveAndEnabled ||
+                Host.inputRouter != Router)
+            {
+                ReleaseGrant();
+                _routeStatus = "HOST_ROUTER_UNAVAILABLE_OR_MISMATCHED";
+                return;
+            }
+            if (!string.IsNullOrEmpty(_labBindError) ||
+                Bridge.Left == null || Bridge.Right == null)
+            {
+                _routeStatus = "IK_LABS_UNAVAILABLE: " + _labBindError;
+                return;
+            }
+
+            // Optical tracking owns the Host while attached. The manual IK
+            // lab relinquishes both sides instead of competing for a route.
+            if (Host.AttachedTrackedSource != null)
+            {
+                ReleaseGrant();
+                _routeStatus = "WAITING_FOR_TRACKED_SOURCE_RELEASE";
+                return;
+            }
+
+            bool hasTargets = Bridge.Left.LastResult != null ||
+                              Bridge.Right.LastResult != null;
+            if (!hasTargets)
+            {
+                ReleaseGrant();
+                _routeStatus = "NO_ACTIVE_TARGETS";
+                return;
+            }
+
+            if (_grant == null)
+            {
+                double now = Time.realtimeSinceStartupAsDouble;
+                if (now < _nextAuthorizationAttemptS)
+                    return;
+                _nextAuthorizationAttemptS = now + 1d;
+                if (!Host.TryAuthorizeSoftwareInput(
+                        AuthorizedHandInputSource.Manual, AuthorizedSourceId,
+                        out var grant, out var decision))
+                {
+                    _routeStatus = "HOST_AUTHORIZATION_REFUSED: " +
+                        decision.Refusal + " " + decision.Detail;
+                    return;
+                }
+                _grant = grant;
+                ResetSideState();
+                _routeStatus = "HOST_AUTHORIZED_MANUAL_SOURCE";
+            }
+
+            SubmitSide(0, SeatedHandSide.Left, Bridge.Left);
+            SubmitSide(1, SeatedHandSide.Right, Bridge.Right);
+        }
+
+        void SubmitSide(int sideIndex, SeatedHandSide side,
+            FingertipTargetLab lab)
+        {
+            FingertipIkResult result = lab != null ? lab.LastResult : null;
+            if (result == null)
+            {
+                if (_sideSubmitted[sideIndex])
+                {
+                    Host.EndAuthorizedInput(_grant, side);
+                    _sideSubmitted[sideIndex] = false;
+                    _sideEpochs[sideIndex] = 0;
+                    _sideRevisions[sideIndex] = 0;
+                    _lastTimestamps[sideIndex] = -1d;
+                }
+                return;
+            }
+
+            if (!_sideSubmitted[sideIndex])
+            {
+                _sideEpochs[sideIndex] = Interlocked.Increment(ref s_epochSequence);
+                _sideRevisions[sideIndex] = 0;
+                _lastTimestamps[sideIndex] = -1d;
+            }
+
+            long revision = ++_sideRevisions[sideIndex];
+            double timestamp = Time.realtimeSinceStartupAsDouble;
+            if (timestamp <= _lastTimestamps[sideIndex])
+                timestamp = _lastTimestamps[sideIndex] + 0.000001d;
+
+            var frame = new AuthorizedHandInputFrame(
+                side, AuthorizedHandInputSource.Manual, AuthorizedSourceId,
+                _sideEpochs[sideIndex], revision, timestamp, result.Controls);
+            if (!Host.TrySubmitAuthorizedInput(_grant, in frame, out var decision) ||
+                !decision.Accepted)
+            {
+                _routeStatus = "HOST_FRAME_REFUSED_" + side + ": " +
+                    decision.Refusal + " " + decision.Detail;
+                if (decision.Refusal == AuthorizedHandInputRefusal.GrantRevoked ||
+                    decision.Refusal == AuthorizedHandInputRefusal.Unauthorized)
+                    ReleaseGrant();
+                return;
+            }
+
+            _lastTimestamps[sideIndex] = timestamp;
+            _sideSubmitted[sideIndex] = true;
+            _routeStatus = "HOST_FRAME_ACCEPTED_" + side;
+        }
+
+        void ReleaseGrant()
+        {
+            if (Host != null && _grant != null)
+            {
+                if (_sideSubmitted[0])
+                    Host.EndAuthorizedInput(_grant, SeatedHandSide.Left);
+                if (_sideSubmitted[1])
+                    Host.EndAuthorizedInput(_grant, SeatedHandSide.Right);
+                Host.RevokeAuthorizedInput(_grant);
+            }
+            _grant = null;
+            ResetSideState();
+        }
+
+        void ResetSideState()
+        {
+            for (int i = 0; i < _sideSubmitted.Length; i++)
+            {
+                _sideSubmitted[i] = false;
+                _sideEpochs[i] = 0;
+                _sideRevisions[i] = 0;
+                _lastTimestamps[i] = -1d;
+            }
         }
 
         void EnsureCanvas()
@@ -143,6 +324,7 @@ namespace Neuralife.VirtualHand
         string BuildStatusText()
         {
             var sb = new System.Text.StringBuilder();
+            sb.Append("Host route: ").Append(_routeStatus).Append('\n');
             AppendSide(sb, "L", Bridge.Left);
             AppendSide(sb, "R", Bridge.Right);
             if (sb.Length == 0) sb.Append("no targets set");

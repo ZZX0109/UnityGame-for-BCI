@@ -1,9 +1,8 @@
 // Task-owned H05-104: builds the interactive fingertip-target lab scene.
-// Two Elena hands (L and R), each with its own provider/lab bound into one
-// FingertipTargetLabBridge served to the production Router; draggable
-// target handles; a status canvas wired to the lab residuals. The scene
-// build is deterministic and idempotent — running it twice rebuilds the
-// same hierarchy.
+// Two Elena hands (L and R), each with its own IK lab bound into one
+// FingertipTargetLabBridge. The runner submits through the existing Host's
+// authorized frame path; draggable target handles and a residual canvas
+// expose the results. The scene build is deterministic and idempotent.
 #if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
@@ -119,10 +118,10 @@ namespace Neuralife.VirtualHand.EditorTools
                          ?? root.AddComponent<FingertipTargetLabRunner>();
             runner.Bridge = bridge;
 
-            // r7: the PRODUCTION router lives on the root, binds both hand
-            // drivers (left prefab is mirrored, right is not) and polls the
-            // bridge as a registered provider. The runner drives it every
-            // frame — no second control writer is created anywhere.
+            // The PRODUCTION router lives on the root and binds both hand
+            // drivers (left prefab is mirrored, right is not). IK proposals
+            // enter through the single Host's authorized MANUAL frame seam;
+            // the bridge is not installed as a direct Router provider.
             var router = root.GetComponent<HandInputRouter>()
                          ?? root.AddComponent<HandInputRouter>();
 
@@ -130,11 +129,9 @@ namespace Neuralife.VirtualHand.EditorTools
             var host = root.GetComponent<VirtualHandHost>()
                          ?? root.AddComponent<VirtualHandHost>();
             host.inputRouter = router;
-            var registered = new System.Collections.Generic.List<IHandPoseProvider>();
-            if (router.providers != null) registered.AddRange(router.providers);
-            if (!registered.Contains(bridge)) registered.Add(bridge);
-            router.providers = registered.ToArray();
+            RemoveLegacyBridgeProvider(router);
             runner.Router = router;
+            runner.Host = host;
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
@@ -158,6 +155,25 @@ namespace Neuralife.VirtualHand.EditorTools
             var profile = AssetDatabase.LoadAssetAtPath<ElenaNativeRigProfile>(path)
                 ?? throw new InvalidOperationException($"missing profile asset {path}");
             return profile;
+        }
+
+        static void RemoveLegacyBridgeProvider(HandInputRouter router)
+        {
+            if (router == null || router.providers == null) return;
+            var kept = new List<IHandPoseProvider>(router.providers.Length);
+            bool removed = false;
+            foreach (var provider in router.providers)
+            {
+                if (provider != null && string.Equals(provider.ProviderName,
+                        "FingertipTargetLab", StringComparison.Ordinal))
+                {
+                    removed = true;
+                    continue;
+                }
+                kept.Add(provider);
+            }
+            if (removed)
+                router.providers = kept.ToArray();
         }
 
         static void CreateHandles(Transform root, FingertipTargetLab lab,

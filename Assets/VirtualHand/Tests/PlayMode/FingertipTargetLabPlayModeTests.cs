@@ -34,6 +34,7 @@ namespace Neuralife.VirtualHand.PlayTests
         FingertipTargetLabBridge _bridge;
         FingertipTargetLabRunner _runner;
         HandInputRouter _router;
+        VirtualHandHost _host;
         Camera _camera;
         Scene _labScene;
         bool _sceneOpen;
@@ -52,9 +53,16 @@ namespace Neuralife.VirtualHand.PlayTests
             _bridge = _root.GetComponent<FingertipTargetLabBridge>();
             _runner = _root.GetComponent<FingertipTargetLabRunner>();
             _router = _root.GetComponent<HandInputRouter>();
+            _host = _root.GetComponent<VirtualHandHost>();
             Assert.That(_bridge, Is.Not.Null, "saved scene carries the bridge");
             Assert.That(_runner, Is.Not.Null, "saved scene carries the runner");
             Assert.That(_router, Is.Not.Null, "saved scene carries the router");
+            Assert.That(_host, Is.Not.Null, "saved scene carries the existing Host");
+            Assert.That(_host.inputRouter, Is.SameAs(_router),
+                "the sole Host is bound to the sole Router");
+            Assert.That(typeof(IHandPoseProvider).IsAssignableFrom(
+                    typeof(FingertipTargetLabBridge)), Is.False,
+                "IK cannot enter through direct provider polling");
 
             _left = GameObject.Find("Hand_L");
             _right = GameObject.Find("Hand_R");
@@ -292,11 +300,21 @@ namespace Neuralife.VirtualHand.PlayTests
 
             yield return RunRoute(30);
 
-            // Route consumed the bridge proposal for both sides.
-            Assert.That(_router.ActiveProviderRight, Is.EqualTo((IHandPoseProvider)_bridge),
-                "the router attributes the right frame to the lab bridge");
-            Assert.That(_router.ActiveProviderLeft, Is.EqualTo((IHandPoseProvider)_bridge),
-                "the router attributes the left frame to the lab bridge");
+            // The Host-authorized MANUAL lanes delivered both proposals.
+            Assert.That(_host.TryGetAuthorizedInputSnapshot(
+                SeatedHandSide.Right, out var rightSnapshot), Is.True);
+            Assert.That(rightSnapshot.Source, Is.EqualTo(AuthorizedHandInputSource.Manual));
+            Assert.That(rightSnapshot.SourceId, Is.EqualTo("fingertip-target-lab"));
+            Assert.That(rightSnapshot.RoutedEpoch, Is.EqualTo(rightSnapshot.Epoch));
+            Assert.That(rightSnapshot.RoutedRevision, Is.EqualTo(rightSnapshot.Revision));
+            Assert.That(_host.TryGetAuthorizedInputSnapshot(
+                SeatedHandSide.Left, out var leftSnapshot), Is.True);
+            Assert.That(leftSnapshot.Source, Is.EqualTo(AuthorizedHandInputSource.Manual));
+            Assert.That(leftSnapshot.SourceId, Is.EqualTo("fingertip-target-lab"));
+            Assert.That(_router.ActiveProviderRight.ProviderName,
+                Is.EqualTo("authorized-manual"));
+            Assert.That(_router.ActiveProviderLeft.ProviderName,
+                Is.EqualTo("authorized-manual"));
             Assert.That(_router.ControlWrites(SeatedHandSide.Right), Is.GreaterThanOrEqualTo(1));
             Assert.That(_router.ControlWrites(SeatedHandSide.Left), Is.GreaterThanOrEqualTo(1));
 
@@ -420,6 +438,10 @@ namespace Neuralife.VirtualHand.PlayTests
                 lDrift.ToString("F4") + " m drift)");
             Assert.That(_router.ControlWrites(SeatedHandSide.Left), Is.EqualTo(0),
                 "no control writes for the side without targets");
+            _host.TryGetAuthorizedInputSnapshot(SeatedHandSide.Left,
+                out var untouchedSnapshot);
+            Assert.That(untouchedSnapshot.Active, Is.False,
+                "the untargeted side has no authorized frame");
 
             // r12: the scene's own label for the targeted finger exists.
             yield return null;
@@ -461,8 +483,12 @@ namespace Neuralife.VirtualHand.PlayTests
             yield return RunRoute(3);
             Assert.That(_bridge.Right.LastResult, Is.Null,
                 "with no targets the lab contributes nothing");
+            _host.TryGetAuthorizedInputSnapshot(SeatedHandSide.Right,
+                out var clearedSnapshot);
+            Assert.That(clearedSnapshot.Active, Is.False,
+                "the runner ended the authorized side lane when targets cleared");
             Assert.That(_router.ActiveProviderRight, Is.Null,
-                "the router revoked the bridge when it stopped proposing");
+                "no direct or authorized provider remains after clear");
             Capture("h05104-r12-cleared.png",
                 "H05-104 r12: SAVED scene after ClearAll — the lab stops proposing " +
                 "and the route falls back (no active provider on the right)");

@@ -1,12 +1,8 @@
-// Task-owned H05-104 r7 (review rework): the scene route must be PROVEN.
-// The review rejected the r6 scene because it carried no HandInputRouter
-// and the runner only refreshed status. These tests pin the r7 contract:
-// 1) the runner DRIVES the production router (RouteInput, positive dt)
-//    and the router attributes the right-hand frame to the bridge;
-// 2) a bridge proposal reaches the sole HandRigDriver endpoint through
-//    the production route with a positive dt (same discriminating proof
-//    shape as the accepted H05-102 host-route test).
+// Neuralife A4: the target lab must publish through the same Host-authorized
+// software-frame seam as other manual/replay modes. The IK bridge is not a
+// Router provider and never writes a rig transform.
 using System;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using Neuralife.VirtualHand;
@@ -18,263 +14,174 @@ namespace Neuralife.VirtualHand.Tests
     {
         const string RigPath = "Assets/VirtualHand/Resources/Rig/ElenaFF/ElenaNativeRig_R.asset";
         const string PrefabPath = "Assets/VirtualHand/Prefabs/ElenaFF/ElenaHand_R.prefab";
+        const string SourceId = FingertipTargetLabRunner.AuthorizedSourceId;
+        static readonly BindingFlags InstanceMethod =
+            BindingFlags.NonPublic | BindingFlags.Instance;
 
-        [Test]
-        public void Runner_DrivesProductionRouter_BridgeFrameIsAttributed()
+        sealed class Harness : IDisposable
+        {
+            public GameObject Root;
+            public HandInputRouter Router;
+            public VirtualHandHost Host;
+            public FingertipTargetLabBridge Bridge;
+            public FingertipTargetLabRunner Runner;
+            public FingertipTargetLab Lab;
+            public FingertipIkPoseProvider Provider;
+            public HandRigDriver Driver;
+
+            public void Tick()
+            {
+                float oldCaptureDelta = Time.captureDeltaTime;
+                Time.captureDeltaTime = 0.016f;
+                try
+                {
+                    typeof(FingertipTargetLabRunner).GetMethod("Update", InstanceMethod)
+                        .Invoke(Runner, null);
+                    typeof(HandInputRouter).GetMethod("Update", InstanceMethod)
+                        .Invoke(Router, null);
+                }
+                finally
+                {
+                    Time.captureDeltaTime = oldCaptureDelta;
+                }
+            }
+
+            public void Dispose()
+            {
+                if (Root != null)
+                    UnityEngine.Object.DestroyImmediate(Root);
+            }
+        }
+
+        static Harness CreateHarness()
         {
             var profile = UnityEditor.AssetDatabase.LoadAssetAtPath<
                 ElenaNativeRigProfile>(RigPath);
             var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
             Assert.That(profile, Is.Not.Null);
             Assert.That(prefab, Is.Not.Null);
-            var instance = (GameObject)UnityEngine.Object.Instantiate(prefab);
-            try
+
+            var harness = new Harness
             {
-                instance.AddComponent<VirtualHandHost>();
-                var router = instance.AddComponent<HandInputRouter>();
+                Root = (GameObject)UnityEngine.Object.Instantiate(prefab),
+            };
+            harness.Root.name = "Authorized fingertip lab harness";
+            harness.Router = harness.Root.AddComponent<HandInputRouter>();
+            harness.Host = harness.Root.AddComponent<VirtualHandHost>();
+            harness.Host.inputRouter = harness.Router;
+            harness.Provider = FingertipIkPoseProvider.BuildFromProfile(
+                profile, harness.Root.transform, "R", null);
+            harness.Lab = new FingertipTargetLab(
+                harness.Provider, "R", harness.Provider.SolverFrame);
+            harness.Bridge = harness.Root.AddComponent<FingertipTargetLabBridge>();
+            harness.Bridge.Bind(null, harness.Lab);
+            harness.Runner = harness.Root.AddComponent<FingertipTargetLabRunner>();
+            harness.Runner.Bridge = harness.Bridge;
+            harness.Runner.Router = harness.Router;
+            harness.Runner.Host = harness.Host;
+            harness.Driver = harness.Root.GetComponentInChildren<HandRigDriver>();
+            Assert.That(harness.Driver, Is.Not.Null,
+                "the real Elena prefab supplies the single write endpoint");
 
-                // The lab wiring exactly as the builder produces it: one
-                // bridge over both labs, registered as a router provider,
-                // and a runner that carries the router reference.
-                var provider = FingertipIkPoseProvider.BuildFromProfile(
-                    profile, instance.transform, "R", null);
-                var lab = new FingertipTargetLab(provider, "R", provider.SolverFrame);
-                var rootGo = new GameObject("lab root");
-                rootGo.transform.SetParent(instance.transform, false);
-                var bridge = rootGo.AddComponent<FingertipTargetLabBridge>();
-                bridge.Bind(null, lab);
-                router.providers = new IHandPoseProvider[] { bridge };
-                var runner = rootGo.AddComponent<FingertipTargetLabRunner>();
-                runner.Bridge = bridge;
-                runner.Router = router;
+            // EditMode does not tick component lifecycle consistently.
+            harness.Host.inputRouter = harness.Router;
+            typeof(HandInputRouter).GetMethod("Awake", InstanceMethod)
+                .Invoke(harness.Router, null);
+            typeof(VirtualHandHost).GetMethod("Awake", InstanceMethod)
+                .Invoke(harness.Host, null);
+            typeof(FingertipTargetLabRunner).GetMethod("Awake", InstanceMethod)
+                .Invoke(harness.Runner, null);
+            return harness;
+        }
 
-                // A target the solver can reach: near the index tip bind.
-                var indexTip = provider.TipBindPosition(1);
-                lab.SetTarget(1, indexTip + new Vector3(0f, -0.002f, 0f));
-                Assert.That(lab.LastResult, Is.Not.Null,
-                    "the lab holds a fresh proposal before the route runs");
+        static AuthorizedHandInputLaneSnapshot ManualLane(
+            AuthorizedHandInputSnapshot snapshot)
+        {
+            foreach (var lane in snapshot.Lanes)
+                if (lane.Source == AuthorizedHandInputSource.Manual &&
+                    lane.SourceId == SourceId)
+                    return lane;
+            return default;
+        }
 
-                var driver = instance.GetComponentInChildren<HandRigDriver>();
-                Assert.That(driver, Is.Not.Null,
-                    "the real Elena prefab carries the production driver endpoint");
-
-                // EditMode batchmode does not tick the component lifecycle:
-                // Awake is driven explicitly (collects the drivers into the
-                // router's left/right slots) — same as the accepted route
-                // proof harness.
-                var route = System.Reflection.BindingFlags.NonPublic |
-                            System.Reflection.BindingFlags.Instance;
-                typeof(HandInputRouter).GetMethod("Awake", route)
-                    .Invoke(router, null);
-
-                // Both natural Updates run (runner first, then the
-                // router): the route is applied EXACTLY ONCE per frame.
-                const float dt = 0.016f;
-                Time.captureDeltaTime = dt;
-                try
-                {
-                    // r8 (review): the ROUTER's own Update is the natural
-                    // per-frame drive (the runner no longer calls
-                    // RouteInput — that double-applied the proposal).
-                    // SendMessage is refused in EditMode
-                    // (ShouldRunBehaviour assert) — invoke directly.
-                    typeof(HandInputRouter).GetMethod(
-                        "Update", System.Reflection.BindingFlags.NonPublic |
-                        System.Reflection.BindingFlags.Instance)
-                        .Invoke(router, null);
-                }
-                finally { Time.captureDeltaTime = 0f; }
-
-                // Authority attribution: the router served the right-hand
-                // frame from the lab bridge — the production route consumed
-                // the lab proposal, not a side channel.
-                Assert.That(router.ActiveProviderRight,
-                    Is.EqualTo((IHandPoseProvider)bridge),
-                    "the router attributes the right-hand frame to the lab bridge");
-                Assert.That(router.ControlWrites(SeatedHandSide.Right),
-                    Is.GreaterThanOrEqualTo(1),
-                    "the routed frame produced at least one control write");
-            }
-            finally
+        [Test]
+        public void Runner_SubmitsVersionedHostFrame_AndRouterAttributesAuthorizedSource()
+        {
+            using (var h = CreateHarness())
             {
-                UnityEngine.Object.DestroyImmediate(instance);
+                h.Lab.SetTarget(1, h.Lab.CurlPlaneTargetWorld(1, 0.002f));
+                float[] before = h.Driver.LastControls;
+                h.Tick();
+
+                Assert.That(h.Host.TryGetAuthorizedInputSnapshot(
+                    SeatedHandSide.Right, out var snapshot), Is.True);
+                Assert.That(snapshot.Active, Is.True,
+                    "a target creates an active authorized hand lane");
+                Assert.That(snapshot.Source, Is.EqualTo(AuthorizedHandInputSource.Manual));
+                Assert.That(snapshot.SourceId, Is.EqualTo(SourceId));
+                Assert.That(snapshot.Epoch, Is.GreaterThan(0));
+                Assert.That(snapshot.Revision, Is.GreaterThan(0));
+                Assert.That(snapshot.TimestampS, Is.GreaterThanOrEqualTo(0d));
+                Assert.That(snapshot.RoutedEpoch, Is.EqualTo(snapshot.Epoch));
+                Assert.That(snapshot.RoutedRevision, Is.EqualTo(snapshot.Revision));
+
+                var lane = ManualLane(snapshot);
+                Assert.That(lane.Active && lane.Routed, Is.True,
+                    "the manual source lane was consumed by the Router");
+                Assert.That(lane.Controls20, Has.Length.EqualTo(20));
+                Assert.That(h.Router.ActiveProviderRight.ProviderName,
+                    Is.EqualTo("authorized-manual"));
+                Assert.That(h.Router.ControlWrites(SeatedHandSide.Right),
+                    Is.GreaterThan(0));
+
+                bool moved = false;
+                float[] after = h.Driver.LastControls;
+                for (int i = 0; i < after.Length; i++)
+                    moved |= Mathf.Abs(after[i] - before[i]) > 1e-6f;
+                Assert.That(moved, Is.True,
+                    "the only production driver consumed the authorized IK proposal");
+
+                Assert.That(h.Router.providers ?? Array.Empty<IHandPoseProvider>(),
+                    Is.Empty,
+                    "the IK bridge does not enter through direct provider polling");
+
+                long previousRevision = snapshot.Revision;
+                h.Lab.SetTarget(1, h.Lab.CurlPlaneTargetWorld(1, 0.006f));
+                h.Tick();
+                Assert.That(h.Host.TryGetAuthorizedInputSnapshot(
+                    SeatedHandSide.Right, out var next), Is.True);
+                Assert.That(next.Revision, Is.GreaterThan(previousRevision),
+                    "successive target frames carry a strictly increasing sequence");
+                Assert.That(next.Epoch, Is.EqualTo(snapshot.Epoch),
+                    "an uninterrupted target stream remains in one epoch");
             }
         }
 
         [Test]
-        public void RunnerAndRouterNaturalUpdates_ApplyProposalExactlyOnce()
+        public void Runner_NoTargetAndClear_DoNotLeaveAnAuthorizedFrameActive()
         {
-            // r8 regression: r7's runner called RouteInput in ITS Update
-            // while the router's own Update did too — the same proposal
-            // was applied TWICE per frame (no frame guard in the provider
-            // branch). Both natural updates now run per frame and the
-            // endpoint must show exactly one smoothing step.
-            var profile = UnityEditor.AssetDatabase.LoadAssetAtPath<
-                ElenaNativeRigProfile>(RigPath);
-            var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
-            var instance = (GameObject)UnityEngine.Object.Instantiate(prefab);
-            try
+            using (var h = CreateHarness())
             {
-                instance.AddComponent<VirtualHandHost>();
-                var router = instance.AddComponent<HandInputRouter>();
-                var provider = FingertipIkPoseProvider.BuildFromProfile(
-                    profile, instance.transform, "R", null);
-                var lab = new FingertipTargetLab(provider, "R", provider.SolverFrame);
-                var rootGo = new GameObject("lab root");
-                rootGo.transform.SetParent(instance.transform, false);
-                var bridge = rootGo.AddComponent<FingertipTargetLabBridge>();
-                bridge.Bind(null, lab);
-                router.providers = new IHandPoseProvider[] { bridge };
-                var runner = rootGo.AddComponent<FingertipTargetLabRunner>();
-                runner.Bridge = bridge;
-                runner.Router = router;
+                h.Tick();
+                Assert.That(h.Router.ControlWrites(SeatedHandSide.Right), Is.EqualTo(0),
+                    "without a target, no frame reaches the driver");
+                h.Host.TryGetAuthorizedInputSnapshot(SeatedHandSide.Right,
+                    out var idleSnapshot);
+                Assert.That(idleSnapshot.Active, Is.False);
 
-                var indexTip = provider.TipBindPosition(1);
-                lab.SetTarget(1, indexTip + new Vector3(0f, -0.002f, 0f));
-                var proposal = lab.LastResult;
-                Assert.That(proposal, Is.Not.Null);
+                h.Lab.SetTarget(1, h.Lab.CurlPlaneTargetWorld(1, 0.002f));
+                h.Tick();
+                h.Host.TryGetAuthorizedInputSnapshot(SeatedHandSide.Right,
+                    out var activeSnapshot);
+                Assert.That(activeSnapshot.Active, Is.True);
 
-                var driver = instance.GetComponentInChildren<HandRigDriver>();
-                var before = (float[])driver.LastControls.Clone();
-
-                var route = System.Reflection.BindingFlags.NonPublic |
-                            System.Reflection.BindingFlags.Instance;
-                typeof(HandInputRouter).GetMethod("Awake", route)
-                    .Invoke(router, null);
-
-                const float dt = 0.016f;
-                Time.captureDeltaTime = dt;
-                try
-                {
-                    typeof(FingertipTargetLabRunner).GetMethod("Update", route)
-                        .Invoke(runner, null);          // runner natural Update
-                    typeof(HandInputRouter).GetMethod("Update", route)
-                        .Invoke(router, null);          // router natural Update
-                }
-                finally { Time.captureDeltaTime = 0f; }
-
-                // EXACTLY one smoothing step: analytic endpoint with the
-                // ACTUAL delta the router consumed (Time.deltaTime inside
-                // the driven Update may differ slightly from the
-                // captureDeltaTime request; the shape of the proof only
-                // needs the real dt, not the requested one).
-                float actualDt = Time.deltaTime > 0f
-                    ? Time.deltaTime : dt;
-                float k = 1f - Mathf.Exp(-actualDt / Mathf.Max(0.016f, 0.08f));
-                var after = driver.LastControls;
-                var expected = proposal.Controls;
-                int exactSteps = 0;
-                for (int i = 0; i < 20; i++)
-                {
-                    float delta = expected[i] - before[i];
-                    if (Mathf.Abs(delta) < 1e-5f) continue;
-                    float singleStep = before[i] + delta * k;
-                    if (Mathf.Abs(after[i] - singleStep) < 1e-4f)
-                        exactSteps++;
-                    Assert.That(after[i], Is.InRange(
-                        Mathf.Min(before[i], expected[i]) - 1e-5f,
-                        Mathf.Max(before[i], expected[i]) + 1e-5f),
-                        "the endpoint stayed between rest and proposal");
-                }
-                // probe: report the channel with the largest displacement
-                int probeCh = 0; float probeDelta = 0f;
-                for (int i = 0; i < 20; i++)
-                {
-                    float d = Mathf.Abs(expected[i] - before[i]);
-                    if (d > probeDelta) { probeDelta = d; probeCh = i; }
-                }
-                float singleStepCh = before[probeCh] +
-                    (expected[probeCh] - before[probeCh]) * k;
-                Assert.That(exactSteps, Is.GreaterThan(0),
-                    "at least one channel sits at the SINGLE-step analytic " +
-                    "endpoint; probe ch=" + probeCh +
-                    " before=" + before[probeCh] +
-                    " after=" + after[probeCh] +
-                    " exp=" + expected[probeCh] +
-                    " singleStep=" + singleStepCh +
-                    " k=" + k +
-                    " writes=" + router.ControlWrites(SeatedHandSide.Right));
-            }
-            finally { UnityEngine.Object.DestroyImmediate(instance); }
-        }
-
-        [Test]
-        public void BridgeProposal_ReachesSoleDriverEndpoint_ThroughRunnerDrivenRoute()
-        {
-            var profile = UnityEditor.AssetDatabase.LoadAssetAtPath<
-                ElenaNativeRigProfile>(RigPath);
-            var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
-            var instance = (GameObject)UnityEngine.Object.Instantiate(prefab);
-            try
-            {
-                instance.AddComponent<VirtualHandHost>();
-                var router = instance.AddComponent<HandInputRouter>();
-
-                var provider = FingertipIkPoseProvider.BuildFromProfile(
-                    profile, instance.transform, "R", null);
-                var lab = new FingertipTargetLab(provider, "R", provider.SolverFrame);
-                var rootGo = new GameObject("lab root");
-                rootGo.transform.SetParent(instance.transform, false);
-                var bridge = rootGo.AddComponent<FingertipTargetLabBridge>();
-                bridge.Bind(null, lab);
-                router.providers = new IHandPoseProvider[] { bridge };
-                var runner = rootGo.AddComponent<FingertipTargetLabRunner>();
-                runner.Bridge = bridge;
-                runner.Router = router;
-
-                var indexTip = provider.TipBindPosition(1);
-                lab.SetTarget(1, indexTip + new Vector3(0f, -0.002f, 0f));
-                var proposal = lab.LastResult;
-                Assert.That(proposal, Is.Not.Null);
-
-                var driver = instance.GetComponentInChildren<HandRigDriver>();
-                var before = (float[])driver.LastControls.Clone();
-
-                var route = System.Reflection.BindingFlags.NonPublic |
-                            System.Reflection.BindingFlags.Instance;
-                typeof(HandInputRouter).GetMethod("Awake", route)
-                    .Invoke(router, null);
-
-                const float dt = 0.016f;
-                Time.captureDeltaTime = dt;
-                try
-                {
-                    // r8 (review): the ROUTER's own Update is the natural
-                    // per-frame drive (the runner no longer calls
-                    // RouteInput — that double-applied the proposal).
-                    // SendMessage is refused in EditMode
-                    // (ShouldRunBehaviour assert) — invoke directly.
-                    typeof(HandInputRouter).GetMethod(
-                        "Update", System.Reflection.BindingFlags.NonPublic |
-                        System.Reflection.BindingFlags.Instance)
-                        .Invoke(router, null);
-                }
-                finally { Time.captureDeltaTime = 0f; }
-
-                // Discriminating proof (accepted H05-102 shape): after one
-                // smoothing step every channel sits BETWEEN its before-value
-                // and the proposal, and at least one channel moved — the
-                // proposal was CONSUMED by the driver endpoint.
-                var after = driver.LastControls;
-                var expected = proposal.Controls;
-                float k = 1f - Mathf.Exp(-dt / Mathf.Max(0.016f, 0.08f));
-                int substantialMoves = 0;
-                for (int i = 0; i < 20; i++)
-                {
-                    float lo = Mathf.Min(before[i], expected[i]);
-                    float hi = Mathf.Max(before[i], expected[i]);
-                    Assert.That(after[i], Is.InRange(lo - 1e-5f, hi + 1e-5f),
-                        $"channel {i} moved toward the proposal through the " +
-                        "production route");
-                    if (hi - lo > 1e-3f) substantialMoves++;
-                }
-                Assert.That(substantialMoves, Is.GreaterThan(0),
-                    "at least one channel made a substantial move toward the " +
-                    "lab proposal — the runner-driven route acted on the driver");
-            }
-            finally
-            {
-                UnityEngine.Object.DestroyImmediate(instance);
+                h.Lab.ClearAll();
+                h.Tick();
+                h.Host.TryGetAuthorizedInputSnapshot(SeatedHandSide.Right,
+                    out var clearedSnapshot);
+                Assert.That(clearedSnapshot.Active, Is.False,
+                    "ClearAll ends the authorized side lane instead of preserving stale controls");
+                Assert.That(h.Router.ActiveProviderRight, Is.Null);
             }
         }
     }

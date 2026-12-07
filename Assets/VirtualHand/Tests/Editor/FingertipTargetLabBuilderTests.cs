@@ -1,7 +1,8 @@
 // Task-owned H05-104: the built lab scene must exist, carry both hands,
-// draggable handles and a bridge whose proposals reach the production
-// Router/Host route. Builder-side test (editor assembly).
+// draggable handles and a runner that publishes through the authorized
+// Host seam. Builder-side test (editor assembly).
 using NUnit.Framework;
+using System.Reflection;
 using UnityEngine;
 using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.H05;
@@ -25,8 +26,7 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.That(bridge.Left, Is.Not.Null, "the left lab is bound");
                 Assert.That(bridge.Right, Is.Not.Null, "the right lab is bound");
 
-                // r7: the PRODUCTION router is in the scene and the bridge
-                // is a registered provider (the review's headline finding).
+                // The production Router and Host form one authorized route.
                 var router = root.GetComponent<HandInputRouter>();
                 Assert.That(router, Is.Not.Null,
                     "the production HandInputRouter is present in the scene");
@@ -37,13 +37,15 @@ namespace Neuralife.VirtualHand.Tests
                     "the sole Host is bound to the sole Router");
                 Assert.That(root.GetComponentsInChildren<VirtualHandHost>(true),
                     Has.Length.EqualTo(1), "no second Host is created");
-                Assert.That(router.providers,
-                    Does.Contain((IHandPoseProvider)bridge),
-                    "the bridge is registered as a router provider");
+                Assert.That(typeof(IHandPoseProvider).IsAssignableFrom(
+                        typeof(FingertipTargetLabBridge)), Is.False,
+                    "the IK bridge cannot enter through direct provider polling");
                 var runner = root.GetComponent<FingertipTargetLabRunner>();
                 Assert.That(runner, Is.Not.Null, "the runner is present");
                 Assert.That(runner.Router, Is.EqualTo(router),
-                    "the runner drives the production router");
+                    "the runner references the production router");
+                Assert.That(runner.Host, Is.SameAs(host),
+                    "the runner submits through the existing Host");
                 Assert.That(runner.Bridge, Is.EqualTo(bridge));
 
                 // 5 draggable handles per hand
@@ -81,29 +83,26 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
-        public void Bridge_ServesManualCategory_AndNullWithoutTargets()
+        public void Bridge_CannotBePolledAsDirectProvider()
         {
             var monitorGo = new GameObject("bridge-only");
             try
             {
-                var bridge = monitorGo.AddComponent<FingertipTargetLabBridge>();
-                Assert.That(bridge.SourceCategory, Is.EqualTo("manual"),
-                    "dragged targets are manual input, never device/measured");
-                Assert.That(bridge.GetPose(SeatedHandSide.Left), Is.Null,
-                    "no targets: the bridge contributes nothing");
-                Assert.That(bridge.GetPose(SeatedHandSide.Right), Is.Null);
+                monitorGo.AddComponent<FingertipTargetLabBridge>();
+                Assert.That(typeof(IHandPoseProvider).IsAssignableFrom(
+                        typeof(FingertipTargetLabBridge)), Is.False,
+                    "manual IK must be forwarded with a Host grant, not polled");
             }
             finally { UnityEngine.Object.DestroyImmediate(monitorGo); }
         }
 
         [Test]
-        public void RebuiltBridge_SelfHealsAfterFreshInstance()
+        public void Runner_RebuildsFreshBridgeFromSerializedAnchors()
         {
             // r6 reopened-scene regression: a FRESH bridge component (what a
             // reopened FingertipTargetLab.unity delivers: non-serialized
-            // labs are null) rebuilds its labs from the serialized anchors
-            // on first access, serves the Router contract, and lazily
-            // resolved handles drive the rebuilt labs.
+            // labs are null) rebuilds from the serialized anchors; the
+            // runner owns this reconstruction before publishing frames.
             var root = FingertipTargetLabBuilder.Build();
             try
             {
@@ -122,6 +121,8 @@ namespace Neuralife.VirtualHand.Tests
                     var bridge = fresh.AddComponent<FingertipTargetLabBridge>();
                     Assert.That(bridge.Left, Is.Null,
                         "a fresh bridge has no labs until the anchors resolve");
+                    var runner = fresh.AddComponent<FingertipTargetLabRunner>();
+                    runner.Bridge = bridge;
 
                     // Give it the SAME real hand roots the builder produced
                     // (the provider needs the actual bone chains).
@@ -136,16 +137,13 @@ namespace Neuralife.VirtualHand.Tests
                     handL.transform.SetParent(fresh.transform, false);
                     handR.transform.SetParent(fresh.transform, false);
 
-                    // Lazy rebuild happens at the Router poll point
-                    // (GetPose) — the serialized anchors resolve there.
-                    Assert.That(bridge.GetPose(SeatedHandSide.Left), Is.Null,
-                        "no targets: no proposal, but the labs are rebuilt now");
-                    Assert.That(bridge.GetPose(SeatedHandSide.Right), Is.Null);
+                    typeof(FingertipTargetLabRunner).GetMethod(
+                        "Awake", BindingFlags.NonPublic | BindingFlags.Instance)
+                        .Invoke(runner, null);
                     Assert.That(bridge.Left, Is.Not.Null,
-                        "the reopened scene must self-heal the left lab");
+                        "the scene runner rebuilds the left lab from serialized anchors");
                     Assert.That(bridge.Right, Is.Not.Null,
-                        "the reopened scene must self-heal the right lab");
-                    Assert.That(bridge.SourceCategory, Is.EqualTo("manual"));
+                        "the scene runner rebuilds the right lab from serialized anchors");
 
                     // Handles resolve their lab lazily through the bridge:
                     // a fresh handle with only side/digit serialized still
@@ -158,8 +156,8 @@ namespace Neuralife.VirtualHand.Tests
                     handle.ApplyPosition(new Vector3(0.1f, 0.2f, 0.3f));
                     Assert.That(bridge.Right.Targets.ContainsKey(1),
                         "the lazily-resolved handle must reach its rebuilt lab");
-                    Assert.That(bridge.GetPose(SeatedHandSide.Right), Is.Not.Null,
-                        "a set target must emit a proposal through the route");
+                    Assert.That(bridge.Right.LastResult, Is.Not.Null,
+                        "a set target must produce a proposal for the authorized runner");
                 }
                 finally
                 {
