@@ -106,7 +106,7 @@ namespace Neuralife.VirtualHand.PlayTests
             using var h = new StandardHands();
             h.Provider.retargetingMode = HandJointRetargetingMode.IndependentJointAngles;
             h.Host.SetTrackedSource(h.Source);
-            h.Source.EmitJointRotation(20, (int)TrackedJoint.IndexIntermediate, 45f);
+            h.Source.EmitJointBend(20, (int)TrackedJoint.IndexIntermediate, 45f);
             yield return null;
             yield return null;
 
@@ -114,7 +114,7 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(h.Pair.LeftSource, Is.EqualTo(ControllerHandPair.PoseSource.Tracked));
             Assert.That(h.Router.ControlWrites(SeatedHandSide.Left), Is.GreaterThan(0));
             Assert.That(h.Pair.leftHand.LastControls[5], Is.EqualTo(0.5f).Within(0.02f),
-                "the tracked IndexIntermediate angle must reach only its PIP channel");
+                "the tracked IndexIntermediate segment bend must reach only its PIP channel");
             Assert.That(h.Pair.leftHand.LastControls[4], Is.EqualTo(0f).Within(0.02f));
             Assert.That(h.Pair.leftHand.LastControls[6], Is.EqualTo(0f).Within(0.02f));
             Assert.That(UnityEngine.Object.FindObjectsByType<HandInputRouter>(
@@ -127,9 +127,9 @@ namespace Neuralife.VirtualHand.PlayTests
             using var h = new StandardHands();
             h.Provider.retargetingMode = HandJointRetargetingMode.IndependentJointAngles;
             h.Host.SetTrackedSource(h.Source);
-            h.Source.EmitJointRotation(21, SeatedHandSide.Left,
+            h.Source.EmitJointBend(21, SeatedHandSide.Left,
                 (int)TrackedJoint.IndexIntermediate, 45f);
-            h.Source.EmitJointRotation(21, SeatedHandSide.Right,
+            h.Source.EmitJointBend(21, SeatedHandSide.Right,
                 (int)TrackedJoint.MiddleIntermediate, 36f);
 
             Transform leftPip = h.Pair.leftHand.GetComponentsInChildren<Transform>(true)
@@ -405,11 +405,11 @@ namespace Neuralife.VirtualHand.PlayTests
                 if (right) _right = Make(2, .15f, true);
             }
 
-            public void EmitJointRotation(double time, int jointId, float angleDeg)
-                => EmitJointRotation(time, SeatedHandSide.Left, jointId, angleDeg);
+            public void EmitJointBend(double time, int jointId, float angleDeg)
+                => EmitJointBend(time, SeatedHandSide.Left, jointId, angleDeg);
 
-            public void EmitJointRotation(double time, SeatedHandSide side,
-                                          int jointId, float angleDeg)
+            public void EmitJointBend(double time, SeatedHandSide side,
+                                      int jointId, float angleDeg)
             {
                 if (jointId < HandJointRetargeter.FirstRealJointId ||
                     jointId > HandJointRetargeter.LastRealJointId)
@@ -423,9 +423,18 @@ namespace Neuralife.VirtualHand.PlayTests
                     neutral.rotation = Quaternion.identity;
                     joints[i].Pose = neutral;
                 }
-                Pose pose = joints[jointId - 1].Pose;
-                pose.rotation = Quaternion.Euler(angleDeg, 0f, 0f);
-                joints[jointId - 1].Pose = pose;
+                int tipJointId = jointId <= (int)TrackedJoint.ThumbTip
+                    ? (int)TrackedJoint.ThumbTip
+                    : (int)TrackedJoint.IndexMetacarpal +
+                      ((jointId - (int)TrackedJoint.IndexMetacarpal) / 5) * 5 + 4;
+                Vector3 pivot = joints[jointId - 1].Pose.position;
+                Quaternion bend = Quaternion.AngleAxis(angleDeg, Vector3.forward);
+                for (int id = jointId + 1; id <= tipJointId; id++)
+                {
+                    Pose pose = joints[id - 1].Pose;
+                    pose.position = pivot + bend * (pose.position - pivot);
+                    joints[id - 1].Pose = pose;
+                }
                 if (side == SeatedHandSide.Left)
                     _left = joints;
                 else

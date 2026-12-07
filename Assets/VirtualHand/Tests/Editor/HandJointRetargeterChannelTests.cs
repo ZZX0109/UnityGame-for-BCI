@@ -19,32 +19,71 @@ namespace Neuralife.VirtualHand.Tests
         public void FillIndependentControls_MapsEachFlexionJointToItsOwnChannel()
         {
             int frame = 0;
-            foreach (int channel in FlexChannels)
+            foreach (bool mirrored in new[] { false, true })
             {
-                var poses = StraightHand(false);
+                foreach (int channel in FlexChannels)
+                {
+                    var poses = StraightHand(mirrored);
+                    var validity = AllValid();
+                    BendChannel(poses, channel, 40f);
+                    ResetRotations(poses);
+
+                    var controls = new float[20];
+                    HandJointRetargeter.FillIndependentControls(controls, poses, validity, null);
+                    var legacyControls = new float[20];
+                    HandJointRetargeter.FillControls(legacyControls, poses, validity, null);
+                    WriteTrace("independent_flexion",
+                               mirrored ? "left_mirrored" : "right_reference", frame++,
+                               "joint_position_bend", channel, 40f, "deg",
+                               poses, validity, legacyControls, controls);
+
+                    Assert.That(controls[channel], Is.EqualTo(40f / 90f).Within(0.01f),
+                        "channel " + channel + " must reflect its own 40 degree joint bend");
+                    foreach (int other in FlexChannels)
+                        if (other != channel)
+                            Assert.That(controls[other], Is.EqualTo(0f).Within(0.01f),
+                                "bending channel " + channel + " moved non-target flex channel " + other);
+                    foreach (int spreadChannel in new[] { 7, 11, 15, 19 })
+                        Assert.That(controls[spreadChannel], Is.EqualTo(0.5f).Within(0.01f),
+                            "bending channel " + channel + " leaked into spread channel " + spreadChannel);
+                    if (channel >= 4)
+                        Assert.That(controls[3], Is.EqualTo(0.5f).Within(0.01f),
+                            "finger flexion must not move thumb opposition");
+                }
+            }
+        }
+
+        [Test]
+        public void FillIndependentControls_IgnoresOrientationOnlyChangesWithoutSegmentBend()
+        {
+            var poses = StraightHand(false);
+            var validity = AllValid();
+            poses[(int)TrackedJoint.IndexIntermediate] = new Pose(
+                poses[(int)TrackedJoint.IndexIntermediate].position,
+                Quaternion.Euler(45f, 0f, 0f));
+
+            var controls = new float[20];
+            HandJointRetargeter.FillIndependentControls(controls, poses, validity, null);
+
+            Assert.That(controls[5], Is.EqualTo(0f).Within(0.01f),
+                "absolute joint orientation without a changed segment angle is not a bend");
+        }
+
+        [Test]
+        public void FillIndependentControls_BendAwayFromPalmDoesNotRegisterAsFlexion()
+        {
+            foreach (bool mirrored in new[] { false, true })
+            {
+                var poses = StraightHand(mirrored);
                 var validity = AllValid();
-                BendChannel(poses, channel, 40f);
+                BendChannel(poses, 5, -30f);
+                ResetRotations(poses);
 
                 var controls = new float[20];
                 HandJointRetargeter.FillIndependentControls(controls, poses, validity, null);
-                var legacyControls = new float[20];
-                HandJointRetargeter.FillControls(legacyControls, poses, validity, null);
-                WriteTrace("independent_flexion", "right_reference", frame++,
-                           "joint_rotation", channel, 40f, "deg",
-                           poses, validity, legacyControls, controls);
 
-                Assert.That(controls[channel], Is.EqualTo(40f / 90f).Within(0.01f),
-                    "channel " + channel + " must reflect its own 40 degree joint bend");
-                foreach (int other in FlexChannels)
-                    if (other != channel)
-                        Assert.That(controls[other], Is.EqualTo(0f).Within(0.01f),
-                            "bending channel " + channel + " moved non-target flex channel " + other);
-                foreach (int spreadChannel in new[] { 7, 11, 15, 19 })
-                    Assert.That(controls[spreadChannel], Is.EqualTo(0.5f).Within(0.01f),
-                        "bending channel " + channel + " leaked into spread channel " + spreadChannel);
-                if (channel >= 4)
-                    Assert.That(controls[3], Is.EqualTo(0.5f).Within(0.01f),
-                        "finger flexion must not move thumb opposition");
+                Assert.That(controls[5], Is.EqualTo(0f).Within(0.01f),
+                    "a bend away from the palm must not be reported as positive flexion");
             }
         }
 
@@ -259,6 +298,12 @@ namespace Neuralife.VirtualHand.Tests
             for (int i = 1; i <= (int)TrackedJoint.LittleTip; i++)
                 validity[i] = true;
             return validity;
+        }
+
+        static void ResetRotations(Pose[] poses)
+        {
+            for (int i = 1; i < poses.Length; i++)
+                poses[i] = new Pose(poses[i].position, Quaternion.identity);
         }
 
         static void BendChannel(Pose[] poses, int channel, float angleDeg)

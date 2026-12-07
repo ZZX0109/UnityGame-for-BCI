@@ -352,8 +352,10 @@ namespace Neuralife.VirtualHand
 
         /// <summary>
         /// Candidate mapping that derives each flexion channel independently
-        /// from its joint orientation and outgoing segment, and centers spread
-        /// and opposition controls at 0.5. It is opt-in until same-input physical
+        /// from adjacent tracked segment positions, and centers spread and
+        /// opposition controls at 0.5. When a palm frame is available, flexion
+        /// is signed around its estimated bend axis; without one, the geometric
+        /// bend magnitude is used. It is opt-in until same-input physical
         /// interaction comparisons pass the project's acceptance suite.
         /// </summary>
         public static void FillIndependentControls(float[] destination, Pose[] joints, bool[] validity,
@@ -448,17 +450,17 @@ namespace Neuralife.VirtualHand
                                       bool hasPalmNormal, float maxAngleDeg,
                                       out float value)
         {
-            return TryMeasureOrientationFlexion(joints, validity, previous,
-                                                vertex, next, palmNormal,
-                                                hasPalmNormal, maxAngleDeg,
-                                                out value);
+            return TryMeasurePositionFlexion(joints, validity, previous,
+                                             vertex, next, palmNormal,
+                                             hasPalmNormal, maxAngleDeg,
+                                             out value);
         }
 
-        static bool TryMeasureOrientationFlexion(Pose[] joints, bool[] validity,
-                                                  TrackedJoint previous, TrackedJoint vertex,
-                                                  TrackedJoint next, Vector3 palmNormal,
-                                                  bool hasPalmNormal, float maxAngleDeg,
-                                                  out float value)
+        static bool TryMeasurePositionFlexion(Pose[] joints, bool[] validity,
+                                               TrackedJoint previous, TrackedJoint vertex,
+                                               TrackedJoint next, Vector3 palmNormal,
+                                               bool hasPalmNormal, float maxAngleDeg,
+                                               out float value)
         {
             value = 0f;
             if (!TryGetPosition(joints, validity, previous, out var p0) ||
@@ -466,35 +468,36 @@ namespace Neuralife.VirtualHand
                 !TryGetPosition(joints, validity, next, out var p2))
                 return false;
 
-            Vector3 toNext = p2 - p1;
-            if (toNext.sqrMagnitude < 1e-10f)
+            Vector3 incoming = p1 - p0;
+            Vector3 outgoing = p2 - p1;
+            if (incoming.sqrMagnitude < 1e-10f || outgoing.sqrMagnitude < 1e-10f ||
+                !IsFinite(incoming) || !IsFinite(outgoing))
                 return false;
 
-            Quaternion rotation = joints[(int)vertex].rotation;
-            float normSquared = Quaternion.Dot(rotation, rotation);
-            if (!IsFinite(normSquared) || normSquared < 1e-10f)
-                return false;
-            Vector3 orientation = Quaternion.Normalize(rotation) * Vector3.up;
-
+            incoming.Normalize();
+            outgoing.Normalize();
+            float angle;
             if (hasPalmNormal)
             {
-                Vector3 previousForward = (p1 - p0).normalized;
-                Vector3 lateral = Vector3.Cross(palmNormal, previousForward);
-                if (lateral.sqrMagnitude > 1e-10f)
-                {
-                    lateral.Normalize();
-                    toNext -= Vector3.Project(toNext, lateral);
-                    orientation -= Vector3.Project(orientation, lateral);
-                }
-            }
+                Vector3 flexionAxis = Vector3.Cross(palmNormal, incoming);
+                if (flexionAxis.sqrMagnitude < 1e-10f || !IsFinite(flexionAxis))
+                    return false;
+                flexionAxis.Normalize();
 
-            if (toNext.sqrMagnitude < 1e-10f || orientation.sqrMagnitude < 1e-10f ||
-                !IsFinite(toNext) || !IsFinite(orientation))
-                return false;
-            float angle = Vector3.Angle(orientation, toNext);
+                // Remove the lateral component so finger spread does not count
+                // as flexion. A bend away from the palm's flexion direction is
+                // treated as extension instead of positive curl.
+                Vector3 inPlaneOutgoing = outgoing - Vector3.Project(outgoing, flexionAxis);
+                if (inPlaneOutgoing.sqrMagnitude < 1e-10f || !IsFinite(inPlaneOutgoing))
+                    return false;
+                angle = Vector3.SignedAngle(incoming, inPlaneOutgoing.normalized,
+                                            flexionAxis);
+            }
+            else
+                angle = Vector3.Angle(incoming, outgoing);
             if (!IsFinite(angle))
                 return false;
-            value = Mathf.Clamp01(angle / maxAngleDeg);
+            value = Mathf.Clamp01(Mathf.Max(0f, angle) / maxAngleDeg);
             return true;
         }
 
