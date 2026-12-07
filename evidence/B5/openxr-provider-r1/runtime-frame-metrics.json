@@ -1,0 +1,907 @@
+{
+    "inputKind": "synthetic XR Hands 26-joint frame submitted through the OpenXR adapter seam",
+    "inputSource": "OpenXR.Hands",
+    "actualHardwareUsed": false,
+    "frames": [
+        {
+            "frame": 0,
+            "timestamp": 1.4514953999999994,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.01766214892268181,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 5.960464477539063e-8,
+            "forearmLengthDriftM": 4.470348358154297e-8
+        },
+        {
+            "frame": 1,
+            "timestamp": 1.4528116999999985,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.003891019383445382,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 5.960464477539063e-8,
+            "forearmLengthDriftM": 5.960464477539063e-8
+        },
+        {
+            "frame": 2,
+            "timestamp": 1.4534992999999994,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.0007629470783285797,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 5.960464477539063e-8,
+            "forearmLengthDriftM": 4.470348358154297e-8
+        },
+        {
+            "frame": 3,
+            "timestamp": 1.454092999999999,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.0006396507378667593,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 7.450580596923828e-8,
+            "forearmLengthDriftM": 0.0
+        },
+        {
+            "frame": 4,
+            "timestamp": 1.4545149999999994,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 5,
+            "timestamp": 1.4548609999999998,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 6,
+            "timestamp": 1.4551559999999993,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 7,
+            "timestamp": 1.4555633000000002,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 8,
+            "timestamp": 1.4558911999999987,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 9,
+            "timestamp": 1.4561978999999999,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 10,
+            "timestamp": 1.4564878999999996,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 11,
+            "timestamp": 1.4567624999999987,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 12,
+            "timestamp": 1.4570374999999989,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 13,
+            "timestamp": 1.4573090999999985,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 14,
+            "timestamp": 1.457696599999999,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 15,
+            "timestamp": 1.4580305999999995,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 16,
+            "timestamp": 1.4583310999999993,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 17,
+            "timestamp": 1.458609099999999,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 18,
+            "timestamp": 1.4589883000000002,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 19,
+            "timestamp": 1.4593025999999996,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 20,
+            "timestamp": 1.4595813999999999,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 21,
+            "timestamp": 1.459859499999999,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 22,
+            "timestamp": 1.4601336999999988,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 23,
+            "timestamp": 1.4605228000000002,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 24,
+            "timestamp": 1.460833699999999,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 25,
+            "timestamp": 1.4611041999999999,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 26,
+            "timestamp": 1.4613628999999997,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 27,
+            "timestamp": 1.4616195999999993,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 28,
+            "timestamp": 1.4618894999999986,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 29,
+            "timestamp": 1.4621520999999996,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 30,
+            "timestamp": 1.4625656,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 31,
+            "timestamp": 1.4628982000000002,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 32,
+            "timestamp": 1.463269299999999,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 33,
+            "timestamp": 1.4637342999999992,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 34,
+            "timestamp": 1.4641638999999996,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 35,
+            "timestamp": 1.4645464000000002,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 36,
+            "timestamp": 1.465030899999999,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 37,
+            "timestamp": 1.465386599999999,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 38,
+            "timestamp": 1.4657990999999986,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 39,
+            "timestamp": 1.4661239999999994,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 40,
+            "timestamp": 1.4664097999999997,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 41,
+            "timestamp": 1.4666824999999997,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 42,
+            "timestamp": 1.4669975999999996,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 43,
+            "timestamp": 1.4672591999999996,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 44,
+            "timestamp": 1.4679875999999995,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 45,
+            "timestamp": 1.4682850999999997,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 46,
+            "timestamp": 1.4685652999999986,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 47,
+            "timestamp": 1.4689576,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 48,
+            "timestamp": 1.46928,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 49,
+            "timestamp": 1.4696148999999986,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 50,
+            "timestamp": 1.4700154999999993,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 51,
+            "timestamp": 1.4703217,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 52,
+            "timestamp": 1.4706334999999987,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 53,
+            "timestamp": 1.4709028999999992,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 54,
+            "timestamp": 1.4711696999999995,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 55,
+            "timestamp": 1.4715317999999998,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 56,
+            "timestamp": 1.4718414999999988,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 57,
+            "timestamp": 1.4722359999999993,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 58,
+            "timestamp": 1.4725695999999987,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 59,
+            "timestamp": 1.4728546999999997,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 60,
+            "timestamp": 1.4731339999999987,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 61,
+            "timestamp": 1.4733968999999996,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 62,
+            "timestamp": 1.4736587,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 63,
+            "timestamp": 1.4739606999999997,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 64,
+            "timestamp": 1.4742237999999995,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 65,
+            "timestamp": 1.4744932999999994,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 66,
+            "timestamp": 1.474761399999999,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 67,
+            "timestamp": 1.475034099999999,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 68,
+            "timestamp": 1.4752983999999985,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 69,
+            "timestamp": 1.4755923999999988,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 70,
+            "timestamp": 1.475859499999999,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 71,
+            "timestamp": 1.4761174000000002,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 72,
+            "timestamp": 1.4764215999999988,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 73,
+            "timestamp": 1.4766961999999997,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 74,
+            "timestamp": 1.4770802999999995,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 75,
+            "timestamp": 1.4774219999999994,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 76,
+            "timestamp": 1.477715499999999,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 77,
+            "timestamp": 1.4779898999999995,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 78,
+            "timestamp": 1.4783701999999993,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 79,
+            "timestamp": 1.4786932999999985,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 80,
+            "timestamp": 1.4791715999999995,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 81,
+            "timestamp": 1.479553999999999,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 82,
+            "timestamp": 1.4799647999999999,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 83,
+            "timestamp": 1.4803054999999988,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 84,
+            "timestamp": 1.4805806000000002,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 85,
+            "timestamp": 1.4809565,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 86,
+            "timestamp": 1.4813043000000002,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 87,
+            "timestamp": 1.481777699999999,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 88,
+            "timestamp": 1.4821882,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        },
+        {
+            "frame": 89,
+            "timestamp": 1.4826476999999999,
+            "sourceId": "OpenXR.Hands",
+            "provenance": 5,
+            "leftWristResidualM": 0.000639209640212357,
+            "rightWristDriftM": 0.0,
+            "upperArmLengthDriftM": 2.9802322387695315e-8,
+            "forearmLengthDriftM": 2.9802322387695315e-8
+        }
+    ]
+}
