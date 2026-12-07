@@ -86,4 +86,10 @@ The live task mapping was re-read from the main Blackboard on 2026-12-07 (versio
 - After the read-only audit above, the user explicitly requested a GitHub update. The R24 feature branch was refreshed and confirmed non-divergent (`0` commits behind, `7` ahead) before pushing the existing commits. `git ls-remote` verified `codex/h12-005-r24-interactive-input` at `8f6ebf5578f960cff55752613ab3c7e6431b0ec3`. The push changed no files and did not merge, transition Blackboard, or submit REVIEW_PENDING.
 - `Assets/VirtualHand/Experiments/DexterousInputLab/TempImportProbe/` and its `.meta` remain untracked and were not included.
 - A later standalone Shift-plus-letter pose calibration trial ended with zero accepted keyboard events; it was not exported or counted as evidence. `r24-shift-combination.*` and `r24-shift-case-switch.*` remain PlayMode test evidence. Manual standalone Shift-combination evidence is still missing.
-- This update supersedes only the earlier branch-ref snapshot. SAFE_STOP remains in effect; no commits after `8f6ebf55` have been pushed.
+- At that report time, no commits after `8f6ebf55` had been pushed. The later push to `375c9543` and follow-up evidence update are recorded below.
+
+## Standalone recheck and GitHub follow-up (2026-12-08)
+
+- On the user request to update GitHub, R24's non-divergent task branch was pushed from `8f6ebf55` to `375c9543`; that push contained only the two existing documentation/evidence commits and did not merge or submit REVIEW_PENDING.
+- A subsequent standalone keyboard recheck produced a paired, trace-backed Left.Middle→D Down/Held/Up run. Its export and held/released screenshots are archived under `evidence/CODEX-H12-005/`; provenance and metric limits are recorded in `r24-windows-player-build.md`. These files are part of the follow-up R24 branch update.
+- SAFE_STOP remains in effect. No formal cycle was started, no Blackboard task transition was made, and no REVIEW_PENDING submission occurred. `TempImportProbe/` and its `.meta` remain untracked and were excluded.

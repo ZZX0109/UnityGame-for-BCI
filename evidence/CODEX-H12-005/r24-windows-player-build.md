@@ -25,3 +25,10 @@
 
 - Captured from the standalone Fine-controls player at `2026-12-07T20:48:17.155Z`; archived as `r24-standalone-compact-keyboard-ui.png` (`329,816` bytes; SHA-256 `2002E2F40C80EB355FADB6062F963D21DBBCAEE357503E80B345312FE5EEFB70`).
 - Shows keyboard mode with both Elena hands, per-hand finger controls, the text/reference area, and the compact default view with the diagnostics panel collapsed. At capture the reference was `Ab` and output text was empty. This is UI evidence only and does not evidence accepted input.
+
+## Paired standalone keyboard Down/Held/Up recheck (2026-12-08)
+
+- A fresh standalone trial used the reference `d`. `Left.Middle` spatially contacted target D; the raw trace records one accepted/applied Down and one accepted Up in the same episode. The final text is `d`, CER is 0, refusals are 0, concurrent episodes peaked at 1, and active episodes were 0 at export.
+- The held interval was 19.920 s; total trial time was 49.483 s. WPM is not a performance result because the run included manual pose calibration and UI capture.
+- Provenance is `software_replay_slider_control` / `replay`; `measured_device_input=false` and `automatic_assistance_participated=false`. This is software-controlled spatial input evidence, not measured device motion or a human-performance result.
+- Export: `r24-standalone-keyboard-software-replay-down-held-up.json` (1,261,201 bytes; SHA-256 `7A262F15B867461C7F41117ACEAAB525DF03F1FB01F5FD53BED7E6DDE90A62C9`). The paired held and released screenshots are `r24-standalone-keyboard-software-replay-held.png` (390,584 bytes; SHA-256 `37C532581B3FD0DD9AE71883BEB0104C5D4897E21F7E7F3553F8BBBAA50107C8`) and `r24-standalone-keyboard-software-replay-released.png` (389,949 bytes; SHA-256 `C46AB75854A9F15C5B75E54BA7E490A5D2258C5C164073A4A4FFC730C1151348`).
