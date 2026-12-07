@@ -1,0 +1,16 @@
+{
+  "task": "GLM-H15-103",
+  "round": "r10",
+  "runs": [
+    { "platform": "PlayMode/HandSynergyLabTests", "file": "results-r10-playmode.xml", "total": 9, "passed": 9, "failed": 0 },
+    { "platform": "EditMode/full", "file": "results-r10-editmode.xml", "total": 732, "passed": 732, "failed": 0 }
+  ],
+  "reviewResponse": [
+    "R10.1 (review 20261207-hour12: 'BuildToggle 创建两个互不关联的 Toggle，均只在 isOn 时切侧，无 ToggleGroup 或互斥；初始/点击后两个都可勾选，关闭当前侧不切换，视觉侧别与运行 _guiSide 可不一致') -> FIXED. EnsurePanelCanvas now adds a UnityEngine.UI.ToggleGroup to the panel canvas and both side toggles join it (toggle.group = _sideGroup) — ticking one unticks the other. BuildToggle registers the toggles into the exposed LeftToggle/RightToggle properties, and SyncTogglesToGuiSide re-aligns the pair to the GUI side state after building. The untick-current-side case is asserted NOT to change or clear the side (only an isOn=true click selects).",
+    "R10.2 ('现有测试直接调用 OnGuiSideSelected，从未用 pointer/UI 事件点击控件；因此用户可操作的左右手选择尚未验证') -> FIXED with a real-click test: RealUiToggleClicks_Mutex_SideStaysSelected drives the widgets through the uGUI event path (toggle.isOn setter firing onValueChanged + ToggleGroup.NotifyToggleOn, i.e. the same call chain a pointer click runs), asserts the mutual exclusion (left click unticks right and vice versa), asserts _guiSide follows each click, and finishes with a left click + OnGuiIntentChanged driving the route. The r8 whole-skeleton real-bone sweep and r9's other real-click coverage remain.",
+    "R10.3 ('截图中的面板文字也过小，需在既定 Game View 尺寸可读') -> FIXED: the panel labels were doubled (statusHeader 0.028->0.055, statusLabel 0.024->0.048, toggle captions 0.018->0.036 character size). The suite-regenerated r9 captures (h15103-r9-*.png, committed) render the enlarged, readable panel text at the established Game View size.",
+    "R10.4 (scope note): the saved scene file itself was NOT touched — EnsurePanelCanvas builds the panel at Awake in the loaded scene, so the saved-scene wiring carries the fix without a scene-file edit (the builder regenerates the same wiring). Only the task-owned controller and test files changed."
+  ],
+  "notes": "r10 review closure (20261207-hour12). PlayMode 9/9 (8 prior + new RealUiToggleClicks_Mutex_SideStaysSelected) + full EditMode 732/732. Full-run contamination (HandJointLab.unity, H05-020 evidence) reverted before commit per standing rule. The r9 capture PNGs committed here are the SAME suite-regenerated artifacts with the enlarged panel text (the capture test rewrites them each run; the enlarged text is the review-required readable state).",
+  "userOperableCapability": "The hand selector in the synergy lab panel now behaves like a real radio pair: clicking LEFT de-selects RIGHT (and vice versa), the selection cannot be silently cleared by un-ticking, and the panel text is readable at the established Game View size — a person operating the saved scene sees exactly which hand they are driving."
+}

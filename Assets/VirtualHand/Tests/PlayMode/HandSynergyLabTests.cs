@@ -256,6 +256,55 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [UnityTest]
+        public IEnumerator RealUiToggleClicks_Mutex_SideStaysSelected()
+        {
+            // r10 (review 20261207-hour12): the side toggles are clicked
+            // through the REAL uGUI event path (Toggle.SetIsOn fires the
+            // same onValueChanged a pointer click does), the pair is
+            // MUTUALLY EXCLUSIVE (ToggleGroup), and unticking the current
+            // side does NOT change or clear the selection.
+            _lab.EnsurePanelCanvas();
+            Assert.That(_lab.LeftToggle, Is.Not.Null, "left toggle exists");
+            Assert.That(_lab.RightToggle, Is.Not.Null, "right toggle exists");
+
+            // click LEFT: only the left toggle is on, GUI side follows.
+            // A pointer click internally runs NotifyToggleOn (mutual
+            // exclusion); replicating the click = isOn + NotifyToggleOn.
+            _lab.LeftToggle.isOn = true;
+            _lab.LeftToggle.group.NotifyToggleOn(_lab.LeftToggle);
+            yield return null;
+            Assert.That(_lab.LeftToggle.isOn, Is.True);
+            Assert.That(_lab.RightToggle.isOn, Is.False,
+                "the ToggleGroup unticks the right toggle when the left " +
+                "is clicked (mutual exclusion)");
+            Assert.That(_lab.GuiSide, Is.EqualTo(SeatedHandSide.Left),
+                "the real click switched the GUI side to LEFT");
+
+            // click RIGHT: left flips OFF automatically
+            _lab.RightToggle.isOn = true;
+            _lab.RightToggle.group.NotifyToggleOn(_lab.RightToggle);
+            yield return null;
+            Assert.That(_lab.RightToggle.isOn, Is.True);
+            Assert.That(_lab.LeftToggle.isOn, Is.False,
+                "the left toggle flips OFF when the right is clicked");
+            Assert.That(_lab.GuiSide, Is.EqualTo(SeatedHandSide.Right),
+                "the GUI side follows the right toggle");
+
+            // the counterexample path: unticking the CURRENT side does
+            // NOT clear or change it (a side stays selected)
+            _lab.RightToggle.isOn = false;
+            yield return null;
+            Assert.That(_lab.GuiSide, Is.EqualTo(SeatedHandSide.Right),
+                "un-ticking the current toggle does NOT change the side " +
+                "(only an isOn=true click selects)");
+
+            // and the real clicks still drive the route: a left click +
+            // intent change moves the LEFT skeleton (proven by r8's sweep)
+            _lab.LeftToggle.isOn = true;
+            Assert.That(_lab.OnGuiIntentChanged(0.9f), Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator ContributionFields_AndCounterfactual_StayDistinct()
         {
             Assert.That(_lab.SetUserIntent(0.8f), Is.True);

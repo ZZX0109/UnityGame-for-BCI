@@ -488,13 +488,18 @@ namespace Neuralife.VirtualHand.Experiments.Synergy
                 new Color(0.10f, 0.11f, 0.16f, 0.95f), Vector2.zero);
 
             BuildLabel(rt, "statusHeader", "Hand Synergy Lab (operable)",
-                0.012f, 0.028f, 0.028f);
+                0.012f, 0.028f, 0.055f);
             BuildSlider(rt, "intentSlider", 0.062f, 0.5f,
                 v => OnGuiIntentChanged(v));
             BuildSlider(rt, "assistSlider", 0.102f, 0f,
                 v => OnGuiAssistChanged(v));
             BuildSlider(rt, "authoritySlider", 0.142f, 1f,
                 v => OnGuiAuthorityChanged(v));
+            // r10 (review 20261207-hour12): the two side toggles form a
+            // single MUTUAL-EXCLUSIVE ToggleGroup — ticking one unticks
+            // the other, and unticking the current side does NOT change
+            // the side (a side stays selected while a session runs)
+            _sideGroup = rootGo.AddComponent<UnityEngine.UI.ToggleGroup>();
             BuildToggle(rt, "leftToggle", "left hand", 0.185f,
                 isOn => { if (isOn) OnGuiSideSelected(SeatedHandSide.Left); });
             BuildToggle(rt, "rightToggle", "right hand", 0.185f,
@@ -504,7 +509,27 @@ namespace Neuralife.VirtualHand.Experiments.Synergy
             BuildButton(rt, "resetButton", "reset", 0.232f,
                 OnGuiResetClicked);
             _statusLabel = BuildLabel(rt, "statusLabel", "last submit: —",
-                0.012f, 0.262f, 0.024f);
+                0.012f, 0.262f, 0.048f);
+            // r10: the GUI side state starts on the default side, so the
+            // matching toggle is checked (the group stays consistent)
+            SyncTogglesToGuiSide();
+        }
+
+        UnityEngine.UI.ToggleGroup _sideGroup;
+
+        /// <summary>r10: the two side toggles, for tests to click them
+        /// through the REAL uGUI event path (SetIsOn with the group's
+        /// mutual exclusion) instead of calling handlers directly.</summary>
+        public UnityEngine.UI.Toggle LeftToggle { get; private set; }
+        public UnityEngine.UI.Toggle RightToggle { get; private set; }
+
+        /// <summary>r10: reflects the GUI side onto the toggle pair
+        /// (checked/unchecked) without re-firing the handlers.</summary>
+        public void SyncTogglesToGuiSide()
+        {
+            if (LeftToggle == null || RightToggle == null) return;
+            LeftToggle.SetIsOnWithoutNotify(_guiSide == SeatedHandSide.Left);
+            RightToggle.SetIsOnWithoutNotify(_guiSide == SeatedHandSide.Right);
         }
 
         TextMesh _statusLabel;
@@ -580,7 +605,7 @@ namespace Neuralife.VirtualHand.Experiments.Synergy
             slider.onValueChanged.AddListener(onChange);
         }
 
-        static void BuildToggle(RectTransform parent, string name,
+        void BuildToggle(RectTransform parent, string name,
             string label, float y, UnityEngine.Events.UnityAction<bool> onChange)
         {
             // the checkbox box (uGUI Image) + a TextMesh caption; the pair
@@ -595,8 +620,13 @@ namespace Neuralife.VirtualHand.Experiments.Synergy
             toggle.targetGraphic =
                 box.gameObject.GetComponent<UnityEngine.UI.Image>();
             toggle.onValueChanged.AddListener(onChange);
+            // r10: both side toggles join the SAME ToggleGroup — ticking
+            // one unticks the other (mutual exclusion, review hour12)
+            toggle.group = _sideGroup;
+            if (name == "leftToggle") LeftToggle = toggle;
+            else RightToggle = toggle;
             BuildLabel(parent, name + "Caption", label,
-                x + 0.03f, y + 0.004f, 0.018f);
+                x + 0.03f, y + 0.004f, 0.036f);
         }
 
         static void BuildButton(RectTransform parent, string name,
