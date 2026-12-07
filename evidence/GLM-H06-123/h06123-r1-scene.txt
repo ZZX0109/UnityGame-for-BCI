@@ -1,0 +1,2 @@
+HandSynergy functional trajectory lab (software simulation only)
+capture: live scene through camera.Render -> RT

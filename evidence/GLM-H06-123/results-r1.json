@@ -1,0 +1,29 @@
+{
+ "task": "GLM-H06-123",
+ "round": "r1",
+ "runs": [
+  {
+   "platform": "PlayMode/WristFunctionalTrajectoryLabTests",
+   "file": "results-r1-playmode.xml",
+   "total": 5,
+   "passed": 5,
+   "failed": 0
+  },
+  {
+   "platform": "EditMode/full",
+   "file": "results-r1-editmode.xml",
+   "total": 722,
+   "passed": 722,
+   "failed": 0
+  }
+ ],
+ "acceptance": [
+  "A1 functional trajectory: named targets cup_tilt (FE swing, RU/PS rest) and dial_rotation (PS sweep +-40, FE/RU rest) generated and submitted through the ACCEPTED anatomical route (SetAnatomicalAngles + SubmitNext -> SubmitWrist); 5 ticks accepted on the right side (SavedScene_CupTilt_SubmitsThroughAcceptedRoute).",
+  "A2 both sides + invariant: left and right driven independently; the opposite side's submit count is unchanged (DialRotation_SideSwitch_OppositeSideInvariant).",
+  "A3 negative controls: unknown trajectory name, tick without an armed trajectory, NaN dt, zero dt - all refused with typed reasons and ZERO submissions (UnknownName_InvalidDt_NoArmedTrajectory_Refused).",
+  "A4 finger posture preservation is STRUCTURAL: the functional lab exposes no finger-channel writer at all; wrist-only submission goes through the accepted SubmitWrist which preserves the side's 20 finger channels (FingerChannels_Preserved_ByAnatomicalRoute).",
+  "A5 visual: the committed h06123-r1-scene.png (1600x900, camera.Render) shows the saved scene with the MANUAL provenance label, per-side command/auth-input/rig-actual rows and residual 0.000000 rad after a cup-tilt submission (FE 25.0 deg)."
+ ],
+ "provenance": "MANUAL software command on the accepted anatomical route; CONFIGURED_SOFTWARE_PROFILE - software simulation only, no device or patient measurement claimed.",
+ "notes": "Task-owned paths only: WristFunctionalTrajectoryLab.cs, Editor builder (+CLI), saved scene, PlayMode tests, evidence. No public-layer edits."
+}
