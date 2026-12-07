@@ -1,0 +1,175 @@
+{
+    "schemaVersion": 1,
+    "bodyPrefabPath": "Assets/StreetCrossing/Resources/FirstPersonFullBody.prefab",
+    "bodyPrefabGuid": "a48935113e7af7840b0d62fac438835e",
+    "bodySpaceConventionId": "pelvis-origin/metres/+X-wearer-right/+Y-up/+Z-forward",
+    "rotationRepresentation": "Unity Quaternion x,y,z,w; FK uses quaternion axis-angle composition",
+    "sourceReference": "ISB-Wu-2005-Part-II; local anatomical frames require landmark, calibration-movement, or documented approximation mapping",
+    "modelBoneNames": [
+        "clavicle_l",
+        "upperarm_l",
+        "lowerarm_l",
+        "hand_l",
+        "ElenaHand_L",
+        "clavicle_r",
+        "upperarm_r",
+        "lowerarm_r",
+        "hand_r",
+        "ElenaHand_R"
+    ],
+    "hasScapulaNamedTransform": false,
+    "hasRadiusNamedTransform": false,
+    "hasUlnaNamedTransform": false,
+    "sides": [
+        {
+            "side": "Left",
+            "shoulderBone": "upperarm_l",
+            "elbowBone": "lowerarm_l",
+            "wristBone": "hand_l",
+            "upperArmParentBone": "clavicle_l",
+            "elbowParentBone": "upperarm_l",
+            "wristParentBone": "lowerarm_l",
+            "supportsClavicleArticulation": true,
+            "shoulderPositionBodyM": {
+                "x": -0.17282424867153169,
+                "y": 0.4053070545196533,
+                "z": 0.20372293889522553
+            },
+            "upperArmLengthM": 0.24599941074848176,
+            "forearmLengthM": 0.24242247641086579,
+            "neutralUpperDirectionBody": {
+                "x": -0.01769378036260605,
+                "y": -0.7682732343673706,
+                "z": -0.6398774981498718
+            },
+            "neutralForearmDirectionBody": {
+                "x": -0.01769378036260605,
+                "y": -0.7682732343673706,
+                "z": -0.6398774981498718
+            },
+            "upperArmSegmentVectorLocalM": {
+                "x": 1.4528632164001466e-7,
+                "y": 0.24599942564964295,
+                "z": 3.259629011154175e-8
+            },
+            "forearmSegmentVectorLocalM": {
+                "x": 4.842877388000488e-8,
+                "y": 0.24242249131202699,
+                "z": -2.9802322387695315e-8
+            },
+            "shoulderFlexionAxisBody": {
+                "x": -1.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "shoulderAbductionAxisBody": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": -1.0
+            },
+            "shoulderRotationAxisBody": {
+                "x": 0.01769378036260605,
+                "y": 0.7682732343673706,
+                "z": 0.6398774981498718
+            },
+            "elbowFlexionAxisBody": {
+                "x": -0.9972904324531555,
+                "y": -0.03214400261640549,
+                "z": 0.06617081165313721
+            },
+            "forearmLongAxisLocal": {
+                "x": 1.997701417622011e-7,
+                "y": 1.0,
+                "z": -1.229354609222355e-7
+            },
+            "wristFlexionAxisLocal": {
+                "x": 0.7014696598052979,
+                "y": -0.17882567644119264,
+                "z": -0.6898996829986572
+            },
+            "wristDeviationAxisLocal": {
+                "x": -0.11531929671764374,
+                "y": -0.9837328791618347,
+                "z": 0.13773557543754579
+            },
+            "axisCalibrationProvenance": "RigDerivedApproximation",
+            "axisCalibrationId": "Neuralife.FullBodyPoseController.RigDerivedAxes.v1",
+            "axisCalibrationEvidenceReference": "Bound skeleton geometry and body-space convention; not anatomical-landmark calibration."
+        },
+        {
+            "side": "Right",
+            "shoulderBone": "upperarm_r",
+            "elbowBone": "lowerarm_r",
+            "wristBone": "hand_r",
+            "upperArmParentBone": "clavicle_r",
+            "elbowParentBone": "upperarm_r",
+            "wristParentBone": "lowerarm_r",
+            "supportsClavicleArticulation": true,
+            "shoulderPositionBodyM": {
+                "x": 0.17282424867153169,
+                "y": 0.4053070545196533,
+                "z": 0.20372293889522553
+            },
+            "upperArmLengthM": 0.24599941074848176,
+            "forearmLengthM": 0.24242247641086579,
+            "neutralUpperDirectionBody": {
+                "x": 0.01769378036260605,
+                "y": -0.7682732343673706,
+                "z": -0.6398774981498718
+            },
+            "neutralForearmDirectionBody": {
+                "x": 0.01769378036260605,
+                "y": -0.7682732343673706,
+                "z": -0.6398774981498718
+            },
+            "upperArmSegmentVectorLocalM": {
+                "x": -1.4528632164001466e-7,
+                "y": 0.24599942564964295,
+                "z": 3.259629011154175e-8
+            },
+            "forearmSegmentVectorLocalM": {
+                "x": -4.842877388000488e-8,
+                "y": 0.24242249131202699,
+                "z": -2.9802322387695315e-8
+            },
+            "shoulderFlexionAxisBody": {
+                "x": -1.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "shoulderAbductionAxisBody": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 1.0
+            },
+            "shoulderRotationAxisBody": {
+                "x": 0.01769378036260605,
+                "y": -0.7682732343673706,
+                "z": -0.6398774981498718
+            },
+            "elbowFlexionAxisBody": {
+                "x": -0.9972904324531555,
+                "y": 0.03214400261640549,
+                "z": -0.06617081165313721
+            },
+            "forearmLongAxisLocal": {
+                "x": -1.997701417622011e-7,
+                "y": 1.0,
+                "z": -1.229354609222355e-7
+            },
+            "wristFlexionAxisLocal": {
+                "x": 0.7014696598052979,
+                "y": 0.17882567644119264,
+                "z": 0.6898996829986572
+            },
+            "wristDeviationAxisLocal": {
+                "x": -0.11531929671764374,
+                "y": 0.9837328791618347,
+                "z": -0.13773557543754579
+            },
+            "axisCalibrationProvenance": "RigDerivedApproximation",
+            "axisCalibrationId": "Neuralife.FullBodyPoseController.RigDerivedAxes.v1",
+            "axisCalibrationEvidenceReference": "Bound skeleton geometry and body-space convention; not anatomical-landmark calibration."
+        }
+    ]
+}

@@ -18,6 +18,11 @@ namespace Neuralife.VirtualHand.Body
         [Tooltip("Optional clavicle transform. When omitted, only a direct parent named clavicle_r is detected.")]
         public Transform rightClavicle;
 
+        [Header("Optional anatomical joint-axis calibration")]
+        [Tooltip("Axes are in the frames named by each field. Leave disabled to use explicitly approximate rig-derived axes.")]
+        public UpperLimbSideAxisCalibration leftJointAxisCalibration;
+        public UpperLimbSideAxisCalibration rightJointAxisCalibration;
+
         UpperLimbArmGeometry _leftUpperLimbGeometry;
         UpperLimbArmGeometry _rightUpperLimbGeometry;
         bool _hasLeftUpperLimbGeometry;
@@ -26,6 +31,7 @@ namespace Neuralife.VirtualHand.Body
         UpperLimbJointAngles _rightContinuousJointAngles;
         bool _leftContinuousControlActive;
         bool _rightContinuousControlActive;
+        public string LastUpperLimbAxisCalibrationError { get; private set; }
         Transform _leftClavicleRestTransform;
         Transform _rightClavicleRestTransform;
         Quaternion _leftClavicleRestLocal = Quaternion.identity;
@@ -181,11 +187,28 @@ namespace Neuralife.VirtualHand.Body
                 forearmLongAxisLocal = elbow.InverseTransformDirection(forearmSegmentWorld).normalized,
                 wristFlexionAxisLocal = wrist.InverseTransformDirection(space.TransformDirection(Vector3.left)).normalized,
                 wristDeviationAxisLocal = wrist.InverseTransformDirection(space.TransformDirection(Vector3.forward * sideSign)).normalized,
-                stableElbowPoleBody = stablePole
+                stableElbowPoleBody = stablePole,
+                axisCalibrationProvenance = UpperLimbAxisCalibrationProvenance.RigDerivedApproximation,
+                axisCalibrationId = "Neuralife.FullBodyPoseController.RigDerivedAxes.v1",
+                axisCalibrationEvidenceReference = "Bound skeleton geometry and body-space convention; not anatomical-landmark calibration."
             };
+
+            UpperLimbSideAxisCalibration axisCalibration = side == SeatedHandSide.Left
+                ? leftJointAxisCalibration : rightJointAxisCalibration;
+            if (axisCalibration.enabled)
+            {
+                if (!axisCalibration.TryApply(ref geometry, out string axisError))
+                {
+                    LastUpperLimbAxisCalibrationError = side + ": " + axisError;
+                    geometry = default;
+                    return false;
+                }
+            }
+            LastUpperLimbAxisCalibrationError = null;
 
             if (!geometry.IsValid)
             {
+                LastUpperLimbAxisCalibrationError = side + ": computed arm geometry is invalid.";
                 geometry = default;
                 return false;
             }

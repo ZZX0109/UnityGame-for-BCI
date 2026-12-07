@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Passed" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-07 09:37:05Z" end-time="2026-12-07 09:37:05Z" duration="0.0785371">
+  <test-suite type="TestSuite" id="1757" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="596" result="Passed" start-time="2026-12-07 09:37:05Z" end-time="2026-12-07 09:37:05Z" duration="0.078537" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2120" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Game03-upper-limb-r73-runtime-metrics-20261207/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="178" result="Passed" start-time="2026-12-07 09:37:05Z" end-time="2026-12-07 09:37:05Z" duration="0.066402" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="58808" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2121" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="176" result="Passed" start-time="2026-12-07 09:37:05Z" end-time="2026-12-07 09:37:05Z" duration="0.065015" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2122" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="176" result="Passed" start-time="2026-12-07 09:37:05Z" end-time="2026-12-07 09:37:05Z" duration="0.060511" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2124" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="133" result="Passed" start-time="2026-12-07 09:37:05Z" end-time="2026-12-07 09:37:05Z" duration="0.058475" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1992" name="UpperLimbAxisCalibrationTests" fullname="Neuralife.VirtualHand.Tests.UpperLimbAxisCalibrationTests" classname="Neuralife.VirtualHand.Tests.UpperLimbAxisCalibrationTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-07 09:37:05Z" end-time="2026-12-07 09:37:05Z" duration="0.054631" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1995" name="CalibratedAxesRejectMissingProvenanceAndDegenerateMovementAxes" fullname="Neuralife.VirtualHand.Tests.UpperLimbAxisCalibrationTests.CalibratedAxesRejectMissingProvenanceAndDegenerateMovementAxes" methodname="CalibratedAxesRejectMissingProvenanceAndDegenerateMovementAxes" classname="Neuralife.VirtualHand.Tests.UpperLimbAxisCalibrationTests" runstate="Runnable" seed="1091310490" result="Passed" start-time="2026-12-07 09:37:05Z" end-time="2026-12-07 09:37:05Z" duration="0.010164" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1993" name="SavedGame03RigReportsUncalibratedAxesAsRigDerivedApproximation" fullname="Neuralife.VirtualHand.Tests.UpperLimbAxisCalibrationTests.SavedGame03RigReportsUncalibratedAxesAsRigDerivedApproximation" methodname="SavedGame03RigReportsUncalibratedAxesAsRigDerivedApproximation" classname="Neuralife.VirtualHand.Tests.UpperLimbAxisCalibrationTests" runstate="Runnable" seed="229695237" result="Passed" start-time="2026-12-07 09:37:05Z" end-time="2026-12-07 09:37:05Z" duration="0.034927" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1994" name="SideCalibrationsOverrideOnlyTheirOwnSavedRigAxesAndKeepSource" fullname="Neuralife.VirtualHand.Tests.UpperLimbAxisCalibrationTests.SideCalibrationsOverrideOnlyTheirOwnSavedRigAxesAndKeepSource" methodname="SideCalibrationsOverrideOnlyTheirOwnSavedRigAxesAndKeepSource" classname="Neuralife.VirtualHand.Tests.UpperLimbAxisCalibrationTests" runstate="Runnable" seed="206989322" result="Passed" start-time="2026-12-07 09:37:05Z" end-time="2026-12-07 09:37:05Z" duration="0.002199" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

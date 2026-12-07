@@ -1,0 +1,147 @@
+{
+    "schemaVersion": 1,
+    "unityVersion": "2022.3.62f3c1",
+    "graphicsDeviceType": "Direct3D11",
+    "savedPrefabResource": "FirstPersonFullBody",
+    "bodySpaceConventionId": "pelvis-origin/metres/+X-wearer-right/+Y-up/+Z-forward",
+    "inputAxisProvenance": "ManualEdit",
+    "syntheticFixture": true,
+    "leftCalibrationId": "B2.PlayMode.Left",
+    "rightCalibrationId": "B2.PlayMode.Right",
+    "leftUpperArmLengthM": 0.24599941074848176,
+    "leftForearmLengthM": 0.24242247641086579,
+    "rightUpperArmLengthM": 0.24599941074848176,
+    "rightForearmLengthM": 0.24242247641086579,
+    "leftShoulderFlexionAxisBody": {
+        "x": -1.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "leftShoulderAbductionAxisBody": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": -1.0
+    },
+    "leftShoulderRotationAxisBody": {
+        "x": 0.0,
+        "y": 1.0,
+        "z": 0.0
+    },
+    "leftElbowFlexionAxisBody": {
+        "x": -1.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "leftForearmLongAxisLocal": {
+        "x": 0.0,
+        "y": 1.0,
+        "z": 0.0
+    },
+    "leftWristFlexionAxisLocal": {
+        "x": -1.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "leftWristDeviationAxisLocal": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 1.0
+    },
+    "rightShoulderFlexionAxisBody": {
+        "x": 1.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "rightShoulderAbductionAxisBody": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 1.0
+    },
+    "rightShoulderRotationAxisBody": {
+        "x": 0.0,
+        "y": -1.0,
+        "z": 0.0
+    },
+    "rightElbowFlexionAxisBody": {
+        "x": -1.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "rightForearmLongAxisLocal": {
+        "x": 0.0,
+        "y": 1.0,
+        "z": 0.0
+    },
+    "rightWristFlexionAxisLocal": {
+        "x": -1.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "rightWristDeviationAxisLocal": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 1.0
+    },
+    "leftInput": {
+        "shoulderFlexionDeg": 16.0,
+        "shoulderAbductionDeg": 9.0,
+        "shoulderRotationDeg": 6.0,
+        "elbowFlexionDeg": 24.0,
+        "forearmPronationDeg": 12.0,
+        "wristFlexionDeg": 8.0,
+        "wristDeviationDeg": 5.0,
+        "clavicleProtractionDeg": 0.0,
+        "clavicleElevationDeg": 0.0,
+        "clavicleAxialRotationDeg": 0.0
+    },
+    "rightInput": {
+        "shoulderFlexionDeg": 13.0,
+        "shoulderAbductionDeg": -8.0,
+        "shoulderRotationDeg": -5.0,
+        "elbowFlexionDeg": 21.0,
+        "forearmPronationDeg": -10.0,
+        "wristFlexionDeg": -7.0,
+        "wristDeviationDeg": -4.0,
+        "clavicleProtractionDeg": 0.0,
+        "clavicleElevationDeg": 0.0,
+        "clavicleAxialRotationDeg": 0.0
+    },
+    "leftShoulderPositionBodyM": {
+        "x": -0.17282424867153169,
+        "y": 0.4053070545196533,
+        "z": 0.20372293889522553
+    },
+    "leftElbowPositionBodyM": {
+        "x": -0.19603842496871949,
+        "y": 0.18123070895671845,
+        "z": 0.10489679127931595
+    },
+    "leftWristPositionBodyM": {
+        "x": -0.23136316239833833,
+        "y": -0.05860304832458496,
+        "z": 0.10570080578327179
+    },
+    "rightShoulderPositionBodyM": {
+        "x": 0.17282424867153169,
+        "y": 0.4053070545196533,
+        "z": 0.20372293889522553
+    },
+    "rightElbowPositionBodyM": {
+        "x": 0.14282488822937013,
+        "y": 0.259270042181015,
+        "z": 0.008047237992286682
+    },
+    "rightWristPositionBodyM": {
+        "x": 0.11164766550064087,
+        "y": 0.055621594190597537,
+        "z": -0.11971817910671234
+    },
+    "maximumPositionErrorM": 2.4811663479340498e-7,
+    "maximumRotationErrorDeg": 0.0,
+    "leftDriftAfterRightInputM": 0.0,
+    "leftRotationDriftAfterRightInputDeg": 0.0,
+    "rightDriftAfterLeftInputM": 0.0,
+    "rightRotationDriftAfterLeftInputDeg": 0.0,
+    "rightMotionOnRightInputM": 0.4235052466392517,
+    "screenshotPath": "evidence/B2/axis-calibration/saved-rig-axis-frames.png"
+}

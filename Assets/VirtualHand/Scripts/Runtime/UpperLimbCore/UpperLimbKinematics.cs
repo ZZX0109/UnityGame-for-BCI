@@ -535,6 +535,13 @@ namespace Neuralife.VirtualHand.UpperLimb
         public Vector3 wristFlexionAxisLocal;
         public Vector3 wristDeviationAxisLocal;
         public Vector3 stableElbowPoleBody;
+        public UpperLimbAxisCalibrationProvenance axisCalibrationProvenance;
+        public string axisCalibrationId;
+        public string axisCalibrationEvidenceReference;
+
+        public bool HasAnatomicallyCalibratedAxes =>
+            axisCalibrationProvenance == UpperLimbAxisCalibrationProvenance.AnatomicalLandmarks ||
+            axisCalibrationProvenance == UpperLimbAxisCalibrationProvenance.CalibratedMovement;
 
         public bool IsValid =>
             (side == SeatedHandSide.Left || side == SeatedHandSide.Right) &&
@@ -581,7 +588,10 @@ namespace Neuralife.VirtualHand.UpperLimb
                 forearmLongAxisLocal = Vector3.down,
                 wristFlexionAxisLocal = Vector3.left,
                 wristDeviationAxisLocal = Vector3.forward * sideSign,
-                stableElbowPoleBody = Vector3.back
+                stableElbowPoleBody = Vector3.back,
+                axisCalibrationProvenance = UpperLimbAxisCalibrationProvenance.PresentationOnlyDefault,
+                axisCalibrationId = "Neuralife.UpperLimbKinematics.PresentationOnlyDefault.v1",
+                axisCalibrationEvidenceReference = "Generic simulation geometry; not anatomical measurement."
             };
         }
 
@@ -591,6 +601,141 @@ namespace Neuralife.VirtualHand.UpperLimb
         static bool IsRotation(Quaternion value) =>
             IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z) && IsFinite(value.w) &&
             value.x * value.x + value.y * value.y + value.z * value.z + value.w * value.w > 0.000001f;
+    }
+
+    /// <summary>Where the joint-axis directions for an arm came from.</summary>
+    public enum UpperLimbAxisCalibrationProvenance
+    {
+        Unspecified = 0,
+        PresentationOnlyDefault = 1,
+        RigDerivedApproximation = 2,
+        ManualEdit = 3,
+        AnatomicalLandmarks = 4,
+        CalibratedMovement = 5
+    }
+
+    /// <summary>
+    /// Optional per-side axis calibration. Body-frame axes use the pelvis body
+    /// convention; local axes are expressed in the elbow or wrist Transform
+    /// frame named by the field. Existing rigs without this calibration continue
+    /// to use geometry-derived axes, which remain explicitly approximate.
+    /// </summary>
+    [Serializable]
+    public struct UpperLimbSideAxisCalibration
+    {
+        public bool enabled;
+        public UpperLimbAxisCalibrationProvenance provenance;
+        public string calibrationId;
+        public string evidenceReference;
+        public Vector3 shoulderFlexionAxisBody;
+        public Vector3 shoulderAbductionAxisBody;
+        public Vector3 shoulderRotationAxisBody;
+        public Vector3 elbowFlexionAxisBody;
+        public Vector3 forearmLongAxisLocal;
+        public Vector3 wristFlexionAxisLocal;
+        public Vector3 wristDeviationAxisLocal;
+        public Vector3 clavicleProtractionAxisBody;
+        public Vector3 clavicleElevationAxisBody;
+        public Vector3 clavicleAxialRotationAxisBody;
+
+        public bool TryNormalize(out UpperLimbSideAxisCalibration normalized, out string error)
+        {
+            normalized = default;
+            error = null;
+            if (!enabled)
+            {
+                error = "Axis calibration is disabled.";
+                return false;
+            }
+            if (provenance == UpperLimbAxisCalibrationProvenance.Unspecified ||
+                !Enum.IsDefined(typeof(UpperLimbAxisCalibrationProvenance), provenance))
+            {
+                error = "An explicit axis calibration provenance is required.";
+                return false;
+            }
+            if (string.IsNullOrWhiteSpace(calibrationId) || string.IsNullOrWhiteSpace(evidenceReference))
+            {
+                error = "Axis calibration ID and evidence reference are required.";
+                return false;
+            }
+            if (!TryNormalizeDirection(shoulderFlexionAxisBody, out Vector3 shoulderFlexion) ||
+                !TryNormalizeDirection(shoulderAbductionAxisBody, out Vector3 shoulderAbduction) ||
+                !TryNormalizeDirection(shoulderRotationAxisBody, out Vector3 shoulderRotation) ||
+                !TryNormalizeDirection(elbowFlexionAxisBody, out Vector3 elbowFlexion) ||
+                !TryNormalizeDirection(forearmLongAxisLocal, out Vector3 forearmLong) ||
+                !TryNormalizeDirection(wristFlexionAxisLocal, out Vector3 wristFlexion) ||
+                !TryNormalizeDirection(wristDeviationAxisLocal, out Vector3 wristDeviation) ||
+                !TryNormalizeDirection(clavicleProtractionAxisBody, out Vector3 clavicleProtraction) ||
+                !TryNormalizeDirection(clavicleElevationAxisBody, out Vector3 clavicleElevation) ||
+                !TryNormalizeDirection(clavicleAxialRotationAxisBody, out Vector3 clavicleAxial))
+            {
+                error = "Every calibrated axis must be finite and have a nonzero direction.";
+                return false;
+            }
+            if (Vector3.Cross(shoulderFlexion, shoulderAbduction).sqrMagnitude < 0.0025f ||
+                Vector3.Cross(wristFlexion, wristDeviation).sqrMagnitude < 0.0025f)
+            {
+                error = "Shoulder flexion/abduction and wrist flexion/deviation axes must be distinct.";
+                return false;
+            }
+
+            normalized = new UpperLimbSideAxisCalibration
+            {
+                enabled = true,
+                provenance = provenance,
+                calibrationId = calibrationId.Trim(),
+                evidenceReference = evidenceReference.Trim(),
+                shoulderFlexionAxisBody = shoulderFlexion,
+                shoulderAbductionAxisBody = shoulderAbduction,
+                shoulderRotationAxisBody = shoulderRotation,
+                elbowFlexionAxisBody = elbowFlexion,
+                forearmLongAxisLocal = forearmLong,
+                wristFlexionAxisLocal = wristFlexion,
+                wristDeviationAxisLocal = wristDeviation,
+                clavicleProtractionAxisBody = clavicleProtraction,
+                clavicleElevationAxisBody = clavicleElevation,
+                clavicleAxialRotationAxisBody = clavicleAxial
+            };
+            return true;
+        }
+
+        public bool TryApply(ref UpperLimbArmGeometry geometry, out string error)
+        {
+            if (!TryNormalize(out UpperLimbSideAxisCalibration normalized, out error))
+                return false;
+
+            geometry.shoulderFlexionAxisBody = normalized.shoulderFlexionAxisBody;
+            geometry.shoulderAbductionAxisBody = normalized.shoulderAbductionAxisBody;
+            geometry.shoulderRotationAxisBody = normalized.shoulderRotationAxisBody;
+            geometry.elbowFlexionAxisBody = normalized.elbowFlexionAxisBody;
+            geometry.forearmLongAxisLocal = normalized.forearmLongAxisLocal;
+            geometry.wristFlexionAxisLocal = normalized.wristFlexionAxisLocal;
+            geometry.wristDeviationAxisLocal = normalized.wristDeviationAxisLocal;
+            geometry.clavicleProtractionAxisBody = normalized.clavicleProtractionAxisBody;
+            geometry.clavicleElevationAxisBody = normalized.clavicleElevationAxisBody;
+            geometry.clavicleAxialRotationAxisBody = normalized.clavicleAxialRotationAxisBody;
+            geometry.axisCalibrationProvenance = normalized.provenance;
+            geometry.axisCalibrationId = normalized.calibrationId;
+            geometry.axisCalibrationEvidenceReference = normalized.evidenceReference;
+            error = null;
+            return true;
+        }
+
+        static bool TryNormalizeDirection(Vector3 value, out Vector3 normalized)
+        {
+            normalized = default;
+            float lengthSq = value.sqrMagnitude;
+            if (!IsFinite(value) || float.IsNaN(lengthSq) || float.IsInfinity(lengthSq) || lengthSq <= 0.000001f)
+                return false;
+            normalized = value / Mathf.Sqrt(lengthSq);
+            return true;
+        }
+
+        static bool IsFinite(Vector3 value) =>
+            IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z);
+
+        static bool IsFinite(float value) =>
+            !float.IsNaN(value) && !float.IsInfinity(value);
     }
 
     /// <summary>FK output in the pelvis/body coordinate frame, with metres and Unity XYZW rotations.</summary>
