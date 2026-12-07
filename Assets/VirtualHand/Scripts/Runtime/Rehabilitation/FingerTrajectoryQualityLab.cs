@@ -23,6 +23,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
         [SerializeField] HandJointLab jointLab;
         [SerializeField] public float reversalToleranceDeg = DefaultReversalToleranceDeg;
 
+        /// <summary>Minimum movement duration for a scored window. A
+        /// sub-frame window cannot support a stable metric (r3 review:
+        /// duration 0.00 s, huge smoothness) — it is a typed refusal.</summary>
+        public const int MinimumSamples = 3;
+
         /// <summary>Wiring point for the builder and tests: the accepted
         /// HandJointLab whose ReadDrivenJoint is the actual bone read.</summary>
         public HandJointLab JointLab
@@ -248,8 +253,25 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 return false;
             }
 
-            // duration: first band-entry time
-            DurationSeconds = (float)_samples[bandIndex].TimeSeconds;
+            // duration (r3 review): the WINDOW length — last sample time
+            // minus the baseline. A sub-frame window (duration 0.00 s with
+            // a huge smoothness value) cannot support a stable metric.
+            // STABILITY RULE: batchmode frames are NOT wall-clock paced
+            // (a 6-frame window can measure 0.001 s), so the stable
+            // gate is the SAMPLE COUNT (>= MinimumSamples distinct
+            // active-frame samples) plus a strictly-positive window time.
+            float duration = (float)
+                (_samples[_samples.Count - 1].TimeSeconds -
+                 _samples[0].TimeSeconds);
+            if (_samples.Count < MinimumSamples || duration <= 0f)
+            {
+                LastRefusal = "window-too-short samples=" + _samples.Count +
+                    " duration=" + duration.ToString("0.000",
+                        CultureInfo.InvariantCulture) + " s (min " +
+                    MinimumSamples + " samples over distinct frames)";
+                return false;
+            }
+            DurationSeconds = duration;
 
             // displacement and end angle at the LAST sample
             EndAngleDeg = _samples[_samples.Count - 1].AngleDeg;
@@ -452,16 +474,30 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 BeginTrial(_selectedTargetDeg, _selectedBandDeg);
             if (Input.GetKeyDown(KeyCode.H))
                 EvaluateTrajectory();
+            // r3: a selection change COMMITS through SelectSideAndJoint
+            // so the active _side/_channel fields follow (hour0319
+            // follow-up: stale active fields made selection a no-op).
             if (Input.GetKeyDown(KeyCode.Tab))
+            {
                 _selectedSide = _selectedSide == HandSide.Left
                     ? HandSide.Right : HandSide.Left;
+                SelectSideAndJoint(_selectedSide, _selectedChannel);
+            }
             if (Input.GetKeyDown(KeyCode.V))
                 _selectedBandDeg = _selectedBandDeg >= 10f ? 5f : 10f;
             if (Input.GetKeyDown(KeyCode.Equals)) _selectedTargetDeg += 5f;
             if (Input.GetKeyDown(KeyCode.Minus)) _selectedTargetDeg -= 5f;
             for (int i = 0; i < 5; i++)
                 if (Input.GetKeyDown(KeyCode.Alpha1 + i))
-                    _selectedChannel = i * 3;   // MCP row per finger
+                {
+                    // r3: the accepted 20-channel layout is 4 controls per
+                    // finger — finger f's MCP is control index (f+1)*4,
+                    // which is flexion channel (f+1)*3 (index=3, middle=6,
+                    // ring=9, little=12; the thumb block is a separate
+                    // exercise).
+                    _selectedChannel = (i + 1) * 3;
+                    SelectSideAndJoint(_selectedSide, _selectedChannel);
+                }
 
             if (_display == null)
             {
@@ -502,7 +538,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 s += "\n";
                 s += "overshoot=" + PeakOvershootDeg.ToString("0.0", inv) +
                     " deg reversals=" + ReversalCount + " duration=" +
-                    DurationSeconds.ToString("0.00", inv) + " s";
+                    DurationSeconds.ToString("0.000", inv) + " s samples=" +
+                    Samples.Count;
                 s += "\n";
                 s += "smoothness=" + SmoothnessProxy.ToString("0.000", inv);
                 s += "\n";

@@ -119,7 +119,7 @@ namespace Neuralife.VirtualHand.Tests
             // ScreenCapture.CaptureScreenshot is asynchronous and unreliable
             // under batchmode PlayMode — render the active camera into a
             // RenderTexture and write the PNG synchronously instead.
-            const string captureRel = "evidence/GLM-H17-133/r2-scene.png";
+            const string captureRel = "evidence/GLM-H17-133/r3-scene.png";
             var cam = Camera.main;
             Assert.IsNotNull(cam, "the saved scene has an active camera");
             int w = 1280, h = 720;
@@ -355,6 +355,37 @@ namespace Neuralife.VirtualHand.Tests
             StringAssert.Contains("start=", status);
             StringAssert.Contains("overshoot=", status);
             StringAssert.Contains("smoothness=", status);
+        }
+        // ---- r3 (review): a sub-frame window is a typed refusal ------
+
+        [UnityTest]
+        public IEnumerator SubFrameWindow_RefusesWithTypedMinimumDuration()
+        {
+            yield return LoadScene();
+            Assert.IsTrue(_lab.SelectSideAndJoint(HandSide.Right, 3));
+            Assert.IsTrue(_lab.BeginTrial(20f, 5f));
+
+            // ONE sample in the SAME frame: the band-entry duration would
+            // be 0.00 s — below MinimumDurationSeconds the window refuses
+            Assert.IsTrue(_jointLab.SetFlexionControl(
+                HandSide.Right, 3, 0.35f));
+            Assert.IsTrue(_lab.SampleActualJoint(out _, out _));
+
+            Assert.IsFalse(_lab.EvaluateTrajectory(),
+                "a 0.00 s window cannot support a stable metric");
+            StringAssert.StartsWith("window-too-short",
+                _lab.LastRefusal);
+
+            // continue sampling across REAL frames until the duration
+            // clears the minimum — the same window then scores
+            for (int i = 0; i < 6 && !(_lab.LastRefusal == "none"); i++)
+            {
+                yield return null;
+                _lab.SampleActualJoint(out _, out _);
+            }
+            Assert.IsTrue(_lab.EvaluateTrajectory(),
+                "after the window spans real frames the score is honest " +
+                "(refusal: " + _lab.LastRefusal + ")");
         }
     }
 }
