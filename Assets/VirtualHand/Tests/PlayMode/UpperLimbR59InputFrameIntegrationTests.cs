@@ -17,6 +17,9 @@ namespace Neuralife.VirtualHand.PlayTests
     {
         const string BodyPrefabPath = "Assets/StreetCrossing/Resources/FirstPersonFullBody.prefab";
         const string HandsPrefabPath = "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab";
+        const string EvidenceDirectoryName = "B7";
+        const string EvidenceRunDirectoryName = "shared-core-r1";
+        const string RuntimeEvidenceFileName = "input-frame-runtime-evidence-current.json";
         const string EvidenceEnvironmentVariable = "NEURALIFE_UPPER_LIMB_EVIDENCE_DIR";
 
         GameObject _root;
@@ -156,8 +159,11 @@ namespace Neuralife.VirtualHand.PlayTests
                                                r.frame.sourceId == input.sourceId &&
                                                r.frame.timestampS == input.timestampS));
 
+            string runtimeScreenshotPath = CaptureRuntimeScreenshot(
+                "input-frame-left-arm-runtime.png");
             WriteRuntimeEvidence(leftWristMoveM, rightOppositeWristDriftM,
-                upperLengthErrorM, forearmLengthErrorM, motion, handSample);
+                upperLengthErrorM, forearmLengthErrorM, motion, handSample,
+                runtimeScreenshotPath);
         }
 
         [UnityTest]
@@ -374,7 +380,8 @@ namespace Neuralife.VirtualHand.PlayTests
         public IEnumerator RecorderExportsRawFramesAndReplayReadsTheMixedV5Trace()
         {
             string evidenceDirectory = Path.GetFullPath(Path.Combine(
-                Application.dataPath, "..", "evidence", "R59", "traces"));
+                Application.dataPath, "..", "evidence", EvidenceDirectoryName,
+                EvidenceRunDirectoryName, "traces"));
             _previousEvidenceDirectory = Environment.GetEnvironmentVariable(EvidenceEnvironmentVariable);
             Environment.SetEnvironmentVariable(EvidenceEnvironmentVariable, evidenceDirectory);
             _evidenceDirectoryChanged = true;
@@ -492,10 +499,112 @@ namespace Neuralife.VirtualHand.PlayTests
             return result;
         }
 
+        string CaptureRuntimeScreenshot(string fileName)
+        {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
+                return string.Empty;
+
+            const int width = 1280;
+            const int height = 720;
+            Transform bodySpace = _controller.bodySpace;
+            Renderer[] subjectRenderers = _root.GetComponentsInChildren<Renderer>(false);
+            bool hasSubjectBounds = false;
+            Bounds subjectBounds = default;
+            foreach (Renderer subjectRenderer in subjectRenderers)
+            {
+                if (!subjectRenderer || !subjectRenderer.enabled)
+                    continue;
+                if (!hasSubjectBounds)
+                {
+                    subjectBounds = subjectRenderer.bounds;
+                    hasSubjectBounds = true;
+                }
+                else
+                {
+                    subjectBounds.Encapsulate(subjectRenderer.bounds);
+                }
+            }
+            Assert.IsTrue(hasSubjectBounds,
+                "The saved body and hands produced no visible renderer bounds.");
+
+            Vector3 viewCenter = subjectBounds.center - bodySpace.up * 0.12f;
+            GameObject cameraObject = new GameObject("B7 input frame evidence camera");
+            GameObject lightObject = new GameObject("B7 input frame evidence light");
+            var camera = cameraObject.AddComponent<Camera>();
+            var light = lightObject.AddComponent<Light>();
+            var renderTexture = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32);
+            Texture2D image = null;
+            RenderTexture previousActive = RenderTexture.active;
+            try
+            {
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = new Color(0.08f, 0.10f, 0.14f, 1f);
+                camera.fieldOfView = 40f;
+                camera.aspect = width / (float)height;
+                camera.nearClipPlane = 0.05f;
+                camera.farClipPlane = 20f;
+                camera.cullingMask = ~0;
+                camera.targetTexture = renderTexture;
+                float verticalDistance = subjectBounds.extents.y /
+                    Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad * 0.5f);
+                float horizontalDistance = subjectBounds.extents.x /
+                    (Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad * 0.5f) * camera.aspect);
+                float cameraDistance = Mathf.Max(2.7f, verticalDistance, horizontalDistance) * 1.12f;
+                camera.transform.position = viewCenter + bodySpace.rotation *
+                    new Vector3(1.3f, 0.45f, cameraDistance);
+                camera.transform.rotation = Quaternion.LookRotation(
+                    viewCenter - camera.transform.position, bodySpace.up);
+
+                light.type = LightType.Directional;
+                light.intensity = 1.25f;
+                light.transform.rotation = Quaternion.LookRotation(-bodySpace.forward, bodySpace.up);
+
+                camera.Render();
+                RenderTexture.active = renderTexture;
+                image = new Texture2D(width, height, TextureFormat.RGB24, false);
+                image.ReadPixels(new Rect(0, 0, width, height), 0, 0, false);
+                image.Apply(false, false);
+
+                Color32 background = image.GetPixel(0, 0);
+                Color32[] pixels = image.GetPixels32();
+                int foregroundSamples = 0;
+                for (int i = 0; i < pixels.Length; i += 64)
+                {
+                    Color32 pixel = pixels[i];
+                    if (Mathf.Abs(pixel.r - background.r) > 12 ||
+                        Mathf.Abs(pixel.g - background.g) > 12 ||
+                        Mathf.Abs(pixel.b - background.b) > 12)
+                        foregroundSamples++;
+                }
+                Assert.That(foregroundSamples, Is.GreaterThan(100),
+                    "The runtime camera rendered only its clear color; the saved body was not visible.");
+
+                string directory = Path.GetFullPath(Path.Combine(
+                    Application.dataPath, "..", "evidence", EvidenceDirectoryName,
+                    EvidenceRunDirectoryName, "visuals"));
+                Directory.CreateDirectory(directory);
+                File.WriteAllBytes(Path.Combine(directory, fileName), image.EncodeToPNG());
+                return Path.Combine("evidence", EvidenceDirectoryName,
+                    EvidenceRunDirectoryName, "visuals", fileName)
+                    .Replace('\\', '/');
+            }
+            finally
+            {
+                RenderTexture.active = previousActive;
+                camera.targetTexture = null;
+                renderTexture.Release();
+                if (image) Object.DestroyImmediate(image);
+                Object.DestroyImmediate(renderTexture);
+                Object.DestroyImmediate(cameraObject);
+                Object.DestroyImmediate(lightObject);
+            }
+        }
+
         static void WriteRuntimeEvidence(
             float leftWristMoveM, float oppositeWristDriftM,
             float upperLengthErrorM, float forearmLengthErrorM,
-            UpperLimbMotionFrame motion, UpperLimbHandPoseProvider.Sample handSample)
+            UpperLimbMotionFrame motion, UpperLimbHandPoseProvider.Sample handSample,
+            string runtimeScreenshotPath)
         {
             var evidence = new UpperLimbR59RuntimeEvidence
             {
@@ -517,13 +626,17 @@ namespace Neuralife.VirtualHand.PlayTests
                 outputRadiansConversionResidual = Mathf.Abs(
                     motion.finalOutputAnglesRad.shoulderFlexionRad -
                     motion.finalOutputAngles.shoulderFlexionDeg * Mathf.Deg2Rad),
-                inputFrameStatus = motion.inputFrameStatus.ToString()
+                inputFrameStatus = motion.inputFrameStatus.ToString(),
+                runtimeScreenshotPath = runtimeScreenshotPath
             };
             string directory = Path.GetFullPath(Path.Combine(
-                Application.dataPath, "..", "evidence", "R59"));
+                Application.dataPath, "..", "evidence", EvidenceDirectoryName,
+                EvidenceRunDirectoryName));
             Directory.CreateDirectory(directory);
-            File.WriteAllText(Path.Combine(directory, "runtime-evidence.json"),
-                JsonUtility.ToJson(evidence, true));
+            string outputPath = Path.Combine(directory, RuntimeEvidenceFileName);
+            File.WriteAllText(outputPath, JsonUtility.ToJson(evidence, true));
+            Debug.Log("[UpperLimbR59] Runtime evidence saved: " + outputPath +
+                "; screenshot: " + runtimeScreenshotPath);
         }
     }
 
@@ -547,6 +660,7 @@ namespace Neuralife.VirtualHand.PlayTests
         public string outputAngleUnit;
         public float outputRadiansConversionResidual;
         public string inputFrameStatus;
+        public string runtimeScreenshotPath;
     }
 
     public sealed class R59InactiveHandPoseProvider : MonoBehaviour, IHandPoseProvider
