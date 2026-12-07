@@ -1,0 +1,54 @@
+{
+  "task": "R73 actual-rig runtime metrics instrumentation",
+  "worktree": "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\Game03-upper-limb-r73-runtime-metrics-20261207",
+  "branch": "codex/upper-limb-game03-r73-runtime-metrics",
+  "baselineCommit": "cad0f9cd250cfe100d21d4b0f95f52bbe89889c6",
+  "unityEditor": "2022.3.62f3c1",
+  "blackboard": {
+    "view": "C:\\Users\\Ait\\Desktop\\Neuralife\\ops\\virtual-hand-dev\\boards\\A_BLACKBOARD.md",
+    "sourceVersion": "v3300",
+    "sourceSha256": "06a725a1929e5fac069353143c4cfbad95284d64f480955e23e64c5a5d929e47",
+    "directionStatus": "CURRENT_DEVELOPMENT_FOCUS",
+    "formalCycleStatus": "SAFE_STOP",
+    "formalCycleReason": "72-hour deadline reached; no formal task claimed"
+  },
+  "ownership": {
+    "file": "C:\\Users\\Ait\\Desktop\\Neuralife\\ops\\virtual-hand-dev\\PUBLIC_FILE_OWNERSHIP.md",
+    "sha256": "642F6D9D7CE45B9235825D77C4FA4DE1AFDBBE25C428FF21BC8D5EE1FF459AEE",
+    "newScope": "Assets/UpperLimbMetricsLab and evidence/R73 are isolated candidate-owned paths; shared body, hand, Host, Router, controller and source scenes are read-only"
+  },
+  "protectedIntegration": {
+    "worktree": "C:\\Users\\Ait\\Desktop\\Neuralife\\Unity\\Game03-Integration",
+    "branch": "integration/fullbody-game03",
+    "head": "b8fbd433c06519ba95c3847d489f25c5e634d4ac",
+    "touchedByR73": false
+  },
+  "assetsReadOnly": [
+    {
+      "path": "Assets/StreetCrossing/Scenes/StreetCrossingScene.unity",
+      "guid": "a4bd782e05635156889fb9f1f8c3a9a9",
+      "sha256": "11F221423A44EF162B00E6C4D8B309A55E6AAC92CB5AC27680B7A7C73CECDAF4"
+    },
+    {
+      "path": "Assets/StreetCrossing/Resources/FirstPersonFullBody.prefab",
+      "guid": "a48935113e7af7840b0d62fac438835e",
+      "sha256": "C891D5049174726D9404972FAEC8E3F7FA11DE485AC72BE5C3C196ACF51507DC"
+    },
+    {
+      "path": "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab",
+      "guid": "aa867d323980c1349a248d1d48339d3f",
+      "sha256": "52A339AD6D84186FDE728AB7D48C05848110716C4375BA7A10E444C9AE3A9905"
+    },
+    {
+      "path": "Assets/UpperLimbTaskLab/Scenes/UpperLimbTaskLab.unity",
+      "guid": "a3ad62dc4fb063c49a89d594160f0560",
+      "sha256": "BEF50C8B6EEDF8AEFE3F2D1C9A94F6FBE235C02B149EF26EEB5438417BE89BDB"
+    },
+    {
+      "path": "Assets/UpperLimbMetricsLab/Scenes/UpperLimbMetricsLab.unity",
+      "guid": "c3d7ba43a4f047c44ba29168d72e4432",
+      "sha256": "C038EFAFADED5085C7232F5B48D18911DF859B4639E8902BF52F8CEBE5E996B3",
+      "kind": "new R73 copy; does not overwrite the R72 or Game03 source scene"
+    }
+  ]
+}

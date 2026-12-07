@@ -1,0 +1,1150 @@
+diff --git a/Assets/UpperLimbMetricsLab.meta b/Assets/UpperLimbMetricsLab.meta
+new file mode 100644
+index 0000000..138df81
+--- /dev/null
++++ b/Assets/UpperLimbMetricsLab.meta
+@@ -0,0 +1,8 @@
++fileFormatVersion: 2
++guid: 73000000000000000000000000000001
++folderAsset: yes
++DefaultImporter:
++  externalObjects: {}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/UpperLimbMetricsLab/Editor/UpperLimbMetrics.Editor.asmdef b/Assets/UpperLimbMetricsLab/Editor/UpperLimbMetrics.Editor.asmdef
+new file mode 100644
+index 0000000..5548ec6
+--- /dev/null
++++ b/Assets/UpperLimbMetricsLab/Editor/UpperLimbMetrics.Editor.asmdef
+@@ -0,0 +1,19 @@
++{
++  "name": "UpperLimbMetrics.Editor",
++  "rootNamespace": "Neuralife.UpperLimbMetricsLab.Editor",
++  "references": [
++    "UpperLimbMetrics.Runtime",
++    "UpperLimbTaskLab.Runtime",
++    "StreetCrossing.Integration",
++    "Neuralife.VirtualHand.Runtime"
++  ],
++  "includePlatforms": ["Editor"],
++  "excludePlatforms": [],
++  "allowUnsafeCode": false,
++  "overrideReferences": false,
++  "precompiledReferences": [],
++  "autoReferenced": true,
++  "defineConstraints": [],
++  "versionDefines": [],
++  "noEngineReferences": false
++}
+diff --git a/Assets/UpperLimbMetricsLab/Editor/UpperLimbMetrics.Editor.asmdef.meta b/Assets/UpperLimbMetricsLab/Editor/UpperLimbMetrics.Editor.asmdef.meta
+new file mode 100644
+index 0000000..a2c1777
+--- /dev/null
++++ b/Assets/UpperLimbMetricsLab/Editor/UpperLimbMetrics.Editor.asmdef.meta
+@@ -0,0 +1,7 @@
++fileFormatVersion: 2
++guid: 73000000000000000000000000000007
++AssemblyDefinitionImporter:
++  externalObjects: {}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/UpperLimbMetricsLab/Editor/UpperLimbMetricsSceneBuilder.cs b/Assets/UpperLimbMetricsLab/Editor/UpperLimbMetricsSceneBuilder.cs
+new file mode 100644
+index 0000000..1d33ca2
+--- /dev/null
++++ b/Assets/UpperLimbMetricsLab/Editor/UpperLimbMetricsSceneBuilder.cs
+@@ -0,0 +1,86 @@
++using System.IO;
++using System.Linq;
++using Neuralife.UpperLimbMetricsLab;
++using Neuralife.UpperLimbTaskLab;
++using StreetCrossing.Integration;
++using UnityEditor;
++using UnityEditor.SceneManagement;
++using UnityEngine;
++using UnityEngine.SceneManagement;
++
++namespace Neuralife.UpperLimbMetricsLab.Editor
++{
++    /// <summary>Creates an R73 copy of the actual Game03 task scene and adds only a read-only metrics observer.</summary>
++    public static class UpperLimbMetricsSceneBuilder
++    {
++        const string SourceScene = "Assets/UpperLimbTaskLab/Scenes/UpperLimbTaskLab.unity";
++        const string OutputScene = "Assets/UpperLimbMetricsLab/Scenes/UpperLimbMetricsLab.unity";
++
++        [MenuItem("Neuralife/Upper Limb/Build R73 Runtime Metrics Lab")]
++        public static void Build()
++        {
++            Directory.CreateDirectory(Path.GetDirectoryName(OutputScene));
++            if (File.Exists(OutputScene))
++            {
++                VerifyExistingScene();
++                return;
++            }
++
++            Scene previousActive = SceneManager.GetActiveScene();
++            Scene source = default;
++            try
++            {
++                source = EditorSceneManager.OpenScene(SourceScene, OpenSceneMode.Additive);
++                UpperLimbTaskLabDriver[] taskDrivers = source.GetRootGameObjects()
++                    .SelectMany(root => root.GetComponentsInChildren<UpperLimbTaskLabDriver>(true)).ToArray();
++                StreetCrossingFullBodyBinding[] bindings = source.GetRootGameObjects()
++                    .SelectMany(root => root.GetComponentsInChildren<StreetCrossingFullBodyBinding>(true)).ToArray();
++                if (taskDrivers.Length != 1 || bindings.Length != 1 ||
++                    !bindings[0].enableUpperLimbRuntime || !bindings[0].upperLimbHandsPrefab)
++                    throw new System.InvalidOperationException(
++                        "R73 requires the saved R72 task scene and its single configured Game03 body/hand binding.");
++
++                UpperLimbRuntimeMetricsRecorder existing = taskDrivers[0]
++                    .GetComponent<UpperLimbRuntimeMetricsRecorder>();
++                if (existing)
++                    throw new System.InvalidOperationException("The R72 source scene already contains an R73 metrics recorder.");
++
++                taskDrivers[0].gameObject.AddComponent<UpperLimbRuntimeMetricsRecorder>();
++                if (!EditorSceneManager.SaveScene(source, OutputScene, true))
++                    throw new IOException("Unity failed to save the isolated R73 metrics scene.");
++                Debug.Log("[UpperLimbMetrics] Created " + OutputScene +
++                          " as a separate scene; the R72 task scene and Game03 source scene were not saved or changed.");
++            }
++            finally
++            {
++                if (source.IsValid() && source.isLoaded) EditorSceneManager.CloseScene(source, true);
++                if (previousActive.IsValid() && previousActive.isLoaded) SceneManager.SetActiveScene(previousActive);
++            }
++        }
++
++        [MenuItem("Neuralife/Upper Limb/Open R73 Runtime Metrics Lab")]
++        public static void OpenScene()
++        {
++            if (!File.Exists(OutputScene))
++                throw new FileNotFoundException("Build the R73 metrics lab scene first.", OutputScene);
++            EditorSceneManager.OpenScene(OutputScene, OpenSceneMode.Single);
++        }
++
++        static void VerifyExistingScene()
++        {
++            Scene scene = EditorSceneManager.OpenScene(OutputScene, OpenSceneMode.Additive);
++            try
++            {
++                int recorders = scene.GetRootGameObjects()
++                    .SelectMany(root => root.GetComponentsInChildren<UpperLimbRuntimeMetricsRecorder>(true)).Count();
++                if (recorders != 1)
++                    throw new System.InvalidOperationException("The existing R73 scene must contain exactly one metrics recorder.");
++                Debug.Log("[UpperLimbMetrics] Existing R73 scene is valid: " + OutputScene);
++            }
++            finally
++            {
++                if (scene.IsValid() && scene.isLoaded) EditorSceneManager.CloseScene(scene, true);
++            }
++        }
++    }
++}
+diff --git a/Assets/UpperLimbMetricsLab/Editor/UpperLimbMetricsSceneBuilder.cs.meta b/Assets/UpperLimbMetricsLab/Editor/UpperLimbMetricsSceneBuilder.cs.meta
+new file mode 100644
+index 0000000..bfaeca6
+--- /dev/null
++++ b/Assets/UpperLimbMetricsLab/Editor/UpperLimbMetricsSceneBuilder.cs.meta
+@@ -0,0 +1,11 @@
++fileFormatVersion: 2
++guid: 73000000000000000000000000000008
++MonoImporter:
++  externalObjects: {}
++  serializedVersion: 2
++  defaultReferences: []
++  executionOrder: 0
++  icon: {instanceID: 0}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/UpperLimbMetricsLab/Runtime/UpperLimbMetricMath.cs b/Assets/UpperLimbMetricsLab/Runtime/UpperLimbMetricMath.cs
+new file mode 100644
+index 0000000..f5368d8
+--- /dev/null
++++ b/Assets/UpperLimbMetricsLab/Runtime/UpperLimbMetricMath.cs
+@@ -0,0 +1,48 @@
++using UnityEngine;
++
++namespace Neuralife.UpperLimbMetricsLab
++{
++    /// <summary>Finite, unit-explicit calculations shared by the runtime recorder and its EditMode checks.</summary>
++    public static class UpperLimbMetricMath
++    {
++        public static bool TryMeasurePositionResidual(Vector3 actual, Vector3 reference, out float residualM)
++        {
++            residualM = 0f;
++            if (!IsFinite(actual) || !IsFinite(reference)) return false;
++            residualM = Vector3.Distance(actual, reference);
++            return IsFinite(residualM);
++        }
++
++        public static bool TryMeasureRotationResidual(Quaternion actual, Quaternion reference, out float residualDeg)
++        {
++            residualDeg = 0f;
++            if (!IsFinite(actual) || !IsFinite(reference)) return false;
++            residualDeg = Quaternion.Angle(actual, reference);
++            return IsFinite(residualDeg);
++        }
++
++        public static bool TryMeasureSegmentLengthDrift(
++            Vector3 start, Vector3 end, float calibratedLengthM,
++            out float measuredLengthM, out float driftM)
++        {
++            measuredLengthM = 0f;
++            driftM = 0f;
++            if (!IsFinite(start) || !IsFinite(end) || !IsFinite(calibratedLengthM) || calibratedLengthM <= 0f)
++                return false;
++
++            measuredLengthM = Vector3.Distance(start, end);
++            if (!IsFinite(measuredLengthM)) return false;
++            driftM = measuredLengthM - calibratedLengthM;
++            return IsFinite(driftM);
++        }
++
++        public static bool IsFinite(Vector3 value) =>
++            IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z);
++
++        public static bool IsFinite(Quaternion value) =>
++            IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z) && IsFinite(value.w) &&
++            value.x * value.x + value.y * value.y + value.z * value.z + value.w * value.w > 0.000001f;
++
++        public static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
++    }
++}
+diff --git a/Assets/UpperLimbMetricsLab/Runtime/UpperLimbMetricMath.cs.meta b/Assets/UpperLimbMetricsLab/Runtime/UpperLimbMetricMath.cs.meta
+new file mode 100644
+index 0000000..766ab94
+--- /dev/null
++++ b/Assets/UpperLimbMetricsLab/Runtime/UpperLimbMetricMath.cs.meta
+@@ -0,0 +1,11 @@
++fileFormatVersion: 2
++guid: 73000000000000000000000000000004
++MonoImporter:
++  externalObjects: {}
++  serializedVersion: 2
++  defaultReferences: []
++  executionOrder: 0
++  icon: {instanceID: 0}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/UpperLimbMetricsLab/Runtime/UpperLimbMetrics.Runtime.asmdef b/Assets/UpperLimbMetricsLab/Runtime/UpperLimbMetrics.Runtime.asmdef
+new file mode 100644
+index 0000000..69ffc15
+--- /dev/null
++++ b/Assets/UpperLimbMetricsLab/Runtime/UpperLimbMetrics.Runtime.asmdef
+@@ -0,0 +1,17 @@
++{
++  "name": "UpperLimbMetrics.Runtime",
++  "rootNamespace": "Neuralife.UpperLimbMetricsLab",
++  "references": [
++    "StreetCrossing.Integration",
++    "Neuralife.VirtualHand.Runtime"
++  ],
++  "includePlatforms": [],
++  "excludePlatforms": [],
++  "allowUnsafeCode": false,
++  "overrideReferences": false,
++  "precompiledReferences": [],
++  "autoReferenced": true,
++  "defineConstraints": [],
++  "versionDefines": [],
++  "noEngineReferences": false
++}
+diff --git a/Assets/UpperLimbMetricsLab/Runtime/UpperLimbMetrics.Runtime.asmdef.meta b/Assets/UpperLimbMetricsLab/Runtime/UpperLimbMetrics.Runtime.asmdef.meta
+new file mode 100644
+index 0000000..6c7d5e6
+--- /dev/null
++++ b/Assets/UpperLimbMetricsLab/Runtime/UpperLimbMetrics.Runtime.asmdef.meta
+@@ -0,0 +1,7 @@
++fileFormatVersion: 2
++guid: 73000000000000000000000000000003
++AssemblyDefinitionImporter:
++  externalObjects: {}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/UpperLimbMetricsLab/Runtime/UpperLimbRuntimeMetricsRecorder.cs b/Assets/UpperLimbMetricsLab/Runtime/UpperLimbRuntimeMetricsRecorder.cs
+new file mode 100644
+index 0000000..57dfdfc
+--- /dev/null
++++ b/Assets/UpperLimbMetricsLab/Runtime/UpperLimbRuntimeMetricsRecorder.cs
+@@ -0,0 +1,524 @@
++using System;
++using System.Collections;
++using System.Collections.Generic;
++using System.IO;
++using Neuralife.VirtualHand;
++using Neuralife.VirtualHand.Body;
++using Neuralife.VirtualHand.UpperLimb;
++using StreetCrossing.Integration;
++using UnityEngine;
++
++namespace Neuralife.UpperLimbMetricsLab
++{
++    /// <summary>
++    /// Read-only observer for the existing Game03 body and R20 upper-limb controller.
++    /// It adds no bone writer, Host, Router, or input state machine.
++    /// </summary>
++    [DisallowMultipleComponent]
++    [DefaultExecutionOrder(10000)]
++    public sealed class UpperLimbRuntimeMetricsRecorder : MonoBehaviour
++    {
++        const string BaselineCommit = "cad0f9cd250cfe100d21d4b0f95f52bbe89889c6";
++
++        [SerializeField, Min(100)] int maximumSamples = 50000;
++
++        [Serializable]
++        public sealed class MotionSample
++        {
++            public string side;
++            public long epoch;
++            public long revision;
++            public double timestampS;
++            public string provenance;
++            public string sourceId;
++            public string inputFrameStatus;
++            public Vector3 actualShoulderWorldM;
++            public Vector3 actualElbowWorldM;
++            public Vector3 actualWristWorldM;
++            public Vector3 expectedShoulderWorldM;
++            public Vector3 expectedElbowWorldM;
++            public Vector3 expectedWristWorldM;
++            public Vector3 actualOverlayWristWorldM;
++            public Vector3 actualHandRootWorldM;
++            public float shoulderPositionResidualM;
++            public float elbowPositionResidualM;
++            public float wristPositionResidualM;
++            public float overlayWristPositionResidualM;
++            public float overlayWristRotationResidualDeg;
++            public float upperArmRotationResidualDeg;
++            public float forearmRotationResidualDeg;
++            public float wristRotationResidualDeg;
++            public float calibratedUpperArmLengthM;
++            public float actualUpperArmLengthM;
++            public float upperArmLengthDriftM;
++            public float calibratedForearmLengthM;
++            public float actualForearmLengthM;
++            public float forearmLengthDriftM;
++            public string handRootName;
++            public Vector3 wristPalmBindRelativePositionM;
++            public Quaternion wristPalmBindRelativeRotation;
++            public Vector3 wristPalmRelativePositionM;
++            public Quaternion wristPalmRelativeRotation;
++            public Vector3 wristPalmRelativePositionDriftM;
++            public float wristPalmRelativeRotationDriftDeg;
++            public bool hasWristDynamics;
++            public float wristSpeedMPerS;
++            public float wristAccelerationMPerS2;
++        }
++
++        [Serializable]
++        public sealed class SideSummary
++        {
++            public int sampleCount;
++            public float rmsShoulderPositionResidualM;
++            public float maxShoulderPositionResidualM;
++            public float rmsElbowPositionResidualM;
++            public float maxElbowPositionResidualM;
++            public float rmsWristPositionResidualM;
++            public float maxWristPositionResidualM;
++            public float maxOverlayWristPositionResidualM;
++            public float maxOverlayWristRotationResidualDeg;
++            public float maxUpperArmRotationResidualDeg;
++            public float maxForearmRotationResidualDeg;
++            public float maxWristRotationResidualDeg;
++            public float maxAbsUpperArmLengthDriftM;
++            public float maxAbsForearmLengthDriftM;
++            public float maxWristPalmRelativePositionDriftM;
++            public float maxWristPalmRelativeRotationDriftDeg;
++            public float maxWristSpeedMPerS;
++            public float maxWristAccelerationMPerS2;
++        }
++
++        [Serializable]
++        public sealed class SessionDocument
++        {
++            public int schemaVersion = 1;
++            public string baselineCommit = BaselineCommit;
++            public string scenePath = "Assets/UpperLimbMetricsLab/Scenes/UpperLimbMetricsLab.unity";
++            public string environment = "Unity software simulation using the saved Game03 body and existing Game04 hand route; not human motion or clinical evidence.";
++            public string startedUtc;
++            public string stoppedUtc;
++            public string timebase = "UpperLimbMotionFrame.timestampS (controller simulation time, seconds).";
++            public string thresholdPolicy = "Measurements are reported without new acceptance thresholds; no clinical interpretation.";
++            public int invalidFrameCount;
++            public int droppedFrameCount;
++            public SideSummary left = new SideSummary();
++            public SideSummary right = new SideSummary();
++            public List<MotionSample> samples = new List<MotionSample>();
++        }
++
++        sealed class SideRig
++        {
++            public Transform shoulder;
++            public Transform elbow;
++            public Transform wrist;
++            public Transform overlayWrist;
++            public Transform handRoot;
++            public Vector3 bindWristPalmOffsetM;
++            public Quaternion bindWristPalmRotation = Quaternion.identity;
++            public bool hasPreviousTime;
++            public double previousTimeS;
++            public Vector3 previousWristPosition;
++            public bool hasPreviousVelocity;
++            public Vector3 previousVelocity;
++        }
++
++        readonly List<MotionSample> _samples = new List<MotionSample>();
++        readonly List<UpperLimbMotionFrame> _pendingFrames = new List<UpperLimbMotionFrame>();
++        readonly SideRig _left = new SideRig();
++        readonly SideRig _right = new SideRig();
++        StreetCrossingFullBodyBinding _binding;
++        BilateralUpperLimbController _controller;
++        FullBodyPoseController _body;
++        bool _bound;
++        bool _recording;
++        int _invalidFrameCount;
++        int _droppedFrameCount;
++        string _startedUtc;
++        string _stoppedUtc;
++        string _lastError = string.Empty;
++        string _exportStatus = string.Empty;
++
++        public bool IsReady => _bound && _controller && _controller.IsReady;
++        public bool IsRecording => _recording;
++        public int SampleCount => _samples.Count;
++        public int InvalidFrameCount => _invalidFrameCount;
++        public int DroppedFrameCount => _droppedFrameCount;
++        public string LastError => _lastError;
++        public bool HasLeftHandRig => _left.handRoot;
++        public bool HasRightHandRig => _right.handRoot;
++
++        IEnumerator Start()
++        {
++            for (int frame = 0; frame < 300; frame++)
++            {
++                _binding = FindObjectOfType<StreetCrossingFullBodyBinding>();
++                if (_binding && _binding.IsWired && _binding.IsUpperLimbRuntimeReady)
++                {
++                    Bind(_binding);
++                    yield break;
++                }
++                yield return null;
++            }
++
++            if (!_bound)
++            {
++                _lastError = "The existing Game03 body and upper-limb runtime did not become ready.";
++                Debug.LogError("[UpperLimbMetrics] " + _lastError, this);
++            }
++        }
++
++        public bool Bind(StreetCrossingFullBodyBinding binding)
++        {
++            if (!binding || !binding.IsWired || !binding.IsUpperLimbRuntimeReady || !binding.UpperLimbController)
++                return Fail("Binding rejected: the existing Game03 body and upper-limb route are not ready.");
++
++            BilateralUpperLimbController controller = binding.UpperLimbController;
++            FullBodyPoseController body = controller.bodyController;
++            ControllerHandPair hands = binding.UpperLimbHandsInstance
++                ? binding.UpperLimbHandsInstance.GetComponentInChildren<ControllerHandPair>(true) : null;
++            if (!body || !hands || !TryBindSide(body.leftUpperArm, body.leftElbow, body.leftWrist,
++                    hands.leftWrist ? hands.leftWrist.transform : null, hands.leftHand, _left) ||
++                !TryBindSide(body.rightUpperArm, body.rightElbow, body.rightWrist,
++                    hands.rightWrist ? hands.rightWrist.transform : null, hands.rightHand, _right))
++                return Fail("Binding rejected: both real hand rigs and the shoulder-elbow-wrist chains are required.");
++
++            if (_controller) _controller.MotionFrameProduced -= OnMotionFrameProduced;
++            _binding = binding;
++            _controller = controller;
++            _body = body;
++            _controller.MotionFrameProduced += OnMotionFrameProduced;
++            _bound = true;
++            _lastError = string.Empty;
++            return true;
++        }
++
++        static bool TryBindSide(Transform shoulder, Transform elbow, Transform wrist,
++            Transform overlayWrist, HandRigDriver hand, SideRig rig)
++        {
++            if (!shoulder || !elbow || !wrist || !overlayWrist || !hand ||
++                !elbow.IsChildOf(shoulder) || !wrist.IsChildOf(elbow))
++                return false;
++            rig.shoulder = shoulder;
++            rig.elbow = elbow;
++            rig.wrist = wrist;
++            rig.overlayWrist = overlayWrist;
++            rig.handRoot = hand.transform;
++            rig.bindWristPalmOffsetM = Quaternion.Inverse(overlayWrist.rotation) *
++                                       (hand.transform.position - overlayWrist.position);
++            rig.bindWristPalmRotation = Quaternion.Inverse(overlayWrist.rotation) * hand.transform.rotation;
++            rig.hasPreviousTime = false;
++            rig.hasPreviousVelocity = false;
++            return UpperLimbMetricMath.IsFinite(rig.bindWristPalmOffsetM) &&
++                   UpperLimbMetricMath.IsFinite(rig.bindWristPalmRotation);
++        }
++
++        public bool StartRecording()
++        {
++            if (!IsReady) return Fail("Recording rejected: the saved body binding is not ready.");
++            if (_recording) return Fail("Recording rejected: a metrics session is already active.");
++            _samples.Clear();
++            _pendingFrames.Clear();
++            _invalidFrameCount = 0;
++            _droppedFrameCount = 0;
++            _startedUtc = DateTime.UtcNow.ToString("o");
++            _stoppedUtc = string.Empty;
++            _recording = true;
++            _controller.MotionFrameProduced -= OnMotionFrameProduced;
++            _controller.MotionFrameProduced += OnMotionFrameProduced;
++            _lastError = string.Empty;
++            return true;
++        }
++
++        public void StopRecording()
++        {
++            if (!_recording) return;
++            _recording = false;
++            if (_controller) _controller.MotionFrameProduced -= OnMotionFrameProduced;
++            _stoppedUtc = DateTime.UtcNow.ToString("o");
++        }
++
++        public SessionDocument BuildDocument()
++        {
++            StopRecording();
++            SessionDocument document = new SessionDocument
++            {
++                startedUtc = _startedUtc,
++                stoppedUtc = _stoppedUtc,
++                invalidFrameCount = _invalidFrameCount,
++                droppedFrameCount = _droppedFrameCount,
++                left = BuildSummary("Left"),
++                right = BuildSummary("Right"),
++                samples = new List<MotionSample>(_samples)
++            };
++            return document;
++        }
++
++        public bool WriteJson(string path, out string error)
++        {
++            error = string.Empty;
++            if (string.IsNullOrWhiteSpace(path))
++            {
++                error = "A non-empty output path is required.";
++                return false;
++            }
++
++            try
++            {
++                string fullPath = Path.GetFullPath(path);
++                string directory = Path.GetDirectoryName(fullPath);
++                if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
++                File.WriteAllText(fullPath, JsonUtility.ToJson(BuildDocument(), true));
++                return true;
++            }
++            catch (Exception exception)
++            {
++                error = exception.GetType().Name + ": " + exception.Message;
++                return false;
++            }
++        }
++
++        void OnMotionFrameProduced(UpperLimbMotionFrame frame)
++        {
++            if (!_recording) return;
++            _pendingFrames.Add(frame);
++        }
++
++        void LateUpdate()
++        {
++            // Sample after normal Update/LateUpdate writers so the overlay hand pose
++            // and the body bones belong to the same rendered frame as far as possible.
++            for (int i = 0; i < _pendingFrames.Count; i++)
++                CaptureMotionFrame(_pendingFrames[i]);
++            _pendingFrames.Clear();
++        }
++
++        void CaptureMotionFrame(UpperLimbMotionFrame frame)
++        {
++            if (!_recording) return;
++            if (_samples.Count >= Mathf.Max(100, maximumSamples))
++            {
++                _droppedFrameCount++;
++                return;
++            }
++
++            SideRig rig = frame.side == SeatedHandSide.Left ? _left :
++                frame.side == SeatedHandSide.Right ? _right : null;
++            if (rig == null || !frame.isValid || !frame.hasPose || !frame.hasKinematicReferencePose ||
++                double.IsNaN(frame.timestampS) || double.IsInfinity(frame.timestampS) ||
++                (rig.hasPreviousTime && frame.timestampS < rig.previousTimeS))
++            {
++                _invalidFrameCount++;
++                return;
++            }
++
++            Transform bodySpace = _body.bodySpace ? _body.bodySpace : _body.transform;
++            MotionSample sample = new MotionSample
++            {
++                side = frame.side.ToString(),
++                epoch = frame.epoch,
++                revision = frame.revision,
++                timestampS = frame.timestampS,
++                provenance = frame.provenance.ToString(),
++                sourceId = frame.sourceId,
++                inputFrameStatus = frame.inputFrameStatus.ToString(),
++                actualShoulderWorldM = rig.shoulder.position,
++                actualElbowWorldM = rig.elbow.position,
++                actualWristWorldM = rig.wrist.position,
++                expectedShoulderWorldM = UpperLimbCoordinateFrames.BodyToWorldPosition(
++                    bodySpace, frame.kinematicShoulderPositionBodyM),
++                expectedElbowWorldM = UpperLimbCoordinateFrames.BodyToWorldPosition(
++                    bodySpace, frame.kinematicElbowPositionBodyM),
++                expectedWristWorldM = UpperLimbCoordinateFrames.BodyToWorldPosition(
++                    bodySpace, frame.kinematicWristPositionBodyM),
++                actualOverlayWristWorldM = rig.overlayWrist.position,
++                actualHandRootWorldM = rig.handRoot.position,
++                handRootName = rig.handRoot.name,
++                calibratedUpperArmLengthM = frame.calibratedUpperArmLengthM,
++                calibratedForearmLengthM = frame.calibratedForearmLengthM
++            };
++
++            if (!UpperLimbMetricMath.TryMeasurePositionResidual(sample.actualShoulderWorldM,
++                    sample.expectedShoulderWorldM, out sample.shoulderPositionResidualM) ||
++                !UpperLimbMetricMath.TryMeasurePositionResidual(sample.actualElbowWorldM,
++                    sample.expectedElbowWorldM, out sample.elbowPositionResidualM) ||
++                !UpperLimbMetricMath.TryMeasurePositionResidual(sample.actualWristWorldM,
++                    sample.expectedWristWorldM, out sample.wristPositionResidualM) ||
++                !UpperLimbMetricMath.TryMeasurePositionResidual(sample.actualOverlayWristWorldM,
++                    sample.expectedWristWorldM, out sample.overlayWristPositionResidualM) ||
++                !UpperLimbMetricMath.TryMeasureRotationResidual(rig.shoulder.rotation,
++                    UpperLimbCoordinateFrames.BodyToWorldRotation(bodySpace, frame.kinematicUpperArmRotationBody),
++                    out sample.upperArmRotationResidualDeg) ||
++                !UpperLimbMetricMath.TryMeasureRotationResidual(rig.elbow.rotation,
++                    UpperLimbCoordinateFrames.BodyToWorldRotation(bodySpace, frame.kinematicForearmRotationBody),
++                    out sample.forearmRotationResidualDeg) ||
++                !UpperLimbMetricMath.TryMeasureRotationResidual(rig.wrist.rotation,
++                    UpperLimbCoordinateFrames.BodyToWorldRotation(bodySpace, frame.kinematicWristRotationBody),
++                    out sample.wristRotationResidualDeg) ||
++                !UpperLimbMetricMath.TryMeasureRotationResidual(rig.overlayWrist.rotation,
++                    UpperLimbCoordinateFrames.BodyToWorldRotation(bodySpace, frame.kinematicWristRotationBody),
++                    out sample.overlayWristRotationResidualDeg) ||
++                !UpperLimbMetricMath.TryMeasureSegmentLengthDrift(rig.shoulder.position, rig.elbow.position,
++                    sample.calibratedUpperArmLengthM, out sample.actualUpperArmLengthM,
++                    out sample.upperArmLengthDriftM) ||
++                !UpperLimbMetricMath.TryMeasureSegmentLengthDrift(rig.elbow.position, rig.wrist.position,
++                    sample.calibratedForearmLengthM, out sample.actualForearmLengthM,
++                    out sample.forearmLengthDriftM))
++            {
++                _invalidFrameCount++;
++                return;
++            }
++
++            Vector3 currentRelativePosition = Quaternion.Inverse(rig.overlayWrist.rotation) *
++                                              (rig.handRoot.position - rig.overlayWrist.position);
++            Quaternion currentRelativeRotation = Quaternion.Inverse(rig.overlayWrist.rotation) * rig.handRoot.rotation;
++            if (!UpperLimbMetricMath.IsFinite(currentRelativePosition) ||
++                !UpperLimbMetricMath.IsFinite(currentRelativeRotation))
++            {
++                _invalidFrameCount++;
++                return;
++            }
++            sample.wristPalmBindRelativePositionM = rig.bindWristPalmOffsetM;
++            sample.wristPalmBindRelativeRotation = rig.bindWristPalmRotation;
++            sample.wristPalmRelativePositionM = currentRelativePosition;
++            sample.wristPalmRelativeRotation = currentRelativeRotation;
++            sample.wristPalmRelativePositionDriftM = currentRelativePosition - rig.bindWristPalmOffsetM;
++            sample.wristPalmRelativeRotationDriftDeg = Quaternion.Angle(
++                currentRelativeRotation, rig.bindWristPalmRotation);
++            if (!UpperLimbMetricMath.IsFinite(sample.wristPalmRelativePositionDriftM) ||
++                !UpperLimbMetricMath.IsFinite(sample.wristPalmRelativeRotationDriftDeg))
++            {
++                _invalidFrameCount++;
++                return;
++            }
++
++            if (rig.hasPreviousTime)
++            {
++                double deltaTime = frame.timestampS - rig.previousTimeS;
++                if (deltaTime > 0.000001d && deltaTime <= float.MaxValue)
++                {
++                    Vector3 velocity = (rig.wrist.position - rig.previousWristPosition) / (float)deltaTime;
++                    if (!UpperLimbMetricMath.IsFinite(velocity))
++                    {
++                        _invalidFrameCount++;
++                        return;
++                    }
++                    sample.hasWristDynamics = true;
++                    sample.wristSpeedMPerS = velocity.magnitude;
++                    if (rig.hasPreviousVelocity)
++                    {
++                        Vector3 acceleration = (velocity - rig.previousVelocity) / (float)deltaTime;
++                        if (!UpperLimbMetricMath.IsFinite(acceleration))
++                        {
++                            _invalidFrameCount++;
++                            return;
++                        }
++                        sample.wristAccelerationMPerS2 = acceleration.magnitude;
++                    }
++                    rig.previousVelocity = velocity;
++                    rig.hasPreviousVelocity = true;
++                }
++            }
++
++            rig.previousWristPosition = rig.wrist.position;
++            rig.previousTimeS = frame.timestampS;
++            rig.hasPreviousTime = true;
++            _samples.Add(sample);
++        }
++
++        void OnGUI()
++        {
++            if (!IsReady) return;
++            GUILayout.BeginArea(new Rect(Mathf.Max(16f, Screen.width - 336f), 16f, 320f, 148f),
++                "RUNTIME POSE METRICS", GUI.skin.window);
++            GUILayout.Label("Observed frames: " + _samples.Count + " | invalid: " + _invalidFrameCount);
++            GUILayout.Label(_recording ? "Recording controller frames" : "Session idle");
++            GUILayout.BeginHorizontal();
++            if (!_recording && GUILayout.Button("Start metrics")) StartRecording();
++            if (_recording && GUILayout.Button("Stop metrics")) StopRecording();
++            if (!_recording && _samples.Count > 0 && GUILayout.Button("Export JSON"))
++            {
++                if (WriteJson(DefaultOutputPath(), out string error))
++                    _exportStatus = "Saved " + DefaultOutputPath();
++                else
++                    _exportStatus = "Export failed: " + error;
++            }
++            GUILayout.EndHorizontal();
++            if (!string.IsNullOrEmpty(_exportStatus)) GUILayout.Label(_exportStatus);
++            GUILayout.EndArea();
++        }
++
++        static string DefaultOutputPath()
++        {
++#if UNITY_EDITOR
++            return Path.GetFullPath(Path.Combine(Application.dataPath, "..", "evidence", "R73", "runtime-metrics.json"));
++#else
++            return Path.Combine(Application.persistentDataPath, "R73", "runtime-metrics.json");
++#endif
++        }
++
++        SideSummary BuildSummary(string side)
++        {
++            SideSummary summary = new SideSummary();
++            double shoulderSquares = 0d;
++            double elbowSquares = 0d;
++            double wristSquares = 0d;
++            for (int i = 0; i < _samples.Count; i++)
++            {
++                MotionSample sample = _samples[i];
++                if (sample.side != side) continue;
++                summary.sampleCount++;
++                shoulderSquares += sample.shoulderPositionResidualM * sample.shoulderPositionResidualM;
++                elbowSquares += sample.elbowPositionResidualM * sample.elbowPositionResidualM;
++                wristSquares += sample.wristPositionResidualM * sample.wristPositionResidualM;
++                summary.maxShoulderPositionResidualM = Mathf.Max(summary.maxShoulderPositionResidualM,
++                    sample.shoulderPositionResidualM);
++                summary.maxElbowPositionResidualM = Mathf.Max(summary.maxElbowPositionResidualM,
++                    sample.elbowPositionResidualM);
++                summary.maxWristPositionResidualM = Mathf.Max(summary.maxWristPositionResidualM,
++                    sample.wristPositionResidualM);
++                summary.maxOverlayWristPositionResidualM = Mathf.Max(summary.maxOverlayWristPositionResidualM,
++                    sample.overlayWristPositionResidualM);
++                summary.maxOverlayWristRotationResidualDeg = Mathf.Max(
++                    summary.maxOverlayWristRotationResidualDeg, sample.overlayWristRotationResidualDeg);
++                summary.maxUpperArmRotationResidualDeg = Mathf.Max(summary.maxUpperArmRotationResidualDeg,
++                    sample.upperArmRotationResidualDeg);
++                summary.maxForearmRotationResidualDeg = Mathf.Max(summary.maxForearmRotationResidualDeg,
++                    sample.forearmRotationResidualDeg);
++                summary.maxWristRotationResidualDeg = Mathf.Max(summary.maxWristRotationResidualDeg,
++                    sample.wristRotationResidualDeg);
++                summary.maxAbsUpperArmLengthDriftM = Mathf.Max(summary.maxAbsUpperArmLengthDriftM,
++                    Mathf.Abs(sample.upperArmLengthDriftM));
++                summary.maxAbsForearmLengthDriftM = Mathf.Max(summary.maxAbsForearmLengthDriftM,
++                    Mathf.Abs(sample.forearmLengthDriftM));
++                summary.maxWristPalmRelativePositionDriftM = Mathf.Max(
++                    summary.maxWristPalmRelativePositionDriftM, sample.wristPalmRelativePositionDriftM.magnitude);
++                summary.maxWristPalmRelativeRotationDriftDeg = Mathf.Max(
++                    summary.maxWristPalmRelativeRotationDriftDeg, sample.wristPalmRelativeRotationDriftDeg);
++                summary.maxWristSpeedMPerS = Mathf.Max(summary.maxWristSpeedMPerS, sample.wristSpeedMPerS);
++                summary.maxWristAccelerationMPerS2 = Mathf.Max(summary.maxWristAccelerationMPerS2,
++                    sample.wristAccelerationMPerS2);
++            }
++
++            if (summary.sampleCount > 0)
++            {
++                summary.rmsShoulderPositionResidualM = (float)Math.Sqrt(shoulderSquares / summary.sampleCount);
++                summary.rmsElbowPositionResidualM = (float)Math.Sqrt(elbowSquares / summary.sampleCount);
++                summary.rmsWristPositionResidualM = (float)Math.Sqrt(wristSquares / summary.sampleCount);
++            }
++            return summary;
++        }
++
++        bool Fail(string message)
++        {
++            _lastError = message;
++            return false;
++        }
++
++        void OnDisable()
++        {
++            StopRecording();
++            if (_controller) _controller.MotionFrameProduced -= OnMotionFrameProduced;
++        }
++    }
++}
+diff --git a/Assets/UpperLimbMetricsLab/Runtime/UpperLimbRuntimeMetricsRecorder.cs.meta b/Assets/UpperLimbMetricsLab/Runtime/UpperLimbRuntimeMetricsRecorder.cs.meta
+new file mode 100644
+index 0000000..292089b
+--- /dev/null
++++ b/Assets/UpperLimbMetricsLab/Runtime/UpperLimbRuntimeMetricsRecorder.cs.meta
+@@ -0,0 +1,11 @@
++fileFormatVersion: 2
++guid: 73000000000000000000000000000005
++MonoImporter:
++  externalObjects: {}
++  serializedVersion: 2
++  defaultReferences: []
++  executionOrder: 0
++  icon: {instanceID: 0}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/UpperLimbMetricsLab/Tests/EditMode.meta b/Assets/UpperLimbMetricsLab/Tests/EditMode.meta
+new file mode 100644
+index 0000000..db0eed8
+--- /dev/null
++++ b/Assets/UpperLimbMetricsLab/Tests/EditMode.meta
+@@ -0,0 +1,8 @@
++fileFormatVersion: 2
++guid: 7300000000000000000000000000000a
++folderAsset: yes
++DefaultImporter:
++  externalObjects: {}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/UpperLimbMetricsLab/Tests/EditMode/UpperLimbMetricMathTests.cs b/Assets/UpperLimbMetricsLab/Tests/EditMode/UpperLimbMetricMathTests.cs
+new file mode 100644
+index 0000000..d508d52
+--- /dev/null
++++ b/Assets/UpperLimbMetricsLab/Tests/EditMode/UpperLimbMetricMathTests.cs
+@@ -0,0 +1,42 @@
++using Neuralife.UpperLimbMetricsLab;
++using NUnit.Framework;
++using UnityEngine;
++
++namespace Neuralife.UpperLimbMetricsLab.Tests
++{
++    public sealed class UpperLimbMetricMathTests
++    {
++        [Test]
++        public void SegmentLengthDriftIsMeasuredFromCalibratedRigLength()
++        {
++            bool valid = UpperLimbMetricMath.TryMeasureSegmentLengthDrift(
++                Vector3.zero, new Vector3(0f, 0.3f, 0f), 0.28f,
++                out float measuredLengthM, out float driftM);
++
++            Assert.IsTrue(valid);
++            Assert.That(measuredLengthM, Is.EqualTo(0.3f).Within(0.000001f));
++            Assert.That(driftM, Is.EqualTo(0.02f).Within(0.000001f));
++        }
++
++        [Test]
++        public void NonFiniteRigCoordinatesAreRejectedWithoutProducingAMetric()
++        {
++            bool valid = UpperLimbMetricMath.TryMeasurePositionResidual(
++                new Vector3(float.NaN, 0f, 0f), Vector3.zero, out float residualM);
++
++            Assert.IsFalse(valid);
++            Assert.AreEqual(0f, residualM);
++        }
++
++        [Test]
++        public void InvalidCalibrationLengthIsRejected()
++        {
++            bool valid = UpperLimbMetricMath.TryMeasureSegmentLengthDrift(
++                Vector3.zero, Vector3.up, float.PositiveInfinity, out float measuredLengthM, out float driftM);
++
++            Assert.IsFalse(valid);
++            Assert.AreEqual(0f, measuredLengthM);
++            Assert.AreEqual(0f, driftM);
++        }
++    }
++}
+diff --git a/Assets/UpperLimbMetricsLab/Tests/EditMode/UpperLimbMetricMathTests.cs.meta b/Assets/UpperLimbMetricsLab/Tests/EditMode/UpperLimbMetricMathTests.cs.meta
+new file mode 100644
+index 0000000..8c0afde
+--- /dev/null
++++ b/Assets/UpperLimbMetricsLab/Tests/EditMode/UpperLimbMetricMathTests.cs.meta
+@@ -0,0 +1,11 @@
++fileFormatVersion: 2
++guid: 7300000000000000000000000000000c
++MonoImporter:
++  externalObjects: {}
++  serializedVersion: 2
++  defaultReferences: []
++  executionOrder: 0
++  icon: {instanceID: 0}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/UpperLimbMetricsLab/Tests/EditMode/UpperLimbMetrics.EditModeTests.asmdef b/Assets/UpperLimbMetricsLab/Tests/EditMode/UpperLimbMetrics.EditModeTests.asmdef
+new file mode 100644
+index 0000000..f582cde
+--- /dev/null
++++ b/Assets/UpperLimbMetricsLab/Tests/EditMode/UpperLimbMetrics.EditModeTests.asmdef
+@@ -0,0 +1,14 @@
++{
++  "name": "UpperLimbMetrics.EditModeTests",
++  "rootNamespace": "Neuralife.UpperLimbMetricsLab.Tests",
++  "references": ["UpperLimbMetrics.Runtime", "Neuralife.VirtualHand.Runtime", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
++  "includePlatforms": ["Editor"],
++  "excludePlatforms": [],
++  "allowUnsafeCode": false,
++  "overrideReferences": true,
++  "precompiledReferences": ["nunit.framework.dll"],
++  "autoReferenced": false,
++  "defineConstraints": ["UNITY_INCLUDE_TESTS"],
++  "versionDefines": [],
++  "noEngineReferences": false
++}
+diff --git a/Assets/UpperLimbMetricsLab/Tests/EditMode/UpperLimbMetrics.EditModeTests.asmdef.meta b/Assets/UpperLimbMetricsLab/Tests/EditMode/UpperLimbMetrics.EditModeTests.asmdef.meta
+new file mode 100644
+index 0000000..3fa6401
+--- /dev/null
++++ b/Assets/UpperLimbMetricsLab/Tests/EditMode/UpperLimbMetrics.EditModeTests.asmdef.meta
+@@ -0,0 +1,7 @@
++fileFormatVersion: 2
++guid: 7300000000000000000000000000000b
++AssemblyDefinitionImporter:
++  externalObjects: {}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/UpperLimbMetricsLab/Tests/PlayMode.meta b/Assets/UpperLimbMetricsLab/Tests/PlayMode.meta
+new file mode 100644
+index 0000000..eff935b
+--- /dev/null
++++ b/Assets/UpperLimbMetricsLab/Tests/PlayMode.meta
+@@ -0,0 +1,8 @@
++fileFormatVersion: 2
++guid: 7300000000000000000000000000000d
++folderAsset: yes
++DefaultImporter:
++  externalObjects: {}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/UpperLimbMetricsLab/Tests/PlayMode/UpperLimbMetrics.PlayModeTests.asmdef b/Assets/UpperLimbMetricsLab/Tests/PlayMode/UpperLimbMetrics.PlayModeTests.asmdef
+new file mode 100644
+index 0000000..bc88beb
+--- /dev/null
++++ b/Assets/UpperLimbMetricsLab/Tests/PlayMode/UpperLimbMetrics.PlayModeTests.asmdef
+@@ -0,0 +1,22 @@
++{
++  "name": "UpperLimbMetrics.PlayModeTests",
++  "rootNamespace": "Neuralife.UpperLimbMetricsLab.Tests",
++  "references": [
++    "UpperLimbMetrics.Runtime",
++    "UpperLimbTaskLab.Runtime",
++    "StreetCrossing.Integration",
++    "Neuralife.VirtualHand.Runtime",
++    "UnityEngine.TestRunner",
++    "UnityEditor.TestRunner",
++    "Unity.InputSystem"
++  ],
++  "includePlatforms": [],
++  "excludePlatforms": [],
++  "allowUnsafeCode": false,
++  "overrideReferences": true,
++  "precompiledReferences": ["nunit.framework.dll"],
++  "autoReferenced": false,
++  "defineConstraints": ["UNITY_INCLUDE_TESTS"],
++  "versionDefines": [],
++  "noEngineReferences": false
++}
+diff --git a/Assets/UpperLimbMetricsLab/Tests/PlayMode/UpperLimbMetrics.PlayModeTests.asmdef.meta b/Assets/UpperLimbMetricsLab/Tests/PlayMode/UpperLimbMetrics.PlayModeTests.asmdef.meta
+new file mode 100644
+index 0000000..f7900b8
+--- /dev/null
++++ b/Assets/UpperLimbMetricsLab/Tests/PlayMode/UpperLimbMetrics.PlayModeTests.asmdef.meta
+@@ -0,0 +1,7 @@
++fileFormatVersion: 2
++guid: 7300000000000000000000000000000e
++AssemblyDefinitionImporter:
++  externalObjects: {}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/UpperLimbMetricsLab/Tests/PlayMode/UpperLimbRuntimeMetricsPlayModeTests.cs b/Assets/UpperLimbMetricsLab/Tests/PlayMode/UpperLimbRuntimeMetricsPlayModeTests.cs
+new file mode 100644
+index 0000000..7143d92
+--- /dev/null
++++ b/Assets/UpperLimbMetricsLab/Tests/PlayMode/UpperLimbRuntimeMetricsPlayModeTests.cs
+@@ -0,0 +1,145 @@
++using System.Collections;
++using System.IO;
++using Neuralife.UpperLimbMetricsLab;
++using Neuralife.UpperLimbTaskLab;
++using Neuralife.VirtualHand;
++using Neuralife.VirtualHand.Body;
++using Neuralife.VirtualHand.UpperLimb;
++using NUnit.Framework;
++using StreetCrossing.Integration;
++using UnityEditor.SceneManagement;
++using UnityEngine;
++using UnityEngine.SceneManagement;
++using UnityEngine.TestTools;
++using Object = UnityEngine.Object;
++
++namespace Neuralife.UpperLimbMetricsLab.Tests
++{
++    public sealed class UpperLimbRuntimeMetricsPlayModeTests
++    {
++        const string LabScenePath = "Assets/UpperLimbMetricsLab/Scenes/UpperLimbMetricsLab.unity";
++
++        [UnityTest]
++        public IEnumerator RecordsActualGame03BilateralRigMetricsAndExportsJson()
++        {
++            foreach (StreetCrossingFullBodyBinding old in Object.FindObjectsOfType<StreetCrossingFullBodyBinding>(true))
++                if (old) Object.Destroy(old.gameObject);
++            yield return null;
++
++            Scene loaded = EditorSceneManager.LoadSceneInPlayMode(
++                LabScenePath, new LoadSceneParameters(LoadSceneMode.Single));
++            Assert.IsTrue(loaded.IsValid(), "The independent R73 scene could not be loaded.");
++            yield return null;
++
++            UpperLimbTaskLabDriver lab = null;
++            UpperLimbRuntimeMetricsRecorder recorder = null;
++            StreetCrossingFullBodyBinding binding = null;
++            for (int frame = 0; frame < 300; frame++)
++            {
++                lab = Object.FindObjectOfType<UpperLimbTaskLabDriver>();
++                recorder = Object.FindObjectOfType<UpperLimbRuntimeMetricsRecorder>();
++                binding = Object.FindObjectOfType<StreetCrossingFullBodyBinding>();
++                if (lab && lab.IsReady && recorder && recorder.IsReady && binding && binding.IsUpperLimbRuntimeReady)
++                    break;
++                yield return null;
++            }
++
++            Assert.IsNotNull(lab);
++            Assert.IsTrue(lab.IsReady, lab ? lab.Status : "Missing task-lab driver.");
++            Assert.IsNotNull(recorder);
++            Assert.IsTrue(recorder.IsReady, recorder ? recorder.LastError : "Missing metrics recorder.");
++            Assert.IsNotNull(binding);
++            Assert.IsTrue(recorder.HasLeftHandRig && recorder.HasRightHandRig,
++                "Metrics must bind the existing bilateral HandRigDriver transforms.");
++            Assert.AreEqual(1, binding.UpperLimbHandsInstance.GetComponentsInChildren<VirtualHandHost>(true).Length);
++            Assert.AreEqual(1, binding.UpperLimbHandsInstance.GetComponentsInChildren<HandInputRouter>(true).Length);
++            Assert.AreEqual(1, binding.BodyInstance.GetComponentsInChildren<FullBodyPoseController>(true).Length);
++            Assert.AreEqual(1, binding.BodyInstance.GetComponentsInChildren<BilateralUpperLimbController>(true).Length);
++
++            BilateralUpperLimbController controller = lab.Controller;
++            FullBodyPoseController body = controller.bodyController;
++            Assert.IsTrue(body.TryGetUpperLimbGeometry(SeatedHandSide.Left, out UpperLimbArmGeometry leftGeometry));
++            Assert.IsTrue(body.TryGetUpperLimbGeometry(SeatedHandSide.Right, out UpperLimbArmGeometry rightGeometry));
++            Assert.Greater(leftGeometry.upperArmLengthM, 0f);
++            Assert.Greater(leftGeometry.forearmLengthM, 0f);
++            Assert.Greater(rightGeometry.upperArmLengthM, 0f);
++            Assert.Greater(rightGeometry.forearmLengthM, 0f);
++
++            // Activate the existing software pose provider for both overlay wrists.
++            // Without an active provider, ControllerHandPair intentionally leaves
++            // the overlay wrist at its authored default rather than following the body.
++            Assert.IsTrue(lab.TrySetSelection(UpperLimbTaskLabSelection.Left));
++            Assert.IsTrue(lab.TrySetSelectedHandChannel(0, 0.25f), lab.Status);
++            Assert.IsTrue(lab.TrySetSelection(UpperLimbTaskLabSelection.Right));
++            Assert.IsTrue(lab.TrySetSelectedHandChannel(0, 0.75f), lab.Status);
++            for (int frame = 0; frame < 5; frame++) yield return null;
++
++            Assert.IsTrue(recorder.StartRecording(), recorder.LastError);
++            Assert.IsTrue(lab.TrySetSelection(UpperLimbTaskLabSelection.Left));
++            Assert.IsTrue(lab.TryMoveTargetWorld(SeatedHandSide.Left,
++                lab.LeftTarget.position + controller.bodySpace.forward * 0.015f), lab.Status);
++            Assert.IsTrue(lab.TryReachSelectedTarget(), lab.Status);
++            yield return WaitForSettled(controller, SeatedHandSide.Left, 240);
++
++            Assert.IsTrue(lab.TrySetSelection(UpperLimbTaskLabSelection.Right));
++            Assert.IsTrue(lab.TryMoveTargetWorld(SeatedHandSide.Right,
++                lab.RightTarget.position + controller.bodySpace.forward * 0.015f), lab.Status);
++            Assert.IsTrue(lab.TryReachSelectedTarget(), lab.Status);
++            yield return WaitForSettled(controller, SeatedHandSide.Right, 240);
++            for (int frame = 0; frame < 3; frame++) yield return null;
++
++            recorder.StopRecording();
++            UpperLimbRuntimeMetricsRecorder.SessionDocument document = recorder.BuildDocument();
++            Assert.Greater(document.left.sampleCount, 0, "No left-arm runtime metric frames were recorded.");
++            Assert.Greater(document.right.sampleCount, 0, "No right-arm runtime metric frames were recorded.");
++            Assert.AreEqual(0, document.invalidFrameCount, "Invalid frames must be rejected and counted.");
++            Assert.Greater(document.samples.Count, 5);
++            Assert.IsTrue(AllMetricsFinite(document), "The exported metric session contains NaN or Infinity.");
++
++            string evidenceDirectory = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "evidence", "R73"));
++            Directory.CreateDirectory(evidenceDirectory);
++            string evidencePath = Path.Combine(evidenceDirectory, "runtime-metrics.json");
++            Assert.IsTrue(recorder.WriteJson(evidencePath, out string writeError), writeError);
++            Assert.IsTrue(File.Exists(evidencePath));
++            Assert.Greater(new FileInfo(evidencePath).Length, 1000);
++        }
++
++        static bool AllMetricsFinite(UpperLimbRuntimeMetricsRecorder.SessionDocument document)
++        {
++            for (int i = 0; i < document.samples.Count; i++)
++            {
++                UpperLimbRuntimeMetricsRecorder.MotionSample sample = document.samples[i];
++                if (!UpperLimbMetricMath.IsFinite(sample.shoulderPositionResidualM) ||
++                    !UpperLimbMetricMath.IsFinite(sample.elbowPositionResidualM) ||
++                    !UpperLimbMetricMath.IsFinite(sample.wristPositionResidualM) ||
++                    !UpperLimbMetricMath.IsFinite(sample.overlayWristPositionResidualM) ||
++                    !UpperLimbMetricMath.IsFinite(sample.overlayWristRotationResidualDeg) ||
++                    !UpperLimbMetricMath.IsFinite(sample.upperArmRotationResidualDeg) ||
++                    !UpperLimbMetricMath.IsFinite(sample.forearmRotationResidualDeg) ||
++                    !UpperLimbMetricMath.IsFinite(sample.wristRotationResidualDeg) ||
++                    !UpperLimbMetricMath.IsFinite(sample.upperArmLengthDriftM) ||
++                    !UpperLimbMetricMath.IsFinite(sample.forearmLengthDriftM) ||
++                    !UpperLimbMetricMath.IsFinite(sample.wristPalmRelativePositionDriftM) ||
++                    !UpperLimbMetricMath.IsFinite(sample.wristPalmRelativeRotationDriftDeg) ||
++                    !UpperLimbMetricMath.IsFinite(sample.wristSpeedMPerS) ||
++                    !UpperLimbMetricMath.IsFinite(sample.wristAccelerationMPerS2))
++                    return false;
++            }
++            return true;
++        }
++
++        static IEnumerator WaitForSettled(BilateralUpperLimbController controller, SeatedHandSide side, int maxFrames)
++        {
++            for (int frame = 0; frame < maxFrames; frame++)
++            {
++                UpperLimbJointAngles current = side == SeatedHandSide.Left
++                    ? controller.LeftCurrent : controller.RightCurrent;
++                UpperLimbJointAngles goal = side == SeatedHandSide.Left
++                    ? controller.leftTarget : controller.rightTarget;
++                if (current.ApproximatelyEquals(goal, 0.5f)) yield break;
++                yield return null;
++            }
++            Assert.Fail(side + " arm did not settle at the configured software target.");
++        }
++    }
++}
+diff --git a/Assets/UpperLimbMetricsLab/Tests/PlayMode/UpperLimbRuntimeMetricsPlayModeTests.cs.meta b/Assets/UpperLimbMetricsLab/Tests/PlayMode/UpperLimbRuntimeMetricsPlayModeTests.cs.meta
+new file mode 100644
+index 0000000..09cbbc3
+--- /dev/null
++++ b/Assets/UpperLimbMetricsLab/Tests/PlayMode/UpperLimbRuntimeMetricsPlayModeTests.cs.meta
+@@ -0,0 +1,11 @@
++fileFormatVersion: 2
++guid: 7300000000000000000000000000000f
++MonoImporter:
++  externalObjects: {}
++  serializedVersion: 2
++  defaultReferences: []
++  executionOrder: 0
++  icon: {instanceID: 0}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 

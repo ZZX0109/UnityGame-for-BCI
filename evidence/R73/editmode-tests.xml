@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Passed" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-07 04:57:05Z" end-time="2026-12-07 04:57:05Z" duration="0.0383587">
+  <test-suite type="TestSuite" id="1750" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="590" result="Passed" start-time="2026-12-07 04:57:05Z" end-time="2026-12-07 04:57:05Z" duration="0.038359" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2490" name="UpperLimbMetrics.EditModeTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Game03-upper-limb-r73-runtime-metrics-20261207/Library/ScriptAssemblies/UpperLimbMetrics.EditModeTests.dll" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-07 04:57:05Z" end-time="2026-12-07 04:57:05Z" duration="0.024820" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="56364" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2491" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-07 04:57:05Z" end-time="2026-12-07 04:57:05Z" duration="0.024561" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2492" name="UpperLimbMetricsLab" fullname="Neuralife.UpperLimbMetricsLab" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-07 04:57:05Z" end-time="2026-12-07 04:57:05Z" duration="0.020489" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2493" name="Tests" fullname="Neuralife.UpperLimbMetricsLab.Tests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-07 04:57:05Z" end-time="2026-12-07 04:57:05Z" duration="0.017350" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2486" name="UpperLimbMetricMathTests" fullname="Neuralife.UpperLimbMetricsLab.Tests.UpperLimbMetricMathTests" classname="Neuralife.UpperLimbMetricsLab.Tests.UpperLimbMetricMathTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-07 04:57:05Z" end-time="2026-12-07 04:57:05Z" duration="0.013651" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2489" name="InvalidCalibrationLengthIsRejected" fullname="Neuralife.UpperLimbMetricsLab.Tests.UpperLimbMetricMathTests.InvalidCalibrationLengthIsRejected" methodname="InvalidCalibrationLengthIsRejected" classname="Neuralife.UpperLimbMetricsLab.Tests.UpperLimbMetricMathTests" runstate="Runnable" seed="1292103629" result="Passed" start-time="2026-12-07 04:57:05Z" end-time="2026-12-07 04:57:05Z" duration="0.006093" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2488" name="NonFiniteRigCoordinatesAreRejectedWithoutProducingAMetric" fullname="Neuralife.UpperLimbMetricsLab.Tests.UpperLimbMetricMathTests.NonFiniteRigCoordinatesAreRejectedWithoutProducingAMetric" methodname="NonFiniteRigCoordinatesAreRejectedWithoutProducingAMetric" classname="Neuralife.UpperLimbMetricsLab.Tests.UpperLimbMetricMathTests" runstate="Runnable" seed="613354871" result="Passed" start-time="2026-12-07 04:57:05Z" end-time="2026-12-07 04:57:05Z" duration="0.000213" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2487" name="SegmentLengthDriftIsMeasuredFromCalibratedRigLength" fullname="Neuralife.UpperLimbMetricsLab.Tests.UpperLimbMetricMathTests.SegmentLengthDriftIsMeasuredFromCalibratedRigLength" methodname="SegmentLengthDriftIsMeasuredFromCalibratedRigLength" classname="Neuralife.UpperLimbMetricsLab.Tests.UpperLimbMetricMathTests" runstate="Runnable" seed="681561696" result="Passed" start-time="2026-12-07 04:57:05Z" end-time="2026-12-07 04:57:05Z" duration="0.000530" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

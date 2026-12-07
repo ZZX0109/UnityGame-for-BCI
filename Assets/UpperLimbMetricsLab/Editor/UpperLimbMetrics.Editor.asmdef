@@ -1,0 +1,19 @@
+{
+  "name": "UpperLimbMetrics.Editor",
+  "rootNamespace": "Neuralife.UpperLimbMetricsLab.Editor",
+  "references": [
+    "UpperLimbMetrics.Runtime",
+    "UpperLimbTaskLab.Runtime",
+    "StreetCrossing.Integration",
+    "Neuralife.VirtualHand.Runtime"
+  ],
+  "includePlatforms": ["Editor"],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

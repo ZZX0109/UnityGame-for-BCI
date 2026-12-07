@@ -1,0 +1,12 @@
+Unity Editor: 2022.3.62f3c1
+Worktree baseline: cad0f9cd250cfe100d21d4b0f95f52bbe89889c6
+Scene builder: Neuralife.UpperLimbMetricsLab.Editor.UpperLimbMetricsSceneBuilder.Build
+Result: created Assets/UpperLimbMetricsLab/Scenes/UpperLimbMetricsLab.unity; batchmode returned 0.
+
+Imported/compiled assemblies observed in the Unity batch log:
+- UpperLimbMetrics.Runtime.dll
+- UpperLimbMetrics.Editor.dll
+- UpperLimbMetrics.EditModeTests.dll
+- UpperLimbMetrics.PlayModeTests.dll
+
+No `error CS` entries remain in the successful scene-build or final PlayMode log. The first compiler pass caught one R73 metric output-type error; it was corrected before the successful build and both targeted test runs.
