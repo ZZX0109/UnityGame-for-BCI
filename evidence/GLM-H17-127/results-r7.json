@@ -1,0 +1,88 @@
+{
+  "task": "GLM-H17-127",
+  "round": "r7",
+  "generated_utc": "2026-12-07T17:28:10.951407+00:00",
+  "suite": "Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests",
+  "platform": "PlayMode",
+  "unity": "2022.3.62f3c1 batchmode -runTests",
+  "summary": {
+    "total": 12,
+    "passed": 12,
+    "failed": 0
+  },
+  "acceptance_map": {
+    "TargetFollow_DrivesBones_InsideAppliedEnvelope": "hour0115: the presented target sweeps DYNAMICALLY (HookFist raw 0..1 clamped to 0.3..0.7, observed span >= 0.3) through deterministic phase steps; the real driven command stays inside the envelope at every step; a side switch STOPS the run (typed status), the right command freezes and the left is never driven",
+    "AppliedProfile_Constrains_ExerciseTargets": "in-envelope raw target passes unclamped (0.5); raw extremes clamp to applied min/max (0/1 -> 0.3/0.7); LEFT stays raw without a left apply",
+    "others": "bone-follow consistency, no-bone-coverage skip, actual-bone-unavailable refusal, side isolation, non-finite refusals, versioned export, live capture with TARGET/ACTUAL separate lines - all kept green"
+  },
+  "cases": [
+    {
+      "name": "AppliedBounds_CanOnlyNarrow_ConfiguredRom",
+      "result": "Passed",
+      "duration_s": 0.34
+    },
+    {
+      "name": "AppliedProfile_Constrains_ExerciseTargets",
+      "result": "Passed",
+      "duration_s": 0.164
+    },
+    {
+      "name": "Calibration_Export_IsVersionedJson_WithHonestyNote",
+      "result": "Passed",
+      "duration_s": 0.161
+    },
+    {
+      "name": "CaptureScenePng",
+      "result": "Passed",
+      "duration_s": 0.467
+    },
+    {
+      "name": "CommandChange_WithFrozenBones_Refuses",
+      "result": "Passed",
+      "duration_s": 0.154
+    },
+    {
+      "name": "NonFiniteLabValue_RefusesSampling",
+      "result": "Passed",
+      "duration_s": 0.154
+    },
+    {
+      "name": "OperatorApply_PersistsPerSide_Independent",
+      "result": "Passed",
+      "duration_s": 0.16
+    },
+    {
+      "name": "OperatorApply_Refused_LeavesPriorStateUnchanged",
+      "result": "Passed",
+      "duration_s": 0.162
+    },
+    {
+      "name": "SidesCalibrate_Independently_NoLeakage",
+      "result": "Passed",
+      "duration_s": 0.147
+    },
+    {
+      "name": "TargetFollow_DrivesBones_InsideAppliedEnvelope",
+      "result": "Passed",
+      "duration_s": 0.154
+    },
+    {
+      "name": "UnderSampledCalibration_RefusesApply",
+      "result": "Passed",
+      "duration_s": 0.153
+    },
+    {
+      "name": "ValidBone_NotFollowingCommand_Refuses",
+      "result": "Passed",
+      "duration_s": 0.16
+    }
+  ],
+  "rework_fixes": [
+    "the presented exercise target is DYNAMIC: the source pattern is now HookFist (raw 0..1 sweep) instead of FlatHand (raw constant 0), so the envelope-clamped target actually moves instead of holding a constant passive pose",
+    "switching OperatorSide while target-follow runs stops the run first (typed target-follow stopped status): no silent redirect of the driven controls to the other hand; the right command freezes and the left is never driven",
+    "LiveStatus shows TARGET (presented envelope-bounded value) and ACTUAL (real bone delta from rest) on separate labeled lines via the ReadDrivenJoint seam - target and output are never conflated into one number",
+    "PresentTargetAtPhase(phase): a public deterministic step for tests/scripted demos that presents and drives the target at an absolute phase without depending on deltaTime"
+  ],
+  "honesty": "targets are software exercise envelopes derived from actual Elena bone readbacks; NOT measured human ROM",
+  "capture": "evidence/GLM-H17-127/scene.png"
+}

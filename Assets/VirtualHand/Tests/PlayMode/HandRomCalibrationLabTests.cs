@@ -436,19 +436,21 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(_calib.ApplyOperatorAction(),
                 Does.Contain("applied"));
 
-            // the SAME target query is now constrained by the envelope:
-            // FlatHand's raw 0 clamps up to the applied min 0.3
+            // the SAME target query now respects the applied envelope:
+            // HookFist raw 0.5 at phase 0.5 is INSIDE 0.3..0.7 (kept),
+            // while the raw extremes clamp into the envelope
             Assert.That(_calib.TryGetExerciseTarget(HandSide.Right, 0.5f,
                 out var after, out var r2), Is.True);
-            Assert.That(after[4], Is.EqualTo(0.3f).Within(0.01f),
-                "after APPLY the target clamps to the applied envelope " +
-                "min (0.3)");
+            Assert.That(after[4], Is.EqualTo(0.5f).Within(0.01f),
+                "an in-envelope raw target passes through unclamped");
             Assert.That(_calib.TryGetExerciseTarget(HandSide.Right, 1f,
                 out var closed, out _), Is.True);
-            Assert.That(closed[4], Is.EqualTo(0.3f).Within(0.01f),
-                "the whole pattern clamps into the applied envelope");
-            // LEFT never applied: its targets stay unconstrained by the
-            // right calibration (per-side independence end-to-end)
+            Assert.That(closed[4], Is.EqualTo(0.7f).Within(0.01f),
+                "the raw closed target 1.0 clamps to the applied max");
+            Assert.That(_calib.TryGetExerciseTarget(HandSide.Right, 0f,
+                out var open, out _), Is.True);
+            Assert.That(open[4], Is.EqualTo(0.3f).Within(0.01f),
+                "the raw open target 0.0 clamps to the applied min");
             Assert.That(_calib.TryGetExerciseTarget(HandSide.Left, 0.5f,
                 out var left, out _), Is.True);
             Assert.That(left[4], Is.EqualTo(0f).Within(0.01f),
@@ -478,20 +480,30 @@ namespace Neuralife.VirtualHand.Tests
 
             // arm the target-follow run through the public seam
             _calib.SetTargetFollowRunning(true);
+
+            // drive deterministic phase steps through the public seam and
+            // observe the REAL driven command at each step: every value
+            // stays inside the applied 0.3..0.7 envelope
             float minCmd = 1f, maxCmd = 0f;
-            for (int frame = 0; frame < 30; frame++)
+            float[] phases = { 0f, 0.25f, 0.5f, 0.75f, 1f, 0.5f };
+            foreach (var ph in phases)
             {
+                _calib.PresentTargetAtPhase(ph);
                 float cmd = _lab.GetControl(HandSide.Right, 4);
                 if (cmd < minCmd) minCmd = cmd;
                 if (cmd > maxCmd) maxCmd = cmd;
+                Assert.That(cmd, Is.GreaterThanOrEqualTo(0.29f),
+                    "the driven command never leaves the applied " +
+                    "envelope min at phase " + ph);
+                Assert.That(cmd, Is.LessThanOrEqualTo(0.71f),
+                    "the driven command never leaves the applied " +
+                    "envelope max at phase " + ph);
                 yield return null;
             }
-            Assert.That(minCmd, Is.GreaterThanOrEqualTo(0.29f),
-                "the driven command never leaves the applied envelope " +
-                "min (observed " + minCmd.ToString("0.000") + ")");
-            Assert.That(maxCmd, Is.LessThanOrEqualTo(0.71f),
-                "the driven command never leaves the applied envelope " +
-                "max (observed " + maxCmd.ToString("0.000") + ")");
+            Assert.That(maxCmd - minCmd, Is.GreaterThanOrEqualTo(0.3f),
+                "the driven command sweeps the envelope (observed " +
+                minCmd.ToString("0.000") + " to " +
+                maxCmd.ToString("0.000") + ")");
             Assert.That(_calib.TargetFollowRunning, Is.True);
 
             // the LEFT side was never calibrated nor armed: its command
@@ -500,7 +512,7 @@ namespace Neuralife.VirtualHand.Tests
                 Is.EqualTo(0f).Within(0.01f),
                 "the un-armed left side is not driven");
 
-            // disarm through the public seam: commands stop changing
+            // disarm through the public seam
             _calib.SetTargetFollowRunning(false);
             yield return null;
         }

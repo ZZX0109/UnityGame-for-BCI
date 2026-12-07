@@ -519,7 +519,19 @@ namespace Neuralife.VirtualHand.Rehabilitation
             {
                 OperatorSide = OperatorSide == HandSide.Left
                     ? HandSide.Right : HandSide.Left;
-                OperatorStatus = "active side: " + OperatorSide;
+                // r7 (hour0115): switching sides while the run is armed
+                // must STOP it first — silently redirecting the driven
+                // controls to the other hand is a conflation hazard
+                if (TargetFollowRunning)
+                {
+                    TargetFollowRunning = false;
+                    OperatorStatus = "target-follow stopped on side " +
+                        "switch; active side: " + OperatorSide;
+                }
+                else
+                {
+                    OperatorStatus = "active side: " + OperatorSide;
+                }
             }
             if (Input.GetKeyDown(KeyCode.B))
             {
@@ -565,6 +577,10 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// envelope-constrained exercise targets every frame.</summary>
         public bool TargetFollowRunning { get; private set; }
 
+        /// <summary>r7: seconds for one full open-to-closed target
+        /// sweep. Public so tests can speed the sweep up.</summary>
+        public float TargetSweepSeconds = 30f;
+
         /// <summary>r6: public operator seam for arming/disarming the
         /// target-follow run (the scene binds T to this; tests drive the
         /// same path). Arming resets the sweep phase.</summary>
@@ -579,26 +595,45 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
         float _targetPhase;
 
+        /// <summary>r7: public deterministic step for tests and scripted
+        /// demos — presents the target at an absolute phase (0..1) and
+        /// drives it, bypassing the deltaTime sweep without disabling
+        /// any gate. The sweep in RunTargetFollow keeps advancing from
+        /// the set phase.</summary>
+        public void PresentTargetAtPhase(float phase)
+        {
+            _targetPhase = Mathf.Clamp01(phase);
+            RunTargetFollow();
+        }
+
         /// <summary>r6: the REAL consumer of the applied profile — every
         /// frame, each calibrated control is driven through the accepted
         /// HandJointLab.SetControl toward the envelope-constrained
-        /// exercise target. Bones follow the constrained targets, so the
-        /// saved scene's actual motion is the calibration result.</summary>
+        /// exercise target. r7: the presented target is recorded each
+        /// frame so the display can show TARGET vs ACTUAL separately.</summary>
         void RunTargetFollow()
         {
             if (lab == null) return;
             if (!TryGetExerciseTarget(OperatorSide, _targetPhase,
                     out var targets, out _))
                 return;
+            _lastPresentedTargets = new Dictionary<int, float>(targets);
             foreach (var kv in targets)
             {
                 lab.SetControl(OperatorSide, kv.Key, kv.Value);
             }
             // a slow visible sweep (30 s per full cycle) so the operator
             // sees the constrained motion in the saved scene
-            _targetPhase += Time.deltaTime / 30f;
+            _targetPhase += Time.deltaTime / TargetSweepSeconds;
             if (_targetPhase > 1f) _targetPhase = 0f;
         }
+
+        /// <summary>r7: the per-control TARGET values presented in the
+        /// last target-follow frame (null = not running yet).</summary>
+        public IReadOnlyDictionary<int, float> LastPresentedTargets =>
+            _lastPresentedTargets;
+
+        Dictionary<int, float> _lastPresentedTargets;
 
         /// <summary>r4: the A-key handler, extracted as a public operator
         /// seam (the scene GUI and tests drive the same path). Applies
@@ -622,17 +657,18 @@ namespace Neuralife.VirtualHand.Rehabilitation
         }
 
         /// <summary>The baseline profile the operator's APPLY copies
-        /// from (the exercise's configured flat profile). r4 (hour2315):
-        /// the RehabSide follows the selected operator side instead of a
-        /// hardcoded Right. Apply always produces a NEW narrowed copy;
-        /// the source is never mutated.</summary>
+        /// from. r7 (hour0115): the pattern is a HOOK FIST (raw targets
+        /// sweep 0..1) so the presented exercise target is a DYNAMIC
+        /// motion, never a constant clamped pose. The RehabSide follows
+        /// the requested side. Apply always produces a NEW narrowed
+        /// copy; the source is never mutated.</summary>
         RehabExerciseProfile ApplyProfileSourceProfile()
         {
             var rehabSide = OperatorSide == HandSide.Left
                 ? RehabSide.Left : RehabSide.Right;
             return new RehabExerciseProfile(
-                "profile_flat", "Flat hand demo",
-                HandExercisePattern.FlatHand(), rehabSide,
+                "profile_hook_fist", "Hook fist demo",
+                HandExercisePattern.HookFist(), rehabSide,
                 RehabTrainingMode.Guided,
                 FingerControlProfileKind.Independent,
                 repetitions: 2, holdSeconds: 0.2f, restSeconds: 0.1f,
@@ -667,12 +703,39 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 ? "applied profile: " + applied.ProfileId + " (side " +
                   side + ", rehab " + applied.Side + ")"
                 : "applied profile: none yet (side " + side + ")";
+            // r7 (hour0115): TARGET vs ACTUAL on separate labeled lines —
+            // the presented exercise target value and the real bone
+            // delta are never conflated into one number
+            string targetLine = TargetFollowRunning &&
+                _lastPresentedTargets != null &&
+                _lastPresentedTargets.TryGetValue(4, out var t4)
+                ? "TARGET idx-MCP (control 4): " + t4.ToString("0.000",
+                    System.Globalization.CultureInfo.InvariantCulture) +
+                  " (envelope-bounded)"
+                : "TARGET idx-MCP: not presenting (target-follow off)";
+            float actual = jointBoneDelta(side);
+            string actualLine = "ACTUAL idx-MCP bone: " +
+                actual.ToString("0.0", System.Globalization
+                    .CultureInfo.InvariantCulture) + " deg from rest";
             return "ROM calibration (software output; NOT human ROM)\n" +
                    "side: " + side + " | Tab side, B sample, A apply, " +
-                   "R reset\n" +
+                   "T run, R reset\n" +
                    idx + "\n" +
                    appliedLine + "\n" +
+                   targetLine + "\n" +
+                   actualLine + "\n" +
                    "last: " + OperatorStatus;
+        }
+
+        /// <summary>r7: the ACTUAL bone delta for the display (deg from
+        /// rest, via the accepted ReadDrivenJoint seam; -1 unavailable).</summary>
+        float jointBoneDelta(HandSide side)
+        {
+            if (lab == null) return -1f;
+            if (!HandJointLab.TryGetFlexionChannel(4, out int ch))
+                return -1f;
+            var reading = lab.ReadDrivenJoint(side, ch);
+            return reading.Valid ? reading.DeltaDeg : -1f;
         }
     }
 }
