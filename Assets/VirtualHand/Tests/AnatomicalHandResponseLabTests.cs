@@ -32,6 +32,59 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void MotionTrace_NonTargetPositionDisplacementUsesFiniteWristLocalBonePairs()
+        {
+            var baseline = new[]
+            {
+                Vector3.zero,
+                Vector3.zero,
+                Vector3.zero,
+                Vector3.zero,
+            };
+            var current = new[]
+            {
+                new Vector3(9f, 0f, 0f), // selected target bone: excluded
+                new Vector3(0.3f, 0f, 0f),
+                new Vector3(0f, 0.4f, 0f),
+                new Vector3(float.NaN, 0f, 0f), // finite-pair gate: excluded
+            };
+            var baselineValid = new[] { true, true, true, true };
+            var currentValid = new[] { true, true, true, true };
+            var targetMask = new[] { true, false, false, false };
+
+            bool valid = AnatomicalHandResponseLab.TryComputeNonTargetBonePositionDisplacement(
+                baseline, baselineValid, current, currentValid, targetMask,
+                out float rmsUnityUnits, out int denominator);
+
+            Assert.That(valid, Is.True);
+            Assert.That(denominator, Is.EqualTo(2));
+            Assert.That(rmsUnityUnits, Is.EqualTo(Mathf.Sqrt(0.125f)).Within(1e-6f),
+                "RMS is over per-bone Euclidean displacements, excluding the selected bone and non-finite pair");
+        }
+
+        [Test]
+        public void MotionTrace_NonTargetPositionDisplacementRefusesEmptyOrMismatchedDenominators()
+        {
+            var baseline = new[] { Vector3.zero, Vector3.zero };
+            var current = new[] { Vector3.one, Vector3.one };
+            var valid = new[] { true, true };
+            bool computed = AnatomicalHandResponseLab.TryComputeNonTargetBonePositionDisplacement(
+                baseline, valid, current, valid, new[] { true, true },
+                out float allTargetRms, out int allTargetDenominator);
+            Assert.That(computed, Is.False);
+            Assert.That(allTargetRms, Is.Zero);
+            Assert.That(allTargetDenominator, Is.Zero,
+                "an all-target whole-hand sample has no non-target denominator and must not report a fabricated zero");
+
+            computed = AnatomicalHandResponseLab.TryComputeNonTargetBonePositionDisplacement(
+                baseline, valid, new[] { Vector3.one }, new[] { true }, new[] { false, false },
+                out float mismatchedRms, out int mismatchedDenominator);
+            Assert.That(computed, Is.False);
+            Assert.That(mismatchedRms, Is.Zero);
+            Assert.That(mismatchedDenominator, Is.Zero);
+        }
+
+        [Test]
         public void MotionTrace_ControlSlewRateUsesNormalizedControlPerSecond()
         {
             var previous = new float[20];

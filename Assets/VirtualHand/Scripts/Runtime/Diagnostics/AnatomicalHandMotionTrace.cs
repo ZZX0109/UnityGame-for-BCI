@@ -66,6 +66,9 @@ namespace Neuralife.VirtualHand.Diagnostics
             public string[] bilateralCrossTalkBonePaths;
             public MotionTraceControlBinding[] controlBindings;
             public int boneCount;
+            public string boneWristLocalPositionCoordinateFrame;
+            public bool[] baselineBoneWristLocalPositionValid;
+            public float[] baselineBoneWristLocalPositionsUnityUnits;
         }
 
         [Serializable]
@@ -156,6 +159,12 @@ namespace Neuralife.VirtualHand.Diagnostics
             public float[] boneLocalRotationsXyzw;
             public float[] boneLocalPositionsUnityUnits;
             public float[] boneWorldPositionsUnityUnits;
+            public bool boneWristLocalPositionsAvailable;
+            public bool[] boneWristLocalPositionValid;
+            public float[] boneWristLocalPositionsUnityUnits;
+            public bool nonTargetBonePositionDisplacementValid;
+            public int nonTargetBonePositionDisplacementDenominator;
+            public float nonTargetBonePositionDisplacementRmsUnityUnits;
             public bool manualSynergyAvailable;
             public int manualSynergyRank;
             public bool manualSynergyBasisSynthetic;
@@ -208,6 +217,8 @@ namespace Neuralife.VirtualHand.Diagnostics
         readonly List<MotionTraceFrame> _motionTraceFrames = new List<MotionTraceFrame>();
         readonly float[][] _motionTraceBaselineControls = new float[2][];
         readonly Quaternion[][] _motionTraceBaselineRotations = new Quaternion[2][];
+        readonly Vector3[][] _motionTraceBaselineWristLocalPositions = new Vector3[2][];
+        readonly bool[][] _motionTraceBaselineWristLocalPositionValid = new bool[2][];
         readonly bool[][] _motionTraceTargetBoneMasks = new bool[2][];
         readonly bool[][] _motionTraceCrossTalkBoneMasks = new bool[2][];
         readonly AuthorizedHandInputSource[] _motionTraceBaselineSources = new AuthorizedHandInputSource[2];
@@ -286,6 +297,9 @@ namespace Neuralife.VirtualHand.Diagnostics
                 SideRig rig = _sides[sideIndex];
                 if (rig == null || !rig.Driver || rig.Bones == null || rig.Bones.Length == 0)
                     return TraceFail("The " + side + " Elena rig is not bound to the existing driver.", out error);
+                for (int boneIndex = 0; boneIndex < rig.Bones.Length; boneIndex++)
+                    if (rig.Bones[boneIndex] == null || rig.Bones[boneIndex].Transform == null)
+                        return TraceFail("The " + side + " Elena rig has an unbound bone at index " + boneIndex + ".", out error);
                 if (!_host.TryGetAuthorizedInputSnapshot(side, out var snapshot) ||
                     !snapshot.Active || snapshot.Epoch != snapshot.RoutedEpoch ||
                     snapshot.Revision != snapshot.RoutedRevision)
@@ -312,6 +326,8 @@ namespace Neuralife.VirtualHand.Diagnostics
                 SideRig rig = _sides[sideIndex];
                 _motionTraceBaselineControls[sideIndex] = TraceClone(rig.Driver.LastControls);
                 _motionTraceBaselineRotations[sideIndex] = new Quaternion[rig.Bones.Length];
+                _motionTraceBaselineWristLocalPositions[sideIndex] = new Vector3[rig.Bones.Length];
+                _motionTraceBaselineWristLocalPositionValid[sideIndex] = new bool[rig.Bones.Length];
                 _motionTraceTargetBoneMasks[sideIndex] = new bool[rig.Bones.Length];
                 _motionTraceCrossTalkBoneMasks[sideIndex] = new bool[rig.Bones.Length];
                 BuildTargetBoneMask(rig, targetedControlChannel,
@@ -323,8 +339,19 @@ namespace Neuralife.VirtualHand.Diagnostics
                 _motionTracePreviousSource[sideIndex] = default;
                 ResetMotionTraceTrackingState(sideIndex, null);
 
+                Transform wristFrame = rig.Wrist != null ? rig.Wrist.transform : null;
                 for (int boneIndex = 0; boneIndex < rig.Bones.Length; boneIndex++)
-                    _motionTraceBaselineRotations[sideIndex][boneIndex] = rig.Bones[boneIndex].Transform.localRotation;
+                {
+                    Transform bone = rig.Bones[boneIndex].Transform;
+                    _motionTraceBaselineRotations[sideIndex][boneIndex] = bone.localRotation;
+                    if (wristFrame == null)
+                        continue;
+                    Vector3 wristLocalPosition = wristFrame.InverseTransformPoint(bone.position);
+                    if (!TraceIsFinite(wristLocalPosition))
+                        continue;
+                    _motionTraceBaselineWristLocalPositions[sideIndex][boneIndex] = wristLocalPosition;
+                    _motionTraceBaselineWristLocalPositionValid[sideIndex][boneIndex] = true;
+                }
 
                 if (sideIndex == targetSideIndex)
                 {
@@ -527,6 +554,12 @@ namespace Neuralife.VirtualHand.Diagnostics
                 controlErrorByChannel20 = new float[MotionTraceChannelCount],
                 targetBoneRotationDeltaRmsDeg = 0f,
                 nonTargetBoneRotationDeltaRmsDeg = 0f,
+                boneWristLocalPositionsAvailable = false,
+                boneWristLocalPositionValid = Array.Empty<bool>(),
+                boneWristLocalPositionsUnityUnits = Array.Empty<float>(),
+                nonTargetBonePositionDisplacementValid = false,
+                nonTargetBonePositionDisplacementDenominator = 0,
+                nonTargetBonePositionDisplacementRmsUnityUnits = 0f,
                 oppositeHandControlDeviationRmsNormalized = 0f,
                 oppositeHandBoneCrossTalkValid = false,
                 oppositeHandBoneCrossTalkDenominator = 0,
@@ -934,10 +967,17 @@ namespace Neuralife.VirtualHand.Diagnostics
             sample.boneLocalRotationsXyzw = new float[count * 4];
             sample.boneLocalPositionsUnityUnits = new float[count * 3];
             sample.boneWorldPositionsUnityUnits = new float[count * 3];
+            sample.boneWristLocalPositionValid = new bool[count];
+            sample.boneWristLocalPositionsUnityUnits = new float[count * 3];
             double targetSquares = 0d, nonTargetSquares = 0d;
             int targetCount = 0, nonTargetCount = 0;
             bool[] targetMask = _motionTraceTargetBoneMasks[sideIndex];
             Quaternion[] baseline = _motionTraceBaselineRotations[sideIndex];
+            Vector3[] baselineWristLocalPositions = _motionTraceBaselineWristLocalPositions[sideIndex];
+            bool[] baselineWristLocalPositionValid = _motionTraceBaselineWristLocalPositionValid[sideIndex];
+            Vector3[] currentWristLocalPositions = new Vector3[count];
+            Transform wristFrame = rig.Wrist != null ? rig.Wrist.transform : null;
+            sample.boneWristLocalPositionsAvailable = wristFrame != null;
 
             for (int i = 0; i < count; i++)
             {
@@ -957,6 +997,19 @@ namespace Neuralife.VirtualHand.Diagnostics
                 sample.boneWorldPositionsUnityUnits[positionOffset] = worldPosition.x;
                 sample.boneWorldPositionsUnityUnits[positionOffset + 1] = worldPosition.y;
                 sample.boneWorldPositionsUnityUnits[positionOffset + 2] = worldPosition.z;
+
+                if (wristFrame != null && TraceIsFinite(worldPosition))
+                {
+                    Vector3 wristLocalPosition = wristFrame.InverseTransformPoint(worldPosition);
+                    if (TraceIsFinite(wristLocalPosition))
+                    {
+                        currentWristLocalPositions[i] = wristLocalPosition;
+                        sample.boneWristLocalPositionValid[i] = true;
+                        sample.boneWristLocalPositionsUnityUnits[positionOffset] = wristLocalPosition.x;
+                        sample.boneWristLocalPositionsUnityUnits[positionOffset + 1] = wristLocalPosition.y;
+                        sample.boneWristLocalPositionsUnityUnits[positionOffset + 2] = wristLocalPosition.z;
+                    }
+                }
 
                 float angle = Quaternion.Angle(baseline[i], rotation);
                 if (!TraceIsFinite(angle)) continue;
@@ -980,6 +1033,11 @@ namespace Neuralife.VirtualHand.Diagnostics
             sample.nonTargetBoneRotationValid = nonTargetCount > 0;
             sample.nonTargetBoneRotationDeltaRmsDeg = nonTargetCount > 0
                 ? (float)Math.Sqrt(nonTargetSquares / nonTargetCount) : 0f;
+            sample.nonTargetBonePositionDisplacementValid = TryComputeNonTargetBonePositionDisplacement(
+                baselineWristLocalPositions, baselineWristLocalPositionValid,
+                currentWristLocalPositions, sample.boneWristLocalPositionValid,
+                targetMask, out sample.nonTargetBonePositionDisplacementRmsUnityUnits,
+                out sample.nonTargetBonePositionDisplacementDenominator);
         }
 
         static void CaptureAuthorizedSourceLaneControls(MotionTraceSideFrame sample,
@@ -1044,6 +1102,14 @@ namespace Neuralife.VirtualHand.Diagnostics
                     bilateralCrossTalkBonePaths = crossTalkTargets.ToArray(),
                     controlBindings = bindings.ToArray(),
                     boneCount = paths.Length,
+                    boneWristLocalPositionCoordinateFrame = rig.Wrist != null
+                        ? "FirstPersonWrist.transform-local; Unity units; each frame relative to that side's current wrist root"
+                        : "UNAVAILABLE: FirstPersonWrist transform is not bound",
+                    baselineBoneWristLocalPositionValid =
+                        (bool[])_motionTraceBaselineWristLocalPositionValid[sideIndex].Clone(),
+                    baselineBoneWristLocalPositionsUnityUnits = TraceVectorArray(
+                        _motionTraceBaselineWristLocalPositions[sideIndex],
+                        _motionTraceBaselineWristLocalPositionValid[sideIndex]),
                 };
             }
 
@@ -1081,6 +1147,7 @@ namespace Neuralife.VirtualHand.Diagnostics
                     "controlJitterProxyRmsNormalizedPerSecond2: in the 20-channel normalized control space, RMS of 2*(current control rate - previous control rate)/(current frame delta + previous frame delta); unit = normalized control/s^2; denominator = finite paired rates, maximum 20, requiring three consecutive frames in the same routed source epoch; measurement layer = Driver output. This discrete smoothness proxy does not isolate frequency-domain tremor.",
                     "targetBoneRotationDeltaRmsDeg: RMS geodesic local rotation change from trace-start baseline for bones bound to the selected channel; denominator = bound bones; actual rig readback.",
                     "nonTargetBoneRotationDeltaRmsDeg: RMS geodesic local rotation change from trace-start baseline for bones not bound to the selected channel; denominator = unbound bones; actual rig readback.",
+                    "nonTargetBonePositionDisplacementRmsUnityUnits: per-bone-origin Euclidean displacement RMS from the trace-start baseline after expressing each actual bone position in that side's current FirstPersonWrist.transform-local frame; unit = Unity units (no metres conversion inferred); denominator = finite baseline/current position pairs for non-target bones, maximum = that side's boneCount; target-side selected-control bindings are excluded and opposite-side paths are non-target for a unilateral trial; baseline and per-frame positions plus validity masks are exported for recomputation; measurement layer = actual Elena Transform readback.",
                     "oppositeHandControlDeviationRmsNormalized: RMS opposite-hand applied controls from trace-start baseline; denominator = finite channels, maximum 20; bilateral output.",
                     "oppositeHandBoneCrossTalkRotationRmsDeg: RMS Quaternion.Angle from trace-start baseline for the opposite-side paths listed in bilateralCrossTalkBonePaths (mapped to the selected control; all bones for whole-hand trials); unit = degrees in each bone's local rotation frame; denominator = finite mapped bones; actual rig Transform readback. Valid only while the target side has a newer routed MANUAL/REPLAY revision in its original epoch and the opposite side remains at its exact routed source/epoch/revision baseline.",
                     "replayTimingSamples.submissionLatenessS: max(0, submitObservedRealtimeS - scheduledRealtimeS); unit = seconds on Time.realtimeSinceStartupAsDouble; denominator = attempted replay frames; source = replay scheduler and Host submission boundary.",
@@ -1178,6 +1245,53 @@ namespace Neuralife.VirtualHand.Diagnostics
             if (denominator == 0) return false;
             rms = (float)Math.Sqrt(squares / denominator);
             return TraceIsFinite(rms);
+        }
+
+        public static bool TryComputeNonTargetBonePositionDisplacement(
+            Vector3[] baselinePositionsWristLocalUnityUnits,
+            bool[] baselineValid,
+            Vector3[] currentPositionsWristLocalUnityUnits,
+            bool[] currentValid,
+            bool[] targetBoneMask,
+            out float rmsDisplacementUnityUnits,
+            out int denominator)
+        {
+            rmsDisplacementUnityUnits = 0f;
+            denominator = 0;
+            int count = baselinePositionsWristLocalUnityUnits != null
+                ? baselinePositionsWristLocalUnityUnits.Length : -1;
+            if (count <= 0 || baselineValid == null || baselineValid.Length != count ||
+                currentPositionsWristLocalUnityUnits == null || currentPositionsWristLocalUnityUnits.Length != count ||
+                currentValid == null || currentValid.Length != count ||
+                targetBoneMask == null || targetBoneMask.Length != count)
+                return false;
+
+            double squaredDisplacementTotal = 0d;
+            for (int i = 0; i < count; i++)
+            {
+                if (targetBoneMask[i] || !baselineValid[i] || !currentValid[i])
+                    continue;
+                Vector3 baseline = baselinePositionsWristLocalUnityUnits[i];
+                Vector3 current = currentPositionsWristLocalUnityUnits[i];
+                if (!TraceIsFinite(baseline) || !TraceIsFinite(current))
+                    continue;
+                Vector3 delta = current - baseline;
+                if (!TraceIsFinite(delta))
+                    continue;
+                double squaredDistance = (double)delta.x * delta.x +
+                    (double)delta.y * delta.y + (double)delta.z * delta.z;
+                if (double.IsNaN(squaredDistance) || double.IsInfinity(squaredDistance))
+                    continue;
+                squaredDisplacementTotal += squaredDistance;
+                if (double.IsNaN(squaredDisplacementTotal) || double.IsInfinity(squaredDisplacementTotal))
+                    return false;
+                denominator++;
+            }
+
+            if (denominator == 0)
+                return false;
+            rmsDisplacementUnityUnits = (float)Math.Sqrt(squaredDisplacementTotal / denominator);
+            return TraceIsFinite(rmsDisplacementUnityUnits);
         }
 
         public static bool TryComputeControlRate(float[] previous, float[] current,
@@ -1303,6 +1417,23 @@ namespace Neuralife.VirtualHand.Diagnostics
             values == null ? Array.Empty<float>() : (float[])values.Clone();
 
         static float[] TraceVector(Vector3 value) => new[] { value.x, value.y, value.z };
+
+        static float[] TraceVectorArray(Vector3[] values, bool[] valid)
+        {
+            if (values == null || valid == null || values.Length != valid.Length)
+                return Array.Empty<float>();
+            var flattened = new float[values.Length * 3];
+            for (int i = 0; i < values.Length; i++)
+            {
+                if (!valid[i] || !TraceIsFinite(values[i]))
+                    continue;
+                int offset = i * 3;
+                flattened[offset] = values[i].x;
+                flattened[offset + 1] = values[i].y;
+                flattened[offset + 2] = values[i].z;
+            }
+            return flattened;
+        }
 
         static float[] TraceQuaternion(Quaternion value) =>
             new[] { value.x, value.y, value.z, value.w };

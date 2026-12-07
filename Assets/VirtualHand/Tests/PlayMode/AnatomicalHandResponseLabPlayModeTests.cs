@@ -366,6 +366,114 @@ namespace Neuralife.VirtualHand.PlayTests
         }
 
         [UnityTest]
+        public IEnumerator MotionTraceMeasuresWristLocalNonTargetBoneDisplacementOnActualElenaRigs()
+        {
+            yield return EditorSceneManager.LoadSceneInPlayMode(
+                LabScene, new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+
+            var lab = UnityEngine.Object.FindObjectOfType<AnatomicalHandResponseLab>(true);
+            float readyDeadline = Time.realtimeSinceStartup + 20f;
+            while ((lab == null || !lab.IsReady) && Time.realtimeSinceStartup < readyDeadline)
+                yield return null;
+            Assert.That(lab, Is.Not.Null, "the Elena diagnostics scene must load");
+            Assert.That(lab.IsReady, Is.True, lab.Status);
+
+            var host = UnityEngine.Object.FindObjectOfType<VirtualHandHost>(true);
+            Assert.That(host, Is.Not.Null);
+            Assert.That(host.inputRouter, Is.Not.Null);
+            Assert.That(UnityEngine.Object.FindObjectsByType<VirtualHandHost>(FindObjectsSortMode.None).Length,
+                Is.EqualTo(1), "the scene must keep one authorized Host");
+            Assert.That(UnityEngine.Object.FindObjectsByType<HandInputRouter>(FindObjectsSortMode.None).Length,
+                Is.EqualTo(1), "the scene must keep one Router");
+            Assert.That(UnityEngine.Object.FindObjectsByType<HandRigDriver>(FindObjectsSortMode.None).Length,
+                Is.EqualTo(2), "the scene must use the existing left and right Elena drivers");
+            yield return WaitUntil(() => HasRoutedManual(host, SeatedHandSide.Left) &&
+                                         HasRoutedManual(host, SeatedHandSide.Right), 6f);
+            Assert.That(HasRoutedManual(host, SeatedHandSide.Left), Is.True,
+                lab.Status + " | " + DescribeRoute(host, SeatedHandSide.Left));
+            Assert.That(HasRoutedManual(host, SeatedHandSide.Right), Is.True,
+                lab.Status + " | " + DescribeRoute(host, SeatedHandSide.Right));
+
+            HandRigDriver leftDriver = host.GetHand(SeatedHandSide.Left);
+            HandRigDriver rightDriver = host.GetHand(SeatedHandSide.Right);
+            float originalLeftControl = leftDriver.LastControls[0];
+            float targetLeftControl = originalLeftControl < 0.5f ? 1f : 0f;
+            float[] rightControlsBefore = (float[])rightDriver.LastControls.Clone();
+            Assert.That(lab.TryGetAcceptedRevision(SeatedHandSide.Left, out long revisionBefore), Is.True);
+            Assert.That(lab.TrySetControl(SeatedHandSide.Left, 0, float.NaN), Is.False,
+                "a non-finite target must be refused before it reaches the router");
+            Assert.That(lab.TrySetControl(SeatedHandSide.Left, 0, 1.1f), Is.False,
+                "an out-of-range target must be refused before it reaches the router");
+            Assert.That(lab.TryGetAcceptedRevision(SeatedHandSide.Left, out long revisionAfterRefusals), Is.True);
+            Assert.That(revisionAfterRefusals, Is.EqualTo(revisionBefore),
+                "negative inputs must not advance the accepted route revision");
+
+            Assert.That(lab.TryBeginMotionTrace("single-channel-non-target-position",
+                SeatedHandSide.Left, 0, out string traceStartError), Is.True, traceStartError);
+            Assert.That(lab.TrySetControl(SeatedHandSide.Left, 0, targetLeftControl), Is.True, lab.Status);
+            yield return WaitUntil(() => HasAcceptedControl(lab, SeatedHandSide.Left, 0, targetLeftControl) &&
+                                         HasRoutedManual(host, SeatedHandSide.Left) &&
+                                         Mathf.Abs(leftDriver.LastControls[0] - targetLeftControl) < 0.03f, 8f);
+            Assert.That(Mathf.Abs(leftDriver.LastControls[0] - targetLeftControl), Is.LessThan(0.03f));
+            Assert.That(ControlsNear(rightDriver.LastControls, rightControlsBefore, 0.001f), Is.True,
+                "a left-only target must leave the routed right controls unchanged");
+            yield return null;
+            yield return null;
+
+            Assert.That(lab.TryEndMotionTrace(out string tracePath, out string traceSha256,
+                out string traceEndError), Is.True, traceEndError);
+            TestContext.WriteLine("A6_NON_TARGET_POSITION_TRACE=" + tracePath);
+            TestContext.WriteLine("A6_NON_TARGET_POSITION_TRACE_SHA256=" + traceSha256);
+            var trace = JsonUtility.FromJson<AnatomicalHandResponseLab.MotionTraceBundle>(
+                File.ReadAllText(tracePath));
+            Assert.That(File.Exists(tracePath), Is.True);
+            Assert.That(traceSha256, Has.Length.EqualTo(64));
+            Assert.That(trace.evidenceGrade, Is.EqualTo("SOFTWARE_ELENA_SCENE"));
+            Assert.That(trace.targetedSide, Is.EqualTo(SeatedHandSide.Left.ToString()));
+            Assert.That(trace.targetedControlChannel, Is.EqualTo(0));
+            Assert.That(trace.sides, Has.Length.EqualTo(2));
+            Assert.That(trace.metricDefinitions.Any(definition =>
+                definition.Contains("nonTargetBonePositionDisplacementRmsUnityUnits") &&
+                definition.Contains("Unity units") && definition.Contains("actual Elena Transform readback")), Is.True);
+            Assert.That(trace.frames, Has.Length.GreaterThanOrEqualTo(3));
+
+            var leftMetadata = trace.sides[0];
+            var rightMetadata = trace.sides[1];
+            Assert.That(leftMetadata.boneWristLocalPositionCoordinateFrame,
+                Does.Contain("FirstPersonWrist.transform-local"));
+            Assert.That(leftMetadata.controlBindings, Is.Not.Empty,
+                "the trace must export the channel-to-bone mapping used to define non-targets");
+            Assert.That(leftMetadata.baselineBoneWristLocalPositionsUnityUnits,
+                Has.Length.EqualTo(leftMetadata.boneCount * 3));
+            Assert.That(leftMetadata.baselineBoneWristLocalPositionValid,
+                Has.Length.EqualTo(leftMetadata.boneCount));
+            Assert.That(rightMetadata.baselineBoneWristLocalPositionsUnityUnits,
+                Has.Length.EqualTo(rightMetadata.boneCount * 3));
+            Assert.That(rightMetadata.baselineBoneWristLocalPositionValid,
+                Has.Length.EqualTo(rightMetadata.boneCount));
+
+            var sample = trace.frames.Last(frame => frame.left != null && frame.right != null &&
+                frame.left.routed && frame.right.routed &&
+                frame.left.boneWristLocalPositionsAvailable && frame.right.boneWristLocalPositionsAvailable);
+            Assert.That(sample.left.nonTargetBonePositionDisplacementValid, Is.True);
+            Assert.That(sample.left.nonTargetBonePositionDisplacementDenominator,
+                Is.GreaterThan(0).And.LessThan(leftMetadata.boneCount),
+                "the selected left channel's mapped bones must be excluded from the non-target denominator");
+            Assert.That(float.IsNaN(sample.left.nonTargetBonePositionDisplacementRmsUnityUnits), Is.False);
+            Assert.That(float.IsInfinity(sample.left.nonTargetBonePositionDisplacementRmsUnityUnits), Is.False);
+            Assert.That(sample.right.boneWristLocalPositionValid, Has.Length.EqualTo(rightMetadata.boneCount));
+            Assert.That(sample.right.boneWristLocalPositionsUnityUnits,
+                Has.Length.EqualTo(rightMetadata.boneCount * 3));
+            Assert.That(sample.right.nonTargetBonePositionDisplacementValid, Is.True);
+            Assert.That(sample.right.nonTargetBonePositionDisplacementDenominator,
+                Is.EqualTo(rightMetadata.boneCount),
+                "all right-side bones are non-target during a left-only channel trial");
+            Assert.That(sample.right.nonTargetBonePositionDisplacementRmsUnityUnits, Is.LessThan(0.001f),
+                "the routed right hand should remain at its wrist-local baseline");
+        }
+
+        [UnityTest]
         public IEnumerator ManualSynergyCoefficientsReachElenaAndKeepManualProvenance()
         {
             yield return EditorSceneManager.LoadSceneInPlayMode(

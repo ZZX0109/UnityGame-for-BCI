@@ -176,7 +176,7 @@ namespace Neuralife.VirtualHand.Diagnostics
             _motionTraceReplayMaxBilateralRouteLatenessS = 0d;
 
             _motionTraceReplayPath = jsonPath;
-            _motionTraceReplayExpectedSha256 = expectedSha.Trim();
+            _motionTraceReplayExpectedSha256 = expectedSha256.Trim();
             _motionTraceReplayBundle = bundle;
             _motionTraceReplaySourceId = sourceId;
             _motionTraceReplayGrant = replayGrant;
