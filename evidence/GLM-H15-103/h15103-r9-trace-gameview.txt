@@ -1,0 +1,5 @@
+HandSynergyLab r9: bilateral lab, readable four-way display; trace rows=3
+capture: live scene rendered through the capture camera (camera.Render -> RenderTexture) — the world-space panel canvas is scene geometry, so its sliders/toggles/buttons are IN the image in every environment
+numeric proofs: panel canvas widget pixels present; LEFT and RIGHT labels project inside the frame
+saved scene Assets/VirtualHand/Scenes/Diagnostics/HandSynergyLab.unity (software simulation only)
+panel canvas: world-space, built by EnsurePanelCanvas(), widgets forward through the SAME OnGui* handlers the tests drive (OnGuiSideSelected, OnGuiIntentChanged, ...)

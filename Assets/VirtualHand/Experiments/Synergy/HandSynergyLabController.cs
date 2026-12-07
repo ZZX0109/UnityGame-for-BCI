@@ -423,10 +423,200 @@ namespace Neuralife.VirtualHand.Experiments.Synergy
         Rect _guiRect = new Rect(8f, 8f, 260f, 190f);
 
         /// <summary>r4 (review hour10/11): the GUI panel is a REAL on-screen
-        /// region (the r3 zero-height Rect clipped every control out of
-        /// the Game view). Exposed so tests can prove the operable surface
+        /// region. Exposed so tests can prove the operable surface
         /// is inside the camera frame.</summary>
         public Rect GuiPanelRect => _guiRect;
+
+        // ------------------------------------------------------------------
+        // r9 (review hour11): the operable panel is a WORLD-SPACE CANVAS.
+        // r3..r8 carried it as IMGUI (OnGUI), but IMGUI renders only during
+        // a real presentation pass — a batchmode capture can never include
+        // it (the r8 PNG's empty green box, and r9d's "You can only call
+        // GUI functions from inside OnGUI" proved it to the limit). A
+        // world-space Canvas is SCENE GEOMETRY: the capture camera renders
+        // its widgets in every environment, and a person clicks the very
+        // same sliders in the editor Game View. The widgets call the SAME
+        // OnGui* handlers as before, so the tested control path is
+        // unchanged.
+        // ------------------------------------------------------------------
+
+        /// <summary>The world-space panel canvas (built once at Awake).</summary>
+        public Canvas PanelCanvas => _panelCanvas;
+        Canvas _panelCanvas;
+
+        const float PanelX = 0.62f, PanelY = 0.40f;
+
+        /// <summary>
+        /// Builds the operable world-space panel: three sliders (intent,
+        /// assistance, authority), left/right toggles, apply/reset buttons
+        /// and a live status label — all wired to the SAME OnGui* handlers
+        /// the tests drive. The interactive widgets carry real uGUI
+        /// Graphics (Image boxes), so they render through any camera and
+        /// are draggable/clickable in the editor Game View. Idempotent.
+        /// </summary>
+        public void EnsurePanelCanvas()
+        {
+            if (_panelCanvas != null) return;
+            var rootGo = new GameObject("SynergyPanelCanvas");
+            rootGo.transform.SetParent(transform, false);
+            _panelCanvas = rootGo.AddComponent<Canvas>();
+            _panelCanvas.renderMode = RenderMode.WorldSpace;
+            rootGo.AddComponent<UnityEngine.UI.GraphicRaycaster>();
+            var rt = rootGo.GetComponent<RectTransform>();
+            rt.sizeDelta = new Vector2(0.42f, 0.30f);
+            // top-left of the lab root, facing the capture camera (+Z);
+            // the TextMesh display face is yawed 180 (readable at -Z), so
+            // the panel mirrors that orientation
+            rootGo.transform.position =
+                transform.TransformPoint(PanelX, PanelY, 0f);
+            rootGo.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+
+            // an EventSystem makes the panel genuinely operable in the
+            // editor Game View (drag a slider, click apply)
+            if (UnityEngine.EventSystems.EventSystem.current == null)
+            {
+                var es = new GameObject("SynergyPanelEventSystem");
+                es.transform.SetParent(transform, false);
+                es.AddComponent<UnityEngine.EventSystems.EventSystem>();
+                es.AddComponent<UnityEngine.EventSystems
+                    .StandaloneInputModule>();
+            }
+
+            // panel backdrop — the visible operable-surface region
+            PanelBox(rt, "panelBackdrop",
+                new Vector2(0.42f, 0.30f),
+                new Color(0.10f, 0.11f, 0.16f, 0.95f), Vector2.zero);
+
+            BuildLabel(rt, "statusHeader", "Hand Synergy Lab (operable)",
+                0.012f, 0.028f, 0.028f);
+            BuildSlider(rt, "intentSlider", 0.062f, 0.5f,
+                v => OnGuiIntentChanged(v));
+            BuildSlider(rt, "assistSlider", 0.102f, 0f,
+                v => OnGuiAssistChanged(v));
+            BuildSlider(rt, "authoritySlider", 0.142f, 1f,
+                v => OnGuiAuthorityChanged(v));
+            BuildToggle(rt, "leftToggle", "left hand", 0.185f,
+                isOn => { if (isOn) OnGuiSideSelected(SeatedHandSide.Left); });
+            BuildToggle(rt, "rightToggle", "right hand", 0.185f,
+                isOn => { if (isOn) OnGuiSideSelected(SeatedHandSide.Right); });
+            BuildButton(rt, "applyButton", "apply", 0.232f,
+                () => OnGuiApplyClicked());
+            BuildButton(rt, "resetButton", "reset", 0.232f,
+                OnGuiResetClicked);
+            _statusLabel = BuildLabel(rt, "statusLabel", "last submit: —",
+                0.012f, 0.262f, 0.024f);
+        }
+
+        TextMesh _statusLabel;
+
+        /// <summary>r9: mirrors the last submit state onto the panel's
+        /// status TextMesh every frame.</summary>
+        void RefreshPanelStatus()
+        {
+            if (_statusLabel == null) return;
+            _statusLabel.text = _lastRefusal == "none"
+                ? "last submit: accepted"
+                : "last submit: " + _lastRefusal;
+        }
+
+        /// <summary>One solid uGUI box (the panel backdrop, track or
+        /// handle) — an Image with no sprite renders a plain rectangle
+        /// through the Canvas in every environment.</summary>
+        static RectTransform PanelBox(RectTransform parent, string name,
+            Vector2 size, Color color, Vector2 localPos)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.sizeDelta = size;
+            rt.localPosition = new Vector3(localPos.x, localPos.y, 0f);
+            var img = go.AddComponent<UnityEngine.UI.Image>();
+            img.color = color;
+            return rt;
+        }
+
+        static TextMesh BuildLabel(
+            RectTransform parent, string name, string text,
+            float x, float y, float size)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = new Vector3(x, -y, -0.001f);
+            var mesh = go.AddComponent<TextMesh>();
+            mesh.text = text;
+            mesh.fontSize = 40;
+            mesh.characterSize = size * 0.08f;
+            mesh.anchor = TextAnchor.UpperLeft;
+            mesh.color = Color.white;
+            Font font = Resources.GetBuiltinResource<Font>(
+                "LegacyRuntime.ttf");
+            mesh.font = font;
+            go.GetComponent<MeshRenderer>().sharedMaterial = font.material;
+            return mesh;
+        }
+
+        static void BuildSlider(RectTransform parent, string name,
+            float y, float value, UnityEngine.Events.UnityAction<float> onChange)
+        {
+            // track row: backdrop box + handle only (the r9h capture showed
+            // a full-width fill visually spilling past the backdrop; the
+            // handle position alone reads the value cleanly)
+            var row = PanelBox(parent, name,
+                new Vector2(0.396f, 0.024f),
+                new Color(0.25f, 0.27f, 0.33f), new Vector2(0f, -y));
+            var slider = row.gameObject.AddComponent<UnityEngine.UI.Slider>();
+            slider.direction = UnityEngine.UI.Slider.Direction.LeftToRight;
+            slider.minValue = 0f;
+            slider.maxValue = 1f;
+            slider.value = value;
+            slider.interactable = true;
+
+            var handle = PanelBox(row, "handle",
+                new Vector2(0.02f, 0.034f), Color.white,
+                new Vector2(0.396f * (0.5f - value), 0f));
+            slider.handleRect = handle;
+            slider.targetGraphic = handle.gameObject
+                .GetComponent<UnityEngine.UI.Image>();
+            slider.onValueChanged.AddListener(onChange);
+        }
+
+        static void BuildToggle(RectTransform parent, string name,
+            string label, float y, UnityEngine.Events.UnityAction<bool> onChange)
+        {
+            // the checkbox box (uGUI Image) + a TextMesh caption; the pair
+            // sits symmetric around the canvas center (yaw-180 mirrors
+            // local X, but a symmetric pair is mirror-stable)
+            float x = name == "leftToggle" ? -0.09f : 0.09f;
+            var box = PanelBox(parent, name,
+                new Vector2(0.022f, 0.022f), new Color(0.85f, 0.9f, 1f),
+                new Vector2(x, -y));
+            var toggle = box.gameObject.AddComponent<UnityEngine.UI.Toggle>();
+            toggle.interactable = true;
+            toggle.targetGraphic =
+                box.gameObject.GetComponent<UnityEngine.UI.Image>();
+            toggle.onValueChanged.AddListener(onChange);
+            BuildLabel(parent, name + "Caption", label,
+                x + 0.03f, y + 0.004f, 0.018f);
+        }
+
+        static void BuildButton(RectTransform parent, string name,
+            string label, float y, UnityEngine.Events.UnityAction onClick)
+        {
+            float x = name == "applyButton" ? -0.085f : 0.085f;
+            var box = PanelBox(parent, name,
+                new Vector2(0.14f, 0.028f), new Color(0.3f, 0.32f, 0.4f),
+                new Vector2(x, -y));
+            var button = box.gameObject.AddComponent<UnityEngine.UI.Button>();
+            button.interactable = true;
+            button.targetGraphic =
+                box.gameObject.GetComponent<UnityEngine.UI.Image>();
+            button.onClick.AddListener(onClick);
+            var caption = BuildLabel(box, name + "Caption", label,
+                0f, 0f, 0.020f);
+            caption.anchor = TextAnchor.MiddleCenter;
+            caption.transform.localPosition = new Vector3(
+                -0.028f, 0.006f, -0.001f);
+        }
 
         /// <summary>The scene's own display TextMesh (auto-found once).</summary>
         TextMesh _display;
@@ -439,6 +629,7 @@ namespace Neuralife.VirtualHand.Experiments.Synergy
         /// </summary>
         void Update()
         {
+            RefreshPanelStatus();
             if (_display == null)
             {
                 var found = GameObject.Find(RootName);
@@ -450,75 +641,19 @@ namespace Neuralife.VirtualHand.Experiments.Synergy
                 // r3: a committed r2 scene keeps the on-the-hand display
                 // pose — heal it (the builder does the same for rebuilt
                 // scenes; this covers the loaded saved scene as-is).
-                if (t.localPosition.x > -0.05f || t.localPosition.y < 0.25f)
-                    t.localPosition = new Vector3(-0.12f, 0.30f, 0f);
+                // r9: the display rides HIGH (y 0.58) so its 20-row block
+                // never covers the LEFT rig or the L/R tag below it.
+                if (t.localPosition.x > -0.05f || t.localPosition.y < 0.75f)
+                    t.localPosition = new Vector3(-0.12f, 0.85f, 0f);
             }
             var rows = ReadableDisplay();
             _display.text = string.Join("\n", rows.ToArray());
         }
 
-        void OnGUI()
-        {
-            GUILayout.BeginArea(_guiRect);
-            GUILayout.Label("Hand Synergy Lab (operable)", GUI.skin.box);
-
-            // r5 (review hour12): the scrollbars NO LONGER write the _gui
-            // fields directly — every widget change forwards through the
-            // SAME public handlers the tests drive, so the tested path and
-            // the rendered path cannot diverge again. The handlers only
-            // SUBMIT when the value actually changed (an IMGUI repaint
-            // fires every frame; H12-020's hour11 row shows why repaint-
-            // counting must never masquerade as user input).
-            GUILayout.Label("user intent axis: " +
-                _guiIntent.ToString("F2"));
-            var newIntent = GUILayout.HorizontalScrollbar(
-                _guiIntent, 0.05f, 0f, 1f);
-            if (!Mathf.Approximately(newIntent, _guiIntent))
-                OnGuiIntentChanged(newIntent);
-
-            GUILayout.Label("assistance axis: " +
-                _guiAssist.ToString("F2"));
-            var newAssist = GUILayout.HorizontalScrollbar(
-                _guiAssist, 0.05f, 0f, 1f);
-            if (!Mathf.Approximately(newAssist, _guiAssist))
-                OnGuiAssistChanged(newAssist);
-
-            GUILayout.Label("authority: " +
-                _guiAuthority.ToString("F2"));
-            var newAuthority = GUILayout.HorizontalScrollbar(
-                _guiAuthority, 0.05f, 0f, 1f);
-            if (!Mathf.Approximately(newAuthority, _guiAuthority))
-                OnGuiAuthorityChanged(newAuthority);
-
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Toggle(_guiSide == SeatedHandSide.Left,
-                    "left hand"))
-            {
-                OnGuiSideSelected(SeatedHandSide.Left);
-            }
-            if (GUILayout.Toggle(_guiSide == SeatedHandSide.Right,
-                    "right hand"))
-            {
-                OnGuiSideSelected(SeatedHandSide.Right);
-            }
-            GUILayout.EndHorizontal();
-
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button("apply"))
-            {
-                OnGuiApplyClicked();
-            }
-            if (GUILayout.Button("reset"))
-            {
-                OnGuiResetClicked();
-            }
-            GUILayout.EndHorizontal();
-
-            GUILayout.Label(_lastRefusal == "none"
-                ? "last submit: accepted"
-                : "last submit: " + _lastRefusal);
-            GUILayout.EndArea();
-        }
+        /// <summary>r9: the panel is the world-space Canvas (built at
+        /// Awake); the widgets forward through the SAME OnGui* handlers
+        /// the tests drive — the IMGUI body this once drew is gone.</summary>
+        void Awake() => EnsurePanelCanvas();
 
         /// <summary>
         /// r3 (review hour09): the FULL readable display — all 20 rig

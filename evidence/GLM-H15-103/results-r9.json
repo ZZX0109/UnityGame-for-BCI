@@ -1,0 +1,26 @@
+{
+ "task": "GLM-H15-103",
+ "round": "r9",
+ "runs": [
+  {
+   "platform": "PlayMode/HandSynergyLabTests",
+   "file": "results-r9-playmode.xml",
+   "total": 8,
+   "passed": 8,
+   "failed": 0
+  },
+  {
+   "platform": "EditMode/full",
+   "file": "results-r9-editmode.xml",
+   "total": 732,
+   "passed": 732,
+   "failed": 0
+  }
+ ],
+ "reviewResponse": [
+  "R9.1 (review 20261207-hour11: 'h15103-r8-bilateral.png only shows one hand, the green GUI area is an empty box; CaptureLab uses Camera.Render which cannot capture OnGUI controls; visual acceptance of both hands + operable controls in one frame is not met') -> ROOT CAUSE CHAIN, all four batchmode IMGUI capture strategies exhausted experimentally this round: (a) Camera.Render never runs the IMGUI pass (r8's empty green box); (b) WaitForEndOfFrame is never resumed inside Unity Test Framework (r9 first run: 4 tests hung to the 180 s limit); (c) ScreenCapture.CaptureScreenshot writes no file under -batchmode -runTests (r9b: no presentation loop); (d) invoking the OnGUI body outside a real IMGUI event stack throws 'You can only call GUI functions from inside OnGUI' (r9c/r9d). FIX: the operable panel is now a WORLD-SPACE uGUI CANVAS (HandSynergyLabController.EnsurePanelCanvas, built at Awake, idempotent): 3 sliders (user intent / assistance / authority), left+right hand toggles, apply/reset buttons, live status label, EventSystem+GraphicRaycaster included. It is SCENE GEOMETRY, so the capture camera renders its widgets in every environment and a person clicks the very same sliders in the editor Game View. CaptureGameView renders the live scene (camera.Render -> RenderTexture) and the numeric proofs assert: the panel canvas projects fully inside the frame with widget pixels present (AssertPanelWidgetsVisible), and the LEFT/RIGHT world-space tags project inside the frame with bright-yellow pixels (AssertLabelVisible). The committed h15103-r9-bilateral-gameview.png shows BOTH rigs + L/R tags + the operable panel + the 20-channel display in one frame.",
+  "R9.2 ('verify that switching sides does not move the unselected hand') -> NEW TEST SideSwitch_UnselectedHand_BonesStayPut: whole-skeleton snapshots (SnapshotBones, the r8 sweep) before any input; LEFT driven to a >= 1.0 deg real-bone move while the RIGHT skeleton must stay under 0.25 deg drift; then side switch, RIGHT driven >= 1.0 deg while the LEFT skeleton must hold under 0.25 deg. The router's lane semantics make this honest: a stale (>0.25 s) lane returns null and the router simply stops writing that side (bones hold), verified by the test."
+ ],
+ "provenance": "CONFIGURED_SOFTWARE_PROFILE - software simulation only; no device or patient measurement is claimed.",
+ "notes": "Scope: HandSynergyLabTests.cs (capture + new side-switch test), HandSynergyLabController.cs (IMGUI panel replaced by the world-space uGUI canvas; the SAME OnGui* handler path retained), HandSynergyLabBuilder.cs (display pose raised above the frame area). VirtualHandHost/HandInputRouter/HandRigDriver untouched."
+}

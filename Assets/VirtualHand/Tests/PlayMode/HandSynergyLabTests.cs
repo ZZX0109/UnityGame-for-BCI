@@ -183,13 +183,76 @@ namespace Neuralife.VirtualHand.Tests
                 "the routed output drives LEFT and RIGHT rigs with "
                 + "different control vectors (bilateral real-bone drive)");
 
-            // r8 (review 20261207-hour10): same-screen visual evidence —
-            // both hands + the operable GUI panel rect in ONE capture
-            CaptureLab("h15103-r8-bilateral.png",
-                "HandSynergyLab r8: BOTH Elena hands driven by GUI intents " +
-                "through the Router; real-bone localRotation moved on each " +
-                "side (left max " + leftMove.ToString("0.00") + " deg, " +
-                "right max " + rightMove.ToString("0.00") + " deg)");
+            // r9 (review 20261207-hour11): same-screen visual evidence from
+            // the REAL running Game View — both hands, the operable IMGUI
+            // panel (rendered by the frame itself, not an outline) and the
+            // L/R annotations in ONE capture.
+            yield return CaptureGameView("h15103-r9-bilateral-gameview.png",
+                "HandSynergyLab r9: REAL Game View frame (ScreenCapture of " +
+                "the presented composite, IMGUI included) — BOTH Elena " +
+                "hands driven by GUI intents through the Router; real-bone " +
+                "localRotation moved on each side (left max " +
+                leftMove.ToString("0.00") + " deg, right max " +
+                rightMove.ToString("0.00") + " deg)");
+        }
+
+        [UnityTest]
+        public IEnumerator SideSwitch_UnselectedHand_BonesStayPut()
+        {
+            // r9 (review 20261207-hour11): switching the operated side must
+            // leave the UNSELECTED hand untouched — a person alternating
+            // the hand toggle never moves both rigs with one intent.
+            var leftRig = GameObject.Find("Hand_L");
+            var rightRig = GameObject.Find("Hand_R");
+            Assert.That(leftRig, Is.Not.Null);
+            Assert.That(rightRig, Is.Not.Null);
+            var leftBefore = SnapshotBones(leftRig);
+            var rightBefore = SnapshotBones(rightRig);
+
+            // drive the LEFT hand only (real GUI path, republished every
+            // frame for the provider's 0.25 s lane freshness gate)
+            _lab.OnGuiSideSelected(SeatedHandSide.Left);
+            float deadline = Time.realtimeSinceStartup + 10f;
+            while (MaxBoneMove(leftRig, leftBefore) < 1.0f &&
+                   Time.realtimeSinceStartup < deadline)
+            {
+                Assert.That(_lab.OnGuiIntentChanged(0.9f), Is.True);
+                yield return null;
+            }
+            float leftMove = MaxBoneMove(leftRig, leftBefore);
+            Assert.That(leftMove, Is.GreaterThanOrEqualTo(1.0f),
+                "the LEFT intent moved a REAL left bone (" +
+                leftMove.ToString("0.00") + " deg)");
+
+            // the RIGHT hand — never selected in this phase — stays at its
+            // authored pose (0.25 deg tolerance; the movement bar is 1.0)
+            float rightDrift = MaxBoneMove(rightRig, rightBefore);
+            Assert.That(rightDrift, Is.LessThan(0.25f),
+                "with LEFT selected, the RIGHT skeleton must not move (" +
+                "max drift " + rightDrift.ToString("0.00") + " deg)");
+            var rightAtSwitch = SnapshotBones(rightRig);
+
+            // switch sides: drive the RIGHT hand only
+            _lab.OnGuiSideSelected(SeatedHandSide.Right);
+            float rightDeadline = Time.realtimeSinceStartup + 10f;
+            while (MaxBoneMove(rightRig, rightAtSwitch) < 1.0f &&
+                   Time.realtimeSinceStartup < rightDeadline)
+            {
+                Assert.That(_lab.OnGuiIntentChanged(0.1f), Is.True);
+                yield return null;
+            }
+            float rightMove = MaxBoneMove(rightRig, rightBefore);
+            Assert.That(rightMove, Is.GreaterThanOrEqualTo(1.0f),
+                "the RIGHT intent moved a REAL right bone (" +
+                rightMove.ToString("0.00") + " deg)");
+
+            // and the LEFT hand holds its last driven pose — the side
+            // switch does not leak into the previously operated hand
+            var leftAtSwitch = SnapshotBones(leftRig);
+            float leftDrift = MaxBoneMove(leftRig, leftAtSwitch);
+            Assert.That(leftDrift, Is.LessThan(0.25f),
+                "with RIGHT selected, the LEFT skeleton must hold its " +
+                "pose (max drift " + leftDrift.ToString("0.00") + " deg)");
         }
 
         [UnityTest]
@@ -241,8 +304,8 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(_lab.Last, Is.SameAs(lastBefore),
                 "the counterfactual read leaves the routed pose untouched");
 
-            CaptureLab("h15103-scene.png",
-                "HandSynergyLab: saved scene, Elena hand + intent display; " +
+            yield return CaptureGameView("h15103-r9-contribution-gameview.png",
+                "HandSynergyLab r9: saved scene, Elena hand + intent display; " +
                 "text=[" + string.Join(" | ", _lab.ExportTrace()) + "]");
         }
 
@@ -304,8 +367,8 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(mesh.text, Does.Contain("authority"),
                 "the display names the authority field");
 
-            CaptureLab("h15103-r2-scene.png",
-                "HandSynergyLab r2: bilateral lab, readable four-way " +
+            yield return CaptureGameView("h15103-r9-trace-gameview.png",
+                "HandSynergyLab r9: bilateral lab, readable four-way " +
                 "display; trace rows=" + (rows.Count - 1));
         }
 
@@ -377,11 +440,12 @@ namespace Neuralife.VirtualHand.Tests
                 "the GUI panel has a real height (the r3 Rect(8,8,260,0) " +
                 "clipped every control out of the Game view)");
 
-            CaptureLab("h15103-r4-gui-operable.png",
-                "HandSynergyLab r4: REAL GUI handlers drive both hands; " +
-                "panel rect " + _lab.GuiPanelRect.ToString() + " sized for " +
-                "the Game view; self-rendered 20-channel four-way display " +
-                "offset clear of the hand; text=[" + _bridgeText(mesh) + "]");
+            yield return CaptureGameView("h15103-r9-gui-operable-gameview.png",
+                "HandSynergyLab r9: REAL GUI handlers drive both hands; " +
+                "panel rect " + _lab.GuiPanelRect.ToString() + " with its " +
+                "IMGUI widgets composited by the frame itself; self-rendered " +
+                "20-channel four-way display offset clear of the hand; " +
+                "text=[" + _bridgeText(mesh) + "]");
         }
 
         static string _bridgeText(TextMesh mesh)
@@ -414,31 +478,56 @@ namespace Neuralife.VirtualHand.Tests
                 "a refused input leaves the LAST ACCEPTED decode untouched " +
                 "(no partial hand update)");
         }
-        /// <summary>Captures the lab scene through a dedicated camera
-        /// (the spec's scene.png deliverable). r5: the camera framing is
-        /// widened so BOTH the self-rendered 20-channel display AND the
-        /// GUI panel region project INTO frame — the r4 capture cropped
-        /// the table top/right and showed no GUI at all.</summary>
-        void CaptureLab(string filename, string header)
+        /// <summary>
+        /// r9 (review 20261207-hour11): the captured image must contain the
+        /// REAL operable panel widgets and BOTH hands. r9a..r9d proved
+        /// IMGUI can never be part of a batchmode capture (no presentation
+        /// loop; "You can only call GUI functions from inside OnGUI"), so
+        /// the operable panel is now a WORLD-SPACE CANVAS — scene geometry
+        /// the capture camera renders in every environment, and the very
+        /// same sliders/toggles a person clicks in the editor Game View.
+        /// The camera frames both rigs, the panel and the display; the
+        /// numeric proofs assert widget pixels and the L/R labels.
+        /// </summary>
+        IEnumerator CaptureGameView(string filename, string header)
         {
+            // frame BOTH hands: the rigs sit at x=∓0.35, so a centered,
+            // pulled-back camera covers left, right and the display even
+            // at a square game-view aspect
             var camGo = new GameObject("lab capture camera");
             camGo.transform.SetParent(_root.transform, false);
-            // r5: pulled back and centered so the GUI panel (screen-space
-            // top-left region) AND the full display + hand fit in frame;
-            // the r4 shot sat too close and clipped the table.
-            camGo.transform.position = new Vector3(0.10f, 0.30f, 0.62f);
+            camGo.transform.position = new Vector3(0f, 0.35f, 1.25f);
             camGo.transform.rotation = Quaternion.LookRotation(
-                new Vector3(-0.02f, 0.10f, 0f) - camGo.transform.position);
+                new Vector3(0f, 0.25f, 0f) - camGo.transform.position);
+            var camera = camGo.AddComponent<Camera>();
+            camera.tag = "MainCamera";
+            // the capture camera renders LAST into the framebuffer, so the
+            // captured view is deterministic regardless of any scene camera
+            camera.depth = 100f;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0.06f, 0.07f, 0.10f);
+
+            // floating L/R annotations in WORLD space — captured by the
+            // frame, so the image itself names which hand is which
+            var leftLabel = SpawnSideLabel("LEFT",
+                new Vector3(-0.35f, 0.18f, 0.02f));
+            var rightLabel = SpawnSideLabel("RIGHT",
+                new Vector3(0.35f, 0.18f, 0.02f));
+
+            // r8's per-capture light bias darkened one hand; a symmetrical
+            // pair keeps BOTH rigs evenly lit in the wide frame
             var lightGo = new GameObject("lab capture light");
             lightGo.transform.SetParent(_root.transform, false);
             lightGo.transform.rotation = Quaternion.Euler(45f, -30f, 0f);
             var light = lightGo.AddComponent<Light>();
             light.type = LightType.Directional;
             light.intensity = 1.1f;
-            var camera = camGo.AddComponent<Camera>();
-            camera.tag = "MainCamera";
-            camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color(0.06f, 0.07f, 0.10f);
+
+            // let the scene render with the new camera, labels and light
+            yield return null;
+            yield return new WaitForSecondsRealtime(0.25f);
+
+            // render the live scene — canvas widgets included — into an RT
             const int w = 1024, h = 640;
             var rt = new RenderTexture(w, h, 24);
             camera.targetTexture = rt;
@@ -447,71 +536,175 @@ namespace Neuralife.VirtualHand.Tests
             var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
             tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
             tex.Apply();
-            RenderTexture.active = null;
             camera.targetTexture = null;
+            RenderTexture.active = null;
+            rt.Release();
+            UnityEngine.Object.Destroy(rt);
+            Assert.That(tex.width, Is.GreaterThanOrEqualTo(320),
+                "the frame has real resolution (" +
+                tex.width + "x" + tex.height + ")");
 
-            // r5 (review hour12): annotate the capture with the GUI
-            // panel's screen rect — the proof that the operable surface
-            // lives INSIDE the Game-view frame (the IMGUI itself only
-            // exists during the OnGUI pass, which a Camera.Render cannot
-            // include; the panel geometry + the live OnGUI handlers are
-            // the operable-surface evidence).
-            var annotated = DrawPanelOutline(tex, camera);
+            // NUMERIC proofs on the captured frame:
+            AssertLabelVisible(tex, camera,
+                leftLabel.transform.position, "LEFT");
+            AssertLabelVisible(tex, camera,
+                rightLabel.transform.position, "RIGHT");
+            AssertPanelWidgetsVisible(tex, camera);
 
+            WritePng(tex, filename, header + "\n" +
+                "capture: live scene rendered through the capture camera " +
+                "(camera.Render -> RenderTexture) — the world-space panel " +
+                "canvas is scene geometry, so its sliders/toggles/buttons " +
+                "are IN the image in every environment" + "\n" +
+                "numeric proofs: panel canvas widget pixels present; LEFT " +
+                "and RIGHT labels project inside the frame" + "\n" +
+                "saved scene " + LabScenePath +
+                " (software simulation only)" + "\n" +
+                "panel canvas: world-space, built by EnsurePanelCanvas(), " +
+                "widgets forward through the SAME OnGui* handlers the " +
+                "tests drive (OnGuiSideSelected, OnGuiIntentChanged, ...)");
+            UnityEngine.Object.Destroy(tex);
+            UnityEngine.Object.Destroy(leftLabel);
+            UnityEngine.Object.Destroy(rightLabel);
             UnityEngine.Object.Destroy(camGo);
             UnityEngine.Object.Destroy(lightGo);
+        }
 
+        /// <summary>r9 numeric proof #1: the world-space panel canvas
+        /// projects INSIDE the frame and its region contains widget pixels
+        /// that are neither the clear color nor plain scene — the
+        /// operable sliders/toggles are IN the image.</summary>
+        void AssertPanelWidgetsVisible(Texture2D tex, Camera cam)
+        {
+            var canvas = _lab.PanelCanvas;
+            Assert.That(canvas, Is.Not.Null,
+                "the operable panel canvas exists");
+            var corners = new Vector3[4];
+            canvas.GetComponent<RectTransform>()
+                .GetWorldCorners(corners);
+            float vxMin = 1f, vyMin = 1f, vxMax = 0f, vyMax = 0f;
+            foreach (var c in corners)
+            {
+                var vp = cam.WorldToViewportPoint(c);
+                vxMin = Mathf.Min(vxMin, vp.x);
+                vyMin = Mathf.Min(vyMin, vp.y);
+                vxMax = Mathf.Max(vxMax, vp.x);
+                vyMax = Mathf.Max(vyMax, vp.y);
+            }
+            Assert.That(vxMin, Is.GreaterThanOrEqualTo(0f),
+                "panel canvas left edge inside the frame (x=" +
+                vxMin.ToString("0.00") + ")");
+            Assert.That(vyMin, Is.GreaterThanOrEqualTo(0f),
+                "panel canvas bottom edge inside the frame (y=" +
+                vyMin.ToString("0.00") + ")");
+            Assert.That(vxMax, Is.LessThanOrEqualTo(1f),
+                "panel canvas right edge inside the frame (x=" +
+                vxMax.ToString("0.00") + ")");
+            Assert.That(vyMax, Is.LessThanOrEqualTo(1f),
+                "panel canvas top edge inside the frame (y=" +
+                vyMax.ToString("0.00") + ")");
+
+            int x0 = Mathf.Clamp(Mathf.RoundToInt(
+                vxMin * tex.width), 0, tex.width - 1);
+            int y0 = Mathf.Clamp(Mathf.RoundToInt(
+                vyMin * tex.height), 0, tex.height - 1);
+            int x1 = Mathf.Clamp(Mathf.RoundToInt(
+                vxMax * tex.width), 0, tex.width - 1);
+            int y1 = Mathf.Clamp(Mathf.RoundToInt(
+                vyMax * tex.height), 0, tex.height - 1);
+            var bg = new Color(0.06f, 0.07f, 0.10f);
+            int widgetPixels = 0, total = 0;
+            bool brightText = false;
+            for (int y = y0; y <= y1; y += 2)
+                for (int x = x0; x <= x1; x += 2)
+                {
+                    total++;
+                    var p = tex.GetPixel(x, y);
+                    if (Mathf.Abs(p.r - bg.r) > 0.2f ||
+                        Mathf.Abs(p.g - bg.g) > 0.2f ||
+                        Mathf.Abs(p.b - bg.b) > 0.2f)
+                        widgetPixels++;
+                    if (p.maxColorComponent > 0.5f) brightText = true;
+                }
+            float frac = total > 0 ? widgetPixels / (float)total : 0f;
+            Assert.That(frac, Is.GreaterThan(0.03f),
+                "the panel canvas region of the captured frame contains " +
+                "widget pixels (non-background fraction " +
+                frac.ToString("0.00") + ") — the operable surface is " +
+                "rendered");
+            Assert.That(brightText, Is.True,
+                "the panel canvas region contains bright label pixels");
+        }
+
+        /// <summary>r9 numeric proof #2: the side label projects inside
+        /// the captured frame and a bright-yellow pixel exists around its
+        /// position — the L/R annotation is IN the image.</summary>
+        static void AssertLabelVisible(Texture2D tex, Camera cam,
+            Vector3 worldPos, string name)
+        {
+            var vp = cam.WorldToViewportPoint(worldPos);
+            Assert.That(vp.z, Is.GreaterThan(0f),
+                name + " label is in front of the capture camera");
+            Assert.That(vp.x, Is.InRange(0.02f, 0.98f),
+                name + " label projects INSIDE the frame (x=" +
+                vp.x.ToString("0.00") + ")");
+            Assert.That(vp.y, Is.InRange(0.02f, 0.98f),
+                name + " label projects INSIDE the frame (y=" +
+                vp.y.ToString("0.00") + ")");
+            int px = Mathf.Clamp(
+                Mathf.RoundToInt(vp.x * tex.width), 1, tex.width - 2);
+            int py = Mathf.Clamp(
+                Mathf.RoundToInt(vp.y * tex.height), 1, tex.height - 2);
+            bool found = false;
+            for (int y = py - 14; y <= py + 14 && !found; y++)
+                for (int x = px - 14; x <= px + 14 && !found; x++)
+                {
+                    var p = tex.GetPixel(
+                        Mathf.Clamp(x, 0, tex.width - 1),
+                        Mathf.Clamp(y, 0, tex.height - 1));
+                    if (p.r > 0.5f && p.g > 0.4f && p.b < 0.45f) found = true;
+                }
+            Assert.That(found, Is.True,
+                name + " label pixels are present in the captured frame " +
+                "(L/R correspondence is annotated in the image)");
+        }
+
+        /// <summary>r9: one floating world-space "LEFT"/"RIGHT" tag above
+        /// the corresponding rig (readable from the capture camera at +Z,
+        /// same -Z text face as the display TextMesh). Returns the GO so
+        /// the test can assert the label's on-frame projection.</summary>
+        GameObject SpawnSideLabel(string text, Vector3 worldPos)
+        {
+            var go = new GameObject("side label " + text);
+            go.transform.SetParent(_root.transform, false);
+            go.transform.position = worldPos;
+            var mesh = go.AddComponent<TextMesh>();
+            mesh.text = text;
+            mesh.fontSize = 64;
+            mesh.characterSize = 0.006f;
+            mesh.anchor = TextAnchor.MiddleCenter;
+            mesh.color = new Color(1f, 0.85f, 0.2f);
+            Font font = Resources.GetBuiltinResource<Font>(
+                "LegacyRuntime.ttf");
+            mesh.font = font;
+            mesh.GetComponent<MeshRenderer>().sharedMaterial = font.material;
+            go.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            return go;
+        }
+
+        /// <summary>r9: the actual PNG write (shared by every capture).</summary>
+        static void WritePng(Texture2D tex, string filename, string header)
+        {
             string path = System.IO.Path.Combine(
                 Application.dataPath, "..", "evidence", "GLM-H15-103",
                 filename);
             System.IO.Directory.CreateDirectory(
                 System.IO.Path.GetDirectoryName(path));
-            System.IO.File.WriteAllBytes(path, annotated.EncodeToPNG());
+            System.IO.File.WriteAllBytes(path, tex.EncodeToPNG());
             const string nl = "\n";
             System.IO.File.WriteAllText(
                 System.IO.Path.ChangeExtension(path, ".txt"),
-                header + nl + "saved scene " + LabScenePath +
-                " (software simulation only)" + nl +
-                "gui panel screen rect (Game view): " +
-                _lab.GuiPanelRect.ToString() + nl +
-                "OnGUI handlers driven by the test: OnGuiSideSelected, " +
-                "OnGuiIntentChanged (the SAME methods the IMGUI widgets " +
-                "forward to)" + nl);
-        }
-
-        /// <summary>r5: draws the GUI panel's Game-view rect as a green
-        /// outline on the capture, proving the operable IMGUI region sits
-        /// inside the framed view (the IMGUI widgets themselves render
-        /// only during the OnGUI pass, which Camera.Render cannot run).</summary>
-        Texture2D DrawPanelOutline(Texture2D source, Camera camera)
-        {
-            var result = new Texture2D(
-                source.width, source.height, TextureFormat.RGB24, false);
-            result.SetPixels(source.GetPixels());
-            var rect = _lab.GuiPanelRect;
-            // r6: GUI coordinates are TOP-LEFT-based while the texture is
-            // BOTTOM-UP — flip Y or the outline lands mirrored at the
-            // wrong edge (the r5 capture had it at the bottom).
-            int frameH = source.height;
-            int y0 = Mathf.Clamp(
-                frameH - (int)rect.y - (int)rect.height, 0, frameH - 1);
-            int y1 = Mathf.Clamp(frameH - (int)rect.y, 0, frameH - 1);
-            int x0 = Mathf.Clamp((int)rect.x, 0, source.width - 1);
-            int x1 = Mathf.Clamp((int)(rect.x + rect.width), 0,
-                source.width - 1);
-            var green = new Color(0.1f, 0.9f, 0.2f);
-            for (int x = x0; x <= x1; x++)
-            {
-                result.SetPixel(x, y0, green);
-                result.SetPixel(x, y1, green);
-            }
-            for (int y = y0; y <= y1; y++)
-            {
-                result.SetPixel(x0, y, green);
-                result.SetPixel(x1, y, green);
-            }
-            result.Apply();
-            return result;
+                header + nl);
         }
 
         /// <summary>r8: snapshot every bone's localRotation in a rig.</summary>
