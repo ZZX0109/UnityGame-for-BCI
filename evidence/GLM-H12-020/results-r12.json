@@ -1,0 +1,99 @@
+{
+ "task": "GLM-H12-020",
+ "round": "r12",
+ "suite": "Neuralife.VirtualHand.Tests.DexterousInputLabTests",
+ "platform": "PlayMode",
+ "unity": "2022.3.62f3c1 batchmode -runTests",
+ "summary": {
+  "total": "18",
+  "passed": "18",
+  "failed": "0"
+ },
+ "cases": [
+  {
+   "name": "Backspace_FunctionKeySlot_DeletesOneChar",
+   "result": "Passed"
+  },
+  {
+   "name": "BilateralConcurrency_TwoHandsIndependent",
+   "result": "Passed"
+  },
+  {
+   "name": "Cer_KnownAnswer_Formula",
+   "result": "Passed"
+  },
+  {
+   "name": "DuplicateDown_IsAbsorbed_ByHysteresis",
+   "result": "Passed"
+  },
+  {
+   "name": "EpochCancel_FreesHolds_NoText",
+   "result": "Passed"
+  },
+  {
+   "name": "GuiPath_TypesFreeText_WithSpaces",
+   "result": "Passed"
+  },
+  {
+   "name": "HeldRepeat_DownWithoutUp_KeepsEpisodeLive",
+   "result": "Passed"
+  },
+  {
+   "name": "RefusedBridgeFrame_LeavesTimingUntouched",
+   "result": "Passed"
+  },
+  {
+   "name": "RefusedFrame_DoesNotAdvanceActivations",
+   "result": "Passed"
+  },
+  {
+   "name": "RefusedGuiPress_AdvancesNeitherClockNorUp",
+   "result": "Passed"
+  },
+  {
+   "name": "SameKeyTwoFingers_BothCommit_NoDuplicate",
+   "result": "Passed"
+  },
+  {
+   "name": "SavedScene_BilateralFreeText_OnScreenText_Metrics_Trace",
+   "result": "Passed"
+  },
+  {
+   "name": "SavedScene_Exists_WithConsumerWiring",
+   "result": "Passed"
+  },
+  {
+   "name": "SecondTrial_MetricsExcludePriorText",
+   "result": "Passed"
+  },
+  {
+   "name": "ShiftChord_FunctionKeySlot_UppercasesNextLetter",
+   "result": "Passed"
+  },
+  {
+   "name": "Space_AndFreeText_ThroughThumbChannel",
+   "result": "Passed"
+  },
+  {
+   "name": "UnseenFreeText_Trial_ThroughSubmitManualKey",
+   "result": "Passed"
+  },
+  {
+   "name": "Wpm_And_Kspc_KnownAnswer_AndUnavailable",
+   "result": "Passed"
+  }
+ ],
+ "receipts": {
+  "codeSha": "eedcb338423ef405603b4bec50253847821b09ac",
+  "codeShaNote": "the r12 code+evidence commit, measured from a clean tree BEFORE this receipts file exists",
+  "evidenceHeadSha": "final-HEAD-after-receipts-commit (documented in the receipt commit message; a file cannot contain its own committing SHA)",
+  "unityExitCode": "0",
+  "exitCodeSource": "measured by the runner, not hardcoded",
+  "traceDocument": "r12-trial-trace.json (single JSON document)",
+  "capture": "r12-saved-scene.png"
+ },
+ "review_responses": {
+  "hour0145b no visible hands": "hands stay ACTIVE at board scale (0.12) flanking the board from behind-side in the capture; keys, placard and text screen stay legible; nothing parked"
+ },
+ "result": "PASS"
+}
