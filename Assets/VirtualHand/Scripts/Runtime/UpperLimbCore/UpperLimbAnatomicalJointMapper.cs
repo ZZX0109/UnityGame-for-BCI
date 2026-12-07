@@ -5,9 +5,9 @@ using UnityEngine;
 namespace Neuralife.VirtualHand.UpperLimb
 {
     /// <summary>
-    /// Metrics for the elbow hinge and forearm axial-rotation subset of the
-    /// anatomical elbow JCS. Carrying angle and residual swing remain explicit
-    /// metrics; they are not folded into elbow flexion or pronation.
+    /// Metrics for the shoulder fit, elbow hinge, forearm axial-rotation subset,
+    /// and optional wrist FE/RU fit. Carrying angle and residual swing remain
+    /// explicit metrics; they are not folded into elbow flexion or pronation.
     /// </summary>
     [Serializable]
     public struct UpperLimbAnatomicalElbowMapResult
@@ -18,9 +18,15 @@ namespace Neuralife.VirtualHand.UpperLimb
         public float shoulderOrientationResidualDeg;
         public float shoulderJacobianRankMetric;
         public float shoulderSeedDeltaDeg;
+        public float wristFlexionDeltaDeg;
+        public float wristDeviationDeltaDeg;
+        public float wristOrientationResidualDeg;
+        public float wristForearmPronationAdjustmentDeg;
+        public float wristSeedDeltaDeg;
         public int shoulderSolverIterations;
         public bool shoulderMapped;
         public bool shoulderRomLimited;
+        public bool wristMapped;
         public float elbowFlexionDeltaDeg;
         public float forearmPronationDeltaDeg;
         public float runtimeForearmPronationDeltaDeg;
@@ -35,7 +41,8 @@ namespace Neuralife.VirtualHand.UpperLimb
     /// is retained as a hinge reference; its pose-dependent frame delta is not used
     /// as humerus motion. When calibrated with avatar geometry, the stable humerus
     /// delta is thorax-compensated and inverse-fitted to the existing shoulder FK.
-    /// Wrist channels remain outside this mapper.
+    /// With a schema-v3 hand frame, wrist FE/RU are solved through the same avatar
+    /// FK and quaternion wrist-orientation mapper.
     /// </summary>
     [Serializable]
     public struct UpperLimbAnatomicalElbowCalibration
@@ -51,6 +58,11 @@ namespace Neuralife.VirtualHand.UpperLimb
         public UpperLimbArmGeometry shoulderGeometry;
         public UpperLimbRomProfile shoulderRomProfile;
         public Quaternion neutralAvatarUpperRotationBody;
+        public bool hasWristCalibration;
+        public UpperLimbAnatomicalSegmentFrame neutralHandFrame;
+        public Quaternion neutralSourceForearmRotationBody;
+        public Quaternion neutralAvatarForearmRotationBody;
+        public Quaternion neutralAvatarWristRotationBody;
         public UpperLimbAxisCalibrationProvenance provenance;
         public string calibrationId;
         public string sourceId;
@@ -66,6 +78,11 @@ namespace Neuralife.VirtualHand.UpperLimb
             (!hasShoulderCalibration ||
                 (neutralThoraxFrame.IsValid && shoulderGeometry.IsValid && shoulderGeometry.side == side &&
                  shoulderRomProfile.IsValid && IsRotation(neutralAvatarUpperRotationBody))) &&
+            (!hasWristCalibration ||
+                (hasShoulderCalibration && neutralHandFrame.IsValid &&
+                 IsRotation(neutralSourceForearmRotationBody) &&
+                 IsRotation(neutralAvatarForearmRotationBody) &&
+                 IsRotation(neutralAvatarWristRotationBody))) &&
             (provenance == UpperLimbAxisCalibrationProvenance.AnatomicalLandmarks ||
              provenance == UpperLimbAxisCalibrationProvenance.ManualEdit) &&
             (!syntheticFixture || provenance == UpperLimbAxisCalibrationProvenance.ManualEdit) &&
@@ -150,6 +167,20 @@ namespace Neuralife.VirtualHand.UpperLimb
             calibration.shoulderGeometry = geometry;
             calibration.shoulderRomProfile = romProfile;
             calibration.neutralAvatarUpperRotationBody = neutralPose.upperArmRotationBody;
+            calibration.neutralAvatarForearmRotationBody = neutralPose.forearmRotationBody;
+            calibration.neutralAvatarWristRotationBody = neutralPose.wristRotationBody;
+            if (neutralFrames.hasHandFrame)
+            {
+                if (!neutralFrames.forearm.TryGetProperRotationBody(
+                        out calibration.neutralSourceForearmRotationBody))
+                {
+                    calibration = default;
+                    error = "The neutral source forearm frame could not be converted to its proper comparison rotation.";
+                    return false;
+                }
+                calibration.neutralHandFrame = neutralFrames.hand;
+                calibration.hasWristCalibration = true;
+            }
             if (!calibration.IsValid)
             {
                 calibration = default;
@@ -169,9 +200,9 @@ namespace Neuralife.VirtualHand.UpperLimb
         }
 
         /// <summary>
-        /// Maps one sample while seeding the shoulder inverse fit from the last
-        /// accepted joint state. Streaming callers should pass their previous
-        /// accepted state to preserve the local shoulder solution branch.
+        /// Maps one sample while seeding shoulder and optional wrist inverse fits
+        /// from the last accepted joint state. Streaming callers should pass their
+        /// previous accepted state to preserve the local solution branches.
         /// </summary>
         public bool TryMap(
             UpperLimbAnatomicalFrameSet currentFrames,
@@ -198,6 +229,11 @@ namespace Neuralife.VirtualHand.UpperLimb
                 error = "Current elbow frames do not match this side's neutral source calibration.";
                 return false;
             }
+            if (hasWristCalibration && !currentFrames.hasHandFrame)
+            {
+                error = "A current third-metacarpal hand frame is required by this wrist calibration.";
+                return false;
+            }
 
             // Option 2 supplies the calibrated hinge axis below, but its Z axis is
             // intentionally pose-dependent. Use stable option 1 to track the
@@ -215,6 +251,11 @@ namespace Neuralife.VirtualHand.UpperLimb
             float shoulderResidualDeg = 0f;
             float shoulderRankMetric = 1f;
             float shoulderSeedDeltaDeg = 0f;
+            float wristFlexionDeltaDeg = 0f;
+            float wristDeviationDeltaDeg = 0f;
+            float wristOrientationResidualDeg = 0f;
+            float wristForearmPronationAdjustmentDeg = 0f;
+            float wristSeedDeltaDeg = 0f;
             int shoulderIterations = 0;
             bool shoulderRomLimited = false;
             if (hasShoulderCalibration)
@@ -311,6 +352,92 @@ namespace Neuralife.VirtualHand.UpperLimb
             UpperLimbJointAngles target = mappedJoints;
             target.elbowFlexionDeg += elbowFlexionDeltaDeg;
             target.forearmPronationDeg += runtimeForearmPronationDeltaDeg;
+            bool wristMapped = false;
+            if (hasWristCalibration)
+            {
+                if (!currentFrames.hand.TryGetDeltaFrom(
+                        neutralHandFrame, out Quaternion handDeltaBody, out error))
+                    return false;
+
+                // Remove common forearm motion before mapping the hand. Convert the
+                // remaining relative rotation through the neutral source and avatar
+                // forearm bases so wrist FE/RU remain independent of forearm pronation.
+                Quaternion wristMotionSourceBody =
+                    (Quaternion.Inverse(forearmDeltaBody) * handDeltaBody).normalized;
+                Quaternion wristMotionSourceLocal =
+                    (Quaternion.Inverse(neutralSourceForearmRotationBody) *
+                     wristMotionSourceBody * neutralSourceForearmRotationBody).normalized;
+                Quaternion sourceToAvatarForearm =
+                    (Quaternion.Inverse(neutralAvatarForearmRotationBody) *
+                     neutralSourceForearmRotationBody).normalized;
+                Quaternion wristMotionAvatarLocal =
+                    (sourceToAvatarForearm * wristMotionSourceLocal *
+                     Quaternion.Inverse(sourceToAvatarForearm)).normalized;
+
+                UpperLimbJointAngles wristSeed = target;
+                wristSeed.wristFlexionDeg = shoulderContinuitySeed.wristFlexionDeg;
+                wristSeed.wristDeviationDeg = shoulderContinuitySeed.wristDeviationDeg;
+                UpperLimbJointAngles checkedWristSeed = shoulderRomProfile.Clamp(
+                    wristSeed, out bool wristSeedWasClamped);
+                if (wristSeedWasClamped || !checkedWristSeed.ApproximatelyEquals(wristSeed, 0.0001f) ||
+                    !UpperLimbKinematics.TryForward(shoulderGeometry, wristSeed, shoulderRomProfile,
+                        out UpperLimbKinematicPose currentAvatarPose, out bool avatarPoseClamped) ||
+                    avatarPoseClamped)
+                {
+                    error = "The mapped shoulder/elbow/forearm state or wrist continuity seed is outside the calibrated avatar ROM.";
+                    return false;
+                }
+
+                Quaternion avatarNeutralForearmToWrist =
+                    (Quaternion.Inverse(neutralAvatarForearmRotationBody) *
+                     neutralAvatarWristRotationBody).normalized;
+                Quaternion targetWristRotationBody =
+                    (currentAvatarPose.forearmRotationBody * wristMotionAvatarLocal *
+                     avatarNeutralForearmToWrist).normalized;
+                UpperLimbWristOrientationMapResult mappedWrist =
+                    UpperLimbKinematics.DecomposeWristOrientation(
+                        shoulderGeometry, shoulderRomProfile, wristSeed,
+                        targetWristRotationBody);
+                wristOrientationResidualDeg = mappedWrist.orientationResidualDeg;
+                if (!mappedWrist.IsConverged)
+                {
+                    error = "The anatomical wrist orientation is singular, outside calibrated ROM, or did not converge.";
+                    return false;
+                }
+
+                wristForearmPronationAdjustmentDeg = Mathf.DeltaAngle(
+                    target.forearmPronationDeg, mappedWrist.jointAngles.forearmPronationDeg);
+                if (Mathf.Abs(wristForearmPronationAdjustmentDeg) > 0.5f)
+                {
+                    error = "The wrist orientation fit would change forearm pronation by " +
+                            wristForearmPronationAdjustmentDeg.ToString("F3") +
+                            " degrees, exceeding the 0.5-degree wrist/forearm decoupling tolerance.";
+                    return false;
+                }
+
+                target.wristFlexionDeg = mappedWrist.jointAngles.wristFlexionDeg;
+                target.wristDeviationDeg = mappedWrist.jointAngles.wristDeviationDeg;
+                if (!UpperLimbKinematics.TryForward(shoulderGeometry, target, shoulderRomProfile,
+                        out UpperLimbKinematicPose mappedWristPose, out bool wristPoseClamped) ||
+                    wristPoseClamped)
+                {
+                    error = "The separated wrist channels do not produce a valid avatar pose inside the calibrated ROM.";
+                    return false;
+                }
+                wristOrientationResidualDeg = Quaternion.Angle(
+                    targetWristRotationBody, mappedWristPose.wristRotationBody);
+                if (!IsFinite(wristOrientationResidualDeg) || wristOrientationResidualDeg > 0.5f)
+                {
+                    error = "The wrist FE/RU channels do not reproduce the requested anatomical wrist orientation without changing forearm pronation.";
+                    return false;
+                }
+                wristFlexionDeltaDeg = target.wristFlexionDeg - neutralJointAngles.wristFlexionDeg;
+                wristDeviationDeltaDeg = target.wristDeviationDeg - neutralJointAngles.wristDeviationDeg;
+                wristSeedDeltaDeg = Mathf.Max(
+                    Mathf.Abs(target.wristFlexionDeg - wristSeed.wristFlexionDeg),
+                    Mathf.Abs(target.wristDeviationDeg - wristSeed.wristDeviationDeg));
+                wristMapped = true;
+            }
             if (!target.IsFinite || !IsFinite(carryingAngleResidualDeg) ||
                 !IsFinite(forearmNonAxialResidualDeg))
             {
@@ -326,9 +453,15 @@ namespace Neuralife.VirtualHand.UpperLimb
                 shoulderOrientationResidualDeg = shoulderResidualDeg,
                 shoulderJacobianRankMetric = shoulderRankMetric,
                 shoulderSeedDeltaDeg = shoulderSeedDeltaDeg,
+                wristFlexionDeltaDeg = wristFlexionDeltaDeg,
+                wristDeviationDeltaDeg = wristDeviationDeltaDeg,
+                wristOrientationResidualDeg = wristOrientationResidualDeg,
+                wristForearmPronationAdjustmentDeg = wristForearmPronationAdjustmentDeg,
+                wristSeedDeltaDeg = wristSeedDeltaDeg,
                 shoulderSolverIterations = shoulderIterations,
                 shoulderMapped = shoulderMapped,
                 shoulderRomLimited = shoulderRomLimited,
+                wristMapped = wristMapped,
                 elbowFlexionDeltaDeg = elbowFlexionDeltaDeg,
                 forearmPronationDeltaDeg = forearmPronationDeltaDeg,
                 runtimeForearmPronationDeltaDeg = runtimeForearmPronationDeltaDeg,
@@ -357,8 +490,8 @@ namespace Neuralife.VirtualHand.UpperLimb
 
         /// <summary>
         /// Creates a versioned input frame using a caller-supplied previous state
-        /// as the shoulder inverse-fit seed. Preserve the caller's stream clock,
-        /// epoch, revision, and timestamp in the emitted frame.
+        /// as the shoulder and optional wrist inverse-fit seed. Preserve the
+        /// caller's stream clock, epoch, revision, and timestamp in the emitted frame.
         /// </summary>
         public bool TryCreateJointInputFrame(
             UpperLimbAnatomicalFrameSet currentFrames,

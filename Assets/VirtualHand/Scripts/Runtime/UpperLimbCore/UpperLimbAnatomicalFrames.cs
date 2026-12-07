@@ -20,7 +20,11 @@ namespace Neuralife.VirtualHand.UpperLimb
         EL = 10,
         EM = 11,
         RS = 12,
-        US = 13
+        US = 13,
+        MC2HeadCenter = 14,
+        MC3HeadCenter = 15,
+        MC3BaseMidpoint = 16,
+        MC5HeadCenter = 17
     }
 
     [Serializable]
@@ -41,7 +45,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         public const string ExpectedBodyFrameConventionId =
             "pelvis-origin/metres/+X-wearer-right/+Y-up/+Z-forward";
 
-        public int schemaVersion = 1;
+        public int schemaVersion = 2;
         public SeatedHandSide side;
         public UpperLimbAxisCalibrationProvenance provenance;
         public string calibrationId;
@@ -58,7 +62,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         public bool TryValidate(out string error)
         {
             error = null;
-            if (schemaVersion != 1)
+            if (schemaVersion != 1 && schemaVersion != 2)
             {
                 error = "Unsupported anatomical landmark schema version.";
                 return false;
@@ -112,6 +116,11 @@ namespace Neuralife.VirtualHand.UpperLimb
                     error = "An observation contains an unknown anatomical landmark ID.";
                     return false;
                 }
+                if (schemaVersion == 1 && landmarks[i].id > UpperLimbAnatomicalLandmarkId.US)
+                {
+                    error = "Hand landmarks require anatomical landmark schema version 2.";
+                    return false;
+                }
                 for (int j = 0; j < i; j++)
                 {
                     if (landmarks[j].id == landmarks[i].id)
@@ -124,6 +133,33 @@ namespace Neuralife.VirtualHand.UpperLimb
                 {
                     error = "Landmark " + landmarks[i].id + " contains a non-finite position.";
                     return false;
+                }
+            }
+            if (schemaVersion == 2)
+            {
+                UpperLimbAnatomicalLandmarkId[] requiredHandLandmarks =
+                {
+                    UpperLimbAnatomicalLandmarkId.MC2HeadCenter,
+                    UpperLimbAnatomicalLandmarkId.MC3HeadCenter,
+                    UpperLimbAnatomicalLandmarkId.MC3BaseMidpoint,
+                    UpperLimbAnatomicalLandmarkId.MC5HeadCenter
+                };
+                for (int i = 0; i < requiredHandLandmarks.Length; i++)
+                {
+                    bool found = false;
+                    for (int j = 0; j < landmarks.Length; j++)
+                    {
+                        if (landmarks[j].id != requiredHandLandmarks[i])
+                            continue;
+                        found = landmarks[j].isValid;
+                        break;
+                    }
+                    if (!found)
+                    {
+                        error = "Schema version 2 requires valid hand landmark " +
+                                requiredHandLandmarks[i] + ".";
+                        return false;
+                    }
                 }
             }
             return true;
@@ -233,6 +269,19 @@ namespace Neuralife.VirtualHand.UpperLimb
         }
 
         /// <summary>
+        /// Returns the proper quaternion used for relative-rotation calculations.
+        /// Left-handed ISB frames retain their anatomical X/Y axes and use a fixed
+        /// Z reflection, matching the delta calculation below.
+        /// </summary>
+        public bool TryGetProperRotationBody(out Quaternion rotationBody)
+        {
+            rotationBody = Quaternion.identity;
+            if (!IsValid || !TryGetProperQuaternion(this, out rotationBody))
+                return false;
+            return IsFinite(rotationBody);
+        }
+
+        /// <summary>
         /// Computes the proper body-space rotation from a reference anatomical frame
         /// to this frame. A fixed Z-axis reflection is applied to both frames when
         /// their convention is left-handed; the relative rotation remains proper.
@@ -313,8 +362,11 @@ namespace Neuralife.VirtualHand.UpperLimb
         public UpperLimbAnatomicalSegmentFrame humerusOption1;
         public UpperLimbAnatomicalSegmentFrame humerus;
         public UpperLimbAnatomicalSegmentFrame forearm;
+        public bool hasHandFrame;
+        public UpperLimbAnatomicalSegmentFrame hand;
 
-        public bool IsValid => schemaVersion == 2 &&
+        public bool IsValid => (schemaVersion == 2 || schemaVersion == 3) &&
+            (schemaVersion == 2 && !hasHandFrame || schemaVersion == 3 && hasHandFrame && hand.IsValid) &&
             (side == SeatedHandSide.Left || side == SeatedHandSide.Right) &&
             !string.IsNullOrWhiteSpace(calibrationId) && !string.IsNullOrWhiteSpace(sourceId) &&
             !string.IsNullOrWhiteSpace(sourceFrameId) && !string.IsNullOrWhiteSpace(calibrationPoseId) &&
@@ -470,7 +522,8 @@ namespace Neuralife.VirtualHand.UpperLimb
 
     /// <summary>
     /// Builds the right-side ISB Part II thorax, clavicle, scapula, both humerus
-    /// coordinate-system options, and forearm segment axes from a sourced 3-D landmark capture. Left captures
+    /// coordinate-system options, forearm, and (for landmark schema v2) third-metacarpal
+    /// hand frame from a sourced 3-D landmark capture. Left captures
     /// are mirrored into the canonical right-side definition, then the resulting
     /// axes are reflected back into the pelvis body frame. No joint angles or ROM
     /// are inferred here.
@@ -484,6 +537,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         const string HumerusOption1FrameId = "ISB.Wu2005.PartII.Humerus.Option1";
         const string HumerusFrameId = "ISB.Wu2005.PartII.Humerus.Option2";
         const string ForearmFrameId = "ISB.Wu2005.PartII.Forearm";
+        const string HandFrameId = "ISB.Wu2005.PartII.Hand.Metacarpal3";
 
         public static bool TryBuild(
             UpperLimbAnatomicalLandmarkSet landmarks,
@@ -517,6 +571,21 @@ namespace Neuralife.VirtualHand.UpperLimb
                 !TryGetCanonical(landmarks, UpperLimbAnatomicalLandmarkId.US, out Vector3 us, out error))
                 return false;
 
+            UpperLimbAnatomicalSegmentFrame hand = default;
+            bool hasHandFrame = landmarks.schemaVersion == 2;
+            if (hasHandFrame &&
+                (!TryGetCanonical(landmarks, UpperLimbAnatomicalLandmarkId.MC2HeadCenter,
+                    out Vector3 mc2Head, out error) ||
+                 !TryGetCanonical(landmarks, UpperLimbAnatomicalLandmarkId.MC3HeadCenter,
+                    out Vector3 mc3Head, out error) ||
+                 !TryGetCanonical(landmarks, UpperLimbAnatomicalLandmarkId.MC3BaseMidpoint,
+                    out Vector3 mc3Base, out error) ||
+                 !TryGetCanonical(landmarks, UpperLimbAnatomicalLandmarkId.MC5HeadCenter,
+                    out Vector3 mc5Head, out error) ||
+                 !TryBuildHand(mc2Head, mc3Head, mc3Base, mc5Head,
+                    out hand, out error)))
+                return false;
+
             Vector3 elbowCenter = (el + em) * 0.5f;
             if (!TryBuildThorax(ij, c7, t8, px, out UpperLimbAnatomicalSegmentFrame thorax, out error) ||
                 !TryBuildClavicle(sc, ac, thorax, out UpperLimbAnatomicalSegmentFrame clavicle, out error) ||
@@ -538,11 +607,13 @@ namespace Neuralife.VirtualHand.UpperLimb
                 humerusOption1 = ReflectToBody(humerusOption1);
                 humerus = ReflectToBody(humerus);
                 forearm = ReflectToBody(forearm);
+                if (hasHandFrame)
+                    hand = ReflectToBody(hand);
             }
 
             frames = new UpperLimbAnatomicalFrameSet
             {
-                schemaVersion = 2,
+                schemaVersion = hasHandFrame ? 3 : 2,
                 side = landmarks.side,
                 calibrationId = landmarks.calibrationId.Trim(),
                 sourceId = landmarks.sourceId.Trim(),
@@ -557,7 +628,9 @@ namespace Neuralife.VirtualHand.UpperLimb
                 scapula = scapula,
                 humerusOption1 = humerusOption1,
                 humerus = humerus,
-                forearm = forearm
+                forearm = forearm,
+                hasHandFrame = hasHandFrame,
+                hand = hand
             };
             if (!frames.IsValid)
             {
@@ -646,6 +719,20 @@ namespace Neuralife.VirtualHand.UpperLimb
                 !TryOrient(Vector3.Cross(y, x), Vector3.right, out Vector3 z))
                 return Fail(ForearmFrameId, out frame, out error);
             return MakeFrame(ForearmFrameId, us, x, y, z, out frame, out error);
+        }
+
+        static bool TryBuildHand(Vector3 mc2Head, Vector3 mc3Head, Vector3 mc3Base,
+            Vector3 mc5Head, out UpperLimbAnatomicalSegmentFrame frame, out string error)
+        {
+            frame = default;
+            if (!TryDirection(mc3Base - mc3Head, out Vector3 y) ||
+                !TryDirection(Vector3.ProjectOnPlane(mc2Head - mc5Head, y), out Vector3 z))
+                return Fail(HandFrameId, out frame, out error);
+            Vector3 xCandidate = Vector3.Cross(z, y);
+            if (!TryDirection(xCandidate, out Vector3 x))
+                return Fail(HandFrameId, out frame, out error);
+            Vector3 origin = (mc3Base + mc3Head) * 0.5f;
+            return MakeFrame(HandFrameId, origin, x, y, z, out frame, out error);
         }
 
         static bool TryGetCanonical(UpperLimbAnatomicalLandmarkSet landmarks,

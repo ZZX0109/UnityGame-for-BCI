@@ -25,6 +25,8 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsTrue(frames.IsValid);
             Assert.AreEqual(landmarks.calibrationId, frames.calibrationId);
             Assert.AreEqual(landmarks.sourceFrameId, frames.sourceFrameId);
+            Assert.AreEqual(3, frames.schemaVersion);
+            Assert.IsTrue(frames.hasHandFrame);
             Assert.AreEqual(UpperLimbAxisCalibrationProvenance.ManualEdit, frames.provenance);
             Assert.IsTrue(frames.syntheticFixture);
             Assert.AreEqual(35.5f, frames.humerusForearmReferenceAngleDeg, 1f,
@@ -37,6 +39,13 @@ namespace Neuralife.VirtualHand.Tests
             AssertFrameAxes(frames.humerusOption1);
             AssertFrameAxes(frames.humerus);
             AssertFrameAxes(frames.forearm);
+            AssertFrameAxes(frames.hand);
+            Assert.That(Vector3.Dot(frames.hand.axisYBody, Vector3.up), Is.GreaterThan(0.8f),
+                "The third-metacarpal Y axis must point proximally.");
+            Assert.That(Vector3.Dot(frames.hand.axisZBody, Vector3.right), Is.GreaterThan(0.8f),
+                "The third-metacarpal Z axis must point radially on the right side.");
+            Assert.That(Vector3.Dot(frames.hand.axisXBody, Vector3.forward), Is.GreaterThan(0.8f),
+                "The third-metacarpal X axis must point volarly in the neutral fixture.");
             Assert.AreEqual(UpperLimbFrameHandedness.LeftHanded, frames.thorax.handedness);
             Assert.IsFalse(frames.thorax.TryGetQuaternionBody(out _),
                 "An improper anatomical basis must not be silently represented by a quaternion.");
@@ -61,10 +70,12 @@ namespace Neuralife.VirtualHand.Tests
             AssertMirrored(rightFrames.humerusOption1, leftFrames.humerusOption1);
             AssertMirrored(rightFrames.humerus, leftFrames.humerus);
             AssertMirrored(rightFrames.forearm, leftFrames.forearm);
+            AssertMirrored(rightFrames.hand, leftFrames.hand);
             Assert.AreEqual(rightFrames.humerusForearmReferenceAngleDeg,
                 leftFrames.humerusForearmReferenceAngleDeg, 0.001f);
             Assert.AreEqual(UpperLimbFrameHandedness.LeftHanded, rightFrames.humerus.handedness);
             Assert.AreEqual(UpperLimbFrameHandedness.RightHanded, leftFrames.humerus.handedness);
+            Assert.AreNotEqual(rightFrames.hand.handedness, leftFrames.hand.handedness);
             Assert.IsTrue(leftFrames.humerus.TryGetQuaternionBody(out _));
         }
 
@@ -89,7 +100,36 @@ namespace Neuralife.VirtualHand.Tests
                 AssertFrameDelta(expected, movedFrames.humerusOption1, neutralFrames.humerusOption1);
                 AssertFrameDelta(expected, movedFrames.humerus, neutralFrames.humerus);
                 AssertFrameDelta(expected, movedFrames.forearm, neutralFrames.forearm);
+                AssertFrameDelta(expected, movedFrames.hand, neutralFrames.hand);
             }
+        }
+
+        [Test]
+        public void LegacyLandmarkSchemaRemainsUsableWithoutHandFrameAndSchemaTwoRequiresAllHandMarkers()
+        {
+            UpperLimbAnatomicalLandmarkSet legacy = CreateFixture(
+                SeatedHandSide.Right, Quaternion.identity, Vector3.zero);
+            legacy.schemaVersion = 1;
+            Array.Resize(ref legacy.landmarks, 14);
+            Assert.IsTrue(legacy.TryValidate(out string legacyError), legacyError);
+            Assert.IsTrue(UpperLimbAnatomicalFrameBuilder.TryBuild(
+                legacy, out UpperLimbAnatomicalFrameSet legacyFrames, out string legacyBuildError),
+                legacyBuildError);
+            Assert.AreEqual(2, legacyFrames.schemaVersion);
+            Assert.IsFalse(legacyFrames.hasHandFrame);
+
+            UpperLimbAnatomicalLandmarkSet incomplete = CreateFixture(
+                SeatedHandSide.Right, Quaternion.identity, Vector3.zero);
+            for (int i = 0; i < incomplete.landmarks.Length; i++)
+            {
+                if (incomplete.landmarks[i].id != UpperLimbAnatomicalLandmarkId.MC5HeadCenter)
+                    continue;
+                UpperLimbAnatomicalLandmarkObservation observation = incomplete.landmarks[i];
+                observation.isValid = false;
+                incomplete.landmarks[i] = observation;
+            }
+            Assert.IsFalse(incomplete.TryValidate(out string incompleteError));
+            StringAssert.Contains("MC5HeadCenter", incompleteError);
         }
 
         [Test]
@@ -455,6 +495,118 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void AnatomicalWristMapperSeparatesFlexionDeviationFromForearmPronationForBothSides()
+        {
+            foreach (SeatedHandSide side in new[] { SeatedHandSide.Left, SeatedHandSide.Right })
+            {
+                UpperLimbAnatomicalFrameSet neutralFrames = BuildFrames(side);
+                UpperLimbArmGeometry geometry = UpperLimbArmGeometry.CreateLaboratoryDefault(
+                    side, new Vector3(side == SeatedHandSide.Right ? 0.2f : -0.2f, 1.2f, 0f));
+                UpperLimbRomProfile rom = UpperLimbRomProfile.LabDefault;
+                var neutral = new UpperLimbJointAngles
+                {
+                    shoulderFlexionDeg = 0f,
+                    shoulderAbductionDeg = 0f,
+                    shoulderRotationDeg = 0f,
+                    elbowFlexionDeg = 0f,
+                    forearmPronationDeg = 0f,
+                    wristFlexionDeg = 5f,
+                    wristDeviationDeg = -3f
+                };
+                UpperLimbJointAngles requested = neutral;
+                requested.wristFlexionDeg = 24f;
+                requested.wristDeviationDeg = 9f;
+                Assert.IsTrue(UpperLimbKinematics.TryForward(geometry, neutral, rom,
+                    out UpperLimbKinematicPose neutralPose, out bool neutralClamped));
+                Assert.IsFalse(neutralClamped);
+                Assert.IsTrue(UpperLimbKinematics.TryForward(geometry, requested, rom,
+                    out UpperLimbKinematicPose requestedPose, out bool requestedClamped));
+                Assert.IsFalse(requestedClamped);
+
+                Quaternion upperDelta = requestedPose.upperArmRotationBody *
+                    Quaternion.Inverse(neutralPose.upperArmRotationBody);
+                Quaternion forearmDelta = requestedPose.forearmRotationBody *
+                    Quaternion.Inverse(neutralPose.forearmRotationBody);
+                Quaternion handDelta = requestedPose.wristRotationBody *
+                    Quaternion.Inverse(neutralPose.wristRotationBody);
+                UpperLimbAnatomicalFrameSet currentFrames = CreateKinematicMotion(
+                    neutralFrames, upperDelta, forearmDelta, handDelta);
+                Assert.IsTrue(UpperLimbAnatomicalElbowCalibration.TryCreate(
+                    neutralFrames, neutral, geometry, rom,
+                    out UpperLimbAnatomicalElbowCalibration calibration, out string calibrationError),
+                    calibrationError);
+                Assert.IsTrue(calibration.hasWristCalibration);
+                Assert.IsTrue(calibration.TryMap(currentFrames, neutral,
+                    out UpperLimbAnatomicalElbowMapResult mapped, out string mapError), mapError);
+
+                Assert.IsTrue(mapped.wristMapped);
+                Assert.That(mapped.jointAngles.forearmPronationDeg,
+                    Is.EqualTo(neutral.forearmPronationDeg).Within(0.1f));
+                Assert.That(mapped.jointAngles.wristFlexionDeg,
+                    Is.EqualTo(requested.wristFlexionDeg).Within(0.5f));
+                Assert.That(mapped.jointAngles.wristDeviationDeg,
+                    Is.EqualTo(requested.wristDeviationDeg).Within(0.5f));
+                Assert.That(mapped.wristOrientationResidualDeg, Is.LessThanOrEqualTo(0.15f));
+                Assert.That(Mathf.Abs(mapped.wristForearmPronationAdjustmentDeg), Is.LessThan(0.5f));
+                Assert.That(mapped.carryingAngleResidualDeg, Is.LessThanOrEqualTo(0.25f));
+                Assert.That(mapped.forearmNonAxialResidualDeg, Is.LessThanOrEqualTo(0.25f));
+
+                UpperLimbAnatomicalFrameSet missingHand = currentFrames;
+                missingHand.schemaVersion = 2;
+                missingHand.hasHandFrame = false;
+                Assert.IsFalse(calibration.TryMap(missingHand, neutral, out _, out string missingHandError));
+                StringAssert.Contains("hand frame is required", missingHandError);
+
+                UpperLimbAnatomicalFrameSet pronationOnlyFrames = CreateKnownElbowMotion(
+                    neutralFrames, 0f, 0f, 15f);
+                Assert.IsTrue(calibration.TryMap(pronationOnlyFrames, neutral,
+                    out UpperLimbAnatomicalElbowMapResult pronationOnly, out string pronationError),
+                    pronationError);
+                Assert.IsTrue(pronationOnly.wristMapped);
+                Assert.That(pronationOnly.jointAngles.wristFlexionDeg,
+                    Is.EqualTo(neutral.wristFlexionDeg).Within(0.1f));
+                Assert.That(pronationOnly.jointAngles.wristDeviationDeg,
+                    Is.EqualTo(neutral.wristDeviationDeg).Within(0.1f));
+                Assert.That(Mathf.Abs(pronationOnly.wristForearmPronationAdjustmentDeg), Is.LessThan(0.5f));
+                Assert.That(Mathf.Abs(pronationOnly.forearmPronationDeltaDeg),
+                    Is.GreaterThan(5f));
+            }
+        }
+
+        [Test]
+        public void AnatomicalWristMapperRejectsTargetsOutsideSuppliedRom()
+        {
+            SeatedHandSide side = SeatedHandSide.Right;
+            UpperLimbAnatomicalFrameSet neutralFrames = BuildFrames(side);
+            UpperLimbArmGeometry geometry = UpperLimbArmGeometry.CreateLaboratoryDefault(
+                side, new Vector3(0.2f, 1.2f, 0f));
+            UpperLimbRomProfile wideRom = UpperLimbRomProfile.LabDefault;
+            UpperLimbRomProfile narrowRom = wideRom;
+            narrowRom.wristFlexion = new UpperLimbAngleRange(-8f, 8f);
+            UpperLimbJointAngles neutral = default;
+            UpperLimbJointAngles unreachable = neutral;
+            unreachable.wristFlexionDeg = 36f;
+            Assert.IsTrue(UpperLimbKinematics.TryForward(geometry, neutral, wideRom,
+                out UpperLimbKinematicPose neutralPose, out bool neutralClamped));
+            Assert.IsFalse(neutralClamped);
+            Assert.IsTrue(UpperLimbKinematics.TryForward(geometry, unreachable, wideRom,
+                out UpperLimbKinematicPose unreachablePose, out bool unreachableClamped));
+            Assert.IsFalse(unreachableClamped);
+
+            UpperLimbAnatomicalFrameSet currentFrames = CreateKinematicMotion(
+                neutralFrames, Quaternion.identity, Quaternion.identity,
+                unreachablePose.wristRotationBody * Quaternion.Inverse(neutralPose.wristRotationBody));
+            Assert.IsTrue(UpperLimbAnatomicalElbowCalibration.TryCreate(
+                neutralFrames, neutral, geometry, narrowRom,
+                out UpperLimbAnatomicalElbowCalibration calibration, out string calibrationError),
+                calibrationError);
+            Assert.IsFalse(calibration.TryMap(currentFrames, neutral,
+                out _, out string mapError));
+            Assert.IsTrue(mapError.Contains("outside calibrated ROM") || mapError.Contains("forearm pronation"),
+                mapError);
+        }
+
+        [Test]
         public void AnatomicalElbowMapperRejectsMismatchedSourcesAndSingularFlexionAxes()
         {
             Assert.IsTrue(UpperLimbAnatomicalFrameBuilder.TryBuild(
@@ -556,7 +708,38 @@ namespace Neuralife.VirtualHand.Tests
                 scapula = neutralFrames.scapula,
                 humerusOption1 = RotateFrame(neutralFrames.humerusOption1, humerusRotation),
                 humerus = RotateFrame(neutralFrames.humerus, humerusRotation),
-                forearm = RotateFrame(neutralFrames.forearm, humerusRotation)
+                forearm = RotateFrame(neutralFrames.forearm, humerusRotation),
+                hasHandFrame = neutralFrames.hasHandFrame,
+                hand = RotateFrame(neutralFrames.hand, humerusRotation)
+            };
+        }
+
+        static UpperLimbAnatomicalFrameSet CreateKinematicMotion(
+            UpperLimbAnatomicalFrameSet neutralFrames,
+            Quaternion humerusRotation,
+            Quaternion forearmRotation,
+            Quaternion handRotation)
+        {
+            return new UpperLimbAnatomicalFrameSet
+            {
+                schemaVersion = neutralFrames.schemaVersion,
+                side = neutralFrames.side,
+                calibrationId = neutralFrames.calibrationId,
+                sourceId = neutralFrames.sourceId,
+                sourceFrameId = neutralFrames.sourceFrameId,
+                calibrationPoseId = neutralFrames.calibrationPoseId,
+                evidenceReference = neutralFrames.evidenceReference,
+                provenance = neutralFrames.provenance,
+                syntheticFixture = neutralFrames.syntheticFixture,
+                humerusForearmReferenceAngleDeg = neutralFrames.humerusForearmReferenceAngleDeg,
+                thorax = neutralFrames.thorax,
+                clavicle = neutralFrames.clavicle,
+                scapula = neutralFrames.scapula,
+                humerusOption1 = RotateFrame(neutralFrames.humerusOption1, humerusRotation),
+                humerus = RotateFrame(neutralFrames.humerus, humerusRotation),
+                forearm = RotateFrame(neutralFrames.forearm, forearmRotation),
+                hasHandFrame = neutralFrames.hasHandFrame,
+                hand = RotateFrame(neutralFrames.hand, handRotation)
             };
         }
 
@@ -597,7 +780,9 @@ namespace Neuralife.VirtualHand.Tests
                 scapula = neutralFrames.scapula,
                 humerusOption1 = RotateFrame(neutralFrames.humerusOption1, commonHumerusRotation),
                 humerus = RotateFrame(neutralFrames.humerus, commonHumerusRotation),
-                forearm = RotateFrame(neutralFrames.forearm, forearmMotion)
+                forearm = RotateFrame(neutralFrames.forearm, forearmMotion),
+                hasHandFrame = neutralFrames.hasHandFrame,
+                hand = RotateFrame(neutralFrames.hand, forearmMotion)
             };
         }
 
@@ -629,7 +814,11 @@ namespace Neuralife.VirtualHand.Tests
                 new Vector3(0.27f, 1.08f, 0.06f), // EL
                 new Vector3(0.23f, 1.08f, 0.06f), // EM
                 new Vector3(0.28f, 1.02f, 0.11f), // RS
-                new Vector3(0.24f, 1.02f, 0.1f) // US
+                new Vector3(0.24f, 1.02f, 0.1f), // US
+                new Vector3(0.31f, 0.94f, 0.14f), // MC2 head center
+                new Vector3(0.26f, 0.94f, 0.14f), // MC3 head center
+                new Vector3(0.26f, 1.02f, 0.10f), // MC3 base midpoint
+                new Vector3(0.21f, 0.94f, 0.14f) // MC5 head center
             };
             var observations = new UpperLimbAnatomicalLandmarkObservation[pointsBodyM.Length];
             Quaternion bodyToSource = Quaternion.Inverse(sourceToBody);
@@ -653,6 +842,7 @@ namespace Neuralife.VirtualHand.Tests
 
             return new UpperLimbAnatomicalLandmarkSet
             {
+                schemaVersion = 2,
                 side = side,
                 provenance = UpperLimbAxisCalibrationProvenance.ManualEdit,
                 calibrationId = "B2.AnatomicalFrames.SyntheticFixture",
