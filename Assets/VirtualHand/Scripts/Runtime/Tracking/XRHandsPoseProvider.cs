@@ -157,6 +157,8 @@ namespace Neuralife.VirtualHand
         private readonly float[] _leftLastControls = new float[20];
         private readonly float[] _rightLastControls = new float[20];
         private bool _leftControlsValid, _rightControlsValid;
+        private HandJointRetargetingMode _leftLastRetargetingMode;
+        private HandJointRetargetingMode _rightLastRetargetingMode;
 
         /// <summary>Whether the latest submitted public payload for the side passed the bridge.</summary>
         public bool IsPayloadValid(SeatedHandSide side)
@@ -218,18 +220,33 @@ namespace Neuralife.VirtualHand
             }
 
             var controls = new float[20];
-            var fallback = _source == null || !Finite(Stream(side).LastAccepted) ? null
-                : side == SeatedHandSide.Left ? _leftLastControls : _rightLastControls;
+            bool havePrevious;
+            if (_source == null)
+                havePrevious = side == SeatedHandSide.Left
+                    ? _leftControlsValid : _rightControlsValid;
+            else
+                havePrevious = Finite(Stream(side).LastAccepted);
+            var last = side == SeatedHandSide.Left ? _leftLastControls : _rightLastControls;
+            var lastMode = side == SeatedHandSide.Left
+                ? _leftLastRetargetingMode : _rightLastRetargetingMode;
+            var fallback = havePrevious && lastMode == retargetingMode ? last : null;
             if (retargetingMode == HandJointRetargetingMode.IndependentJointAngles)
                 HandJointRetargeter.FillIndependentControls(controls, poses, validity, fallback);
             else
                 HandJointRetargeter.FillControls(controls, poses, validity, fallback);
             SetCalibratedPose(side, controls);
 
-            var last = side == SeatedHandSide.Left ? _leftLastControls : _rightLastControls;
             Array.Copy(controls, last, 20);
-            if (side == SeatedHandSide.Left) _leftControlsValid = true;
-            else _rightControlsValid = true;
+            if (side == SeatedHandSide.Left)
+            {
+                _leftControlsValid = true;
+                _leftLastRetargetingMode = retargetingMode;
+            }
+            else
+            {
+                _rightControlsValid = true;
+                _rightLastRetargetingMode = retargetingMode;
+            }
             return true;
         }
 

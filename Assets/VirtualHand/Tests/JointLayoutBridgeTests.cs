@@ -288,6 +288,55 @@ namespace Neuralife.VirtualHand.Tests
             return poses;
         }
 
+        static Pose[] AnatomicalHandPoses()
+        {
+            var poses = new Pose[26];
+            SetPose(poses, 1, new Vector3(0f, 0f, 0f));
+            SetPose(poses, 2, new Vector3(0f, 1f, 0f));
+            SetPose(poses, 3, new Vector3(-0.5f, 2f, 0f));
+            SetPose(poses, 4, new Vector3(-1f, 3f, 0f));
+            SetPose(poses, 5, new Vector3(-1.5f, 4f, 0f));
+            SetPose(poses, 6, new Vector3(-2f, 5f, 0f));
+            SetFinger(poses, 7, -0.35f);
+            SetFinger(poses, 12, 0f);
+            SetFinger(poses, 17, 0.35f);
+            SetFinger(poses, 22, 0.7f);
+            return poses;
+        }
+
+        static void SetFinger(Pose[] poses, int firstId, float x)
+        {
+            for (int joint = 0; joint < 5; joint++)
+                SetPose(poses, firstId + joint, new Vector3(x, 1.7f + joint, 0f));
+        }
+
+        static void SetPose(Pose[] poses, int officialId, Vector3 position)
+        {
+            poses[officialId - 1] = new Pose(position, Quaternion.identity);
+        }
+
+        static void BendIndexPip(Pose[] poses, float angleDeg)
+        {
+            Vector3 palmNormal = Vector3.Cross(
+                poses[(int)TrackedJoint.MiddleMetacarpal - 1].position -
+                    poses[(int)TrackedJoint.Palm - 1].position,
+                poses[(int)TrackedJoint.LittleMetacarpal - 1].position -
+                    poses[(int)TrackedJoint.IndexMetacarpal - 1].position).normalized;
+            Vector3 incoming = poses[(int)TrackedJoint.IndexIntermediate - 1].position -
+                               poses[(int)TrackedJoint.IndexProximal - 1].position;
+            Vector3 flexionAxis = Vector3.Cross(palmNormal, incoming.normalized).normalized;
+            Vector3 pivot = poses[(int)TrackedJoint.IndexIntermediate - 1].position;
+            Quaternion bend = Quaternion.AngleAxis(angleDeg, flexionAxis);
+            for (int officialId = (int)TrackedJoint.IndexDistal;
+                 officialId <= (int)TrackedJoint.IndexTip; officialId++)
+            {
+                int index = officialId - 1;
+                Vector3 relative = poses[index].position - pivot;
+                poses[index] = new Pose(pivot + bend * relative,
+                                        bend * poses[index].rotation);
+            }
+        }
+
         static PublicJointSample[] TypedFrom(Pose[] poses, bool[] validity, string provenance)
             => XRHandsPoseProvider.BuildTypedPayload(
                 poses, XRHandsPoseProvider.CanonicalDeclaredIds(), validity, provenance);
@@ -435,6 +484,71 @@ namespace Neuralife.VirtualHand.Tests
             for (int i = 0; i < 20; i++)
                 Assert.AreEqual(expected[i], bentControls[i], 1e-5f,
                     "provider output must equal direct enum-indexed FillControls consumption (no slot shift, no dropped joint)");
+        }
+
+        [Test]
+        public void RuntimeIngress_IndependentMode_PreservesAcceptedControlsAcrossPartialFrame()
+        {
+            var provider = new XRHandsPoseProvider
+            {
+                retargetingMode = HandJointRetargetingMode.IndependentJointAngles
+            };
+            var poses = AnatomicalHandPoses();
+            BendIndexPip(poses, 45f);
+            var allValid = new bool[26];
+            for (int i = 0; i < allValid.Length; i++) allValid[i] = true;
+
+            Assert.IsTrue(provider.SubmitTypedJointPayload(
+                SeatedHandSide.Left, TypedFrom(poses, allValid, "independent-full-frame")));
+            var accepted = new float[20];
+            Assert.IsTrue(provider.TryGetRetargetedControls(SeatedHandSide.Left, accepted));
+            Assert.AreEqual(0.5f, accepted[5], 0.02f,
+                "the complete baseline frame must establish a non-neutral independent PIP value");
+
+            var partialValidity = new bool[26];
+            for (int i = 0; i < partialValidity.Length; i++) partialValidity[i] = true;
+            partialValidity[(int)TrackedJoint.Wrist - 1] = false;
+            partialValidity[(int)TrackedJoint.Palm - 1] = false;
+            Assert.IsTrue(provider.SubmitTypedJointPayload(
+                SeatedHandSide.Left, TypedFrom(poses, partialValidity, "independent-partial-frame")));
+
+            var afterPartial = new float[20];
+            Assert.IsTrue(provider.TryGetRetargetedControls(SeatedHandSide.Left, afterPartial));
+            for (int channel = 0; channel < accepted.Length; channel++)
+                Assert.AreEqual(accepted[channel], afterPartial[channel], 1e-6f,
+                    "a same-mode partial frame without a palm basis must preserve accepted channel " + channel);
+        }
+
+        [Test]
+        public void RuntimeIngress_RetargetingModeSwitchDoesNotReusePriorModeFallback()
+        {
+            var provider = new XRHandsPoseProvider();
+            var poses = AnatomicalHandPoses();
+            BendIndexPip(poses, 45f);
+            var allValid = new bool[26];
+            for (int i = 0; i < allValid.Length; i++) allValid[i] = true;
+
+            Assert.IsTrue(provider.SubmitTypedJointPayload(
+                SeatedHandSide.Right, TypedFrom(poses, allValid, "legacy-full-frame")));
+            var legacy = new float[20];
+            Assert.IsTrue(provider.TryGetRetargetedControls(SeatedHandSide.Right, legacy));
+            Assert.Greater(legacy[5], 0f,
+                "the baseline legacy pose must contain a non-zero finger curl");
+
+            provider.retargetingMode = HandJointRetargetingMode.IndependentJointAngles;
+            var partialValidity = new bool[26];
+            for (int i = 0; i < partialValidity.Length; i++) partialValidity[i] = true;
+            partialValidity[(int)TrackedJoint.Wrist - 1] = false;
+            partialValidity[(int)TrackedJoint.Palm - 1] = false;
+            Assert.IsTrue(provider.SubmitTypedJointPayload(
+                SeatedHandSide.Right, TypedFrom(poses, partialValidity, "independent-after-switch")));
+
+            var independent = new float[20];
+            Assert.IsTrue(provider.TryGetRetargetedControls(SeatedHandSide.Right, independent));
+            Assert.AreEqual(0f, independent[5], 1e-6f,
+                "a mode switch with no palm basis must start from Independent mode's neutral value, not the legacy fallback");
+            Assert.AreEqual(0.5f, independent[7], 1e-6f,
+                "centered spread must use the new mode's neutral value after a mode switch");
         }
 
         [Test]
