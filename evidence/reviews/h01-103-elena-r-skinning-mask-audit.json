@@ -1,5 +1,5 @@
 {
-  "schema": "neuralife.elena-gltf-skinning-mask-audit/1.0.0",
+  "schema": "neuralife.elena-gltf-skinning-audit/1.1.0",
   "source_asset": "ElenaHand_R.glb",
   "source_sha256": "3eb51d0b612fb4b5f3b63c9e32ac145be191abcfd38ca7d3c5cf4fe0a7ee2d58",
   "glb_version": 2,
@@ -30,14 +30,946 @@
       "positive_weight_vertex_count": 3154
     }
   ],
-  "wrist_joint_matches": [
+  "pulse_joint_matches": [
     {
       "slot": 1,
       "name": "pulse.R_01",
       "positive_weight_vertex_count": 2619
     }
   ],
-  "positive_weight_hand_wrist_overlap_count": 2619,
+  "positive_weight_hand_pulse_overlap_count": 2619,
+  "skin_joint_weight_coverage": [
+    {
+      "slot": 0,
+      "name": "_rootJoint",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 1,
+      "name": "pulse.R_01",
+      "positive_weight_vertex_count": 2619,
+      "weight_sum": 633.25261859
+    },
+    {
+      "slot": 2,
+      "name": "hand.R_02",
+      "positive_weight_vertex_count": 3154,
+      "weight_sum": 1648.25403529
+    },
+    {
+      "slot": 3,
+      "name": "thumb_base.R_03",
+      "positive_weight_vertex_count": 2048,
+      "weight_sum": 524.27822722
+    },
+    {
+      "slot": 4,
+      "name": "thumb_Ctrl.R_04",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 5,
+      "name": "thumb_Ctrl.R_end_049",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 6,
+      "name": "thumb_Ctrl_01.R_05",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 7,
+      "name": "thumb_Ctrl_02.R_06",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 8,
+      "name": "thumb_Ctrl_03.R_07",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 9,
+      "name": "thumb_Ctrl_03.R_end_050",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 10,
+      "name": "thumb_01.R_08",
+      "positive_weight_vertex_count": 1367,
+      "weight_sum": 421.36622214
+    },
+    {
+      "slot": 11,
+      "name": "thumb_02.R_09",
+      "positive_weight_vertex_count": 1011,
+      "weight_sum": 357.95893155
+    },
+    {
+      "slot": 12,
+      "name": "thumb_03.R_010",
+      "positive_weight_vertex_count": 1352,
+      "weight_sum": 1098.02348306
+    },
+    {
+      "slot": 13,
+      "name": "thumb_03.R_end_051",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 14,
+      "name": "hand.R.001_011",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 15,
+      "name": "index_base.R_012",
+      "positive_weight_vertex_count": 2350,
+      "weight_sum": 839.74857665
+    },
+    {
+      "slot": 16,
+      "name": "index_Ctrl.R_013",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 17,
+      "name": "index_Ctrl.R_end_00",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 18,
+      "name": "index_Ctrl_01.R_014",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 19,
+      "name": "index_Ctrl_02.R_015",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 20,
+      "name": "index_Ctrl_03.R_016",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 21,
+      "name": "index_Ctrl_03.R_end_052",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 22,
+      "name": "index_01.R_017",
+      "positive_weight_vertex_count": 1089,
+      "weight_sum": 440.75216678
+    },
+    {
+      "slot": 23,
+      "name": "index_02.R_018",
+      "positive_weight_vertex_count": 930,
+      "weight_sum": 403.58169753
+    },
+    {
+      "slot": 24,
+      "name": "index_03.R_019",
+      "positive_weight_vertex_count": 1465,
+      "weight_sum": 1261.82660846
+    },
+    {
+      "slot": 25,
+      "name": "index_03.R_end_053",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 26,
+      "name": "middle_base.R_020",
+      "positive_weight_vertex_count": 1975,
+      "weight_sum": 480.64827185
+    },
+    {
+      "slot": 27,
+      "name": "middle_Ctrl.R_021",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 28,
+      "name": "middle_Ctrl.R_end_054",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 29,
+      "name": "middle_Ctrl_01.R_022",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 30,
+      "name": "middle_Ctrl_02.R_023",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 31,
+      "name": "middle_Ctrl_03.R_024",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 32,
+      "name": "middle_Ctrl_03.R_end_055",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 33,
+      "name": "middle_01.R_025",
+      "positive_weight_vertex_count": 1221,
+      "weight_sum": 465.5743312
+    },
+    {
+      "slot": 34,
+      "name": "middle_02.R_026",
+      "positive_weight_vertex_count": 805,
+      "weight_sum": 346.77292342
+    },
+    {
+      "slot": 35,
+      "name": "middle_03.R_027",
+      "positive_weight_vertex_count": 1559,
+      "weight_sum": 1356.45127977
+    },
+    {
+      "slot": 36,
+      "name": "middle_03.R_end_056",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 37,
+      "name": "ring_base.R_028",
+      "positive_weight_vertex_count": 1922,
+      "weight_sum": 462.18900759
+    },
+    {
+      "slot": 38,
+      "name": "ring_Ctrl.R_029",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 39,
+      "name": "ring_Ctrl.R_end_057",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 40,
+      "name": "ring_Ctrl_01.R_030",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 41,
+      "name": "ring_Ctrl_02.R_031",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 42,
+      "name": "ring_Ctrl_03.R_032",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 43,
+      "name": "ring_Ctrl_03.R_end_058",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 44,
+      "name": "ring_01.R_033",
+      "positive_weight_vertex_count": 1201,
+      "weight_sum": 484.59001789
+    },
+    {
+      "slot": 45,
+      "name": "ring_02.R_034",
+      "positive_weight_vertex_count": 774,
+      "weight_sum": 355.06254955
+    },
+    {
+      "slot": 46,
+      "name": "ring_03.R_035",
+      "positive_weight_vertex_count": 1496,
+      "weight_sum": 1323.56514184
+    },
+    {
+      "slot": 47,
+      "name": "ring_03.R_end_059",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 48,
+      "name": "pinky_base.R_036",
+      "positive_weight_vertex_count": 3486,
+      "weight_sum": 1261.09800671
+    },
+    {
+      "slot": 49,
+      "name": "pinky_Ctrl.R_037",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 50,
+      "name": "pinky_Ctrl.R_end_060",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 51,
+      "name": "pinky_Ctrl_01.R_038",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 52,
+      "name": "pinky_Ctrl_02.R_039",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 53,
+      "name": "pinky_Ctrl_03.R_040",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 54,
+      "name": "pinky_Ctrl_03.R_end_061",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 55,
+      "name": "pinky_01.R_041",
+      "positive_weight_vertex_count": 1280,
+      "weight_sum": 550.9591856
+    },
+    {
+      "slot": 56,
+      "name": "pinky_02.R_042",
+      "positive_weight_vertex_count": 882,
+      "weight_sum": 371.27778349
+    },
+    {
+      "slot": 57,
+      "name": "pinky_03.R_043",
+      "positive_weight_vertex_count": 1468,
+      "weight_sum": 1242.76902556
+    },
+    {
+      "slot": 58,
+      "name": "pinky_03.R_end_062",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 59,
+      "name": "index_tip.R_044",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 60,
+      "name": "index_tip.R_end_063",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 61,
+      "name": "middle_tip.R_045",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 62,
+      "name": "middle_tip.R_end_064",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 63,
+      "name": "ring_tip.R_046",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 64,
+      "name": "ring_tip.R_end_065",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 65,
+      "name": "pinky_tip.R_047",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 66,
+      "name": "pinky_tip.R_end_066",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 67,
+      "name": "thumb_tip.R_048",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    },
+    {
+      "slot": 68,
+      "name": "thumb_tip.R_end_067",
+      "positive_weight_vertex_count": 0,
+      "weight_sum": 0
+    }
+  ],
+  "control_channel_skin_coverage": {
+    "mapping_file": "Elena_Rig_Mapping.csv",
+    "mapping_sha256": "c10d21ed42710d5a0d6e53264aa7ac034a26b82dbbc606bce6165dbffca4cbd5",
+    "binding_row_count": 42,
+    "unique_channels_by_side": {
+      "Left": 20,
+      "Right": 20
+    },
+    "unresolved_skin_joint_binding_count": 0,
+    "bindings": [
+      {
+        "hand_side": "Left",
+        "joint_id": "3:ThumbMetacarpal",
+        "control_channel": 0,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03",
+        "bone_name": "thumb_base.R_03",
+        "skin_joint_slot": 3,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 2048,
+        "direct_weight_sum": 524.27822722,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Left",
+        "joint_id": "4:ThumbProximal",
+        "control_channel": 1,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08",
+        "bone_name": "thumb_01.R_08",
+        "skin_joint_slot": 10,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 1367,
+        "direct_weight_sum": 421.36622214,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Left",
+        "joint_id": "5:ThumbDistal",
+        "control_channel": 1,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08/thumb_02.R_09",
+        "bone_name": "thumb_02.R_09",
+        "skin_joint_slot": 11,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 1011,
+        "direct_weight_sum": 357.95893155,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Left",
+        "joint_id": "6:ThumbTip",
+        "control_channel": 2,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08/thumb_02.R_09/thumb_03.R_010",
+        "bone_name": "thumb_03.R_010",
+        "skin_joint_slot": 12,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 1352,
+        "direct_weight_sum": 1098.02348306,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Left",
+        "joint_id": "3:ThumbMetacarpal",
+        "control_channel": 3,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03",
+        "bone_name": "thumb_base.R_03",
+        "skin_joint_slot": 3,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 2048,
+        "direct_weight_sum": 524.27822722,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Left",
+        "joint_id": "8:IndexProximal",
+        "control_channel": 4,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017",
+        "bone_name": "index_01.R_017",
+        "skin_joint_slot": 22,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 1089,
+        "direct_weight_sum": 440.75216678,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Left",
+        "joint_id": "9:IndexIntermediate",
+        "control_channel": 5,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017/index_02.R_018",
+        "bone_name": "index_02.R_018",
+        "skin_joint_slot": 23,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 930,
+        "direct_weight_sum": 403.58169753,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Left",
+        "joint_id": "10:IndexDistal",
+        "control_channel": 6,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017/index_02.R_018/index_03.R_019",
+        "bone_name": "index_03.R_019",
+        "skin_joint_slot": 24,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 1465,
+        "direct_weight_sum": 1261.82660846,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Left",
+        "joint_id": "8:IndexProximal",
+        "control_channel": 7,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017",
+        "bone_name": "index_01.R_017",
+        "skin_joint_slot": 22,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 1089,
+        "direct_weight_sum": 440.75216678,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Left",
+        "joint_id": "13:MiddleProximal",
+        "control_channel": 8,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025",
+        "bone_name": "middle_01.R_025",
+        "skin_joint_slot": 33,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 1221,
+        "direct_weight_sum": 465.5743312,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Left",
+        "joint_id": "14:MiddleIntermediate",
+        "control_channel": 9,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025/middle_02.R_026",
+        "bone_name": "middle_02.R_026",
+        "skin_joint_slot": 34,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 805,
+        "direct_weight_sum": 346.77292342,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Left",
+        "joint_id": "15:MiddleDistal",
+        "control_channel": 10,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025/middle_02.R_026/middle_03.R_027",
+        "bone_name": "middle_03.R_027",
+        "skin_joint_slot": 35,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 1559,
+        "direct_weight_sum": 1356.45127977,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Left",
+        "joint_id": "13:MiddleProximal",
+        "control_channel": 11,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025",
+        "bone_name": "middle_01.R_025",
+        "skin_joint_slot": 33,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 1221,
+        "direct_weight_sum": 465.5743312,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Left",
+        "joint_id": "18:RingProximal",
+        "control_channel": 12,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033",
+        "bone_name": "ring_01.R_033",
+        "skin_joint_slot": 44,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 1201,
+        "direct_weight_sum": 484.59001789,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Left",
+        "joint_id": "19:RingIntermediate",
+        "control_channel": 13,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033/ring_02.R_034",
+        "bone_name": "ring_02.R_034",
+        "skin_joint_slot": 45,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 774,
+        "direct_weight_sum": 355.06254955,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Left",
+        "joint_id": "20:RingDistal",
+        "control_channel": 14,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033/ring_02.R_034/ring_03.R_035",
+        "bone_name": "ring_03.R_035",
+        "skin_joint_slot": 46,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 1496,
+        "direct_weight_sum": 1323.56514184,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Left",
+        "joint_id": "18:RingProximal",
+        "control_channel": 15,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033",
+        "bone_name": "ring_01.R_033",
+        "skin_joint_slot": 44,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 1201,
+        "direct_weight_sum": 484.59001789,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Left",
+        "joint_id": "23:LittleProximal",
+        "control_channel": 16,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041",
+        "bone_name": "pinky_01.R_041",
+        "skin_joint_slot": 55,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 1280,
+        "direct_weight_sum": 550.9591856,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Left",
+        "joint_id": "24:LittleIntermediate",
+        "control_channel": 17,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041/pinky_02.R_042",
+        "bone_name": "pinky_02.R_042",
+        "skin_joint_slot": 56,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 882,
+        "direct_weight_sum": 371.27778349,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Left",
+        "joint_id": "25:LittleDistal",
+        "control_channel": 18,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041/pinky_02.R_042/pinky_03.R_043",
+        "bone_name": "pinky_03.R_043",
+        "skin_joint_slot": 57,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 1468,
+        "direct_weight_sum": 1242.76902556,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Left",
+        "joint_id": "23:LittleProximal",
+        "control_channel": 19,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041",
+        "bone_name": "pinky_01.R_041",
+        "skin_joint_slot": 55,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 1280,
+        "direct_weight_sum": 550.9591856,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Right",
+        "joint_id": "3:ThumbMetacarpal",
+        "control_channel": 0,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03",
+        "bone_name": "thumb_base.R_03",
+        "skin_joint_slot": 3,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 2048,
+        "direct_weight_sum": 524.27822722,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Right",
+        "joint_id": "4:ThumbProximal",
+        "control_channel": 1,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08",
+        "bone_name": "thumb_01.R_08",
+        "skin_joint_slot": 10,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 1367,
+        "direct_weight_sum": 421.36622214,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Right",
+        "joint_id": "5:ThumbDistal",
+        "control_channel": 1,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08/thumb_02.R_09",
+        "bone_name": "thumb_02.R_09",
+        "skin_joint_slot": 11,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 1011,
+        "direct_weight_sum": 357.95893155,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Right",
+        "joint_id": "6:ThumbTip",
+        "control_channel": 2,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03/thumb_01.R_08/thumb_02.R_09/thumb_03.R_010",
+        "bone_name": "thumb_03.R_010",
+        "skin_joint_slot": 12,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 1352,
+        "direct_weight_sum": 1098.02348306,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Right",
+        "joint_id": "3:ThumbMetacarpal",
+        "control_channel": 3,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/thumb_base.R_03",
+        "bone_name": "thumb_base.R_03",
+        "skin_joint_slot": 3,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 2048,
+        "direct_weight_sum": 524.27822722,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Right",
+        "joint_id": "8:IndexProximal",
+        "control_channel": 4,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017",
+        "bone_name": "index_01.R_017",
+        "skin_joint_slot": 22,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 1089,
+        "direct_weight_sum": 440.75216678,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Right",
+        "joint_id": "9:IndexIntermediate",
+        "control_channel": 5,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017/index_02.R_018",
+        "bone_name": "index_02.R_018",
+        "skin_joint_slot": 23,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 930,
+        "direct_weight_sum": 403.58169753,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Right",
+        "joint_id": "10:IndexDistal",
+        "control_channel": 6,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017/index_02.R_018/index_03.R_019",
+        "bone_name": "index_03.R_019",
+        "skin_joint_slot": 24,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 1465,
+        "direct_weight_sum": 1261.82660846,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Right",
+        "joint_id": "8:IndexProximal",
+        "control_channel": 7,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/index_base.R_012/index_01.R_017",
+        "bone_name": "index_01.R_017",
+        "skin_joint_slot": 22,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 1089,
+        "direct_weight_sum": 440.75216678,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Right",
+        "joint_id": "13:MiddleProximal",
+        "control_channel": 8,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025",
+        "bone_name": "middle_01.R_025",
+        "skin_joint_slot": 33,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 1221,
+        "direct_weight_sum": 465.5743312,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Right",
+        "joint_id": "14:MiddleIntermediate",
+        "control_channel": 9,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025/middle_02.R_026",
+        "bone_name": "middle_02.R_026",
+        "skin_joint_slot": 34,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 805,
+        "direct_weight_sum": 346.77292342,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Right",
+        "joint_id": "15:MiddleDistal",
+        "control_channel": 10,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025/middle_02.R_026/middle_03.R_027",
+        "bone_name": "middle_03.R_027",
+        "skin_joint_slot": 35,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 1559,
+        "direct_weight_sum": 1356.45127977,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Right",
+        "joint_id": "13:MiddleProximal",
+        "control_channel": 11,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/middle_base.R_020/middle_01.R_025",
+        "bone_name": "middle_01.R_025",
+        "skin_joint_slot": 33,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 1221,
+        "direct_weight_sum": 465.5743312,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Right",
+        "joint_id": "18:RingProximal",
+        "control_channel": 12,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033",
+        "bone_name": "ring_01.R_033",
+        "skin_joint_slot": 44,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 1201,
+        "direct_weight_sum": 484.59001789,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Right",
+        "joint_id": "19:RingIntermediate",
+        "control_channel": 13,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033/ring_02.R_034",
+        "bone_name": "ring_02.R_034",
+        "skin_joint_slot": 45,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 774,
+        "direct_weight_sum": 355.06254955,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Right",
+        "joint_id": "20:RingDistal",
+        "control_channel": 14,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033/ring_02.R_034/ring_03.R_035",
+        "bone_name": "ring_03.R_035",
+        "skin_joint_slot": 46,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 1496,
+        "direct_weight_sum": 1323.56514184,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Right",
+        "joint_id": "18:RingProximal",
+        "control_channel": 15,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/ring_base.R_028/ring_01.R_033",
+        "bone_name": "ring_01.R_033",
+        "skin_joint_slot": 44,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 1201,
+        "direct_weight_sum": 484.59001789,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Right",
+        "joint_id": "23:LittleProximal",
+        "control_channel": 16,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041",
+        "bone_name": "pinky_01.R_041",
+        "skin_joint_slot": 55,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 1280,
+        "direct_weight_sum": 550.9591856,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Right",
+        "joint_id": "24:LittleIntermediate",
+        "control_channel": 17,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041/pinky_02.R_042",
+        "bone_name": "pinky_02.R_042",
+        "skin_joint_slot": 56,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 882,
+        "direct_weight_sum": 371.27778349,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Right",
+        "joint_id": "25:LittleDistal",
+        "control_channel": 18,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041/pinky_02.R_042/pinky_03.R_043",
+        "bone_name": "pinky_03.R_043",
+        "skin_joint_slot": 57,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 1468,
+        "direct_weight_sum": 1242.76902556,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      },
+      {
+        "hand_side": "Right",
+        "joint_id": "23:LittleProximal",
+        "control_channel": 19,
+        "bone_path": "Sketchfab_model/f02ee8bcd0644bfa96313f17aa2cca59.fbx/Object_2/RootNode/Armature/Object_11/_rootJoint/pulse.R_01/hand.R_02/hand.R.001_011/pinky_base.R_036/pinky_01.R_041",
+        "bone_name": "pinky_01.R_041",
+        "skin_joint_slot": 55,
+        "skin_joint_match_count": 1,
+        "direct_positive_weight_vertex_count": 1280,
+        "direct_weight_sum": 550.9591856,
+        "mapping_status": "VERIFIED_EXPLICIT_JOINT_TABLE;PROFILE_CONTROL_BINDING"
+      }
+    ]
+  },
   "primitives": [
     {
       "mesh_index": 0,

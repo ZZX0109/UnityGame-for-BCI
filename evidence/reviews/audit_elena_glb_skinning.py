@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only audit of Elena GLB skin-weight masks used by H01-103 review.
+"""Read-only audit of Elena GLB skin weights and control-channel coverage.
 
 This checks source GLB accessors. It does not load Unity assets, evaluate an
 imported Mesh/BoneWeight array, or claim a BakeMesh runtime measurement.
@@ -8,6 +8,7 @@ Only Python's standard library is required.
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import json
 import struct
@@ -98,6 +99,7 @@ def bone_names(document: dict[str, Any], skin: dict[str, Any]) -> list[str]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mesh", type=Path, help="path to ElenaHand_R.glb")
+    parser.add_argument("--rig-mapping", type=Path, help="optional Elena_Rig_Mapping.csv")
     parser.add_argument("--output", type=Path, help="write compact JSON evidence")
     args = parser.parse_args()
 
@@ -109,13 +111,14 @@ def main() -> int:
 
     candidate_palm = {i for i, name in enumerate(names) if name.startswith("hand.R.001")}
     anatomical_hand = {i for i, name in enumerate(names) if name.startswith("hand.R_02")}
-    wrist = {i for i, name in enumerate(names) if name.startswith("pulse.R_01")}
+    pulse_joint = {i for i, name in enumerate(names) if name.startswith("pulse.R_01")}
     fingers = {i for i, name in enumerate(names) if name.startswith(FINGER_PREFIXES)}
 
     candidate_mask: set[int] = set()
     weight_aware_candidate_mask: set[int] = set()
-    hand_wrist_mask: set[int] = set()
+    hand_pulse_mask: set[int] = set()
     positive_vertices_by_joint: Counter[int] = Counter()
+    weight_sum_by_joint: Counter[int] = Counter()
     primitive_summaries: list[dict[str, Any]] = []
     global_vertex = 0
     weight_sets: set[str] = set()
@@ -151,6 +154,7 @@ def main() -> int:
                     for joint_index, weight in zip(joint_rows[local_vertex], weight_rows[local_vertex]):
                         if weight > 0:
                             positive.add(int(joint_index))
+                            weight_sum_by_joint[int(joint_index)] += float(weight)
                 for joint_index in positive:
                     positive_vertices_by_joint[joint_index] += 1
 
@@ -174,9 +178,9 @@ def main() -> int:
                     weight_aware_candidate_mask.add(vertex)
                     primitive_weight_aware += 1
                 if any(joint in anatomical_hand for joint in positive) and any(
-                    joint in wrist for joint in positive
+                    joint in pulse_joint for joint in positive
                 ):
-                    hand_wrist_mask.add(vertex)
+                    hand_pulse_mask.add(vertex)
 
             primitive_summaries.append({
                 "mesh_index": mesh_index,
@@ -188,9 +192,63 @@ def main() -> int:
             })
             global_vertex += len(joints)
 
-    selected_bones = sorted(candidate_palm | anatomical_hand | wrist | fingers)
+    control_coverage = None
+    if args.rig_mapping:
+        required_columns = {
+            "HandSide", "JointId", "ControlChannel", "BonePath", "ConfidenceOrStatus"
+        }
+        with args.rig_mapping.open("r", encoding="utf-8-sig", newline="") as stream:
+            reader = csv.DictReader(stream)
+            missing_columns = required_columns - set(reader.fieldnames or [])
+            if missing_columns:
+                raise ValueError(f"rig mapping is missing columns: {sorted(missing_columns)}")
+            mapped_rows = []
+            for row in reader:
+                channel_text = (row.get("ControlChannel") or "").strip()
+                if not channel_text:
+                    continue
+                bone_path = (row.get("BonePath") or "").strip()
+                bone_name = bone_path.rsplit("/", 1)[-1]
+                matches = [i for i, name in enumerate(names) if name == bone_name]
+                slot = matches[0] if len(matches) == 1 else None
+                mapped_rows.append({
+                    "hand_side": (row.get("HandSide") or "").strip(),
+                    "joint_id": (row.get("JointId") or "").strip(),
+                    "control_channel": int(channel_text),
+                    "bone_path": bone_path,
+                    "bone_name": bone_name,
+                    "skin_joint_slot": slot,
+                    "skin_joint_match_count": len(matches),
+                    "direct_positive_weight_vertex_count": (
+                        positive_vertices_by_joint[slot] if slot is not None else None
+                    ),
+                    "direct_weight_sum": (
+                        round(weight_sum_by_joint[slot], 8) if slot is not None else None
+                    ),
+                    "mapping_status": (row.get("ConfidenceOrStatus") or "").strip(),
+                })
+        mapped_rows.sort(key=lambda row: (
+            row["hand_side"], row["control_channel"], row["joint_id"], row["bone_name"]
+        ))
+        channels_by_side: dict[str, set[int]] = {}
+        for row in mapped_rows:
+            channels_by_side.setdefault(row["hand_side"], set()).add(row["control_channel"])
+        control_coverage = {
+            "mapping_file": args.rig_mapping.name,
+            "mapping_sha256": hashlib.sha256(args.rig_mapping.read_bytes()).hexdigest(),
+            "binding_row_count": len(mapped_rows),
+            "unique_channels_by_side": {
+                side: len(channels) for side, channels in sorted(channels_by_side.items())
+            },
+            "unresolved_skin_joint_binding_count": sum(
+                row["skin_joint_match_count"] != 1 for row in mapped_rows
+            ),
+            "bindings": mapped_rows,
+        }
+
+    selected_bones = sorted(candidate_palm | anatomical_hand | pulse_joint | fingers)
     result = {
-        "schema": "neuralife.elena-gltf-skinning-mask-audit/1.0.0",
+        "schema": "neuralife.elena-gltf-skinning-audit/1.1.0",
         "source_asset": args.mesh.name,
         "source_sha256": hashlib.sha256(args.mesh.read_bytes()).hexdigest(),
         "glb_version": 2,
@@ -213,11 +271,21 @@ def main() -> int:
             {"slot": i, "name": names[i], "positive_weight_vertex_count": positive_vertices_by_joint[i]}
             for i in sorted(anatomical_hand)
         ],
-        "wrist_joint_matches": [
+        "pulse_joint_matches": [
             {"slot": i, "name": names[i], "positive_weight_vertex_count": positive_vertices_by_joint[i]}
-            for i in sorted(wrist)
+            for i in sorted(pulse_joint)
         ],
-        "positive_weight_hand_wrist_overlap_count": len(hand_wrist_mask),
+        "positive_weight_hand_pulse_overlap_count": len(hand_pulse_mask),
+        "skin_joint_weight_coverage": [
+            {
+                "slot": slot,
+                "name": name,
+                "positive_weight_vertex_count": positive_vertices_by_joint[slot],
+                "weight_sum": round(weight_sum_by_joint[slot], 8),
+            }
+            for slot, name in enumerate(names)
+        ],
+        "control_channel_skin_coverage": control_coverage,
         "primitives": primitive_summaries,
         "measurement_scope": "GLB JOINTS/WEIGHTS source accessors only; Unity-imported BoneWeight and BakeMesh were not measured.",
     }
