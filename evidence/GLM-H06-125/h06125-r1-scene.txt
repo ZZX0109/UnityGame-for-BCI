@@ -1,0 +1,2 @@
+HandSynergy wrist-finger decoupling lab (actual bone read; MANUAL route; software simulation only)
+capture: live scene through camera.Render -> RT

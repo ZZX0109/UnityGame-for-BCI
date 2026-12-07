@@ -1,0 +1,59 @@
+{
+  "task": "GLM-H06-125",
+  "round": "r1",
+  "generated_at": "2026-12-07T21:20:00+08:00",
+  "provenance": "MANUAL software command (CONFIGURED_SOFTWARE_PROFILE; no human/device claims)",
+  "playmode": {
+    "filter": "Neuralife.VirtualHand.Tests.WristFingerDecouplingLabTests",
+    "total": 6,
+    "passed": 6,
+    "failed": 0,
+    "cases": [
+      [
+        "InputEcho_NoActualMotion_CannotComplete",
+        "Passed"
+      ],
+      [
+        "InvalidDt_Refused",
+        "Passed"
+      ],
+      [
+        "MissingBaseline_And_ResetSide_TypedBehaviour",
+        "Passed"
+      ],
+      [
+        "OppositeHand_And_FingerControls_Unouched",
+        "Passed"
+      ],
+      [
+        "UnseenPosture_StableDuringWristMotion_Completes",
+        "Passed"
+      ],
+      [
+        "Visual_SavedScene_Capture",
+        "Passed"
+      ]
+    ]
+  },
+  "acceptance_map": {
+    "unseen-posture-measurable": "UnseenPosture_StableDuringWristMotion_Completes: a 17-degree-per-joint unseen finger posture freezes as the baseline, stays inside the 5-deg band during continuous actual wrist motion, and the exercise completes on real wrist progress alone (goal 15 deg reached on the ACTUAL wrist bone)",
+    "echo-cannot-score": "InputEcho_NoActualMotion_CannotComplete: the ingress admits the wrist command with the driver off, but the actual wrist bone never moved -> no-actual-wrist-motion refusal, zero progress recorded",
+    "opposite-hand-unchanged": "OppositeHand_And_FingerControls_Unouched: the left side stayed idle with zero samples while the right was driven; no channel writer exists on the lab (structural preservation); PS labelled PS in the readable status",
+    "typed-refusals": "no-baseline / finger-bones-missing / wrist-bone-missing / invalid-dt / no-actual-wrist-motion / finger-posture-unstable",
+    "reset-side": "MissingBaseline_And_ResetSide_TypedBehaviour: right reset returns it to idle while the left baseline SURVIVES (opposite-side invariant)",
+    "actual-read-source": "All reads live on the actual Elena bone local/world frames (finger chains via the side driver; wrist via ResolveRigWrist); the display chain wired by the task-owned builder is the accepted router Final-lane write path",
+    "projectsettings-clean": "git diff 388d041 -- ProjectSettings/ is empty in the committed tree"
+  },
+  "spec_functions": [
+    "CaptureFingerBaseline",
+    "SampleActualPose",
+    "EvaluateStability",
+    "ResetSide"
+  ],
+  "artifacts": [
+    "evidence/GLM-H06-125/results-r1-playmode.xml",
+    "evidence/GLM-H06-125/results-r1-playmode.log",
+    "evidence/GLM-H06-125/h06125-r1-scene.png",
+    "evidence/GLM-H06-125/h06125-r1-scene.txt"
+  ]
+}
