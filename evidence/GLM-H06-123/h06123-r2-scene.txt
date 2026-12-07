@@ -1,0 +1,2 @@
+HandSynergy functional trajectory lab r2 (targets only; follow via anatomical controls; software simulation only)
+capture: live scene through camera.Render -> RT

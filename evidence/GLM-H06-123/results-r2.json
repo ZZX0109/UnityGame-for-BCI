@@ -1,0 +1,62 @@
+{
+  "task": "GLM-H06-123",
+  "round": "r2",
+  "generated_at": "2026-12-07T17:30:00+08:00",
+  "rework_review": "evidence/reviews/codex-review-20261207-hour1715.md",
+  "provenance": "MANUAL software command (CONFIGURED_SOFTWARE_PROFILE; no human/device claims)",
+  "playmode": {
+    "filter": "Neuralife.VirtualHand.Tests.WristFunctionalTrajectoryLabTests",
+    "total": 6,
+    "passed": 6,
+    "failed": 0,
+    "cases": [
+      [
+        "DisconnectedDriver_NeverScores",
+        "Passed"
+      ],
+      [
+        "OutOfBand_Follow_DoesNotScore",
+        "Passed"
+      ],
+      [
+        "PresentationNeverSubmits_UserFollowsAndScores",
+        "Passed"
+      ],
+      [
+        "SideSwitch_Invariant_And_ResetSide",
+        "Passed"
+      ],
+      [
+        "UnknownName_InvalidDt_NoArmedTrajectory_Refused",
+        "Passed"
+      ],
+      [
+        "Visual_SavedSceneLabels_Capture",
+        "Passed"
+      ]
+    ]
+  },
+  "acceptance_map": {
+    "R1-auto-submit-replay-removed": "functional lab no longer submits; presentation-only (PresentationNeverSubmits_UserFollowsAndScores asserts anatomical Targets stay 0,0,0 after AdvanceTarget)",
+    "user-follow-through-accepted-route": "UserFollows drives anatomical SetAnatomicalAngles+SubmitNext (the accepted route); scoring reads ONLY the readback (EvaluateHold)",
+    "disconnected-driver-no-score": "DisconnectedDriver_NeverScores: driver disabled -> ingress admits submit but EvaluateHold refuses driver-disconnected, hold stays 0",
+    "fresh-readback-gate": "EvaluateHold consumes one routed-revision fill per credit (readback-not-fresh refusal; no scoring the same echo twice)",
+    "actual-readback-metrics": "SampleActualWrist/EvaluateHold per spec; measured target-vs-actual error (AngleErrorDeg), in-band hold seconds, typed refusals",
+    "reset-side": "ResetSide clears target+metrics; opposite side score survives (SideSwitch_Invariant_And_ResetSide)",
+    "typed-refusals": "unknown-trajectory / no-armed-trajectory / invalid-dt / no-presented-target / driver-disconnected / out-of-band",
+    "no-unfrozen-projectsettings": "EditorBuildSettings.asset reverted to baseline 388d041; tests load via EditorSceneManager.LoadSceneInPlayMode"
+  },
+  "spec_functions": [
+    "SelectTrajectory",
+    "SampleActualWrist",
+    "EvaluateHold",
+    "ResetSide"
+  ],
+  "artifacts": [
+    "evidence/GLM-H06-123/results-r2-playmode.xml",
+    "evidence/GLM-H06-123/results-r2-playmode.log",
+    "evidence/GLM-H06-123/h06123-r2-scene.png",
+    "evidence/GLM-H06-123/h06123-r2-scene.txt"
+  ],
+  "honesty": "targets are presented only; the hand moves solely through the accepted anatomical route; a successful submit is NOT treated as a follow; no physical cup manipulation or patient-ROM claim"
+}
