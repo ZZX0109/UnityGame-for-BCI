@@ -5,6 +5,7 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using Neuralife.VirtualHand;
+using Neuralife.VirtualHand.Tracking;
 using UnityEngine;
 
 namespace Neuralife.VirtualHand.Diagnostics
@@ -12,6 +13,7 @@ namespace Neuralife.VirtualHand.Diagnostics
     public sealed partial class AnatomicalHandResponseLab
     {
         const int MotionTraceChannelCount = 20;
+        const int MotionTraceJointCount = TrackedJointSourceSeam.JointCount;
         const int DefaultMotionTraceFrameLimit = 1800;
         const int MaxMotionTraceFrameLimit = 3600;
 
@@ -121,9 +123,24 @@ namespace Neuralife.VirtualHand.Diagnostics
             public bool manualSynergyBasisSynthetic;
             public string manualSynergyBasisSha256;
             public float[] manualSynergyCoefficients;
+            public bool trackedJointFrameAvailable;
+            public bool trackedJointFrameFresh;
+            public bool trackedJointTimestampAvailable;
+            public double trackedJointTimestampS;
+            public string trackedJointTimestampClockDomain;
+            public string trackedJointTrackingOriginId;
+            public string trackedJointInputSource;
+            public bool trackedJointSourceEpochAvailable;
+            public long trackedJointSourceEpoch;
+            public bool trackedJointIsMirrored;
             public bool trackedJointValidity26Available;
             public bool[] trackedJointValidity26;
             public int trackedJointValidityDenominator;
+            public int trackedJointValidCount26;
+            public float trackedJointValidityRatio;
+            public bool[] trackedJointPoseFinite26;
+            public float[] trackedJointPositionsTrackingOriginSourceUnits;
+            public float[] trackedJointRotationsTrackingOriginXyzw;
             public bool fingertipTargetsAvailable;
             public float[] fingertipTargetsWorldM;
             public bool ikResultAvailable;
@@ -348,9 +365,24 @@ namespace Neuralife.VirtualHand.Diagnostics
                 targetBoneRotationDeltaRmsDeg = 0f,
                 nonTargetBoneRotationDeltaRmsDeg = 0f,
                 oppositeHandControlDeviationRmsNormalized = 0f,
+                trackedJointFrameAvailable = false,
+                trackedJointFrameFresh = false,
+                trackedJointTimestampAvailable = false,
+                trackedJointTimestampS = 0d,
+                trackedJointTimestampClockDomain = string.Empty,
+                trackedJointTrackingOriginId = string.Empty,
+                trackedJointInputSource = string.Empty,
+                trackedJointSourceEpochAvailable = false,
+                trackedJointSourceEpoch = 0,
+                trackedJointIsMirrored = false,
                 trackedJointValidity26Available = false,
                 trackedJointValidity26 = Array.Empty<bool>(),
                 trackedJointValidityDenominator = 0,
+                trackedJointValidCount26 = 0,
+                trackedJointValidityRatio = 0f,
+                trackedJointPoseFinite26 = Array.Empty<bool>(),
+                trackedJointPositionsTrackingOriginSourceUnits = Array.Empty<float>(),
+                trackedJointRotationsTrackingOriginXyzw = Array.Empty<float>(),
                 fingertipTargetsAvailable = false,
                 fingertipTargetsWorldM = Array.Empty<float>(),
                 ikResultAvailable = false,
@@ -364,6 +396,7 @@ namespace Neuralife.VirtualHand.Diagnostics
                 out sample.controlErrorRmsNormalized,
                 out sample.controlErrorDenominator);
             CaptureAuthorizedSourceLaneControls(sample, snapshot, routed);
+            CaptureTrackedJointFrame(sample, side);
 
             bool sameSourceEpoch = routed && _motionTracePreviousRouteValid[sideIndex] &&
                 snapshot.Epoch == _motionTracePreviousEpoch[sideIndex] &&
@@ -413,6 +446,81 @@ namespace Neuralife.VirtualHand.Diagnostics
             _motionTracePreviousSource[sideIndex] = snapshotAvailable
                 ? snapshot.Source : default;
             return sample;
+        }
+
+        void CaptureTrackedJointFrame(MotionTraceSideFrame sample, SeatedHandSide side)
+        {
+            if (_host == null || !_host.inputRouter || !_host.inputRouter.TrackedSource)
+                return;
+
+            XRHandsPoseProvider provider = _host.inputRouter.TrackedSource;
+            HandTrackingFrame frame = provider.GetFrame(side);
+            if (frame.side != side || frame.jointPoses == null || frame.jointValidity == null ||
+                frame.jointPoses.Length != MotionTraceJointCount ||
+                frame.jointValidity.Length != MotionTraceJointCount)
+                return;
+
+            sample.trackedJointFrameAvailable = true;
+            sample.trackedJointFrameFresh = provider.IsTypedPayloadValid(side);
+            sample.trackedJointTimestampAvailable =
+                TraceIsFinite(frame.timestamp) && frame.timestamp >= 0d;
+            if (sample.trackedJointTimestampAvailable)
+                sample.trackedJointTimestampS = frame.timestamp;
+            sample.trackedJointTimestampClockDomain =
+                "ITrackedJointSource monotonic seconds; source epoch is undeclared.";
+            sample.trackedJointTrackingOriginId = frame.trackingOriginId ?? string.Empty;
+            sample.trackedJointInputSource = frame.inputSource ?? string.Empty;
+            ITrackedJointSource attachedSource = _host.AttachedTrackedSource;
+            if (attachedSource is ITrackedJointEpochSource epochSource)
+            {
+                long sourceEpoch = epochSource.GetSourceEpoch(side);
+                if (sourceEpoch >= 0)
+                {
+                    sample.trackedJointSourceEpochAvailable = true;
+                    sample.trackedJointSourceEpoch = sourceEpoch;
+                }
+            }
+            sample.trackedJointIsMirrored = frame.isMirrored;
+            sample.trackedJointValidity26Available = true;
+            sample.trackedJointValidity26 = (bool[])frame.jointValidity.Clone();
+            sample.trackedJointValidityDenominator = MotionTraceJointCount;
+            sample.trackedJointPoseFinite26 = new bool[MotionTraceJointCount];
+            sample.trackedJointPositionsTrackingOriginSourceUnits =
+                new float[MotionTraceJointCount * 3];
+            sample.trackedJointRotationsTrackingOriginXyzw =
+                new float[MotionTraceJointCount * 4];
+
+            int validCount = 0;
+            for (int i = 0; i < MotionTraceJointCount; i++)
+            {
+                if (frame.jointValidity[i])
+                    validCount++;
+
+                Pose jointPose = frame.jointPoses[i];
+                if (!TraceIsFinite(jointPose.position) || !TraceIsFinite(jointPose.rotation))
+                    continue;
+
+                sample.trackedJointPoseFinite26[i] = true;
+                int positionOffset = i * 3;
+                sample.trackedJointPositionsTrackingOriginSourceUnits[positionOffset] =
+                    jointPose.position.x;
+                sample.trackedJointPositionsTrackingOriginSourceUnits[positionOffset + 1] =
+                    jointPose.position.y;
+                sample.trackedJointPositionsTrackingOriginSourceUnits[positionOffset + 2] =
+                    jointPose.position.z;
+                int rotationOffset = i * 4;
+                sample.trackedJointRotationsTrackingOriginXyzw[rotationOffset] =
+                    jointPose.rotation.x;
+                sample.trackedJointRotationsTrackingOriginXyzw[rotationOffset + 1] =
+                    jointPose.rotation.y;
+                sample.trackedJointRotationsTrackingOriginXyzw[rotationOffset + 2] =
+                    jointPose.rotation.z;
+                sample.trackedJointRotationsTrackingOriginXyzw[rotationOffset + 3] =
+                    jointPose.rotation.w;
+            }
+
+            sample.trackedJointValidCount26 = validCount;
+            sample.trackedJointValidityRatio = validCount / (float)MotionTraceJointCount;
         }
 
         void CaptureBoneMotion(MotionTraceSideFrame sample, int sideIndex, SideRig rig)
@@ -542,11 +650,14 @@ namespace Neuralife.VirtualHand.Diagnostics
                 unityVersion = Application.unityVersion,
                 sceneName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name,
                 observationClock = "Time.realtimeSinceStartupAsDouble; seconds from Unity process start",
-                sourceClockRule = "Router source timestamp is retained verbatim; clock domain is undeclared, so latency is not inferred by subtraction.",
-                coordinateAndUnitRule = "Bone rotations are local XYZW quaternions; bone local/world positions use Unity units; wrist positions use the snapshot's meters field. No conversion is inferred. Router controls are normalized [0,1].",
-                measurementLayer = "VirtualHandHost authorized snapshot / HandInputRouter composed 20 controls / HandRigDriver.LastControls and actual Elena Transform readback, sampled in LateUpdate.",
+                sourceClockRule = "Router source timestamp is retained verbatim; its clock domain is undeclared. Raw tracked-frame timestamps are also retained in the ITrackedJointSource monotonic-seconds domain, with no shared epoch declared. Latency is not inferred by cross-clock subtraction.",
+                coordinateAndUnitRule = "Raw tracked joints are tracking-origin-local values; ITrackedJointSource does not declare position units, so values are preserved without conversion. Bone rotations are local XYZW quaternions; bone positions use Unity units; wrist positions use the snapshot meters field; controls are normalized [0,1].",
+                measurementLayer = "XRHandsPoseProvider.GetFrame / IsTypedPayloadValid for optional pre-retarget joint input, plus VirtualHandHost authorized snapshot / HandInputRouter composed controls / HandRigDriver.LastControls and actual Elena Transform readback, sampled in LateUpdate.",
                 metricDefinitions = new[]
                 {
+                    "trackedJointValidityRatio: count(trackedJointValidity26 == true) / 26; denominator = official joint IDs 1..26 (Wrist through LittleTip); unit = dimensionless fraction; source = XRHandsPoseProvider.GetFrame before retarget; trackedJointFrameFresh separately reports the provider typed-payload freshness flag.",
+                    "trackedJointSourceEpoch: optional non-negative value from the attached ITrackedJointEpochSource for this side; route epoch/revision remain separately recorded and are not substituted for a hardware sequence.",
+                    "trackedJointPositionsTrackingOriginSourceUnits and trackedJointRotationsTrackingOriginXyzw: 26 pre-retarget poses per hand, index 0 = official ID 1; positions are tracking-origin-local with units undeclared by ITrackedJointSource and preserved without conversion; rotations are raw XYZW quaternions; trackedJointPoseFinite26 marks numerically serializable poses.",
                     "controlErrorRmsNormalized: RMS(composedControls20 - appliedControls20) on an authorized routed frame; denominator = finite paired channels, maximum 20; Router-to-Driver boundary.",
                     "sourceLaneControls20: 20 controls submitted on the selected authorized source lane when exposed; this is the preferred Replay payload. Legacy or unauthorised-provider frames may omit it.",
                     "controlJitterRmsNormalizedPerSecond: RMS(frame-to-frame applied control difference / observed frame delta seconds); denominator = finite paired channel differences, maximum 20; Driver output.",
@@ -556,7 +667,7 @@ namespace Neuralife.VirtualHand.Diagnostics
                 },
                 unavailableMetrics = new[]
                 {
-                    "26-joint validity and source sequence are not exposed by the current authorized snapshot.",
+                    "ITrackedJointSource has no device sequence field; sourceSequenceAvailable remains false and routed revision is not substituted for a device sequence.",
                     "Fingertip targets/residuals and IK reachable/unreachable status are not exposed by this lab snapshot.",
                     "Latency is not calculated because source and observation clock domains are not declared as shared.",
                     "Synergy coefficients are recorded when present, but decoded-target error is not separately estimated.",
@@ -714,6 +825,15 @@ namespace Neuralife.VirtualHand.Diagnostics
             new[] { value.x, value.y, value.z, value.w };
 
         static bool TraceIsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+
+        static bool TraceIsFinite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
+
+        static bool TraceIsFinite(Vector3 value) =>
+            TraceIsFinite(value.x) && TraceIsFinite(value.y) && TraceIsFinite(value.z);
+
+        static bool TraceIsFinite(Quaternion value) =>
+            TraceIsFinite(value.x) && TraceIsFinite(value.y) &&
+            TraceIsFinite(value.z) && TraceIsFinite(value.w);
 
         static string SafeTraceFileName(string value)
         {

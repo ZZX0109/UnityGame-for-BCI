@@ -6,6 +6,7 @@ using NUnit.Framework;
 using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.Control.Synergy;
 using Neuralife.VirtualHand.Diagnostics;
+using Neuralife.VirtualHand.Tracking;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -263,6 +264,80 @@ namespace Neuralife.VirtualHand.PlayTests
                 refusedWristPosition, refusedWristRotation), Is.True);
 
             yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator MotionTraceCapturesRawTrackedJointFramesBeforeRetarget()
+        {
+            yield return EditorSceneManager.LoadSceneInPlayMode(
+                LabScene, new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+
+            var lab = UnityEngine.Object.FindObjectOfType<AnatomicalHandResponseLab>(true);
+            float readyDeadline = Time.realtimeSinceStartup + 20f;
+            while ((lab == null || !lab.IsReady) && Time.realtimeSinceStartup < readyDeadline)
+                yield return null;
+            Assert.That(lab, Is.Not.Null, "the Elena diagnostics scene must load");
+            Assert.That(lab.IsReady, Is.True, lab.Status);
+
+            var host = UnityEngine.Object.FindObjectOfType<VirtualHandHost>(true);
+            Assert.That(host, Is.Not.Null);
+            Assert.That(host.inputRouter, Is.Not.Null);
+            var source = new SyntheticMotionTraceJointSource();
+            host.SetTrackedSource(source);
+
+            XRHandsPoseProvider provider = host.inputRouter.TrackedSource;
+            yield return WaitUntil(() =>
+            {
+                HandTrackingFrame leftFrame = provider.GetFrame(SeatedHandSide.Left);
+                HandTrackingFrame rightFrame = provider.GetFrame(SeatedHandSide.Right);
+                return leftFrame.jointPoses != null && rightFrame.jointPoses != null &&
+                       leftFrame.jointPoses.Length == TrackedJointSourceSeam.JointCount &&
+                       rightFrame.jointPoses.Length == TrackedJointSourceSeam.JointCount;
+            }, 5f);
+
+            Assert.That(provider.GetFrame(SeatedHandSide.Left).jointPoses, Has.Length.EqualTo(26));
+            Assert.That(provider.GetFrame(SeatedHandSide.Right).jointPoses, Has.Length.EqualTo(26));
+            Assert.That(lab.TryBeginMotionTrace("synthetic-joint-validity",
+                SeatedHandSide.Left, -1, out string traceStartError), Is.True, traceStartError);
+            yield return WaitUntil(() => lab.MotionTraceFrameCount >= 3, 5f);
+            Assert.That(lab.TryEndMotionTrace(out string tracePath, out string traceSha256,
+                out string traceEndError), Is.True, traceEndError);
+
+            var trace = JsonUtility.FromJson<AnatomicalHandResponseLab.MotionTraceBundle>(
+                File.ReadAllText(tracePath));
+            Assert.That(trace.evidenceGrade, Is.EqualTo("SOFTWARE_ELENA_SCENE"),
+                "the synthetic input must remain software-only evidence");
+            Assert.That(trace.frames, Is.Not.Empty);
+            var frame = trace.frames.Last(item =>
+                item.left.trackedJointValidity26Available &&
+                item.right.trackedJointValidity26Available);
+            Assert.That(frame.left.trackedJointFrameAvailable, Is.True);
+            Assert.That(frame.left.trackedJointFrameFresh, Is.True);
+            Assert.That(frame.left.trackedJointValidityDenominator, Is.EqualTo(26));
+            Assert.That(frame.left.trackedJointValidCount26, Is.EqualTo(25));
+            Assert.That(frame.left.trackedJointValidityRatio, Is.EqualTo(25f / 26f).Within(1e-6f));
+            Assert.That(frame.left.trackedJointValidity26, Has.Length.EqualTo(26));
+            Assert.That(frame.left.trackedJointValidity26[12], Is.False);
+            Assert.That(frame.left.trackedJointPoseFinite26, Has.Length.EqualTo(26));
+            Assert.That(frame.left.trackedJointPoseFinite26[12], Is.True,
+                "source validity and numeric pose finiteness are separate observations");
+            Assert.That(frame.right.trackedJointValidityDenominator, Is.EqualTo(26));
+            Assert.That(frame.right.trackedJointValidCount26, Is.EqualTo(26));
+            Assert.That(frame.right.trackedJointValidityRatio, Is.EqualTo(1f).Within(1e-6f));
+            Assert.That(frame.left.trackedJointPositionsTrackingOriginSourceUnits, Has.Length.EqualTo(78));
+            Assert.That(frame.left.trackedJointRotationsTrackingOriginXyzw, Has.Length.EqualTo(104));
+            Assert.That(frame.left.trackedJointInputSource, Is.EqualTo("SYNTHETIC_A6_TRACE_TEST"));
+            Assert.That(frame.left.trackedJointTrackingOriginId, Is.EqualTo("SYNTHETIC_TRACE_ORIGIN"));
+            Assert.That(frame.left.trackedJointSourceEpochAvailable, Is.True);
+            Assert.That(frame.left.trackedJointSourceEpoch, Is.EqualTo(7));
+            Assert.That(frame.left.trackedJointTimestampAvailable, Is.True);
+            Assert.That(frame.left.trackedJointTimestampClockDomain, Does.Contain("ITrackedJointSource"));
+            Assert.That(trace.coordinateAndUnitRule, Does.Contain("does not declare position units"));
+            Assert.That(frame.left.sourceSequenceAvailable, Is.False,
+                "the test provider has no source sequence; route revision must not be substituted");
+            Assert.That(traceSha256, Has.Length.EqualTo(64));
+            Assert.That(host.TryDetachTrackedSource(source), Is.True);
         }
 
         [UnityTest]
@@ -631,6 +706,37 @@ namespace Neuralife.VirtualHand.PlayTests
                    " revision=" + snapshot.Revision + " routed=" + snapshot.RoutedEpoch +
                    "/" + snapshot.RoutedRevision + " refusal=" + snapshot.LastRefusal +
                    " lanes=[" + string.Join("; ", lanes) + "]";
+        }
+
+        sealed class SyntheticMotionTraceJointSource : ITrackedJointEpochSource
+        {
+            double _timestamp;
+
+            public double Timestamp => _timestamp;
+            public bool IsRunning => true;
+            public string TrackingOriginId => "SYNTHETIC_TRACE_ORIGIN";
+            public string InputSource => "SYNTHETIC_A6_TRACE_TEST";
+
+            public long GetSourceEpoch(SeatedHandSide side) => 7;
+
+            public bool TryGetJoints(SeatedHandSide side, out TrackedJointSample[] samples)
+            {
+                _timestamp += 1d / 90d;
+                samples = new TrackedJointSample[TrackedJointSourceSeam.JointCount];
+                for (int i = 0; i < samples.Length; i++)
+                {
+                    samples[i] = new TrackedJointSample
+                    {
+                        JointId = i + 1,
+                        Pose = new Pose(
+                            new Vector3(side == SeatedHandSide.Left ? -0.1f : 0.1f,
+                                i * 0.001f, 0.3f),
+                            Quaternion.identity),
+                        IsValid = side != SeatedHandSide.Left || i != 12,
+                    };
+                }
+                return true;
+            }
         }
 
         static IEnumerator WaitUntil(Func<bool> condition, float seconds)
