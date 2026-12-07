@@ -50,6 +50,9 @@ namespace Neuralife.VirtualHand.Tests
                         : new Vector3(0.1f, 0f, 0f);
                     parent = bone.transform;
                 }
+                var end = new GameObject($"{finger}_03.R_end");
+                end.transform.SetParent(parent, false);
+                end.transform.localPosition = new Vector3(0.1f, 0f, 0f);
             }
             return root;
         }
@@ -59,6 +62,21 @@ namespace Neuralife.VirtualHand.Tests
             rig = StraightRig();
             return FingertipIkPoseProvider.BuildFromProfile(
                 StraightProfile(), rig.transform, "R", null);
+        }
+
+        [Test]
+        public void Provider_UsesEndMarkerAsTipAndAddsDistalFlexionDof()
+        {
+            var provider = StraightProvider(out var rig);
+            try
+            {
+                Assert.That(provider.TipBindPosition(1).x,
+                    Is.EqualTo(0.3f).Within(1e-6f),
+                    "the true tip includes the *_03.R_end offset");
+                Assert.That(provider.DofCount, Is.EqualTo(15),
+                    "the five terminal joints each contribute a distal flexion DOF");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(rig); }
         }
 
         [Test]

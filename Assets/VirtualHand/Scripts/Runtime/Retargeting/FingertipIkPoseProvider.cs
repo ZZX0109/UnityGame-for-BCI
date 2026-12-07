@@ -113,18 +113,16 @@ namespace Neuralife.VirtualHand.H05
 
         // ---- geometry frozen at construction ---------------------------
         // DOF table, deterministic digit-major order (0=thumb..4=little),
-        // chain root→tip. Each solved chain bone contributes:
-        //   - flexion DOF about the chain-frame x axis
-        //   - a spread DOF about the chain-frame z axis on the FIRST
-        //     solved bone of non-thumb chains
+        // chain root→tip. Flexion DOFs cover each followed joint, including
+        // the distal _03 joint when an endpoint marker is available.
         readonly int[] _dofDigit;
         readonly int[] _dofChainIndex;   // chain bone index (0 = chain root)
-        readonly int[] _dofAxis;         // 0 = flexion (x), 2 = spread (z)
+        readonly int[] _dofAxis;         // 0 = flexion; 2 reserved for spread
         readonly float[] _minRad, _maxRad;
 
         // Per-chain fixed geometry (frozen prefab bind localPositions).
-        readonly Vector3[][] _chainLocalPos; // per chain: bind localPositions
-        readonly int[] _tipIndex;            // chain index of the tip bone
+        readonly Vector3[][] _chainLocalPos; // chain joints followed by the terminal tip point when present
+        readonly int[] _tipIndex;            // index of the terminal point in the FK chain
 
         readonly float[] _chainReachM;       // sum of |offsets|, per chain
         readonly int _dofCount;
@@ -161,10 +159,9 @@ namespace Neuralife.VirtualHand.H05
         public string Side => _side;
         public int DofCount => _dofCount;
 
-        /// <summary>hour17 r2: bind-pose position of a chain's tip bone in
+        /// <summary>Bind-pose position of a chain's terminal tip point in
         /// the SAME rig-root frame the solver and targets use (frozen at
-        /// construction; the provider is transform-free; tests derive
-        /// reachable target neighbourhoods from it).</summary>
+        /// construction; uses the *_03.R_end marker when available).</summary>
         Vector3[] _tipBindWorld = new Vector3[5];
 
         public Vector3 TipBindPosition(int digit) => _tipBindWorld[digit];
@@ -212,9 +209,10 @@ namespace Neuralife.VirtualHand.H05
 
         /// <summary>
         /// Builds the provider from the REAL prefab transforms + profile
-        /// paths. Chains: thumb_01..03, index/middle/ring/pinky_01..03.
-        /// The chain root (bone _01) anchors; solved bones are _02, _03.
-        /// Bind localPositions freeze the fixed segment lengths.
+        /// paths. Chains use thumb_01..03 and index/middle/ring/pinky_01..03;
+        /// when an Elena *_03.R_end marker exists, it is appended as the true
+        /// terminal point so the distal joint can move the measured tip.
+        /// Bind positions freeze the fixed segment lengths.
         /// </summary>
         public static FingertipIkPoseProvider BuildFromProfile(
             ElenaNativeRigProfile profile, Transform rigRoot, string side,
@@ -245,6 +243,11 @@ namespace Neuralife.VirtualHand.H05
             var sideSfx = isRight ? ".R_" : ".L_";
 
             string[] fingers = { "thumb", "index", "middle", "ring", "pinky" };
+            string[] endpointSegments =
+            {
+                "thumb_03.R_end", "index_03.R_end", "middle_03.R_end",
+                "ring_03.R_end", "pinky_03.R_end",
+            };
             var chainLocalPos = new Vector3[5][];
             var tipIndex = new int[5];
             var chainReachM = new float[5];
@@ -257,7 +260,10 @@ namespace Neuralife.VirtualHand.H05
                     throw new ArgumentException(
                         $"no full {fingers[digit]} chain (_01/_02/_03) in the profile",
                         nameof(profile));
-                chainLocalPos[digit] = new Vector3[boneIndexes[digit].Length];
+                Transform endpoint = FindBySegment(resolved, endpointSegments[digit]);
+                int endpointCount = endpoint != null ? 1 : 0;
+                chainLocalPos[digit] =
+                    new Vector3[boneIndexes[digit].Length + endpointCount];
                 for (int k = 0; k < boneIndexes[digit].Length; k++)
                 {
                     Transform bone = FindByLeaf(resolved, Leaf(profile.bones[boneIndexes[digit][k]].path))
@@ -271,9 +277,12 @@ namespace Neuralife.VirtualHand.H05
                     chainLocalPos[digit][k] =
                         resolved.InverseTransformPoint(bone.position);
                 }
-                tipIndex[digit] = boneIndexes[digit].Length - 1;
+                if (endpoint != null)
+                    chainLocalPos[digit][chainLocalPos[digit].Length - 1] =
+                        resolved.InverseTransformPoint(endpoint.position);
+                tipIndex[digit] = chainLocalPos[digit].Length - 1;
                 float reach = 0f;
-                for (int k = 1; k < boneIndexes[digit].Length; k++)
+                for (int k = 1; k < chainLocalPos[digit].Length; k++)
                     reach += Vector3.Distance(
                         chainLocalPos[digit][k], chainLocalPos[digit][k - 1]);
                 chainReachM[digit] = reach;
@@ -285,12 +294,9 @@ namespace Neuralife.VirtualHand.H05
                 tipBindWorld[digit] =
                     chainLocalPos[digit][chainLocalPos[digit].Length - 1];
 
-            // DOF table: per chain, bones _02.._03 flex about the chain z
-            // axis (curl in the x-y plane). No separate spread DOF: at the
-            // straight rest pose a spread column is DEGENERATE (axis y ×
-            // r ∥ x keeps a zero x-component in the Gram matrix, observed
-            // y ~ 5e2 and a frozen DOF), so off-plane targets are reached
-            // from bent restart poses instead (DS-H05-022 restart pattern).
+            // Flexion DOFs follow the chain links. When an endpoint marker
+            // was appended, its link is the distal _03 joint and maps to
+            // the digit's third flexion channel. Spread remains unsupported.
             var dofDigit = new List<int>();
             var dofChainIndex = new List<int>();
             var dofAxis = new List<int>();
@@ -352,6 +358,17 @@ namespace Neuralife.VirtualHand.H05
                 Transform hit = FindByLeaf(child, leaf);
                 if (hit != null) return hit;
             }
+            return null;
+        }
+
+        static Transform FindBySegment(Transform root, string segment)
+        {
+            if (root == null) return null;
+            Transform[] transforms = root.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < transforms.Length; i++)
+                if (transforms[i] != null &&
+                    ElenaNativeRigProfile.MatchesBone(transforms[i].name, segment))
+                    return transforms[i];
             return null;
         }
 
@@ -497,21 +514,30 @@ namespace Neuralife.VirtualHand.H05
 
             if (!anyCertified)
             {
-                // Deterministic restart set (DS-H05-022 restart pattern): a
-                // straight-rest start has NO out-of-plane gradient, so a
-                // target off the chain plane needs a bent start. Four named
-                // patterns, tried in order; the first converging pose wins.
+                // Deterministic restart set: keep the current pose first,
+                // then seed each targeted chain joint and an alternating
+                // target-owned pose. This avoids assuming fixed DOF indexes.
                 var starts = new List<float[]>
                 {
-                    new float[_dofCount],                              // zeros
-                    new float[_dofCount],                              // +flex middle
-                    new float[_dofCount],                              // -flex middle
-                    new float[_dofCount],                              // alternating
+                    (float[])prm.Clone(),
+                    (float[])prm.Clone(),
+                    (float[])prm.Clone(),
+                    (float[])prm.Clone(),
                 };
-                if (_dofCount > 2) starts[1][2] = 0.6f; // index b1 bent +
-                if (_dofCount > 3) starts[2][3] = 0.6f; // index b2 bent +
-                for (int c = 0; c < _dofCount; c++)
-                    starts[3][c] = (c % 2 == 0) ? 0.4f : -0.4f; // zig-zag all
+                foreach (var target in targets)
+                {
+                    int firstFlex = FindDofIndex(target.Digit, 1, 0);
+                    int secondFlex = FindDofIndex(target.Digit, 2, 0);
+                    if (firstFlex >= 0) starts[1][firstFlex] = 0.6f;
+                    if (secondFlex >= 0) starts[2][secondFlex] = 0.6f;
+                    for (int c = 0; c < _dofCount; c++)
+                    {
+                        if (_dofDigit[c] != target.Digit || _dofAxis[c] != 0)
+                            continue;
+                        float fraction = (target.Digit + c) % 2 == 0 ? 0.6f : 0.4f;
+                        starts[3][c] = Mathf.Lerp(_minRad[c], _maxRad[c], fraction);
+                    }
+                }
                 foreach (var st in starts) Project(st);
 
                 foreach (var start in starts)
@@ -699,6 +725,15 @@ namespace Neuralife.VirtualHand.H05
                 if (d > max) max = d;
             }
             return max;
+        }
+
+        int FindDofIndex(int digit, int chainIndex, int axis)
+        {
+            for (int i = 0; i < _dofCount; i++)
+                if (_dofDigit[i] == digit &&
+                    _dofChainIndex[i] == chainIndex && _dofAxis[i] == axis)
+                    return i;
+            return -1;
         }
 
         float[][] BuildJacobian(Vector3[][] positions, IList<FingertipIkTarget> targets)
