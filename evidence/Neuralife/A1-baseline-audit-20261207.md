@@ -84,7 +84,7 @@ R20 的 FillControls 并未从 26 个关节独立估计 20 个自由度：拇指
 | GLM-H06-111 | ACCEPTED | 681bc06dfa2c37c940b2ae8c7591e00cfaf15ab9 | 精确 SHA 已核验为公开分支 `agent/glm-h06-122-anatomical-wrist-lab-20261206` 的祖先。 |
 | GLM-H06-122 | ACCEPTED | 388d041128765b27f35d47ac33fcbdbd5b3bd6be | 与公开分支 `agent/glm-h06-122-anatomical-wrist-lab-20261206` 的分支头完全一致（已用 `git ls-remote` 核验）。 |
 
-c1c86470 的本地树包含 FingertipTargetLab.cs 和 FingertipTargetHandle.cs，R20 中没有这两个文件。公开 H05 分支头含 FingertipIkPoseProvider.cs，Blob 为 65f3f0715a94aaf47d06a363617949378834829d；该文件不能证明 c1c86470 的实验室源码已公开或验收。H06 精确候选对象在本地可读，但本地可读不等于公开远端可复现。未 cherry-pick 或合并候选代码。
+c1c86470 的本地树包含 FingertipTargetLab.cs 和 FingertipTargetHandle.cs，R20 中没有这两个文件。公开 H05 分支头含 FingertipIkPoseProvider.cs，Blob 为 65f3f0715a94aaf47d06a363617949378834829d；该文件不能证明 c1c86470 的实验室源码已公开或验收。H06-110、H06-111 和 H06-122 的精确候选 SHA 均可从上述公开 H06-122 分支到达。审计分支没有 cherry-pick 或合并候选代码。
 
 ## 已提交测试证据与限制
 
