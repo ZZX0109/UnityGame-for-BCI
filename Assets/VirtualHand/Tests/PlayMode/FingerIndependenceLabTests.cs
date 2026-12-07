@@ -236,6 +236,52 @@ namespace Neuralife.VirtualHand.Rehabilitation
             yield break;
         }
 
+        // ---- r3 review point: the saved scene must have a USER ACTION
+        // input path. ApplyUserRamp is what the ArrowUp/ArrowDown keys
+        // drive while held — through the authorized manual seam.
+        [UnityTest]
+        public IEnumerator UserRamp_MovesSelectedFinger_InsideOpenWindow()
+        {
+            Assert.IsTrue(_independence.BeginSpilloverWindow(
+                HandSide.Right, "index", FingerIndependenceLab
+                    .IndependenceGoal.Independent));
+
+            // hold "ArrowUp": eight frames of +0.02 on all index channels
+            // (0.04 control ≈ 2 deg of bone — enough frames to clear the
+            // 5-deg response floor honestly)
+            for (int i = 0; i < 8; i++)
+                Assert.IsTrue(_independence.ApplyUserRamp(1f));
+            for (int channel = 3; channel <= 5; channel++)
+                Assert.AreEqual(0.16f,
+                    _lab.GetFlexionControl(HandSide.Right, channel), 0.0001f,
+                    "eight ramp frames = +0.02 each on every target channel");
+
+            // a REAL bone response follows the ramp (authorized seam wrote)
+            Assert.GreaterOrEqual(
+                _lab.ReadDrivenJoint(HandSide.Right, 3).DeltaDeg, 5f,
+                "the ramped control actually moves the Elena bone");
+
+            // extend back down eight frames, then classify: the window
+            // saw an in-scene user action, not a test-only injection
+            for (int i = 0; i < 8; i++)
+                Assert.IsTrue(_independence.ApplyUserRamp(-1f));
+            Assert.IsTrue(_independence.ApplyUserRamp(0f));
+
+            // ramp clamps at the range ends
+            for (int i = 0; i < 60; i++) Assert.IsTrue(_independence.ApplyUserRamp(1f));
+            Assert.AreEqual(1f, _lab.GetFlexionControl(HandSide.Right, 3),
+                0.0001f, "ramp clamps at 1");
+            Assert.IsTrue(_independence.ApplyUserRamp(0f));
+            Assert.AreEqual(1f, _lab.GetFlexionControl(HandSide.Right, 3),
+                0.0001f, "zero direction writes nothing");
+
+            var report = _independence.EvaluateSpillover();
+            Assert.IsNotNull(report,
+                "a window with a real in-scene user action classifies");
+            Assert.AreEqual("index", report.TargetFinger);
+            yield break;
+        }
+
         // ---- r2 review point 1 (observer honesty): opposite-hand motion
         // during the window still refuses the whole window.
         [UnityTest]
@@ -340,11 +386,13 @@ namespace Neuralife.VirtualHand.Rehabilitation
             var camGo = new GameObject("EvidenceCamera");
             UnityEngine.Object.DontDestroyOnLoad(camGo);
             var cam = camGo.AddComponent<Camera>();
-            // the saved scene's ProvenanceLabel faces the +Z operator side
-            // (builder rotates it 180 deg on Y); shoot from that side so
-            // the live status text reads correctly in the evidence PNG.
-            cam.transform.position = new Vector3(0f, 0.3f, 1.0f);
-            cam.transform.rotation = Quaternion.Euler(10f, 180f, 0f);
+            // hands LARGE and centred; the label sits in the empty band
+            // BELOW the hands (builder moved it to y=-0.42), so status
+            // text and geometry never overlap (r3 review).
+            cam.orthographic = true;
+            cam.orthographicSize = 0.46f;
+            cam.transform.position = new Vector3(0f, 0.0f, 1.0f);
+            cam.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.05f, 0.06f, 0.08f);
             var lightGo = new GameObject("EvidenceLight");
