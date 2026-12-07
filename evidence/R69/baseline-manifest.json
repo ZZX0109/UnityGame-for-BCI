@@ -1,0 +1,267 @@
+{
+  "schema_version": 1,
+  "task": "Neuralife upper-limb A4: Game03 runtime binding through existing Game04 hand host/router",
+  "recorded_before_source_edit": true,
+  "recorded_at": "2026-12-07T08:46:06.9912779+08:00",
+  "worktree": "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\Game03-upper-limb-r69-runtime-binding-20261207",
+  "branch": "codex/upper-limb-game03-r69-runtime-binding",
+  "base_sha": "6a0d1507e856923a34f040dc2c90af51588265b0",
+  "prior_runtime_evidence_commit": "00f613e8082592ed694f5de4a05795661078004c",
+  "authorized_game03_clean_baseline": "50a69610f9e31c1f588e11db49360a1c883a38ef",
+  "authorized_unitygame_r20_reference": "a0fb6473cadd44de2255b57c502783893540dea2",
+  "blackboard": {
+    "sha256": "4b3fa39cf7e0d4d35d66e515fdf7fa397255b2eb75ae75e12e8fe7c1110d5212",
+    "scheduler": "SAFE_STOP",
+    "version": 3259,
+    "formal_cycle_started": false
+  },
+  "production_user_worktree": {
+    "dirty_paths": 32,
+    "path": "C:\\Users\\Ait\\Desktop\\Neuralife\\Unity\\Game03-Integration",
+    "access": "read_only",
+    "head": "b8fbd433c06519ba95c3847d489f25c5e634d4ac"
+  },
+  "scope": {
+    "read_write": [
+      "Assets/StreetCrossing/Integration/StreetCrossingFullBodyBinding.cs",
+      "Assets/StreetCrossing/Tests/PlayMode/UpperLimbR69RuntimeBindingPlayModeTests.cs",
+      "Assets/StreetCrossing/Tests/PlayMode/UpperLimbR69RuntimeBindingPlayModeTests.cs.meta",
+      "evidence/R69/*",
+      "Assets/StreetCrossing/Scenes/StreetCrossingScene.unity"
+    ],
+    "rule": "Reuse the one VirtualHandHost and HandInputRouter already serialized in FirstPersonHands.prefab. Do not add parallel host/router, bone writer, or alter accepted hand/body assets. No formal cycle is started.",
+    "protected_read_only": [
+      "Assets/StreetCrossing/Integration/StreetCrossingFullBodyBinding.cs.meta",
+      "Assets/StreetCrossing/Resources/FirstPersonFullBody.prefab",
+      "Assets/StreetCrossing/Resources/FirstPersonFullBody.prefab.meta",
+      "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab",
+      "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab.meta",
+      "Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs",
+      "Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs.meta",
+      "Assets/VirtualHand/Scripts/Runtime/Input/HandInputRouter.cs",
+      "Assets/VirtualHand/Scripts/Runtime/Input/HandInputRouter.cs.meta",
+      "Assets/VirtualHand/Scripts/Runtime/Body/FullBodyPoseController.cs",
+      "Assets/VirtualHand/Scripts/Runtime/Body/FullBodyPoseController.cs.meta",
+      "Assets/VirtualHand/Scripts/Runtime/Body/FullBodyPoseController.UpperLimb.cs",
+      "Assets/VirtualHand/Scripts/Runtime/Body/FullBodyPoseController.UpperLimb.cs.meta",
+      "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs",
+      "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs.meta",
+      "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbHandPoseProvider.cs",
+      "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbHandPoseProvider.cs.meta",
+      "Assets/StreetCrossing/Scenes/StreetCrossingScene.unity.meta",
+      "Assets/StreetCrossing/Scripts/Player/PedestrianPlayerController.cs",
+      "Assets/StreetCrossing/Scripts/Player/PedestrianPlayerController.cs.meta",
+      "Assets/VirtualHand/Scripts/Runtime/VirtualHandShowcase.cs",
+      "Assets/VirtualHand/Scripts/Runtime/VirtualHandShowcase.cs.meta",
+      "Assets/VirtualHand/Scripts/Runtime/Body/FirstPersonVisibility.cs",
+      "Assets/VirtualHand/Scripts/Runtime/Body/FirstPersonVisibility.cs.meta"
+    ],
+    "scene_write_reason": "Add one serialized StreetCrossingFullBodyBinding configuration that references the existing FirstPersonHands prefab; no changes to prefab asset, meta, or user dirty production worktree."
+  },
+  "serialized_component_inventory": {
+    "bilateralController_script_guid": "e9d6d7287bce49dca02e928b8e26325f",
+    "bodyPrefab_hostRouter_reference": false,
+    "hostRouter_prefab_reference": "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab only",
+    "virtualHandHost_script_guid": "c7e730ab17a89cb48a858e714b1c7051",
+    "bodyPrefab_controller_reference": false,
+    "handInputRouter_script_guid": "b393d3b6efe89ff4694dd89f6c48c4bc"
+  },
+  "planned_new_paths": [
+    {
+      "path": "Assets/StreetCrossing/Tests/PlayMode/UpperLimbR69RuntimeBindingPlayModeTests.cs",
+      "present_at_base": false
+    },
+    {
+      "path": "Assets/StreetCrossing/Tests/PlayMode/UpperLimbR69RuntimeBindingPlayModeTests.cs.meta",
+      "present_at_base": false
+    },
+    {
+      "path": "evidence/R69/*",
+      "present_at_base": false
+    }
+  ],
+  "protected_file_fingerprints": [
+    {
+      "path": "Assets/StreetCrossing/Integration/StreetCrossingFullBodyBinding.cs",
+      "role": "read_write_existing_runtime",
+      "sha256": "df35536d12eacc32f58705126e1d02bad67f2e5681feaf2488d7e3f28051c1c8",
+      "unity_guid": "3572fee58eba49b4680725e357615d5c",
+      "meta_sha256": "ac985647c39f6945514e27ffc09172c64f849b36b048b6f395f0f3d46402264a"
+    },
+    {
+      "path": "Assets/StreetCrossing/Integration/StreetCrossingFullBodyBinding.cs.meta",
+      "role": "protected_read_only",
+      "sha256": "ac985647c39f6945514e27ffc09172c64f849b36b048b6f395f0f3d46402264a",
+      "unity_guid": null,
+      "meta_sha256": null
+    },
+    {
+      "path": "Assets/StreetCrossing/Resources/FirstPersonFullBody.prefab",
+      "role": "protected_read_only",
+      "sha256": "c891d5049174726d9404972faec8e3f7fa11de485ac72be5c3c196acf51507dc",
+      "unity_guid": "a48935113e7af7840b0d62fac438835e",
+      "meta_sha256": "e7fdbe64ecf717645a74e47503de7ab93c00013a277068b09cfc04280f0e6608"
+    },
+    {
+      "path": "Assets/StreetCrossing/Resources/FirstPersonFullBody.prefab.meta",
+      "role": "protected_read_only",
+      "sha256": "e7fdbe64ecf717645a74e47503de7ab93c00013a277068b09cfc04280f0e6608",
+      "unity_guid": null,
+      "meta_sha256": null
+    },
+    {
+      "path": "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab",
+      "role": "protected_read_only",
+      "sha256": "52a339ad6d84186fde728ab7d48c05848110716c4375ba7a10e444c9ae3a9905",
+      "unity_guid": "aa867d323980c1349a248d1d48339d3f",
+      "meta_sha256": "1fcf0466a33b4baa7f09ef2b73637615314ab6e5d589e2dce109441d63e58f10"
+    },
+    {
+      "path": "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab.meta",
+      "role": "protected_read_only",
+      "sha256": "1fcf0466a33b4baa7f09ef2b73637615314ab6e5d589e2dce109441d63e58f10",
+      "unity_guid": null,
+      "meta_sha256": null
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs",
+      "role": "protected_read_only",
+      "sha256": "95022fc9a1051702997f0362f0e869b72889a99a2b7a5cb89fb806ae3e79d70a",
+      "unity_guid": "c7e730ab17a89cb48a858e714b1c7051",
+      "meta_sha256": "45980274a7bc60371c79600d43378b2105c767d0193bafa2f5e0bd30027e9070"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs.meta",
+      "role": "protected_read_only",
+      "sha256": "45980274a7bc60371c79600d43378b2105c767d0193bafa2f5e0bd30027e9070",
+      "unity_guid": null,
+      "meta_sha256": null
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Input/HandInputRouter.cs",
+      "role": "protected_read_only",
+      "sha256": "638e612878ab14cead8cf840c003a27509719883e15845e96a8779d2c7808e0c",
+      "unity_guid": "b393d3b6efe89ff4694dd89f6c48c4bc",
+      "meta_sha256": "3ddd2208e9bf6354fb004515b944525330dce5884ec6dc5268fe3f1e2096deeb"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Input/HandInputRouter.cs.meta",
+      "role": "protected_read_only",
+      "sha256": "3ddd2208e9bf6354fb004515b944525330dce5884ec6dc5268fe3f1e2096deeb",
+      "unity_guid": null,
+      "meta_sha256": null
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Body/FullBodyPoseController.cs",
+      "role": "protected_read_only",
+      "sha256": "9712b9454bf1d4363fb7c40941ba497bf627694c63af9983a69128ba4afa6396",
+      "unity_guid": "b2c3d4e5f6a74890b1c2d3e4f5a6b708",
+      "meta_sha256": "2f65371e79708840328e8b465426eb02edc86d81bf87dd257947416e2538094b"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Body/FullBodyPoseController.cs.meta",
+      "role": "protected_read_only",
+      "sha256": "2f65371e79708840328e8b465426eb02edc86d81bf87dd257947416e2538094b",
+      "unity_guid": null,
+      "meta_sha256": null
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Body/FullBodyPoseController.UpperLimb.cs",
+      "role": "protected_read_only",
+      "sha256": "f38d1fa69d8af38802e559d6fc8a23af01987d4d0fc0aa08bc32431dcac909d2",
+      "unity_guid": "6b9e2b34a1244f18a95abfbdd23e11e2",
+      "meta_sha256": "a1baa8e82075f210d035cfb7829ebe6c9f00832b54b5ce16d189c2766c22398e"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Body/FullBodyPoseController.UpperLimb.cs.meta",
+      "role": "protected_read_only",
+      "sha256": "a1baa8e82075f210d035cfb7829ebe6c9f00832b54b5ce16d189c2766c22398e",
+      "unity_guid": null,
+      "meta_sha256": null
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs",
+      "role": "protected_read_only",
+      "sha256": "37dab94bbf7ea47a041ca7bde144b6559802e7807d3d0b360bd3dbca82f1cac4",
+      "unity_guid": "e9d6d7287bce49dca02e928b8e26325f",
+      "meta_sha256": "7317c1fed081336a4a973acacdc3382644326c59e4af91a9899af8d9f8d3d48b"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs.meta",
+      "role": "protected_read_only",
+      "sha256": "7317c1fed081336a4a973acacdc3382644326c59e4af91a9899af8d9f8d3d48b",
+      "unity_guid": null,
+      "meta_sha256": null
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbHandPoseProvider.cs",
+      "role": "protected_read_only",
+      "sha256": "4762643eb9e489dec7643da95e1a3e1a247aee2043d229e8dc59fa26855543e0",
+      "unity_guid": "b63320db824d40da9be0edc23340fdd9",
+      "meta_sha256": "535c4f61c91f342b2af020ac9fd9e04123f322728c3ac653ba231acf7d3d1912"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/UpperLimbHandPoseProvider.cs.meta",
+      "role": "protected_read_only",
+      "sha256": "535c4f61c91f342b2af020ac9fd9e04123f322728c3ac653ba231acf7d3d1912",
+      "unity_guid": null,
+      "meta_sha256": null
+    },
+    {
+      "path": "Assets/StreetCrossing/Scenes/StreetCrossingScene.unity",
+      "role": "read_write_existing_scene_config",
+      "sha256": "31efa6e1cd53a7ee3adb98d2cfabf1b8d5a160cefa07e23d81c7e47ff44ec219",
+      "unity_guid": "a4bd782e05635156889fb9f1f8c3a9a9",
+      "meta_sha256": "3c2c3cc9352582d29ac03bdeb75f2b0898ed74f4ad058168a2ba1bbd1d939e38"
+    },
+    {
+      "path": "Assets/StreetCrossing/Scenes/StreetCrossingScene.unity.meta",
+      "role": "protected_read_only",
+      "sha256": "3c2c3cc9352582d29ac03bdeb75f2b0898ed74f4ad058168a2ba1bbd1d939e38",
+      "unity_guid": null,
+      "meta_sha256": null
+    },
+    {
+      "path": "Assets/StreetCrossing/Scripts/Player/PedestrianPlayerController.cs",
+      "role": "protected_read_only",
+      "sha256": "15e8c59b3f966c77259e66d092a421cde8e107dc3e3e27ce30470a0b99a38480",
+      "unity_guid": "6859524f72775c81ab0f742377f8509f",
+      "meta_sha256": "a80d395d28e28449efb6a15bece2315d2797e99e41557ba9df64677192528f8d"
+    },
+    {
+      "path": "Assets/StreetCrossing/Scripts/Player/PedestrianPlayerController.cs.meta",
+      "role": "protected_read_only",
+      "sha256": "a80d395d28e28449efb6a15bece2315d2797e99e41557ba9df64677192528f8d",
+      "unity_guid": null,
+      "meta_sha256": null
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/VirtualHandShowcase.cs",
+      "role": "protected_read_only",
+      "sha256": "c38e1a0558cedc08078f4a0955027b59ed2e9a7390860d554933c114274913c4",
+      "unity_guid": "10d29ca90d6473147ad71cd1c094215d",
+      "meta_sha256": "db7c2e269335734c95eac9c7cd1f7a0a19085ee730c560cd4c08519e6ce135e3"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/VirtualHandShowcase.cs.meta",
+      "role": "protected_read_only",
+      "sha256": "db7c2e269335734c95eac9c7cd1f7a0a19085ee730c560cd4c08519e6ce135e3",
+      "unity_guid": null,
+      "meta_sha256": null
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Body/FirstPersonVisibility.cs",
+      "role": "protected_read_only",
+      "sha256": "7843a0860ec2cc0f6378c498cc3eaf627d7ca779843b1aebec014f7c97f7e58d",
+      "unity_guid": "d4e5f6a7b8c94a12d3e4f5a6b7c8d90a",
+      "meta_sha256": "8e8b1ed7a573b89aca7c94f55f4d322fe0dab9fbebb07098e5085563a381eda8"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/Body/FirstPersonVisibility.cs.meta",
+      "role": "protected_read_only",
+      "sha256": "8e8b1ed7a573b89aca7c94f55f4d322fe0dab9fbebb07098e5085563a381eda8",
+      "unity_guid": null,
+      "meta_sha256": null
+    }
+  ]
+}

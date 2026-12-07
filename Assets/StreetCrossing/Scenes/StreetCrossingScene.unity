@@ -172,8 +172,55 @@ MonoBehaviour:
   - {fileID: 11400000, guid: b042ca427e9251a8aa441360b80c2410, type: 2}
   - {fileID: 11400000, guid: 1557e5ed092e515297426afaa3be8a73, type: 2}
   uiFont: {fileID: 12800000, guid: 54078aa743a4580bb00b21a3e23762c3, type: 3}
+--- !u!1 &9011234500000000001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 9011234500000000002}
+  - component: {fileID: 9011234500000000003}
+  m_Layer: 0
+  m_Name: StreetCrossingFullBodyBinding
+  m_TagString: Untagged
+  m_Icon: {instanceID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &9011234500000000002
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9011234500000000001}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &9011234500000000003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9011234500000000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3572fee58eba49b4680725e357615d5c, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  enableUpperLimbRuntime: 1
+  upperLimbHandsPrefab: {fileID: 7496087637423772821, guid: aa867d323980c1349a248d1d48339d3f, type: 3}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
   - {fileID: 100020}
+  - {fileID: 9011234500000000002}

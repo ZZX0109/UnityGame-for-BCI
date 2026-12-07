@@ -3,6 +3,7 @@ using Neuralife.XR;
 using StreetCrossing.Player;
 using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.Body;
+using Neuralife.VirtualHand.UpperLimb;
 using UnityEngine;
 #if UNITY_EDITOR
 using UnityEditor;
@@ -69,6 +70,21 @@ namespace StreetCrossing.Integration
         /// <summary>Desktop-only numbered hand actions; absent when PICO tracking is requested.</summary>
         public VirtualHandShowcase DesktopShowcase { get; private set; }
 
+        [Header("Optional bilateral upper-limb runtime")]
+        [Tooltip("Enable the R20 upper-limb controller and the existing Game04 hands prefab for this scene.")]
+        public bool enableUpperLimbRuntime;
+        [Tooltip("Existing FirstPersonHands prefab with its single VirtualHandHost and HandInputRouter.")]
+        public GameObject upperLimbHandsPrefab;
+
+        /// <summary>Upper-limb solver attached to the existing body instance when enabled.</summary>
+        public BilateralUpperLimbController UpperLimbController { get; private set; }
+
+        /// <summary>Existing Game04 hands prefab instance attached beside the body under the player root.</summary>
+        public GameObject UpperLimbHandsInstance { get; private set; }
+
+        public bool IsUpperLimbRuntimeReady =>
+            enableUpperLimbRuntime && UpperLimbController && UpperLimbController.IsReady;
+
         /// <summary>Transform the body is parented under (PedestrianPlayerController root).</summary>
         public Transform PlayerRoot { get; private set; }
 
@@ -87,6 +103,13 @@ namespace StreetCrossing.Integration
         Vector3 _prevPosition;
         Vector3 _prevForward;
         bool _warnedPrefabMissing;
+        bool _warnedUpperLimbConfiguration;
+        bool _upperLimbRendererCacheReady;
+        Renderer[] _embeddedHandRenderers;
+        bool[] _embeddedHandRendererDefaults;
+        Renderer[] _overlayHandRenderers;
+        bool[] _overlayHandRendererDefaults;
+        Transform _showcaseHandRoot;
 
         /// <summary>
         /// Runtime bootstrap. AfterSceneLoad guarantees scene objects (the player controller)
@@ -95,6 +118,13 @@ namespace StreetCrossing.Integration
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         public static void Bootstrap()
         {
+            // The shipping StreetCrossing scene owns a serialized binding instance
+            // so it can reference the existing Game04 hands prefab in player builds.
+            // Keep the runtime fallback for older scenes, but never create a second
+            // binding when a scene-authored instance is present.
+            if (FindObjectOfType<StreetCrossingFullBodyBinding>() != null)
+                return;
+
             var host = new GameObject("StreetCrossingFullBodyBinding");
             DontDestroyOnLoad(host);
             host.AddComponent<StreetCrossingFullBodyBinding>();
@@ -138,6 +168,7 @@ namespace StreetCrossing.Integration
             if (IsWired)
             {
                 ConfigureEyeCamera();
+                EnsureUpperLimbRuntime();
                 return true;
             }
 
@@ -223,6 +254,7 @@ namespace StreetCrossing.Integration
             _firstPerson = true;
 
             PrimeBaseline(PlayerRoot.position, PlayerRoot.forward);
+            EnsureUpperLimbRuntime();
             return true;
         }
 
@@ -255,6 +287,207 @@ namespace StreetCrossing.Integration
             DesktopShowcase.showOnScreenLegend = false;
             DesktopShowcase.enabled = true;
             DesktopShowcase.RefreshPoses();
+        }
+
+        bool EnsureUpperLimbRuntime()
+        {
+            if (!enableUpperLimbRuntime || !IsWired)
+                return false;
+
+            if (!upperLimbHandsPrefab)
+            {
+                LogUpperLimbConfigurationError(
+                    "Upper-limb runtime is enabled but its existing FirstPersonHands prefab reference is missing.");
+                return false;
+            }
+
+            if (!UpperLimbHandsInstance)
+            {
+                UpperLimbHandsInstance = Instantiate(upperLimbHandsPrefab, PlayerRoot, false);
+                UpperLimbHandsInstance.name = "FirstPersonHands(StreetCrossingUpperLimb)";
+                UpperLimbHandsInstance.transform.localPosition = Vector3.zero;
+                UpperLimbHandsInstance.transform.localRotation = Quaternion.identity;
+                UpperLimbHandsInstance.transform.localScale = Vector3.one;
+                _upperLimbRendererCacheReady = false;
+            }
+            else if (UpperLimbHandsInstance.transform.parent != PlayerRoot)
+            {
+                UpperLimbHandsInstance.transform.SetParent(PlayerRoot, false);
+                UpperLimbHandsInstance.transform.localPosition = Vector3.zero;
+                UpperLimbHandsInstance.transform.localRotation = Quaternion.identity;
+                UpperLimbHandsInstance.transform.localScale = Vector3.one;
+            }
+
+            VirtualHandHost handHost = UpperLimbHandsInstance.GetComponent<VirtualHandHost>();
+            HandInputRouter router = handHost
+                ? (handHost.inputRouter ? handHost.inputRouter : handHost.GetComponent<HandInputRouter>())
+                : null;
+            if (!handHost || !router)
+            {
+                LogUpperLimbConfigurationError(
+                    "The referenced FirstPersonHands prefab must contain its existing VirtualHandHost and HandInputRouter; no replacements were created.");
+                return false;
+            }
+
+            if (!UpperLimbController)
+                UpperLimbController = BodyInstance.GetComponent<BilateralUpperLimbController>();
+            if (!UpperLimbController)
+                UpperLimbController = BodyInstance.AddComponent<BilateralUpperLimbController>();
+
+            UpperLimbController.bodyController = Adapter.poseController;
+            UpperLimbController.handHost = handHost;
+            UpperLimbController.trackingOrigin = UpperLimbHandsInstance.transform;
+            UpperLimbController.bodySpace = Adapter.poseController.bodySpace
+                ? Adapter.poseController.bodySpace : BodyInstance.transform;
+            // The clean full-body prefab has no frozen torso-collision landmarks.
+            // Keep the controller's ROM/kinematic constraints active and leave its
+            // optional metric torso proxy disabled until such landmarks are specified.
+            UpperLimbController.preventProxyPenetration = false;
+            UpperLimbController.applyNaturalSeatedPoseOnStart = true;
+            UpperLimbController.sourceId = "Neuralife.StreetCrossing.UpperLimb";
+
+            // Gesture pose mapping writes whole-body poses. In this mode the
+            // bilateral controller owns arm motion through the existing bone writer.
+            Adapter.gesturePosesEnabled = false;
+
+            CacheUpperLimbHandRenderers();
+            if (UpperLimbController.IsReady)
+                ApplyUpperLimbHandVisibility();
+            return true;
+        }
+
+        void CacheUpperLimbHandRenderers()
+        {
+            if (_upperLimbRendererCacheReady || !BodyInstance || !UpperLimbHandsInstance)
+                return;
+
+            Transform leftHand = FindNamedTransform(BodyInstance.transform, "ElenaHand_L");
+            Transform rightHand = FindNamedTransform(BodyInstance.transform, "ElenaHand_R");
+            if (!leftHand || !rightHand)
+            {
+                LogUpperLimbConfigurationError(
+                    "Could not locate both embedded Elena hands; keeping the body prefab's original hand visibility.");
+                return;
+            }
+
+            Renderer[] leftRenderers = leftHand.GetComponentsInChildren<Renderer>(true);
+            Renderer[] rightRenderers = rightHand.GetComponentsInChildren<Renderer>(true);
+            _embeddedHandRenderers = new Renderer[leftRenderers.Length + rightRenderers.Length];
+            Array.Copy(leftRenderers, 0, _embeddedHandRenderers, 0, leftRenderers.Length);
+            Array.Copy(rightRenderers, 0, _embeddedHandRenderers, leftRenderers.Length, rightRenderers.Length);
+            _overlayHandRenderers = UpperLimbHandsInstance.GetComponentsInChildren<Renderer>(true);
+            _embeddedHandRendererDefaults = CaptureEnabledStates(_embeddedHandRenderers);
+            _overlayHandRendererDefaults = CaptureEnabledStates(_overlayHandRenderers);
+            _upperLimbRendererCacheReady = _embeddedHandRenderers.Length > 0 && _overlayHandRenderers.Length > 0;
+            if (!_upperLimbRendererCacheReady)
+                LogUpperLimbConfigurationError("Embedded or overlay hand renderers are missing.");
+        }
+
+        void ApplyUpperLimbHandVisibility()
+        {
+            if (!_upperLimbRendererCacheReady)
+                return;
+
+            HandInputRouter router = UpperLimbHandsInstance
+                ? UpperLimbHandsInstance.GetComponent<HandInputRouter>() : null;
+            bool routedHandInputActive = router &&
+                (router.ActiveProviderLeft != null || router.ActiveProviderRight != null);
+            bool overlayIsVisibleAuthority = _firstPerson || routedHandInputActive;
+
+            SetRendererVisibility(_embeddedHandRenderers, _embeddedHandRendererDefaults,
+                !overlayIsVisibleAuthority);
+            SetRendererVisibility(_overlayHandRenderers, _overlayHandRendererDefaults,
+                overlayIsVisibleAuthority);
+
+            if (DesktopShowcase)
+            {
+                // Keep the existing keyboard showcase on the currently visible
+                // hand rigs. When the public Host/Router selects an input provider,
+                // pause the direct showcase writer so the router owns those fingers.
+                bool showcaseOwnsFingerInput = !routedHandInputActive;
+                if (DesktopShowcase.enabled != showcaseOwnsFingerInput)
+                    DesktopShowcase.enabled = showcaseOwnsFingerInput;
+                BindDesktopShowcaseHands(overlayIsVisibleAuthority);
+            }
+        }
+
+        void BindDesktopShowcaseHands(bool useOverlayHands)
+        {
+            if (!DesktopShowcase || !BodyInstance)
+                return;
+
+            Transform handRoot = useOverlayHands && UpperLimbHandsInstance
+                ? UpperLimbHandsInstance.transform : BodyInstance.transform;
+            if (_showcaseHandRoot == handRoot && DesktopShowcase.leftHand && DesktopShowcase.rightHand)
+                return;
+
+            HandRigDriver[] drivers = handRoot.GetComponentsInChildren<HandRigDriver>(true);
+            HandRigDriver left = null;
+            HandRigDriver right = null;
+            for (int i = 0; i < drivers.Length; i++)
+            {
+                HandRigDriver driver = drivers[i];
+                if (!driver)
+                    continue;
+                if (driver.IsMirrored && !left)
+                    left = driver;
+                else if (!driver.IsMirrored && !right)
+                    right = driver;
+            }
+
+            if (!left || !right)
+            {
+                LogUpperLimbConfigurationError(
+                    "Could not find left and right hand drivers for the currently visible hand layer.");
+                return;
+            }
+
+            DesktopShowcase.leftHand = left;
+            DesktopShowcase.rightHand = right;
+            left.CacheBones();
+            right.CacheBones();
+            DesktopShowcase.RefreshPoses();
+            _showcaseHandRoot = handRoot;
+        }
+
+        static bool[] CaptureEnabledStates(Renderer[] renderers)
+        {
+            var states = new bool[renderers.Length];
+            for (int i = 0; i < renderers.Length; i++)
+                states[i] = renderers[i] && renderers[i].enabled;
+            return states;
+        }
+
+        static void SetRendererVisibility(Renderer[] renderers, bool[] defaults, bool visible)
+        {
+            if (renderers == null || defaults == null)
+                return;
+            for (int i = 0; i < renderers.Length && i < defaults.Length; i++)
+                if (renderers[i])
+                    renderers[i].enabled = visible && defaults[i];
+        }
+
+        static Transform FindNamedTransform(Transform root, string targetName)
+        {
+            if (!root)
+                return null;
+            if (root.name == targetName)
+                return root;
+            for (int i = 0; i < root.childCount; i++)
+            {
+                Transform found = FindNamedTransform(root.GetChild(i), targetName);
+                if (found)
+                    return found;
+            }
+            return null;
+        }
+
+        void LogUpperLimbConfigurationError(string message)
+        {
+            if (_warnedUpperLimbConfiguration)
+                return;
+            _warnedUpperLimbConfiguration = true;
+            Debug.LogError("[StreetCrossingFullBodyBinding] " + message, this);
         }
 
         void ConfigureEyeCamera()
@@ -352,6 +585,7 @@ namespace StreetCrossing.Integration
             _firstPerson = !_firstPerson;
             if (Adapter != null)
                 Adapter.SetFirstPerson(_firstPerson);
+            ApplyUpperLimbHandVisibility();
         }
 
         /// <summary>Cycles the shared appearance controller; input is owned by that controller.</summary>

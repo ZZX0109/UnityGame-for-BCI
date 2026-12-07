@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-07 01:01:29Z" end-time="2026-12-07 01:01:30Z" duration="1.0009798">
+  <test-suite type="TestSuite" id="1000" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="191" result="Failed" site="Child" start-time="2026-12-07 01:01:29Z" end-time="2026-12-07 01:01:30Z" duration="1.000980" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1269" name="StreetCrossing.PlayModeTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Game03-upper-limb-r69-runtime-binding-20261207/Library/ScriptAssemblies/StreetCrossing.PlayModeTests.dll" runstate="Runnable" testcasecount="57" result="Failed" site="Child" start-time="2026-12-07 01:01:29Z" end-time="2026-12-07 01:01:30Z" duration="0.993069" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="66136" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1272" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="56" result="Failed" site="Child" start-time="2026-12-07 01:01:29Z" end-time="2026-12-07 01:01:30Z" duration="0.992025" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1273" name="Tests" fullname="StreetCrossing.Tests" runstate="Runnable" testcasecount="56" result="Failed" site="Child" start-time="2026-12-07 01:01:29Z" end-time="2026-12-07 01:01:30Z" duration="0.991358" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1274" name="PlayMode" fullname="StreetCrossing.Tests.PlayMode" runstate="Runnable" testcasecount="56" result="Failed" site="Child" start-time="2026-12-07 01:01:29Z" end-time="2026-12-07 01:01:30Z" duration="0.990640" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1262" name="UpperLimbR69RuntimeBindingPlayModeTests" fullname="StreetCrossing.Tests.PlayMode.UpperLimbR69RuntimeBindingPlayModeTests" classname="StreetCrossing.Tests.PlayMode.UpperLimbR69RuntimeBindingPlayModeTests" runstate="Runnable" testcasecount="1" result="Failed" site="Child" start-time="2026-12-07 01:01:29Z" end-time="2026-12-07 01:01:30Z" duration="0.988824" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1263" name="ShippingSceneUsesOneExistingHostRouterAndDrivesBothBodyArms" fullname="StreetCrossing.Tests.PlayMode.UpperLimbR69RuntimeBindingPlayModeTests.ShippingSceneUsesOneExistingHostRouterAndDrivesBothBodyArms" methodname="ShippingSceneUsesOneExistingHostRouterAndDrivesBothBodyArms" classname="StreetCrossing.Tests.PlayMode.UpperLimbR69RuntimeBindingPlayModeTests" runstate="Runnable" seed="1959749099" result="Failed" start-time="2026-12-07 01:01:29Z" end-time="2026-12-07 01:01:30Z" duration="0.982123" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[Unhandled log message: '[Exception] InvalidCastException: Specified cast is not valid.'. Use UnityEngine.TestTools.LogAssert.Expect]]></message>
+                  <stack-trace><![CDATA[(wrapper castclass) System.Object.__castclass_with_cache(object,intptr,intptr)
+UnityEngine.Object.Instantiate[T] (T original, UnityEngine.Transform parent, System.Boolean worldPositionStays) (at <8cdc7e7e8a17404287a8b220eb9eec72>:0)
+StreetCrossing.Integration.StreetCrossingFullBodyBinding.EnsureUpperLimbRuntime () (at Assets/StreetCrossing/Integration/StreetCrossingFullBodyBinding.cs:305)
+StreetCrossing.Integration.StreetCrossingFullBodyBinding.EnsureWiring () (at Assets/StreetCrossing/Integration/StreetCrossingFullBodyBinding.cs:256)
+StreetCrossing.Integration.StreetCrossingFullBodyBinding.Update () (at Assets/StreetCrossing/Integration/StreetCrossingFullBodyBinding.cs:134)
+
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[StreetCrossingFullBodyBinding] Elena wrist landmark alignment 2/2 hands (target <2 cm residual).
+[AvatarSkinQuality] Pinned 10 SkinnedMeshRenderer(s) to Bone4; global default skinWeights=Unlimited at quality level 5 ('Ultra'). Global settings untouched.
+[AvatarWristCuffFit] ElenaHand_L: samples 407/27, cuff 0.01924/0.02029, body 0.02448/0.02033
+[AvatarWristCuffFit] L width 0.0192->0.0245m depth 0.0203->0.0203m gains 1.27/1.00; changed 2129 vertices.
+[AvatarWristCuffFit] ElenaHand_R: samples 407/27, cuff 0.01924/0.02029, body 0.02448/0.02033
+[AvatarWristCuffFit] R width 0.0192->0.0245m depth 0.0203->0.0203m gains 1.27/1.00; changed 2129 vertices.
+[AvatarWristCuffFit] inspected 2 hand roots; fitted 2 meshes.
+InvalidCastException: Specified cast is not valid.
+InvalidCastException: Specified cast is not valid.
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
