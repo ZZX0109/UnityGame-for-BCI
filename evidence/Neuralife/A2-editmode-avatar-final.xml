@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-07 08:34:51Z" end-time="2026-12-07 08:34:51Z" duration="0.2841202">
+  <test-suite type="TestSuite" id="1816" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="714" result="Passed" start-time="2026-12-07 08:34:51Z" end-time="2026-12-07 08:34:51Z" duration="0.284120" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2628" name="VirtualHand.AvatarMeshRegionBuilder.Editor.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Neuralife-A2-retarget-20261207/Library/ScriptAssemblies/VirtualHand.AvatarMeshRegionBuilder.Editor.Tests.dll" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-07 08:34:51Z" end-time="2026-12-07 08:34:51Z" duration="0.271497" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="9508" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2629" name="VirtualHand" fullname="VirtualHand" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-07 08:34:51Z" end-time="2026-12-07 08:34:51Z" duration="0.270940" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2630" name="Editor" fullname="VirtualHand.Editor" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-07 08:34:51Z" end-time="2026-12-07 08:34:51Z" duration="0.267767" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2631" name="Tests" fullname="VirtualHand.Editor.Tests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-07 08:34:51Z" end-time="2026-12-07 08:34:51Z" duration="0.264123" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2626" name="AvatarMeshRegionBuilderTests" fullname="VirtualHand.Editor.Tests.AvatarMeshRegionBuilderTests" classname="VirtualHand.Editor.Tests.AvatarMeshRegionBuilderTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-07 08:34:51Z" end-time="2026-12-07 08:34:51Z" duration="0.260171" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2627" name="BuildAssets_PreservesMeshDataAndKeepsBoundaryTriangleOnBody" fullname="VirtualHand.Editor.Tests.AvatarMeshRegionBuilderTests.BuildAssets_PreservesMeshDataAndKeepsBoundaryTriangleOnBody" methodname="BuildAssets_PreservesMeshDataAndKeepsBoundaryTriangleOnBody" classname="VirtualHand.Editor.Tests.AvatarMeshRegionBuilderTests" runstate="Runnable" seed="2001911872" result="Passed" start-time="2026-12-07 08:34:51Z" end-time="2026-12-07 08:34:51Z" duration="0.251849" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

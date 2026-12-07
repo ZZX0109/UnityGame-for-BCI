@@ -101,6 +101,27 @@ namespace Neuralife.VirtualHand.PlayTests
         }
 
         [UnityTest]
+        public IEnumerator IndependentRetargetingModeRoutesOneJointToItsOwnControl()
+        {
+            using var h = new StandardHands();
+            h.Provider.retargetingMode = HandJointRetargetingMode.IndependentJointAngles;
+            h.Host.SetTrackedSource(h.Source);
+            h.Source.EmitJointRotation(20, (int)TrackedJoint.IndexIntermediate, 45f);
+            yield return null;
+            yield return null;
+
+            Assert.That(h.Router.ActiveProviderLeft, Is.SameAs(h.Provider));
+            Assert.That(h.Pair.LeftSource, Is.EqualTo(ControllerHandPair.PoseSource.Tracked));
+            Assert.That(h.Router.ControlWrites(SeatedHandSide.Left), Is.GreaterThan(0));
+            Assert.That(h.Pair.leftHand.LastControls[5], Is.EqualTo(0.5f).Within(0.02f),
+                "the tracked IndexIntermediate angle must reach only its PIP channel");
+            Assert.That(h.Pair.leftHand.LastControls[4], Is.EqualTo(0f).Within(0.02f));
+            Assert.That(h.Pair.leftHand.LastControls[6], Is.EqualTo(0f).Within(0.02f));
+            Assert.That(UnityEngine.Object.FindObjectsByType<HandInputRouter>(
+                FindObjectsSortMode.None), Has.Length.EqualTo(1));
+        }
+
+        [UnityTest]
         public IEnumerator MeasuredContactOnlyCancelsOnceAndRequiresSeparationAfterLoss()
         {
             using var h = new StandardHands();
@@ -336,6 +357,24 @@ namespace Neuralife.VirtualHand.PlayTests
                 Timestamp = time;
                 if (left) _left = Make(1, -.15f, validIndex);
                 if (right) _right = Make(2, .15f, true);
+            }
+
+            public void EmitJointRotation(double time, int jointId, float angleDeg)
+            {
+                if (jointId < HandJointRetargeter.FirstRealJointId ||
+                    jointId > HandJointRetargeter.LastRealJointId)
+                    throw new System.ArgumentOutOfRangeException(nameof(jointId));
+                Timestamp = time;
+                _left = Make(1, -.15f, true);
+                for (int i = 0; i < _left.Length; i++)
+                {
+                    Pose neutral = _left[i].Pose;
+                    neutral.rotation = Quaternion.identity;
+                    _left[i].Pose = neutral;
+                }
+                Pose pose = _left[jointId - 1].Pose;
+                pose.rotation = Quaternion.Euler(angleDeg, 0f, 0f);
+                _left[jointId - 1].Pose = pose;
             }
 
             public bool TryGetJoints(SeatedHandSide side, out TrackedJointSample[] samples)

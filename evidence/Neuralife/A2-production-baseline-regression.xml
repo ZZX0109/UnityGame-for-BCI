@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-07 06:58:11Z" end-time="2026-12-07 06:58:12Z" duration="0.9256134">
+  <test-suite type="TestSuite" id="1810" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="709" result="Passed" start-time="2026-12-07 06:58:11Z" end-time="2026-12-07 06:58:12Z" duration="0.925613" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2603" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Neuralife-A1-audit-20261207/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="659" result="Passed" start-time="2026-12-07 06:58:11Z" end-time="2026-12-07 06:58:12Z" duration="0.884773" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="42368" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2604" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="657" result="Passed" start-time="2026-12-07 06:58:11Z" end-time="2026-12-07 06:58:12Z" duration="0.880035" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2605" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="657" result="Passed" start-time="2026-12-07 06:58:11Z" end-time="2026-12-07 06:58:12Z" duration="0.875516" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2607" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="632" result="Passed" start-time="2026-12-07 06:58:11Z" end-time="2026-12-07 06:58:12Z" duration="0.870712" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="2608" name="R19" fullname="Neuralife.VirtualHand.Tests.R19" runstate="Runnable" testcasecount="38" result="Passed" start-time="2026-12-07 06:58:11Z" end-time="2026-12-07 06:58:12Z" duration="0.864870" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="2529" name="ContactGraspReplayFingerTests" fullname="Neuralife.VirtualHand.Tests.R19.ContactGraspReplayFingerTests" classname="Neuralife.VirtualHand.Tests.R19.ContactGraspReplayFingerTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-07 06:58:11Z" end-time="2026-12-07 06:58:12Z" duration="0.859695" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2530" name="ReplayFingerCurl_RoutesToElenaWithoutMovingAuthorizedPalm" fullname="Neuralife.VirtualHand.Tests.R19.ContactGraspReplayFingerTests.ReplayFingerCurl_RoutesToElenaWithoutMovingAuthorizedPalm" methodname="ReplayFingerCurl_RoutesToElenaWithoutMovingAuthorizedPalm" classname="Neuralife.VirtualHand.Tests.R19.ContactGraspReplayFingerTests" runstate="Runnable" seed="1461172697" result="Passed" start-time="2026-12-07 06:58:11Z" end-time="2026-12-07 06:58:12Z" duration="0.852084" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

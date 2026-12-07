@@ -48,6 +48,12 @@ namespace Neuralife.VirtualHand
         [Range(0.016f, 0.5f)]
         public float smoothing = 0.08f;
 
+        [Header("Retargeting")]
+        [Tooltip("Selects the single 26-joint to 20-control mapping used by this provider. " +
+                 "IndependentJointAngles is an evaluation candidate; existing scenes default to legacy.")]
+        public HandJointRetargetingMode retargetingMode =
+            HandJointRetargetingMode.LegacyPerFingerCurl;
+
         [Header("Calibration")]
         [Tooltip("Offset added to the tracked wrist position (local to the wrist).")]
         public Vector3 wristPositionOffset = Vector3.zero;
@@ -214,7 +220,10 @@ namespace Neuralife.VirtualHand
             var controls = new float[20];
             var fallback = _source == null || !Finite(Stream(side).LastAccepted) ? null
                 : side == SeatedHandSide.Left ? _leftLastControls : _rightLastControls;
-            HandJointRetargeter.FillControls(controls, poses, validity, fallback);
+            if (retargetingMode == HandJointRetargetingMode.IndependentJointAngles)
+                HandJointRetargeter.FillIndependentControls(controls, poses, validity, fallback);
+            else
+                HandJointRetargeter.FillControls(controls, poses, validity, fallback);
             SetCalibratedPose(side, controls);
 
             var last = side == SeatedHandSide.Left ? _leftLastControls : _rightLastControls;

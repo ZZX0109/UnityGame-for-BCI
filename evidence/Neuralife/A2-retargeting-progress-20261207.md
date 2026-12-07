@@ -1,0 +1,124 @@
+# Neuralife A2：26 关节到 20 控制通道
+
+日期：2026-12-07
+状态：**部分完成，尚未验收**。独立逐关节算法已加入显式候选模式；旧映射保持默认。EditMode 714 项通过；PlayMode 与生产基线的 17 项失败完全相同。真实 Elena 场景、真实光学追踪、左右手运动质量仍未通过验收。
+
+## 固定版本与审计边界
+
+| 项目 | 精确版本 |
+| --- | --- |
+| 生产基线 | `ZZX0109/UnityGame-for-BCI` `a0fb6473cadd44de2255b57c502783893540dea2` |
+| 人体追踪参考 | `ZZX0109/UnityGame-for-BCI` `50a69610f9e31c1f588e11db49360a1c883a38ef` |
+| 管理基线 | `ZZX0109/BCI-Game` `1cb689992dc5201bf4270dc0ecc9c94c66c58833` |
+| A2 工作分支父提交 | `a0fb6473cadd44de2255b57c502783893540dea2` |
+
+A1 的文件树、Blob SHA、候选提交 SHA 和追踪输入链审计见 [A1-baseline-audit-20261207.md](A1-baseline-audit-20261207.md)。H05/H06 的若干验收 SHA 无法在公开远端精确复现，因此没有 cherry-pick。此项仍未关闭。
+
+## 变更范围
+
+- `Assets/VirtualHand/Scripts/Runtime/Tracking/HandJointRetargeter.cs`：原 `FillControls` 及原辅助函数已逐字恢复为生产基线实现；新增 `FillIndependentControls` 和 `HandJointRetargetingMode`，用于对照逐关节候选。
+- `Assets/VirtualHand/Scripts/Runtime/Tracking/XRHandsPoseProvider.cs`：新增序列化模式选择，默认 `LegacyPerFingerCurl`。两种模式每帧只选择一个 20 通道向量，并沿现有 Provider → Router → Driver 链写入。
+- `Assets/VirtualHand/Tests/Editor/HandJointRetargeterChannelTests.cs`：同一合成输入下逐通道比较旧、新映射，并输出逐帧轨迹。
+- `Assets/VirtualHand/Tests/PlayMode/R12FirstPersonRuntimeTests.cs`：验证候选模式下单个追踪关节到单个通道的 Provider/Router 路由。
+- 没有改动 `NeuralifeDemoController`、`VirtualHandHost`、`HandInputRouter` 或 `HandRigDriver`，没有增加第二写入链。
+
+## 20 通道与骨骼映射
+
+表中“候选测量”说明 `IndependentJointAngles` 的几何输入；生产默认映射仍按基线 `FillControls` 行为产生数值。目标骨名来自 R20 Native Rig ControlBinding。R20 资料对左右侧导出的路径均含 `R` 后缀；实际左侧轴向、符号和姿态误差尚未在 Elena 场景确认，故此表是资产声明映射，不代表左右实测通过。
+
+| 通道 | 控制量 | 候选输入关节/几何 | 声明的 Elena 目标骨 |
+| ---: | --- | --- | --- |
+| 0 | 拇指 CMC 屈曲 | Palm–ThumbMetacarpal–ThumbProximal（CMC 代理） | `thumb_base.R_03` |
+| 1 | 拇指 MCP 屈曲 | ThumbMetacarpal–ThumbProximal–ThumbDistal | `thumb_01.R_08`、`thumb_02.R_09` |
+| 2 | 拇指 IP 屈曲 | ThumbProximal–ThumbDistal–ThumbTip | `thumb_03.R_010` |
+| 3 | 拇指对掌 | ThumbMetacarpal→ThumbProximal 相对 ThumbMetacarpal→IndexMetacarpal | `thumb_base.R_03` |
+| 4 | 食指 MCP 屈曲 | IndexMetacarpal–IndexProximal–IndexIntermediate | `index_01.R_017` |
+| 5 | 食指 PIP 屈曲 | IndexProximal–IndexIntermediate–IndexDistal | `index_02.R_018` |
+| 6 | 食指 DIP 屈曲 | IndexIntermediate–IndexDistal–IndexTip | `index_03.R_019` |
+| 7 | 食指展开 | Index 与 Middle 近端指节方向的掌平面有符号夹角 | `index_01.R_017` |
+| 8 | 中指 MCP 屈曲 | MiddleMetacarpal–MiddleProximal–MiddleIntermediate | `middle_01.R_025` |
+| 9 | 中指 PIP 屈曲 | MiddleProximal–MiddleIntermediate–MiddleDistal | `middle_02.R_026` |
+| 10 | 中指 DIP 屈曲 | MiddleIntermediate–MiddleDistal–MiddleTip | `middle_03.R_027` |
+| 11 | 中指展开 | Palm→MiddleMetacarpal 相对中指近端指节方向 | `middle_01.R_025` |
+| 12 | 无名指 MCP 屈曲 | RingMetacarpal–RingProximal–RingIntermediate | `ring_01.R_033` |
+| 13 | 无名指 PIP 屈曲 | RingProximal–RingIntermediate–RingDistal | `ring_02.R_034` |
+| 14 | 无名指 DIP 屈曲 | RingIntermediate–RingDistal–RingTip | `ring_03.R_035` |
+| 15 | 无名指展开 | Middle 与 Ring 近端指节方向的掌平面有符号夹角 | `ring_01.R_033` |
+| 16 | 小指 MCP 屈曲 | LittleMetacarpal–LittleProximal–LittleIntermediate | `pinky_01.R_041` |
+| 17 | 小指 PIP 屈曲 | LittleProximal–LittleIntermediate–LittleDistal | `pinky_02.R_042` |
+| 18 | 小指 DIP 屈曲 | LittleIntermediate–LittleDistal–LittleTip | `pinky_03.R_043` |
+| 19 | 小指展开 | Ring 与 Little 近端指节方向的掌平面有符号夹角 | `pinky_01.R_041` |
+
+候选屈曲由关节旋转方向与下一段骨方向的夹角得到，默认 90° 映射到 0..1。展开以 0.5 为中立，默认映射 ±10°；对掌以 0.5 为中立，依据拇指第一段朝向食指掌骨的几何关系估算，不表示指尖接触。缺测关节保留对应 fallback 通道。以上角度、方向和中立点仍需用实际双手骨骼校准。
+
+## 验证结果
+
+### EditMode
+
+最终代码按 Unity 测试程序集分别运行，完整覆盖 714 项；三份原始 XML 均为全通过：
+
+| 程序集 | 结果 | XML |
+| --- | ---: | --- |
+| `Neuralife.VirtualHand.Tests` | 664/664 | [A2-editmode-main-final.xml](A2-editmode-main-final.xml) |
+| `Neuralife.VirtualHand.Editor.Tests` | 49/49 | [A2-editmode-editor-final.xml](A2-editmode-editor-final.xml) |
+| `VirtualHand.AvatarMeshRegionBuilder.Editor.Tests` | 1/1 | [A2-editmode-avatar-final.xml](A2-editmode-avatar-final.xml) |
+
+**合计 714/714。** 主程序集包含 5 个候选通道 EditMode 测试。
+
+### PlayMode
+
+最终代码全量结果：118 项，101 通过、17 失败。生产基线全量结果：117 项，100 通过、17 失败。按完整失败测试名称比较，A2-only 与 baseline-only 均为空；新增的 `IndependentRetargetingModeRoutesOneJointToItsOwnControl` 通过。结果见 [A2-playmode-ab-verified.xml](A2-playmode-ab-verified.xml) 和基线 [A1-playmode-baseline.xml](A1-playmode-baseline.xml)。
+
+相同的 17 项基线失败为：9 项 Demo 未注册 Build Settings；1 项 R12 source epoch 预期状态不符；1 项 R19 `FingerTransfer_RebasesOnceAndKeepsOneBinding`；6 项 R20 场景因 `MissingCollider` 无法完成初始化。特别是 `JointControlAuthorizedInputMovesRealElenaBone` 受相同 `MissingCollider` 阻塞，故本轮没有证明真实 Elena 场景下的骨骼驱动验收。
+
+### 候选算法的同输入对照
+
+- 单通道路由：PlayMode 合成追踪将 IndexIntermediate 旋转输入送入候选 Provider，断言仅 Index PIP 通道变化、其余 Index 屈曲通道不动，且场景只有一个 Router。该测试通过；它验证注入数据的软件链路，不是光学设备或真人测量。
+- R19 `FingerGaiting` 隔离回放：生产基线 1/1 通过；早期候选替代默认映射时 0/1，通过同一 Unity replay 输入的回放轨迹显示姿态控制数组改变并触发 `FingerGaiting_TwoCyclesKeepOneBindingAndExactMasks` 失败。此结果促使保留旧映射为默认；当前候选实现保留为显式模式，尚未证明通过该场景验收。
+- R19 `CylinderRotationX` 候选隔离测试 1/1 通过。
+
+R19 文件的 `source_type=REPLAY`、`physics_source=UNITY_SIMULATION`，坐标为 `WORLD_AND_RIGID_PALM_LOCAL`，长度/角度/时间单位分别为 m/rad/s；均为 Unity 合成回放，不是人体测量。
+
+## 逐帧轨迹、单位与 SHA256
+
+主对照轨迹 [A2-synthetic-control-trace.ndjson](A2-synthetic-control-trace.ndjson) 有 19 行。每行包含 26 个追踪关节（1..26；0 是 Invalid 哨兵）、有效位、有效关节位置和 xyzw 四元数、同一帧旧/新映射各 20 个控制值。位置单位为 `synthetic_unity_unit`，输入扰动角为度，控制值为归一化 0..1。来源字段为 `Unity EditMode synthetic fixture`。这不是人体测量数据。
+
+| 文件 | SHA-256（GitHub 文件内容；按仓库 LF 规范化） |
+| --- | --- |
+| `A1-baseline-audit-20261207.md` | `78bcf557122fd89be2dcb6e5af70081c64a3e64a9bc6e20d67046b276a344b31` |
+| `A2-editmode-main-final.xml` | `03029fef473a07a86c97b0319cad26675957da4e62e360191a9f3f759b0d5816` |
+| `A2-editmode-editor-final.xml` | `d7c4c6baba850807e8eb9f8ec27dae3afe35c7e21f3d822f4734b9773f6e04a0` |
+| `A2-editmode-avatar-final.xml` | `c434cd29722115fc70e19c92c8ac2376ccd7669c7cd0ac40e928bc089e6e9208` |
+| `A2-playmode-ab-verified.xml` | `1d626ae44f3d7e99181f44c8d1f3299fb93d076f415718c47ff26d5353fc5dbd` |
+| `A2-synthetic-control-trace.ndjson` | `857bb2fb0ae3dbc36d37be4992d65004cb7efbe4cdf42d0d6b5db19e9f6c054a` |
+| `A1-fingergait-isolated.ndjson` | `5facfcfa12d4816f427acae41c3675035cae52b00d71335ff87250a89df8a4b1` |
+| `A2-fingergait-isolated.ndjson` | `0598e946ca81583de55aa22e51437f6c8c0993ac1dd8ab339a56ea8bfb950e51` |
+| `A2-isolated-CylinderRotationX.ndjson` | `13983e8fd07f998dbfa47d4e4fb2d4e7833c3b2d30cbf1638db8836d8681547f` |
+| `A2-r19-gait-isolated.xml` | `220bed2902927ce098b30f9c2e9d09f90710699f41ddbf2f214e3dc994e42bbe` |
+| `A2-candidate-route-isolated.xml` | `1698788f1c3a4955191ae97b595b07fe5b95ea18107aca51bc960b44b9695d0d` |
+
+## 运动质量指标状态与口径
+
+本阶段尚未实现逐帧质量采集器。下表固定后续口径，当前值均为“未测”；不得从合成回放推断真人结果。左右手分别统计，除非该指标注明双侧比较。
+
+| 指标 | 参考坐标 / 单位 | 分母 | 数据来源 | 测量层级 | 当前值 |
+| --- | --- | --- | --- | --- | --- |
+| 26 关节有效率 | 每手 26 个追踪关节，无量纲/% | 帧内预期 26 关节 | 输入帧 validity 位 | Provider 输入 | 未测真人 |
+| 20 通道控制误差 | 控制向量空间，归一化 0..1 的 RMS | 帧内有定义目标的有效通道数，最多 20 | 目标向量与 Router 实际提交向量 | Provider/Router 边界 | 未测 |
+| 指尖位置误差 | Palm-local，m | 有效目标指尖数，最多每手 5 | 追踪目标与 Elena 指尖世界变换换算至 palm-local 后的欧氏距离 | 骨骼输出 | 未测 |
+| 关节旋转误差 | 关节局部参考系，rad（可换算 °） | 有效且有目标姿态的关节数 | 目标四元数与骨骼实际四元数的 geodesic 距离 | 骨骼输出 | 未测 |
+| 手指协同误差 | 20 通道归一化空间，RMS | 有效通道数，最多 20 | Synergy 解码目标与输出控制向量 | Decoder/Router 边界 | 未测；Synergy 未接入此阶段 |
+| 非目标关节位移 | Rig-local，m | 未被目标控制关联的有效骨骼数 | 基准姿态与当前骨骼变换 | 骨骼输出 | 未测 |
+| 控制延迟 | 输入源时间戳到 Router 提交时间戳，ms | 接收并提交的帧数 | source timestamp 与提交时间 | Provider→Router | 未测；当前注入源无硬件时钟同步 |
+| 运动抖动 | Router 控制一阶差分按帧间隔归一，normalized/s RMS | 有效相邻帧通道差分数 | 已提交控制向量及时间戳 | Router 输出 | 未测 |
+| 失追恢复时间 | 每侧单调时钟，s | 失追 episode 数 | validity 首次丢失至连续 3 帧有效且重新提交 | Provider/Router | 未测真人 |
+| 双侧串扰 | 对侧 20 通道归一化输出差，RMS | 对侧有效通道数，最多 20 | 单侧输入扰动前后另一侧提交向量 | 双侧 Router | 未测 |
+| IK 成功率 | 目标空间，无量纲/% | 可达性已判定的有效请求数 | IK solver 的成功/失败状态 | IK 求解器 | 未测；多指 IK 未接入此阶段 |
+| IK 不可达率 | 目标空间，无量纲/% | 有效目标请求数 | IK solver unreachable 状态 | IK 求解器 | 未测；多指 IK 未接入此阶段 |
+
+## 限制与下一步
+
+1. A1 仍需解决 H05/H06 候选验收 SHA 的远端复现问题；不能仅因管理状态为 ACCEPTED 就导入候选代码。
+2. A2 的独立候选没有在真实左右 Elena Prefab 上校准轴向、符号、角度范围或指尖误差。当前的 Unity 回放/合成输入不能代替光学设备或真人。
+3. R20 PlayMode 的真实 Elena 集成测试被基线已存在的 `MissingCollider` 阻断；本阶段没有改动受保护的公共控制器链去规避它。
+4. 多指 IK、Synergy、真实光学接入、腕部空间姿态、左右串扰、失追恢复指标和逐帧质量采集尚未完成。A3–A8 仍待实施。

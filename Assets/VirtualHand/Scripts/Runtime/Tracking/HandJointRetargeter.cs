@@ -98,6 +98,17 @@ namespace Neuralife.VirtualHand
     }
 
     /// <summary>
+    /// Selects the tracked-frame to 20-channel mapping. The legacy mapping stays
+    /// the runtime default while the independent per-joint candidate is compared
+    /// against existing replay and contact behavior.
+    /// </summary>
+    public enum HandJointRetargetingMode
+    {
+        LegacyPerFingerCurl = 0,
+        IndependentJointAngles = 1
+    }
+
+    /// <summary>
     /// Maps tracked hand joints onto the Elena-native rig and derives finger
     /// flexion from real joint angles.
     ///
@@ -338,6 +349,284 @@ namespace Neuralife.VirtualHand
             Vector3 d = joints[ib].position - joints[ia].position;
             return d.sqrMagnitude < 1e-10f ? Vector3.zero : d.normalized;
         }
+
+        /// <summary>
+        /// Candidate mapping that derives each flexion channel independently
+        /// from its joint orientation and outgoing segment, and centers spread
+        /// and opposition controls at 0.5. It is opt-in until same-input physical
+        /// interaction comparisons pass the project's acceptance suite.
+        /// </summary>
+        public static void FillIndependentControls(float[] destination, Pose[] joints, bool[] validity,
+                                                   float[] fallbackPose, float maxAngleDeg = 90f,
+                                                   float maxSpreadAngleDeg = 10f)
+        {
+            if (destination == null || destination.Length != 20)
+                return;
+
+            if (fallbackPose != null && fallbackPose.Length == 20)
+                Array.Copy(fallbackPose, destination, 20);
+            else
+            {
+                Array.Clear(destination, 0, 20);
+                for (int channel = 3; channel < 20; channel += 4)
+                    destination[channel] = 0.5f;
+            }
+
+            float maxFlex = IsFinite(maxAngleDeg) ? Mathf.Max(1f, maxAngleDeg) : 90f;
+            float maxSpread = IsFinite(maxSpreadAngleDeg) && maxSpreadAngleDeg > 0f
+                ? maxSpreadAngleDeg : 10f;
+            bool hasPalmFrame = TryGetPalmFrame(joints, validity,
+                                                out var palmNormal, out var palmLongitudinal);
+
+            // XR Hands has no joint before the thumb metacarpal, so CMC uses
+            // Palm -> ThumbMetacarpal -> ThumbProximal as a geometric proxy.
+            SetFlexion(destination, 0, joints, validity, TrackedJoint.Palm,
+                       TrackedJoint.ThumbMetacarpal, TrackedJoint.ThumbProximal,
+                       palmNormal, hasPalmFrame, maxFlex);
+            SetFlexion(destination, 1, joints, validity, TrackedJoint.ThumbMetacarpal,
+                       TrackedJoint.ThumbProximal, TrackedJoint.ThumbDistal,
+                       palmNormal, hasPalmFrame, maxFlex);
+            SetFlexion(destination, 2, joints, validity, TrackedJoint.ThumbProximal,
+                       TrackedJoint.ThumbDistal, TrackedJoint.ThumbTip,
+                       palmNormal, hasPalmFrame, maxFlex);
+
+            SetFingerFlexion(destination, 4, joints, validity,
+                             TrackedJoint.IndexMetacarpal, TrackedJoint.IndexProximal,
+                             TrackedJoint.IndexIntermediate, TrackedJoint.IndexDistal,
+                             TrackedJoint.IndexTip, palmNormal, hasPalmFrame, maxFlex);
+            SetFingerFlexion(destination, 8, joints, validity,
+                             TrackedJoint.MiddleMetacarpal, TrackedJoint.MiddleProximal,
+                             TrackedJoint.MiddleIntermediate, TrackedJoint.MiddleDistal,
+                             TrackedJoint.MiddleTip, palmNormal, hasPalmFrame, maxFlex);
+            SetFingerFlexion(destination, 12, joints, validity,
+                             TrackedJoint.RingMetacarpal, TrackedJoint.RingProximal,
+                             TrackedJoint.RingIntermediate, TrackedJoint.RingDistal,
+                             TrackedJoint.RingTip, palmNormal, hasPalmFrame, maxFlex);
+            SetFingerFlexion(destination, 16, joints, validity,
+                             TrackedJoint.LittleMetacarpal, TrackedJoint.LittleProximal,
+                             TrackedJoint.LittleIntermediate, TrackedJoint.LittleDistal,
+                             TrackedJoint.LittleTip, palmNormal, hasPalmFrame, maxFlex);
+
+            if (hasPalmFrame)
+            {
+                ApplySpread(destination, joints, validity, palmNormal,
+                            palmLongitudinal, maxSpread);
+                SetThumbOpposition(destination, joints, validity, palmNormal);
+            }
+        }
+
+        static void SetFingerFlexion(float[] controls, int firstChannel,
+                                     Pose[] joints, bool[] validity,
+                                     TrackedJoint metacarpal, TrackedJoint proximal,
+                                     TrackedJoint intermediate, TrackedJoint distal,
+                                     TrackedJoint tip, Vector3 palmNormal,
+                                     bool hasPalmNormal, float maxAngleDeg)
+        {
+            SetFlexion(controls, firstChannel, joints, validity, metacarpal, proximal,
+                       intermediate, palmNormal, hasPalmNormal, maxAngleDeg);
+            SetFlexion(controls, firstChannel + 1, joints, validity, proximal,
+                       intermediate, distal, palmNormal, hasPalmNormal, maxAngleDeg);
+            SetFlexion(controls, firstChannel + 2, joints, validity, intermediate,
+                       distal, tip, palmNormal, hasPalmNormal, maxAngleDeg);
+        }
+
+        static void SetFlexion(float[] controls, int channel, Pose[] joints,
+                               bool[] validity, TrackedJoint previous,
+                               TrackedJoint vertex, TrackedJoint next,
+                               Vector3 palmNormal, bool hasPalmNormal,
+                               float maxAngleDeg)
+        {
+            if (TryMeasureFlexion(joints, validity, previous, vertex, next,
+                                  palmNormal, hasPalmNormal, maxAngleDeg,
+                                  out float value))
+                controls[channel] = value;
+        }
+
+        static bool TryMeasureFlexion(Pose[] joints, bool[] validity,
+                                      TrackedJoint previous, TrackedJoint vertex,
+                                      TrackedJoint next, Vector3 palmNormal,
+                                      bool hasPalmNormal, float maxAngleDeg,
+                                      out float value)
+        {
+            return TryMeasureOrientationFlexion(joints, validity, previous,
+                                                vertex, next, palmNormal,
+                                                hasPalmNormal, maxAngleDeg,
+                                                out value);
+        }
+
+        static bool TryMeasureOrientationFlexion(Pose[] joints, bool[] validity,
+                                                  TrackedJoint previous, TrackedJoint vertex,
+                                                  TrackedJoint next, Vector3 palmNormal,
+                                                  bool hasPalmNormal, float maxAngleDeg,
+                                                  out float value)
+        {
+            value = 0f;
+            if (!TryGetPosition(joints, validity, previous, out var p0) ||
+                !TryGetPosition(joints, validity, vertex, out var p1) ||
+                !TryGetPosition(joints, validity, next, out var p2))
+                return false;
+
+            Vector3 toNext = p2 - p1;
+            if (toNext.sqrMagnitude < 1e-10f)
+                return false;
+
+            Quaternion rotation = joints[(int)vertex].rotation;
+            float normSquared = Quaternion.Dot(rotation, rotation);
+            if (!IsFinite(normSquared) || normSquared < 1e-10f)
+                return false;
+            Vector3 orientation = Quaternion.Normalize(rotation) * Vector3.up;
+
+            if (hasPalmNormal)
+            {
+                Vector3 previousForward = (p1 - p0).normalized;
+                Vector3 lateral = Vector3.Cross(palmNormal, previousForward);
+                if (lateral.sqrMagnitude > 1e-10f)
+                {
+                    lateral.Normalize();
+                    toNext -= Vector3.Project(toNext, lateral);
+                    orientation -= Vector3.Project(orientation, lateral);
+                }
+            }
+
+            if (toNext.sqrMagnitude < 1e-10f || orientation.sqrMagnitude < 1e-10f ||
+                !IsFinite(toNext) || !IsFinite(orientation))
+                return false;
+            float angle = Vector3.Angle(orientation, toNext);
+            if (!IsFinite(angle))
+                return false;
+            value = Mathf.Clamp01(angle / maxAngleDeg);
+            return true;
+        }
+
+        static bool TryGetPalmFrame(Pose[] joints, bool[] validity,
+                                    out Vector3 normal, out Vector3 longitudinal)
+        {
+            normal = Vector3.zero;
+            longitudinal = Vector3.zero;
+            if (!TryGetPosition(joints, validity, TrackedJoint.Palm, out var palm) ||
+                !TryGetPosition(joints, validity, TrackedJoint.IndexMetacarpal, out var indexBase) ||
+                !TryGetPosition(joints, validity, TrackedJoint.MiddleMetacarpal, out var middleBase) ||
+                !TryGetPosition(joints, validity, TrackedJoint.LittleMetacarpal, out var littleBase))
+                return false;
+
+            longitudinal = middleBase - palm;
+            Vector3 lateral = littleBase - indexBase;
+            Vector3 cross = Vector3.Cross(longitudinal, lateral);
+            if (longitudinal.sqrMagnitude < 1e-10f || cross.sqrMagnitude < 1e-10f ||
+                !IsFinite(longitudinal) || !IsFinite(cross))
+                return false;
+            normal = cross.normalized;
+            longitudinal.Normalize();
+            return true;
+        }
+
+        static void ApplySpread(float[] controls, Pose[] joints, bool[] validity,
+                                Vector3 palmNormal, Vector3 palmLongitudinal,
+                                float maxSpreadAngleDeg)
+        {
+            bool hasIndex = TrySegmentDirection(joints, validity,
+                TrackedJoint.IndexProximal, TrackedJoint.IndexIntermediate, out var index);
+            bool hasMiddle = TrySegmentDirection(joints, validity,
+                TrackedJoint.MiddleProximal, TrackedJoint.MiddleIntermediate, out var middle);
+            bool hasRing = TrySegmentDirection(joints, validity,
+                TrackedJoint.RingProximal, TrackedJoint.RingIntermediate, out var ring);
+            bool hasLittle = TrySegmentDirection(joints, validity,
+                TrackedJoint.LittleProximal, TrackedJoint.LittleIntermediate, out var little);
+
+            // Positive values always mean "away from the neighboring finger";
+            // the palm normal reverses naturally for mirrored left/right hands.
+            if (hasIndex && hasMiddle)
+                SetSpread(controls, 7, middle, index, palmNormal, -1f, maxSpreadAngleDeg);
+            if (hasMiddle)
+                SetSpread(controls, 11, palmLongitudinal, middle, palmNormal,
+                          1f, maxSpreadAngleDeg);
+            if (hasMiddle && hasRing)
+                SetSpread(controls, 15, middle, ring, palmNormal, 1f, maxSpreadAngleDeg);
+            if (hasRing && hasLittle)
+                SetSpread(controls, 19, ring, little, palmNormal, 1f, maxSpreadAngleDeg);
+        }
+
+        static void SetSpread(float[] controls, int channel, Vector3 reference,
+                              Vector3 direction, Vector3 palmNormal,
+                              float outwardSign, float maxSpreadAngleDeg)
+        {
+            // Remove flexion's out-of-plane component before measuring splay.
+            // Otherwise a sagittal bend changes the 3D angle and leaks into
+            // neighboring spread channels.
+            reference = Vector3.ProjectOnPlane(reference, palmNormal);
+            direction = Vector3.ProjectOnPlane(direction, palmNormal);
+            if (reference.sqrMagnitude < 1e-10f || direction.sqrMagnitude < 1e-10f ||
+                !IsFinite(reference) || !IsFinite(direction))
+                return;
+            reference.Normalize();
+            direction.Normalize();
+            float degrees = Vector3.SignedAngle(reference, direction, palmNormal) * outwardSign;
+            if (!IsFinite(degrees))
+                return;
+
+            // HandRigDriver maps 0.5 to neutral and either side to a signed
+            // rotation of maxSpreadAngleDeg.
+            controls[channel] = Mathf.Clamp01(0.5f + degrees / (2f * maxSpreadAngleDeg));
+        }
+
+        static void SetThumbOpposition(float[] controls, Pose[] joints,
+                                       bool[] validity, Vector3 palmNormal)
+        {
+            if (!TryGetPosition(joints, validity, TrackedJoint.ThumbMetacarpal, out var thumbBase) ||
+                !TryGetPosition(joints, validity, TrackedJoint.ThumbProximal, out var thumbProximal) ||
+                !TryGetPosition(joints, validity, TrackedJoint.IndexMetacarpal, out var indexBase))
+                return;
+
+            Vector3 thumbRay = thumbProximal - thumbBase;
+            Vector3 towardIndex = indexBase - thumbBase;
+            thumbRay -= Vector3.Project(thumbRay, palmNormal);
+            towardIndex -= Vector3.Project(towardIndex, palmNormal);
+            if (thumbRay.sqrMagnitude < 1e-10f || towardIndex.sqrMagnitude < 1e-10f)
+                return;
+
+            float angle = Vector3.Angle(thumbRay, towardIndex);
+            if (!IsFinite(angle))
+                return;
+
+            // Approximate opposition from the first thumb segment's direction
+            // toward the index base. This does not claim fingertip contact.
+            float alignment = Mathf.Clamp01(1f - angle / 90f);
+            controls[3] = 0.5f + alignment * 0.5f;
+        }
+
+        static bool TrySegmentDirection(Pose[] joints, bool[] validity,
+                                       TrackedJoint from, TrackedJoint to,
+                                       out Vector3 direction)
+        {
+            direction = Vector3.zero;
+            if (!TryGetPosition(joints, validity, from, out var a) ||
+                !TryGetPosition(joints, validity, to, out var b))
+                return false;
+            Vector3 delta = b - a;
+            if (delta.sqrMagnitude < 1e-10f || !IsFinite(delta))
+                return false;
+            direction = delta.normalized;
+            return true;
+        }
+
+        static bool TryGetPosition(Pose[] joints, bool[] validity,
+                                   TrackedJoint joint, out Vector3 position)
+        {
+            int index = (int)joint;
+            if (joints == null || index >= joints.Length ||
+                !IsValid(validity, index) || !IsFinite(joints[index].position))
+            {
+                position = Vector3.zero;
+                return false;
+            }
+            position = joints[index].position;
+            return true;
+        }
+
+        static bool IsFinite(Vector3 value) =>
+            IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z);
+
+        static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
 
         static bool IsValid(bool[] validity, int joint)
         {
