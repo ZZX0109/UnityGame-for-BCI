@@ -1,0 +1,41 @@
+{
+  "task": "GLM-H17-132",
+  "round": "r2",
+  "suite": "FingerSplayGeometryLabTests (PlayMode)",
+  "total": 6,
+  "passed": 6,
+  "failed": 0,
+  "cases": [
+    {
+      "name": "FlexionOnly_NeverPasses",
+      "result": "Passed",
+      "duration": 0.311007
+    },
+    {
+      "name": "InvalidBoneRead_FailsClosed_NeverZeroDrift",
+      "result": "Passed",
+      "duration": 0.142551
+    },
+    {
+      "name": "InvalidInputs_RefuseWithTypedReasons",
+      "result": "Passed",
+      "duration": 0.142257
+    },
+    {
+      "name": "LeftRight_BothSides_WorkWithOwnRig",
+      "result": "Passed",
+      "duration": 0.145864
+    },
+    {
+      "name": "OperatorPath_FullCycle_SceneCaptureAndTrace",
+      "result": "Passed",
+      "duration": 0.19614
+    },
+    {
+      "name": "UnseenPair_SpreadCommand_ShowsActualSplay",
+      "result": "Passed",
+      "duration": 0.149073
+    }
+  ],
+  "note": "generated from the actual NUnit XML test run; fail-closed bone reads, monotonic Unity time, task-owned operator handler, default drift limit proven"
+}

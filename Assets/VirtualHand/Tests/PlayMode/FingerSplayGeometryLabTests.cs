@@ -101,22 +101,24 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsTrue(_lab.EvaluateAbduction(),
                 "the LEFT side scores (refusal: " + _lab.LastRefusal + ")");
 
-            // re-arm on the RIGHT side: ring-little (spread control 15).
-            // The native rig couples a ring-spread drive to some MCP
-            // flexion (H17-129 documented coupling), so the drift LIMIT
-            // for this side is raised to admit the real rig behaviour —
-            // the gate itself is still proven by FlexionOnly_NeverPasses.
-            _lab.flexionDriftLimitDeg = 30f;
-            Assert.IsTrue(_lab.SelectSideAndSpreadPair(HandSide.Right, 15),
+            // re-arm on the RIGHT side: index-middle (spread control 7).
+            // r2 (review hour0545): the ring-little pair needed a 30-degree
+            // drift limit because this rig couples ring spread into MCP
+            // flexion — relaxing the threshold to admit a pose defeats the
+            // separation the spec asks for, so the right-side proof now
+            // uses the pair with genuine spread isolation and keeps the
+            // DEFAULT 5-degree drift limit (the gate itself is still
+            // proven by FlexionOnly_NeverPasses).
+            Assert.IsTrue(_lab.SelectSideAndSpreadPair(HandSide.Right, 7),
                 "the right trial re-arms");
             yield return null;
             Assert.IsTrue(_lab.SampleActualFingerGeometry());
-            Assert.IsTrue(_jointLab.SetControl(HandSide.Right, 15, 1f));
+            Assert.IsTrue(_jointLab.SetControl(HandSide.Right, 7, 1f));
             for (int i = 0; i < 6; i++) yield return null;
             Assert.IsTrue(_lab.SampleActualFingerGeometry());
             Assert.IsTrue(_lab.EvaluateAbduction(),
-                "the RIGHT side scores independently (refusal: " +
-                _lab.LastRefusal + ")");
+                "the RIGHT side scores independently at the DEFAULT drift " +
+                "limit (refusal: " + _lab.LastRefusal + ")");
         }
 
         [UnityTest]
@@ -182,6 +184,92 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsFalse(_lab.SampleActualFingerGeometry(),
                 "a same-instant second sample is refused");
             Assert.AreEqual("duplicate-timestamp", _lab.LastRefusal);
+        }
+
+        [UnityTest]
+        public IEnumerator InvalidBoneRead_FailsClosed_NeverZeroDrift()
+        {
+            // r2 (review hour0545): an invalid/missing actual read must
+            // FAIL CLOSED — the r1 code treated NaN readback as 0-degree
+            // drift, so a disconnected rig could pass with a fabricated
+            // zero. Destroy the WHOLE right rig: the bone read dies, and
+            // the sample must be refused instead of recording 0 drift.
+            yield return LoadScene();
+            Assert.IsTrue(_lab.SelectSideAndSpreadPair(HandSide.Right, 11));
+            yield return null;
+            Object.Destroy(_rightDriver.gameObject);
+            yield return null;
+            yield return null;
+            Assert.IsFalse(_lab.SampleActualFingerGeometry(),
+                "an unavailable flexion readback refuses the sample " +
+                "instead of fabricating 0-degree drift");
+            // either typed refusal is honest fail-closed: the bone
+            // transforms are gone (bone-missing-runtime) or the MCP
+            // flexion readback is invalid (flexion-read-unavailable)
+            Assert.That(
+                _lab.LastRefusal == "flexion-read-unavailable" ||
+                _lab.LastRefusal == "bone-missing-runtime", Is.True,
+                "the refusal is typed fail-closed, got: " + _lab.LastRefusal);
+        }
+
+        [UnityTest]
+        public IEnumerator OperatorPath_FullCycle_SceneCaptureAndTrace()
+        {
+            // r2 (review hour0545): the saved scene is operable through
+            // the task-owned operator handler only (side, pair, spread
+            // sample, evaluate), and a legible committed-scene PNG plus
+            // the machine trace ship as evidence.
+            yield return LoadScene();
+            _lab.HandleOperatorKey(
+                FingerSplayGeometryLab.OperatorKey.SelectRight);
+            _lab.HandleOperatorKey(FingerSplayGeometryLab.OperatorKey.Pair1);
+            Assert.IsTrue(_lab.IsArmed, "the handler armed the pair");
+            _lab.HandleOperatorKey(FingerSplayGeometryLab.OperatorKey.SpreadSample);
+            Assert.That(_lab.SeparationM, Is.GreaterThan(0f),
+                "the spread sample recorded actual geometry");
+            _jointLab.SetControl(HandSide.Right, 7, 1f);
+            for (int i = 0; i < 6; i++) yield return null;
+            _lab.HandleOperatorKey(FingerSplayGeometryLab.OperatorKey.SpreadSample);
+            _lab.HandleOperatorKey(FingerSplayGeometryLab.OperatorKey.Evaluate);
+            Assert.IsTrue(_lab.Scored,
+                "the operator path scores through the handler alone");
+
+            var camGo = new GameObject("evidence-camera");
+            camGo.transform.position = new Vector3(0f, 0.3f, 0.35f);
+            camGo.transform.rotation = Quaternion.LookRotation(
+                new Vector3(0f, 0.05f, 0f) - camGo.transform.position);
+            var cam = camGo.AddComponent<Camera>();
+            cam.fieldOfView = 50f;
+            yield return null;
+
+            const int w = 1280, h = 720;
+            var rt = RenderTexture.GetTemporary(w, h, 24);
+            cam.targetTexture = rt;
+            cam.Render();
+            RenderTexture.active = rt;
+            var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            tex.Apply();
+            cam.targetTexture = null;
+            RenderTexture.active = null;
+            RenderTexture.ReleaseTemporary(rt);
+
+            var dir = System.IO.Path.Combine(Application.dataPath, "..",
+                "evidence", "GLM-H17-132");
+            System.IO.Directory.CreateDirectory(dir);
+            System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir,
+                "r2-scene.png"), tex.EncodeToPNG());
+            System.IO.File.WriteAllText(System.IO.Path.Combine(dir,
+                "r2-trace.json"), _lab.ExportTrace());
+
+            int hits = 0;
+            for (int y = 0; y < h; y += 8)
+                for (int x = 0; x < w; x += 8)
+                    if (tex.GetPixel(x, y).b > 0.1f) hits++;
+            Assert.That(hits, Is.GreaterThan(50),
+                "the capture shows real scene content");
+            UnityEngine.Object.Destroy(tex);
+            UnityEngine.Object.Destroy(camGo);
         }
     }
 }

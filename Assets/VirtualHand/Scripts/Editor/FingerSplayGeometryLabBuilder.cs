@@ -70,6 +70,11 @@ namespace Neuralife.VirtualHand.Editor
             mesh.font = font;
             mesh.GetComponent<MeshRenderer>().sharedMaterial = font.material;
 
+            // r2 (review hour0545): wire the screen into the lab so the
+            // live operator status is ON the committed scene
+            var labRef = root.GetComponent<FingerSplayGeometryLab>();
+            if (labRef != null) labRef.StatusScreen = mesh;
+
             // capture camera
             var cameraGo = new GameObject("Main Camera");
             cameraGo.tag = "MainCamera";

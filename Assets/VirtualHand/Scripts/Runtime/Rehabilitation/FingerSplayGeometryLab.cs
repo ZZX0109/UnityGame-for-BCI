@@ -184,7 +184,9 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 LastRefusal = "bone-missing-runtime";
                 return false;
             }
-            double now = DateTime.UtcNow.Ticks * 1e-7;
+            // r2: monotonic Unity time only — a wall clock can jump
+            // backwards (NTP) and break the duplicate-stale gate
+            double now = Time.unscaledTimeAsDouble;
             if (_sampled && now <= _sampleTime)
             {
                 LastRefusal = "duplicate-timestamp";
@@ -199,6 +201,16 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
             float fa = FlexionOf(_fingerA);
             float fb = FlexionOf(_fingerB);
+            // r2 (review hour0545): FAIL CLOSED — an invalid or missing
+            // actual bone read can never count as zero drift. The sample
+            // itself is refused, so a disconnected rig cannot pass the
+            // spread score with a fabricated 0-degree drift.
+            if (float.IsNaN(fa) || float.IsNaN(fb) ||
+                float.IsInfinity(fa) || float.IsInfinity(fb))
+            {
+                LastRefusal = "flexion-read-unavailable";
+                return false;
+            }
             if (!_beforeRecorded)
             {
                 // first sample: record the BEFORE state
@@ -209,10 +221,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 _beforeRecorded = true;
             }
             // flexion drift is the MAX of both fingers' flexion change
-            float da = float.IsNaN(fa) || float.IsNaN(_flexBeforeA)
-                ? 0f : Mathf.Abs(fa - _flexBeforeA);
-            float db = float.IsNaN(fb) || float.IsNaN(_flexBeforeB)
-                ? 0f : Mathf.Abs(fb - _flexBeforeB);
+            float da = Mathf.Abs(fa - _flexBeforeA);
+            float db = Mathf.Abs(fb - _flexBeforeB);
             FlexionDriftDeg = Mathf.Max(da, db);
             LastRefusal = "none";
             return true;
@@ -306,5 +316,121 @@ namespace Neuralife.VirtualHand.Rehabilitation
             FlexionDriftDeg = 0f;
             LastRefusal = "none";
         }
+
+        // ---- r2 (review hour0545): task-owned runtime operator input ----
+
+        /// <summary>r2: the live operator status line, surfaced on the
+        /// wired TextMesh every frame.</summary>
+        public string OperatorStatusLine { get; private set; } =
+            "keys: L/R side, 1-3 pair, SPACE spread sample, E evaluate, X reset";
+
+        [SerializeField] TextMesh statusScreen;
+
+        /// <summary>TextMesh the live operator status is written to.</summary>
+        public TextMesh StatusScreen
+        {
+            get => statusScreen;
+            set => statusScreen = value;
+        }
+
+        public enum OperatorKey
+        {
+            SelectLeft, SelectRight,
+            Pair1, Pair2, Pair3,
+            SpreadSample, Evaluate, Reset
+        }
+
+        /// <summary>r2: the task-owned operator key handler. The keyboard
+        /// poller maps device keys onto this; tests drive it directly —
+        /// no test code is needed to operate the saved scene.</summary>
+        public void HandleOperatorKey(OperatorKey key)
+        {
+            switch (key)
+            {
+                case OperatorKey.SelectLeft:
+                    OperatorSelect(HandSide.Left);
+                    break;
+                case OperatorKey.SelectRight:
+                    OperatorSelect(HandSide.Right);
+                    break;
+                case OperatorKey.Pair1: SelectPairFromKey(7); break;
+                case OperatorKey.Pair2: SelectPairFromKey(11); break;
+                case OperatorKey.Pair3: SelectPairFromKey(15); break;
+                case OperatorKey.SpreadSample:
+                    if (SampleActualFingerGeometry())
+                        OperatorStatusLine = "sampled: sep " +
+                            SeparationM.ToString("0.0000") + " m, splay " +
+                            SplayAngleDeg.ToString("0.#") + " deg";
+                    break;
+                case OperatorKey.Evaluate:
+                    if (EvaluateAbduction())
+                        OperatorStatusLine = "SCORED — splay response " +
+                            "beyond band (drift " +
+                            FlexionDriftDeg.ToString("0.#") + " deg)";
+                    break;
+                case OperatorKey.Reset:
+                    Reset();
+                    OperatorStatusLine = "reset (idle)";
+                    break;
+            }
+        }
+
+        void OperatorSelect(HandSide side)
+        {
+            int pair = _spreadControl == 0 ? 7 : _spreadControl;
+            if (SelectSideAndSpreadPair(side, pair))
+                OperatorStatusLine = "side: " + side + ", pair " + PairName;
+        }
+
+        void SelectPairFromKey(int spreadControl)
+        {
+            if (SelectSideAndSpreadPair(ActiveSide, spreadControl))
+                OperatorStatusLine = "pair: " + PairName + " on " + ActiveSide;
+        }
+
+        void Update()
+        {
+#if ENABLE_INPUT_SYSTEM
+            PollOperatorKeyboard();
+#endif
+            RefreshStatusScreen();
+        }
+
+        void RefreshStatusScreen()
+        {
+            if (statusScreen == null) return;
+            statusScreen.text = "FingerSplayGeometryLab\n" +
+                OperatorStatusLine + "\n" +
+                "armed: " + (_armed ? PairName + " on " + ActiveSide : "no") +
+                "  sep: " + SeparationM.ToString("0.0000") + " m" +
+                "  splay: " + SplayAngleDeg.ToString("0.#") + " deg" +
+                "  drift: " + FlexionDriftDeg.ToString("0.#") + " deg\n" +
+                "refusal: " + LastRefusal +
+                "\nMANUAL software geometry — no human ROM is measured";
+        }
+
+#if ENABLE_INPUT_SYSTEM
+        void PollOperatorKeyboard()
+        {
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            if (kb == null) return;
+            if (kb.lKey.wasPressedThisFrame)
+                HandleOperatorKey(OperatorKey.SelectLeft);
+            if (kb.rKey.wasPressedThisFrame)
+                HandleOperatorKey(OperatorKey.SelectRight);
+            if (kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame)
+                HandleOperatorKey(OperatorKey.Pair1);
+            if (kb.digit2Key.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame)
+                HandleOperatorKey(OperatorKey.Pair2);
+            if (kb.digit3Key.wasPressedThisFrame || kb.numpad3Key.wasPressedThisFrame)
+                HandleOperatorKey(OperatorKey.Pair3);
+            if (kb.spaceKey.wasPressedThisFrame)
+                HandleOperatorKey(OperatorKey.SpreadSample);
+            if (kb.eKey.wasPressedThisFrame)
+                HandleOperatorKey(OperatorKey.Evaluate);
+            if (kb.xKey.wasPressedThisFrame)
+                HandleOperatorKey(OperatorKey.Reset);
+        }
+#endif
     }
 }
