@@ -193,8 +193,15 @@ namespace Neuralife.UpperLimbTaskLab.Tests
             evidence.captureMethod = "PlayMode camera RenderTexture; software scene rendering";
 
             string poseBeforeEvidenceCapture = body.CurrentPoseName;
+            controller.CancelMotion();
             Assert.IsTrue(body.ApplyPose(FullBodyPoseController.PoseBothArmsForward),
                 "The existing bilateral arm pose could not be applied for the external inspection image.");
+            Assert.IsTrue(lab.TrySetSelection(UpperLimbTaskLabSelection.Both));
+            Assert.IsTrue(lab.TryMoveTargetWorld(SeatedHandSide.Left, body.leftWrist.position), lab.Status);
+            Assert.IsTrue(lab.TryMoveTargetWorld(SeatedHandSide.Right, body.rightWrist.position), lab.Status);
+            Assert.IsTrue(lab.TryReachSelectedTarget(), lab.Status);
+            yield return WaitForSettled(controller, SeatedHandSide.Left, 240);
+            yield return WaitForSettled(controller, SeatedHandSide.Right, 240);
             evidence.externalViewCapturePose = body.CurrentPoseName;
             for (int frame = 0; frame < 3; frame++) yield return null;
             lab.ToggleView();
@@ -232,7 +239,8 @@ namespace Neuralife.UpperLimbTaskLab.Tests
                 camera.fieldOfView = 38f;
                 camera.nearClipPlane = 0.05f;
                 camera.farClipPlane = 100f;
-                camera.transform.position = target + body.transform.forward * 3.0f + up * 0.08f;
+                camera.transform.position = target + body.transform.forward * 3.0f +
+                    body.transform.right * 1.1f + up * 0.08f;
                 camera.transform.LookAt(target, up);
                 return TryCaptureRuntimeCameraFrame(camera, path, out error);
             }
