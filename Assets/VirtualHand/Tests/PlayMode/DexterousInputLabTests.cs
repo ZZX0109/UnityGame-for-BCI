@@ -895,19 +895,22 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(mesh.text, Does.Contain(unseen),
                 "the on-scene TextMesh shows the committed text");
 
-            // r11 (review hour0145b): a LEGIBLE interactive scene.
-            // r11: the Elena forearm mesh is many board-widths wide —
-            // ANY on-scene placement either hides the keys or fills the
-            // frame with a distorted forearm. The bilateral input is
-            // proven by the TRACE (left hand typed "qa", right hand "z"
-            // — asserted above), so the decorative hand meshes are
-            // parked OUTSIDE the capture (inactive) and the scene shows
-            // keys + controls placard + text screen, fully legible.
+            // r12 (review hour0145b): v3 needs the bilateral hands VISIBLE
+            // in the interactive scene. The hands stay ACTIVE at board
+            // scale, flanking the board from BEHIND-SIDE (forearms run
+            // out of frame; keys, placard and screen stay legible). The
+            // presses are synthetic-MANUAL ingress (provenance-labelled
+            // in the trace); the hands show the typing posture.
             foreach (var handName in new[] { "Hand_L", "Hand_R" })
             {
                 var hand = root.transform.Find(handName);
                 if (hand == null) continue;
-                hand.gameObject.SetActive(false);
+                hand.gameObject.SetActive(true);
+                hand.localScale = new Vector3(0.12f, 0.12f, 0.12f);
+                hand.localPosition = new Vector3(
+                    handName.EndsWith("_L") ? -0.06f : 0.06f,
+                    0.005f, 0.06f);
+                hand.localRotation = Quaternion.Euler(0f, 180f, 0f);
             }
 
             // an OPERABLE-CONTROLS placard: the review demanded visible
@@ -969,7 +972,7 @@ namespace Neuralife.VirtualHand.Tests
             var dir = System.IO.Path.Combine(Application.dataPath, "..",
                 "evidence", "GLM-H12-020");
             System.IO.Directory.CreateDirectory(dir);
-            var pngPath = System.IO.Path.Combine(dir, "r11-saved-scene.png");
+            var pngPath = System.IO.Path.Combine(dir, "r12-saved-scene.png");
             System.IO.File.WriteAllBytes(pngPath, tex.EncodeToPNG());
 
             // content gate: the frame is real scene content (r9b framing
@@ -1010,7 +1013,7 @@ namespace Neuralife.VirtualHand.Tests
             traceDoc.Append("  \"clock\": \"monotonic GUI-handler times\"" + NL);
             traceDoc.Append("}");
             System.IO.File.WriteAllText(System.IO.Path.Combine(dir,
-                "r11-trial-trace.json"), traceDoc.ToString());
+                "r12-trial-trace.json"), traceDoc.ToString());
         }
     }
 }
