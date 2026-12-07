@@ -18,7 +18,8 @@ namespace Neuralife.VirtualHand.PlayTests
     {
         const string BodyPrefabPath = "Assets/StreetCrossing/Resources/FirstPersonFullBody.prefab";
         const string HandsPrefabPath = "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab";
-        const string BaselineCommit = "b72b13db54d8222c1b0ea9d85d11bd52cc7b9415";
+        const string BaselineCommit = "a81d91da6f3ee6b8f5246f19b437a3178a0f04cd";
+        const string EvidenceDirectoryName = "R85";
         const float MinimumCrossMidlineDepthM = 0.03f;
 
         GameObject _root;
@@ -39,7 +40,7 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.IsNotNull(bodyPrefab, "The saved Game03 full-body prefab is missing.");
             Assert.IsNotNull(handsPrefab, "The saved Elena first-person hands prefab is missing.");
 
-            _root = new GameObject("R64 saved-prefab reach continuity test");
+            _root = new GameObject("R85 saved-prefab reach continuity test");
             GameObject bodyInstance = Object.Instantiate(bodyPrefab, _root.transform);
             GameObject handsInstance = Object.Instantiate(handsPrefab, _root.transform);
             _body = bodyInstance.GetComponentInChildren<FullBodyPoseController>(true);
@@ -637,11 +638,11 @@ namespace Neuralife.VirtualHand.PlayTests
                     "The runtime camera rendered only its clear color; the saved body was not visible.");
 
                 string directory = Path.GetFullPath(Path.Combine(
-                    Application.dataPath, "..", "evidence", "R64", "visuals"));
+                    Application.dataPath, "..", "evidence", EvidenceDirectoryName, "visuals"));
                 Directory.CreateDirectory(directory);
                 string fullPath = Path.Combine(directory, fileName);
                 File.WriteAllBytes(fullPath, image.EncodeToPNG());
-                return Path.Combine("evidence", "R64", "visuals", fileName).Replace('\\', '/');
+                return Path.Combine("evidence", EvidenceDirectoryName, "visuals", fileName).Replace('\\', '/');
             }
             finally
             {
@@ -715,7 +716,7 @@ namespace Neuralife.VirtualHand.PlayTests
 
         static void WriteEvidence(string fileName, string contents)
         {
-            string directory = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "evidence", "R64"));
+            string directory = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "evidence", EvidenceDirectoryName));
             Directory.CreateDirectory(directory);
             File.WriteAllText(Path.Combine(directory, fileName), contents);
         }

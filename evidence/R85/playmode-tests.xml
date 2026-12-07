@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Passed" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-07 13:54:22Z" end-time="2026-12-07 13:54:23Z" duration="0.7424492">
+  <test-suite type="TestSuite" id="1000" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="201" result="Passed" start-time="2026-12-07 13:54:22Z" end-time="2026-12-07 13:54:23Z" duration="0.742449" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1194" name="Neuralife.VirtualHand.PlayTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Game03-upper-limb-r73-runtime-metrics-20261207/Library/ScriptAssemblies/Neuralife.VirtualHand.PlayTests.dll" runstate="Runnable" testcasecount="93" result="Passed" start-time="2026-12-07 13:54:22Z" end-time="2026-12-07 13:54:23Z" duration="0.733854" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="72404" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1195" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="89" result="Passed" start-time="2026-12-07 13:54:22Z" end-time="2026-12-07 13:54:23Z" duration="0.732524" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1196" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="89" result="Passed" start-time="2026-12-07 13:54:22Z" end-time="2026-12-07 13:54:23Z" duration="0.731765" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1197" name="PlayTests" fullname="Neuralife.VirtualHand.PlayTests" runstate="Runnable" testcasecount="74" result="Passed" start-time="2026-12-07 13:54:22Z" end-time="2026-12-07 13:54:23Z" duration="0.730752" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1162" name="UpperLimbR64RuntimeReachContinuityPlayModeTests" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbR64RuntimeReachContinuityPlayModeTests" classname="Neuralife.VirtualHand.PlayTests.UpperLimbR64RuntimeReachContinuityPlayModeTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-07 13:54:22Z" end-time="2026-12-07 13:54:23Z" duration="0.728895" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1163" name="SavedPrefabsCrossBodyMidlineOnBothSidesWithStableElbowBranchAndLengths" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbR64RuntimeReachContinuityPlayModeTests.SavedPrefabsCrossBodyMidlineOnBothSidesWithStableElbowBranchAndLengths" methodname="SavedPrefabsCrossBodyMidlineOnBothSidesWithStableElbowBranchAndLengths" classname="Neuralife.VirtualHand.PlayTests.UpperLimbR64RuntimeReachContinuityPlayModeTests" runstate="Runnable" seed="774242996" result="Passed" start-time="2026-12-07 13:54:22Z" end-time="2026-12-07 13:54:22Z" duration="0.596745" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1164" name="SavedPrefabsRemainFiniteAndContinuousAroundFullExtension" fullname="Neuralife.VirtualHand.PlayTests.UpperLimbR64RuntimeReachContinuityPlayModeTests.SavedPrefabsRemainFiniteAndContinuousAroundFullExtension" methodname="SavedPrefabsRemainFiniteAndContinuousAroundFullExtension" classname="Neuralife.VirtualHand.PlayTests.UpperLimbR64RuntimeReachContinuityPlayModeTests" runstate="Runnable" seed="287914601" result="Passed" start-time="2026-12-07 13:54:22Z" end-time="2026-12-07 13:54:23Z" duration="0.124998" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

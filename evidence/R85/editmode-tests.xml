@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-07 13:55:23Z" end-time="2026-12-07 13:55:23Z" duration="0.0451996">
+  <test-suite type="TestSuite" id="1776" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="614" result="Passed" start-time="2026-12-07 13:55:23Z" end-time="2026-12-07 13:55:23Z" duration="0.045200" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2158" name="Neuralife.VirtualHand.Tests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Game03-upper-limb-r73-runtime-metrics-20261207/Library/ScriptAssemblies/Neuralife.VirtualHand.Tests.dll" runstate="Runnable" testcasecount="196" result="Passed" start-time="2026-12-07 13:55:23Z" end-time="2026-12-07 13:55:23Z" duration="0.032327" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="45228" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2159" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="194" result="Passed" start-time="2026-12-07 13:55:23Z" end-time="2026-12-07 13:55:23Z" duration="0.030506" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2160" name="VirtualHand" fullname="Neuralife.VirtualHand" runstate="Runnable" testcasecount="194" result="Passed" start-time="2026-12-07 13:55:23Z" end-time="2026-12-07 13:55:23Z" duration="0.026351" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2162" name="Tests" fullname="Neuralife.VirtualHand.Tests" runstate="Runnable" testcasecount="151" result="Passed" start-time="2026-12-07 13:55:23Z" end-time="2026-12-07 13:55:23Z" duration="0.021683" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2009" name="SeatedArmSolverTests" fullname="Neuralife.VirtualHand.Tests.SeatedArmSolverTests" classname="Neuralife.VirtualHand.Tests.SeatedArmSolverTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-07 13:55:23Z" end-time="2026-12-07 13:55:23Z" duration="0.016522" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2010" name="GeometryReachAndContinuity" fullname="Neuralife.VirtualHand.Tests.SeatedArmSolverTests.GeometryReachAndContinuity" methodname="GeometryReachAndContinuity" classname="Neuralife.VirtualHand.Tests.SeatedArmSolverTests" runstate="Runnable" seed="1839268987" result="Passed" start-time="2026-12-07 13:55:23Z" end-time="2026-12-07 13:55:23Z" duration="0.008178" asserts="0">
+                <properties />
+                <output><![CDATA[Seated arm solver checks passed.
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

@@ -189,7 +189,7 @@ namespace Neuralife.VirtualHand.Tests
             var evidence = new R71ClosureEvidence
             {
                 schemaVersion = 1,
-                baselineCommit = "c6c124f1a37e31179dca892c304ffd48dd4759a0",
+                baselineCommit = "a81d91da6f3ee6b8f5246f19b437a3178a0f04cd",
                 prefabPath = FullBodyPrefabPath,
                 requestedSamples = samples.Count,
                 positionToleranceM = PositionToleranceM,
