@@ -48,6 +48,7 @@ namespace Neuralife.UpperLimbTaskLab.Tests
             public string externalViewCapturePath;
             public string externalViewCaptureMethod;
             public string externalViewCapturePose;
+            public string profileCapturePath;
             public string postureEvidenceLevel;
         }
 
@@ -209,18 +210,26 @@ namespace Neuralife.UpperLimbTaskLab.Tests
             lab.ToggleView();
             yield return null;
             string externalViewPath = Path.Combine(evidenceRoot, "upper-limb-task-lab-external-body.png");
-            Assert.IsTrue(TryCaptureExternalBodyFrame(body, externalViewPath, out string externalCaptureError),
+            Vector3 threeQuarterOffset = body.transform.forward * 2.2f + body.transform.right * 2.2f;
+            Assert.IsTrue(TryCaptureExternalBodyFrame(body, externalViewPath, threeQuarterOffset,
+                    out string externalCaptureError),
                 "The task-lab external body view could not be captured: " + externalCaptureError);
             evidence.externalViewCapturePath = externalViewPath;
-            evidence.externalViewCaptureMethod = "PlayMode diagnostic camera; actual bound Game03 body transforms";
+            evidence.externalViewCaptureMethod = "PlayMode diagnostic camera; actual bound Game03 body transforms; bilateral three-quarter angle";
+            string profilePath = Path.Combine(evidenceRoot, "upper-limb-task-lab-external-profile.png");
+            Assert.IsTrue(TryCaptureExternalBodyFrame(body, profilePath,
+                    body.transform.right * 2.8f + body.transform.forward * 1.0f,
+                    out string profileCaptureError),
+                "The task-lab profile view could not be captured: " + profileCaptureError);
+            evidence.profileCapturePath = profilePath;
             Assert.IsTrue(body.ApplyPose(poseBeforeEvidenceCapture),
-                "The initial body pose could not be restored after the evidence capture.");
+                "The initial body pose could not be restored after the evidence captures.");
             File.WriteAllText(jsonPath, JsonUtility.ToJson(evidence, true));
             for (int frame = 0; frame < 3; frame++) yield return null;
         }
 
         static bool TryCaptureExternalBodyFrame(
-            FullBodyPoseController body, string path, out string error)
+            FullBodyPoseController body, string path, Vector3 cameraOffsetWorld, out string error)
         {
             error = null;
             if (!body || !body.leftUpperArm || !body.rightUpperArm)
@@ -241,8 +250,7 @@ namespace Neuralife.UpperLimbTaskLab.Tests
                 camera.fieldOfView = 38f;
                 camera.nearClipPlane = 0.05f;
                 camera.farClipPlane = 100f;
-                camera.transform.position = target + body.transform.right * 2.8f +
-                    body.transform.forward * 1.0f + up * 0.08f;
+                camera.transform.position = target + cameraOffsetWorld + up * 0.08f;
                 camera.transform.LookAt(target, up);
                 return TryCaptureRuntimeCameraFrame(camera, path, out error);
             }
