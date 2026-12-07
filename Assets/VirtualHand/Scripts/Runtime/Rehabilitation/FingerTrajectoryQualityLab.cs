@@ -41,11 +41,14 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// 2 s of physical time at ANY frame pacing.</summary>
         public const float SamplerStepSeconds = 0.05f;
 
-        /// <summary>r7: upper bound on the reported smoothness, in the
-        /// RMS(jerk)·T³/|displacement| convention (units 1/deg). A measured
-        /// clean rig ramp scores O(10^4) here (the r6 bound of 1000 was
-        /// calibrated for the old displacement-SQUARED denominator, whose
-        /// values are O(disp) smaller); a cost above the bound is reported
+        /// <summary>r8 (review v19): upper bound on the reported
+        /// smoothness, in the RMS(jerk)·T³/|displacement| convention.
+        /// The score is DIMENSIONLESS: RMS jerk is deg/s³, times T³
+        /// gives deg, divided by the displacement in deg cancels the
+        /// angle — a pure shape cost. A measured clean rig ramp scores
+        /// O(10^4) here (the r6 bound of 1000 was calibrated for the
+        /// old displacement-SQUARED denominator, whose values are
+        /// O(disp) smaller); a cost above the bound is reported
         /// UNAVAILABLE rather than an astronomical number.</summary>
         public const float SmoothnessUnbounded = 100000f;
 
@@ -334,7 +337,9 @@ namespace Neuralife.VirtualHand.Rehabilitation
             ReversalCount = CountReversals(_samples, reversalToleranceDeg);
 
             // smoothness proxy: normalized jerk cost, convention
-            // RMS(jerk)·T³/|displacement| (units 1/deg, scale-invariant).
+            // RMS(jerk)·T³/|displacement| — DIMENSIONLESS (r8 review
+            // v19: deg/s³ · s³ = deg, divided by the deg displacement
+            // cancels; the r7 comment saying 1/deg was wrong).
             // r7: fewer than 4 effective samples or a near-zero
             // displacement is a TYPED smoothness-unavailable refusal
             // (never a fake perfect 0).
@@ -393,13 +398,15 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
         /// <summary>Discrete smoothness proxy: the normalized jerk cost
         /// with the EXPLICIT convention RMS(jerk) · T³ / |displacement|,
-        /// units 1/deg (r7, review hour0715: the previous
+        /// DIMENSIONLESS (r8, review v19: the r7 comment claiming units
+        /// 1/deg was wrong — RMS jerk is deg/s³, times T³ gives deg, and
+        /// dividing by the displacement in deg cancels the angle
+        /// entirely. What the first-power displacement DOES buy, per the
+        /// r7 review, is scale invariance: the previous
         /// RMS·T³/displacement² form had units 1/deg² and HALVED when the
-        /// same trajectory was angle-scaled 2x, violating scale
-        /// invariance; the first-power displacement makes the score a
-        /// true scale-invariant jerk-cost-per-degree-of-travel: an
-        /// amplitude-scaled copy of a trajectory scores the SAME within
-        /// float tolerance). Sampling-density independent. Typed
+        /// same trajectory was angle-scaled 2x; an amplitude-scaled copy
+        /// of a trajectory now scores the SAME within float tolerance).
+        /// Sampling-density independent. Typed
         /// unavailable: fewer than 4 effective samples (no jerk estimate
         /// — r7: a three-sample trial can no longer score a fake perfect
         /// 0) and near-zero displacement return NaN, never a fake
@@ -443,7 +450,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             }
             if (jerkCount == 0) return float.NaN;
             double rmsJerk = Math.Sqrt(sum / jerkCount);
-            // r7 convention (units 1/deg): RMS(jerk) · T³ / |Δangle|
+            // r8 convention (dimensionless): RMS(jerk) · T³ / |Δangle|
             // — scale-invariant: both numerator and displacement scale
             // linearly with the trajectory amplitude
             return (float)(rmsJerk * duration * duration * duration /
@@ -472,7 +479,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             sb.Append(", \"displacementDeg\": ").Append(DisplacementDeg.ToString("0.#"));
             sb.Append(", \"peakOvershootDeg\": ").Append(PeakOvershootDeg.ToString("0.#"));
             sb.Append(", \"reversals\": ").Append(ReversalCount);
-            sb.Append(", \"normalizedJerkPerDeg\": ")
+            sb.Append(", \"normalizedJerkCost\": ")
                 .Append(SmoothnessProxy.ToString("0.0##"));
             sb.Append(", \"refusal\": \"").Append(LastRefusal).Append('"');
             sb.Append(", \"softwareOutput\": \"virtual-hand simulation\"");

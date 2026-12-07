@@ -1,0 +1,59 @@
+{
+  "task": "GLM-H17-133",
+  "round": "r8",
+  "suite": "Neuralife.VirtualHand.Tests.FingerTrajectoryQualityLabTests",
+  "platform": "PlayMode",
+  "unity": "2022.3.62f3c1 batchmode -runTests",
+  "summary": {
+    "total": "11",
+    "passed": "11",
+    "failed": "0"
+  },
+  "cases": [
+    {
+      "name": "BothSides_UnseenChannels_ScoreIndependently",
+      "result": "Passed"
+    },
+    {
+      "name": "BurstSampling_Refused_AndSmoothnessBounded",
+      "result": "Passed"
+    },
+    {
+      "name": "JerkyOvershoot_Detected_EvenThoughEndpointReached",
+      "result": "Passed"
+    },
+    {
+      "name": "NonMonotonicAndInvalid_RefuseHonestly",
+      "result": "Passed"
+    },
+    {
+      "name": "NormalizedJerk_ScaleInvariant_AmplitudeNegative",
+      "result": "Passed"
+    },
+    {
+      "name": "NormalizedJerk_ThreeSamples_TypedUnavailable_Negative",
+      "result": "Passed"
+    },
+    {
+      "name": "OperatorRamp_AndLiveStatus_WorkInScene",
+      "result": "Passed"
+    },
+    {
+      "name": "ReversalTolerance_AbsorbsNoise",
+      "result": "Passed"
+    },
+    {
+      "name": "SmoothFlexion_Scores_WithHonestMetrics",
+      "result": "Passed"
+    },
+    {
+      "name": "StationaryBone_AndCommandEcho_NeverScore",
+      "result": "Passed"
+    },
+    {
+      "name": "SubFrameWindow_RefusesWithTypedMinimumDuration",
+      "result": "Passed"
+    }
+  ],
+  "note": "generated from the actual NUnit XML test run; review-v19 dimensional contract closed: the smoothness score RMS(jerk)*T^3/|displacement| is DIMENSIONLESS (deg/s^3 * s^3 = deg, divided by deg displacement cancels) - trace field renamed normalizedJerkCost, all comments and results state no unit; new time-stretch invariance assertion (2x slower copy scores the same) pins the dimensionless claim numerically; formula and scale-invariance behaviour unchanged from r7"
+}

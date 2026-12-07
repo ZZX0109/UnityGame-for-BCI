@@ -372,10 +372,35 @@ namespace Neuralife.VirtualHand.Tests
                 original, 1f);
             float s2 = FingerTrajectoryQualityLab.ComputeNormalizedJerk(
                 scaled, 1f);
+            // r8 (review v19 DIMENSIONAL-CONTRACT negative): the score is
+            // also invariant under TIME-RESAMPLING at fixed shape — RMS
+            // jerk carries deg/s^3, T^3 multiplies the unit away, and the
+            // deg displacement cancels the rest, so the result is
+            // DIMENSIONLESS (the r7 comment claiming 1/deg was a false
+            // contract; downstream consumers would have misread it).
+            // A 2x slower trajectory sampled at the same relative shape
+            // must score the SAME.
+            var slow = new System.Collections.Generic.List<
+                FingerTrajectoryQualityLab.Sample>();
+            float[] slowAngles = { 0f, 4f, 9f, 15f, 21f, 26f, 30f };
+            for (int i = 0; i < slowAngles.Length; i++)
+                slow.Add(new FingerTrajectoryQualityLab.Sample
+                {
+                    TimeSeconds = i * 2.0 / (slowAngles.Length - 1),
+                    AngleDeg = slowAngles[i]
+                });
+            float fast = FingerTrajectoryQualityLab.ComputeNormalizedJerk(
+                original, 1f);
+            float slowScore = FingerTrajectoryQualityLab.ComputeNormalizedJerk(
+                slow, 2f);
+            Assert.That(slowScore, Is.EqualTo(fast).Within(0.5f),
+                "a 2x time-stretched copy scores the SAME (fast=" + fast +
+                ", slow=" + slowScore + "); RMS(jerk)*T^3/displacement " +
+                "is DIMENSIONLESS, no 1/deg unit may be claimed");
             Assert.That(s2, Is.EqualTo(s1).Within(0.01f),
                 "a 2x angle-scaled copy scores the SAME (s1=" + s1 +
-                ", s2=" + s2 + "); the convention is RMS(jerk)*T^3/|disp| " +
-                "with explicit 1/deg units");
+                ", s2=" + s2 + "); the convention is RMS(jerk)*T^3/|disp|" +
+                ", dimensionless");
             Assert.That(s1, Is.GreaterThan(0f),
                 "the non-trivial ramp has a positive jerk cost");
         }
