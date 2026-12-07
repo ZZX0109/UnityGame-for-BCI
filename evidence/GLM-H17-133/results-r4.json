@@ -1,0 +1,59 @@
+{
+ "task": "GLM-H17-133",
+ "round": "r4",
+ "suite": "Neuralife.VirtualHand.Tests.FingerTrajectoryQualityLabTests",
+ "platform": "PlayMode",
+ "unity": "2022.3.62f3c1 batchmode -runTests",
+ "summary": {
+  "total": "8",
+  "passed": "8",
+  "failed": "0"
+ },
+ "cases": [
+  {
+   "name": "BothSides_UnseenChannels_ScoreIndependently",
+   "result": "Passed"
+  },
+  {
+   "name": "JerkyOvershoot_Detected_EvenThoughEndpointReached",
+   "result": "Passed"
+  },
+  {
+   "name": "NonMonotonicAndInvalid_RefuseHonestly",
+   "result": "Passed"
+  },
+  {
+   "name": "OperatorRamp_AndLiveStatus_WorkInScene",
+   "result": "Passed"
+  },
+  {
+   "name": "ReversalTolerance_AbsorbsNoise",
+   "result": "Passed"
+  },
+  {
+   "name": "SmoothFlexion_Scores_WithHonestMetrics",
+   "result": "Passed"
+  },
+  {
+   "name": "StationaryBone_AndCommandEcho_NeverScore",
+   "result": "Passed"
+  },
+  {
+   "name": "SubFrameWindow_RefusesWithTypedMinimumDuration",
+   "result": "Passed"
+  }
+ ],
+ "receipts": {
+  "codeSha": "b940581270d89c45db65884021247150db5d8b53",
+  "codeShaNote": "the r4 code+evidence commit, measured from a clean tree BEFORE this receipts file exists",
+  "evidenceHeadSha": "final-HEAD-after-receipts-commit (documented in the receipt commit message; a file cannot contain its own committing SHA)",
+  "unityExitCode": "0",
+  "exitCodeSource": "measured by the runner, not hardcoded"
+ },
+ "review_responses": {
+  "hour0414 point 1 (Alpha5 -> channel 15 out of range)": "keys 1-4 select the four finger MCP flexion channels (3/6/9/12); the thumb remains excluded so every key maps inside 0..14",
+  "hour0414 point 2 (sample count does not enforce a physical duration for jerk)": "the gate is now BOTH: >=3 distinct-frame samples AND a 0.005 s physical minimum window length (the degenerate all-in-one-frame window is impossible; batchmode frames are not wall-clock paced so a 0.05 s wall-clock was unreachable — 0.005 s stays physical at any pacing); the typed refusal is window-too-short with counts",
+  "kept from r3": "committed operator selection (Tab/1-5 through SelectSideAndJoint), per-frame auto-sampling while armed, FunctionalStatus on the scene's own StatusScreen"
+ },
+ "result": "PASS"
+}
