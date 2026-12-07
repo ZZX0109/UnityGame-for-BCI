@@ -47,10 +47,11 @@ Native profile 有 20 个不同 control 值、21 条 ControlBinding 记录。骨
 
 ## Native 屈曲轴
 
-下表对所有由 0–2、4–6、8–10、12–14、16–18 映射的非中性 clip bone 计算 `qDelta = inverse(openLocal) * closedLocal`，并按最短角度解取单位轴。轴分量无量纲；角度是 profile open→closed delta，单位为度。左手复用相同 profile 和骨骼本地 delta；因左 prefab 根 X 缩放为负，实际左手世界轴会随镜像层级、腕姿态和父骨姿态改变。表格没有把静态 profile 轴冒称为真人或运行时世界轴。
+下表对所有由 0–2、4–6、8–10、12–14、16–18 控制的屈曲骨，以及辅助映射 `-2` 的掌骨，计算 `qDelta = inverse(openLocal) * closedLocal`，并按最短角度解取单位轴。轴分量无量纲；角度是 profile open→closed delta，单位为度。左手复用相同 profile 和骨骼本地 delta；因左 prefab 根 X 缩放为负，实际左手世界轴会随镜像层级、腕姿态和父骨姿态改变。表格没有把静态 profile 轴冒称为真人或运行时世界轴。
 
 | 通道 | 骨骼（相同轴的节点合列） | 本地轴 XYZ | open→closed 角 |
 | ---: | --- | --- | ---: |
+| -2 | `hand.R.001_011` | `(0.0061, -0.1086, -0.9941)` | 6.93° |
 | 0 | `thumb_base.R_03` | `(-0.4844, 0.3946, -0.7808)` | 10.31° |
 | 1 | `thumb_Ctrl_01.R_05`, `thumb_01.R_08` | `(0.3201, 0.6388, -0.6997)` | 82.95° |
 | 1 | `thumb_Ctrl_02.R_06`, `thumb_02.R_09` | `(0.5039, -0.3621, -0.7842)` | 39.03° |
