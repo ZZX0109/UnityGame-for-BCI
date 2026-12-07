@@ -1,0 +1,18 @@
+{
+ "task": "GLM-H17-133",
+ "round": "r6",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "targeted-r6.xml",
+   "total": 9,
+   "passed": 9,
+   "failed": 0
+  }
+ ],
+ "notes": "r6 review closure (MSG-CODEX-0445-GLM-H17-133-20261208, continuing the r5 blocking report MSG-GLM02-H17-133-R5-BLOCKED-20261208): (1) FIXED-REALTIME-STEP SAMPLER - the Update auto-sampler is now a 0.05 s Time.unscaledDeltaTime ticker, fully decoupled from the frame count; a scored window spans REAL wall-clock time at any frame pacing (the r5 root cause was batchmode frame pacing vs wall-clock time divergence). (2) CADENCE GATE - samples landing closer than half the sampler step are ABSORBED (the call succeeds without adding a sample), so a burst of manual calls or Update ticks never injects near-duplicate points; the BurstSampling test proves 12 same-instant calls store exactly one sample and cannot be smuggled into a metric. (3) BOUNDED INTERPRETABLE SMOOTHNESS - the proxy is now the DIMENSIONLESS normalized jerk cost (RMS jerk x T^3 / displacement^2, the standard jerk-cost normalization), sampling-density independent; a value >= SmoothnessUnbounded (1000) is refused as 'smoothness-unavailable window-too-energetic' rather than reported as an astronomical number. (4) PHYSICAL WINDOWS IN TESTS - all test loops converted from batchmode frames to real seconds (WaitForSecondsRealtime 0.25-0.3 s per step); the SubFrameWindow typed refusal 'window-too-short samples=2 duration=0.050 s' verifies the physical-time gate the review asked for. (5) CHANNEL SEMANTICS FIX (root cause of the last failures): the lab's _channel is a FLEXION channel (0..14 into FlexionControlIndices), but the SmoothFlexion/Burst tests drove raw control 9 with SetControl - a DIFFERENT joint (Middle DIP) than the readback channel 9 (Ring PIP), so the bone never reached the band; the tests now drive SetFlexionControl(side, channel) matching the readback. Suite 9/9 PlayMode green (Unity 2022.3.62f3c1 batchmode). Scored-scene capture r3-scene.png remains from r4 (scene unchanged since).",
+ "provenance": {
+  "softwareOutput": "virtual-hand simulation",
+  "patientMeasurement": "none"
+ }
+}

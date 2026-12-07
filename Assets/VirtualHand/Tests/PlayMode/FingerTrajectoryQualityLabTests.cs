@@ -71,25 +71,16 @@ namespace Neuralife.VirtualHand.Tests
 
             // a smooth ramp INTO the target band: hold the last step inside
             // the band so the smoothing rig does not coast past target+band
-            // — the ramp itself is the honest "no overshoot" case
-            // r4: each step spans 30 frames — batchmode frames are not
-            // wall-clock paced, and the scored window must cross the
-            // 0.05 s physical minimum for the jerk denominator
+            // - the ramp itself is the honest "no overshoot" case.
+            // r6: the Update ticker owns sampling; the test only paces
+            // real time (0.25 s per step spans ~5 ticker samples).
             for (int step = 1; step <= 10; step++)
             {
                 Assert.IsTrue(_jointLab.SetFlexionControl(
                     HandSide.Right, 9, step / 10f * 0.35f));
-                for (int f = 0; f < 30; f++)
-                {
-                    yield return null;
-                    _lab.SampleActualJoint(out _, out _);
-                }
+                yield return new WaitForSecondsRealtime(0.25f);
             }
-            for (int i = 0; i < 30; i++)
-            {
-                yield return null;
-                _lab.SampleActualJoint(out _, out _);
-            }
+            yield return new WaitForSecondsRealtime(0.25f);
 
             Assert.IsTrue(_lab.EvaluateTrajectory(), "the smooth ramp scores");
             Assert.IsTrue(_lab.Scored);
@@ -153,19 +144,12 @@ namespace Neuralife.VirtualHand.Tests
             Assert.IsTrue(_lab.BeginTrial(40f, 5f), "the trial arms");
 
             // fast jerk to beyond the target, then correct back into band
+            // (r6: the Update ticker samples on its own realtime step)
             Assert.IsTrue(_jointLab.SetFlexionControl(HandSide.Right, 5, 1f));
-            for (int i = 0; i < 30; i++)
-            {
-                yield return null;
-                _lab.SampleActualJoint(out _, out _);
-            }
+            yield return new WaitForSecondsRealtime(0.3f);
             // correction downward
             Assert.IsTrue(_jointLab.SetFlexionControl(HandSide.Right, 5, 0.45f));
-            for (int i = 0; i < 30; i++)
-            {
-                yield return null;
-                _lab.SampleActualJoint(out _, out _);
-            }
+            yield return new WaitForSecondsRealtime(0.3f);
 
             Assert.IsTrue(_lab.EvaluateTrajectory(),
                 "the endpoint was reached so the trial completes");
@@ -181,6 +165,7 @@ namespace Neuralife.VirtualHand.Tests
             yield return LoadScene();
             Assert.IsTrue(_lab.SelectSideAndJoint(HandSide.Left, 1));
             Assert.IsTrue(_lab.BeginTrial(40f, 5f));
+            yield return new WaitForSecondsRealtime(0.06f);
 
             // command echo: the CONTROL moves but the sampled side is the
             // LEFT bone; drive the RIGHT channel instead — the selected
@@ -210,11 +195,7 @@ namespace Neuralife.VirtualHand.Tests
             {
                 Assert.IsTrue(_jointLab.SetFlexionControl(
                     HandSide.Left, 4, step / 8f));
-                for (int f = 0; f < 30; f++)
-                {
-                    yield return null;
-                    _lab.SampleActualJoint(out _, out _);
-                }
+                yield return new WaitForSecondsRealtime(0.25f);
             }
             Assert.IsTrue(_lab.EvaluateTrajectory(), "the LEFT side scores");
             float leftDuration = _lab.DurationSeconds;
@@ -227,11 +208,7 @@ namespace Neuralife.VirtualHand.Tests
             {
                 Assert.IsTrue(_jointLab.SetFlexionControl(
                     HandSide.Right, 13, step / 8f));
-                for (int f = 0; f < 30; f++)
-                {
-                    yield return null;
-                    _lab.SampleActualJoint(out _, out _);
-                }
+                yield return new WaitForSecondsRealtime(0.25f);
             }
             Assert.IsTrue(_lab.EvaluateTrajectory(), "the RIGHT side scores");
             Assert.Greater(_lab.DurationSeconds, 0f);
@@ -266,10 +243,10 @@ namespace Neuralife.VirtualHand.Tests
             // refused by the monotonic gate
             Assert.IsTrue(_lab.BeginTrial(30f, 5f));
             Assert.IsTrue(_lab.SampleActualJoint(out _, out double t1));
-            // a second sample in the SAME instant is non-monotonic
+            // a second sample AFTER a real wall-clock gap is monotonic
             _jointLab.ResetControls();
             Assert.IsTrue(_jointLab.SetFlexionControl(HandSide.Right, 8, 0.5f));
-            yield return null;
+            yield return new WaitForSecondsRealtime(0.06f);
             Assert.IsTrue(_lab.SampleActualJoint(out _, out double t2));
             Assert.Greater(t2, t1, "software time advances between samples");
 
@@ -277,6 +254,62 @@ namespace Neuralife.VirtualHand.Tests
             // reads THAT side's bone — a left read on a right trial is
             // impossible by construction (side is armed), assert the state
             Assert.AreEqual(HandSide.Right, _lab.ActiveSide);
+        }
+
+        [UnityTest]
+        public IEnumerator BurstSampling_Refused_AndSmoothnessBounded()
+        {
+            // r6 (review CODEX-0445): a BURST of near-simultaneous
+            // samples is absorbed by the cadence gate - the stored series
+            // stays one-sample-per-ticker-step physical - and the
+            // reported smoothness never exceeds the interpretable bound.
+            yield return LoadScene();
+            Assert.IsTrue(_lab.SelectSideAndJoint(HandSide.Right, 9));
+            Assert.IsTrue(_lab.BeginTrial(20f, 5f), "the trial arms");
+
+            // burst: drive + sample MANY times inside one ticker step -
+            // samples closer than half the sampler step are ABSORBED
+            _jointLab.SetFlexionControl(HandSide.Right, 9, 0.35f);
+            int absorbed = 0;
+            for (int i = 0; i < 12; i++)
+            {
+                Assert.IsTrue(_lab.SampleActualJoint(out _, out _),
+                    "burst sampling keeps flowing (refusal: " +
+                    _lab.LastRefusal + ")");
+                if (_lab.LastRefusal == "sample-absorbed-cadence")
+                    absorbed++;
+            }
+            Assert.Greater(absorbed, 0, "the burst is absorbed");
+            Assert.LessOrEqual(_lab.Samples.Count, 2,
+                "the stored series stays one-sample-per-ticker-step " +
+                "(the Update ticker may have stored the first)");
+
+            // the honest trace: the burst cannot be smuggled into a metric
+            Assert.IsFalse(_lab.EvaluateTrajectory(),
+                "a burst window cannot score");
+
+            // a PROPERLY PACED window still scores with a bounded
+            // smoothness: real 0.06 s waits beat the 0.025 s absorb window,
+            // and the control is raised to 0.5 (well inside the band) so
+            // the paced samples actually reach the band
+            _jointLab.SetFlexionControl(HandSide.Right, 9, 0.5f);
+            // the rig lerp needs real wall-clock time to converge: wait
+            // 2 s so the bone settles INSIDE the band before evaluating
+            yield return new WaitForSecondsRealtime(2f);
+            Assert.IsTrue(_lab.SampleActualJoint(out _, out _),
+                "a paced sample is accepted after the settle (refusal: " +
+                _lab.LastRefusal + ")");
+            for (int i = 0; i < 4; i++)
+            {
+                yield return new WaitForSecondsRealtime(0.06f);
+                Assert.IsTrue(_lab.SampleActualJoint(out _, out _),
+                    "paced samples keep flowing (refusal: " +
+                    _lab.LastRefusal + ")");
+            }
+            Assert.IsTrue(_lab.EvaluateTrajectory(),
+                "the paced window scores (refusal: " + _lab.LastRefusal +
+                ", samples: " + _lab.Samples.Count + ", smoothness: " +
+                _lab.SmoothnessProxy + ")");
         }
 
         [Test]
@@ -335,10 +368,13 @@ namespace Neuralife.VirtualHand.Tests
             // (0.02/frame; 30 frames = 0.6 control ~= 20 deg of bone)
             Assert.IsTrue(_lab.BeginTrial(20f, 5f));
             int samplesAfterBegin = _lab.Samples.Count;
-            for (int i = 0; i < 30; i++)
+            // r6: a REALISTIC PHYSICAL window - real seconds. 25 ramp
+            // steps x +0.02 control = +0.5 total, enough for the bone to
+            // cross the 20 deg target band.
+            for (int i = 0; i < 25; i++)
             {
                 Assert.IsTrue(_lab.ApplyUserRamp(1f));
-                yield return null;
+                yield return new WaitForSecondsRealtime(0.15f);
             }
             Assert.That(_lab.Samples.Count,
                 Is.GreaterThanOrEqualTo(samplesAfterBegin),
@@ -378,20 +414,24 @@ namespace Neuralife.VirtualHand.Tests
             // be 0.00 s — below MinimumDurationSeconds the window refuses
             Assert.IsTrue(_jointLab.SetFlexionControl(
                 HandSide.Right, 3, 0.35f));
+            yield return new WaitForSecondsRealtime(0.06f);
             Assert.IsTrue(_lab.SampleActualJoint(out _, out _));
 
             Assert.IsFalse(_lab.EvaluateTrajectory(),
-                "a 0.00 s window cannot support a stable metric");
+                "a too-short window cannot support a stable metric");
+            // r6: under the 0.05 s ticker the typed refusal is
+            // window-too-short (samples/duration below the minimums) -
+            // exactly the physical-time gate the review asked for
             StringAssert.StartsWith("window-too-short",
                 _lab.LastRefusal);
 
-            // continue sampling across REAL frames until the duration
-            // clears the minimum — the same window then scores
-            for (int i = 0; i < 300; i++)
-            {
-                yield return null;
-                _lab.SampleActualJoint(out _, out _);
-            }
+            // continue sampling across REAL wall-clock seconds until the
+            // duration clears the minimum - the same window then scores
+            yield return new WaitForSecondsRealtime(0.3f);
+            _lab.SampleActualJoint(out _, out _);
+            Assert.IsTrue(_lab.EvaluateTrajectory(),
+                "after the window spans real seconds the score is honest " +
+                "(refusal: " + _lab.LastRefusal + ")");
             Assert.IsTrue(_lab.EvaluateTrajectory(),
                 "after the window spans real frames the score is honest " +
                 "(refusal: " + _lab.LastRefusal + ")");

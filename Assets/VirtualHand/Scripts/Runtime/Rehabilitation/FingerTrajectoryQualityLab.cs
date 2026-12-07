@@ -34,6 +34,20 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// window while staying reachable at any frame pacing.</summary>
         public const float MinimumDurationSeconds = 0.005f;
 
+        /// <summary>r6: the fixed realtime step of the automatic sampler
+        /// (seconds). Decoupled from the frame count entirely - batchmode
+        /// frames are not wall-clock paced, but Time.unscaledDeltaTime
+        /// accumulates to real seconds, so a window opened for 2 s spans
+        /// 2 s of physical time at ANY frame pacing.</summary>
+        public const float SamplerStepSeconds = 0.05f;
+
+        /// <summary>r6: upper bound on the reported smoothness. A
+        /// dimensionless jerk cost above this is reported UNAVAILABLE
+        /// rather than an astronomical number.</summary>
+        public const float SmoothnessUnbounded = 1000f;
+
+        float _tickerAccumulator;
+
         /// <summary>Wiring point for the builder and tests: the accepted
         /// HandJointLab whose ReadDrivenJoint is the actual bone read.</summary>
         public HandJointLab JointLab
@@ -212,6 +226,21 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 LastRefusal = "non-monotonic-time";
                 return false;
             }
+            // r6: cadence gate - samples landing closer together than
+            // half the sampler step are ABSORBED (the call succeeds
+            // without adding a sample) so a burst of manual calls or
+            // Update ticks never injects near-duplicate points that
+            // compress the window and make the jerk denominator
+            // unphysical.
+            if (_samples.Count > 0 &&
+                t - _samples[_samples.Count - 1].TimeSeconds <
+                SamplerStepSeconds * 0.5)
+            {
+                angleDeg = _samples[_samples.Count - 1].AngleDeg;
+                timeSeconds = _samples[_samples.Count - 1].TimeSeconds;
+                LastRefusal = "sample-absorbed-cadence";
+                return true;
+            }
             if (_samples.Count >= MaxSamples)
             {
                 LastRefusal = "sample-buffer-full";
@@ -305,6 +334,16 @@ namespace Neuralife.VirtualHand.Rehabilitation
             // derivative of the (uniformly resampled) angle series, in
             // (deg/s^3), scaled by duration^2 per离散 jerk-snap literature.
             SmoothnessProxy = ComputeNormalizedJerk(_samples, DurationSeconds);
+            // r6: a smoothness beyond the bound is reported UNAVAILABLE
+            // rather than an astronomical number - the metric stays
+            // interpretable for the operator.
+            if (float.IsNaN(SmoothnessProxy) ||
+                SmoothnessProxy >= SmoothnessUnbounded)
+            {
+                SmoothnessProxy = float.NaN;
+                LastRefusal = "smoothness-unavailable window-too-energetic";
+                return false;
+            }
 
             Scored = true;
             LastRefusal = "none";
@@ -338,13 +377,18 @@ namespace Neuralife.VirtualHand.Rehabilitation
             return reversals;
         }
 
-        /// <summary>Discrete smoothness proxy: the mean squared jerk of the
-        /// linearly resampled trace, normalized by duration (units deg/s^3;
-        /// stated explicitly — a shape metric of the SOFTWARE trace, not a
-        /// human smoothness score). Few samples (n<4) yield 0 honestly.</summary>
+        /// <summary>Discrete smoothness proxy: the DIMENSIONLESS normalized
+        /// jerk cost (standard normalization: RMS jerk multiplied by
+        /// T^3 / displacement^2). Sampling-density independent - a densely
+        /// sampled smooth ramp and a sparsely sampled one yield comparable
+        /// numbers - and bounded in practice. Few samples (n<4) or zero
+        /// displacement yield 0 honestly.</summary>
         public static float ComputeNormalizedJerk(IReadOnlyList<Sample> samples, float duration)
         {
             if (samples.Count < 4 || duration <= 0f) return 0f;
+            float displacement = Mathf.Abs(
+                samples[samples.Count - 1].AngleDeg - samples[0].AngleDeg);
+            if (displacement < 1e-3f) return 0f;
             int n = samples.Count;
             float dt = duration / (n - 1);
             // uniform resample of the angle series
@@ -371,7 +415,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 sum += jerk * jerk;
                 jerkCount++;
             }
-            return jerkCount > 0 ? (float)Math.Sqrt(sum / jerkCount) : 0f;
+            if (jerkCount == 0) return 0f;
+            double rmsJerk = Math.Sqrt(sum / jerkCount);
+            // dimensionless normalization (jerk-cost convention)
+            return (float)(rmsJerk * duration * duration * duration /
+                           (displacement * displacement));
         }
 
         /// <summary>(Spec function: ExportTrace.) The machine-readable
@@ -476,11 +524,21 @@ namespace Neuralife.VirtualHand.Rehabilitation
             else if (Input.GetKey(KeyCode.DownArrow)) ramp = -1f;
             if (ramp != 0f) ApplyUserRamp(ramp);
 
-            // the frozen spec wants sampling ON EVERY ACTIVE FRAME while
-            // a window is open (monotonic times, actual bone readback) —
-            // the operator loop is what makes the saved scene self-running
-            float a; double t;
-            if (_armed) SampleActualJoint(out a, out t);
+            // the frozen spec wants sampling while a window is open
+            // (monotonic times, actual bone readback). r6: the sampler is
+            // a FIXED-REALTIME-STEP ticker (0.05 s, decoupled from the
+            // frame count) so a scored window spans REAL wall-clock time
+            // and the jerk denominator stays physical at any frame pacing.
+            if (_armed)
+            {
+                float a; double t;
+                _tickerAccumulator += Time.unscaledDeltaTime;
+                if (_tickerAccumulator >= SamplerStepSeconds)
+                {
+                    _tickerAccumulator = 0f;
+                    SampleActualJoint(out a, out t);
+                }
+            }
 
             if (Input.GetKeyDown(KeyCode.G))
                 BeginTrial(_selectedTargetDeg, _selectedBandDeg);
