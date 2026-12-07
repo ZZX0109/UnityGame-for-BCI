@@ -10,8 +10,8 @@ Decision: `REVIEW_PENDING` remains appropriate. This is a static evidence review
 
 | Item | SHA256 / identity |
 | --- | --- |
-| Current A_BLACKBOARD.md | `39E570D65819087ED02195FA42FB301424D7822DDE4FD092C84BF35139E9AA69` |
-| Frozen task spec GLM-H01-103.v2.json | `53BC3C847A1DA822A80DDBAB498D4C5B5EAF119A8B704D14A71EF2B79CCC2A69` |
+| Current A_BLACKBOARD.md at BCI-Game `codex/virtual-hand@4c6fedf` | `9DCD22DE74C605F88F9C5C53B0A952DBEEFA94125729DF539C625701BEE0B244` |
+| Current task spec GLM-H01-103.v2.json at the same management commit | `64285DF2DF0801E34636E22101B1832113C2D48DA57EEAB5FBBC1808AEF87B12` |
 | Candidate GLMH01103StretchPreviewTool.cs | `3B2F9110B5CC77558E288C6B8D8A8A6972DB347BB0D1E912FB2364F60B30F0BD` |
 | Candidate GLMH01103GeometryOracle.cs | `EE5C2CC46AA3ED41DF898F6C87CFE66A693E4867494768B0BAF2B0F28878DA8F` |
 | Candidate GLMH01103GeometryOracleTests.cs | `D4AAF27D93E4347CCFF5B44F16A731BBCB9C5B879817ADB82AAACE5FBE2FEA26` |
@@ -29,18 +29,20 @@ The persisted XML roots report targeted `30/30` and full EditMode `174/174` pass
 - The candidate computes the real fixture identity during its preview run. Reviewer-owned `reviewer-frozen-reference-sha256-{L,R}.txt` files exist, but their contents are byte-identical to the candidate `computed-reference-sha256-{L,R}.txt` sidecars. That freezes identity against later drift; it does not independently establish the per-pose reference vertices or vertex masks.
 - The real before-pose reference is generated before the injected defect and before correction, so it is independent of the corrector's output. The remaining gap is that the reviewer has not frozen and independently consumed the raw per-side, per-pose reference geometry/masks, nor independently run the actual-Elena no-op and global-shrink counterexamples through a separate oracle.
 
-The current blackboard still lists `GLM-H01-103` as `REVIEW_PENDING`. The candidate source and receipts show meaningful real-prefab work, but they do not close the independent-acceptance requirements in `GLM-H01-103.v2.json`.
+The current remote management head was rechecked at `BCI-Game/codex/virtual-hand@4c6fedf24f2ae63f7b945bc4e386ed579092ac22`; its A-board still lists `GLM-H01-103` as `REVIEW_PENDING`. The candidate source and receipts show meaningful real-prefab work, but they do not close the independent-acceptance requirements in the current v2 spec. The recorded one-time 72-hour start gate ended at `2026-12-03T10:51:17+08:00` and says it does not auto-renew; the scheduler snapshot's last tick was `2026-12-03T10:15:05+08:00`, with control reason “formal cycle remains unauthorized.” No Unity test or scene run was performed in this review.
 
-## Additional static mask concern
+## Independent source-mesh mask audit
 
-In `Assets/VirtualHand/Scripts/H01/GLMH01103StretchPreviewTool.cs`, `SeamIndices` checks that a vertex has a positive palm weight, but its `hasFinger` predicate checks only whether any of the four `boneIndex` slots names a finger bone. It does not require the corresponding `weightN` to be positive. A zero-weight, unused slot can therefore admit a vertex to the seam mask. The neighboring `IndicesWithAnyWeight` and `IndicesWithNoWeight` helpers do guard each slot by its weight.
+The read-only standard-library audit in `evidence/reviews/audit_elena_glb_skinning.py` parses the source GLB `JOINTS_0`/`WEIGHTS_0` arrays. Its JSON output is `evidence/reviews/h01-103-elena-r-skinning-mask-audit.json`. The asset SHA256 is `3eb51d0b612fb4b5f3b63c9e32ac145be191abcfd38ca7d3c5cf4fe0a7ee2d58`; the Git blob is `0847a240524bf97e11ae9ff532d6109817229413` both at production baseline `a0fb6473cadd44de2255b57c502783893540dea2` and this review branch. Its `.meta` blob also matches (`a51e93507d93bac5ef62ea77c9758b9927b5940b`). The parsed skin has 69 joints and one 16,330-vertex primitive.
 
-The persisted posture receipt reports `seamMax: 0` but no seam-mask cardinality. That value alone cannot establish that a meaningful set of vertices was measured. This review did not run Unity or independently inspect runtime bone weights, so it does not claim the current Elena mask is empty or overinclusive. Acceptance evidence should include the per-side/per-pose seam-mask count and an independently checked mask; the candidate predicate should also ignore zero-weight slots.
+The candidate prefix `hand.R.001` matches source joint slot 14, `hand.R.001_011`, which has zero positively weighted vertices. The candidate source-slot rule and the positive-weight version of that mask both select zero vertices. In contrast, `hand.R_02` at slot 2 has positive weights on 3,154 vertices, and `pulse.R_01` at slot 1 has positive weights on 2,619 vertices; 2,619 vertices carry positive weights from both. The persisted `seamMax: 0` therefore has no source-GLB vertices to score under the candidate's selected palm joint. Its `SeamIndices` documentation says “palm-wrist,” but the predicate looks for `hand.R.001` plus finger bones and never selects the wrist bone. The non-empty hand/wrist weight overlap is a candidate region to review, not yet a validated seam mask.
+
+This audit proves source-GLB accessor membership only. It does not prove Unity imported `SkinnedMeshRenderer.bones` and `BoneWeight` preserve the same slot mapping, nor measure imported `BakeMesh` output. The candidate's `hasFinger` predicate also ignores `weightN` when checking its four bone-index slots; this can overinclude vertices in other weight layouts, though the source audit found no such false positive for this asset because the selected palm joint has no positive weights. Runtime slot mapping and per-side/per-pose counts remain required after an authorized Unity run.
 
 ## Required next evidence
 
 1. In reviewer-owned code, capture and freeze the defect-free `BakeMesh` reference for both sides and all four poses, with vertex order, triangle topology, affected/non-target/seam masks, source asset identity, and a content digest.
 2. Implement a separate evaluator that consumes only those frozen fixtures and independently measures affected corresponding-vertex RMS/P95, edge/area strain, seam and non-target movement, shrink, and intersection delta in world metres.
-3. Report the seam-mask cardinality for every side/pose, validate its membership from positive skin weights, and include it in reviewer-owned fixture evidence.
+3. Derive and freeze a non-vacuous palm-wrist region from the correct imported bone mapping; report per-side/per-pose mask counts and validate membership from positive weights. Preserve the source audit as supporting evidence, not as a substitute for imported `BoneWeight` or `BakeMesh` evidence.
 4. Run actual-Elena counterexamples with correction disabled and with a global shrink; both must fail that evaluator. Then independently run the correction path on all required poses/sides and preserve exact XML, logs, PNGs, and SHA256.
-5. Re-run only after the formal scheduler leaves `SAFE_STOP`; do not edit or publish the GLM candidate branch under this review task.
+5. Re-run only after a new authorized start gate; do not edit or publish the GLM candidate branch under this review task.

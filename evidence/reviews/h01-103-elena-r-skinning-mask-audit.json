@@ -1,0 +1,60 @@
+{
+  "schema": "neuralife.elena-gltf-skinning-mask-audit/1.0.0",
+  "source_asset": "ElenaHand_R.glb",
+  "source_sha256": "3eb51d0b612fb4b5f3b63c9e32ac145be191abcfd38ca7d3c5cf4fe0a7ee2d58",
+  "glb_version": 2,
+  "skin_count": 1,
+  "skin_joint_count": 69,
+  "mesh_count": 1,
+  "primitive_count_with_skin_weights": 1,
+  "vertex_count": 16330,
+  "weight_sets": [
+    "JOINTS_0/WEIGHTS_0"
+  ],
+  "candidate_palm_prefix": "hand.R.001",
+  "candidate_palm_joint_matches": [
+    {
+      "slot": 14,
+      "name": "hand.R.001_011",
+      "positive_weight_vertex_count": 0
+    }
+  ],
+  "candidate_finger_joint_count": 65,
+  "candidate_rule_mask_count": 0,
+  "positive_weight_candidate_mask_count": 0,
+  "candidate_rule_false_positive_count": 0,
+  "anatomical_hand_joint_matches": [
+    {
+      "slot": 2,
+      "name": "hand.R_02",
+      "positive_weight_vertex_count": 3154
+    }
+  ],
+  "wrist_joint_matches": [
+    {
+      "slot": 1,
+      "name": "pulse.R_01",
+      "positive_weight_vertex_count": 2619
+    }
+  ],
+  "positive_weight_hand_wrist_overlap_count": 2619,
+  "primitives": [
+    {
+      "mesh_index": 0,
+      "primitive_index": 0,
+      "vertex_count": 16330,
+      "attributes": [
+        "JOINTS_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0",
+        "TEXCOORD_1",
+        "TEXCOORD_2",
+        "WEIGHTS_0"
+      ],
+      "candidate_rule_mask_count": 0,
+      "positive_weight_candidate_mask_count": 0
+    }
+  ],
+  "measurement_scope": "GLB JOINTS/WEIGHTS source accessors only; Unity-imported BoneWeight and BakeMesh were not measured."
+}
