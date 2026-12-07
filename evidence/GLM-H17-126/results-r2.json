@@ -1,0 +1,85 @@
+{
+  "task": "GLM-H17-126",
+  "round": "r2",
+  "generated_utc": "2026-12-07T13:27:22.031514+00:00",
+  "suite": "Neuralife.VirtualHand.Tests.BimanualCoordinationLabTests",
+  "platform": "PlayMode",
+  "unity": "2022.3.62f3c1 batchmode -runTests",
+  "summary": {
+    "total": 10,
+    "passed": 10,
+    "failed": 0
+  },
+  "acceptance_map": {
+    "SameFrame_Bilateral_BoneRise_Completes": "both ACTUAL bones cross in the same frame -> synchronous completion, lag exactly 0 (shared monotonic clock), deltas backed by real bone reads",
+    "CrossFrame_Rises_Score_Alternating_EitherOrder": "ordered cross-frame bone rises complete alternating with real separation, both left-first and right-first",
+    "Alternating_SameFrame_Rise_Rejected_TooClose": "a same-frame bilateral rise is one event: typed onsets-too-close + trace",
+    "InputEcho_WithFrozenBones_NeverScores": "drivers destroyed: stored input changes but frozen bones never cross -> completions 0, typed waiting-for-both-sides (hour2115 echo path dead)",
+    "OneSided_NeverCompletes": "one-sided sequence never completes a bilateral pair",
+    "MirrorDerived_DisplayOnly_CannotComplete": "MIRROR_DERIVED side is display-only: rejected although both bones moved",
+    "ModeSwitch_ClearsStaleOnsets": "mode switch clears stale onsets",
+    "UnknownMode_And_NullName_Refused": "unknown/null mode names refuse with typed reasons",
+    "NonFiniteThreshold_Refused": "NaN/negative thresholds refuse invalid-threshold",
+    "Visual_SavedScene_Capture": "saved scene loads, real-bone pair completes, capture shows both hands + readable status incl. scoring=actual-bone-delta"
+  },
+  "cases": [
+    {
+      "name": "Alternating_SameFrame_Rise_Rejected_TooClose",
+      "result": "Passed",
+      "duration_s": 0.376
+    },
+    {
+      "name": "CrossFrame_Rises_Score_Alternating_EitherOrder",
+      "result": "Passed",
+      "duration_s": 0.87
+    },
+    {
+      "name": "InputEcho_WithFrozenBones_NeverScores",
+      "result": "Passed",
+      "duration_s": 0.169
+    },
+    {
+      "name": "MirrorDerived_DisplayOnly_CannotComplete",
+      "result": "Passed",
+      "duration_s": 0.159
+    },
+    {
+      "name": "ModeSwitch_ClearsStaleOnsets",
+      "result": "Passed",
+      "duration_s": 0.159
+    },
+    {
+      "name": "NonFiniteThreshold_Refused",
+      "result": "Passed",
+      "duration_s": 0.168
+    },
+    {
+      "name": "OneSided_NeverCompletes",
+      "result": "Passed",
+      "duration_s": 0.166
+    },
+    {
+      "name": "SameFrame_Bilateral_BoneRise_Completes",
+      "result": "Passed",
+      "duration_s": 0.163
+    },
+    {
+      "name": "UnknownMode_And_NullName_Refused",
+      "result": "Passed",
+      "duration_s": 0.167
+    },
+    {
+      "name": "Visual_SavedScene_Capture",
+      "result": "Passed",
+      "duration_s": 0.468
+    }
+  ],
+  "rework_fixes": [
+    "SampleSide now reads the ACTUAL driven Elena bone via the accepted HandJointLab.ReadDrivenJoint seam (control index mapped through TryGetFlexionChannel); the stored GetControl command value is no longer consulted for scoring",
+    "per-call dt accumulation removed: timestamps come from the shared monotonic Time.unscaledTimeAsDouble, so same-frame bilateral samples carry identical timestamps (lag 0)",
+    "synchronous test rewritten: both sides rise in the SAME frame; alternating positives use ordered cross-frame rises with realtime gaps; new InputEcho_WithFrozenBones_NeverScores counterexample (drivers destroyed, input changes, bones frozen)",
+    "status display labels the real scoring source: scoring=actual-bone-delta, src-l/src-r"
+  ],
+  "honesty": "scores derive from two independent ACTUAL Elena bone deltas (rest-relative degrees); input echo alone can never score; MIRROR_DERIVED is display-only; software simulation only, no clinical claims",
+  "capture": "evidence/GLM-H17-126/h17126-r2-scene.png"
+}

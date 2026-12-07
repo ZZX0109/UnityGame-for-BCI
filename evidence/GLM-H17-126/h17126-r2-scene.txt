@@ -1,0 +1,5 @@
+HandSynergy bimanual finger coordination lab r2 (two independent ACTUAL Elena bone reads via ReadDrivenJoint; shared monotonic clock; MANUAL route; software simulation only)
+status: bimanual coordination (actual Elena bone reads; sim)
+mode=synchronous src-l=MANUAL src-r=MANUAL scoring=actual-bone-delta
+completions=1 order=left-first lag=0.00s refusal=waiting-for-both-sides
+capture: live scene through camera.Render -> RT

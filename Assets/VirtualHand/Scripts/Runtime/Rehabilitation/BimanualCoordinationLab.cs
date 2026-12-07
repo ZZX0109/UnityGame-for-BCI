@@ -1,13 +1,17 @@
-// GLM-H17-126: the bimanual finger coordination lab. Each side observes
-// ONE chosen actual control channel (read from the accepted HandJointLab
-// control state - what the rig is actually driven with) and timestamps
-// upward/downward transitions; the pair is scored inside configurable
-// windows:
+// GLM-H17-126 r2: the bimanual finger coordination lab. Each side observes
+// ONE chosen channel's ACTUAL driven Elena bone (read via the accepted
+// HandJointLab.ReadDrivenJoint seam — the real native-bone response, not
+// the stored input command) and timestamps up/down threshold crossings
+// against a SHARED monotonic clock (Time.unscaledTimeAsDouble, so two
+// same-frame samples carry identical timestamps and no artificial side
+// lag). The pair is scored inside configurable windows:
 //   synchronous - both sides' onsets within the lag window
 //   alternating - the two onsets arrive as distinct events in EITHER
 //                 order, separated by at least the minimum separation
 //
-// Honesty contract (spec v1):
+// Honesty contract (spec v1 + hour2115 review):
+//   - scoring reads the actual bone delta; input echo alone (controls
+//     changed, bones frozen) can never score;
 //   - a MIRROR_DERIVED side is display-only and cannot satisfy an
 //     independent bilateral pair (mirror-only movement never completes);
 //   - one-sided sequences never complete; side/time identity, missed and
@@ -25,14 +29,14 @@ namespace Neuralife.VirtualHand.Rehabilitation
 {
     public sealed class BimanualCoordinationLab : MonoBehaviour
     {
-        [Tooltip("The accepted joint lab whose control state is observed " +
-                 "(the same state the rig is driven with).")]
+        [Tooltip("The accepted joint lab whose ACTUAL driven bones are " +
+                 "observed (the rig response, not the stored command).")]
         public Diagnostics.HandJointLab jointLab;
 
-        [Tooltip("Control channel observed on the LEFT hand.")]
+        [Tooltip("Flexion channel observed on the LEFT hand.")]
         public int leftChannel = 4; // index flexion
 
-        [Tooltip("Control channel observed on the RIGHT hand.")]
+        [Tooltip("Flexion channel observed on the RIGHT hand.")]
         public int rightChannel = 4; // index flexion
 
         [Tooltip("Synchronous completion window (seconds between the " +
@@ -49,8 +53,9 @@ namespace Neuralife.VirtualHand.Rehabilitation
         public const string SourceManual = "MANUAL";
         public const string SourceMirrorDerived = "MIRROR_DERIVED";
 
-        /// <summary>Which source feeds a side. MIRROR_DERIVED sides are
-        /// display-only and can never complete a bilateral pair.</summary>
+        /// <summary>Which display source feeds a side. MIRROR_DERIVED
+        /// sides are display-only and can never complete a bilateral
+        /// pair. Scoring itself always reads the actual bone.</summary>
         public string leftSource = SourceManual;
         public string rightSource = SourceManual;
 
@@ -64,7 +69,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             public bool Crossed;
             public bool WasUp;              // direction of the crossing
             public double TimeS = -1.0;
-            public double LastValue;        // last sampled control value
+            public double LastDeltaDeg;     // last ACTUAL bone delta (deg)
             public bool HasLastValue;
         }
 
@@ -73,7 +78,6 @@ namespace Neuralife.VirtualHand.Rehabilitation
         readonly List<string> _trace = new List<string>();
 
         string _mode;
-        double _clockS = -1.0;
         string _lastRefusal = "none";
         int _completions;
         string _lastOrder = "none";
@@ -133,14 +137,21 @@ namespace Neuralife.VirtualHand.Rehabilitation
         public bool LeftCrossed => _left.Crossed;
         public bool RightCrossed => _right.Crossed;
 
+        /// <summary>Last ACTUAL bone delta (deg) observed per side (the
+        /// real rig response the scoring is based on).</summary>
+        public double LeftActualDeltaDeg => _left.LastDeltaDeg;
+        public double RightActualDeltaDeg => _right.LastDeltaDeg;
+
         // ---- sampling ----
 
-        /// <summary>(Spec function: SampleSide.) Reads one side's actual
-        /// control value from the accepted joint lab and timestamps an
-        /// upward or downward threshold crossing. Returns the crossing
-        /// direction ("up", "down") or "none" for this step.</summary>
-        public string SampleSide(SeatedSide side, double dt,
-            double threshold, out string refusal)
+        /// <summary>(Spec function: SampleSide.) Reads one side's ACTUAL
+        /// driven bone delta (degrees from rest, via the accepted
+        /// ReadDrivenJoint seam) and timestamps an up/down threshold
+        /// crossing against the SHARED monotonic clock. Returns the
+        /// crossing direction ("up", "down") or "none" for this
+        /// step.</summary>
+        public string SampleSide(SeatedSide side, double thresholdDeg,
+            out string refusal)
         {
             refusal = "none";
             if (_mode == null)
@@ -149,9 +160,9 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 _lastRefusal = refusal;
                 return "none";
             }
-            if (!IsFinite(dt) || dt <= 0)
+            if (!IsFinite(thresholdDeg) || thresholdDeg < 0)
             {
-                refusal = "invalid-dt";
+                refusal = "invalid-threshold";
                 _lastRefusal = refusal;
                 return "none";
             }
@@ -161,19 +172,24 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 _lastRefusal = refusal;
                 return "none";
             }
-            if (!IsFinite(threshold))
+            var s = side == SeatedSide.Left ? _left : _right;
+            var controlIndex = side == SeatedSide.Left
+                ? leftChannel : rightChannel;
+            // the observed CONTROL index maps into the flexion-channel
+            // space ReadDrivenJoint is indexed by — passing the raw
+            // control index would silently read a different joint's bone
+            if (!Diagnostics.HandJointLab.TryGetFlexionChannel(
+                    controlIndex, out var flexionChannel))
             {
-                refusal = "invalid-threshold";
+                refusal = "not-a-flexion-control";
                 _lastRefusal = refusal;
                 return "none";
             }
-            var s = side == SeatedSide.Left ? _left : _right;
-            var channel = side == SeatedSide.Left
-                ? leftChannel : rightChannel;
-            float value;
+            Diagnostics.DrivenJointReading reading;
             try
             {
-                value = jointLab.GetControl(ToHandSide(side), channel);
+                reading = jointLab.ReadDrivenJoint(ToHandSide(side),
+                    flexionChannel);
             }
             catch (ArgumentOutOfRangeException)
             {
@@ -181,34 +197,47 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 _lastRefusal = refusal;
                 return "none";
             }
-            if (!IsFinite(value))
+            if (!reading.Valid)
             {
-                refusal = "non-finite-control";
+                // no bound actual bone for this side/channel: never
+                // substitute the stored command here
+                refusal = "actual-bone-unavailable";
                 _lastRefusal = refusal;
                 return "none";
             }
-            _clockS = _clockS < 0 ? dt : _clockS + dt;
+            var deltaDeg = (double)reading.DeltaDeg;
+            if (!IsFinite(deltaDeg))
+            {
+                refusal = "non-finite-actual";
+                _lastRefusal = refusal;
+                return "none";
+            }
+
+            // SHARED monotonic clock: same-frame bilateral samples get
+            // identical timestamps (no per-call dt accumulation)
+            var now = Time.unscaledTimeAsDouble;
+            _clockS = now;
 
             string crossed = "none";
-            var prev = s.HasLastValue ? s.LastValue : value;
-            if (s.HasLastValue && s.LastValue < threshold &&
-                value >= threshold)
+            var prev = s.HasLastValue ? s.LastDeltaDeg : deltaDeg;
+            if (s.HasLastValue && s.LastDeltaDeg < thresholdDeg &&
+                deltaDeg >= thresholdDeg)
             {
                 crossed = "up";
-                // a new upward onset overrides a stale uncompleted one
+                // a new onset overrides a stale uncompleted one
                 s.Crossed = true;
                 s.WasUp = true;
-                s.TimeS = _clockS;
+                s.TimeS = now;
             }
-            else if (s.HasLastValue && s.LastValue > threshold &&
-                     value <= threshold)
+            else if (s.HasLastValue && s.LastDeltaDeg > thresholdDeg &&
+                     deltaDeg <= thresholdDeg)
             {
                 crossed = "down";
                 s.Crossed = true;
                 s.WasUp = false;
-                s.TimeS = _clockS;
+                s.TimeS = now;
             }
-            s.LastValue = value;
+            s.LastDeltaDeg = deltaDeg;
             s.HasLastValue = true;
             return crossed;
         }
@@ -230,6 +259,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
             if (!_left.Crossed || !_right.Crossed)
             {
                 refusal = "waiting-for-both-sides";
+                _lastRefusal = refusal;
                 return false;
             }
 
@@ -305,19 +335,20 @@ namespace Neuralife.VirtualHand.Rehabilitation
 
         // ---- status display ----
 
-        /// <summary>Readable short centered status: the mode, the pair
-        /// score and the last typed refusal. The two observed channels
-        /// are labeled as ACTUAL control reads — never rendered or
-        /// mirrored motion.</summary>
+        /// <summary>Readable short centered status: the mode, the real
+        /// scoring source (actual Elena bone deltas), the pair score and
+        /// the last typed refusal.</summary>
         public string FunctionalStatus()
         {
-            return "bimanual coordination (actual channels; software sim)\n"
+            return "bimanual coordination (actual Elena bone reads; sim)\n"
                    + "mode=" + (_mode ?? "none")
-                   + " completions=" + _completions
+                   + " src-l=" + leftSource + " src-r=" + rightSource
+                   + " scoring=actual-bone-delta\n"
+                   + "completions=" + _completions
                    + " order=" + _lastOrder
                    + " lag=" + _lastLagS.ToString("F2",
-                       CultureInfo.InvariantCulture) + "s\n"
-                   + "refusal=" + _lastRefusal;
+                       CultureInfo.InvariantCulture) + "s"
+                   + " refusal=" + _lastRefusal;
         }
 
         TextMesh _display;
@@ -337,6 +368,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
         }
 
         // ---- helpers ----
+
+        double _clockS = -1.0;
 
         static Diagnostics.HandSide ToHandSide(SeatedSide side) =>
             side == SeatedSide.Left

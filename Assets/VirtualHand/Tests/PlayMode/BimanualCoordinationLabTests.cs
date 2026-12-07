@@ -1,12 +1,17 @@
-// GLM-H17-126: the acceptance — bilateral finger timing scored from TWO
-// independent actual control channels:
-//   - unplanned synchronous and alternating sequences score reproducibly
-//     (lag inside the window / distinct onsets in either order);
-//   - a one-sided sequence cannot complete;
+// GLM-H17-126 r2: the acceptance — bilateral finger timing scored from
+// TWO independent ACTUAL Elena bone reads (the accepted
+// HandJointLab.ReadDrivenJoint seam, NOT the stored input command):
+//   - a same-frame bilateral bone rise scores reproducibly (shared
+//     monotonic clock: identical timestamps, zero artificial lag);
+//   - ordered cross-frame rises score alternating in either order;
+//   - input echo alone cannot score: with the drivers destroyed the
+//     stored controls still change but the frozen bones never cross;
+//   - a one-sided rise never completes;
 //   - a MIRROR_DERIVED side is display-only: the pair is rejected even
-//     when both channels move;
+//     when both bones moved;
 //   - mode switches clear stale onsets (no duplicate credit);
-//   - NaN/missing channels refuse with typed reasons;
+//   - NaN/negative thresholds and missing bindings refuse with typed
+//     reasons;
 //   - the trace keeps side/time identity explicit.
 using System.Collections;
 using NUnit.Framework;
@@ -24,6 +29,10 @@ namespace Neuralife.VirtualHand.Tests
             "Assets/VirtualHand/Scenes/Diagnostics/" +
             "BimanualCoordinationLab.unity";
 
+        // actual-bone crossing threshold in REST-DEGREES: the index
+        // flexion bone must move at least this far from rest
+        public const double ThresholdDeg = 20.0;
+
         BimanualCoordinationLab _lab;
         HandJointLab _joint;
         string _lastCompletion;
@@ -39,6 +48,7 @@ namespace Neuralife.VirtualHand.Tests
 #else
             SceneManager.LoadScene(LabScenePath, LoadSceneMode.Single);
 #endif
+            yield return null;
             yield return null;
             var root = GameObject.Find("HandJointLab");
             Assert.That(root, Is.Not.Null,
@@ -58,28 +68,50 @@ namespace Neuralife.VirtualHand.Tests
             _lastCompletion = null;
         }
 
-        /// <summary>Drives one side's observed channel UP through the
-        /// accepted HandJointLab control path and HOLDS it. Two LOW
-        /// sampling frames precede the rise (the sampler needs a below-
-        /// threshold reading before the transition). Completion detected
-        /// inside the pulse is recorded in _lastCompletion.</summary>
-        IEnumerator Pulse(BimanualCoordinationLab.SeatedSide side,
-            int frames)
+        /// <summary>Samples BOTH sides this frame and evaluates. The two
+        /// SampleSide calls share one monotonic clock, so same-frame
+        /// rises carry identical timestamps.</summary>
+        IEnumerator StepBoth()
+        {
+            _lab.SampleSide(BimanualCoordinationLab.SeatedSide.Left,
+                ThresholdDeg, out _);
+            _lab.SampleSide(BimanualCoordinationLab.SeatedSide.Right,
+                ThresholdDeg, out _);
+            if (_lab.EvaluateWindow(out var c, out _) &&
+                _lastCompletion == null)
+                _lastCompletion = c;
+            yield return null;
+        }
+
+        /// <summary>Drives both sides' flexion channel through the
+        /// accepted HandJointLab control path with the SAME held value
+        /// for a run of frames (real bones follow), sampling and
+        /// scoring every frame.</summary>
+        IEnumerator DriveBoth(float value, int frames)
+        {
+            for (int i = 0; i < frames; i++)
+            {
+                _joint.SetControl(HandSide.Left,
+                    _lab.leftChannel, value);
+                _joint.SetControl(HandSide.Right,
+                    _lab.rightChannel, value);
+                yield return StepBoth();
+            }
+        }
+
+        /// <summary>Drives ONE side's channel (real bones follow) and
+        /// samples+scores only that side each frame.</summary>
+        IEnumerator DriveOne(BimanualCoordinationLab.SeatedSide side,
+            float value, int frames)
         {
             var hs = side == BimanualCoordinationLab.SeatedSide.Left
                 ? HandSide.Left : HandSide.Right;
             var ch = side == BimanualCoordinationLab.SeatedSide.Left
                 ? _lab.leftChannel : _lab.rightChannel;
-            for (int i = 0; i < 2; i++)
-            {
-                _joint.SetControl(hs, ch, 0.1f);
-                _lab.SampleSide(side, 0.1, 0.5, out _);
-                yield return null;
-            }
             for (int i = 0; i < frames; i++)
             {
-                _joint.SetControl(hs, ch, 0.9f);
-                _lab.SampleSide(side, 0.1, 0.5, out _);
+                _joint.SetControl(hs, ch, value);
+                _lab.SampleSide(side, ThresholdDeg, out _);
                 if (_lab.EvaluateWindow(out var c, out _) &&
                     _lastCompletion == null)
                     _lastCompletion = c;
@@ -87,87 +119,142 @@ namespace Neuralife.VirtualHand.Tests
             }
         }
 
-        /// <summary>Fires ONLY a right-side rise, one sampling frame
-        /// after the left onset already fired (for the too-close test).</summary>
-        IEnumerator RightRiseOneFrame()
-        {
-            // two LOW frames first: the right sampler needs a below-
-            // threshold reading before the rise is a transition
-            for (int i = 0; i < 2; i++)
-            {
-                _joint.SetControl(HandSide.Right, _lab.rightChannel,
-                    0.1f);
-                _lab.SampleSide(BimanualCoordinationLab.SeatedSide.Right,
-                    0.1, 0.5, out _);
-                yield return null;
-            }
-            _joint.SetControl(HandSide.Right, _lab.rightChannel, 0.9f);
-            _lab.SampleSide(BimanualCoordinationLab.SeatedSide.Right,
-                0.1, 0.5, out _);
-            yield return null;
-        }
-
         [UnityTest]
-        public IEnumerator Synchronous_Pair_Completes()
+        public IEnumerator SameFrame_Bilateral_BoneRise_Completes()
         {
-            // BOTH sides pulse together; the pair completes during the
-            // pulses (lag well inside the 1.5 s window)
-            yield return Pulse(BimanualCoordinationLab.SeatedSide.Left, 6);
-            yield return Pulse(BimanualCoordinationLab.SeatedSide.Right, 6);
+            // baseline low, then BOTH sides rise in the SAME frame and
+            // hold — the shared clock stamps identical onsets (lag 0)
+            yield return DriveBoth(0.05f, 2);
+            yield return DriveBoth(0.9f, 5);
 
             Assert.That(_lastCompletion,
                 Is.EqualTo(BimanualCoordinationLab.ModeSynchronous),
-                "both actual channels crossed -> synchronous completion");
+                "both actual bones crossed in the same frame -> " +
+                "synchronous completion");
             Assert.That(_lab.Completions, Is.EqualTo(1));
-            Assert.That(_lab.LastLagSeconds,
-                Is.LessThanOrEqualTo(1.5),
-                "the lag stayed inside the synchronous window");
+            Assert.That(_lab.LastLagSeconds, Is.EqualTo(0.0).Within(1e-9),
+                "same-frame rises share one monotonic timestamp: no " +
+                "artificial side lag");
             Assert.That(_lab.Trace, Is.Not.Empty,
                 "the side/time trace recorded the completion");
+            Assert.That(_lab.LeftActualDeltaDeg,
+                Is.GreaterThanOrEqualTo(ThresholdDeg),
+                "the left score is backed by a real bone delta");
+            Assert.That(_lab.RightActualDeltaDeg,
+                Is.GreaterThanOrEqualTo(ThresholdDeg),
+                "the right score is backed by a real bone delta");
         }
 
         [UnityTest]
-        public IEnumerator Alternating_Order_Recorded_And_Enforced()
+        public IEnumerator CrossFrame_Rises_Score_Alternating_EitherOrder()
         {
             Assert.That(_lab.SelectMode(
                 BimanualCoordinationLab.ModeAlternating), Is.True);
 
-            // left completes its held rise fully first, THEN right
-            yield return Pulse(BimanualCoordinationLab.SeatedSide.Left, 8);
-            yield return Pulse(BimanualCoordinationLab.SeatedSide.Right, 8);
+            // left rises from rest and holds first, then (after a real
+            // time gap) right rises: distinct real-bone onsets. Both
+            // sides sample LOW first so the rise is a detected
+            // transition, not the baseline sample itself.
+            yield return DriveBoth(0.05f, 2);
+            yield return DriveOne(
+                BimanualCoordinationLab.SeatedSide.Left, 0.9f, 3);
+            yield return new WaitForSecondsRealtime(0.35f);
+            yield return DriveBoth(0.9f, 3);
 
             Assert.That(_lastCompletion,
                 Is.EqualTo(BimanualCoordinationLab.ModeAlternating),
-                "distinct sequential onsets complete in either order");
+                "distinct sequential bone onsets complete");
             Assert.That(_lab.LastOrder, Is.EqualTo("left-first"),
                 "the alternating order is recorded, side-labelled");
+            Assert.That(_lab.LastLagSeconds,
+                Is.GreaterThanOrEqualTo(0.3),
+                "the onset separation reflects the real frame gap");
+
+            // prove the mirror order: lower both (the down-crossings
+            // fire one same-frame pair that is honestly rejected as
+            // too-close), then right rises first this time
+            Assert.That(_lab.SelectMode(
+                BimanualCoordinationLab.ModeAlternating), Is.True);
+            _lastCompletion = null;
+            yield return DriveBoth(0.05f, 2);
+            yield return DriveOne(
+                BimanualCoordinationLab.SeatedSide.Right, 0.9f, 3);
+            yield return new WaitForSecondsRealtime(0.35f);
+            yield return DriveBoth(0.9f, 3);
+            Assert.That(_lastCompletion,
+                Is.EqualTo(BimanualCoordinationLab.ModeAlternating),
+                "right-first alternation completes identically");
+            Assert.That(_lab.LastOrder, Is.EqualTo("right-first"));
         }
 
         [UnityTest]
-        public IEnumerator Alternating_TooClose_Onsets_Rejected()
+        public IEnumerator Alternating_SameFrame_Rise_Rejected_TooClose()
         {
             Assert.That(_lab.SelectMode(
                 BimanualCoordinationLab.ModeAlternating), Is.True);
-            // left onset first (2 low frames + 1 held-high frame)
-            yield return Pulse(BimanualCoordinationLab.SeatedSide.Left, 1);
-            Assert.That(_lab.LeftCrossed, Is.True);
-            // right rises ONE sampling frame after the left onset: the
-            // onsets are closer than alternatingMinSeparationS -> one
-            // event, not an alternation
-            yield return RightRiseOneFrame();
+            yield return DriveBoth(0.05f, 2);
+            // one same-frame bilateral high frame: both onsets share the
+            // same monotonic timestamp -> one event, not an alternation
+            _joint.SetControl(HandSide.Left, _lab.leftChannel, 0.9f);
+            _joint.SetControl(HandSide.Right, _lab.rightChannel, 0.9f);
+            _lab.SampleSide(BimanualCoordinationLab.SeatedSide.Left,
+                ThresholdDeg, out _);
+            _lab.SampleSide(BimanualCoordinationLab.SeatedSide.Right,
+                ThresholdDeg, out _);
             Assert.That(_lab.EvaluateWindow(out _, out var refusal),
                 Is.False,
-                "onsets closer than the minimum separation are one " +
-                "event, not an alternation");
+                "a same-frame bilateral rise is one event, not an " +
+                "alternation");
             Assert.That(refusal, Is.EqualTo("onsets-too-close"));
             Assert.That(_lab.Completions, Is.EqualTo(0));
+            Assert.That(string.Join(";",
+                _lab.Trace), Does.Contain("rejected:too-close"),
+                "the typed rejection stays explicit in the trace");
+        }
+
+        [UnityTest]
+        public IEnumerator InputEcho_WithFrozenBones_NeverScores()
+        {
+            // settle a below-threshold baseline, then destroy BOTH rig
+            // driver components: SetControl keeps succeeding (the stored
+            // input changes) but no driver writes the rig, so the
+            // ACTUAL Elena bones freeze — the r1 command-echo scoring
+            // path must stay dead
+            yield return DriveBoth(0.05f, 2);
+            Assert.That(_joint.leftDriver, Is.Not.Null);
+            Assert.That(_joint.rightDriver, Is.Not.Null);
+            UnityEngine.Object.Destroy(_joint.leftDriver);
+            UnityEngine.Object.Destroy(_joint.rightDriver);
+            yield return null;
+
+            yield return DriveBoth(0.9f, 5);
+
+            Assert.That(_joint.GetControl(HandSide.Left,
+                _lab.leftChannel), Is.EqualTo(0.9f).Within(0.01f),
+                "the stored input command DID change (the echo path)");
+            Assert.That(_lab.LeftActualDeltaDeg,
+                Is.LessThan(ThresholdDeg),
+                "the actual left bone stayed frozen below threshold " +
+                "despite the input change");
+            Assert.That(_lab.RightActualDeltaDeg,
+                Is.LessThan(ThresholdDeg),
+                "the actual right bone stayed frozen despite the " +
+                "input change");
+            Assert.That(_lab.Completions, Is.EqualTo(0),
+                "frozen actual bones can never complete the pair");
+            Assert.That(_lab.LastRefusal,
+                Is.EqualTo("waiting-for-both-sides"),
+                "the honest typed refusal: no real crossing happened");
         }
 
         [UnityTest]
         public IEnumerator OneSided_NeverCompletes()
         {
-            yield return Pulse(BimanualCoordinationLab.SeatedSide.Left, 8);
-            yield return Pulse(BimanualCoordinationLab.SeatedSide.Left, 8);
+            yield return DriveBoth(0.05f, 2);
+            yield return DriveOne(BimanualCoordinationLab.SeatedSide.Left,
+                0.9f, 8);
+            yield return DriveOne(BimanualCoordinationLab.SeatedSide.Left,
+                0.9f, 8);
             Assert.That(_lab.EvaluateWindow(out _, out _), Is.False,
                 "a one-sided sequence cannot count as a bilateral pair");
             Assert.That(_lab.Completions, Is.EqualTo(0));
@@ -178,22 +265,24 @@ namespace Neuralife.VirtualHand.Tests
         [UnityTest]
         public IEnumerator MirrorDerived_DisplayOnly_CannotComplete()
         {
-            // mirror-derived: the LEFT channel just mirrors the right;
-            // both channels move identically, so a naive equality check
+            // mirror-derived: the LEFT display just mirrors the right;
+            // both bones move identically, so a naive equality check
             // would score - the lab must refuse on the source label
             _lab.rightSource = BimanualCoordinationLab.SourceMirrorDerived;
-            yield return Pulse(BimanualCoordinationLab.SeatedSide.Left, 6);
-            yield return Pulse(BimanualCoordinationLab.SeatedSide.Right, 6);
+            yield return DriveBoth(0.05f, 2);
+            yield return DriveBoth(0.9f, 5);
             Assert.That(_lab.LastMirrorRejected, Is.True,
                 "a MIRROR_DERIVED side is display-only: the pair was " +
-                "rejected during the pulses");
+                "rejected although both bones moved");
             Assert.That(_lab.Completions, Is.EqualTo(0));
         }
 
         [UnityTest]
         public IEnumerator ModeSwitch_ClearsStaleOnsets()
         {
-            yield return Pulse(BimanualCoordinationLab.SeatedSide.Left, 6);
+            yield return DriveBoth(0.05f, 2);
+            yield return DriveOne(BimanualCoordinationLab.SeatedSide.Left,
+                0.9f, 3);
             Assert.That(_lab.LeftCrossed, Is.True,
                 "the left onset fired");
             Assert.That(_lab.SelectMode(
@@ -217,24 +306,26 @@ namespace Neuralife.VirtualHand.Tests
         [UnityTest]
         public IEnumerator NonFiniteThreshold_Refused()
         {
-            _lab.SampleSide(BimanualCoordinationLab.SeatedSide.Left, 0.1,
+            _lab.SampleSide(BimanualCoordinationLab.SeatedSide.Left,
                 double.NaN, out var r1);
             Assert.That(r1, Is.EqualTo("invalid-threshold"),
                 "a NaN threshold is refused");
-            _lab.SampleSide(BimanualCoordinationLab.SeatedSide.Left, 0.1,
-                double.PositiveInfinity, out var r2);
-            Assert.That(r2, Is.EqualTo("invalid-threshold"));
+            _lab.SampleSide(BimanualCoordinationLab.SeatedSide.Left,
+                -5.0, out var r2);
+            Assert.That(r2, Is.EqualTo("invalid-threshold"),
+                "a negative threshold is refused");
             yield return null;
         }
 
         [UnityTest]
         public IEnumerator Visual_SavedScene_Capture()
         {
-            yield return Pulse(BimanualCoordinationLab.SeatedSide.Left, 6);
-            yield return Pulse(BimanualCoordinationLab.SeatedSide.Right, 6);
+            yield return DriveBoth(0.05f, 2);
+            yield return DriveBoth(0.9f, 5);
             Assert.That(_lastCompletion,
                 Is.EqualTo(BimanualCoordinationLab.ModeSynchronous),
-                "the visual capture follows a completed synchronous pair");
+                "the visual capture follows a completed synchronous " +
+                "pair from real bone reads");
             Assert.That(_lab.FunctionalStatus(),
                 Does.Contain("mode=synchronous"),
                 "the status display reflects the armed mode");
@@ -280,15 +371,17 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(tex.width, Is.GreaterThanOrEqualTo(320));
             var path = System.IO.Path.Combine(
                 Application.dataPath, "..", "evidence", "GLM-H17-126",
-                "h17126-r1-scene.png");
+                "h17126-r2-scene.png");
             System.IO.Directory.CreateDirectory(
                 System.IO.Path.GetDirectoryName(path));
             System.IO.File.WriteAllBytes(path, tex.EncodeToPNG());
             System.IO.File.WriteAllText(
                 System.IO.Path.ChangeExtension(path, ".txt"),
-                "HandSynergy bimanual finger coordination lab (two " +
-                "independent actual channels; MANUAL route; software " +
-                "simulation only)\n" +
+                "HandSynergy bimanual finger coordination lab r2 " +
+                "(two independent ACTUAL Elena bone reads via " +
+                "ReadDrivenJoint; shared monotonic clock; MANUAL " +
+                "route; software simulation only)\n" +
+                "status: " + _lab.FunctionalStatus() + "\n" +
                 "capture: live scene through camera.Render -> RT\n");
             UnityEngine.Object.Destroy(tex);
             UnityEngine.Object.Destroy(camGo);
