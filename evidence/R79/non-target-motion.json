@@ -1,0 +1,178 @@
+{
+    "schemaVersion": 1,
+    "environment": "Unity software simulation using the saved Game03 body; not human motion or clinical evidence.",
+    "frame": "World-space Transform positions in metres and quaternion angles in degrees.",
+    "thresholdPolicy": "Observed displacements are reported without a new acceptance threshold.",
+    "observations": [
+        {
+            "drivenSide": "Left",
+            "measuredNonTargetSide": "Right",
+            "inputSource": "UpperLimbTaskLabDriver software spatial target",
+            "seatedPosture": false,
+            "bodyPoseName": "Standing",
+            "startTimeS": 0.8568992018699646,
+            "endTimeS": 1.4569011926651,
+            "start": {
+                "shoulderWorldM": {
+                    "x": 0.17282427847385407,
+                    "y": 1.3744597434997559,
+                    "z": -11.280418395996094
+                },
+                "elbowWorldM": {
+                    "x": 0.15292058885097505,
+                    "y": 1.1329398155212403,
+                    "z": -11.322698593139649
+                },
+                "wristWorldM": {
+                    "x": 0.17055392265319825,
+                    "y": 1.0805965662002564,
+                    "z": -11.086651802062989
+                },
+                "shoulderWorldRotation": {
+                    "x": 0.3990284204483032,
+                    "y": 0.06279933452606201,
+                    "z": -0.9119606018066406,
+                    "w": -0.07183822989463806
+                },
+                "elbowWorldRotation": {
+                    "x": -0.2121451199054718,
+                    "y": -0.613527774810791,
+                    "z": -0.7503021359443665,
+                    "w": -0.12500031292438508
+                },
+                "wristWorldRotation": {
+                    "x": 0.33249419927597048,
+                    "y": -0.1400124430656433,
+                    "z": -0.9138813614845276,
+                    "w": 0.1861865073442459
+                }
+            },
+            "end": {
+                "shoulderWorldM": {
+                    "x": 0.17282427847385407,
+                    "y": 1.3744597434997559,
+                    "z": -11.280418395996094
+                },
+                "elbowWorldM": {
+                    "x": 0.15292058885097505,
+                    "y": 1.1329398155212403,
+                    "z": -11.322698593139649
+                },
+                "wristWorldM": {
+                    "x": 0.17055386304855348,
+                    "y": 1.0805965662002564,
+                    "z": -11.086651802062989
+                },
+                "shoulderWorldRotation": {
+                    "x": 0.3990284204483032,
+                    "y": 0.06279933452606201,
+                    "z": -0.9119606018066406,
+                    "w": -0.07183822989463806
+                },
+                "elbowWorldRotation": {
+                    "x": -0.21215222775936128,
+                    "y": -0.613526463508606,
+                    "z": -0.7503002285957336,
+                    "w": -0.12500621378421784
+                },
+                "wristWorldRotation": {
+                    "x": 0.3325347900390625,
+                    "y": -0.13994541764259339,
+                    "z": -0.9138818979263306,
+                    "w": 0.18616130948066712
+                }
+            },
+            "shoulderDisplacementM": 0.0,
+            "elbowDisplacementM": 0.0,
+            "wristDisplacementM": 5.960464477539063e-8,
+            "shoulderRotationChangeDeg": 0.0,
+            "elbowRotationChangeDeg": 0.0,
+            "wristRotationChangeDeg": 0.0
+        },
+        {
+            "drivenSide": "Right",
+            "measuredNonTargetSide": "Left",
+            "inputSource": "UpperLimbTaskLabDriver software spatial target",
+            "seatedPosture": false,
+            "bodyPoseName": "Standing",
+            "startTimeS": 1.4569011926651,
+            "endTimeS": 2.056898593902588,
+            "start": {
+                "shoulderWorldM": {
+                    "x": -0.17282427847385407,
+                    "y": 1.3744597434997559,
+                    "z": -11.280418395996094
+                },
+                "elbowWorldM": {
+                    "x": -0.25001391768455508,
+                    "y": 1.1598353385925294,
+                    "z": -11.18825626373291
+                },
+                "wristWorldM": {
+                    "x": -0.3958936631679535,
+                    "y": 1.1546663045883179,
+                    "z": -10.994708061218262
+                },
+                "shoulderWorldRotation": {
+                    "x": 0.1304844468832016,
+                    "y": 0.1699608564376831,
+                    "z": 0.9587511420249939,
+                    "w": 0.186770960688591
+                },
+                "elbowWorldRotation": {
+                    "x": 0.013536646962165833,
+                    "y": 0.5505493879318237,
+                    "z": 0.7144773006439209,
+                    "w": 0.43154874444007876
+                },
+                "wristWorldRotation": {
+                    "x": 0.35737890005111697,
+                    "y": 0.39601126313209536,
+                    "z": 0.5878419876098633,
+                    "w": 0.608191728591919
+                }
+            },
+            "end": {
+                "shoulderWorldM": {
+                    "x": -0.17282427847385407,
+                    "y": 1.3744597434997559,
+                    "z": -11.280418395996094
+                },
+                "elbowWorldM": {
+                    "x": -0.25001391768455508,
+                    "y": 1.1598353385925294,
+                    "z": -11.18825626373291
+                },
+                "wristWorldM": {
+                    "x": -0.3958936631679535,
+                    "y": 1.1546663045883179,
+                    "z": -10.994708061218262
+                },
+                "shoulderWorldRotation": {
+                    "x": 0.1304844468832016,
+                    "y": 0.1699608564376831,
+                    "z": 0.9587511420249939,
+                    "w": 0.186770960688591
+                },
+                "elbowWorldRotation": {
+                    "x": 0.013536646962165833,
+                    "y": 0.5505493879318237,
+                    "z": 0.7144773006439209,
+                    "w": 0.43154874444007876
+                },
+                "wristWorldRotation": {
+                    "x": 0.3575056195259094,
+                    "y": 0.3984906077384949,
+                    "z": 0.5859209299087524,
+                    "w": 0.6083517670631409
+                }
+            },
+            "shoulderDisplacementM": 0.0,
+            "elbowDisplacementM": 0.0,
+            "wristDisplacementM": 0.0,
+            "shoulderRotationChangeDeg": 0.0,
+            "elbowRotationChangeDeg": 0.0,
+            "wristRotationChangeDeg": 0.3560822904109955
+        }
+    ]
+}

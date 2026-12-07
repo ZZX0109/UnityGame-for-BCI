@@ -1,0 +1,89 @@
+{
+  "task": "R75 seated-standing and transition runtime metrics",
+  "worktree": "WORKTREE",
+  "branch": "codex/upper-limb-game03-r75-posture-matrix",
+  "baselineCommit": "7e5dbfd35a53f3d6d1bf0df049683b2277a73c00",
+  "unityEditor": "2022.3.62f3c1",
+  "blackboard": {
+    "view": "A_BLACKBOARD.md",
+    "sourceVersion": "v3308",
+    "sourceSha256": "1bc7baf31aff4ac76f6cddaab6bd0cb3f2088dca855225ad347151568e8b8cf1",
+    "directionStatus": "CURRENT_DEVELOPMENT_FOCUS",
+    "formalCycleStatus": "SAFE_STOP",
+    "formalCycleReason": "72-hour deadline reached; no formal task claimed"
+  },
+  "ownership": {
+    "file": "PUBLIC_FILE_OWNERSHIP.md",
+    "sha256": "642F6D9D7CE45B9235825D77C4FA4DE1AFDBBE25C428FF21BC8D5EE1FF459AEE",
+    "newScope": "Existing isolated UpperLimbMetricsLab observer and test files plus evidence/R75; no shared runtime writers or assets"
+  },
+  "protectedIntegration": {
+    "worktree": "Game03-Integration (protected workspace)",
+    "branch": "integration/fullbody-game03",
+    "head": "b8fbd433c06519ba95c3847d489f25c5e634d4ac",
+    "uncommittedUserChangeCount": 32,
+    "touchedByR75": false
+  },
+  "frozenReadOnlyAssets": [
+    {
+      "path": "Assets/StreetCrossing/Scenes/StreetCrossingScene.unity",
+      "guid": "a4bd782e05635156889fb9f1f8c3a9a9",
+      "sha256": "11F221423A44EF162B00E6C4D8B309A55E6AAC92CB5AC27680B7A7C73CECDAF4"
+    },
+    {
+      "path": "Assets/StreetCrossing/Resources/FirstPersonFullBody.prefab",
+      "guid": "a48935113e7af7840b0d62fac438835e",
+      "sha256": "C891D5049174726D9404972FAEC8E3F7FA11DE485AC72BE5C3C196ACF51507DC"
+    },
+    {
+      "path": "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab",
+      "guid": "aa867d323980c1349a248d1d48339d3f",
+      "sha256": "52A339AD6D84186FDE728AB7D48C05848110716C4375BA7A10E444C9AE3A9905"
+    },
+    {
+      "path": "Assets/UpperLimbTaskLab/Scenes/UpperLimbTaskLab.unity",
+      "guid": "a3ad62dc4fb063c49a89d594160f0560",
+      "sha256": "BEF50C8B6EEDF8AEFE3F2D1C9A94F6FBE235C02B149EF26EEB5438417BE89BDB"
+    },
+    {
+      "path": "Assets/UpperLimbMetricsLab/Scenes/UpperLimbMetricsLab.unity",
+      "guid": "c3d7ba43a4f047c44ba29168d72e4432",
+      "sha256": "C038EFAFADED5085C7232F5B48D18911DF859B4639E8902BF52F8CEBE5E996B3",
+      "kind": "unchanged R73 isolated copy; reused without rebuilding or overwriting its R72 source scene"
+    }
+  ],
+  "candidateOwnedFiles": [
+    {
+      "path": "Assets\\UpperLimbMetricsLab\\Runtime\\UpperLimbMetricMath.cs",
+      "guid": "73000000000000000000000000000004",
+      "sha256": "C70F7B8E98AB18DA02EE6860FFB10846BB9C1F2AD768FB0EBF8FC9317183C379"
+    },
+    {
+      "path": "Assets\\UpperLimbMetricsLab\\Runtime\\UpperLimbRuntimeMetricsRecorder.cs",
+      "guid": "73000000000000000000000000000005",
+      "sha256": "4591ACDA9796EF8F8566F4474239F91E726988E20E9A691C0DF88F0B985D2CCA"
+    },
+    {
+      "path": "Assets\\UpperLimbMetricsLab\\Tests\\EditMode\\UpperLimbMetricMathTests.cs",
+      "guid": "7300000000000000000000000000000c",
+      "sha256": "8BEC455F775E22C9FCF60E01784412F0EA7A75012441ED04CEC982D70D1CBF8C"
+    },
+    {
+      "path": "Assets\\UpperLimbMetricsLab\\Tests\\PlayMode\\UpperLimbRuntimeMetricsPlayModeTests.cs",
+      "guid": "7300000000000000000000000000000f",
+      "sha256": "AAEB00DB6305922459EE70F28FC63D86A430E89FB00ECF06E2E6F36A74388542"
+    }
+  ],
+  "changedByR75": [
+    {
+      "path": "Assets\\UpperLimbMetricsLab\\Runtime\\UpperLimbRuntimeMetricsRecorder.cs",
+      "guid": "73000000000000000000000000000005",
+      "sha256": "4591ACDA9796EF8F8566F4474239F91E726988E20E9A691C0DF88F0B985D2CCA"
+    },
+    {
+      "path": "Assets\\UpperLimbMetricsLab\\Tests\\PlayMode\\UpperLimbRuntimeMetricsPlayModeTests.cs",
+      "guid": "7300000000000000000000000000000f",
+      "sha256": "AAEB00DB6305922459EE70F28FC63D86A430E89FB00ECF06E2E6F36A74388542"
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-07 05:31:19Z" end-time="2026-12-07 05:31:23Z" duration="3.7203766">
+  <test-suite type="TestSuite" id="1000" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="195" result="Failed" site="Child" start-time="2026-12-07 05:31:19Z" end-time="2026-12-07 05:31:23Z" duration="3.720377" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1283" name="UpperLimbMetrics.PlayModeTests.dll" fullname="WORKTREE/Library/ScriptAssemblies/UpperLimbMetrics.PlayModeTests.dll" runstate="Runnable" testcasecount="1" result="Failed" site="Child" start-time="2026-12-07 05:31:19Z" end-time="2026-12-07 05:31:23Z" duration="3.715862" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="70032" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1284" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="1" result="Failed" site="Child" start-time="2026-12-07 05:31:19Z" end-time="2026-12-07 05:31:23Z" duration="3.715523" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1285" name="UpperLimbMetricsLab" fullname="Neuralife.UpperLimbMetricsLab" runstate="Runnable" testcasecount="1" result="Failed" site="Child" start-time="2026-12-07 05:31:19Z" end-time="2026-12-07 05:31:23Z" duration="3.715375" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1286" name="Tests" fullname="Neuralife.UpperLimbMetricsLab.Tests" runstate="Runnable" testcasecount="1" result="Failed" site="Child" start-time="2026-12-07 05:31:19Z" end-time="2026-12-07 05:31:23Z" duration="3.715276" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1281" name="UpperLimbRuntimeMetricsPlayModeTests" fullname="Neuralife.UpperLimbMetricsLab.Tests.UpperLimbRuntimeMetricsPlayModeTests" classname="Neuralife.UpperLimbMetricsLab.Tests.UpperLimbRuntimeMetricsPlayModeTests" runstate="Runnable" testcasecount="1" result="Failed" site="Child" start-time="2026-12-07 05:31:19Z" end-time="2026-12-07 05:31:23Z" duration="3.714633" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1282" name="RecordsActualGame03BilateralRigMetricsAcrossPosturesAndExportsJson" fullname="Neuralife.UpperLimbMetricsLab.Tests.UpperLimbRuntimeMetricsPlayModeTests.RecordsActualGame03BilateralRigMetricsAcrossPosturesAndExportsJson" methodname="RecordsActualGame03BilateralRigMetricsAcrossPosturesAndExportsJson" classname="Neuralife.UpperLimbMetricsLab.Tests.UpperLimbRuntimeMetricsPlayModeTests" runstate="Runnable" seed="475955051" result="Failed" start-time="2026-12-07 05:31:19Z" end-time="2026-12-07 05:31:23Z" duration="3.708802" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  The small right target excursion should not reverse the observed elbow pole.
+  Expected: 0
+  But was:  1
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.UpperLimbMetricsLab.Tests.UpperLimbRuntimeMetricsPlayModeTests+<RecordsActualGame03BilateralRigMetricsAcrossPosturesAndExportsJson>d__4.MoveNext () [0x00927] in WORKTREE\Assets\UpperLimbMetricsLab\Tests\PlayMode\UpperLimbRuntimeMetricsPlayModeTests.cs:175
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[StreetCrossingFullBodyBinding] Elena wrist landmark alignment 2/2 hands (target <2 cm residual).
+[AvatarSkinQuality] Pinned 10 SkinnedMeshRenderer(s) to Bone4; global default skinWeights=Unlimited at quality level 5 ('Ultra'). Global settings untouched.
+[AvatarWristCuffFit] ElenaHand_L: samples 407/27, cuff 0.01924/0.02029, body 0.02448/0.02033
+[AvatarWristCuffFit] L width 0.0192->0.0245m depth 0.0203->0.0203m gains 1.27/1.00; changed 2129 vertices.
+[AvatarWristCuffFit] ElenaHand_R: samples 407/27, cuff 0.01924/0.02029, body 0.02448/0.02033
+[AvatarWristCuffFit] R width 0.0192->0.0245m depth 0.0203->0.0203m gains 1.27/1.00; changed 2129 vertices.
+[AvatarWristCuffFit] inspected 2 hand roots; fitted 2 meshes.
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

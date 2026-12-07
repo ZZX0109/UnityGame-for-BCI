@@ -5,6 +5,7 @@ using UnityEngine.XR.Hands;
 using UnityEngine.XR.Hands.OpenXR;
 using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.Body;
+using Neuralife.VirtualHand.UpperLimb;
 using Neuralife.XR;
 
 namespace StreetCrossing.Integration
@@ -23,6 +24,11 @@ namespace StreetCrossing.Integration
     [DisallowMultipleComponent]
     public sealed class StreetTrackedHands : MonoBehaviour
     {
+        const string OpticalWristSourceId = "Neuralife.StreetTrackedHands.OpenXR";
+        const string ControllerWristSourceId = "Neuralife.StreetTrackedHands.XRController";
+        const string NaturalRestWristSourceId = "Neuralife.StreetTrackedHands.NaturalRest";
+        const string PalmOrientationSourceId = "Neuralife.StreetTrackedHands.PalmOrientation";
+
         public enum InputSource
         {
             None,
@@ -117,6 +123,8 @@ namespace StreetCrossing.Integration
             // Authored open clip bend -> control 0, authored closed clip bend -> control 1.
             public float[] AuthoredOpenBend;
             public float[] AuthoredClosedBend;
+            public string LastNaturalRestPoseName = string.Empty;
+            public bool HasAppliedNaturalRestTarget;
 
             public SideState(SeatedHandSide side)
             {
@@ -129,6 +137,7 @@ namespace StreetCrossing.Integration
         XRHandSubsystem _subsystem;
         TrackedAvatarBodyAligner _bodyAligner;
         HandGestureRecognizer _recognizer;
+        BilateralUpperLimbController _upperLimbController;
         float _nextReferenceRetry;
 
         void Awake()
@@ -178,6 +187,7 @@ namespace StreetCrossing.Integration
                 _nextReferenceRetry = Time.unscaledTime + 0.5f;
             }
             ConnectSubsystem();
+            ResolveUpperLimbRuntime();
 
             EmitDiagnosticsIfDue();
 
@@ -203,6 +213,7 @@ namespace StreetCrossing.Integration
             if (!_recognizer) _recognizer = GetComponentInChildren<HandGestureRecognizer>(true);
             if (!poseController)
                 poseController = GetComponentInChildren<FullBodyPoseController>(true);
+            ResolveUpperLimbRuntime();
 
             if (!trackingSpace)
             {
@@ -233,6 +244,62 @@ namespace StreetCrossing.Integration
 
             BindDriver(_left, left, poseController ? poseController.leftWrist : null);
             BindDriver(_right, right, poseController ? poseController.rightWrist : null);
+        }
+
+        void ResolveUpperLimbRuntime()
+        {
+            if (_upperLimbController || !poseController)
+                return;
+            _upperLimbController = poseController.GetComponent<BilateralUpperLimbController>();
+            if (!_upperLimbController)
+                _upperLimbController = poseController.GetComponentInParent<BilateralUpperLimbController>();
+            if (!_upperLimbController)
+                _upperLimbController = poseController.GetComponentInChildren<BilateralUpperLimbController>(true);
+        }
+
+        public bool CanAcceptTrackedWristInput(
+            SeatedHandSide side, UpperLimbInputProvenance incomingProvenance)
+        {
+            if (!_upperLimbController)
+                return true;
+            if (!_upperLimbController.IsReady ||
+                (side != SeatedHandSide.Left && side != SeatedHandSide.Right) ||
+                WristProvenancePriority(incomingProvenance) == 0)
+                return false;
+            return !HasExternalMotionOwner(side, incomingProvenance);
+        }
+
+        bool HasExternalMotionOwner(SeatedHandSide side, UpperLimbInputProvenance incomingProvenance)
+        {
+            if (!_upperLimbController)
+                return false;
+            if (_upperLimbController.HasActiveJointControlSource(side))
+                return true;
+            if (!_upperLimbController.HasActiveWristTarget(side))
+                return false;
+
+            bool trackedHandsOwnTarget =
+                _upperLimbController.IsWristTargetInputSource(side, OpticalWristSourceId) ||
+                _upperLimbController.IsWristTargetInputSource(side, ControllerWristSourceId) ||
+                _upperLimbController.IsWristTargetInputSource(side, NaturalRestWristSourceId);
+            if (trackedHandsOwnTarget)
+                return false;
+            if (!_upperLimbController.TryGetWristTargetInputMetadata(
+                    side, out UpperLimbInputProvenance activeProvenance, out _))
+                return true;
+            return WristProvenancePriority(incomingProvenance) <=
+                   WristProvenancePriority(activeProvenance);
+        }
+
+        static int WristProvenancePriority(UpperLimbInputProvenance provenance)
+        {
+            switch (provenance)
+            {
+                case UpperLimbInputProvenance.SensorMeasured: return 3;
+                case UpperLimbInputProvenance.DeviceEstimate: return 2;
+                case UpperLimbInputProvenance.KinematicInference: return 1;
+                default: return 0;
+            }
         }
 
         void BindDriver(SideState state, HandRigDriver driver, Transform wristBone)
@@ -447,9 +514,25 @@ namespace StreetCrossing.Integration
                 return false;
 
             ResetIfSourceChanged(state, InputSource.OpticalHandTracking);
-            if (!poseController.ApplyTrackedWrist(state.Side, wristPose.position, Time.unscaledDeltaTime))
+            if (_upperLimbController)
+            {
+                if (!_upperLimbController.IsReady ||
+                    !CanAcceptTrackedWristInput(
+                        state.Side, UpperLimbInputProvenance.SensorMeasured) ||
+                    !TryGetTrackedWristRotation(state, handRotation, out Quaternion wristRotation) ||
+                    !_upperLimbController.TrySetWristTargetWorld(
+                        state.Side, wristPose.position, wristRotation,
+                        UpperLimbInputProvenance.SensorMeasured, OpticalWristSourceId,
+                        out _))
+                    return false;
+            }
+            else if (!poseController.ApplyTrackedWrist(
+                         state.Side, wristPose.position, Time.unscaledDeltaTime))
+            {
                 return false;
+            }
 
+            state.HasAppliedNaturalRestTarget = false;
             state.HasWristTarget = true;
             state.LastWristTargetWorld = wristPose.position;
             state.LastTrackedPalm = handRotation;
@@ -457,7 +540,8 @@ namespace StreetCrossing.Integration
 
             if (state.Driver)
             {
-                ApplyTrackedPalmOrientation(state.Side, handRotation);
+                if (!_upperLimbController)
+                    ApplyTrackedPalmOrientation(state.Side, handRotation);
                 float[] fallback = state.Driver.LastControls;
                 HandJointRetargeter.FillControls(
                     state.Controls, state.JointPoses, state.JointValidity, fallback,
@@ -523,22 +607,41 @@ namespace StreetCrossing.Integration
         void ApplyFallback(SideState state)
         {
             InvalidateGesture(state);
+            bool hasSharedRuntime = _upperLimbController;
+            if (hasSharedRuntime && !_upperLimbController.IsReady)
+                return;
+
             if (useTrackedControllerFallback && TryReadTrackedController(state.Side,
                     out Pose controllerPose, out float grip))
             {
+                if (hasSharedRuntime && !CanAcceptTrackedWristInput(
+                        state.Side, UpperLimbInputProvenance.DeviceEstimate))
+                    return;
+
                 // Controller input implies the controller source: clear this side's
                 // elbow history BEFORE its first solve of the new source (arm/commit).
                 ResetIfSourceChanged(state, InputSource.Controller);
-                if (poseController && poseController.ApplyTrackedWrist(state.Side, controllerPose.position, Time.unscaledDeltaTime))
+                Quaternion controllerPalm = ControllerGripToPalmFrame(controllerPose.rotation, state.Side);
+                bool wristApplied = hasSharedRuntime
+                    ? TryGetTrackedWristRotation(state, controllerPalm, out Quaternion controllerWristRotation) &&
+                      _upperLimbController.TrySetWristTargetWorld(
+                          state.Side, controllerPose.position, controllerWristRotation,
+                          UpperLimbInputProvenance.DeviceEstimate, ControllerWristSourceId, out _)
+                    : poseController && poseController.ApplyTrackedWrist(
+                          state.Side, controllerPose.position, Time.unscaledDeltaTime);
+                if (wristApplied)
                 {
+                    state.HasAppliedNaturalRestTarget = false;
+                    state.LastNaturalRestPoseName = string.Empty;
                     state.HasWristTarget = true;
                     state.LastWristTargetWorld = controllerPose.position;
-                    state.LastTrackedPalm = ControllerGripToPalmFrame(controllerPose.rotation, state.Side);
+                    state.LastTrackedPalm = controllerPalm;
                     state.HasPalmSample = true;
 
                     if (state.Driver)
                     {
-                        ApplyTrackedPalmOrientation(state.Side, state.LastTrackedPalm);
+                        if (!hasSharedRuntime)
+                            ApplyTrackedPalmOrientation(state.Side, state.LastTrackedPalm);
                         BlendGripControls(state, grip);
                         UpdateControls(state, state.Controls);
                     }
@@ -552,22 +655,63 @@ namespace StreetCrossing.Integration
                 }
             }
 
+            if (!poseController)
+                return;
+
             Vector3 restTarget = NaturalWristWorldPosition(state.Side);
-            ResetIfSourceChanged(state, InputSource.NaturalRest);
-            if (poseController)
+            bool enteringNaturalRest = state.Source != InputSource.NaturalRest;
+            if (hasSharedRuntime)
+            {
+                if (!CanAcceptTrackedWristInput(
+                        state.Side, UpperLimbInputProvenance.KinematicInference))
+                    return;
+
+                string poseName = poseController.CurrentPoseName ?? string.Empty;
+                bool hasOwnedRestTarget = _upperLimbController.HasActiveWristTarget(state.Side) &&
+                    _upperLimbController.IsWristTargetInputSource(state.Side, NaturalRestWristSourceId);
+                bool needsRestTarget = !state.HasAppliedNaturalRestTarget || !hasOwnedRestTarget ||
+                    !string.Equals(state.LastNaturalRestPoseName, poseName, StringComparison.Ordinal);
+                if (needsRestTarget)
+                {
+                    Transform wristBone = state.WristBone ? state.WristBone :
+                        state.Side == SeatedHandSide.Left ? poseController.leftWrist : poseController.rightWrist;
+                    if (!wristBone)
+                        return;
+
+                    ResetIfSourceChanged(state, InputSource.NaturalRest);
+                    if (!_upperLimbController.TrySetWristTargetWorld(
+                            state.Side, restTarget, wristBone.rotation,
+                            UpperLimbInputProvenance.KinematicInference,
+                            NaturalRestWristSourceId, out _))
+                        return;
+
+                    state.HasAppliedNaturalRestTarget = true;
+                    state.LastNaturalRestPoseName = poseName;
+                    state.HasWristTarget = true;
+                    state.LastWristTargetWorld = restTarget;
+                    state.HasPalmSample = false;
+                }
+            }
+            else
+            {
+                ResetIfSourceChanged(state, InputSource.NaturalRest);
                 poseController.ApplyTrackedWrist(state.Side, restTarget, Time.unscaledDeltaTime);
 
-            state.HasWristTarget = true;
-            state.LastWristTargetWorld = restTarget;
-            state.HasPalmSample = false;   // no measured orientation on the rest branch
+                state.HasWristTarget = true;
+                state.LastWristTargetWorld = restTarget;
+                state.HasPalmSample = false;   // no measured orientation on the rest branch
 
-            if (state.WristBone)
-                state.WristBone.localRotation = state.WristRestLocalRotation;
+                if (state.WristBone)
+                    state.WristBone.localRotation = state.WristRestLocalRotation;
+            }
 
             if (state.Driver)
             {
-                Array.Copy(state.OpenControls, state.Controls, 20);
-                UpdateControls(state, state.Controls);
+                if (!hasSharedRuntime || enteringNaturalRest)
+                {
+                    Array.Copy(state.OpenControls, state.Controls, 20);
+                    UpdateControls(state, state.Controls);
+                }
             }
             else
             {
@@ -626,20 +770,65 @@ namespace StreetCrossing.Integration
         /// </summary>
         public bool ApplyTrackedPalmOrientation(SeatedHandSide side, Quaternion trackingPalmRotation)
         {
+            if (side != SeatedHandSide.Left && side != SeatedHandSide.Right)
+                return false;
             SideState state = side == SeatedHandSide.Left ? _left : _right;
-            if (!state.WristBone || !state.HasPalmFrame || !IsFinite(trackingPalmRotation))
+            if (!state.WristBone || !TryGetTrackedWristRotation(
+                    state, trackingPalmRotation, out Quaternion desiredWristRotation))
                 return false;
 
-            Vector3 offset = side == SeatedHandSide.Left
-                ? leftRotationOffsetEuler
-                : rightRotationOffsetEuler;
-            Quaternion desiredPalmFrame = trackingPalmRotation.normalized * Quaternion.Euler(offset);
-            Quaternion desiredWristRotation = desiredPalmFrame * Quaternion.Inverse(state.PalmFrameInWrist);
-            if (!IsFinite(desiredWristRotation))
-                return false;
+            if (_upperLimbController)
+            {
+                if (!_upperLimbController.IsReady || !state.HasWristTarget)
+                    return false;
+                UpperLimbInputProvenance provenance;
+                string inputSourceId;
+                switch (state.Source)
+                {
+                    case InputSource.OpticalHandTracking:
+                        provenance = UpperLimbInputProvenance.SensorMeasured;
+                        inputSourceId = OpticalWristSourceId;
+                        break;
+                    case InputSource.Controller:
+                        provenance = UpperLimbInputProvenance.DeviceEstimate;
+                        inputSourceId = ControllerWristSourceId;
+                        break;
+                    case InputSource.NaturalRest:
+                        provenance = UpperLimbInputProvenance.KinematicInference;
+                        inputSourceId = NaturalRestWristSourceId;
+                        break;
+                    default:
+                        provenance = UpperLimbInputProvenance.DeviceEstimate;
+                        inputSourceId = PalmOrientationSourceId;
+                        break;
+                }
+                if (!CanAcceptTrackedWristInput(side, provenance))
+                    return false;
+                return _upperLimbController.TrySetWristTargetWorld(
+                    side, state.LastWristTargetWorld, desiredWristRotation,
+                    provenance, inputSourceId, out _);
+            }
 
             state.WristBone.rotation = desiredWristRotation.normalized;
             return true;
+        }
+
+        bool TryGetTrackedWristRotation(
+            SideState state, Quaternion trackingPalmRotation, out Quaternion desiredWristRotation)
+        {
+            desiredWristRotation = Quaternion.identity;
+            if (state == null || !state.HasPalmFrame || !IsFinite(trackingPalmRotation))
+                return false;
+
+            Vector3 offset = state.Side == SeatedHandSide.Left
+                ? leftRotationOffsetEuler
+                : rightRotationOffsetEuler;
+            Quaternion desiredPalmFrame = trackingPalmRotation.normalized * Quaternion.Euler(offset);
+            desiredWristRotation = desiredPalmFrame * Quaternion.Inverse(state.PalmFrameInWrist);
+            if (!IsFinite(desiredWristRotation))
+                return false;
+            desiredWristRotation = desiredWristRotation.normalized;
+            return IsFinite(desiredWristRotation);
         }
 
         static bool TryCapturePalmFrameInWrist(HandRigDriver driver, Transform wristBone,
@@ -698,6 +887,12 @@ namespace StreetCrossing.Integration
 
         void UpdateControls(SideState state, float[] target)
         {
+            if (_upperLimbController)
+            {
+                if (_upperLimbController.IsReady)
+                    _upperLimbController.TrySetHandControls(state.Side, target);
+                return;
+            }
             if (state.Driver)
                 state.Driver.UpdateControls(target, controlSmoothingSeconds, Time.deltaTime);
         }

@@ -1,4 +1,4 @@
-﻿{
+{
     "schemaVersion": 1,
     "baselineCommit": "6a0d1507e856923a34f040dc2c90af51588265b0",
     "scenePath": "Assets/StreetCrossing/Scenes/StreetCrossingScene.unity",
@@ -12,14 +12,14 @@
     "bindingComponentCount": 1,
     "controllerReady": true,
     "adapterGesturePoseMappingDisabled": true,
-    "leftWristMoveM": 0.24089905619621278,
-    "rightWristMoveM": 0.20240525901317597,
+    "leftWristMoveM": 0.23622697591781617,
+    "rightWristMoveM": 0.21096427738666535,
     "rightOppositeWristDriftDuringLeftM": 0.0,
     "leftOppositeWristDriftDuringRightM": 0.0,
-    "leftUpperLengthErrorM": 0.0,
-    "leftForearmLengthErrorM": 2.8312206268310549e-7,
-    "rightUpperLengthErrorM": 1.341104507446289e-7,
-    "rightForearmLengthErrorM": 4.470348358154297e-8,
+    "leftUpperLengthErrorM": 2.682209014892578e-7,
+    "leftForearmLengthErrorM": 2.980232238769531e-7,
+    "rightUpperLengthErrorM": 1.043081283569336e-7,
+    "rightForearmLengthErrorM": 1.6391277313232423e-7,
     "wristHandResidualM": 0.0,
     "rightWristHandResidualM": 0.0,
     "positionEngineeringToleranceM": 0.0010000000474974514,
@@ -27,7 +27,7 @@
     "desktopShowcaseDisabledForRoutedInput": true,
     "firstPersonEmbeddedRenderersEnabled": 0,
     "firstPersonOverlayRenderersEnabled": 4,
-    "externalScreenshotPath": "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\Game03-upper-limb-r69-runtime-binding-20261207\\evidence\\R69\\visuals\\streetcrossing-external-body-hands.png",
-    "firstPersonScreenshotPath": "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\Game03-upper-limb-r69-runtime-binding-20261207\\evidence\\R69\\visuals\\streetcrossing-first-person-overlay-hands.png",
-    "playerCameraScreenshotPath": "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\Game03-upper-limb-r69-runtime-binding-20261207\\evidence\\R69\\visuals\\streetcrossing-player-camera-hands.png"
+    "externalScreenshotPath": "evidence/R69/visuals/streetcrossing-external-body-hands.png",
+    "firstPersonScreenshotPath": "evidence/R69/visuals/streetcrossing-first-person-overlay-hands.png",
+    "playerCameraScreenshotPath": "evidence/R69/visuals/streetcrossing-player-camera-hands.png"
 }

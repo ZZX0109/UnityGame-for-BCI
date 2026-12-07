@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="6" result="Passed" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-07 05:42:40Z" end-time="2026-12-07 05:42:40Z" duration="0.0409427">
+  <test-suite type="TestSuite" id="1753" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="593" result="Passed" start-time="2026-12-07 05:42:40Z" end-time="2026-12-07 05:42:40Z" duration="0.040943" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2496" name="UpperLimbMetrics.EditModeTests.dll" fullname="WORKTREE/Library/ScriptAssemblies/UpperLimbMetrics.EditModeTests.dll" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-07 05:42:40Z" end-time="2026-12-07 05:42:40Z" duration="0.027679" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="27012" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2497" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-07 05:42:40Z" end-time="2026-12-07 05:42:40Z" duration="0.027433" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2498" name="UpperLimbMetricsLab" fullname="Neuralife.UpperLimbMetricsLab" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-07 05:42:40Z" end-time="2026-12-07 05:42:40Z" duration="0.024396" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2499" name="Tests" fullname="Neuralife.UpperLimbMetricsLab.Tests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-07 05:42:40Z" end-time="2026-12-07 05:42:40Z" duration="0.021324" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2489" name="UpperLimbMetricMathTests" fullname="Neuralife.UpperLimbMetricsLab.Tests.UpperLimbMetricMathTests" classname="Neuralife.UpperLimbMetricsLab.Tests.UpperLimbMetricMathTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-07 05:42:40Z" end-time="2026-12-07 05:42:40Z" duration="0.017403" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2494" name="CollinearElbowIsReportedAsSingularWithoutInventingDirection" fullname="Neuralife.UpperLimbMetricsLab.Tests.UpperLimbMetricMathTests.CollinearElbowIsReportedAsSingularWithoutInventingDirection" methodname="CollinearElbowIsReportedAsSingularWithoutInventingDirection" classname="Neuralife.UpperLimbMetricsLab.Tests.UpperLimbMetricMathTests" runstate="Runnable" seed="1420148975" result="Passed" start-time="2026-12-07 05:42:40Z" end-time="2026-12-07 05:42:40Z" duration="0.007665" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2495" name="ElbowPoleRejectsNonFiniteOrUndefinedAxis" fullname="Neuralife.UpperLimbMetricsLab.Tests.UpperLimbMetricMathTests.ElbowPoleRejectsNonFiniteOrUndefinedAxis" methodname="ElbowPoleRejectsNonFiniteOrUndefinedAxis" classname="Neuralife.UpperLimbMetricsLab.Tests.UpperLimbMetricMathTests" runstate="Runnable" seed="1908866087" result="Passed" start-time="2026-12-07 05:42:40Z" end-time="2026-12-07 05:42:40Z" duration="0.000316" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2493" name="ElbowPoleReportsRadialDistanceAndUnitDirection" fullname="Neuralife.UpperLimbMetricsLab.Tests.UpperLimbMetricMathTests.ElbowPoleReportsRadialDistanceAndUnitDirection" methodname="ElbowPoleReportsRadialDistanceAndUnitDirection" classname="Neuralife.UpperLimbMetricsLab.Tests.UpperLimbMetricMathTests" runstate="Runnable" seed="1462148838" result="Passed" start-time="2026-12-07 05:42:40Z" end-time="2026-12-07 05:42:40Z" duration="0.000381" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2492" name="InvalidCalibrationLengthIsRejected" fullname="Neuralife.UpperLimbMetricsLab.Tests.UpperLimbMetricMathTests.InvalidCalibrationLengthIsRejected" methodname="InvalidCalibrationLengthIsRejected" classname="Neuralife.UpperLimbMetricsLab.Tests.UpperLimbMetricMathTests" runstate="Runnable" seed="930714203" result="Passed" start-time="2026-12-07 05:42:40Z" end-time="2026-12-07 05:42:40Z" duration="0.000177" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2491" name="NonFiniteRigCoordinatesAreRejectedWithoutProducingAMetric" fullname="Neuralife.UpperLimbMetricsLab.Tests.UpperLimbMetricMathTests.NonFiniteRigCoordinatesAreRejectedWithoutProducingAMetric" methodname="NonFiniteRigCoordinatesAreRejectedWithoutProducingAMetric" classname="Neuralife.UpperLimbMetricsLab.Tests.UpperLimbMetricMathTests" runstate="Runnable" seed="309206768" result="Passed" start-time="2026-12-07 05:42:40Z" end-time="2026-12-07 05:42:40Z" duration="0.000128" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="2490" name="SegmentLengthDriftIsMeasuredFromCalibratedRigLength" fullname="Neuralife.UpperLimbMetricsLab.Tests.UpperLimbMetricMathTests.SegmentLengthDriftIsMeasuredFromCalibratedRigLength" methodname="SegmentLengthDriftIsMeasuredFromCalibratedRigLength" classname="Neuralife.UpperLimbMetricsLab.Tests.UpperLimbMetricMathTests" runstate="Runnable" seed="1338592745" result="Passed" start-time="2026-12-07 05:42:40Z" end-time="2026-12-07 05:42:40Z" duration="0.000104" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

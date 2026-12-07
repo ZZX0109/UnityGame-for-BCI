@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "environment": "Unity software simulation using the saved Game03 body and existing Game04 hand route; not human motion or clinical evidence.",
+  "measurement": "First marked boundary frame and the next valid motion frame for each side following each recorded posture change.",
+  "thresholdPolicy": "Raw observation only; no added acceptance or clinical threshold.",
+  "transitions": [
+    {
+      "side": "Left",
+      "postureSegmentIndex": 1,
+      "bodyPoseName": "NaturalSeated",
+      "seatedPosture": true,
+      "firstSample": {
+        "revision": 59,
+        "timestampS": 3.3204612000000022,
+        "shoulderResidualM": 0.0,
+        "elbowResidualM": 0.17143788933753967,
+        "wristResidualM": 0.2657244801521301
+      },
+      "nextSample": {
+        "revision": 60,
+        "timestampS": 3.337111600000002,
+        "deltaFromBoundaryS": 0.01665039999999962,
+        "shoulderResidualM": 2.980232238769531E-08,
+        "elbowResidualM": 2.6656007889869215E-07,
+        "wristResidualM": 1.2218952178955078E-06
+      }
+    },
+    {
+      "side": "Right",
+      "postureSegmentIndex": 1,
+      "bodyPoseName": "NaturalSeated",
+      "seatedPosture": true,
+      "firstSample": {
+        "revision": 59,
+        "timestampS": 3.3205062000000023,
+        "shoulderResidualM": 0.0,
+        "elbowResidualM": 0.20445041358470917,
+        "wristResidualM": 0.25573858618736267
+      },
+      "nextSample": {
+        "revision": 60,
+        "timestampS": 3.337155900000001,
+        "deltaFromBoundaryS": 0.016649699999998546,
+        "shoulderResidualM": 2.980232238769531E-08,
+        "elbowResidualM": 4.053554221172817E-07,
+        "wristResidualM": 8.765126153775782E-07
+      }
+    },
+    {
+      "side": "Left",
+      "postureSegmentIndex": 2,
+      "bodyPoseName": "Standing",
+      "seatedPosture": false,
+      "firstSample": {
+        "revision": 119,
+        "timestampS": 4.3204446,
+        "shoulderResidualM": 0.0,
+        "elbowResidualM": 0.11385193467140198,
+        "wristResidualM": 0.26544299721717834
+      },
+      "nextSample": {
+        "revision": 120,
+        "timestampS": 4.3370753,
+        "deltaFromBoundaryS": 0.01663070000000033,
+        "shoulderResidualM": 2.980232238769531E-08,
+        "elbowResidualM": 4.470348358154297E-08,
+        "wristResidualM": 6.743495646333031E-07
+      }
+    },
+    {
+      "side": "Right",
+      "postureSegmentIndex": 2,
+      "bodyPoseName": "Standing",
+      "seatedPosture": false,
+      "firstSample": {
+        "revision": 119,
+        "timestampS": 4.320488300000003,
+        "shoulderResidualM": 0.0,
+        "elbowResidualM": 0.13278795778751373,
+        "wristResidualM": 0.2875857651233673
+      },
+      "nextSample": {
+        "revision": 120,
+        "timestampS": 4.337118600000002,
+        "deltaFromBoundaryS": 0.01663029999999921,
+        "shoulderResidualM": 2.980232238769531E-08,
+        "elbowResidualM": 1.043081283569336E-07,
+        "wristResidualM": 2.1490760104825313E-07
+      }
+    }
+  ]
+}

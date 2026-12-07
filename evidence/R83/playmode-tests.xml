@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-07 07:53:10Z" end-time="2026-12-07 07:53:15Z" duration="5.1487768">
+  <test-suite type="TestSuite" id="1000" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="195" result="Passed" start-time="2026-12-07 07:53:10Z" end-time="2026-12-07 07:53:15Z" duration="5.148777" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1283" name="UpperLimbMetrics.PlayModeTests.dll" fullname="WORKTREE/Library/ScriptAssemblies/UpperLimbMetrics.PlayModeTests.dll" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-07 07:53:10Z" end-time="2026-12-07 07:53:15Z" duration="5.140371" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="17520" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1284" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-07 07:53:10Z" end-time="2026-12-07 07:53:15Z" duration="5.139881" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1285" name="UpperLimbMetricsLab" fullname="Neuralife.UpperLimbMetricsLab" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-07 07:53:10Z" end-time="2026-12-07 07:53:15Z" duration="5.139671" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1286" name="Tests" fullname="Neuralife.UpperLimbMetricsLab.Tests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-07 07:53:10Z" end-time="2026-12-07 07:53:15Z" duration="5.139390" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1281" name="UpperLimbRuntimeMetricsPlayModeTests" fullname="Neuralife.UpperLimbMetricsLab.Tests.UpperLimbRuntimeMetricsPlayModeTests" classname="Neuralife.UpperLimbMetricsLab.Tests.UpperLimbRuntimeMetricsPlayModeTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-07 07:53:10Z" end-time="2026-12-07 07:53:15Z" duration="5.138616" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1282" name="RecordsActualGame03BilateralRigMetricsAcrossPosturesAndExportsJson" fullname="Neuralife.UpperLimbMetricsLab.Tests.UpperLimbRuntimeMetricsPlayModeTests.RecordsActualGame03BilateralRigMetricsAcrossPosturesAndExportsJson" methodname="RecordsActualGame03BilateralRigMetricsAcrossPosturesAndExportsJson" classname="Neuralife.UpperLimbMetricsLab.Tests.UpperLimbRuntimeMetricsPlayModeTests" runstate="Runnable" seed="207322359" result="Passed" start-time="2026-12-07 07:53:10Z" end-time="2026-12-07 07:53:15Z" duration="5.132762" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[StreetCrossingFullBodyBinding] Elena wrist landmark alignment 2/2 hands (target <2 cm residual).
+[AvatarSkinQuality] Pinned 10 SkinnedMeshRenderer(s) to Bone4; global default skinWeights=Unlimited at quality level 5 ('Ultra'). Global settings untouched.
+[AvatarWristCuffFit] ElenaHand_L: samples 407/27, cuff 0.01924/0.02029, body 0.02448/0.02033
+[AvatarWristCuffFit] L width 0.0192->0.0245m depth 0.0203->0.0203m gains 1.27/1.00; changed 2129 vertices.
+[AvatarWristCuffFit] ElenaHand_R: samples 407/27, cuff 0.01924/0.02029, body 0.02448/0.02033
+[AvatarWristCuffFit] R width 0.0192->0.0245m depth 0.0203->0.0203m gains 1.27/1.00; changed 2129 vertices.
+[AvatarWristCuffFit] inspected 2 hand roots; fitted 2 meshes.
+[StreetTrackedHands] Left authored flexion range calibrated (index MCP open=34.4deg closed=51.1deg).
+[StreetTrackedHands] Right authored flexion range calibrated (index MCP open=34.4deg closed=51.1deg).
+[StreetTrackedHands] Left: NaturalRest
+[StreetTrackedHands] Right: NaturalRest
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

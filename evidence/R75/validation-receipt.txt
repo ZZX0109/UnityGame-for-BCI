@@ -1,0 +1,20 @@
+R75 targeted validation
+
+Unity Editor: 2022.3.62f3c1
+Project/worktree: WORKTREE
+Candidate code base: 7e5dbfd35a53f3d6d1bf0df049683b2277a73c00
+Unity executable: D:\SoftwareManagement\Unity\2022.3.62f3c1\Editor\Unity.exe
+
+EditMode:
+  -batchmode -nographics -runTests -testPlatform EditMode -assemblyNames UpperLimbMetrics.EditModeTests
+Result: 6 passed, 0 failed. See editmode-tests.xml.
+
+PlayMode:
+  -batchmode -nographics -runTests -testPlatform PlayMode -assemblyNames UpperLimbMetrics.PlayModeTests
+Result: 1 passed, 0 failed. See playmode-tests.xml and runtime-metrics.json.
+
+The first PlayMode test run exposed a continuity counter crossing a posture boundary and is preserved in playmode-first-run-posture-boundary.xml. The observer was changed to break pole-direction comparisons at posture segment boundaries while retaining all transition samples. The final targeted PlayMode run passed.
+
+One PlayMode launch collided with the completed R75 EditMode process still holding the Unity project lock. That exact task-owned batch process was stopped after its passing XML was confirmed; PlayMode was then rerun successfully. Diagnostic log: playmode-project-lock-collision.log.
+
+No full suite was run in R75. No human, hardware, or clinical validation is claimed.

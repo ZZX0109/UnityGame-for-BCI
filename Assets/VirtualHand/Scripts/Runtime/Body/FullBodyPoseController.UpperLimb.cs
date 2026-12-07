@@ -10,6 +10,8 @@ namespace Neuralife.VirtualHand.Body
     /// </summary>
     public sealed partial class FullBodyPoseController
     {
+        const string SharedPoseTargetSourceId = "Neuralife.FullBodyPoseController.Posture";
+
         [Header("Optional clavicle mapping")]
         [Tooltip("Optional clavicle transform. When omitted, only a direct parent named clavicle_l is detected.")]
         public Transform leftClavicle;
@@ -28,6 +30,58 @@ namespace Neuralife.VirtualHand.Body
         Transform _rightClavicleRestTransform;
         Quaternion _leftClavicleRestLocal = Quaternion.identity;
         Quaternion _rightClavicleRestLocal = Quaternion.identity;
+        BilateralUpperLimbController _sharedUpperLimbRuntime;
+
+        bool IsSharedUpperLimbRuntimeDriving(SeatedHandSide side)
+        {
+            if (side != SeatedHandSide.Left && side != SeatedHandSide.Right)
+                return false;
+            BilateralUpperLimbController runtime = ResolveSharedUpperLimbRuntime();
+            // An enabled shared controller owns the bone chain even while its
+            // input route is temporarily unavailable. Falling back to this
+            // class's direct pose writer during that gap breaks continuity and
+            // makes two systems alternately author the same bones.
+            return runtime && runtime.isActiveAndEnabled;
+        }
+
+        BilateralUpperLimbController ResolveSharedUpperLimbRuntime()
+        {
+            if (_sharedUpperLimbRuntime)
+                return _sharedUpperLimbRuntime;
+            _sharedUpperLimbRuntime = GetComponent<BilateralUpperLimbController>();
+            if (!_sharedUpperLimbRuntime)
+                _sharedUpperLimbRuntime = GetComponentInParent<BilateralUpperLimbController>();
+            if (!_sharedUpperLimbRuntime)
+                _sharedUpperLimbRuntime = GetComponentInChildren<BilateralUpperLimbController>(true);
+            return _sharedUpperLimbRuntime;
+        }
+
+        void ApplyRuntimePostureTargets()
+        {
+            BilateralUpperLimbController runtime = ResolveSharedUpperLimbRuntime();
+            if (!runtime || !runtime.isActiveAndEnabled || !runtime.IsReady)
+                return;
+
+            ApplyRuntimePostureTarget(runtime, SeatedHandSide.Left, _leftSolution, leftWrist);
+            ApplyRuntimePostureTarget(runtime, SeatedHandSide.Right, _rightSolution, rightWrist);
+        }
+
+        void ApplyRuntimePostureTarget(
+            BilateralUpperLimbController runtime, SeatedHandSide side,
+            SeatedArmSolver.Solution solution, Transform wrist)
+        {
+            bool alreadyOwnsPostureTarget =
+                runtime.IsWristTargetInputSource(side, SharedPoseTargetSourceId);
+            if (runtime.HasActiveMotionCommand(side) && !alreadyOwnsPostureTarget)
+                return;
+            if (!solution.IsValid || !wrist)
+                return;
+
+            Vector3 targetWorldM = PelvisOrigin + transform.rotation * solution.SolvedWristPositionMeters;
+            runtime.TrySetWristTargetWorld(side, targetWorldM, wrist.rotation,
+                UpperLimbInputProvenance.KinematicInference,
+                SharedPoseTargetSourceId, out _);
+        }
 
         /// <summary>Returns the measured metric geometry for one bound arm.</summary>
         public bool TryGetUpperLimbGeometry(SeatedHandSide side, out UpperLimbArmGeometry geometry)
@@ -268,10 +322,23 @@ namespace Neuralife.VirtualHand.Body
 
         void InvalidateUpperLimbGeometry()
         {
-            RestoreUpperLimbClavicleRest(SeatedHandSide.Left);
-            RestoreUpperLimbClavicleRest(SeatedHandSide.Right);
-            _hasLeftUpperLimbGeometry = _hasRightUpperLimbGeometry = false;
-            _leftContinuousControlActive = _rightContinuousControlActive = false;
+            bool leftRuntimeOwnsChain = IsSharedUpperLimbRuntimeDriving(SeatedHandSide.Left);
+            bool rightRuntimeOwnsChain = IsSharedUpperLimbRuntimeDriving(SeatedHandSide.Right);
+            if (!leftRuntimeOwnsChain)
+            {
+                RestoreUpperLimbClavicleRest(SeatedHandSide.Left);
+                _hasLeftUpperLimbGeometry = false;
+                _leftContinuousControlActive = false;
+            }
+            if (!rightRuntimeOwnsChain)
+            {
+                RestoreUpperLimbClavicleRest(SeatedHandSide.Right);
+                _hasRightUpperLimbGeometry = false;
+                _rightContinuousControlActive = false;
+            }
+            // A seated/standing pose change is a target change, not a new avatar
+            // calibration. Re-capturing anatomical axes from a live articulated
+            // pose would reinterpret the existing joint angles and snap the arm.
             ResetTrackedElbowContinuity();
         }
 

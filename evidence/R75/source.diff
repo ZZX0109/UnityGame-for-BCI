@@ -1,0 +1,467 @@
+diff --git a/Assets/UpperLimbMetricsLab/Runtime/UpperLimbRuntimeMetricsRecorder.cs b/Assets/UpperLimbMetricsLab/Runtime/UpperLimbRuntimeMetricsRecorder.cs
+index d00b448..cb2bccb 100644
+--- a/Assets/UpperLimbMetricsLab/Runtime/UpperLimbRuntimeMetricsRecorder.cs
++++ b/Assets/UpperLimbMetricsLab/Runtime/UpperLimbRuntimeMetricsRecorder.cs
+@@ -18,7 +18,8 @@ namespace Neuralife.UpperLimbMetricsLab
+     [DefaultExecutionOrder(10000)]
+     public sealed class UpperLimbRuntimeMetricsRecorder : MonoBehaviour
+     {
+-        const string BaselineCommit = "cad0f9cd250cfe100d21d4b0f95f52bbe89889c6";
++        const string CandidateBaseCommit = "7e5dbfd35a53f3d6d1bf0df049683b2277a73c00";
++        const string RigSceneBaselineCommit = "cad0f9cd250cfe100d21d4b0f95f52bbe89889c6";
+ 
+         [SerializeField, Min(100)] int maximumSamples = 50000;
+ 
+@@ -32,6 +33,10 @@ namespace Neuralife.UpperLimbMetricsLab
+             public string provenance;
+             public string sourceId;
+             public string inputFrameStatus;
++            public bool seatedPosture;
++            public string bodyPoseName;
++            public int postureSegmentIndex;
++            public bool postureBoundarySample;
+             public Vector3 actualShoulderWorldM;
+             public Vector3 actualElbowWorldM;
+             public Vector3 actualWristWorldM;
+@@ -106,9 +111,10 @@ namespace Neuralife.UpperLimbMetricsLab
+         [Serializable]
+         public sealed class SessionDocument
+         {
+-            public int schemaVersion = 2;
+-            public string baselineCommit = BaselineCommit;
+-            public string collectorVersion = "R74 elbow pole continuity observer";
++            public int schemaVersion = 3;
++            public string baselineCommit = CandidateBaseCommit;
++            public string rigSceneBaselineCommit = RigSceneBaselineCommit;
++            public string collectorVersion = "R75 posture matrix observer";
+             public string scenePath = "Assets/UpperLimbMetricsLab/Scenes/UpperLimbMetricsLab.unity";
+             public string environment = "Unity software simulation using the saved Game03 body and existing Game04 hand route; not human motion or clinical evidence.";
+             public string startedUtc;
+@@ -117,8 +123,15 @@ namespace Neuralife.UpperLimbMetricsLab
+             public string thresholdPolicy = "Measurements are reported without new acceptance thresholds; no clinical interpretation.";
+             public int invalidFrameCount;
+             public int droppedFrameCount;
++            public int postureSegmentCount;
++            public int postureTransitionCount;
++            public int postureBoundaryFrameCount;
+             public SideSummary left = new SideSummary();
+             public SideSummary right = new SideSummary();
++            public SideSummary leftSeated = new SideSummary();
++            public SideSummary leftStanding = new SideSummary();
++            public SideSummary rightSeated = new SideSummary();
++            public SideSummary rightStanding = new SideSummary();
+             public List<MotionSample> samples = new List<MotionSample>();
+         }
+ 
+@@ -138,6 +151,8 @@ namespace Neuralife.UpperLimbMetricsLab
+             public Vector3 previousVelocity;
+             public bool hasPreviousElbowPoleDirection;
+             public Vector3 previousElbowPoleDirectionBody;
++            public int previousElbowPolePostureSegmentIndex = -1;
++            public int previousPostureSegmentIndex = -1;
+         }
+ 
+         readonly List<MotionSample> _samples = new List<MotionSample>();
+@@ -155,6 +170,10 @@ namespace Neuralife.UpperLimbMetricsLab
+         string _stoppedUtc;
+         string _lastError = string.Empty;
+         string _exportStatus = string.Empty;
++        bool _hasPreviousPostureState;
++        bool _previousSeatedPosture;
++        string _previousBodyPoseName = string.Empty;
++        int _postureSegmentIndex;
+ 
+         public bool IsReady => _bound && _controller && _controller.IsReady;
+         public bool IsRecording => _recording;
+@@ -227,6 +246,8 @@ namespace Neuralife.UpperLimbMetricsLab
+             rig.hasPreviousTime = false;
+             rig.hasPreviousVelocity = false;
+             rig.hasPreviousElbowPoleDirection = false;
++            rig.previousElbowPolePostureSegmentIndex = -1;
++            rig.previousPostureSegmentIndex = -1;
+             return UpperLimbMetricMath.IsFinite(rig.bindWristPalmOffsetM) &&
+                    UpperLimbMetricMath.IsFinite(rig.bindWristPalmRotation);
+         }
+@@ -241,6 +262,10 @@ namespace Neuralife.UpperLimbMetricsLab
+             ResetMeasurementHistory(_right);
+             _invalidFrameCount = 0;
+             _droppedFrameCount = 0;
++            _hasPreviousPostureState = false;
++            _previousSeatedPosture = false;
++            _previousBodyPoseName = string.Empty;
++            _postureSegmentIndex = 0;
+             _startedUtc = DateTime.UtcNow.ToString("o");
+             _stoppedUtc = string.Empty;
+             _recording = true;
+@@ -267,13 +292,36 @@ namespace Neuralife.UpperLimbMetricsLab
+                 stoppedUtc = _stoppedUtc,
+                 invalidFrameCount = _invalidFrameCount,
+                 droppedFrameCount = _droppedFrameCount,
++                postureSegmentCount = CountObservedPostureSegments(),
++                postureTransitionCount = Mathf.Max(0, CountObservedPostureSegments() - 1),
++                postureBoundaryFrameCount = CountPostureBoundaryFrames(),
+                 left = BuildSummary("Left"),
+                 right = BuildSummary("Right"),
++                leftSeated = BuildSummary("Left", true),
++                leftStanding = BuildSummary("Left", false),
++                rightSeated = BuildSummary("Right", true),
++                rightStanding = BuildSummary("Right", false),
+                 samples = new List<MotionSample>(_samples)
+             };
+             return document;
+         }
+ 
++        int CountObservedPostureSegments()
++        {
++            HashSet<int> observedSegments = new HashSet<int>();
++            for (int i = 0; i < _samples.Count; i++)
++                observedSegments.Add(_samples[i].postureSegmentIndex);
++            return observedSegments.Count;
++        }
++
++        int CountPostureBoundaryFrames()
++        {
++            int boundaryFrameCount = 0;
++            for (int i = 0; i < _samples.Count; i++)
++                if (_samples[i].postureBoundarySample) boundaryFrameCount++;
++            return boundaryFrameCount;
++        }
++
+         public bool WriteJson(string path, out string error)
+         {
+             error = string.Empty;
+@@ -334,6 +382,23 @@ namespace Neuralife.UpperLimbMetricsLab
+             }
+ 
+             Transform bodySpace = _body.bodySpace ? _body.bodySpace : _body.transform;
++            bool seatedPosture = _body.Seated;
++            string bodyPoseName = string.IsNullOrWhiteSpace(_body.CurrentPoseName)
++                ? "Unspecified" : _body.CurrentPoseName;
++            if (!_hasPreviousPostureState)
++            {
++                _postureSegmentIndex = 0;
++                _hasPreviousPostureState = true;
++            }
++            else if (_previousSeatedPosture != seatedPosture || _previousBodyPoseName != bodyPoseName)
++            {
++                _postureSegmentIndex++;
++            }
++            _previousSeatedPosture = seatedPosture;
++            _previousBodyPoseName = bodyPoseName;
++            bool postureBoundarySample = rig.previousPostureSegmentIndex >= 0 &&
++                                         rig.previousPostureSegmentIndex != _postureSegmentIndex;
++
+             MotionSample sample = new MotionSample
+             {
+                 side = frame.side.ToString(),
+@@ -343,6 +408,10 @@ namespace Neuralife.UpperLimbMetricsLab
+                 provenance = frame.provenance.ToString(),
+                 sourceId = frame.sourceId,
+                 inputFrameStatus = frame.inputFrameStatus.ToString(),
++                seatedPosture = seatedPosture,
++                bodyPoseName = bodyPoseName,
++                postureSegmentIndex = _postureSegmentIndex,
++                postureBoundarySample = postureBoundarySample,
+                 actualShoulderWorldM = rig.shoulder.position,
+                 actualElbowWorldM = rig.elbow.position,
+                 actualWristWorldM = rig.wrist.position,
+@@ -405,12 +474,18 @@ namespace Neuralife.UpperLimbMetricsLab
+                     return;
+                 }
+                 if (rig.hasPreviousElbowPoleDirection)
++                {
++                    if (rig.previousElbowPolePostureSegmentIndex != sample.postureSegmentIndex)
++                        rig.hasPreviousElbowPoleDirection = false;
++                }
++                if (rig.hasPreviousElbowPoleDirection)
+                 {
+                     sample.elbowPoleContinuityDot = Mathf.Clamp(
+                         Vector3.Dot(rig.previousElbowPoleDirectionBody, sample.elbowPoleDirectionBody), -1f, 1f);
+                     sample.hasElbowPoleContinuity = UpperLimbMetricMath.IsFinite(sample.elbowPoleContinuityDot);
+                 }
+                 rig.previousElbowPoleDirectionBody = sample.elbowPoleDirectionBody;
++                rig.previousElbowPolePostureSegmentIndex = sample.postureSegmentIndex;
+                 rig.hasPreviousElbowPoleDirection = true;
+             }
+             else
+@@ -475,6 +550,7 @@ namespace Neuralife.UpperLimbMetricsLab
+             rig.previousTimeS = frame.timestampS;
+             rig.hasPreviousTime = true;
+             _samples.Add(sample);
++            rig.previousPostureSegmentIndex = sample.postureSegmentIndex;
+         }
+ 
+         void OnGUI()
+@@ -502,13 +578,18 @@ namespace Neuralife.UpperLimbMetricsLab
+         static string DefaultOutputPath()
+         {
+ #if UNITY_EDITOR
+-            return Path.GetFullPath(Path.Combine(Application.dataPath, "..", "evidence", "R74", "runtime-metrics.json"));
++            return Path.GetFullPath(Path.Combine(Application.dataPath, "..", "evidence", "R75", "runtime-metrics.json"));
+ #else
+-            return Path.Combine(Application.persistentDataPath, "R74", "runtime-metrics.json");
++            return Path.Combine(Application.persistentDataPath, "R75", "runtime-metrics.json");
+ #endif
+         }
+ 
+         SideSummary BuildSummary(string side)
++        {
++            return BuildSummary(side, null);
++        }
++
++        SideSummary BuildSummary(string side, bool? seatedPosture)
+         {
+             SideSummary summary = new SideSummary();
+             double shoulderSquares = 0d;
+@@ -518,6 +599,7 @@ namespace Neuralife.UpperLimbMetricsLab
+             {
+                 MotionSample sample = _samples[i];
+                 if (sample.side != side) continue;
++                if (seatedPosture.HasValue && sample.seatedPosture != seatedPosture.Value) continue;
+                 summary.sampleCount++;
+                 shoulderSquares += sample.shoulderPositionResidualM * sample.shoulderPositionResidualM;
+                 elbowSquares += sample.elbowPositionResidualM * sample.elbowPositionResidualM;
+@@ -585,6 +667,8 @@ namespace Neuralife.UpperLimbMetricsLab
+             rig.hasPreviousTime = false;
+             rig.hasPreviousVelocity = false;
+             rig.hasPreviousElbowPoleDirection = false;
++            rig.previousElbowPolePostureSegmentIndex = -1;
++            rig.previousPostureSegmentIndex = -1;
+         }
+ 
+         void OnDisable()
+diff --git a/Assets/UpperLimbMetricsLab/Tests/PlayMode/UpperLimbRuntimeMetricsPlayModeTests.cs b/Assets/UpperLimbMetricsLab/Tests/PlayMode/UpperLimbRuntimeMetricsPlayModeTests.cs
+index 87539dd..6b6eb56 100644
+--- a/Assets/UpperLimbMetricsLab/Tests/PlayMode/UpperLimbRuntimeMetricsPlayModeTests.cs
++++ b/Assets/UpperLimbMetricsLab/Tests/PlayMode/UpperLimbRuntimeMetricsPlayModeTests.cs
+@@ -1,4 +1,5 @@
+ using System.Collections;
++using System.Collections.Generic;
+ using System.IO;
+ using Neuralife.UpperLimbMetricsLab;
+ using Neuralife.UpperLimbTaskLab;
+@@ -19,8 +20,49 @@ namespace Neuralife.UpperLimbMetricsLab.Tests
+     {
+         const string LabScenePath = "Assets/UpperLimbMetricsLab/Scenes/UpperLimbMetricsLab.unity";
+ 
++        [System.Serializable]
++        public sealed class ArmTransformSnapshot
++        {
++            public Vector3 shoulderWorldM;
++            public Vector3 elbowWorldM;
++            public Vector3 wristWorldM;
++            public Quaternion shoulderWorldRotation;
++            public Quaternion elbowWorldRotation;
++            public Quaternion wristWorldRotation;
++        }
++
++        [System.Serializable]
++        public sealed class NonTargetMotionObservation
++        {
++            public string drivenSide;
++            public string measuredNonTargetSide;
++            public string inputSource;
++            public bool seatedPosture;
++            public string bodyPoseName;
++            public float startTimeS;
++            public float endTimeS;
++            public ArmTransformSnapshot start;
++            public ArmTransformSnapshot end;
++            public float shoulderDisplacementM;
++            public float elbowDisplacementM;
++            public float wristDisplacementM;
++            public float shoulderRotationChangeDeg;
++            public float elbowRotationChangeDeg;
++            public float wristRotationChangeDeg;
++        }
++
++        [System.Serializable]
++        public sealed class NonTargetMotionReport
++        {
++            public int schemaVersion = 1;
++            public string environment = "Unity software simulation using the saved Game03 body; not human motion or clinical evidence.";
++            public string frame = "World-space Transform positions in metres and quaternion angles in degrees.";
++            public string thresholdPolicy = "Observed displacements are reported without a new acceptance threshold.";
++            public List<NonTargetMotionObservation> observations = new List<NonTargetMotionObservation>();
++        }
++
+         [UnityTest]
+-        public IEnumerator RecordsActualGame03BilateralRigMetricsAndExportsJson()
++        public IEnumerator RecordsActualGame03BilateralRigMetricsAcrossPosturesAndExportsJson()
+         {
+             foreach (StreetCrossingFullBodyBinding old in Object.FindObjectsOfType<StreetCrossingFullBodyBinding>(true))
+                 if (old) Object.Destroy(old.gameObject);
+@@ -28,7 +70,7 @@ namespace Neuralife.UpperLimbMetricsLab.Tests
+ 
+             Scene loaded = EditorSceneManager.LoadSceneInPlayMode(
+                 LabScenePath, new LoadSceneParameters(LoadSceneMode.Single));
+-            Assert.IsTrue(loaded.IsValid(), "The independent R73 scene could not be loaded.");
++            Assert.IsTrue(loaded.IsValid(), "The isolated upper-limb metrics scene could not be loaded.");
+             yield return null;
+ 
+             UpperLimbTaskLabDriver lab = null;
+@@ -75,43 +117,153 @@ namespace Neuralife.UpperLimbMetricsLab.Tests
+             for (int frame = 0; frame < 5; frame++) yield return null;
+ 
+             Assert.IsTrue(recorder.StartRecording(), recorder.LastError);
++            NonTargetMotionReport nonTargetReport = new NonTargetMotionReport();
+             Assert.IsTrue(lab.TrySetSelection(UpperLimbTaskLabSelection.Left));
++            ArmTransformSnapshot rightBeforeLeftInput = CaptureArm(body, SeatedHandSide.Right);
++            float leftInputStartS = Time.time;
+             Assert.IsTrue(lab.TryMoveTargetWorld(SeatedHandSide.Left,
+                 lab.LeftTarget.position + controller.bodySpace.forward * 0.015f), lab.Status);
+             Assert.IsTrue(lab.TryReachSelectedTarget(), lab.Status);
+             yield return WaitForSettled(controller, SeatedHandSide.Left, 240);
++            nonTargetReport.observations.Add(MeasureNonTargetMotion(
++                SeatedHandSide.Left, SeatedHandSide.Right, body, rightBeforeLeftInput,
++                CaptureArm(body, SeatedHandSide.Right), leftInputStartS, Time.time));
+ 
+             Assert.IsTrue(lab.TrySetSelection(UpperLimbTaskLabSelection.Right));
++            ArmTransformSnapshot leftBeforeRightInput = CaptureArm(body, SeatedHandSide.Left);
++            float rightInputStartS = Time.time;
+             Assert.IsTrue(lab.TryMoveTargetWorld(SeatedHandSide.Right,
+                 lab.RightTarget.position + controller.bodySpace.forward * 0.015f), lab.Status);
+             Assert.IsTrue(lab.TryReachSelectedTarget(), lab.Status);
+             yield return WaitForSettled(controller, SeatedHandSide.Right, 240);
++            nonTargetReport.observations.Add(MeasureNonTargetMotion(
++                SeatedHandSide.Right, SeatedHandSide.Left, body, leftBeforeRightInput,
++                CaptureArm(body, SeatedHandSide.Left), rightInputStartS, Time.time));
+             for (int frame = 0; frame < 3; frame++) yield return null;
+ 
++            bool initialSeatedPosture = body.Seated;
++            Assert.IsTrue(lab.TogglePosture(), lab.Status);
++            for (int frame = 0; frame < 60; frame++) yield return null;
++            Assert.AreNotEqual(initialSeatedPosture, body.Seated,
++                "The actual body pose did not enter the alternate posture during metrics capture.");
++            Assert.IsTrue(lab.TogglePosture(), lab.Status);
++            for (int frame = 0; frame < 60; frame++) yield return null;
++            Assert.AreEqual(initialSeatedPosture, body.Seated,
++                "The actual body pose did not return to its initial posture during metrics capture.");
++
+             recorder.StopRecording();
+             UpperLimbRuntimeMetricsRecorder.SessionDocument document = recorder.BuildDocument();
++            Assert.AreEqual("7e5dbfd35a53f3d6d1bf0df049683b2277a73c00", document.baselineCommit);
++            Assert.AreEqual("cad0f9cd250cfe100d21d4b0f95f52bbe89889c6", document.rigSceneBaselineCommit);
+             Assert.Greater(document.left.sampleCount, 0, "No left-arm runtime metric frames were recorded.");
+             Assert.Greater(document.right.sampleCount, 0, "No right-arm runtime metric frames were recorded.");
+             Assert.AreEqual(0, document.invalidFrameCount, "Invalid frames must be rejected and counted.");
+             Assert.Greater(document.samples.Count, 5);
++            Assert.GreaterOrEqual(document.postureSegmentCount, 3,
++                "The metric time series must preserve both posture changes and the return transition.");
++            Assert.AreEqual(2, document.postureTransitionCount,
++                "The metric summary must count both observed seated/standing transitions.");
++            Assert.AreEqual(4, document.postureBoundaryFrameCount,
++                "Each observed posture transition should mark its first valid left and right samples.");
++            Assert.Greater(document.leftSeated.sampleCount, 0, "Left seated-posture samples are missing.");
++            Assert.Greater(document.leftStanding.sampleCount, 0, "Left standing-posture samples are missing.");
++            Assert.Greater(document.rightSeated.sampleCount, 0, "Right seated-posture samples are missing.");
++            Assert.Greater(document.rightStanding.sampleCount, 0, "Right standing-posture samples are missing.");
++            Assert.AreEqual(2, nonTargetReport.observations.Count);
++            Assert.IsTrue(AllNonTargetMetricsFinite(nonTargetReport),
++                "Single-side input produced a non-finite non-target arm displacement observation.");
+             Assert.Greater(document.left.elbowPoleContinuityPairCount, 0,
+                 "Left arm runtime must produce consecutive nonsingular elbow-pole observations.");
+             Assert.Greater(document.right.elbowPoleContinuityPairCount, 0,
+                 "Right arm runtime must produce consecutive nonsingular elbow-pole observations.");
+             Assert.AreEqual(0, document.left.elbowPoleDirectionFlipCount,
+-                "The small left target excursion should not reverse the observed elbow pole.");
++                "The small left target excursion should not reverse the observed elbow pole within a posture segment.");
+             Assert.AreEqual(0, document.right.elbowPoleDirectionFlipCount,
+-                "The small right target excursion should not reverse the observed elbow pole.");
++                "The small right target excursion should not reverse the observed elbow pole within a posture segment.");
+             Assert.AreEqual(document.left.sampleCount, document.left.elbowPoleSampleCount);
+             Assert.AreEqual(document.right.sampleCount, document.right.elbowPoleSampleCount);
+             Assert.IsTrue(AllMetricsFinite(document), "The exported metric session contains NaN or Infinity.");
+ 
+-            string evidenceDirectory = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "evidence", "R74"));
++            string evidenceDirectory = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "evidence", "R75"));
+             Directory.CreateDirectory(evidenceDirectory);
+             string evidencePath = Path.Combine(evidenceDirectory, "runtime-metrics.json");
+             Assert.IsTrue(recorder.WriteJson(evidencePath, out string writeError), writeError);
+             Assert.IsTrue(File.Exists(evidencePath));
+             Assert.Greater(new FileInfo(evidencePath).Length, 1000);
++            string nonTargetPath = Path.Combine(evidenceDirectory, "non-target-motion.json");
++            File.WriteAllText(nonTargetPath, JsonUtility.ToJson(nonTargetReport, true));
++            Assert.IsTrue(File.Exists(nonTargetPath));
++            Assert.Greater(new FileInfo(nonTargetPath).Length, 1000);
++        }
++
++        static ArmTransformSnapshot CaptureArm(FullBodyPoseController body, SeatedHandSide side)
++        {
++            Transform shoulder = side == SeatedHandSide.Left ? body.leftUpperArm : body.rightUpperArm;
++            Transform elbow = side == SeatedHandSide.Left ? body.leftElbow : body.rightElbow;
++            Transform wrist = side == SeatedHandSide.Left ? body.leftWrist : body.rightWrist;
++            return new ArmTransformSnapshot
++            {
++                shoulderWorldM = shoulder.position,
++                elbowWorldM = elbow.position,
++                wristWorldM = wrist.position,
++                shoulderWorldRotation = shoulder.rotation,
++                elbowWorldRotation = elbow.rotation,
++                wristWorldRotation = wrist.rotation
++            };
++        }
++
++        static NonTargetMotionObservation MeasureNonTargetMotion(
++            SeatedHandSide drivenSide, SeatedHandSide nonTargetSide, FullBodyPoseController body,
++            ArmTransformSnapshot start, ArmTransformSnapshot end, float startTimeS, float endTimeS)
++        {
++            return new NonTargetMotionObservation
++            {
++                drivenSide = drivenSide.ToString(),
++                measuredNonTargetSide = nonTargetSide.ToString(),
++                inputSource = "UpperLimbTaskLabDriver software spatial target",
++                seatedPosture = body.Seated,
++                bodyPoseName = body.CurrentPoseName,
++                startTimeS = startTimeS,
++                endTimeS = endTimeS,
++                start = start,
++                end = end,
++                shoulderDisplacementM = Vector3.Distance(start.shoulderWorldM, end.shoulderWorldM),
++                elbowDisplacementM = Vector3.Distance(start.elbowWorldM, end.elbowWorldM),
++                wristDisplacementM = Vector3.Distance(start.wristWorldM, end.wristWorldM),
++                shoulderRotationChangeDeg = Quaternion.Angle(start.shoulderWorldRotation, end.shoulderWorldRotation),
++                elbowRotationChangeDeg = Quaternion.Angle(start.elbowWorldRotation, end.elbowWorldRotation),
++                wristRotationChangeDeg = Quaternion.Angle(start.wristWorldRotation, end.wristWorldRotation)
++            };
++        }
++
++        static bool AllNonTargetMetricsFinite(NonTargetMotionReport report)
++        {
++            for (int i = 0; i < report.observations.Count; i++)
++            {
++                NonTargetMotionObservation sample = report.observations[i];
++                if (!UpperLimbMetricMath.IsFinite(sample.startTimeS) ||
++                    !UpperLimbMetricMath.IsFinite(sample.endTimeS) ||
++                    !UpperLimbMetricMath.IsFinite(sample.shoulderDisplacementM) ||
++                    !UpperLimbMetricMath.IsFinite(sample.elbowDisplacementM) ||
++                    !UpperLimbMetricMath.IsFinite(sample.wristDisplacementM) ||
++                    !UpperLimbMetricMath.IsFinite(sample.shoulderRotationChangeDeg) ||
++                    !UpperLimbMetricMath.IsFinite(sample.elbowRotationChangeDeg) ||
++                    !UpperLimbMetricMath.IsFinite(sample.wristRotationChangeDeg) ||
++                    !UpperLimbMetricMath.IsFinite(sample.start.shoulderWorldM) ||
++                    !UpperLimbMetricMath.IsFinite(sample.start.elbowWorldM) ||
++                    !UpperLimbMetricMath.IsFinite(sample.start.wristWorldM) ||
++                    !UpperLimbMetricMath.IsFinite(sample.end.shoulderWorldM) ||
++                    !UpperLimbMetricMath.IsFinite(sample.end.elbowWorldM) ||
++                    !UpperLimbMetricMath.IsFinite(sample.end.wristWorldM) ||
++                    !UpperLimbMetricMath.IsFinite(sample.start.shoulderWorldRotation) ||
++                    !UpperLimbMetricMath.IsFinite(sample.start.elbowWorldRotation) ||
++                    !UpperLimbMetricMath.IsFinite(sample.start.wristWorldRotation) ||
++                    !UpperLimbMetricMath.IsFinite(sample.end.shoulderWorldRotation) ||
++                    !UpperLimbMetricMath.IsFinite(sample.end.elbowWorldRotation) ||
++                    !UpperLimbMetricMath.IsFinite(sample.end.wristWorldRotation))
++                    return false;
++            }
++            return true;
+         }
+ 
+         static bool AllMetricsFinite(UpperLimbRuntimeMetricsRecorder.SessionDocument document)
+@@ -120,6 +272,7 @@ namespace Neuralife.UpperLimbMetricsLab.Tests
+             {
+                 UpperLimbRuntimeMetricsRecorder.MotionSample sample = document.samples[i];
+                 if (!UpperLimbMetricMath.IsFinite(sample.shoulderPositionResidualM) ||
++                    string.IsNullOrWhiteSpace(sample.bodyPoseName) || sample.postureSegmentIndex < 0 ||
+                     !UpperLimbMetricMath.IsFinite(sample.elbowPositionResidualM) ||
+                     !UpperLimbMetricMath.IsFinite(sample.wristPositionResidualM) ||
+                     !UpperLimbMetricMath.IsFinite(sample.overlayWristPositionResidualM) ||

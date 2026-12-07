@@ -158,6 +158,7 @@ namespace Neuralife.VirtualHand.Body
             // tracked elbow hint belongs to the previous session's hemisphere.
             _hasLeftTrackedPreviousElbow = _hasRightTrackedPreviousElbow = false;
             SolveCurrentPose();
+            ApplyRuntimePostureTargets();
             if (prepareTransition)
             {
                 PrimePoseTransitionGeometry(SeatedHandSide.Left, _leftPoseTransition, _leftSolution);
@@ -509,6 +510,8 @@ namespace Neuralife.VirtualHand.Body
         {
             if (!solution.IsValid)
                 return;
+            if (IsSharedUpperLimbRuntimeDriving(side))
+                return;
             if (blendPoseTransitions)
                 return;
             Transform space = bodySpace != null ? bodySpace : transform;
@@ -532,9 +535,11 @@ namespace Neuralife.VirtualHand.Body
             AdvancePoseTransition(_rightPoseTransition, deltaTime);
             float k = 1f - Mathf.Exp(-deltaTime / 0.15f);
             Transform space = bodySpace != null ? bodySpace : transform;
-            if (!_leftContinuousControlActive)
+            if (!_leftContinuousControlActive &&
+                !IsSharedUpperLimbRuntimeDriving(SeatedHandSide.Left))
                 BlendArm(SeatedHandSide.Left, _leftSolution, leftElbow, leftWrist, k, space);
-            if (!_rightContinuousControlActive)
+            if (!_rightContinuousControlActive &&
+                !IsSharedUpperLimbRuntimeDriving(SeatedHandSide.Right))
                 BlendArm(SeatedHandSide.Right, _rightSolution, rightElbow, rightWrist, k, space);
             return true;
         }
@@ -561,10 +566,13 @@ namespace Neuralife.VirtualHand.Body
                 return;
 
             Transform space = bodySpace != null ? bodySpace : transform;
-            BlendArm(side, solution, transition.elbow, transition.wrist, 1f, space);
+            bool runtimeOwnsBoneChain = IsSharedUpperLimbRuntimeDriving(side);
+            if (!runtimeOwnsBoneChain)
+                BlendArm(side, solution, transition.elbow, transition.wrist, 1f, space);
             bool hasTargetGeometry = TryGetUpperLimbGeometry(side, out UpperLimbArmGeometry geometry) &&
                                      geometry.IsValid;
-            RestorePoseTransitionStart(transition);
+            if (!runtimeOwnsBoneChain)
+                RestorePoseTransitionStart(transition);
             if (!hasTargetGeometry)
                 return;
             transition.elapsedSeconds = 0f;
