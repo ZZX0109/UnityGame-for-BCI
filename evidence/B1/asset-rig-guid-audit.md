@@ -37,7 +37,7 @@ Both prefabs reference the same six upper-limb transform file IDs from the FBX:
 | `leftWrist` | `2347923834520870819` |
 | `rightWrist` | `9002159797863455307` |
 
-The Game03 prefab YAML has 14 GameObjects / 68 transforms; the Game04 prefab has 13 / 67. Matching FBX bytes, FBX GUID, prefab GUID, and six controlled bone IDs establish asset identity for the arm references, but do not establish that every serialized component or runtime binding is identical. A Unity `AssetDatabase` bone-name/path comparison remains an explicit verification item.
+The Game03 prefab YAML has 14 GameObjects / 68 transforms; the Game04 prefab has 13 / 67. Matching FBX bytes, FBX GUID, prefab GUID, and six controlled bone IDs establish asset identity for the arm references, but do not establish that every serialized component or runtime binding is identical. The current-branch Unity `AssetDatabase` bone-name/path comparison is now recorded in [`asset-rig-guid-audit/assetdatabase-comparison.md`](asset-rig-guid-audit/assetdatabase-comparison.md); runtime adapter behavior remains a separate gate.
 
 ## Runtime source divergence
 
@@ -57,7 +57,7 @@ The production baseline `a0fb647` also contains `WristArmInvariantHarness.cs` (b
 
 1. Keep `50a6961` as the human-rig source and keep `a0fb647` as a separate production-code reference; transfer only reviewed files with matching GUID and ownership checks.
 2. Restore or adapt the accepted continuity guard only as a diagnostic over actual `FullBodyPoseController` shoulder/elbow/wrist bones, using each avatar's sourced calibrated lengths and explicit ROM profile. Preserve the original 11/11 XML as historical evidence and rerun the cases in the current Game03 project.
-3. Compare resolved Unity bone names and ancestry for the six matched file IDs in both projects using `AssetDatabase`; then audit palm/wrist and tracked hand transforms.
-4. Consolidate runtime ownership and APIs before Game04 integration. Keep `FullBodyPoseController` as the bone writer and the existing `HandInputRouter` as the only virtual-hand route.
+3. **Static prefab audit completed for the current Game03 and Game04 snapshots.** The six arm bindings and the selected palm/wrist/hand transform paths resolve to matching source GUIDs and local file IDs. The two full-body prefab files still differ, and Game03/Game04 hand-tracking adapters are not equivalent; see the linked comparison report.
+4. Consolidate runtime ownership and APIs before Game04 integration. Keep `FullBodyPoseController` as the bone writer and the existing `HandInputRouter` as the only virtual-hand route. Verify the scene-created tracking adapters and first-person view in a combined runtime test.
 
 The wrist FE/RU PlayMode evidence added on the current branch is at `evidence/B2/anatomical-frames/wrist-playmode-results.xml` and drives the saved Game03 prefab through the shared IK installer. It uses synthetic FK-generated input, so the audit does not claim anatomical tracking or clinical validation.
