@@ -66,12 +66,13 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy.Editor
             {
                 display = new GameObject("DecouplingDisplay").transform;
                 display.SetParent(root.transform, false);
-                display.localPosition = new Vector3(-0.12f, 0.62f, 0f);
+                display.localPosition = new Vector3(0f, 0.75f, 0f);
                 display.rotation = Quaternion.Euler(0f, 180f, 0f);
                 var mesh = display.gameObject.AddComponent<TextMesh>();
                 mesh.fontSize = 48;
                 mesh.characterSize = 0.0045f;
-                mesh.anchor = TextAnchor.UpperLeft;
+                mesh.anchor = TextAnchor.UpperCenter;
+                mesh.alignment = TextAlignment.Center;
                 mesh.color = new Color(1f, 0.85f, 0.6f);
                 Font font = Resources.GetBuiltinResource<Font>(
                     "LegacyRuntime.ttf");

@@ -1,0 +1,74 @@
+{
+  "task": "GLM-H06-125",
+  "round": "r3",
+  "generated_at": "2026-12-08T01:35:00+08:00",
+  "rework_review": "evidence/reviews/codex-review-20261207-hour2015.md",
+  "provenance": "MANUAL software command (CONFIGURED_SOFTWARE_PROFILE; no human/device claims)",
+  "playmode": {
+    "filter": "Neuralife.VirtualHand.Tests.WristFingerDecouplingLabTests",
+    "total": 10,
+    "passed": 10,
+    "failed": 0,
+    "cases": [
+      [
+        "BaselineBoneMismatch_Refused",
+        "Passed"
+      ],
+      [
+        "BetweenPresses_DriftSpike_IsCaught",
+        "Passed"
+      ],
+      [
+        "DriftSpike_ThenRecovery_NeverCompletes",
+        "Passed"
+      ],
+      [
+        "DuplicateCompletion_Refused",
+        "Passed"
+      ],
+      [
+        "InputEcho_NoActualMotion_CannotComplete",
+        "Passed"
+      ],
+      [
+        "InvalidDt_Refused",
+        "Passed"
+      ],
+      [
+        "MissingBaseline_And_ResetSide_TypedBehaviour",
+        "Passed"
+      ],
+      [
+        "OppositeHand_And_FingerControls_Unouched",
+        "Passed"
+      ],
+      [
+        "UnseenPosture_StableDuringWristMotion_Completes",
+        "Passed"
+      ],
+      [
+        "Visual_SavedScene_Capture",
+        "Passed"
+      ]
+    ]
+  },
+  "acceptance_map": {
+    "per-frame-sampling": "Update now samples the ACTUAL bones every frame while a trial is active (SampleActualPose records the drift peak and wrist progress; completion verdicts stay on the explicit EvaluateStability path) - BetweenPresses_DriftSpike_IsCaught proves a 30-deg spike occurring entirely between E presses is caught with no key pressed at all",
+    "readable-capture": "h06125-r2-scene.png: both Elena hands lifted into frame, decoupling status split into short centered lines - no clipped text",
+    "prior-fixes-preserved": "whole-trial peak verdict (DriftSpike_ThenRecovery), baseline mismatch refusal, no duplicate completions, echo refusal, opposite-side invariant all still pass",
+    "projectsettings-clean": "git diff 388d041 -- ProjectSettings/ is empty in the committed tree",
+    "honesty": "software bone output is never called a patient measurement; provenance MANUAL / CONFIGURED_SOFTWARE_PROFILE"
+  },
+  "spec_functions": [
+    "CaptureFingerBaseline",
+    "SampleActualPose",
+    "EvaluateStability",
+    "ResetSide"
+  ],
+  "artifacts": [
+    "evidence/GLM-H06-125/results-r3-playmode.xml",
+    "evidence/GLM-H06-125/results-r3-playmode.log",
+    "evidence/GLM-H06-125/h06125-r2-scene.png",
+    "evidence/GLM-H06-125/h06125-r2-scene.txt"
+  ]
+}

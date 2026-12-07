@@ -374,6 +374,35 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [UnityTest]
+        public IEnumerator BetweenPresses_DriftSpike_IsCaught()
+        {
+            // review hour2015: the auto-evaluation must sample the actual
+            // bones EVERY frame while the trial is active - a drift spike
+            // that happens entirely between two E presses (so no manual
+            // evaluation runs) must still be caught.
+            _lab.SetNextSide(SeatedHandSide.Right);
+            Assert.That(_lab.CaptureFingerBaseline(), Is.True);
+
+            // drift the fingers WITHOUT pressing E at all
+            yield return PoseBones(SeatedHandSide.Right, 30, 0);
+            // wait a few frames: the lab's Update auto-evaluates per frame
+            for (int i = 0; i < 3; i++) yield return null;
+
+            Assert.That(_lab.AutoEvaluated(SeatedHandSide.Right), Is.True,
+                "the per-frame auto-evaluation ran without any key press");
+            Assert.That(_lab.AutoRefusal(SeatedHandSide.Right),
+                Is.EqualTo("finger-posture-unstable"),
+                "the between-presses drift spike was CAUGHT by the " +
+                "per-frame sampler");
+            Assert.That(_lab.MaxFingerDriftDeg(SeatedHandSide.Right),
+                Is.GreaterThanOrEqualTo(30.0),
+                "the spike is in the trial peak - no missed sampling");
+            Assert.That(_lab.State(SeatedHandSide.Right),
+                Is.EqualTo(WristFingerDecouplingLab.StateReady),
+                "the trial stays refused");
+        }
+
+        [UnityTest]
         public IEnumerator InvalidDt_Refused()
         {
             _lab.SetNextSide(SeatedHandSide.Right);

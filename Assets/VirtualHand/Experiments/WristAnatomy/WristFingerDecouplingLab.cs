@@ -67,6 +67,12 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
             public int Samples;
             public string LastRefusal = "none";
             public string State = "idle";
+            // r3 (review hour2015): per-frame auto-evaluation while the
+            // trial is active - drift spikes BETWEEN key presses must be
+            // caught, so the E key can no longer be the only sampler
+            public bool AutoEvaluated;
+            public string AutoRefusal = "none";
+            public bool AutoCompleted;
         }
 
         readonly SideState _left = new SideState();
@@ -295,6 +301,15 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
         public int Completions(SeatedHandSide side) =>
             Side(side).State == "complete" ? 1 : 0;
 
+        /// <summary>r3: whether the per-frame auto-evaluation ran for the
+        /// side while its trial was active.</summary>
+        public bool AutoEvaluated(SeatedHandSide side) =>
+            Side(side).AutoEvaluated;
+
+        /// <summary>r3: the last auto-evaluation refusal (per frame).</summary>
+        public string AutoRefusal(SeatedHandSide side) =>
+            Side(side).AutoRefusal;
+
         /// <summary>(Spec function: ResetSide.) Clears the side's
         /// baseline, samples and metrics. The opposite side is untouched
         /// (spec: opposite hand stays unchanged unless operated).</summary>
@@ -338,10 +353,14 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
         string StatusSide(SeatedHandSide side)
         {
             var s = Side(side);
+            // short lines: the world-space display must stay readable
+            // in the capture framing (review hour2015: no clipped text)
             return string.Format(CultureInfo.InvariantCulture,
-                "{0}{1}: state={2} baseline={3} wristProgressMax={4:F2}d " +
-                "fingerDriftMax={5:F2}d samples={6} refusal={7} " +
-                "(FE/RU/PS + finger posture, PS labelled PS)",
+                "{0}{1}: state={2} baseline={3}\n" +
+                "  wristProgressMax={4:F2}d\n" +
+                "  fingerDriftMax={5:F2}d samples={6}\n" +
+                "  refusal={7} (FE/RU/PS + finger posture; PS labelled " +
+                "PS)",
                 side, side == _nextSide ? "*" : "", s.State,
                 s.HasBaseline, s.MaxWristProgressDeg,
                 s.MaxFingerDriftDeg, s.Samples, s.LastRefusal);
@@ -366,6 +385,34 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
             if (Input.GetKeyDown(KeyCode.B)) HandleOperatorKey(KeyCode.B);
             if (Input.GetKeyDown(KeyCode.E)) HandleOperatorKey(KeyCode.E);
             if (Input.GetKeyDown(KeyCode.R)) HandleOperatorKey(KeyCode.R);
+            // r3 (review hour2015): while a trial is active, EVERY frame
+            // samples the actual bones - drift spikes between key presses
+            // can no longer be missed. The per-frame pass only RECORDS
+            // the drift peak and wrist progress (SampleActualPose);
+            // completion verdicts stay on the explicit EvaluateStability
+            // calls so the operator's E key keeps its semantics.
+            foreach (var side in new[] { SeatedHandSide.Left,
+                SeatedHandSide.Right })
+            {
+                var s = Side(side);
+                if (!s.HasBaseline || s.State == "complete")
+                    continue;
+                var savedNext = _nextSide;
+                _nextSide = side;
+                if (SampleActualPose(out var drift, out var progress,
+                        out var sampleRefusal))
+                {
+                    s.AutoEvaluated = true;
+                    s.AutoRefusal = drift > stabilityBandDeg
+                        ? "finger-posture-unstable" : "none";
+                }
+                else
+                {
+                    s.AutoEvaluated = true;
+                    s.AutoRefusal = sampleRefusal;
+                }
+                _nextSide = savedNext;
+            }
             _display.text = DecouplingStatus();
         }
 
