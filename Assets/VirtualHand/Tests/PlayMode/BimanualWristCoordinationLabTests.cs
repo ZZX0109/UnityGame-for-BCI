@@ -287,14 +287,34 @@ namespace Neuralife.VirtualHand.Tests
 
             var camGo = new GameObject("capture camera");
             camGo.transform.SetParent(_root.transform, false);
-            camGo.transform.position = new Vector3(0f, 0.42f, 1.45f);
+            // r4 (review hour2315): the framing must be REAL CODE, not
+            // sidecar prose. Compute the actual bounds of BOTH Elena hand
+            // instances (Renderers + rig-actual observation points) and
+            // place the camera so both hands are fully in frame.
+            var leftHand = _root.transform.Find("ElenaHand_L");
+            var rightHand = _root.transform.Find("ElenaHand_R");
+            Assert.That(leftHand, Is.Not.Null, "left Elena hand in scene");
+            Assert.That(rightHand, Is.Not.Null, "right Elena hand in scene");
+            var bounds = new Bounds(leftHand.position, Vector3.zero);
+            foreach (var r in leftHand.GetComponentsInChildren<Renderer>())
+                bounds.Encapsulate(r.bounds);
+            foreach (var r in rightHand.GetComponentsInChildren<Renderer>())
+                bounds.Encapsulate(r.bounds);
+            bounds.Encapsulate(_leftPoint.position);
+            bounds.Encapsulate(_rightPoint.position);
+            var center = bounds.center;
+            float radius = Mathf.Max(bounds.extents.x, bounds.extents.y,
+                bounds.extents.z, 0.2f);
+            camGo.transform.position = center + new Vector3(0f, 0.35f,
+                radius * 2.4f);
             camGo.transform.rotation = Quaternion.LookRotation(
-                new Vector3(0f, 0.22f, 0f) - camGo.transform.position);
+                center - camGo.transform.position);
             var camera = camGo.AddComponent<Camera>();
             camera.tag = "MainCamera";
             camera.depth = 100f;
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = new Color(0.06f, 0.07f, 0.10f);
+            camera.fieldOfView = 55f;
 
             yield return null;
             yield return new WaitForSecondsRealtime(0.25f);
@@ -313,6 +333,30 @@ namespace Neuralife.VirtualHand.Tests
             UnityEngine.Object.Destroy(rt);
 
             Assert.That(tex.width, Is.GreaterThanOrEqualTo(320));
+            // r4: BOTH halves of the frame must contain non-background
+            // pixels — proof that both hands are actually in frame
+            // (review hour2315: the sidecar claimed this without code).
+            int leftHits = 0, rightHits = 0;
+            var bg = new Color(0.06f, 0.07f, 0.10f);
+            for (int y = 0; y < tex.height; y += 10)
+                for (int x = 0; x < tex.width; x += 10)
+                {
+                    var px = tex.GetPixel(x, y);
+                    bool isBg = Mathf.Abs(px.r - bg.r) < 0.02f &&
+                                Mathf.Abs(px.g - bg.g) < 0.02f &&
+                                Mathf.Abs(px.b - bg.b) < 0.02f;
+                    if (!isBg)
+                    {
+                        if (x < tex.width / 2) leftHits++;
+                        else rightHits++;
+                    }
+                }
+            Assert.That(leftHits, Is.GreaterThan(50),
+                "LEFT half shows content (left hand in frame) — hits=" +
+                leftHits);
+            Assert.That(rightHits, Is.GreaterThan(50),
+                "RIGHT half shows content (right hand in frame) — hits=" +
+                rightHits);
             var path = System.IO.Path.Combine(
                 Application.dataPath, "..", "evidence", "GLM-H06-124",
                 "h06124-r1-scene.png");
