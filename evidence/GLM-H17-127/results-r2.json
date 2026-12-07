@@ -1,0 +1,67 @@
+{
+  "task": "GLM-H17-127",
+  "round": "r2",
+  "generated_utc": "2026-12-07T13:54:29.214694+00:00",
+  "suite": "Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests",
+  "platform": "PlayMode",
+  "unity": "2022.3.62f3c1 batchmode -runTests",
+  "summary": {
+    "total": 7,
+    "passed": 7,
+    "failed": 0
+  },
+  "acceptance_map": {
+    "SidesCalibrate_Independently_NoLeakage": "bone ranges record the ACTUAL rig response (left >=10deg at cmd 0.9, right <5deg near rest); command series reported separately; ResetSide clears exactly one side",
+    "CommandChange_WithFrozenBones_Refuses": "hour2145 counterexample: rig GameObject destroyed, SetControl keeps succeeding, but the missing actual bone read refuses the whole tick (typed actual-bone-unavailable); nothing recorded",
+    "UnderSampledCalibration_RefusesApply": "2 samples < 5: ApplyProfileBounds returns null with typed insufficient-samples",
+    "AppliedBounds_CanOnlyNarrow_ConfiguredRom": "applied envelope clamped to configured 0.2..0.8; bone delta >=10deg proves real rig response behind the envelope",
+    "NonFiniteLabValue_RefusesSampling": "unbound lab refuses with typed lab-not-bound",
+    "Calibration_Export_IsVersionedJson_WithHonestyNote": "software-output-range/2.0.0 with SEPARATELY labeled bone_ranges_deg and command_ranges series + NOT measured human ROM note",
+    "CaptureScenePng": "saved scene capture: BOTH real Elena hands visible (left/right pixel gates), scene-own provenance label refreshed with live values and sources, no overlapping boards"
+  },
+  "cases": [
+    {
+      "name": "AppliedBounds_CanOnlyNarrow_ConfiguredRom",
+      "result": "Passed",
+      "duration_s": 0.397
+    },
+    {
+      "name": "Calibration_Export_IsVersionedJson_WithHonestyNote",
+      "result": "Passed",
+      "duration_s": 0.169
+    },
+    {
+      "name": "CaptureScenePng",
+      "result": "Passed",
+      "duration_s": 0.479
+    },
+    {
+      "name": "CommandChange_WithFrozenBones_Refuses",
+      "result": "Passed",
+      "duration_s": 0.172
+    },
+    {
+      "name": "NonFiniteLabValue_RefusesSampling",
+      "result": "Passed",
+      "duration_s": 0.18
+    },
+    {
+      "name": "SidesCalibrate_Independently_NoLeakage",
+      "result": "Passed",
+      "duration_s": 0.18
+    },
+    {
+      "name": "UnderSampledCalibration_RefusesApply",
+      "result": "Passed",
+      "duration_s": 0.188
+    }
+  ],
+  "rework_fixes": [
+    "SampleRange now reads each calibrated channel ACTUAL driven native bone via the accepted ReadDrivenJoint seam (control idx -> TryGetFlexionChannel mapping); Valid=false refuses the whole tick (typed actual-bone-unavailable) instead of falling back to the stored command",
+    "command ranges kept SEPARATE from bone ranges: BoneRangesDeg (deg from rest) vs CommandRanges (0..1 stored input); export labels them bone_ranges_deg / command_ranges",
+    "ApplyProfileBounds envelope = the stored command range the bones actually followed, still clamped to the configured ROM (narrowing only), with bone degrees in the APPLY trace",
+    "capture: removed the r1 test-proxy hands (real saved-scene Elena hands now visible with left/right pixel gates); the scene-own provenance label is refreshed with live values instead of an overlapping temporary board"
+  ],
+  "honesty": "bone ranges are actual Elena readbacks; command ranges are stored inputs reported separately; software output ranges, NOT measured human ROM; no clinical claims",
+  "capture": "evidence/GLM-H17-127/scene.png"
+}
