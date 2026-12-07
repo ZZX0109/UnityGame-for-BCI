@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "runDate": "2026-12-08",
+  "projectCommit": "c661be6d08a7369454076e9020f8298d4c64bb64",
+  "packageCommit": "434b8f6ee7eb8cae3082c18e46334cc056ea43b5",
+  "unityEditor": "2022.3.62f3c1",
+  "packageImport": "Resolved successfully",
+  "editMode": {
+    "total": 772,
+    "passed": 772,
+    "failed": 0,
+    "skipped": 0,
+    "result": "game04-editmode.xml",
+    "sha256": "4A2077B2CE6666BE7AFBC7D1590683B0F5DD196CA509561B2B9C78F26EF20032"
+  },
+  "playMode": {
+    "total": 123,
+    "passed": 104,
+    "failed": 19,
+    "skipped": 0,
+    "result": "game04-playmode.xml",
+    "sha256": "6E05B401BE1EFD12609CC3A3D76A3A1387E8B3691F4BA230641485854D2A8108"
+  },
+  "upperLimbPlayMode": {
+    "passed": 4,
+    "failed": 2,
+    "unresolved": [
+      "ActualLeftAndRightWristsCrossMidlineWithoutElbowBranchFlip",
+      "ActualBoundElenaRigEntersAndRecoversFromNearExtensionWithoutBranchFlip"
+    ]
+  },
+  "inputProvenance": "Synthetic software targets only; no measured participant or live sensor/device data.",
+  "inputs": [
+    {
+      "path": "Assets/VirtualHand/Tests/PlayMode/UpperLimbCorePlayModeTests.cs",
+      "sha256": "6255E8AEA24FB5D8817681593F0DC76498ECFB84FF320EE889044286C680FF7A"
+    },
+    {
+      "path": "Assets/VirtualHand/Experiments/UpperLimbCore/NeuralifeUpperLimbLab.unity",
+      "sha256": "C6C2B68E481E1290AAA666937DF474941A5859F375BE6F3309E5949092A1C6D4"
+    },
+    {
+      "path": "Assets/VirtualHand/Prefabs/FirstPersonFullBody.prefab",
+      "sha256": "F57A0977AEB57151AFD55E6CFD3445302561DD1E853CFF5253B0798B7F0C91CC"
+    },
+    {
+      "path": "Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs",
+      "sha256": "8B9D69A8DE422762E7D5396682F2DB176627412A5B69D16160D6D50566128317"
+    },
+    {
+      "path": "Packages/manifest.json",
+      "sha256": "0E0DE28FEC68DC2BB817D1DB2E3F52693743095EF3609DF6F5A10A5CC145AAE7"
+    },
+    {
+      "path": "Packages/packages-lock.json",
+      "sha256": "8C9FD3C5564EE049FF0073D54D6739640CCDDD826552E81C3941C0A9C1C32241"
+    }
+  ]
+}

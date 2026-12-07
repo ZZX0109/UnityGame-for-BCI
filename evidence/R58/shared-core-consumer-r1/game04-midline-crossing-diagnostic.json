@@ -1,0 +1,96 @@
+{
+    "schemaVersion": 1,
+    "scene": "Assets/VirtualHand/Experiments/UpperLimbCore/NeuralifeUpperLimbLab.unity",
+    "side": "left",
+    "provenance": "Simulated wrist targets on the saved Elena rig; no measured participant or device input.",
+    "targetReferenceFrame": "FreeReference",
+    "singularRadialBandM": 0.004999999888241291,
+    "initialWristBodyM": {
+        "x": -0.16000011563301087,
+        "y": 0.17320522665977479,
+        "z": 0.28425332903862
+    },
+    "finalTargetXBodyM": 0.03999999910593033,
+    "finalActualWristBodyM": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "startsOnOwnSide": true,
+    "actualWristCrossedMidline": false,
+    "finalActualOnOppositeSide": false,
+    "commandCount": 1,
+    "acceptedCommandCount": 1,
+    "settledCommandCount": 0,
+    "elbowBranchFlipCount": 0,
+    "singularElbowRadialSampleCount": 0,
+    "nonMonotonicSettledTimestampCount": 0,
+    "minimumElbowRadialMagnitudeM": 0.0,
+    "minimumConsecutiveElbowRadialDot": 0.0,
+    "maximumElbowRadialStepDeg": 0.0,
+    "maximumActualToReachableEndpointResidualM": 0.0,
+    "maximumActualToRequestedTargetResidualM": 0.0,
+    "maximumActualToFkWristResidualM": 0.0,
+    "maximumAbsoluteUpperArmLengthDriftM": 0.0,
+    "maximumAbsoluteForearmLengthDriftM": 0.0,
+    "maximumOppositeSidePositionDriftM": 0.0,
+    "maximumOppositeSideRotationDriftDeg": 0.0,
+    "maximumActualWristOrientationErrorDeg": 0.0,
+    "expectedOtherSidePositionHoldM": 0.00009999999747378752,
+    "expectedOtherSideRotationHoldDeg": 0.009999999776482582,
+    "expectedActualToFkMaximumM": 0.0010000000474974514,
+    "expectedSegmentLengthMaximumDriftM": 0.0010000000474974514,
+    "expectedReachableEndpointResidualM": 0.02500000037252903,
+    "expectedRequestedTargetResidualM": 0.02500000037252903,
+    "expectedWristOrientationResidualDeg": 8.0,
+    "oppositeSideStayedFixed": true,
+    "passed": false,
+    "failureReason": "The actual bound arm did not settle on waypoint 0; error=''.",
+    "waypoints": [
+        {
+            "waypointIndex": 0,
+            "requestedWristBodyM": {
+                "x": -0.16000011563301087,
+                "y": 0.550000011920929,
+                "z": 0.41999998688697817
+            },
+            "commandAccepted": true,
+            "ikStatus": "BestEffort",
+            "settled": false,
+            "timestampS": 0.0,
+            "revision": 0,
+            "ikPositionResidualM": 0.025728091597557069,
+            "ikOrientationResidualDeg": 25.40751075744629,
+            "ikElbowPoleResidualM": 0.005829274654388428,
+            "shoulderBodyM": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "elbowBodyM": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "actualWristBodyM": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "elbowRadialMagnitudeM": 0.0,
+            "elbowRadialStepDeg": 0.0,
+            "actualToReachableEndpointResidualM": 0.0,
+            "actualToRequestedTargetResidualM": 0.0,
+            "actualToFkWristResidualM": 0.0,
+            "measuredUpperArmLengthM": 0.0,
+            "measuredForearmLengthM": 0.0,
+            "upperArmLengthDriftM": 0.0,
+            "forearmLengthDriftM": 0.0,
+            "actualWristOrientationErrorDeg": 0.0,
+            "oppositeElbowDriftM": 0.0,
+            "oppositeWristDriftM": 0.0,
+            "oppositeUpperRotationDriftDeg": 0.0,
+            "oppositeForearmRotationDriftDeg": 0.0
+        }
+    ]
+}

@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "projectCommit": "c661be6d08a7369454076e9020f8298d4c64bb64",
+  "sharedCoreCommit": "434b8f6ee7eb8cae3082c18e46334cc056ea43b5",
+  "scene": "Assets/VirtualHand/Experiments/UpperLimbCore/NeuralifeUpperLimbLab.unity",
+  "test": "Neuralife.VirtualHand.PlayTests.UpperLimbCorePlayModeTests.ActualLeftAndRightWristsCrossMidlineWithoutElbowBranchFlip",
+  "side": "Left",
+  "inputProvenance": "Synthetic software target; no measured participant, live sensor, or device.",
+  "waypointIndex": 0,
+  "commandAccepted": true,
+  "settled": false,
+  "settleFrameLimit": 1800,
+  "simulationElapsedSeconds": 0.9856681,
+  "initialWristBodyM": {
+    "z": 0.28425332903862,
+    "x": -0.160000115633011,
+    "y": 0.173205226659775
+  },
+  "requestedWristBodyM": {
+    "z": 0.41999995708465576,
+    "x": -0.160000115633011,
+    "y": 0.5499999523162842
+  },
+  "observedWristBodyMAfterLimit": {
+    "z": 0.29030749201774597,
+    "x": -0.15270951390266418,
+    "y": 0.1729014813899994
+  },
+  "observedWristTravelM": 0.009481456858377124,
+  "residualToRequestedTargetM": 0.39884401104149003,
+  "collisionMotionLimitedEventObserved": true,
+  "collisionStatus": "Contact",
+  "collisionStatusValue": 2,
+  "collisionMinimumClearanceM": -0.004996754229068756,
+  "interpretation": "The collision limiter intervened and the target did not settle in the test window. Longer simulation time and a collision-safe waypoint route must be separated in follow-up; this is an unresolved functional gap."
+}

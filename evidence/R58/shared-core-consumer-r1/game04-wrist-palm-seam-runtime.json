@@ -1,0 +1,88 @@
+{
+    "schemaVersion": 1,
+    "scene": "Assets/VirtualHand/Experiments/UpperLimbCore/NeuralifeUpperLimbLab.unity",
+    "provenance": "Simulated controller targets; no measured participant or device input.",
+    "positionalToleranceSource": "The serialized ElenaWristAligner tolerance on each actual hand instance.",
+    "rotationalToleranceSource": "10 degrees, matching the existing GLM-H06-021 MeasureAlignerChain software regression; not a clinical threshold.",
+    "bilateralTargetsAccepted": true,
+    "bilateralTargetsSettled": true,
+    "passed": true,
+    "left": {
+        "side": "Left",
+        "passed": true,
+        "code": "OK",
+        "detail": "actual aligner chain: positional seam 0.0000 m (tol 0.0200 m), rotational seam 0.71 deg (tol 10.00 deg)",
+        "solverAccepted": true,
+        "alignerAccepted": true,
+        "positionalResidualM": 0.0,
+        "rotationalResidualDeg": 0.7066489458084106,
+        "positionalToleranceM": 0.019999999552965165,
+        "rotationalToleranceDeg": 10.0,
+        "upperArmLengthM": 0.24599941074848176,
+        "forearmLengthM": 0.24242247641086579,
+        "measuredWristWorldM": {
+            "x": -0.16000010073184968,
+            "y": 1.2067599296569825,
+            "z": 0.21590125560760499
+        },
+        "fittedPalmLandmarkWorldM": {
+            "x": -0.16000010073184968,
+            "y": 1.2067599296569825,
+            "z": 0.21590125560760499
+        },
+        "shoulderPositionBodyM": {
+            "x": -0.17282424867153169,
+            "y": 0.4053070545196533,
+            "z": 0.20372293889522553
+        },
+        "measuredWristBodyM": {
+            "x": -0.16000010073184968,
+            "y": 0.18667161464691163,
+            "z": 0.3157719373703003
+        },
+        "solvedWristBodyM": {
+            "x": -0.16000010073184968,
+            "y": 0.18667161464691163,
+            "z": 0.3157719373703003
+        }
+    },
+    "right": {
+        "side": "Right",
+        "passed": true,
+        "code": "OK",
+        "detail": "actual aligner chain: positional seam 0.0000 m (tol 0.0200 m), rotational seam 0.71 deg (tol 10.00 deg)",
+        "solverAccepted": true,
+        "alignerAccepted": true,
+        "positionalResidualM": 1.4901161193847657e-8,
+        "rotationalResidualDeg": 0.7055404782295227,
+        "positionalToleranceM": 0.019999999552965165,
+        "rotationalToleranceDeg": 10.0,
+        "upperArmLengthM": 0.24599941074848176,
+        "forearmLengthM": 0.24242247641086579,
+        "measuredWristWorldM": {
+            "x": 0.16000010073184968,
+            "y": 1.2067599296569825,
+            "z": 0.21590125560760499
+        },
+        "fittedPalmLandmarkWorldM": {
+            "x": 0.16000008583068849,
+            "y": 1.2067599296569825,
+            "z": 0.21590125560760499
+        },
+        "shoulderPositionBodyM": {
+            "x": 0.17282424867153169,
+            "y": 0.4053070545196533,
+            "z": 0.20372293889522553
+        },
+        "measuredWristBodyM": {
+            "x": 0.16000010073184968,
+            "y": 0.18667161464691163,
+            "z": 0.3157719373703003
+        },
+        "solvedWristBodyM": {
+            "x": 0.16000010073184968,
+            "y": 0.18667161464691163,
+            "z": 0.3157719373703003
+        }
+    }
+}
