@@ -458,12 +458,14 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [UnityTest]
-        public IEnumerator TargetFollow_DrivesBones_InsideAppliedEnvelope()
+        public IEnumerator TargetFollow_PresentsOnly_UserMovesIndependently()
         {
-            // hour0045: the saved scene's motion must BE the constrained
-            // target — TargetFollowRunning drives the calibrated channel
-            // through SetControl toward TryGetExerciseTarget values, so
-            // the actual bone command stays inside the applied envelope.
+            // r8 (review hour0145 TARGET-ACTUAL): the target-follow run
+            // PRESENTS the envelope-constrained target only and NEVER
+            // drives lab.SetControl — the operator moves the actual bones
+            // through the accepted manual route independently, so the
+            // TARGET/ACTUAL comparison is honest. A frozen bone (no user
+            // action) is the negative control and fails the verdict.
             yield return OpenSavedScene();
 
             // calibrate + APPLY on the right: envelope 0.3..0.7 (oscillated)
@@ -478,39 +480,70 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(_calib.ApplyOperatorAction(),
                 Does.Contain("applied"));
 
-            // arm the target-follow run through the public seam
+            // arm the run and present a deterministic phase
             _calib.SetTargetFollowRunning(true);
 
-            // drive deterministic phase steps through the public seam and
-            // observe the REAL driven command at each step: every value
-            // stays inside the applied 0.3..0.7 envelope
-            float minCmd = 1f, maxCmd = 0f;
-            float[] phases = { 0f, 0.25f, 0.5f, 0.75f, 1f, 0.5f };
-            foreach (var ph in phases)
+            // FROZEN-BONE NEGATIVE CONTROL: the presented target moves but
+            // the run itself NEVER drives the hand — the lab command stays
+            // exactly what the CALIBRATION left it at (the last calibration
+            // command 0.7; presentation adds nothing), and with no user
+            // action since, the tracking verdict fails honestly
+            _calib.PresentTargetAtPhase(0.5f);
+            yield return null;
+            Assert.That(_calib.LastPresentedTargets.ContainsKey(4), Is.True,
+                "the presented target exists");
+            float cmdAfterPresent = _lab.GetControl(HandSide.Right, 4);
+            Assert.That(cmdAfterPresent, Is.EqualTo(0.7f).Within(0.01f),
+                "presentation does NOT touch the channel: the command is " +
+                "still the calibration leftover 0.7 (the user moves, " +
+                "not the run)");
+            // present a DIFFERENT phase: the command STILL does not move
+            _calib.PresentTargetAtPhase(0f);
+            yield return null;
+            Assert.That(_lab.GetControl(HandSide.Right, 4),
+                Is.EqualTo(cmdAfterPresent).Within(0.01f),
+                "the command is frozen across presented phases: only the " +
+                "user's own action moves it");
+            Assert.That(_calib.EvaluateTargetTracking(10f), Is.False,
+                "a frozen bone can never be on target (no ghost credit)");
+            StringAssert.Contains("0/1",
+                _calib.LastTrackingVerdict);
+
+            // USER DRIVES INDEPENDENTLY toward the presented target (the
+            // accepted manual route — the run stays presentation-only)
+            _lab.SetControl(HandSide.Right, 4, 0.5f);
+            yield return null;
+            yield return null;
+            bool onTarget = _calib.EvaluateTargetTracking(25f);
+            Assert.That(onTarget, Is.True,
+                "an independent user motion reaches the target (verdict: " +
+                _calib.LastTrackingVerdict + ")");
+
+            // the presented target swept the envelope (presentation range)
+            float minTarget = 1f, maxTarget = 0f;
+            foreach (var ph in new[] { 0f, 0.25f, 0.5f, 0.75f, 1f })
             {
                 _calib.PresentTargetAtPhase(ph);
-                float cmd = _lab.GetControl(HandSide.Right, 4);
-                if (cmd < minCmd) minCmd = cmd;
-                if (cmd > maxCmd) maxCmd = cmd;
-                Assert.That(cmd, Is.GreaterThanOrEqualTo(0.29f),
-                    "the driven command never leaves the applied " +
-                    "envelope min at phase " + ph);
-                Assert.That(cmd, Is.LessThanOrEqualTo(0.71f),
-                    "the driven command never leaves the applied " +
-                    "envelope max at phase " + ph);
+                var t = _calib.LastPresentedTargets;
+                if (t != null && t.TryGetValue(4, out var v4))
+                {
+                    minTarget = Mathf.Min(minTarget, v4);
+                    maxTarget = Mathf.Max(maxTarget, v4);
+                }
                 yield return null;
             }
-            Assert.That(maxCmd - minCmd, Is.GreaterThanOrEqualTo(0.3f),
-                "the driven command sweeps the envelope (observed " +
-                minCmd.ToString("0.000") + " to " +
-                maxCmd.ToString("0.000") + ")");
+            Assert.That(maxTarget - minTarget,
+                Is.GreaterThanOrEqualTo(0.3f),
+                "the PRESENTED target sweeps the applied envelope " +
+                "(observed " + minTarget.ToString("0.000") + " to " +
+                maxTarget.ToString("0.000") + ")");
             Assert.That(_calib.TargetFollowRunning, Is.True);
 
-            // the LEFT side was never calibrated nor armed: its command
-            // stays at rest (per-side independence through the real path)
+            // the LEFT side was never calibrated nor armed: presentation
+            // is per-side — the left command stays at rest
             Assert.That(_lab.GetControl(HandSide.Left, 4),
                 Is.EqualTo(0f).Within(0.01f),
-                "the un-armed left side is not driven");
+                "the un-armed left side is not presented nor driven");
 
             // disarm through the public seam
             _calib.SetTargetFollowRunning(false);
@@ -564,6 +597,19 @@ namespace Neuralife.VirtualHand.Tests
                 "the lab component's Update refreshed the live status");
             Assert.That(board.text, Does.Contain("idx-MCP"),
                 "the live per-channel values are on the scene board");
+
+            // r8 (review hour0145): the capture must show an ACTIVE
+            // target — arm target-follow and present a mid-sweep phase
+            // BEFORE the screenshot, so TARGET and tracking lines are on
+            // the board (not "target-follow off")
+            _calib.SetTargetFollowRunning(true);
+            _calib.PresentTargetAtPhase(0.5f);
+            yield return null;
+            yield return new WaitForSecondsRealtime(0.2f);
+            Assert.That(board.text, Does.Contain("TARGET idx-MCP (control 4)"),
+                "the presented target line is live on the board");
+            Assert.That(board.text, Does.Contain("tracking:"),
+                "the independent-movement verdict line is on the board");
 
             var rt = RenderTexture.GetTemporary(1024, 640, 24);
             var previousTarget = cam.targetTexture;

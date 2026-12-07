@@ -1,0 +1,18 @@
+{
+ "task": "GLM-H17-127",
+ "round": "r8",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "targeted-r8.xml",
+   "total": 12,
+   "passed": 12,
+   "failed": 0
+  }
+ ],
+ "notes": "r8 review closure (MSG-GLM-H17-127-R7-TARGET-ACTUAL-20261208): (1) TARGET/COMMAND SEPARATION - RunTargetFollow now PRESENTS the envelope-constrained target only (records LastPresentedTargets, advances the sweep phase) and NEVER calls lab.SetControl; the operator moves the actual Elena bones through the accepted manual route independently, so the TARGET vs ACTUAL comparison on the live board is a presented command against a genuinely independent user movement - no longer one command source chasing itself. (2) FROZEN-BONE NEGATIVE CONTROL - new EvaluateTargetTracking(tolDeg) checks each presented control's ACTUAL bone delta (linearly mapped through the calibrated cmd->bone range) against the presented target; a frozen bone scores 0/1 honestly ('user: move the hand to the target') and can never earn ghost credit; the test proves the lab channel stays frozen at the calibration leftover across presented phases (only the user's own SetControl moves it), then proves an independent user motion reaches the presented target. (3) VISIBLE ACTIVE TARGET - the CaptureScenePng test now arms target-follow and presents phase 0.5 BEFORE the screenshot, asserting the board shows 'TARGET idx-MCP (control 4)' and the new 'tracking:' verdict line (no more 'target-follow off' capture); scene.png regenerated with both real hands, live status, presented target and tracking verdict. (4) The r7 dynamic HookFist sweep, side-switch stop and TARGET/ACTUAL labeled lines are preserved unchanged. Suite 12/12 PlayMode green (Unity 2022.3.62f3c1 batchmode).",
+ "provenance": {
+  "softwareOutput": "virtual-hand simulation",
+  "patientMeasurement": "none"
+ }
+}

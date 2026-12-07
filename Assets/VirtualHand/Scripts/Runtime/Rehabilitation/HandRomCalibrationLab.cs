@@ -606,11 +606,79 @@ namespace Neuralife.VirtualHand.Rehabilitation
             RunTargetFollow();
         }
 
-        /// <summary>r6: the REAL consumer of the applied profile — every
-        /// frame, each calibrated control is driven through the accepted
-        /// HandJointLab.SetControl toward the envelope-constrained
-        /// exercise target. r7: the presented target is recorded each
-        /// frame so the display can show TARGET vs ACTUAL separately.</summary>
+        /// <summary>r8 (review hour0145): the USER-DRIVEN tracking verdict
+        /// for the presented target. The operator moves the actual bones
+        /// through the accepted manual route (HandJointLab.SetControl on
+        /// the DRIVER side is allowed — that is the user's own motion;
+        /// what the run itself must never do is drive the same hand it
+        /// presents targets for). Each calibrated control of the active
+        /// side is checked: the ACTUAL bone must have moved toward the
+        /// TARGET within tolerance. A frozen bone (no independent user
+        /// action) fails honestly — the negative control the review asks
+        /// for. Returns the fraction of checked controls whose actual
+        /// bone delta is within target ± tolDeg, and records the verdict
+        /// string for the live status.</summary>
+        public bool EvaluateTargetTracking(float tolDeg = 10f)
+        {
+            if (lab == null || _lastPresentedTargets == null ||
+                _lastPresentedTargets.Count == 0)
+            {
+                LastTrackingVerdict = "no target presented";
+                return false;
+            }
+            int hits = 0, checkedControls = 0;
+            foreach (var kv in _lastPresentedTargets)
+            {
+                if (!HandJointLab.TryGetFlexionChannel(kv.Key, out int ch))
+                    continue;
+                var reading = lab.ReadDrivenJoint(OperatorSide, ch);
+                if (!reading.Valid) continue;
+                checkedControls++;
+                // expected bone delta for the presented command value:
+                // linear through the calibrated cmd->bone range when the
+                // profile bounds exist, else the raw value is already the
+                // normalized command and the bone scale is unknown — the
+                // check then requires the bone to have MOVED (non-frozen)
+                float targetCmd = kv.Value;
+                float boneRange = 90f;
+                if (AppliedProfileFor(OperatorSide) is RehabExerciseProfile p &&
+                    _cmdMins.TryGetValue((OperatorSide, kv.Key), out float cMin) &&
+                    _cmdMaxs.TryGetValue((OperatorSide, kv.Key), out float cMax) &&
+                    _boneMins.TryGetValue((OperatorSide, kv.Key), out float bMin) &&
+                    _boneMaxs.TryGetValue((OperatorSide, kv.Key), out float bMax) &&
+                    cMax > cMin)
+                {
+                    float frac = Mathf.InverseLerp(cMin, cMax, targetCmd);
+                    float bone = Mathf.Lerp(bMin, bMax, frac);
+                    boneRange = bone;
+                }
+                else
+                {
+                    boneRange = targetCmd * 90f;
+                }
+                if (Mathf.Abs(reading.DeltaDeg - boneRange) <= tolDeg)
+                    hits++;
+            }
+            bool all = checkedControls > 0 && hits == checkedControls;
+            LastTrackingVerdict = "tracking " + hits + "/" + checkedControls +
+                " controls within " + tolDeg.ToString("0.#") + " deg" +
+                (all ? " (on target)" : " (user: move the hand to the target)");
+            return all;
+        }
+
+        /// <summary>r8: the last EvaluateTargetTracking verdict line for
+        /// the live status.</summary>
+        public string LastTrackingVerdict { get; private set; } = string.Empty;
+
+        /// <summary>r6: the REAL consumer of the applied profile. r8
+        /// (review hour0145 TARGET-ACTUAL): the run PRESENTS the target
+        /// only — it NEVER drives lab.SetControl. The operator (user or
+        /// test) moves the actual bones through the accepted manual
+        /// route independently, so the TARGET vs ACTUAL comparison on the
+        /// display compares a presented command against a genuinely
+        /// independent movement instead of one command source chasing
+        /// itself. A frozen bone simply reads as no ACTUAL progress —
+        /// which is the honest negative control.</summary>
         void RunTargetFollow()
         {
             if (lab == null) return;
@@ -618,10 +686,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     out var targets, out _))
                 return;
             _lastPresentedTargets = new Dictionary<int, float>(targets);
-            foreach (var kv in targets)
-            {
-                lab.SetControl(OperatorSide, kv.Key, kv.Value);
-            }
+            // r8: presentation ONLY. No lab.SetControl here.
             // a slow visible sweep (30 s per full cycle) so the operator
             // sees the constrained motion in the saved scene
             _targetPhase += Time.deltaTime / TargetSweepSeconds;
@@ -713,6 +778,11 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     System.Globalization.CultureInfo.InvariantCulture) +
                   " (envelope-bounded)"
                 : "TARGET idx-MCP: not presenting (target-follow off)";
+            // r8: the independent-movement verdict — the presented target
+            // versus the user's own bone motion (command never scores)
+            string trackingLine = string.IsNullOrEmpty(LastTrackingVerdict)
+                ? "tracking: not evaluated yet"
+                : "tracking: " + LastTrackingVerdict;
             float actual = jointBoneDelta(side);
             string actualLine = "ACTUAL idx-MCP bone: " +
                 actual.ToString("0.0", System.Globalization
@@ -724,6 +794,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
                    appliedLine + "\n" +
                    targetLine + "\n" +
                    actualLine + "\n" +
+                   trackingLine + "\n" +
                    "last: " + OperatorStatus;
         }
 
