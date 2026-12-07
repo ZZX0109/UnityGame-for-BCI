@@ -29,6 +29,13 @@ namespace Neuralife.UpperLimbMetricsLab.Tests
             public Quaternion shoulderWorldRotation;
             public Quaternion elbowWorldRotation;
             public Quaternion wristWorldRotation;
+            public Vector3 shoulderBodyM;
+            public Vector3 elbowBodyM;
+            public Vector3 wristBodyM;
+            public Quaternion shoulderBodyRotation;
+            public Quaternion elbowBodyRotation;
+            public Quaternion wristBodyRotation;
+            public UpperLimbJointAngles jointAngles;
         }
 
         [System.Serializable]
@@ -49,16 +56,23 @@ namespace Neuralife.UpperLimbMetricsLab.Tests
             public float shoulderRotationChangeDeg;
             public float elbowRotationChangeDeg;
             public float wristRotationChangeDeg;
+            public float shoulderBodyDisplacementM;
+            public float elbowBodyDisplacementM;
+            public float wristBodyDisplacementM;
+            public float shoulderBodyRotationChangeDeg;
+            public float elbowBodyRotationChangeDeg;
+            public float wristBodyRotationChangeDeg;
+            public float maximumJointAngleChangeDeg;
             public float maximumAllowedRotationChangeDeg;
         }
 
         [System.Serializable]
         public sealed class NonTargetMotionReport
         {
-            public int schemaVersion = 2;
+            public int schemaVersion = 3;
             public string environment = "Unity software simulation using the saved Game03 body; not human motion or clinical evidence.";
-            public string frame = "World-space Transform positions in metres and quaternion angles in degrees.";
-            public string thresholdPolicy = "Software-only crosstalk bounds: 5 mm endpoint displacement and a per-joint angular bound derived from the same 5 mm tolerance and calibrated full-arm reach; no clinical interpretation.";
+            public string frame = "World- and body-space Transform positions in metres, quaternion angles in degrees, and admitted runtime joint angles in degrees.";
+            public string thresholdPolicy = "Both arms must remain within 0.01 degrees of their goals with joint speed below 0.05 degrees/second for three consecutive frames before crosstalk measurement. World-space allowance is 5 mm; body-space endpoint allowance is 1 mm; body-space angular allowance is 0.05 degrees; joint-state allowance is 0.01 degrees. Engineering tolerances only, no clinical interpretation.";
             public List<NonTargetMotionObservation> observations = new List<NonTargetMotionObservation>();
         }
 
@@ -104,7 +118,7 @@ namespace Neuralife.UpperLimbMetricsLab.Tests
             StreetTrackedHands trackedHands = binding.BodyInstance.GetComponentInChildren<StreetTrackedHands>(true);
             if (!trackedHands)
             {
-                var trackedHandsHost = new GameObject("R83 tracked-hands shared-runtime integration");
+                var trackedHandsHost = new GameObject("R84 tracked-hands shared-runtime integration");
                 trackedHandsHost.transform.SetParent(binding.BodyInstance.transform, false);
                 trackedHands = trackedHandsHost.AddComponent<StreetTrackedHands>();
                 trackedHands.Bind(body, controller.bodySpace ? controller.bodySpace : body.transform);
@@ -119,7 +133,7 @@ namespace Neuralife.UpperLimbMetricsLab.Tests
             Assert.Greater(rightGeometry.upperArmLengthM, 0f);
             Assert.Greater(rightGeometry.forearmLengthM, 0f);
 
-            const string wristWorldProbeSourceId = "R83.PlayMode.WorldWristProbe";
+            const string wristWorldProbeSourceId = "R84.PlayMode.WorldWristProbe";
             const string postureSourceId = "Neuralife.FullBodyPoseController.Posture";
             string initialPoseName = body.CurrentPoseName;
             controller.CancelMotion();
@@ -193,35 +207,39 @@ namespace Neuralife.UpperLimbMetricsLab.Tests
             Assert.IsTrue(lab.TrySetSelectedHandChannel(0, 0.75f), lab.Status);
             for (int frame = 0; frame < 5; frame++) yield return null;
 
-            yield return WaitForSettled(controller, SeatedHandSide.Left, 240);
-            yield return WaitForSettled(controller, SeatedHandSide.Right, 240);
+            yield return WaitForBothSidesSettled(controller, 240);
             for (int frame = 0; frame < 2; frame++) yield return null;
 
             Assert.IsTrue(recorder.StartRecording(), recorder.LastError);
             NonTargetMotionReport nonTargetReport = new NonTargetMotionReport();
             Assert.IsTrue(lab.TrySetSelection(UpperLimbTaskLabSelection.Left));
-            ArmTransformSnapshot rightBeforeLeftInput = CaptureArm(body, SeatedHandSide.Right);
+            yield return WaitForBothSidesSettled(controller, 240);
+            ArmTransformSnapshot rightBeforeLeftInput = CaptureArm(body, controller, SeatedHandSide.Right);
             float leftInputStartS = Time.time;
             Assert.IsTrue(lab.TryMoveTargetWorld(SeatedHandSide.Left,
                 lab.LeftTarget.position + controller.bodySpace.forward * 0.015f), lab.Status);
             Assert.IsTrue(lab.TryReachSelectedTarget(), lab.Status);
-            yield return WaitForSettled(controller, SeatedHandSide.Left, 240);
+            yield return WaitForBothSidesSettled(controller, 240);
             nonTargetReport.observations.Add(MeasureNonTargetMotion(
                 SeatedHandSide.Left, SeatedHandSide.Right, body, rightBeforeLeftInput,
-                CaptureArm(body, SeatedHandSide.Right), leftInputStartS, Time.time));
+                CaptureArm(body, controller, SeatedHandSide.Right), leftInputStartS, Time.time));
 
             Assert.IsTrue(lab.TrySetSelection(UpperLimbTaskLabSelection.Right));
-            ArmTransformSnapshot leftBeforeRightInput = CaptureArm(body, SeatedHandSide.Left);
+            yield return WaitForBothSidesSettled(controller, 240);
+            ArmTransformSnapshot leftBeforeRightInput = CaptureArm(body, controller, SeatedHandSide.Left);
             float rightInputStartS = Time.time;
             Assert.IsTrue(lab.TryMoveTargetWorld(SeatedHandSide.Right,
                 lab.RightTarget.position + controller.bodySpace.forward * 0.015f), lab.Status);
             Assert.IsTrue(lab.TryReachSelectedTarget(), lab.Status);
-            yield return WaitForSettled(controller, SeatedHandSide.Right, 240);
+            yield return WaitForBothSidesSettled(controller, 240);
             nonTargetReport.observations.Add(MeasureNonTargetMotion(
                 SeatedHandSide.Right, SeatedHandSide.Left, body, leftBeforeRightInput,
-                CaptureArm(body, SeatedHandSide.Left), rightInputStartS, Time.time));
+                CaptureArm(body, controller, SeatedHandSide.Left), rightInputStartS, Time.time));
 
             const float maximumNonTargetArmDriftM = 0.005f;
+            const float maximumNonTargetBodySpaceDriftM = 0.001f;
+            const float maximumNonTargetBodySpaceRotationDeg = 0.05f;
+            const float maximumNonTargetJointStateChangeDeg = 0.01f;
             for (int i = 0; i < nonTargetReport.observations.Count; i++)
             {
                 NonTargetMotionObservation observation = nonTargetReport.observations[i];
@@ -248,6 +266,20 @@ namespace Neuralife.UpperLimbMetricsLab.Tests
                 Assert.LessOrEqual(observation.wristRotationChangeDeg,
                     observation.maximumAllowedRotationChangeDeg,
                     observation.measuredNonTargetSide + " wrist rotated beyond the 5 mm reach-equivalent software bound.");
+                Assert.LessOrEqual(observation.shoulderBodyDisplacementM, maximumNonTargetBodySpaceDriftM,
+                    observation.measuredNonTargetSide + " shoulder moved in body space during single-side target input.");
+                Assert.LessOrEqual(observation.elbowBodyDisplacementM, maximumNonTargetBodySpaceDriftM,
+                    observation.measuredNonTargetSide + " elbow moved in body space during single-side target input.");
+                Assert.LessOrEqual(observation.wristBodyDisplacementM, maximumNonTargetBodySpaceDriftM,
+                    observation.measuredNonTargetSide + " wrist moved in body space during single-side target input.");
+                Assert.LessOrEqual(observation.shoulderBodyRotationChangeDeg, maximumNonTargetBodySpaceRotationDeg,
+                    observation.measuredNonTargetSide + " shoulder rotated in body space during single-side target input.");
+                Assert.LessOrEqual(observation.elbowBodyRotationChangeDeg, maximumNonTargetBodySpaceRotationDeg,
+                    observation.measuredNonTargetSide + " elbow rotated in body space during single-side target input.");
+                Assert.LessOrEqual(observation.wristBodyRotationChangeDeg, maximumNonTargetBodySpaceRotationDeg,
+                    observation.measuredNonTargetSide + " wrist rotated in body space during single-side target input.");
+                Assert.LessOrEqual(observation.maximumJointAngleChangeDeg, maximumNonTargetJointStateChangeDeg,
+                    observation.measuredNonTargetSide + " runtime joint state changed during single-side target input.");
             }
             for (int frame = 0; frame < 3; frame++) yield return null;
 
@@ -280,7 +312,7 @@ namespace Neuralife.UpperLimbMetricsLab.Tests
             Assert.Greater(document.rightSeated.sampleCount, 0, "Right seated-posture samples are missing.");
             Assert.Greater(document.rightStanding.sampleCount, 0, "Right standing-posture samples are missing.");
             Assert.AreEqual(2, nonTargetReport.observations.Count);
-            Assert.AreEqual(2, nonTargetReport.schemaVersion);
+            Assert.AreEqual(3, nonTargetReport.schemaVersion);
             Assert.IsTrue(AllNonTargetMetricsFinite(nonTargetReport),
                 "Single-side input produced a non-finite non-target arm displacement observation.");
             Assert.Greater(document.left.elbowPoleContinuityPairCount, 0,
@@ -332,8 +364,8 @@ namespace Neuralife.UpperLimbMetricsLab.Tests
             Assert.AreEqual(4, checkedBoundarySamples,
                 "Same-frame transform coherence must be checked for both sides across both posture transitions.");
 
-            Assert.AreEqual(6, document.schemaVersion);
-            string evidenceDirectory = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "evidence", "R83"));
+            Assert.AreEqual(7, document.schemaVersion);
+            string evidenceDirectory = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "evidence", "R84"));
             Directory.CreateDirectory(evidenceDirectory);
             string evidencePath = Path.Combine(evidenceDirectory, "runtime-metrics.json");
             Assert.IsTrue(recorder.WriteJson(evidencePath, out string writeError), writeError);
@@ -345,11 +377,13 @@ namespace Neuralife.UpperLimbMetricsLab.Tests
             Assert.Greater(new FileInfo(nonTargetPath).Length, 1000);
         }
 
-        static ArmTransformSnapshot CaptureArm(FullBodyPoseController body, SeatedHandSide side)
+        static ArmTransformSnapshot CaptureArm(
+            FullBodyPoseController body, BilateralUpperLimbController controller, SeatedHandSide side)
         {
             Transform shoulder = side == SeatedHandSide.Left ? body.leftUpperArm : body.rightUpperArm;
             Transform elbow = side == SeatedHandSide.Left ? body.leftElbow : body.rightElbow;
             Transform wrist = side == SeatedHandSide.Left ? body.leftWrist : body.rightWrist;
+            Transform bodySpace = body.bodySpace ? body.bodySpace : body.transform;
             return new ArmTransformSnapshot
             {
                 shoulderWorldM = shoulder.position,
@@ -357,13 +391,21 @@ namespace Neuralife.UpperLimbMetricsLab.Tests
                 wristWorldM = wrist.position,
                 shoulderWorldRotation = shoulder.rotation,
                 elbowWorldRotation = elbow.rotation,
-                wristWorldRotation = wrist.rotation
+                wristWorldRotation = wrist.rotation,
+                shoulderBodyM = bodySpace.InverseTransformPoint(shoulder.position),
+                elbowBodyM = bodySpace.InverseTransformPoint(elbow.position),
+                wristBodyM = bodySpace.InverseTransformPoint(wrist.position),
+                shoulderBodyRotation = Quaternion.Inverse(bodySpace.rotation) * shoulder.rotation,
+                elbowBodyRotation = Quaternion.Inverse(bodySpace.rotation) * elbow.rotation,
+                wristBodyRotation = Quaternion.Inverse(bodySpace.rotation) * wrist.rotation,
+                jointAngles = side == SeatedHandSide.Left ? controller.LeftCurrent : controller.RightCurrent
             };
         }
 
         static NonTargetMotionObservation MeasureNonTargetMotion(
             SeatedHandSide drivenSide, SeatedHandSide nonTargetSide, FullBodyPoseController body,
-            ArmTransformSnapshot start, ArmTransformSnapshot end, float startTimeS, float endTimeS)
+            ArmTransformSnapshot start, ArmTransformSnapshot end,
+            float startTimeS, float endTimeS)
         {
             return new NonTargetMotionObservation
             {
@@ -381,8 +423,23 @@ namespace Neuralife.UpperLimbMetricsLab.Tests
                 wristDisplacementM = Vector3.Distance(start.wristWorldM, end.wristWorldM),
                 shoulderRotationChangeDeg = Quaternion.Angle(start.shoulderWorldRotation, end.shoulderWorldRotation),
                 elbowRotationChangeDeg = Quaternion.Angle(start.elbowWorldRotation, end.elbowWorldRotation),
-                wristRotationChangeDeg = Quaternion.Angle(start.wristWorldRotation, end.wristWorldRotation)
+                wristRotationChangeDeg = Quaternion.Angle(start.wristWorldRotation, end.wristWorldRotation),
+                shoulderBodyDisplacementM = Vector3.Distance(start.shoulderBodyM, end.shoulderBodyM),
+                elbowBodyDisplacementM = Vector3.Distance(start.elbowBodyM, end.elbowBodyM),
+                wristBodyDisplacementM = Vector3.Distance(start.wristBodyM, end.wristBodyM),
+                shoulderBodyRotationChangeDeg = Quaternion.Angle(start.shoulderBodyRotation, end.shoulderBodyRotation),
+                elbowBodyRotationChangeDeg = Quaternion.Angle(start.elbowBodyRotation, end.elbowBodyRotation),
+                wristBodyRotationChangeDeg = Quaternion.Angle(start.wristBodyRotation, end.wristBodyRotation),
+                maximumJointAngleChangeDeg = MaximumJointAngleDifference(start.jointAngles, end.jointAngles)
             };
+        }
+
+        static float MaximumJointAngleDifference(UpperLimbJointAngles a, UpperLimbJointAngles b)
+        {
+            float maximum = 0f;
+            for (int i = 0; i < 10; i++)
+                maximum = Mathf.Max(maximum, Mathf.Abs(a.Get(i) - b.Get(i)));
+            return maximum;
         }
 
         static bool AllNonTargetMetricsFinite(NonTargetMotionReport report)
@@ -398,6 +455,13 @@ namespace Neuralife.UpperLimbMetricsLab.Tests
                     !UpperLimbMetricMath.IsFinite(sample.shoulderRotationChangeDeg) ||
                     !UpperLimbMetricMath.IsFinite(sample.elbowRotationChangeDeg) ||
                     !UpperLimbMetricMath.IsFinite(sample.wristRotationChangeDeg) ||
+                    !UpperLimbMetricMath.IsFinite(sample.shoulderBodyDisplacementM) ||
+                    !UpperLimbMetricMath.IsFinite(sample.elbowBodyDisplacementM) ||
+                    !UpperLimbMetricMath.IsFinite(sample.wristBodyDisplacementM) ||
+                    !UpperLimbMetricMath.IsFinite(sample.shoulderBodyRotationChangeDeg) ||
+                    !UpperLimbMetricMath.IsFinite(sample.elbowBodyRotationChangeDeg) ||
+                    !UpperLimbMetricMath.IsFinite(sample.wristBodyRotationChangeDeg) ||
+                    !UpperLimbMetricMath.IsFinite(sample.maximumJointAngleChangeDeg) ||
                     !UpperLimbMetricMath.IsFinite(sample.maximumAllowedRotationChangeDeg) ||
                     sample.maximumAllowedRotationChangeDeg <= 0f ||
                     !UpperLimbMetricMath.IsFinite(sample.start.shoulderWorldM) ||
@@ -409,9 +473,23 @@ namespace Neuralife.UpperLimbMetricsLab.Tests
                     !UpperLimbMetricMath.IsFinite(sample.start.shoulderWorldRotation) ||
                     !UpperLimbMetricMath.IsFinite(sample.start.elbowWorldRotation) ||
                     !UpperLimbMetricMath.IsFinite(sample.start.wristWorldRotation) ||
+                    !UpperLimbMetricMath.IsFinite(sample.start.shoulderBodyM) ||
+                    !UpperLimbMetricMath.IsFinite(sample.start.elbowBodyM) ||
+                    !UpperLimbMetricMath.IsFinite(sample.start.wristBodyM) ||
+                    !UpperLimbMetricMath.IsFinite(sample.start.shoulderBodyRotation) ||
+                    !UpperLimbMetricMath.IsFinite(sample.start.elbowBodyRotation) ||
+                    !UpperLimbMetricMath.IsFinite(sample.start.wristBodyRotation) ||
+                    !sample.start.jointAngles.IsFinite ||
                     !UpperLimbMetricMath.IsFinite(sample.end.shoulderWorldRotation) ||
                     !UpperLimbMetricMath.IsFinite(sample.end.elbowWorldRotation) ||
-                    !UpperLimbMetricMath.IsFinite(sample.end.wristWorldRotation))
+                    !UpperLimbMetricMath.IsFinite(sample.end.wristWorldRotation) ||
+                    !UpperLimbMetricMath.IsFinite(sample.end.shoulderBodyM) ||
+                    !UpperLimbMetricMath.IsFinite(sample.end.elbowBodyM) ||
+                    !UpperLimbMetricMath.IsFinite(sample.end.wristBodyM) ||
+                    !UpperLimbMetricMath.IsFinite(sample.end.shoulderBodyRotation) ||
+                    !UpperLimbMetricMath.IsFinite(sample.end.elbowBodyRotation) ||
+                    !UpperLimbMetricMath.IsFinite(sample.end.wristBodyRotation) ||
+                    !sample.end.jointAngles.IsFinite)
                     return false;
             }
             return true;
@@ -534,18 +612,46 @@ namespace Neuralife.UpperLimbMetricsLab.Tests
                 current.timestampS.ToString("F6") + ".");
         }
 
-        static IEnumerator WaitForSettled(BilateralUpperLimbController controller, SeatedHandSide side, int maxFrames)
+        static IEnumerator WaitForBothSidesSettled(BilateralUpperLimbController controller, int maxFrames)
         {
+            const float maximumJointErrorDeg = 0.01f;
+            const float maximumJointSpeedDegPerSecond = 0.05f;
+            const int requiredStableFrames = 3;
+            int stableFrames = 0;
             for (int frame = 0; frame < maxFrames; frame++)
             {
-                UpperLimbJointAngles current = side == SeatedHandSide.Left
-                    ? controller.LeftCurrent : controller.RightCurrent;
-                UpperLimbJointAngles goal = side == SeatedHandSide.Left
-                    ? controller.leftTarget : controller.rightTarget;
-                if (current.ApproximatelyEquals(goal, 0.5f)) yield break;
+                bool leftStable = IsSettled(controller.LeftCurrent, controller.leftTarget,
+                    controller.LeftFrame.jointVelocityDegS, maximumJointErrorDeg,
+                    maximumJointSpeedDegPerSecond);
+                bool rightStable = IsSettled(controller.RightCurrent, controller.rightTarget,
+                    controller.RightFrame.jointVelocityDegS, maximumJointErrorDeg,
+                    maximumJointSpeedDegPerSecond);
+                if (leftStable && rightStable)
+                {
+                    stableFrames++;
+                    if (stableFrames >= requiredStableFrames) yield break;
+                }
+                else
+                {
+                    stableFrames = 0;
+                }
                 yield return null;
             }
-            Assert.Fail(side + " arm did not settle at the configured software target.");
+            Assert.Fail("Both arms did not remain settled at their configured software targets.");
+        }
+
+        static bool IsSettled(
+            UpperLimbJointAngles current, UpperLimbJointAngles goal,
+            UpperLimbJointAngles velocity, float maximumErrorDeg,
+            float maximumSpeedDegPerSecond)
+        {
+            for (int i = 0; i < 10; i++)
+            {
+                if (Mathf.Abs(current.Get(i) - goal.Get(i)) > maximumErrorDeg ||
+                    Mathf.Abs(velocity.Get(i)) > maximumSpeedDegPerSecond)
+                    return false;
+            }
+            return true;
         }
     }
 }

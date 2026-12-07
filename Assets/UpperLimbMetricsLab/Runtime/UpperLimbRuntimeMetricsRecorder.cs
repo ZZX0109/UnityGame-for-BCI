@@ -130,16 +130,17 @@ namespace Neuralife.UpperLimbMetricsLab
         [Serializable]
         public sealed class SessionDocument
         {
-            public int schemaVersion = 6;
+            public int schemaVersion = 7;
             public string baselineCommit = CandidateBaseCommit;
             public string rigSceneBaselineCommit = RigSceneBaselineCommit;
-            public string collectorVersion = "R83 posture and bilateral continuity verification";
+            public string collectorVersion = "R84 bilateral joint-state isolation verification";
             public string scenePath = "Assets/UpperLimbMetricsLab/Scenes/UpperLimbMetricsLab.unity";
             public string environment = "Unity software simulation using the saved Game03 body and existing Game04 hand route; not human motion or clinical evidence.";
             public string startedUtc;
             public string stoppedUtc;
             public string timebase = "UpperLimbMotionFrame.timestampS (controller simulation time, seconds).";
             public string thresholdPolicy = "World-space dynamics and applied joint rates are reported; configured joint limits are captured. No clinical interpretation.";
+            public string postureSegmentPolicy = "Segment boundaries follow seated versus standing state; bodyPoseName is recorded separately and does not create an extra posture boundary.";
             public float configuredMaximumJointSpeedDegPerSecond;
             public float configuredMaximumJointAccelerationDegPerSecondSquared;
             public int invalidFrameCount;
@@ -193,7 +194,6 @@ namespace Neuralife.UpperLimbMetricsLab
         string _exportStatus = string.Empty;
         bool _hasPreviousPostureState;
         bool _previousSeatedPosture;
-        string _previousBodyPoseName = string.Empty;
         int _postureSegmentIndex;
 
         public bool IsReady => _bound && _controller && _controller.IsReady;
@@ -285,7 +285,6 @@ namespace Neuralife.UpperLimbMetricsLab
             _droppedFrameCount = 0;
             _hasPreviousPostureState = false;
             _previousSeatedPosture = false;
-            _previousBodyPoseName = string.Empty;
             _postureSegmentIndex = 0;
             _startedUtc = DateTime.UtcNow.ToString("o");
             _stoppedUtc = string.Empty;
@@ -415,12 +414,11 @@ namespace Neuralife.UpperLimbMetricsLab
                 _postureSegmentIndex = 0;
                 _hasPreviousPostureState = true;
             }
-            else if (_previousSeatedPosture != seatedPosture || _previousBodyPoseName != bodyPoseName)
+            else if (_previousSeatedPosture != seatedPosture)
             {
                 _postureSegmentIndex++;
             }
             _previousSeatedPosture = seatedPosture;
-            _previousBodyPoseName = bodyPoseName;
             bool postureBoundarySample = rig.previousPostureSegmentIndex >= 0 &&
                                          rig.previousPostureSegmentIndex != _postureSegmentIndex;
 
@@ -635,9 +633,9 @@ namespace Neuralife.UpperLimbMetricsLab
         static string DefaultOutputPath()
         {
 #if UNITY_EDITOR
-            return Path.GetFullPath(Path.Combine(Application.dataPath, "..", "evidence", "R83", "runtime-metrics.json"));
+            return Path.GetFullPath(Path.Combine(Application.dataPath, "..", "evidence", "R84", "runtime-metrics.json"));
 #else
-            return Path.Combine(Application.persistentDataPath, "R83", "runtime-metrics.json");
+            return Path.Combine(Application.persistentDataPath, "R84", "runtime-metrics.json");
 #endif
         }
 
