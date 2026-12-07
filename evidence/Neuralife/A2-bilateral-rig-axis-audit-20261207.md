@@ -43,6 +43,8 @@ Native profile 有 20 个不同 control 值、21 条 ControlBinding 记录。骨
 | 18 | 小指 DIP 屈曲 | `pinky_Ctrl_03.R_040`, `pinky_03.R_043`, `pinky_tip.R_047` | 各骨的 Native clip delta |
 | 19 | 小指展开/内收 | `pinky_01.R_041` | 实例掌平面与相邻指方向求轴 |
 
+另有一个非 20 通道的辅助映射：`hand.R.001_011` 使用控制号 `-2`，由食指/中指/无名指/小指 MCP 通道 4、8、12、16 的平均值驱动。它不是可独立设置的掌弓输入。
+
 ## Native 屈曲轴
 
 下表对所有由 0–2、4–6、8–10、12–14、16–18 映射的非中性 clip bone 计算 `qDelta = inverse(openLocal) * closedLocal`，并按最短角度解取单位轴。轴分量无量纲；角度是 profile open→closed delta，单位为度。左手复用相同 profile 和骨骼本地 delta；因左 prefab 根 X 缩放为负，实际左手世界轴会随镜像层级、腕姿态和父骨姿态改变。表格没有把静态 profile 轴冒称为真人或运行时世界轴。
@@ -82,7 +84,7 @@ Native profile 有 20 个不同 control 值、21 条 ControlBinding 记录。骨
 
 - 现有 `FirstPersonPrefabTests.BothAnatomicalWristsReachTheirGripPosesInAHostWithoutTheDemo` 检查左右 `IsMirrored`、腕部目标位置及掌横向方向；该源测试不逐通道比较两侧的旋转误差。
 - 已有 A2 定向 PlayMode 证据使用合成追踪，证明左食指 PIP 与右中指 PIP 可经既有 Provider→Host→Router→Driver 链分别驱动实际 Elena 骨骼；它不证明真人测量或两侧所有旋转轴校准。
-- `HandRigDriver.NativeFlexControlForName` 还将未单独映射、但 profile 有动画 delta 的 `hand.R.001_011` 掌部骨骼设为 `-3`，由 15 个屈曲通道的平均值驱动。掌部骨骼没有独立输入通道；非目标骨位移仍需逐帧量化。Driver 在公共所有权冻结中，本轮不改它。
+- 当前 profile 中 `hand.R.001_011` 掌部骨骼映射到 `-2`，由通道 4、8、12、16 的平均值驱动。掌部骨骼没有独立输入通道，不能据此声称存在独立掌弓控制；非目标骨位移仍需逐帧量化。`-3` 是代码对未识别动画骨的全局屈曲回退值，本 profile 的非中性骨未使用它。Driver 在公共所有权冻结中，本轮不改它。
 - Unity 管理器当前为 `SAFE_STOP`，未运行本审计新增的测试、构建或实际 Elena 场景，因此此静态对账不替代 EditMode/PlayMode XML 或双手运行证据。
 
 ## 文件哈希
