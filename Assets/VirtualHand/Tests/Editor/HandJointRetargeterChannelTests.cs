@@ -163,6 +163,42 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void FillIndependentControls_PreservesFallbackWhenPalmFrameIsUnavailable()
+        {
+            int frame = 0;
+            foreach (bool mirrored in new[] { false, true })
+            {
+                var poses = StraightHand(mirrored);
+                var validity = AllValid();
+                var indexChain = new[]
+                {
+                    TrackedJoint.IndexMetacarpal, TrackedJoint.IndexProximal,
+                    TrackedJoint.IndexIntermediate, TrackedJoint.IndexDistal,
+                    TrackedJoint.IndexTip
+                };
+                float angle = mirrored ? -8f : 8f;
+                RotateTail(poses, indexChain, 1, Vector3.forward, angle);
+                validity[(int)TrackedJoint.Palm] = false;
+                validity[(int)TrackedJoint.Wrist] = false;
+
+                var fallback = new float[20];
+                for (int channel = 0; channel < fallback.Length; channel++)
+                    fallback[channel] = (channel + 1) / 25f;
+                var controls = new float[20];
+                var legacyControls = new float[20];
+                HandJointRetargeter.FillIndependentControls(controls, poses, validity,
+                                                            fallback, maxSpreadAngleDeg: 20f);
+                HandJointRetargeter.FillControls(legacyControls, poses, validity, fallback);
+                WriteTrace("palm_frame_unavailable", mirrored ? "left_mirrored" : "right_reference",
+                           frame++, "index_splay_without_palm_or_wrist", 4, angle, "deg",
+                           poses, validity, legacyControls, controls);
+
+                CollectionAssert.AreEqual(fallback, controls,
+                    "without a signed palm reference, the independent candidate must preserve the last accepted channel state");
+            }
+        }
+
+        [Test]
         public void FillIndependentControls_ThumbOppositionUsesSignedCenteredRangeForBothHands()
         {
             int frame = 0;

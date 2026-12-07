@@ -353,9 +353,9 @@ namespace Neuralife.VirtualHand
         /// <summary>
         /// Candidate mapping that derives each flexion channel independently
         /// from adjacent tracked segment positions, and centers spread and
-        /// opposition controls at 0.5. When a palm frame is available, flexion
-        /// is signed around its estimated bend axis; without one, the geometric
-        /// bend magnitude is used. It is opt-in until same-input physical
+        /// opposition controls at 0.5. Flexion is measured only when a palm
+        /// frame can separate curl from lateral splay; otherwise the caller's
+        /// fallback values are preserved. It is opt-in until same-input physical
         /// interaction comparisons pass the project's acceptance suite.
         /// </summary>
         public static void FillIndependentControls(float[] destination, Pose[] joints, bool[] validity,
@@ -464,6 +464,9 @@ namespace Neuralife.VirtualHand
                                                out float value)
         {
             value = 0f;
+            if (!hasPalmNormal)
+                return false;
+
             if (!TryGetPosition(joints, validity, previous, out var p0) ||
                 !TryGetPosition(joints, validity, vertex, out var p1) ||
                 !TryGetPosition(joints, validity, next, out var p2))
@@ -477,25 +480,19 @@ namespace Neuralife.VirtualHand
 
             incoming.Normalize();
             outgoing.Normalize();
-            float angle;
-            if (hasPalmNormal)
-            {
-                Vector3 flexionAxis = Vector3.Cross(palmNormal, incoming);
-                if (flexionAxis.sqrMagnitude < 1e-10f || !IsFinite(flexionAxis))
-                    return false;
-                flexionAxis.Normalize();
+            Vector3 flexionAxis = Vector3.Cross(palmNormal, incoming);
+            if (flexionAxis.sqrMagnitude < 1e-10f || !IsFinite(flexionAxis))
+                return false;
+            flexionAxis.Normalize();
 
-                // Remove the lateral component so finger spread does not count
-                // as flexion. A bend away from the palm's flexion direction is
-                // treated as extension instead of positive curl.
-                Vector3 inPlaneOutgoing = outgoing - Vector3.Project(outgoing, flexionAxis);
-                if (inPlaneOutgoing.sqrMagnitude < 1e-10f || !IsFinite(inPlaneOutgoing))
-                    return false;
-                angle = Vector3.SignedAngle(incoming, inPlaneOutgoing.normalized,
-                                            flexionAxis);
-            }
-            else
-                angle = Vector3.Angle(incoming, outgoing);
+            // Remove the lateral component so finger spread does not count as
+            // flexion. A bend away from the palm's flexion direction is treated
+            // as extension instead of positive curl.
+            Vector3 inPlaneOutgoing = outgoing - Vector3.Project(outgoing, flexionAxis);
+            if (inPlaneOutgoing.sqrMagnitude < 1e-10f || !IsFinite(inPlaneOutgoing))
+                return false;
+            float angle = Vector3.SignedAngle(incoming, inPlaneOutgoing.normalized,
+                                              flexionAxis);
             if (!IsFinite(angle))
                 return false;
             value = Mathf.Clamp01(Mathf.Max(0f, angle) / maxAngleDeg);
