@@ -1,0 +1,23 @@
+{
+ "task": "GLM-H17-133",
+ "round": "r2",
+ "suite": "Neuralife.VirtualHand.Tests.FingerTrajectoryQualityLabTests",
+ "platform": "PlayMode",
+ "unity": "2022.3.62f3c1 batchmode -runTests",
+ "summary": {
+  "total": 7,
+  "passed": 7,
+  "failed": 0
+ },
+ "review_responses": {
+  "hour0319 point 1 (no runtime Update/input/live status loop)": "the lab gains an operator layer: ApplyUserRamp (ArrowUp/Down held = 0.02/frame through the authorized SetFlexionControl seam), G Begin, H Evaluate, Tab side, 1-5 joint, +/- target, V band; auto-sampling runs on every active frame while a window is armed (frozen spec: sample on every active frame); FunctionalStatus refreshed every frame onto the scene's own StatusScreen",
+  "point 2 (capture lacks selected joint/target/source/trace/refusal)": "r2-scene.png shows BOTH real Elena hands plus the live status: selected side=Right joint(channel)=3 target=20.0 band=5.0, window ARMED samples=29, start/end/displacement, overshoot/reversals/duration, smoothness, source actual-bone-deg, command-echo honesty note — everything the review listed, eyeball-verified",
+  "kept from r1": "all six metric/refusal tests and the honest scorer remain green (7/7 with the new operator test)"
+ },
+ "artifacts": [
+  "evidence/GLM-H17-133/r2-playmode.xml",
+  "evidence/GLM-H17-133/r2-scene.png",
+  "evidence/GLM-H17-133/results-r2.json"
+ ],
+ "result": "PASS"
+}

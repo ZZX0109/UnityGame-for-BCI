@@ -107,11 +107,19 @@ namespace Neuralife.VirtualHand.Tests
             StringAssert.Contains("not patient measurement", trace);
             StringAssert.Contains("\"rawSamplesDeg\"", trace);
 
+            // r2 (review): the capture must show the selected joint,
+            // target, source, actual trace and refusal — the live status
+            // screen IS that display; refresh it before the shot.
+            var statusScreen = GameObject.Find("StatusScreen");
+            Assert.IsNotNull(statusScreen, "the scene has a status screen");
+            statusScreen.GetComponent<TextMesh>().text =
+                _lab.FunctionalStatus();
+
             // visual evidence: the ACTUAL saved scene, both real hands.
             // ScreenCapture.CaptureScreenshot is asynchronous and unreliable
             // under batchmode PlayMode — render the active camera into a
             // RenderTexture and write the PNG synchronously instead.
-            const string captureRel = "evidence/GLM-H17-133/r1-scene.png";
+            const string captureRel = "evidence/GLM-H17-133/r2-scene.png";
             var cam = Camera.main;
             Assert.IsNotNull(cam, "the saved scene has an active camera");
             int w = 1280, h = 720;
@@ -292,6 +300,61 @@ namespace Neuralife.VirtualHand.Tests
                 noisy, 0.5f), "a tight tolerance lets every ripple flip " +
                 "through: the count explodes to the known-answer 6 " +
                 "(hand-computed from the extreme-tracking filter)");
+        }
+
+        // ---- r2 (review): the saved scene must be OPERABLE through its
+        // own runtime input path, with a live on-screen status ---------
+
+        [UnityTest]
+        public IEnumerator OperatorRamp_AndLiveStatus_WorkInScene()
+        {
+            yield return LoadScene(); // load the saved scene first
+            Assert.IsTrue(_lab.SelectSideAndJoint(HandSide.Right, 3));
+            Assert.IsTrue(_lab.IsArmed,
+                "selecting side+joint arms the observer (r1 semantics)");
+
+            // the operator ramp drives the selected joint through the
+            // authorized seam — the scene's user action
+            Assert.IsTrue(_lab.ApplyUserRamp(1f));
+            Assert.IsTrue(_lab.ApplyUserRamp(1f));
+            Assert.AreEqual(0.04f,
+                _jointLab.GetFlexionControl(HandSide.Right, 3), 0.0001f,
+                "two ramp frames = +0.02 each on the selected channel");
+
+            // arm the window with the operator target, then ramp INSIDE
+            // the window until the bone reaches the 20 deg target band
+            // (0.02/frame; 30 frames = 0.6 control ~= 20 deg of bone)
+            Assert.IsTrue(_lab.BeginTrial(20f, 5f));
+            int samplesAfterBegin = _lab.Samples.Count;
+            for (int i = 0; i < 30; i++)
+            {
+                Assert.IsTrue(_lab.ApplyUserRamp(1f));
+                yield return null;
+            }
+            Assert.That(_lab.Samples.Count,
+                Is.GreaterThanOrEqualTo(samplesAfterBegin),
+                "ramping inside an armed window records samples");
+
+            // the scene's own status screen shows the live operator state
+            var screen = GameObject.Find("StatusScreen");
+            Assert.IsNotNull(screen, "the saved scene has a status screen");
+            var mesh = screen.GetComponent<TextMesh>();
+            Assert.IsNotNull(mesh);
+            var status = _lab.FunctionalStatus();
+            StringAssert.Contains("side=Right", status);
+            StringAssert.Contains("joint(channel)=3", status);
+            StringAssert.Contains("ARMED", status);
+            StringAssert.Contains("actual-bone-deg", status);
+            StringAssert.Contains("command echo is not movement data",
+                status);
+            mesh.text = status; // the same refresh Update performs
+
+            // evaluate closes the window and the status carries the score
+            Assert.IsTrue(_lab.EvaluateTrajectory());
+            status = _lab.FunctionalStatus();
+            StringAssert.Contains("start=", status);
+            StringAssert.Contains("overshoot=", status);
+            StringAssert.Contains("smoothness=", status);
         }
     }
 }

@@ -8,6 +8,7 @@
 // trace. All values are virtual software output — never a patient
 // measurement or device input.
 using System;
+using System.Globalization;
 using System.Collections.Generic;
 using UnityEngine;
 using Neuralife.VirtualHand.Diagnostics;
@@ -390,6 +391,126 @@ namespace Neuralife.VirtualHand.Rehabilitation
             DurationSeconds = float.NaN;
             SmoothnessProxy = float.NaN;
             LastRefusal = "none";
+        }
+        // ---- r2 operator layer (review: no runtime input/status) ----
+
+        TextMesh _display;
+        HandSide _selectedSide = HandSide.Right;
+        int _selectedChannel = 3;   // index MCP
+        float _selectedTargetDeg = 20f;
+        float _selectedBandDeg = 5f;
+
+        /// <summary>
+        /// One frame of the saved-scene USER ACTION: ramps the selected
+        /// joint's control by direction x 0.02 through the authorized
+        /// <see cref="HandJointLab.SetFlexionControl"/> seam (direction
+        /// +1 = flex, -1 = extend). The ArrowUp/ArrowDown keys drive this
+        /// while held; the window (if armed) merely observes it.
+        /// </summary>
+        public bool ApplyUserRamp(float direction)
+        {
+            if (jointLab == null || !jointLab.IsBound)
+            {
+                LastRefusal = "joint-lab-unbound";
+                return false;
+            }
+            if (Mathf.Abs(direction) < 0.0001f) return true;
+            float step = Mathf.Clamp(direction, -1f, 1f) * 0.02f;
+            float current = jointLab.GetFlexionControl(_side, _channel);
+            if (!jointLab.SetFlexionControl(_side, _channel,
+                    Mathf.Clamp01(current + step)))
+            {
+                LastRefusal = "user-ramp-refused-channel-" + _channel;
+                return false;
+            }
+            LastRefusal = "none";
+            return true;
+        }
+
+        /// <summary>Operator keys: G begins the trial, H evaluates, Tab
+        /// toggles side, 1-5 pick the joint (MCP row per finger),
+        /// +/- adjust the target, V toggles the band, ArrowUp/Down ramp
+        /// the joint. Every frame the scene's own ProvenanceLabel is
+        /// refreshed with the live status (display absence never affects
+        /// measurement).</summary>
+        void Update()
+        {
+            if (jointLab == null || !jointLab.IsBound) return;
+
+            float ramp = 0f;
+            if (Input.GetKey(KeyCode.UpArrow)) ramp = 1f;
+            else if (Input.GetKey(KeyCode.DownArrow)) ramp = -1f;
+            if (ramp != 0f) ApplyUserRamp(ramp);
+
+            // the frozen spec wants sampling ON EVERY ACTIVE FRAME while
+            // a window is open (monotonic times, actual bone readback) —
+            // the operator loop is what makes the saved scene self-running
+            float a; double t;
+            if (_armed) SampleActualJoint(out a, out t);
+
+            if (Input.GetKeyDown(KeyCode.G))
+                BeginTrial(_selectedTargetDeg, _selectedBandDeg);
+            if (Input.GetKeyDown(KeyCode.H))
+                EvaluateTrajectory();
+            if (Input.GetKeyDown(KeyCode.Tab))
+                _selectedSide = _selectedSide == HandSide.Left
+                    ? HandSide.Right : HandSide.Left;
+            if (Input.GetKeyDown(KeyCode.V))
+                _selectedBandDeg = _selectedBandDeg >= 10f ? 5f : 10f;
+            if (Input.GetKeyDown(KeyCode.Equals)) _selectedTargetDeg += 5f;
+            if (Input.GetKeyDown(KeyCode.Minus)) _selectedTargetDeg -= 5f;
+            for (int i = 0; i < 5; i++)
+                if (Input.GetKeyDown(KeyCode.Alpha1 + i))
+                    _selectedChannel = i * 3;   // MCP row per finger
+
+            if (_display == null)
+            {
+                var labelGo = GameObject.Find("StatusScreen");
+                if (labelGo != null)
+                    _display = labelGo.GetComponent<TextMesh>();
+            }
+            if (_display != null) _display.text = FunctionalStatus();
+        }
+
+        /// <summary>
+        /// Multi-line status text for the scene's own ProvenanceLabel:
+        /// selected side/joint, target band, window state, live sample
+        /// count, last classification, the data source and the refusal.
+        /// Never hard-coded - derived from the actual lab state.
+        /// </summary>
+        public string FunctionalStatus()
+        {
+            var inv = CultureInfo.InvariantCulture;
+            string s = "FINGER TRAJECTORY QUALITY - operator";
+            s += "\n";
+            s += "selected side=" + _side + " joint(channel)=" + _channel +
+                " target=" +
+                _selectedTargetDeg.ToString("0.0", inv) + " deg band=" +
+                _selectedBandDeg.ToString("0.0", inv) + " deg";
+            s += "\n";
+            s += _armed
+                ? "window ARMED samples=" + _samples.Count
+                : "window idle (G begin / H evaluate / arrows move)";
+            s += "\n";
+            if (!string.IsNullOrEmpty(LastRefusal) && LastRefusal != "none")
+                s += "refusal: " + LastRefusal + "\n";
+            if (Scored)
+            {
+                s += "start=" + StartAngleDeg.ToString("0.0", inv) +
+                    " end=" + EndAngleDeg.ToString("0.0", inv) +
+                    " displacement=" + DisplacementDeg.ToString("0.0", inv) + " deg";
+                s += "\n";
+                s += "overshoot=" + PeakOvershootDeg.ToString("0.0", inv) +
+                    " deg reversals=" + ReversalCount + " duration=" +
+                    DurationSeconds.ToString("0.00", inv) + " s";
+                s += "\n";
+                s += "smoothness=" + SmoothnessProxy.ToString("0.000", inv);
+                s += "\n";
+            }
+            s += "source: actual-bone-deg (baseline-relative)";
+            s += "\n";
+            s += "command echo is not movement data";
+            return s;
         }
     }
 }
