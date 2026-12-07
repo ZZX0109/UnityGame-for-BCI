@@ -103,3 +103,9 @@
 - 构建输出位于工作树外：`C:/Users/Ait/Desktop/Neuralife-R24-build-20261208/DexterousInputLab_20261208_023635.exe`。该程序已启动为 `Game04-VirtualHand` 窗口；画面显示双侧 Elena 手、键盘/钢琴/自由练习/视角入口及输入 UI。玩家内置 Screenshot 操作成功写出 PNG，已复制为 `r24-windows-player-launch.png`（SHA-256 `9FCE18611C86DA21C3536FC8FFDE9CF9F3EAF6BDA67B457883EA1D7FA391DDB9`）。
 - `r24-windows-player-launch.png` 记录独立程序启动与交互界面就绪；独立程序内的空间键盘 Down/Held/Up 及钢琴 NoteOn/NoteOff 另见上述 standalone 运行证据。不同手指/不同目标的双指文本操作仍由 Editor PlayMode 的 `r24-manual-two-finger-two-target.json` 记录。独立构建只证明本机 Windows x64 软件运行，不证明 HID、XR 手追踪或真实人体动作。
 - 构建与运行回执见 `r24-windows-player-build.md`。输出目录保留在工作树外，不纳入 Git。
+
+## GitHub 与 Blackboard 只读复核（2026-12-08）
+
+- GitHub REST 对 `ZZX0109/UnityGame-for-BCI` 的 `codex/h12-005-r24-interactive-input` 分支回报仍在基线 `0265755f4068030ab5a5a85d8bce3363318703aa`（2026-12-07 16:16 UTC）。本次读取时 R24 工作树 HEAD 为 `a544851c261f1193154a398edb0e93067f0447a9`，本地分支比 `origin` 超前 6 个提交；这轮键盘/钢琴运行证据仍只在本地。
+- 上一次已核对的 canonical Blackboard/task map 仍是本报告记录的 v3470 与冻结任务 spec SHA-256 `ff5bc9e0089c05b277f86e072434a268d3b21ed1d7250cfc3648778e70b4a082`。本机其他 worktree 可见的 Blackboard 镜像最高为 v1638，控制器报告 `formal_cycle=NOT_STARTED`、`scheduler=NOT_INITIALIZED`、`strict_auth=BLOCKED_NOT_PROVISIONED`；这些旧镜像不是本专项最新 canonical 状态，不据此改变任务映射或当前 SAFE_STOP。
+- 通过 GitHub 连接器查询 `ZZX0109/BCI-Game` 的该冻结 spec 和 `ops/virtual-hand-dev/blackboard.md` 返回 404，代码搜索亦无匹配；因此没有从该仓库取得更新的 canonical task map。当前 SAFE_STOP 限制仍然适用：不推送、不合并、不提交 REVIEW_PENDING，Blackboard 状态保持未改。
