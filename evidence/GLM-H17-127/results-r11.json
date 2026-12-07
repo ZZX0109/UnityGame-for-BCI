@@ -1,0 +1,82 @@
+{
+ "task": "GLM-H17-127",
+ "round": "r11",
+ "suite": "Neuralife.VirtualHand.Tests.HandRomCalibrationLabTests",
+ "platform": "PlayMode",
+ "unity": "2022.3.62f3c1 batchmode -runTests",
+ "summary": {
+  "total": "13",
+  "passed": "13",
+  "failed": "0"
+ },
+ "cases": [
+  {
+   "name": "AppliedBounds_CanOnlyNarrow_ConfiguredRom",
+   "result": "Passed"
+  },
+  {
+   "name": "AppliedProfile_Constrains_ExerciseTargets",
+   "result": "Passed"
+  },
+  {
+   "name": "Calibration_Export_IsVersionedJson_WithHonestyNote",
+   "result": "Passed"
+  },
+  {
+   "name": "CaptureScenePng",
+   "result": "Passed"
+  },
+  {
+   "name": "CommandChange_WithFrozenBones_Refuses",
+   "result": "Passed"
+  },
+  {
+   "name": "NonFiniteLabValue_RefusesSampling",
+   "result": "Passed"
+  },
+  {
+   "name": "OperatorApply_PersistsPerSide_Independent",
+   "result": "Passed"
+  },
+  {
+   "name": "OperatorApply_Refused_LeavesPriorStateUnchanged",
+   "result": "Passed"
+  },
+  {
+   "name": "SidesCalibrate_Independently_NoLeakage",
+   "result": "Passed"
+  },
+  {
+   "name": "TargetFollow_PresentsOnly_UserMovesIndependently",
+   "result": "Passed"
+  },
+  {
+   "name": "TrackingVerdict_MissingBoneRefuses_TwoTargetCase",
+   "result": "Passed"
+  },
+  {
+   "name": "UnderSampledCalibration_RefusesApply",
+   "result": "Passed"
+  },
+  {
+   "name": "ValidBone_NotFollowingCommand_Refuses",
+   "result": "Passed"
+  }
+ ],
+ "receipts": {
+  "codeSha": "6cb7b62605ae83ed26d747a261308b363af9fc56",
+  "codeShaNote": "the r11 code+evidence commit, measured from a clean tree BEFORE this receipts file exists",
+  "evidenceHeadSha": "final-HEAD-after-receipts-commit (documented in the receipt commit message; a file cannot contain its own committing SHA)",
+  "unityExitCode": "0",
+  "exitCodeSource": "measured by the runner, not hardcoded",
+  "captures": [
+   "scene.png (positive: operator-layer loop with evaluated on-target verdict)",
+   "scene-negative.png (missing-bone refusal verdict)"
+  ]
+ },
+ "review_responses": {
+  "hour0615 (no runtime keyboard/UI movement source; the tests call _lab.SetControl directly so the saved scene alone cannot perform the claimed calibration)": "the task-owned lab gains an operator movement layer: [ / ] select the ramped control index, ArrowUp/ArrowDown ramp it 0.05 per press, backquote toggles the side — every write through the accepted HandJointLab.SetControl seam; CaptureScenePng now drives the WHOLE loop through these scene-own seams (no test-only SetControl): ramp-calibrate 5 ticks, sample via the lab's B route, apply, present, ramp to the target, evaluate; the board's last line reads 'operator moved Right ch4: 0.55 -> 0.50' and the verdict line reads 'tracking 11/11 controls within 25 deg (on target)', eyeball-verified",
+  "kept from r10/r9": "the positive/negative saved-scene captures remain (scene.png / scene-negative.png with the missing-bone refusal), provenance lines unchanged, the r9 fail-closed denominator gate intact (13/13 PlayMode, EXIT=0)"
+ },
+ "result": "PASS"
+}
