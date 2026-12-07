@@ -45,6 +45,8 @@ namespace Neuralife.UpperLimbTaskLab.Tests
             public string tracePath;
             public string capturePath;
             public string captureMethod;
+            public string externalViewCapturePath;
+            public string externalViewCaptureMethod;
             public string postureEvidenceLevel;
         }
 
@@ -188,8 +190,53 @@ namespace Neuralife.UpperLimbTaskLab.Tests
             Assert.IsTrue(TryCaptureRuntimeCameraFrame(Camera.main, screenshotPath, out string captureError),
                 "The task-lab runtime camera could not be captured: " + captureError);
             evidence.captureMethod = "PlayMode camera RenderTexture; software scene rendering";
+
+            lab.ToggleView();
+            yield return null;
+            string externalViewPath = Path.Combine(evidenceRoot, "upper-limb-task-lab-external-body.png");
+            Assert.IsTrue(TryCaptureExternalBodyFrame(body, externalViewPath, out string externalCaptureError),
+                "The task-lab external body view could not be captured: " + externalCaptureError);
+            evidence.externalViewCapturePath = externalViewPath;
+            evidence.externalViewCaptureMethod = "PlayMode diagnostic camera; actual bound Game03 body transforms";
             File.WriteAllText(jsonPath, JsonUtility.ToJson(evidence, true));
             for (int frame = 0; frame < 3; frame++) yield return null;
+        }
+
+        static bool TryCaptureExternalBodyFrame(
+            FullBodyPoseController body, string path, out string error)
+        {
+            error = null;
+            if (!body || !body.leftUpperArm || !body.rightUpperArm)
+            {
+                error = "Both actual upper-arm transforms are required for the external view.";
+                return false;
+            }
+
+            var cameraObject = new GameObject("Upper-limb PlayMode evidence camera");
+            try
+            {
+                Vector3 up = body.transform.up;
+                Vector3 target = 0.5f * (body.leftUpperArm.position + body.rightUpperArm.position) + up * 0.08f;
+                Camera camera = cameraObject.AddComponent<Camera>();
+                camera.enabled = false;
+                camera.clearFlags = CameraClearFlags.Skybox;
+                camera.cullingMask = ~0;
+                camera.fieldOfView = 38f;
+                camera.nearClipPlane = 0.05f;
+                camera.farClipPlane = 100f;
+                camera.transform.position = target + body.transform.forward * 3.0f + up * 0.08f;
+                camera.transform.LookAt(target, up);
+                return TryCaptureRuntimeCameraFrame(camera, path, out error);
+            }
+            catch (Exception exception)
+            {
+                error = exception.GetType().Name + ": " + exception.Message;
+                return false;
+            }
+            finally
+            {
+                Object.Destroy(cameraObject);
+            }
         }
 
         static bool TryCaptureRuntimeCameraFrame(Camera camera, string path, out string error)
