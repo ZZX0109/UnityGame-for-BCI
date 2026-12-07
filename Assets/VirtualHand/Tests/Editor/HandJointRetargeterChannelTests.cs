@@ -54,6 +54,41 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void FillIndependentControlsWithValidity_MarksHeldChannelsAsUnmeasured()
+        {
+            var poses = StraightHand(false);
+            var validity = AllValid();
+            validity[(int)TrackedJoint.IndexDistal] = false;
+            var fallback = new float[20];
+            for (int i = 0; i < fallback.Length; i++) fallback[i] = 0.25f;
+            fallback[5] = 0.73f;
+            fallback[6] = 0.81f;
+            var controls = new float[20];
+            var channelValidity = new bool[20];
+            for (int i = 0; i < channelValidity.Length; i++) channelValidity[i] = true;
+
+            HandJointRetargeter.FillIndependentControlsWithValidity(
+                controls, poses, validity, fallback, channelValidity);
+
+            Assert.That(controls[5], Is.EqualTo(fallback[5]).Within(1e-6f),
+                "the missing PIP landmark keeps the prior control value");
+            Assert.That(controls[6], Is.EqualTo(fallback[6]).Within(1e-6f),
+                "the missing DIP landmark keeps the prior control value");
+            Assert.IsFalse(channelValidity[5], "held PIP output must not be reported as frame-valid");
+            Assert.IsFalse(channelValidity[6], "held DIP output must not be reported as frame-valid");
+            Assert.IsTrue(channelValidity[4], "MCP remains computable from its own valid segment triplet");
+            Assert.IsTrue(channelValidity[7], "index spread remains computable without IndexDistal");
+            Assert.IsTrue(channelValidity[8], "an unrelated finger remains frame-valid");
+
+            for (int i = 0; i < channelValidity.Length; i++) channelValidity[i] = true;
+            HandJointRetargeter.FillIndependentControlsWithValidity(
+                new float[19], poses, validity, fallback, channelValidity);
+            for (int i = 0; i < channelValidity.Length; i++)
+                Assert.IsFalse(channelValidity[i],
+                    "a refused control destination must not leave stale valid-channel bits");
+        }
+
+        [Test]
         public void FillIndependentControls_IgnoresOrientationOnlyChangesWithoutSegmentBend()
         {
             var poses = StraightHand(false);

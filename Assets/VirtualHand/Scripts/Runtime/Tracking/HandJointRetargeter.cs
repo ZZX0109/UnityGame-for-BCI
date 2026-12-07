@@ -362,6 +362,26 @@ namespace Neuralife.VirtualHand
                                                    float[] fallbackPose, float maxAngleDeg = 90f,
                                                    float maxSpreadAngleDeg = 10f)
         {
+            FillIndependentControlsWithValidity(destination, joints, validity, fallbackPose,
+                                                null, maxAngleDeg, maxSpreadAngleDeg);
+        }
+
+        /// <summary>
+        /// Maps independently measurable channels and reports which outputs
+        /// were computed from this frame's valid joint positions. Fallback
+        /// values remain usable control outputs, but are marked invalid in
+        /// <paramref name="channelValidity"/> so downstream code can distinguish
+        /// held state from a fresh measurement.
+        /// </summary>
+        public static void FillIndependentControlsWithValidity(float[] destination,
+            Pose[] joints, bool[] validity, float[] fallbackPose, bool[] channelValidity,
+            float maxAngleDeg = 90f, float maxSpreadAngleDeg = 10f)
+        {
+            if (channelValidity != null && channelValidity.Length == 20)
+                Array.Clear(channelValidity, 0, channelValidity.Length);
+            else
+                channelValidity = null;
+
             if (destination == null || destination.Length != 20)
                 return;
 
@@ -382,39 +402,47 @@ namespace Neuralife.VirtualHand
 
             // XR Hands has no joint before the thumb metacarpal, so CMC uses
             // Palm -> ThumbMetacarpal -> ThumbProximal as a geometric proxy.
-            SetFlexion(destination, 0, joints, validity, TrackedJoint.Palm,
-                       TrackedJoint.ThumbMetacarpal, TrackedJoint.ThumbProximal,
-                       palmNormal, hasPalmFrame, maxFlex);
-            SetFlexion(destination, 1, joints, validity, TrackedJoint.ThumbMetacarpal,
-                       TrackedJoint.ThumbProximal, TrackedJoint.ThumbDistal,
-                       palmNormal, hasPalmFrame, maxFlex);
-            SetFlexion(destination, 2, joints, validity, TrackedJoint.ThumbProximal,
-                       TrackedJoint.ThumbDistal, TrackedJoint.ThumbTip,
-                       palmNormal, hasPalmFrame, maxFlex);
+            if (SetFlexion(destination, 0, joints, validity, TrackedJoint.Palm,
+                           TrackedJoint.ThumbMetacarpal, TrackedJoint.ThumbProximal,
+                           palmNormal, hasPalmFrame, maxFlex))
+                MarkChannelValid(channelValidity, 0);
+            if (SetFlexion(destination, 1, joints, validity, TrackedJoint.ThumbMetacarpal,
+                           TrackedJoint.ThumbProximal, TrackedJoint.ThumbDistal,
+                           palmNormal, hasPalmFrame, maxFlex))
+                MarkChannelValid(channelValidity, 1);
+            if (SetFlexion(destination, 2, joints, validity, TrackedJoint.ThumbProximal,
+                           TrackedJoint.ThumbDistal, TrackedJoint.ThumbTip,
+                           palmNormal, hasPalmFrame, maxFlex))
+                MarkChannelValid(channelValidity, 2);
 
             SetFingerFlexion(destination, 4, joints, validity,
                              TrackedJoint.IndexMetacarpal, TrackedJoint.IndexProximal,
                              TrackedJoint.IndexIntermediate, TrackedJoint.IndexDistal,
-                             TrackedJoint.IndexTip, palmNormal, hasPalmFrame, maxFlex);
+                             TrackedJoint.IndexTip, palmNormal, hasPalmFrame, maxFlex,
+                             channelValidity);
             SetFingerFlexion(destination, 8, joints, validity,
                              TrackedJoint.MiddleMetacarpal, TrackedJoint.MiddleProximal,
                              TrackedJoint.MiddleIntermediate, TrackedJoint.MiddleDistal,
-                             TrackedJoint.MiddleTip, palmNormal, hasPalmFrame, maxFlex);
+                             TrackedJoint.MiddleTip, palmNormal, hasPalmFrame, maxFlex,
+                             channelValidity);
             SetFingerFlexion(destination, 12, joints, validity,
                              TrackedJoint.RingMetacarpal, TrackedJoint.RingProximal,
                              TrackedJoint.RingIntermediate, TrackedJoint.RingDistal,
-                             TrackedJoint.RingTip, palmNormal, hasPalmFrame, maxFlex);
+                             TrackedJoint.RingTip, palmNormal, hasPalmFrame, maxFlex,
+                             channelValidity);
             SetFingerFlexion(destination, 16, joints, validity,
                              TrackedJoint.LittleMetacarpal, TrackedJoint.LittleProximal,
                              TrackedJoint.LittleIntermediate, TrackedJoint.LittleDistal,
-                             TrackedJoint.LittleTip, palmNormal, hasPalmFrame, maxFlex);
+                             TrackedJoint.LittleTip, palmNormal, hasPalmFrame, maxFlex,
+                             channelValidity);
 
             if (hasPalmFrame)
             {
                 ApplySpread(destination, joints, validity, palmNormal,
-                            palmLongitudinal, maxSpread);
-                SetThumbOpposition(destination, joints, validity, palmNormal,
-                                   palmLongitudinal);
+                            palmLongitudinal, maxSpread, channelValidity);
+                if (SetThumbOpposition(destination, joints, validity, palmNormal,
+                                       palmLongitudinal))
+                    MarkChannelValid(channelValidity, 3);
             }
         }
 
@@ -423,17 +451,21 @@ namespace Neuralife.VirtualHand
                                      TrackedJoint metacarpal, TrackedJoint proximal,
                                      TrackedJoint intermediate, TrackedJoint distal,
                                      TrackedJoint tip, Vector3 palmNormal,
-                                     bool hasPalmNormal, float maxAngleDeg)
+                                     bool hasPalmNormal, float maxAngleDeg,
+                                     bool[] channelValidity)
         {
-            SetFlexion(controls, firstChannel, joints, validity, metacarpal, proximal,
-                       intermediate, palmNormal, hasPalmNormal, maxAngleDeg);
-            SetFlexion(controls, firstChannel + 1, joints, validity, proximal,
-                       intermediate, distal, palmNormal, hasPalmNormal, maxAngleDeg);
-            SetFlexion(controls, firstChannel + 2, joints, validity, intermediate,
-                       distal, tip, palmNormal, hasPalmNormal, maxAngleDeg);
+            if (SetFlexion(controls, firstChannel, joints, validity, metacarpal, proximal,
+                           intermediate, palmNormal, hasPalmNormal, maxAngleDeg))
+                MarkChannelValid(channelValidity, firstChannel);
+            if (SetFlexion(controls, firstChannel + 1, joints, validity, proximal,
+                           intermediate, distal, palmNormal, hasPalmNormal, maxAngleDeg))
+                MarkChannelValid(channelValidity, firstChannel + 1);
+            if (SetFlexion(controls, firstChannel + 2, joints, validity, intermediate,
+                           distal, tip, palmNormal, hasPalmNormal, maxAngleDeg))
+                MarkChannelValid(channelValidity, firstChannel + 2);
         }
 
-        static void SetFlexion(float[] controls, int channel, Pose[] joints,
+        static bool SetFlexion(float[] controls, int channel, Pose[] joints,
                                bool[] validity, TrackedJoint previous,
                                TrackedJoint vertex, TrackedJoint next,
                                Vector3 palmNormal, bool hasPalmNormal,
@@ -442,7 +474,17 @@ namespace Neuralife.VirtualHand
             if (TryMeasureFlexion(joints, validity, previous, vertex, next,
                                   palmNormal, hasPalmNormal, maxAngleDeg,
                                   out float value))
+            {
                 controls[channel] = value;
+                return true;
+            }
+            return false;
+        }
+
+        static void MarkChannelValid(bool[] channelValidity, int channel)
+        {
+            if (channelValidity != null && channelValidity.Length == 20)
+                channelValidity[channel] = true;
         }
 
         static bool TryMeasureFlexion(Pose[] joints, bool[] validity,
@@ -575,7 +617,7 @@ namespace Neuralife.VirtualHand
 
         static void ApplySpread(float[] controls, Pose[] joints, bool[] validity,
                                 Vector3 palmNormal, Vector3 palmLongitudinal,
-                                float maxSpreadAngleDeg)
+                                float maxSpreadAngleDeg, bool[] channelValidity)
         {
             bool hasIndex = TrySegmentDirection(joints, validity,
                 TrackedJoint.IndexProximal, TrackedJoint.IndexIntermediate, out var index);
@@ -588,18 +630,22 @@ namespace Neuralife.VirtualHand
 
             // Positive values always mean "away from the neighboring finger";
             // the palm normal reverses naturally for mirrored left/right hands.
-            if (hasIndex && hasMiddle)
-                SetSpread(controls, 7, middle, index, palmNormal, -1f, maxSpreadAngleDeg);
-            if (hasMiddle)
+            if (hasIndex && hasMiddle &&
+                SetSpread(controls, 7, middle, index, palmNormal, -1f, maxSpreadAngleDeg))
+                MarkChannelValid(channelValidity, 7);
+            if (hasMiddle &&
                 SetSpread(controls, 11, palmLongitudinal, middle, palmNormal,
-                          1f, maxSpreadAngleDeg);
-            if (hasMiddle && hasRing)
-                SetSpread(controls, 15, middle, ring, palmNormal, 1f, maxSpreadAngleDeg);
-            if (hasRing && hasLittle)
-                SetSpread(controls, 19, ring, little, palmNormal, 1f, maxSpreadAngleDeg);
+                          1f, maxSpreadAngleDeg))
+                MarkChannelValid(channelValidity, 11);
+            if (hasMiddle && hasRing &&
+                SetSpread(controls, 15, middle, ring, palmNormal, 1f, maxSpreadAngleDeg))
+                MarkChannelValid(channelValidity, 15);
+            if (hasRing && hasLittle &&
+                SetSpread(controls, 19, ring, little, palmNormal, 1f, maxSpreadAngleDeg))
+                MarkChannelValid(channelValidity, 19);
         }
 
-        static void SetSpread(float[] controls, int channel, Vector3 reference,
+        static bool SetSpread(float[] controls, int channel, Vector3 reference,
                               Vector3 direction, Vector3 palmNormal,
                               float outwardSign, float maxSpreadAngleDeg)
         {
@@ -610,26 +656,27 @@ namespace Neuralife.VirtualHand
             direction = Vector3.ProjectOnPlane(direction, palmNormal);
             if (reference.sqrMagnitude < 1e-10f || direction.sqrMagnitude < 1e-10f ||
                 !IsFinite(reference) || !IsFinite(direction))
-                return;
+                return false;
             reference.Normalize();
             direction.Normalize();
             float degrees = Vector3.SignedAngle(reference, direction, palmNormal) * outwardSign;
             if (!IsFinite(degrees))
-                return;
+                return false;
 
             // HandRigDriver maps 0.5 to neutral and either side to a signed
             // rotation of maxSpreadAngleDeg.
             controls[channel] = Mathf.Clamp01(0.5f + degrees / (2f * maxSpreadAngleDeg));
+            return true;
         }
 
-        static void SetThumbOpposition(float[] controls, Pose[] joints,
+        static bool SetThumbOpposition(float[] controls, Pose[] joints,
                                        bool[] validity, Vector3 palmNormal,
                                        Vector3 palmLongitudinal)
         {
             if (!TryGetPosition(joints, validity, TrackedJoint.ThumbMetacarpal, out var thumbBase) ||
                 !TryGetPosition(joints, validity, TrackedJoint.ThumbProximal, out var thumbProximal) ||
                 !TryGetPosition(joints, validity, TrackedJoint.IndexMetacarpal, out var indexBase))
-                return;
+                return false;
 
             // The thumb's radial reference points away from the index base.
             // Measure its signed turn in the palm plane, with motion toward the
@@ -644,7 +691,7 @@ namespace Neuralife.VirtualHand
             if (awayFromIndex.sqrMagnitude < 1e-10f || thumbRay.sqrMagnitude < 1e-10f ||
                 distal.sqrMagnitude < 1e-10f || !IsFinite(awayFromIndex) ||
                 !IsFinite(thumbRay) || !IsFinite(distal))
-                return;
+                return false;
 
             awayFromIndex.Normalize();
             thumbRay.Normalize();
@@ -652,7 +699,7 @@ namespace Neuralife.VirtualHand
             float oppositionDirection = Vector3.SignedAngle(awayFromIndex, distal,
                                                               palmNormal);
             if (!IsFinite(oppositionDirection) || Mathf.Abs(oppositionDirection) < 1e-4f)
-                return;
+                return false;
 
             float measuredAngle = Vector3.SignedAngle(awayFromIndex, thumbRay,
                                                        palmNormal) *
@@ -662,9 +709,10 @@ namespace Neuralife.VirtualHand
             if (Vector3.Dot(awayFromIndex, thumbRay) < -0.99999f)
                 measuredAngle = 180f;
             if (!IsFinite(measuredAngle))
-                return;
+                return false;
 
             controls[3] = Mathf.Clamp01(0.5f + measuredAngle / 360f);
+            return true;
         }
 
         static bool TrySegmentDirection(Pose[] joints, bool[] validity,

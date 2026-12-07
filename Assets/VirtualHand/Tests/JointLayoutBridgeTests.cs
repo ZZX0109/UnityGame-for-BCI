@@ -342,6 +342,54 @@ namespace Neuralife.VirtualHand.Tests
                 poses, XRHandsPoseProvider.CanonicalDeclaredIds(), validity, provenance);
 
         [Test]
+        public void IndependentRetargeting_ExposesFrameValidityPerChannelAndSide()
+        {
+            var provider = new XRHandsPoseProvider
+            {
+                retargetingMode = HandJointRetargetingMode.IndependentJointAngles
+            };
+            var leftPoses = StraightHandPoses();
+            BendIndexPip(leftPoses, 45f);
+            var fullValidity = new bool[26];
+            for (int i = 0; i < fullValidity.Length; i++) fullValidity[i] = true;
+
+            Assert.IsTrue(provider.SubmitTypedJointPayload(SeatedHandSide.Left,
+                TypedFrom(leftPoses, fullValidity, "left-full")));
+            var leftControls = new float[20];
+            var leftValidity = new bool[20];
+            Assert.IsTrue(provider.TryGetRetargetedControls(SeatedHandSide.Left, leftControls));
+            Assert.IsTrue(provider.TryGetRetargetedChannelValidity(SeatedHandSide.Left, leftValidity));
+            Assert.IsTrue(leftValidity[5], "the current index PIP channel must be marked frame-valid");
+            Assert.That(leftControls[5], Is.GreaterThan(0.4f),
+                "the initial bent pose must establish a non-neutral held value");
+            Assert.IsFalse(provider.TryGetRetargetedChannelValidity(SeatedHandSide.Right,
+                new bool[20]), "right-side validity is independent before a right frame is accepted");
+
+            var partialValidity = (bool[])fullValidity.Clone();
+            partialValidity[(int)TrackedJoint.IndexDistal - 1] = false;
+            Assert.IsTrue(provider.SubmitTypedJointPayload(SeatedHandSide.Left,
+                TypedFrom(leftPoses, partialValidity, "left-index-distal-missing")));
+            var heldControls = new float[20];
+            Assert.IsTrue(provider.TryGetRetargetedControls(SeatedHandSide.Left, heldControls));
+            Assert.IsTrue(provider.TryGetRetargetedChannelValidity(SeatedHandSide.Left, leftValidity));
+            Assert.That(heldControls[5], Is.EqualTo(leftControls[5]).Within(1e-6f),
+                "the current fallback may hold a value while the validity mask reports loss");
+            Assert.IsFalse(leftValidity[5]);
+            Assert.IsFalse(leftValidity[6]);
+            Assert.IsTrue(leftValidity[4]);
+            Assert.IsTrue(leftValidity[7]);
+
+            var rightPoses = StraightHandPoses();
+            Assert.IsTrue(provider.SubmitTypedJointPayload(SeatedHandSide.Right,
+                TypedFrom(rightPoses, fullValidity, "right-full")));
+            var rightValidity = new bool[20];
+            Assert.IsTrue(provider.TryGetRetargetedChannelValidity(SeatedHandSide.Right,
+                rightValidity));
+            Assert.IsTrue(rightValidity[5], "right validity must reflect its own complete frame");
+            Assert.IsFalse(leftValidity[5], "accepting the right frame must not change left validity");
+        }
+
+        [Test]
         public void RuntimeIngress_WristPalmAndValidity_EndToEnd()
         {
             var provider = new XRHandsPoseProvider();

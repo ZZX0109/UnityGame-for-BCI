@@ -194,6 +194,8 @@ namespace Neuralife.VirtualHand
         private bool _leftPayloadValid, _rightPayloadValid;
         private readonly float[] _leftLastControls = new float[20];
         private readonly float[] _rightLastControls = new float[20];
+        private readonly bool[] _leftChannelValidity = new bool[20];
+        private readonly bool[] _rightChannelValidity = new bool[20];
         private bool _leftControlsValid, _rightControlsValid;
         private HandJointRetargetingMode _leftLastRetargetingMode;
         private HandJointRetargetingMode _rightLastRetargetingMode;
@@ -225,6 +227,28 @@ namespace Neuralife.VirtualHand
         }
 
         /// <summary>
+        /// Gets per-channel geometric computability for the latest accepted
+        /// IndependentJointAngles frame. False entries may still have held
+        /// fallback control values; this mask does not assert device or human
+        /// measurement provenance.
+        /// </summary>
+        public bool TryGetRetargetedChannelValidity(SeatedHandSide side, bool[] destination)
+        {
+            if (side != SeatedHandSide.Left && side != SeatedHandSide.Right)
+                return false;
+            bool valid = side == SeatedHandSide.Left ? _leftControlsValid : _rightControlsValid;
+            var lastMode = side == SeatedHandSide.Left
+                ? _leftLastRetargetingMode : _rightLastRetargetingMode;
+            var channelValidity = side == SeatedHandSide.Left
+                ? _leftChannelValidity : _rightChannelValidity;
+            if (!valid || lastMode != HandJointRetargetingMode.IndependentJointAngles ||
+                destination == null || destination.Length != 20)
+                return false;
+            Array.Copy(channelValidity, destination, 20);
+            return true;
+        }
+
+        /// <summary>
         /// Ingest an explicit 26-object typed payload (object i declares its
         /// own official ID, validity and provenance) through the joint layout
         /// bridge, then feed the bridged legacy table to the live
@@ -248,8 +272,16 @@ namespace Neuralife.VirtualHand
             else _rightPayloadValid = check.Ok;
             if (!check.Ok)
             {
-                if (side == SeatedHandSide.Left) _leftControlsValid = false;
-                else _rightControlsValid = false;
+                if (side == SeatedHandSide.Left)
+                {
+                    _leftControlsValid = false;
+                    Array.Clear(_leftChannelValidity, 0, 20);
+                }
+                else
+                {
+                    _rightControlsValid = false;
+                    Array.Clear(_rightChannelValidity, 0, 20);
+                }
                 return false;
             }
 
@@ -273,8 +305,12 @@ namespace Neuralife.VirtualHand
             var lastMode = side == SeatedHandSide.Left
                 ? _leftLastRetargetingMode : _rightLastRetargetingMode;
             var fallback = havePrevious && lastMode == retargetingMode ? last : null;
+            var channelValidity = side == SeatedHandSide.Left
+                ? _leftChannelValidity : _rightChannelValidity;
+            Array.Clear(channelValidity, 0, channelValidity.Length);
             if (retargetingMode == HandJointRetargetingMode.IndependentJointAngles)
-                HandJointRetargeter.FillIndependentControls(controls, poses, validity, fallback);
+                HandJointRetargeter.FillIndependentControlsWithValidity(
+                    controls, poses, validity, fallback, channelValidity);
             else
                 HandJointRetargeter.FillControls(controls, poses, validity, fallback);
             if (!TrySetCalibratedPose(side, controls, out _))
@@ -283,6 +319,7 @@ namespace Neuralife.VirtualHand
                     _leftPayloadValid = _leftControlsValid = false;
                 else
                     _rightPayloadValid = _rightControlsValid = false;
+                Array.Clear(channelValidity, 0, channelValidity.Length);
                 return false;
             }
 
