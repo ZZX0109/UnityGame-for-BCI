@@ -31,9 +31,16 @@ The persisted XML roots report targeted `30/30` and full EditMode `174/174` pass
 
 The current blackboard still lists `GLM-H01-103` as `REVIEW_PENDING`. The candidate source and receipts show meaningful real-prefab work, but they do not close the independent-acceptance requirements in `GLM-H01-103.v2.json`.
 
+## Additional static mask concern
+
+In `Assets/VirtualHand/Scripts/H01/GLMH01103StretchPreviewTool.cs`, `SeamIndices` checks that a vertex has a positive palm weight, but its `hasFinger` predicate checks only whether any of the four `boneIndex` slots names a finger bone. It does not require the corresponding `weightN` to be positive. A zero-weight, unused slot can therefore admit a vertex to the seam mask. The neighboring `IndicesWithAnyWeight` and `IndicesWithNoWeight` helpers do guard each slot by its weight.
+
+The persisted posture receipt reports `seamMax: 0` but no seam-mask cardinality. That value alone cannot establish that a meaningful set of vertices was measured. This review did not run Unity or independently inspect runtime bone weights, so it does not claim the current Elena mask is empty or overinclusive. Acceptance evidence should include the per-side/per-pose seam-mask count and an independently checked mask; the candidate predicate should also ignore zero-weight slots.
+
 ## Required next evidence
 
 1. In reviewer-owned code, capture and freeze the defect-free `BakeMesh` reference for both sides and all four poses, with vertex order, triangle topology, affected/non-target/seam masks, source asset identity, and a content digest.
 2. Implement a separate evaluator that consumes only those frozen fixtures and independently measures affected corresponding-vertex RMS/P95, edge/area strain, seam and non-target movement, shrink, and intersection delta in world metres.
-3. Run actual-Elena counterexamples with correction disabled and with a global shrink; both must fail that evaluator. Then independently run the correction path on all required poses/sides and preserve exact XML, logs, PNGs, and SHA256.
-4. Re-run only after the formal scheduler leaves `SAFE_STOP`; do not edit or publish the GLM candidate branch under this review task.
+3. Report the seam-mask cardinality for every side/pose, validate its membership from positive skin weights, and include it in reviewer-owned fixture evidence.
+4. Run actual-Elena counterexamples with correction disabled and with a global shrink; both must fail that evaluator. Then independently run the correction path on all required poses/sides and preserve exact XML, logs, PNGs, and SHA256.
+5. Re-run only after the formal scheduler leaves `SAFE_STOP`; do not edit or publish the GLM candidate branch under this review task.
