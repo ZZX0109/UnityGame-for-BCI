@@ -196,8 +196,20 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _sampled = true;
 
             SeparationM = Vector3.Distance(_tipA.position, _tipB.position);
-            SplayAngleDeg = Vector3.Angle(
-                _proxA.forward, _tipB.position - _proxA.position);
+            // r3 (review hour0615): the splay metric is the INTER-FINGER
+            // abduction angle between the two proximal bone DIRECTIONS
+            // (proxA->proxB vs proxA's own long axis) — the neighbour-tip
+            // vector mixed a bone-forward axis with a tip position and
+            // produced an anatomically meaningless 128-degree label.
+            // the splay angle is B's proximal-joint deviation from A's
+            // long axis: A's own long axis (its bone up, the direction the
+            // phalanx extends along) vs the A-tip -> B-tip separation
+            // direction. At rest the two fingers run parallel so the
+            // angle is small; abduction opens it — an anatomically
+            // meaningful number, no 128-degree artifact.
+            Vector3 aAxis = (_tipA.position - _proxA.position).normalized;
+            Vector3 sepDir = (_tipB.position - _tipA.position).normalized;
+            SplayAngleDeg = Vector3.Angle(aAxis, sepDir);
 
             float fa = FlexionOf(_fingerA);
             float fb = FlexionOf(_fingerB);
@@ -322,7 +334,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
         /// <summary>r2: the live operator status line, surfaced on the
         /// wired TextMesh every frame.</summary>
         public string OperatorStatusLine { get; private set; } =
-            "keys: L/R side, 1-3 pair, SPACE spread sample, E evaluate, X reset";
+            "keys: L/R side, 1-3 pair, W hold=spread, SPACE sample, " +
+            "E evaluate, X reset";
 
         [SerializeField] TextMesh statusScreen;
 
@@ -337,7 +350,12 @@ namespace Neuralife.VirtualHand.Rehabilitation
         {
             SelectLeft, SelectRight,
             Pair1, Pair2, Pair3,
-            SpreadSample, Evaluate, Reset
+            SpreadSample, Evaluate, Reset,
+            /// <summary>r3: HOLD to drive the pair's spread control
+            /// towards abduction through the accepted SetControl route.</summary>
+            SpreadOn,
+            /// <summary>r3: release — the spread control returns to rest.</summary>
+            SpreadOff
         }
 
         /// <summary>r2: the task-owned operator key handler. The keyboard
@@ -372,7 +390,41 @@ namespace Neuralife.VirtualHand.Rehabilitation
                     Reset();
                     OperatorStatusLine = "reset (idle)";
                     break;
+                case OperatorKey.SpreadOn:
+                    OperatorSpread(true);
+                    break;
+                case OperatorKey.SpreadOff:
+                    OperatorSpread(false);
+                    break;
             }
+        }
+
+        /// <summary>r3 (review hour0615): the operator's actual MOTION
+        /// command — holding W drives the pair's spread control towards
+        /// abduction through the accepted HandJointLab.SetControl route
+        /// (the same route the tests' negative controls use); releasing
+        /// returns it to rest. Without this the documented keys could
+        /// never move the scene.</summary>
+        public void OperatorSpread(bool on)
+        {
+            if (!_armed)
+            {
+                OperatorStatusLine = on
+                    ? "refused: no armed pair (select side + pair first)"
+                    : string.Empty;
+                return;
+            }
+            if (jointLab == null)
+            {
+                OperatorStatusLine = "refused: joint lab missing";
+                return;
+            }
+            if (!jointLab.SetControl(ActiveSide, _spreadControl, on ? 1f : 0f))
+                OperatorStatusLine = "refused: spread control rejected";
+            else
+                OperatorStatusLine = on
+                    ? "spreading (hold W)…"
+                    : "spread released — back to rest";
         }
 
         void OperatorSelect(HandSide side)
@@ -430,6 +482,12 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 HandleOperatorKey(OperatorKey.Evaluate);
             if (kb.xKey.wasPressedThisFrame)
                 HandleOperatorKey(OperatorKey.Reset);
+            // r3: W is the HOLD-to-spread drive (press-and-hold abducts,
+            // release returns) — the scene's motion command
+            if (kb.wKey.wasPressedThisFrame)
+                HandleOperatorKey(OperatorKey.SpreadOn);
+            if (kb.wKey.wasReleasedThisFrame)
+                HandleOperatorKey(OperatorKey.SpreadOff);
         }
 #endif
     }

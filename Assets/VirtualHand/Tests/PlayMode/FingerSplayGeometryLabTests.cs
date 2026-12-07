@@ -227,17 +227,28 @@ namespace Neuralife.VirtualHand.Tests
             _lab.HandleOperatorKey(FingerSplayGeometryLab.OperatorKey.SpreadSample);
             Assert.That(_lab.SeparationM, Is.GreaterThan(0f),
                 "the spread sample recorded actual geometry");
-            _jointLab.SetControl(HandSide.Right, 7, 1f);
+
+            // r3 (review hour0615): the MOTION comes from the handler's
+            // own SpreadOn/SpreadOff commands (the W hold) — no direct
+            // _jointLab.SetControl anywhere, so the documented controls
+            // can actually move the scene.
+            _lab.HandleOperatorKey(FingerSplayGeometryLab.OperatorKey.SpreadOn);
             for (int i = 0; i < 6; i++) yield return null;
             _lab.HandleOperatorKey(FingerSplayGeometryLab.OperatorKey.SpreadSample);
+            _lab.HandleOperatorKey(FingerSplayGeometryLab.OperatorKey.SpreadOff);
             _lab.HandleOperatorKey(FingerSplayGeometryLab.OperatorKey.Evaluate);
             Assert.IsTrue(_lab.Scored,
                 "the operator path scores through the handler alone");
 
             var camGo = new GameObject("evidence-camera");
-            camGo.transform.position = new Vector3(0f, 0.3f, 0.35f);
+            var root = GameObject.Find("FingerSplayGeometryLabRoot");
+            Assert.IsNotNull(root, "the lab root exists");
+            camGo.transform.SetParent(root.transform, false);
+            // r3: the whole board-scale layout in ONE frame — title line,
+            // both hands ON the keys, status text and trace all legible
+            camGo.transform.localPosition = new Vector3(0f, 0.45f, 0.55f);
             camGo.transform.rotation = Quaternion.LookRotation(
-                new Vector3(0f, 0.05f, 0f) - camGo.transform.position);
+                new Vector3(0f, 0.02f, 0.0f) - camGo.transform.position);
             var cam = camGo.AddComponent<Camera>();
             cam.fieldOfView = 50f;
             yield return null;
@@ -258,9 +269,9 @@ namespace Neuralife.VirtualHand.Tests
                 "evidence", "GLM-H17-132");
             System.IO.Directory.CreateDirectory(dir);
             System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir,
-                "r2-scene.png"), tex.EncodeToPNG());
+                "r3-scene.png"), tex.EncodeToPNG());
             System.IO.File.WriteAllText(System.IO.Path.Combine(dir,
-                "r2-trace.json"), _lab.ExportTrace());
+                "r3-trace.json"), _lab.ExportTrace());
 
             int hits = 0;
             for (int y = 0; y < h; y += 8)

@@ -1,0 +1,41 @@
+{
+  "task": "GLM-H17-132",
+  "round": "r3",
+  "suite": "FingerSplayGeometryLabTests (PlayMode)",
+  "total": 6,
+  "passed": 6,
+  "failed": 0,
+  "cases": [
+    {
+      "name": "FlexionOnly_NeverPasses",
+      "result": "Passed",
+      "duration": 0.287114
+    },
+    {
+      "name": "InvalidBoneRead_FailsClosed_NeverZeroDrift",
+      "result": "Passed",
+      "duration": 0.143188
+    },
+    {
+      "name": "InvalidInputs_RefuseWithTypedReasons",
+      "result": "Passed",
+      "duration": 0.144825
+    },
+    {
+      "name": "LeftRight_BothSides_WorkWithOwnRig",
+      "result": "Passed",
+      "duration": 0.14493
+    },
+    {
+      "name": "OperatorPath_FullCycle_SceneCaptureAndTrace",
+      "result": "Passed",
+      "duration": 0.18496
+    },
+    {
+      "name": "UnseenPair_SpreadCommand_ShowsActualSplay",
+      "result": "Passed",
+      "duration": 0.144268
+    }
+  ],
+  "note": "generated from the actual NUnit XML test run; the motion comes from the handler SpreadOn/SpreadOff commands (no direct SetControl); SplayAngleDeg is the anatomically meaningful finger-axis vs separation-direction angle"
+}
