@@ -139,6 +139,10 @@ namespace Neuralife.VirtualHand.UpperLimb
         Quaternion _rightIkRotation = Quaternion.identity;
         bool _leftHasWristInputMetadata;
         bool _rightHasWristInputMetadata;
+        UpperLimbAnatomicalWristTargetCalibration _leftAnatomicalWristTargetCalibration;
+        UpperLimbAnatomicalWristTargetCalibration _rightAnatomicalWristTargetCalibration;
+        bool _leftHasAnatomicalWristTargetCalibration;
+        bool _rightHasAnatomicalWristTargetCalibration;
         UpperLimbInputProvenance _leftWristInputProvenance = UpperLimbInputProvenance.Unknown;
         UpperLimbInputProvenance _rightWristInputProvenance = UpperLimbInputProvenance.Unknown;
         string _leftWristInputSourceId = string.Empty;
@@ -773,6 +777,124 @@ namespace Neuralife.VirtualHand.UpperLimb
 
             SetWristInputMetadata(side, provenance, inputSourceId.Trim(),
                 Time.realtimeSinceStartupAsDouble);
+            return true;
+        }
+
+        /// <summary>
+        /// Captures the existing avatar wrist pose against one side's neutral anatomical
+        /// forearm frame. Recalibrate after changing the avatar's named pose or source.
+        /// </summary>
+        public bool TryCalibrateAnatomicalWristTarget(
+            UpperLimbAnatomicalFrameSet neutralFrames, out string error)
+        {
+            if (!IsReady || !bodyController || !bodySpace || neutralFrames == null ||
+                (neutralFrames.side != SeatedHandSide.Left && neutralFrames.side != SeatedHandSide.Right))
+            {
+                error = "A ready bilateral runtime, body frame, and explicit-side neutral frames are required.";
+                return false;
+            }
+            if (!bodyController.TryGetUpperLimbGeometry(
+                    neutralFrames.side, out UpperLimbArmGeometry geometry) || !geometry.IsValid)
+            {
+                error = bodyController.LastUpperLimbAxisCalibrationError ??
+                    "The selected avatar arm geometry is invalid.";
+                return false;
+            }
+
+            Transform wrist = neutralFrames.side == SeatedHandSide.Left
+                ? bodyController.leftWrist : bodyController.rightWrist;
+            if (!wrist)
+            {
+                error = "The selected avatar wrist bone is not bound.";
+                return false;
+            }
+
+            Vector3 wristPositionBodyM = UpperLimbCoordinateFrames.WorldToBodyPosition(
+                bodySpace, wrist.position);
+            Quaternion wristRotationBody = UpperLimbCoordinateFrames.WorldToBodyRotation(
+                bodySpace, wrist.rotation);
+            if (!UpperLimbAnatomicalWristTargetCalibration.TryCreate(
+                    neutralFrames, wristPositionBodyM, wristRotationBody,
+                    bodyController.CurrentPoseName,
+                    out UpperLimbAnatomicalWristTargetCalibration calibration,
+                    out error))
+                return false;
+
+            if (neutralFrames.side == SeatedHandSide.Left)
+            {
+                _leftAnatomicalWristTargetCalibration = calibration;
+                _leftHasAnatomicalWristTargetCalibration = true;
+            }
+            else
+            {
+                _rightAnatomicalWristTargetCalibration = calibration;
+                _rightHasAnatomicalWristTargetCalibration = true;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Maps one current anatomical forearm frame to a wrist target and submits it
+        /// through the existing shared IK/runtime path. This component remains the
+        /// adapter; FullBodyPoseController remains the sole arm-bone writer.
+        /// </summary>
+        public bool TrySetAnatomicalWristTarget(
+            UpperLimbAnatomicalFrameSet currentFrames,
+            UpperLimbInputProvenance inputProvenance,
+            string inputSourceId,
+            out UpperLimbIkResult result)
+        {
+            result = default;
+            if (currentFrames == null ||
+                (currentFrames.side != SeatedHandSide.Left && currentFrames.side != SeatedHandSide.Right))
+            {
+                RejectInput(SeatedHandSide.Unspecified,
+                    "Anatomical wrist input requires an explicit left or right side.");
+                return false;
+            }
+
+            SeatedHandSide side = currentFrames.side;
+            bool hasCalibration = side == SeatedHandSide.Left
+                ? _leftHasAnatomicalWristTargetCalibration
+                : _rightHasAnatomicalWristTargetCalibration;
+            UpperLimbAnatomicalWristTargetCalibration calibration = side == SeatedHandSide.Left
+                ? _leftAnatomicalWristTargetCalibration
+                : _rightAnatomicalWristTargetCalibration;
+            if (!IsReady || !bodySpace || !hasCalibration || !calibration.IsValid)
+            {
+                RejectInput(side, "The side has no valid neutral anatomical wrist-target calibration.");
+                return false;
+            }
+            if (!string.Equals(bodyController.CurrentPoseName, calibration.avatarPoseId,
+                    StringComparison.Ordinal))
+            {
+                RejectInput(side,
+                    "The avatar pose changed after anatomical wrist calibration; recalibrate in the current pose.");
+                return false;
+            }
+            if (currentFrames.syntheticFixture &&
+                inputProvenance != UpperLimbInputProvenance.KinematicInference)
+            {
+                RejectInput(side,
+                    "Synthetic anatomical fixtures must retain KinematicInference input provenance.");
+                return false;
+            }
+            if (!calibration.TryMap(currentFrames, out Vector3 wristTargetBodyM,
+                    out Quaternion wristTargetRotationBody, out string mappingError))
+            {
+                RejectInput(side, mappingError);
+                return false;
+            }
+
+            Vector3 wristTargetWorldM = UpperLimbCoordinateFrames.BodyToWorldPosition(
+                bodySpace, wristTargetBodyM);
+            Quaternion wristTargetRotationWorld = UpperLimbCoordinateFrames.BodyToWorldRotation(
+                bodySpace, wristTargetRotationBody);
+            string sourceId = string.IsNullOrWhiteSpace(inputSourceId)
+                ? currentFrames.sourceId : inputSourceId.Trim();
+            if (!TrySetWristTargetWorld(side, wristTargetWorldM,
+                    wristTargetRotationWorld, inputProvenance, sourceId, out result))
+                return false;
             return true;
         }
 

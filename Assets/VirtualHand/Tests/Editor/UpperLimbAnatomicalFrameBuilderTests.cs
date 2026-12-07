@@ -113,6 +113,58 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void AnatomicalWristTargetCalibrationMapsForearmMotionForBothSides()
+        {
+            Quaternion forearmMotion = Quaternion.AngleAxis(17f, Vector3.up);
+            Quaternion avatarNeutralWristRotation = Quaternion.Euler(11f, -23f, 8f);
+            Vector3 avatarOffsetFromStyloid = new Vector3(0.021f, -0.014f, 0.034f);
+
+            foreach (SeatedHandSide side in new[] { SeatedHandSide.Left, SeatedHandSide.Right })
+            {
+                Assert.IsTrue(UpperLimbAnatomicalFrameBuilder.TryBuild(
+                    CreateFixture(side, Quaternion.identity, Vector3.zero),
+                    out UpperLimbAnatomicalFrameSet neutralFrames, out string neutralError), neutralError);
+                Vector3 avatarNeutralWristPosition = neutralFrames.forearm.originBodyM +
+                    avatarOffsetFromStyloid;
+                Assert.IsTrue(UpperLimbAnatomicalWristTargetCalibration.TryCreate(
+                    neutralFrames, avatarNeutralWristPosition, avatarNeutralWristRotation,
+                    "NaturalSeated", out UpperLimbAnatomicalWristTargetCalibration calibration,
+                    out string calibrationError), calibrationError);
+
+                Assert.IsTrue(UpperLimbAnatomicalFrameBuilder.TryBuild(
+                    CreateFixture(side, Quaternion.identity, Vector3.zero, forearmMotion),
+                    out UpperLimbAnatomicalFrameSet currentFrames, out string currentError), currentError);
+                Assert.IsTrue(calibration.TryMap(currentFrames, out Vector3 wristPosition,
+                    out Quaternion wristRotation, out string mapError), mapError);
+
+                Vector3 expectedPosition = currentFrames.forearm.originBodyM +
+                    forearmMotion * avatarOffsetFromStyloid;
+                Quaternion expectedRotation = forearmMotion * avatarNeutralWristRotation;
+                AssertVector(expectedPosition, wristPosition);
+                Assert.That(Quaternion.Angle(expectedRotation, wristRotation), Is.LessThan(0.1f));
+            }
+        }
+
+        [Test]
+        public void AnatomicalWristTargetCalibrationRejectsSourceChanges()
+        {
+            Assert.IsTrue(UpperLimbAnatomicalFrameBuilder.TryBuild(
+                CreateFixture(SeatedHandSide.Right, Quaternion.identity, Vector3.zero),
+                out UpperLimbAnatomicalFrameSet neutralFrames, out string neutralError), neutralError);
+            Assert.IsTrue(UpperLimbAnatomicalWristTargetCalibration.TryCreate(
+                neutralFrames, new Vector3(0.3f, 1f, 0.2f), Quaternion.identity,
+                "NaturalSeated", out UpperLimbAnatomicalWristTargetCalibration calibration,
+                out string calibrationError), calibrationError);
+            Assert.IsTrue(UpperLimbAnatomicalFrameBuilder.TryBuild(
+                CreateFixture(SeatedHandSide.Right, Quaternion.identity, Vector3.zero),
+                out UpperLimbAnatomicalFrameSet changedFrames, out string changedError), changedError);
+            changedFrames.sourceId = "DifferentTrackingSource";
+
+            Assert.IsFalse(calibration.TryMap(changedFrames, out _, out _, out string error));
+            StringAssert.Contains("do not match", error);
+        }
+
+        [Test]
         public void SyntheticFixtureCannotClaimAnatomicalLandmarkProvenance()
         {
             UpperLimbAnatomicalLandmarkSet landmarks = CreateFixture(

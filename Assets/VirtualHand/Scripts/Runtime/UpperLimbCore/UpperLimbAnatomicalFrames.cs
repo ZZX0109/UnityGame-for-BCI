@@ -328,6 +328,146 @@ namespace Neuralife.VirtualHand.UpperLimb
     }
 
     /// <summary>
+    /// Maps a sourced forearm anatomical frame to the existing avatar wrist target.
+    /// The calibrated wrist offset and hand orientation come from the bound avatar's
+    /// captured neutral pose; runtime elbow solving and bone writing remain shared.
+    /// </summary>
+    [Serializable]
+    public struct UpperLimbAnatomicalWristTargetCalibration
+    {
+        public int schemaVersion;
+        public SeatedHandSide side;
+        public UpperLimbAnatomicalSegmentFrame neutralForearmFrame;
+        public Vector3 wristOffsetFromForearmOriginBodyM;
+        public Quaternion neutralWristRotationBody;
+        public UpperLimbAxisCalibrationProvenance provenance;
+        public string calibrationId;
+        public string sourceId;
+        public string sourceFrameId;
+        public string calibrationPoseId;
+        public string evidenceReference;
+        public string avatarPoseId;
+        public bool syntheticFixture;
+
+        public bool IsValid => schemaVersion == 1 &&
+            (side == SeatedHandSide.Left || side == SeatedHandSide.Right) &&
+            neutralForearmFrame.IsValid && IsFinite(wristOffsetFromForearmOriginBodyM) &&
+            IsRotation(neutralWristRotationBody) &&
+            (provenance == UpperLimbAxisCalibrationProvenance.AnatomicalLandmarks ||
+             provenance == UpperLimbAxisCalibrationProvenance.ManualEdit) &&
+            (!syntheticFixture || provenance == UpperLimbAxisCalibrationProvenance.ManualEdit) &&
+            !string.IsNullOrWhiteSpace(calibrationId) && !string.IsNullOrWhiteSpace(sourceId) &&
+            !string.IsNullOrWhiteSpace(sourceFrameId) && !string.IsNullOrWhiteSpace(calibrationPoseId) &&
+            !string.IsNullOrWhiteSpace(evidenceReference) && !string.IsNullOrWhiteSpace(avatarPoseId);
+
+        public static bool TryCreate(
+            UpperLimbAnatomicalFrameSet neutralFrames,
+            Vector3 neutralWristPositionBodyM,
+            Quaternion neutralWristRotationBody,
+            string avatarPoseId,
+            out UpperLimbAnatomicalWristTargetCalibration calibration,
+            out string error)
+        {
+            calibration = default;
+            if (neutralFrames == null || !neutralFrames.IsValid)
+            {
+                error = "A valid neutral anatomical frame set is required.";
+                return false;
+            }
+            if (!IsFinite(neutralWristPositionBodyM) || !IsRotation(neutralWristRotationBody))
+            {
+                error = "The bound avatar wrist pose must be finite and have a nonzero rotation.";
+                return false;
+            }
+            if (string.IsNullOrWhiteSpace(avatarPoseId))
+            {
+                error = "The avatar's current pose ID is required for neutral retargeting.";
+                return false;
+            }
+
+            calibration = new UpperLimbAnatomicalWristTargetCalibration
+            {
+                schemaVersion = 1,
+                side = neutralFrames.side,
+                neutralForearmFrame = neutralFrames.forearm,
+                wristOffsetFromForearmOriginBodyM =
+                    neutralWristPositionBodyM - neutralFrames.forearm.originBodyM,
+                neutralWristRotationBody = neutralWristRotationBody.normalized,
+                provenance = neutralFrames.provenance,
+                calibrationId = neutralFrames.calibrationId,
+                sourceId = neutralFrames.sourceId,
+                sourceFrameId = neutralFrames.sourceFrameId,
+                calibrationPoseId = neutralFrames.calibrationPoseId,
+                evidenceReference = neutralFrames.evidenceReference,
+                avatarPoseId = avatarPoseId.Trim(),
+                syntheticFixture = neutralFrames.syntheticFixture
+            };
+            if (!calibration.IsValid)
+            {
+                calibration = default;
+                error = "The anatomical wrist-target calibration failed validation.";
+                return false;
+            }
+            error = null;
+            return true;
+        }
+
+        public bool TryMap(
+            UpperLimbAnatomicalFrameSet currentFrames,
+            out Vector3 wristPositionBodyM,
+            out Quaternion wristRotationBody,
+            out string error)
+        {
+            wristPositionBodyM = default;
+            wristRotationBody = Quaternion.identity;
+            if (!IsValid || currentFrames == null || !currentFrames.IsValid)
+            {
+                error = "A valid neutral calibration and current anatomical frame set are required.";
+                return false;
+            }
+            if (currentFrames.side != side ||
+                currentFrames.provenance != provenance ||
+                currentFrames.syntheticFixture != syntheticFixture ||
+                !string.Equals(currentFrames.calibrationId, calibrationId, StringComparison.Ordinal) ||
+                !string.Equals(currentFrames.sourceId, sourceId, StringComparison.Ordinal) ||
+                !string.Equals(currentFrames.sourceFrameId, sourceFrameId, StringComparison.Ordinal) ||
+                !string.Equals(currentFrames.calibrationPoseId, calibrationPoseId, StringComparison.Ordinal) ||
+                !string.Equals(currentFrames.evidenceReference, evidenceReference, StringComparison.Ordinal))
+            {
+                error = "Current anatomical frames do not match this side's neutral source calibration.";
+                return false;
+            }
+            if (!currentFrames.forearm.TryGetDeltaFrom(
+                    neutralForearmFrame, out Quaternion forearmDeltaBody, out error))
+                return false;
+
+            wristPositionBodyM = currentFrames.forearm.originBodyM +
+                forearmDeltaBody * wristOffsetFromForearmOriginBodyM;
+            wristRotationBody = (forearmDeltaBody * neutralWristRotationBody).normalized;
+            if (!IsFinite(wristPositionBodyM) || !IsRotation(wristRotationBody))
+            {
+                wristPositionBodyM = default;
+                wristRotationBody = Quaternion.identity;
+                error = "The mapped anatomical wrist target is non-finite.";
+                return false;
+            }
+            error = null;
+            return true;
+        }
+
+        static bool IsFinite(Vector3 value) =>
+            IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z);
+
+        static bool IsFinite(Quaternion value) =>
+            IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z) && IsFinite(value.w);
+
+        static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+
+        static bool IsRotation(Quaternion value) => IsFinite(value) &&
+            value.x * value.x + value.y * value.y + value.z * value.z + value.w * value.w > 0.000001f;
+    }
+
+    /// <summary>
     /// Builds the right-side ISB Part II thorax, clavicle, scapula, humerus option 2,
     /// and forearm segment axes from a sourced 3-D landmark capture. Left captures
     /// are mirrored into the canonical right-side definition, then the resulting

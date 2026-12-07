@@ -1,0 +1,47 @@
+{
+    "testName": "BilateralAnatomicalFramesDriveSavedRigThroughSharedIk",
+    "bodyPrefabPath": "Assets/StreetCrossing/Resources/FirstPersonFullBody.prefab",
+    "runtimeInstaller": "TryInstall",
+    "syntheticFixture": true,
+    "inputProvenance": "KinematicInference",
+    "staleAvatarPoseRejected": true,
+    "metricTrunkCollisionProxyEnabled": false,
+    "leftRequestedWristBodyM": {
+        "x": -0.16000023484230042,
+        "y": 0.17320527136325837,
+        "z": 0.3092532455921173
+    },
+    "rightRequestedWristBodyM": {
+        "x": 0.16000016033649445,
+        "y": 0.17320531606674195,
+        "z": 0.2592533826828003
+    },
+    "leftPositionResidualM": 0.0007201471016742289,
+    "rightPositionResidualM": 0.0010408626403659583,
+    "leftRotationResidualDeg": 0.5524912476539612,
+    "rightRotationResidualDeg": 0.7066489458084106,
+    "leftArmDriftDuringLeftInputM": 0.02732022851705551,
+    "leftWristActualResidualM": 0.0007201402331702411,
+    "leftWristActualOrientationResidualDeg": 0.5467953085899353,
+    "rightDriftDuringLeftInputM": 0.0,
+    "rightRotationDriftDuringLeftInputDeg": 0.0,
+    "rightArmDriftDuringRightInputM": 0.02737519145011902,
+    "rightWristActualResidualM": 0.0010407731169834734,
+    "rightWristActualOrientationResidualDeg": 0.7077556848526001,
+    "leftDriftDuringRightInputM": 0.0,
+    "leftRotationDriftDuringRightInputDeg": 0.0,
+    "leftUpperArmLengthM": 0.24599941074848176,
+    "leftForearmLengthM": 0.24242247641086579,
+    "rightUpperArmLengthM": 0.24599941074848176,
+    "rightForearmLengthM": 0.24242247641086579,
+    "leftFinalWristWorld": {
+        "x": -0.15972894430160523,
+        "y": 1.1914291381835938,
+        "z": 0.21536660194396974
+    },
+    "rightFinalWristWorld": {
+        "x": 0.16034485399723054,
+        "y": 1.1707098484039307,
+        "z": 0.1715715527534485
+    }
+}
