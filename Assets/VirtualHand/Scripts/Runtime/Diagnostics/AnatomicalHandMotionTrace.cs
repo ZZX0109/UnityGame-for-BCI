@@ -63,6 +63,7 @@ namespace Neuralife.VirtualHand.Diagnostics
             public string side;
             public string[] bonePaths;
             public string[] targetBonePaths;
+            public string[] bilateralCrossTalkBonePaths;
             public MotionTraceControlBinding[] controlBindings;
             public int boneCount;
         }
@@ -1008,13 +1009,17 @@ namespace Neuralife.VirtualHand.Diagnostics
                 SideRig rig = _sides[sideIndex];
                 var paths = new string[rig.Bones.Length];
                 var targets = new List<string>();
+                var crossTalkTargets = new List<string>();
                 var bindings = new List<MotionTraceControlBinding>();
                 bool[] targetMask = _motionTraceTargetBoneMasks[sideIndex];
+                bool[] crossTalkMask = _motionTraceCrossTalkBoneMasks[sideIndex];
                 for (int i = 0; i < rig.Bones.Length; i++)
                 {
                     paths[i] = rig.Bones[i].Path;
                     if (targetMask != null && i < targetMask.Length && targetMask[i])
                         targets.Add(rig.Bones[i].Path);
+                    if (crossTalkMask != null && i < crossTalkMask.Length && crossTalkMask[i])
+                        crossTalkTargets.Add(rig.Bones[i].Path);
                 }
                 if (rig.Driver.nativeProfile != null && rig.Driver.nativeProfile.bindings != null)
                 {
@@ -1036,6 +1041,7 @@ namespace Neuralife.VirtualHand.Diagnostics
                     side = sideIndex == 0 ? "Left" : "Right",
                     bonePaths = paths,
                     targetBonePaths = targets.ToArray(),
+                    bilateralCrossTalkBonePaths = crossTalkTargets.ToArray(),
                     controlBindings = bindings.ToArray(),
                     boneCount = paths.Length,
                 };
@@ -1076,7 +1082,7 @@ namespace Neuralife.VirtualHand.Diagnostics
                     "targetBoneRotationDeltaRmsDeg: RMS geodesic local rotation change from trace-start baseline for bones bound to the selected channel; denominator = bound bones; actual rig readback.",
                     "nonTargetBoneRotationDeltaRmsDeg: RMS geodesic local rotation change from trace-start baseline for bones not bound to the selected channel; denominator = unbound bones; actual rig readback.",
                     "oppositeHandControlDeviationRmsNormalized: RMS opposite-hand applied controls from trace-start baseline; denominator = finite channels, maximum 20; bilateral output.",
-                    "oppositeHandBoneCrossTalkRotationRmsDeg: RMS Quaternion.Angle from trace-start baseline for opposite-hand Elena bones mapped to the selected control (all bones for whole-hand trials); unit = degrees in each bone's local rotation frame; denominator = finite mapped bones; actual rig Transform readback. Valid only while the target side has a newer routed MANUAL/REPLAY revision in its original epoch and the opposite side remains at its exact routed source/epoch/revision baseline.",
+                    "oppositeHandBoneCrossTalkRotationRmsDeg: RMS Quaternion.Angle from trace-start baseline for the opposite-side paths listed in bilateralCrossTalkBonePaths (mapped to the selected control; all bones for whole-hand trials); unit = degrees in each bone's local rotation frame; denominator = finite mapped bones; actual rig Transform readback. Valid only while the target side has a newer routed MANUAL/REPLAY revision in its original epoch and the opposite side remains at its exact routed source/epoch/revision baseline.",
                     "replayTimingSamples.submissionLatenessS: max(0, submitObservedRealtimeS - scheduledRealtimeS); unit = seconds on Time.realtimeSinceStartupAsDouble; denominator = attempted replay frames; source = replay scheduler and Host submission boundary.",
                     "replayTimingSamples.bilateralRouteLatenessS: max(0, bilateralRouteObservedRealtimeS - scheduledRealtimeS); unit = seconds on the same Unity-process monotonic clock; denominator = frames confirmed routed for both hands; source = authorized Host/Router snapshots. This is schedule-to-route deviation, not device or human input latency.",
                 },

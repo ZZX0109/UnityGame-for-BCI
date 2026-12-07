@@ -467,6 +467,8 @@ namespace Neuralife.VirtualHand.PlayTests
                 "the trajectory must carry the left control-to-bone mapping");
             Assert.That(motionTrace.sides[1].controlBindings, Is.Not.Empty,
                 "the trajectory must carry the right control-to-bone mapping");
+            Assert.That(motionTrace.sides[1].bilateralCrossTalkBonePaths, Is.Not.Empty,
+                "the trajectory must name the actual right-side bones included in the cross-talk denominator");
             Assert.That(motionTrace.frames.Length, Is.GreaterThanOrEqualTo(3));
             var lastTraceFrame = motionTrace.frames[motionTrace.frames.Length - 1];
             Assert.That(lastTraceFrame.left.routed, Is.True);
