@@ -28,6 +28,7 @@ namespace StreetCrossing.Tests.PlayMode
     {
         const string BodyResource = "FirstPersonFullBody";
         const string HandTrackingFeatureType = "UnityEngine.XR.Hands.OpenXR.HandTracking";
+        const string DefaultBilateralEvidenceDirectory = "evidence/B1/scene-runtime";
 
         GameObject _body;
         GameObject _handsInstance;
@@ -343,16 +344,25 @@ namespace StreetCrossing.Tests.PlayMode
                 rightRoutedWristResidualM = rightRoutedWristResidualM,
                 leftLossRecovered = _trackedHands.LeftSource == StreetTrackedHands.InputSource.OpticalHandTracking,
                 rightContinuedDuringLeftLoss = rightContinuedDuringLeftLoss,
-                capturePath = "evidence/B1/scene-runtime/openxr-bilateral-e2e.png"
+                capturePath = Path.Combine(GetBilateralEvidenceDirectory(), "openxr-bilateral-e2e.png")
+                    .Replace('\\', '/')
             };
             string outputRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
             string jsonPath = Path.Combine(outputRoot,
-                "evidence/B1/scene-runtime/openxr-bilateral-e2e.json");
+                GetBilateralEvidenceDirectory(), "openxr-bilateral-e2e.json");
             Directory.CreateDirectory(Path.GetDirectoryName(jsonPath));
             File.WriteAllText(jsonPath, JsonUtility.ToJson(evidence, true),
                 new System.Text.UTF8Encoding(false));
             CaptureArmComposition(_poseController,
-                Path.Combine(outputRoot, evidence.capturePath));
+                Path.Combine(outputRoot, evidence.capturePath.Replace('/', Path.DirectorySeparatorChar)));
+        }
+
+        static string GetBilateralEvidenceDirectory()
+        {
+            string configured = Environment.GetEnvironmentVariable("NEURALIFE_OPENXR_E2E_EVIDENCE_DIR");
+            return string.IsNullOrWhiteSpace(configured)
+                ? DefaultBilateralEvidenceDirectory
+                : configured.Trim().Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar);
         }
 
         void AssertTrackedWristOwner(SeatedHandSide side)

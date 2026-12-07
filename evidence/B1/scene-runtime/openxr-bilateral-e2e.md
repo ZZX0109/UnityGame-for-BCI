@@ -28,3 +28,14 @@ This is software integration evidence. It does not verify a physical headset, li
 | `openxr-bilateral-e2e.png` | `21EB2E228591E6D2EA4CF37DEAD79879E07371975B053C0C43CEE4AB015666E6` |
 
 The evidence was generated on base commit `1f42e6dbbfd68eafffaa87a59e498e517ece7561`. Raw Unity editor logs remain local because they contain machine-specific paths and identifiers.
+
+## Current-branch revalidation (R86)
+
+The same end-to-end PlayMode test was rerun at Game03 commit `de237f8e967e2a8210c6327f3b289756ac465244` with Unity `2022.3.62f3c1` and Direct3D11. Result: **1/1 passed**. The earlier result and screenshot above are preserved; the revalidation artifacts are under [`R86`](R86/).
+
+- A synthetic `XRHandSubsystem` callback drove each wrist through the existing `StreetTrackedHands` adapter, bilateral upper-limb controller, and the single existing `VirtualHandHost` / `HandInputRouter` / upper-limb provider.
+- Each side selected the shared provider. Wrist position residuals were **6.745 mm left** and **6.869 mm right**, within the test's **12 mm** limit; one-sided changes kept opposite-side drift within **3 mm**.
+- Routed wrist residuals were **0 mm** on both sides. Fist curl reached **1.0** and reopened to **0.0**; left-side loss entered natural rest while right tracking continued, then fresh left samples recovered.
+- The saved Game03 body and hand prefabs rendered in the screenshot. This is a software callback simulation, not live headset or patient evidence. The capture is a composition view, not a check of the shipping first-person player camera.
+
+See `R86/playmode-tests.xml`, `R86/openxr-bilateral-e2e.json`, `R86/openxr-bilateral-e2e.png`, and `R86/SHA256SUMS.txt`. The raw Unity log is excluded from the evidence commit.

@@ -1,0 +1,49 @@
+{
+    "schemaVersion": 1,
+    "unityVersion": "2022.3.62f3c1",
+    "graphicsDeviceType": "Direct3D11",
+    "simulatedSoftwareOnly": true,
+    "inputSubsystem": "Synthetic XRHandSubsystem through OpenXR HandTracking callback slot",
+    "bodyPrefabPath": "Assets/StreetCrossing/Resources/FirstPersonFullBody.prefab",
+    "handsPrefabPath": "Assets/VirtualHand/Prefabs/ElenaFF/FirstPersonHands.prefab",
+    "hostCount": 1,
+    "routerCount": 1,
+    "providerCount": 1,
+    "embeddedHandRenderersHidden": true,
+    "hiddenEmbeddedHandRendererCount": 2,
+    "leftInputSource": "OpticalHandTracking",
+    "rightInputSource": "OpticalHandTracking",
+    "leftWristTargetWorldM": {
+        "x": 0.6408488750457764,
+        "y": 1.4738740921020508,
+        "z": -0.3009960651397705
+    },
+    "rightWristTargetWorldM": {
+        "x": 0.9851561188697815,
+        "y": 1.4740712642669678,
+        "z": -0.4768315255641937
+    },
+    "leftWristActualWorldM": {
+        "x": 0.6425036787986755,
+        "y": 1.4781227111816407,
+        "z": -0.305966317653656
+    },
+    "rightWristActualWorldM": {
+        "x": 0.9792190790176392,
+        "y": 1.4738924503326417,
+        "z": -0.4733809530735016
+    },
+    "leftWristResidualM": 0.006744816433638334,
+    "rightWristResidualM": 0.006869270000606775,
+    "leftProviderSelected": true,
+    "rightProviderSelected": true,
+    "leftIndexFistCurl": 1.0,
+    "rightMiddleFistCurl": 1.0,
+    "leftIndexRecoveredOpen": 0.0,
+    "rightMiddleRecoveredOpen": 0.0,
+    "leftRoutedWristResidualM": 0.0,
+    "rightRoutedWristResidualM": 0.0,
+    "leftLossRecovered": true,
+    "rightContinuedDuringLeftLoss": true,
+    "capturePath": "evidence/B1/scene-runtime/R86/openxr-bilateral-e2e.png"
+}
