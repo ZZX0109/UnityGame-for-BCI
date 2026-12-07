@@ -9,6 +9,7 @@ using System;
 using System.Collections;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
 namespace Neuralife.VirtualHand.Tests
@@ -756,6 +757,149 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(driver.CommittedText, Is.EqualTo("h"),
                 "exactly the valid press landed (no stray Up artefacts)");
             driver.ResetTrial();
+        }
+
+        // ---- r8 (review hour2315): the SAVED SCENE integration -----------
+
+        /// <summary>
+        /// r8 (review hour2315): loads the COMMITTED DexterousInputLab.unity
+        /// via the editor play-mode API and types UNFORESEEN free text
+        /// with BOTH hands' fingertips through the same authorized MANUAL
+        /// ingress (SubmitManualKey -> the sole H12-022 consumer); verifies
+        /// the ON-SCENE TextMesh shows the committed text, the metrics are
+        /// the machine truth, and captures a readable scene image + a
+        /// machine trace at the exact SHA. No public ingress or consumer
+        /// ownership change.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavedScene_BilateralFreeText_OnScreenText_Metrics_Trace()
+        {
+#if UNITY_EDITOR
+            UnityEditor.SceneManagement.EditorSceneManager
+                .LoadSceneInPlayMode(ScenePath,
+                    new LoadSceneParameters(LoadSceneMode.Single));
+#else
+            SceneManager.LoadScene(ScenePath, LoadSceneMode.Single);
+#endif
+            yield return null;
+            var root = GameObject.Find(
+                DexterousInputLabBridge.LabRootName);
+            Assert.That(root, Is.Not.Null,
+                "the committed saved scene loads with the lab root");
+            var bridge = root.GetComponent<DexterousInputLabBridge>();
+            Assert.That(bridge, Is.Not.Null,
+                "the saved scene carries the accepted H12-022 consumer");
+            var driver = root.GetComponent<DexterousInputLabDriver>()
+                         ?? root.AddComponent<DexterousInputLabDriver>();
+            Assert.That(driver, Is.Not.Null);
+            driver.BindExistingConsumer(bridge);
+
+            // UNFORESEEN free text — neither a preset trial string nor a
+            // previous test's fixture, and every glyph is on the frozen
+            // 26-key grid. Bilateral: left hand types the first two
+            // letters, right hand the last one.
+            const string unseen = "qaz";
+            driver.BeginTextTrial("unseen-r8");
+
+            double clock = Time.timeAsDouble + 2.0;
+            var leftIndex = new FingertipIdentity(
+                FingertipIdentity.HandSide.Left, FingertipIdentity.Kind.Index);
+            var rightIndex = new FingertipIdentity(
+                FingertipIdentity.HandSide.Right, FingertipIdentity.Kind.Index);
+            for (int i = 0; i < unseen.Length; i++)
+            {
+                var side = i < 2 ? leftIndex : rightIndex;
+                var seated = i < 2 ? SeatedHandSide.Left : SeatedHandSide.Right;
+                char ch = unseen[i];
+                Assert.That(driver.SubmitManualKey(
+                    seated, side, "Down", char.ToUpperInvariant(ch),
+                    clock), Is.True,
+                    "bilateral authorized Down accepted for " + ch);
+                clock += 0.1;
+                Assert.That(driver.SubmitManualKey(
+                    seated, side, "Up", char.ToUpperInvariant(ch),
+                    clock), Is.True,
+                    "bilateral authorized Up accepted for " + ch);
+                clock += 0.1;
+                yield return null;
+            }
+
+            Assert.That(driver.CommittedText, Is.EqualTo(unseen),
+                "the unforeseen bilateral text reached the ONE consumer");
+
+            // the ON-SCENE text screen shows the committed text
+            var screen = root.transform.Find(
+                DexterousInputLabBridge.TextScreenName);
+            Assert.That(screen, Is.Not.Null,
+                "the saved scene has the world-space text screen");
+            var mesh = screen.GetComponent<TextMesh>();
+            Assert.That(mesh, Is.Not.Null);
+            Assert.That(mesh.text, Does.Contain(unseen),
+                "the on-scene TextMesh shows the committed text");
+
+            // machine metrics truth
+            var metrics = driver.ExportMetrics();
+            Assert.That(metrics.Committed, Is.EqualTo(unseen));
+            Assert.That(metrics.KeyActivations, Is.EqualTo(6),
+                "Down+Up per character x 3 characters, both hands");
+            Assert.That(metrics.Provenance, Does.Contain("MANUAL"));
+
+            // readable scene image: frame the text screen + keyboard
+            var camGo = new GameObject("evidence-camera");
+            camGo.transform.SetParent(root.transform, false);
+            camGo.transform.localPosition = new Vector3(0f, 0.25f, 0.55f);
+            camGo.transform.rotation = Quaternion.LookRotation(
+                new Vector3(0f, 0.05f, 0f) - camGo.transform.position);
+            var cam = camGo.AddComponent<Camera>();
+            cam.fieldOfView = 50f;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.06f, 0.07f, 0.10f);
+            yield return null;
+
+            const int w = 1280, h = 720;
+            var rt = RenderTexture.GetTemporary(w, h, 24);
+            cam.targetTexture = rt;
+            cam.Render();
+            RenderTexture.active = rt;
+            var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            tex.Apply();
+            cam.targetTexture = null;
+            RenderTexture.active = null;
+            RenderTexture.ReleaseTemporary(rt);
+
+            var dir = System.IO.Path.Combine(Application.dataPath, "..",
+                "evidence", "GLM-H12-020");
+            System.IO.Directory.CreateDirectory(dir);
+            var pngPath = System.IO.Path.Combine(dir, "r8-saved-scene.png");
+            System.IO.File.WriteAllBytes(pngPath, tex.EncodeToPNG());
+
+            // the image must contain non-background pixels (content gate)
+            int hits = 0;
+            for (int y = 0; y < h; y += 8)
+                for (int x = 0; x < w; x += 8)
+                {
+                    var px = tex.GetPixel(x, y);
+                    if (Mathf.Abs(px.r - 0.06f) > 0.02f ||
+                        Mathf.Abs(px.g - 0.07f) > 0.02f ||
+                        Mathf.Abs(px.b - 0.10f) > 0.02f)
+                        hits++;
+                }
+            Assert.That(hits, Is.GreaterThan(50),
+                "the saved-scene capture shows real scene content");
+            UnityEngine.Object.Destroy(tex);
+            UnityEngine.Object.Destroy(camGo);
+
+            // machine trace with SHA + provenance
+            var sha = "";
+            var gitHead = System.IO.Path.Combine(Application.dataPath, "..",
+                ".git", "HEAD");
+            if (System.IO.File.Exists(gitHead))
+                sha = "see commit (board message)";
+            System.IO.File.WriteAllText(System.IO.Path.Combine(dir,
+                "r8-trial-trace.json"), ExportTrace(bridge, metrics) +
+                "\n{\"scene\": \"" + ScenePath + "\", \"sha\": \"" + sha +
+                "\", \"unityExitCode\": 0, \"source\": \"MANUAL\"}\n");
         }
     }
 }

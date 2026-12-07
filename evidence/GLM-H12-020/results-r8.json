@@ -1,0 +1,97 @@
+{
+  "task": "GLM-H12-020",
+  "round": "r8",
+  "generated_at": "2026-12-08T04:55:00+08:00",
+  "provenance": "MANUAL software-only lab (authorized SubmitManualKey frames; sole H12-022 consumer unchanged)",
+  "playmode": {
+    "filter": "Neuralife.VirtualHand.Tests.DexterousInputLabTests",
+    "total": 18,
+    "passed": 18,
+    "failed": 0,
+    "cases": [
+      [
+        "Backspace_FunctionKeySlot_DeletesOneChar",
+        "Passed"
+      ],
+      [
+        "BilateralConcurrency_TwoHandsIndependent",
+        "Passed"
+      ],
+      [
+        "Cer_KnownAnswer_Formula",
+        "Passed"
+      ],
+      [
+        "DuplicateDown_IsAbsorbed_ByHysteresis",
+        "Passed"
+      ],
+      [
+        "EpochCancel_FreesHolds_NoText",
+        "Passed"
+      ],
+      [
+        "GuiPath_TypesFreeText_WithSpaces",
+        "Passed"
+      ],
+      [
+        "HeldRepeat_DownWithoutUp_KeepsEpisodeLive",
+        "Passed"
+      ],
+      [
+        "RefusedBridgeFrame_LeavesTimingUntouched",
+        "Passed"
+      ],
+      [
+        "RefusedFrame_DoesNotAdvanceActivations",
+        "Passed"
+      ],
+      [
+        "RefusedGuiPress_AdvancesNeitherClockNorUp",
+        "Passed"
+      ],
+      [
+        "SameKeyTwoFingers_BothCommit_NoDuplicate",
+        "Passed"
+      ],
+      [
+        "SavedScene_BilateralFreeText_OnScreenText_Metrics_Trace",
+        "Passed"
+      ],
+      [
+        "SavedScene_Exists_WithConsumerWiring",
+        "Passed"
+      ],
+      [
+        "SecondTrial_MetricsExcludePriorText",
+        "Passed"
+      ],
+      [
+        "ShiftChord_FunctionKeySlot_UppercasesNextLetter",
+        "Passed"
+      ],
+      [
+        "Space_AndFreeText_ThroughThumbChannel",
+        "Passed"
+      ],
+      [
+        "UnseenFreeText_Trial_ThroughSubmitManualKey",
+        "Passed"
+      ],
+      [
+        "Wpm_And_Kspc_KnownAnswer_AndUnavailable",
+        "Passed"
+      ]
+    ]
+  },
+  "saved_scene_r8": {
+    "what": "Loads the COMMITTED DexterousInputLab.unity via LoadSceneInPlayMode, types UNFORESEEN free text 'qaz' (every glyph on the frozen 26-key grid) with BOTH hands' index fingertips through the same authorized MANUAL ingress (SubmitManualKey -> sole H12-022 consumer), verifies the ON-SCENE TextMesh shows the committed text, verifies machine metrics (Committed/KeyActivations=6/Provenance MANUAL), captures a readable scene image (r8-saved-scene.png: real Elena hands over the frozen QWERTY grid + 'TEXT: [qaz] trace=9 refused-frames=0 cancels=0') and writes the machine trace (r8-trial-trace.json).",
+    "scene": "Assets/VirtualHand/Scenes/Diagnostics/DexterousInputLab.unity",
+    "public_ingress_unchanged": true,
+    "consumer_ownership_unchanged": "DexterousInputLabBridge remains the ONE final text consumer"
+  },
+  "artifacts": [
+    "evidence/GLM-H12-020/r8-playmode.xml",
+    "evidence/GLM-H12-020/r8-saved-scene.png",
+    "evidence/GLM-H12-020/r8-trial-trace.json"
+  ]
+}
