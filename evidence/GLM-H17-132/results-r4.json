@@ -1,0 +1,41 @@
+{
+  "task": "GLM-H17-132",
+  "round": "r4",
+  "suite": "FingerSplayGeometryLabTests (PlayMode)",
+  "total": 6,
+  "passed": 6,
+  "failed": 0,
+  "cases": [
+    {
+      "name": "FlexionOnly_NeverPasses",
+      "result": "Passed",
+      "duration": 0.307216
+    },
+    {
+      "name": "InvalidBoneRead_FailsClosed_NeverZeroDrift",
+      "result": "Passed",
+      "duration": 0.153267
+    },
+    {
+      "name": "InvalidInputs_RefuseWithTypedReasons",
+      "result": "Passed",
+      "duration": 0.147183
+    },
+    {
+      "name": "LeftRight_BothSides_WorkWithOwnRig",
+      "result": "Passed",
+      "duration": 0.145186
+    },
+    {
+      "name": "OperatorPath_FullCycle_SceneCaptureAndTrace",
+      "result": "Passed",
+      "duration": 0.1996
+    },
+    {
+      "name": "UnseenPair_SpreadCommand_ShowsActualSplay",
+      "result": "Passed",
+      "duration": 0.149536
+    }
+  ],
+  "note": "generated from the actual NUnit XML test run; SplayAngleDeg is now the inter-finger abduction angle between the two proximal long axes (r4 review fix: parallel fingers read ~0 deg, abduction opens it); the capture refuses uniform blank frames (distinct-colour gate)"
+}

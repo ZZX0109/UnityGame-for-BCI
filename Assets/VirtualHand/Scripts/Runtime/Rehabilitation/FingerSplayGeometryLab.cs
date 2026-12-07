@@ -47,7 +47,7 @@ namespace Neuralife.VirtualHand.Rehabilitation
         HandRigDriver _driver;
         int _spreadControl;
         int _fingerA, _fingerB;
-        Transform _tipA, _tipB, _proxA;
+        Transform _tipA, _tipB, _proxA, _proxB;
         Vector3 _sepBefore;
         float _splayBefore, _flexBeforeA = float.NaN, _flexBeforeB = float.NaN;
         double _sampleTime;
@@ -125,10 +125,13 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _tipA = FindDeep(root, stemA + "_03");
             _tipB = FindDeep(root, stemB + "_03");
             _proxA = FindDeep(root, stemA + "_01");
-            if (_tipA == null || _tipB == null || _proxA == null)
+            _proxB = FindDeep(root, stemB + "_01");
+            if (_tipA == null || _tipB == null ||
+                _proxA == null || _proxB == null)
             {
                 string miss = _tipA == null ? stemA + "_03.R_end"
-                    : _tipB == null ? stemB + "_03.R_end" : stemA + "_01";
+                    : _tipB == null ? stemB + "_03.R_end"
+                    : _proxA == null ? stemA + "_01" : stemB + "_01";
                 LastRefusal = "bone-missing-" + miss;
                 return false;
             }
@@ -179,7 +182,8 @@ namespace Neuralife.VirtualHand.Rehabilitation
                 LastRefusal = "not-armed";
                 return false;
             }
-            if (_tipA == null || _tipB == null || _proxA == null)
+            if (_tipA == null || _tipB == null ||
+                _proxA == null || _proxB == null)
             {
                 LastRefusal = "bone-missing-runtime";
                 return false;
@@ -196,20 +200,16 @@ namespace Neuralife.VirtualHand.Rehabilitation
             _sampled = true;
 
             SeparationM = Vector3.Distance(_tipA.position, _tipB.position);
-            // r3 (review hour0615): the splay metric is the INTER-FINGER
-            // abduction angle between the two proximal bone DIRECTIONS
-            // (proxA->proxB vs proxA's own long axis) — the neighbour-tip
-            // vector mixed a bone-forward axis with a tip position and
-            // produced an anatomically meaningless 128-degree label.
-            // the splay angle is B's proximal-joint deviation from A's
-            // long axis: A's own long axis (its bone up, the direction the
-            // phalanx extends along) vs the A-tip -> B-tip separation
-            // direction. At rest the two fingers run parallel so the
-            // angle is small; abduction opens it — an anatomically
-            // meaningful number, no 128-degree artifact.
-            Vector3 aAxis = (_tipA.position - _proxA.position).normalized;
-            Vector3 sepDir = (_tipB.position - _tipA.position).normalized;
-            SplayAngleDeg = Vector3.Angle(aAxis, sepDir);
+            // r4 (review follow-up): the splay metric is the INTER-FINGER
+            // abduction angle between the two PROXIMAL LONG AXES (each
+            // base->tip direction). Earlier rounds compared one long axis
+            // with the inter-tip TRANSVERSE vector, which reads 90
+            // degrees for perfectly parallel fingers — a zero-abduction
+            // pose. Two parallel axes now read ~0 deg and abduction
+            // opens the angle, anatomically correct.
+            Vector3 axisA = (_tipA.position - _proxA.position).normalized;
+            Vector3 axisB = (_tipB.position - _proxB.position).normalized;
+            SplayAngleDeg = Vector3.Angle(axisA, axisB);
 
             float fa = FlexionOf(_fingerA);
             float fb = FlexionOf(_fingerB);

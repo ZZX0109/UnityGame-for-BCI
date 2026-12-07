@@ -232,6 +232,10 @@ namespace Neuralife.VirtualHand.Tests
             // own SpreadOn/SpreadOff commands (the W hold) — no direct
             // _jointLab.SetControl anywhere, so the documented controls
             // can actually move the scene.
+            // r4: the splay angle itself is now the inter-finger
+            // abduction angle between the two proximal long axes
+            // (review follow-up), so the trace labels an anatomically
+            // meaningful degree; scoring is unchanged.
             _lab.HandleOperatorKey(FingerSplayGeometryLab.OperatorKey.SpreadOn);
             for (int i = 0; i < 6; i++) yield return null;
             _lab.HandleOperatorKey(FingerSplayGeometryLab.OperatorKey.SpreadSample);
@@ -269,16 +273,27 @@ namespace Neuralife.VirtualHand.Tests
                 "evidence", "GLM-H17-132");
             System.IO.Directory.CreateDirectory(dir);
             System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir,
-                "r3-scene.png"), tex.EncodeToPNG());
+                "r4-scene.png"), tex.EncodeToPNG());
             System.IO.File.WriteAllText(System.IO.Path.Combine(dir,
-                "r3-trace.json"), _lab.ExportTrace());
+                "r4-trace.json"), _lab.ExportTrace());
 
+            // r4: a BLANK capture must never pass — a uniform frame
+            // (e.g. a graphics-less run) satisfies any single-channel
+            // threshold, so also require actual colour variety on the
+            // sampled grid before calling this real scene content.
             int hits = 0;
+            var distinct = new System.Collections.Generic.HashSet<Color32>();
             for (int y = 0; y < h; y += 8)
                 for (int x = 0; x < w; x += 8)
-                    if (tex.GetPixel(x, y).b > 0.1f) hits++;
+                {
+                    var c = tex.GetPixel(x, y);
+                    distinct.Add(c);
+                    if (c.b > 0.1f) hits++;
+                }
             Assert.That(hits, Is.GreaterThan(50),
                 "the capture shows real scene content");
+            Assert.That(distinct.Count, Is.GreaterThan(16),
+                "the capture is not a uniform blank frame");
             UnityEngine.Object.Destroy(tex);
             UnityEngine.Object.Destroy(camGo);
         }
