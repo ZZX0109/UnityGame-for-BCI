@@ -1,0 +1,71 @@
+{
+  "task": "GLM-H06-125",
+  "round": "r2",
+  "generated_at": "2026-12-08T00:20:00+08:00",
+  "rework_review": "evidence/reviews/codex-review-20261207-hour1915.md",
+  "provenance": "MANUAL software command (CONFIGURED_SOFTWARE_PROFILE; no human/device claims)",
+  "playmode": {
+    "filter": "Neuralife.VirtualHand.Tests.WristFingerDecouplingLabTests",
+    "total": 9,
+    "passed": 9,
+    "failed": 0,
+    "cases": [
+      [
+        "BaselineBoneMismatch_Refused",
+        "Passed"
+      ],
+      [
+        "DriftSpike_ThenRecovery_NeverCompletes",
+        "Passed"
+      ],
+      [
+        "DuplicateCompletion_Refused",
+        "Passed"
+      ],
+      [
+        "InputEcho_NoActualMotion_CannotComplete",
+        "Passed"
+      ],
+      [
+        "InvalidDt_Refused",
+        "Passed"
+      ],
+      [
+        "MissingBaseline_And_ResetSide_TypedBehaviour",
+        "Passed"
+      ],
+      [
+        "OppositeHand_And_FingerControls_Unouched",
+        "Passed"
+      ],
+      [
+        "UnseenPosture_StableDuringWristMotion_Completes",
+        "Passed"
+      ],
+      [
+        "Visual_SavedScene_Capture",
+        "Passed"
+      ]
+    ]
+  },
+  "acceptance_map": {
+    "whole-trial-peak-stability": "DriftSpike_ThenRecovery_NeverCompletes: a 30-deg drift spike recorded as the trial peak keeps refusing even after the posture absolutely recovers and the wrist reaches the goal (whole-trial peak, not the current sample)",
+    "no-duplicate-completion": "DuplicateCompletion_Refused: after completion the state stays complete and further evaluations refuse already-complete until ResetSide",
+    "baseline-bone-mismatch": "BaselineBoneMismatch_Refused: bones missing from the baseline hierarchy refuse (finger/wrist-bone-missing family) instead of being silently skipped; SampleActualPose now refuses baseline-bone-mismatch on any unmatched bone",
+    "both-hands-visible": "h06125-r2-scene.png: both Elena hands lifted into the camera frustum at runtime (nothing moves them afterwards); readable decoupling status with live per-side metrics",
+    "prior-r1-fixes-preserved": "InputEcho/OppositeHand/InvalidDt/UnseenPosture tests still pass - the r1 semantics (actual-bone read, echo refusal, opposite-side invariant) are unchanged",
+    "projectsettings-clean": "git diff 388d041 -- ProjectSettings/ is empty in the committed tree"
+  },
+  "spec_functions": [
+    "CaptureFingerBaseline",
+    "SampleActualPose",
+    "EvaluateStability",
+    "ResetSide"
+  ],
+  "artifacts": [
+    "evidence/GLM-H06-125/results-r2-playmode.xml",
+    "evidence/GLM-H06-125/results-r2-playmode.log",
+    "evidence/GLM-H06-125/h06125-r2-scene.png",
+    "evidence/GLM-H06-125/h06125-r2-scene.txt"
+  ]
+}

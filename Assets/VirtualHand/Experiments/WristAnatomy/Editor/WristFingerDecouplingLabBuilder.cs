@@ -41,6 +41,24 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy.Editor
             lab.anatomicalLab =
                 root.GetComponent<AnatomicalWristLabController>();
 
+            // r2 (review hour1915): lift both Elena hand roots ABOVE the
+            // additive scene's table props and recenter the anatomical
+            // display panel at the SCENE INSTANCE level (the accepted
+            // builder source stays frozen), so both hands and a readable
+            // UI are visible in the capture framing.
+            var handL = root.transform.Find(
+                AnatomicalWristLabController.LeftHandName);
+            var handR = root.transform.Find(
+                AnatomicalWristLabController.RightHandName);
+            if (handL != null)
+                handL.position = new Vector3(-0.16f, 0.38f, 0.35f);
+            if (handR != null)
+                handR.position = new Vector3(0.16f, 0.38f, 0.35f);
+            var anatDisplay = root.transform.Find(
+                AnatomicalWristLabController.DisplayRootName);
+            if (anatDisplay != null)
+                anatDisplay.localPosition = new Vector3(0f, 0.32f, 0f);
+
             EnsureDisplayChain(root, lab);
 
             var display = root.transform.Find("DecouplingDisplay");

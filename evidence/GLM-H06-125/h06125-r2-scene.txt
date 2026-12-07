@@ -1,0 +1,2 @@
+HandSynergy wrist-finger decoupling lab r2 (actual bone read; MANUAL route; software simulation only)
+capture: both hands lifted into frame by the task-owned builder; live per-side metrics

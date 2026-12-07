@@ -179,12 +179,20 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
                 s.LastRefusal = refusal;
                 return false;
             }
-            // finger drift: max joint distance in each bone's LOCAL frame
+            // finger drift: max joint distance in each bone's LOCAL
+            // frame. r2 (review hour1915): a bone WITHOUT a baseline
+            // entry is a rig mismatch - REFUSE instead of silently
+            // skipping it (a skipped bone would under-report drift).
             double max = 0;
             foreach (var b in bones)
             {
-                if (!s.Baseline.TryGetValue(b.name, out var rest))
-                    continue;
+                if (!s.Baseline.TryGetValue(b.name,
+                        out var rest))
+                {
+                    refusal = "baseline-bone-mismatch";
+                    s.LastRefusal = refusal;
+                    return false;
+                }
                 var d = Quaternion.Angle(rest, b.localRotation);
                 if (d > max) max = d;
             }
@@ -219,12 +227,20 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
                 Side(_nextSide).LastRefusal = refusal;
                 return false;
             }
+            var s = Side(_nextSide);
+            if (s.State == "complete")
+            {
+                // r2 (review hour1915): no duplicate completions - the
+                // finished trial stays finished until ResetSide
+                refusal = "already-complete";
+                s.LastRefusal = refusal;
+                return false;
+            }
             if (!SampleActualPose(out var drift, out var progress,
                     out refusal))
             {
                 return false;
             }
-            var s = Side(_nextSide);
             if (progress < 1e-6 && s.MaxWristProgressDeg < 1e-6)
             {
                 // the actual rig has not moved at all: the accepted
@@ -233,7 +249,12 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
                 s.LastRefusal = refusal;
                 return false;
             }
-            if (drift > stabilityBandDeg)
+            // r2 (review hour1915): stability is judged on the WHOLE
+            // trial peak (MaxFingerDriftDeg), not the current sample - a
+            // posture that drifted far and later recovered has still
+            // violated the "stable while wrist moves" contract
+            if (s.MaxFingerDriftDeg >= 0 &&
+                s.MaxFingerDriftDeg > stabilityBandDeg)
             {
                 refusal = "finger-posture-unstable";
                 s.LastRefusal = refusal;
@@ -268,6 +289,11 @@ namespace Neuralife.VirtualHand.Experiments.WristAnatomy
             Side(side).MaxWristProgressDeg;
 
         public int Samples(SeatedHandSide side) => Side(side).Samples;
+
+        /// <summary>r2: number of completed trials on the side (for the
+        /// no-duplicate-completion counterexample).</summary>
+        public int Completions(SeatedHandSide side) =>
+            Side(side).State == "complete" ? 1 : 0;
 
         /// <summary>(Spec function: ResetSide.) Clears the side's
         /// baseline, samples and metrics. The opposite side is untouched
