@@ -81,6 +81,20 @@ CSV 每侧有 21 条绑定记录、20 个唯一通道；拇指 MCP 通道绑到�
 
 R20 的 FillControls 并未从 26 个关节独立估计 20 个自由度：拇指通道 0/1/2 复制同一 curl，通道 3 保留 fallback；其余手指的 MCP/PIP 使用同一 curl、DIP 是 0.9 倍；展开只从 index、ring、little 的关节方向计算，中指展开保留 fallback。当前可独立观测的主要是五个 curl 和三个展开值；拇指对掌和中指展开没有由此路径测量。 SetSpread 还对角度取绝对值再归一化，因此三个已计算的展开通道丢失方向符号，只表达非负张开量，不能表示带符号的外展/内收输入。
 
+### 控制绑定的静态蒙皮覆盖（2026-12-08）
+
+用生产基线 `Elena_Rig_Mapping.csv`（blob `4ce1e1e982a9d0f3a888fc194a80d8c35df68aa9`，SHA256 `c10d21ed42710d5a0d6e53264aa7ac034a26b82dbbc606bce6165dbffca4cbd5`）与同一基线 GLB（blob `0847a240524bf97e11ae9ff532d6109817229413`）交叉解析了控制通道映射和实际 `JOINTS_0/WEIGHTS_0`。可复算的[脚本](https://github.com/ZZX0109/UnityGame-for-BCI/blob/codex/review-h01-103-source-freeze-20261208/evidence/reviews/audit_elena_glb_skinning.py)与[完整 JSON 结果](https://github.com/ZZX0109/UnityGame-for-BCI/blob/codex/review-h01-103-source-freeze-20261208/evidence/reviews/h01-103-elena-r-skinning-mask-audit.json)都在 H01 审查分支。左右各有 21 条绑定、20 个通道、16 个唯一骨骼；42 条通道绑定的 CSV 路径均唯一匹配 GLB skin joint。两侧顶点覆盖数相同，因它们引用同一右手 GLB 源。
+
+| 共用骨骼的通道 | 骨骼 | 有正权重顶点数 |
+| --- | --- | ---: |
+| 0、3 | thumb_base.R_03 | 2,048 |
+| 4、7 | index_01.R_017 | 1,089 |
+| 8、11 | middle_01.R_025 | 1,221 |
+| 12、15 | ring_01.R_033 | 1,201 |
+| 16、19 | pinky_01.R_041 | 1,280 |
+
+拇指通道 1 同时绑定 `thumb_01.R_08`（1,367 个加权顶点）和 `thumb_02.R_09`（1,011 个）。该矩阵证明映射路径在源网格上有直接权重覆盖；它没有给出每个绑定的旋转轴或正负方向，也没有测量单通道扰动后的局部旋转、指尖位移和跨指串扰。20 个通道当前映射到 16 个唯一骨骼，不能单凭通道数量认定 20 个独立解剖自由度。
+
 ## H05/H06 候选 SHA 对账
 
 | 任务 | 管理基线状态 | 本地候选 SHA | 公开远端核验 |
