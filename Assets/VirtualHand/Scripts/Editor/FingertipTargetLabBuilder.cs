@@ -125,6 +125,11 @@ namespace Neuralife.VirtualHand.EditorTools
             // frame — no second control writer is created anywhere.
             var router = root.GetComponent<HandInputRouter>()
                          ?? root.AddComponent<HandInputRouter>();
+
+            // Keep the lab on the same single Host -> Router -> two-driver chain.
+            var host = root.GetComponent<VirtualHandHost>()
+                         ?? root.AddComponent<VirtualHandHost>();
+            host.inputRouter = router;
             var registered = new System.Collections.Generic.List<IHandPoseProvider>();
             if (router.providers != null) registered.AddRange(router.providers);
             if (!registered.Contains(bridge)) registered.Add(bridge);

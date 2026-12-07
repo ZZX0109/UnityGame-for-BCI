@@ -638,6 +638,7 @@ GameObject:
   - component: {fileID: 565427860}
   - component: {fileID: 565427863}
   - component: {fileID: 565427862}
+  - component: {fileID: 565427864}
   m_Layer: 0
   m_Name: FingertipTargetLabRoot
   m_TagString: Untagged
@@ -719,6 +720,23 @@ MonoBehaviour:
   Router: {fileID: 565427862}
   StatusCanvas: {fileID: 0}
   StatusText: {fileID: 0}
+--- !u!114 &565427864
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 565427859}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c7e730ab17a89cb48a858e714b1c7051, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  inputRouter: {fileID: 565427862}
+  interactionRouter: {fileID: 0}
+  guidanceOverlayEnabled: 1
+  guidance: {fileID: 0}
+  appearance: {fileID: 0}
 --- !u!1 &572487527
 GameObject:
   m_ObjectHideFlags: 0

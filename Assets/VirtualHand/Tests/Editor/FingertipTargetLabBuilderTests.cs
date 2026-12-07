@@ -30,6 +30,13 @@ namespace Neuralife.VirtualHand.Tests
                 var router = root.GetComponent<HandInputRouter>();
                 Assert.That(router, Is.Not.Null,
                     "the production HandInputRouter is present in the scene");
+                var host = root.GetComponent<VirtualHandHost>();
+                Assert.That(host, Is.Not.Null,
+                    "the existing VirtualHandHost is present in the scene");
+                Assert.That(host.inputRouter, Is.SameAs(router),
+                    "the sole Host is bound to the sole Router");
+                Assert.That(root.GetComponentsInChildren<VirtualHandHost>(true),
+                    Has.Length.EqualTo(1), "no second Host is created");
                 Assert.That(router.providers,
                     Does.Contain((IHandPoseProvider)bridge),
                     "the bridge is registered as a router provider");
