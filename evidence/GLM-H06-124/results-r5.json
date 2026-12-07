@@ -1,0 +1,75 @@
+{
+  "task": "GLM-H06-124",
+  "round": "r5",
+  "generated_at": "2026-12-08T00:55:00+08:00",
+  "provenance": "MANUAL software command (CONFIGURED_SOFTWARE_PROFILE; no human/device claims)",
+  "playmode": {
+    "filter": "Neuralife.VirtualHand.Tests.BimanualWristCoordinationLabTests",
+    "total": 9,
+    "passed": 9,
+    "failed": 0,
+    "cases": [
+      [
+        "Alternating_OrderRecorded_AndSwitchCancelsStale",
+        "Passed"
+      ],
+      [
+        "BothActualWristsMove_SynchronousCompletes",
+        "Passed"
+      ],
+      [
+        "DisconnectedDriver_CommandEchoCannotScore",
+        "Passed"
+      ],
+      [
+        "MissingRest_TypedRefusal_ResetClears",
+        "Passed"
+      ],
+      [
+        "Presentation_NeverSubmits_AndFingersUntouched",
+        "Passed"
+      ],
+      [
+        "SameInstantDualOnset_AlternatingRefuses",
+        "Passed"
+      ],
+      [
+        "StaleFrozenPose_ReArm_RequiresFreshCrossing",
+        "Passed"
+      ],
+      [
+        "UnknownName_AndNoArmedMovement_Refused",
+        "Passed"
+      ],
+      [
+        "Visual_SavedScene_Capture",
+        "Passed"
+      ]
+    ]
+  },
+  "drive_path_r5": "DriveActualWrists submits anatomical flexion through the ACCEPTED ingress (AnatomicalWristLabController.SetAnatomicalAngles -> SubmitNext -> demo.SubmitWrist MANUAL frame hasWrist:true) then drives the accepted seams router.RouteInputForTesting (monotone tick above the natural Update tick) + pair.ApplyBeforeRenderWristSamples (RenderMeasured -> FirstPersonWrist). NO test writes any Transform.",
+  "root_cause_fixed": "review hour2345: DriveActualWrists wrote rigWristActual rotations directly, bypassing the authorized wrist input chain. r5 measures the transforms the chain itself moved; the Final lane requires a route tick after each accepted frame (the demo held stream invalidates it every frame), which the seams provide deterministically.",
+  "acceptance_map": {
+    "both-actual-wrists-move": "BothActualWristsMove_SynchronousCompletes: one-sided authorized flexion never completes; the second side's onset completes synchronously (~zero lag, side-labelled first mover, trace)",
+    "disconnected-driver-no-score": "DisconnectedDriver_CommandEchoCannotScore: the ingress admits the submit with the rig driver off, but the rendered observable stays at rest - honest refusal none (no fabricated credit)",
+    "alternating-order-and-stale-onset": "Alternating_OrderRecorded_AndSwitchCancelsStale: order recorded side-labelled; a mode switch clears stale onsets",
+    "missing-actual-read": "MissingRest_TypedRefusal_ResetClears: rig-rest-uncaptured typed refusal; Reset clears armed movement",
+    "typed-refusals": "unknown-movement-*/null-movement-name/no-armed-movement",
+    "no-auto-submit-fingers-untouched": "Presentation_NeverSubmits_AndFingersUntouched: Targets stay (0,0,0); no channel writer (structural)",
+    "same-instant-dual-onset": "SameInstantDualOnset_AlternatingRefuses: one evaluation step with both onsets at the same MonotonicNow refuses same-instant-onsets-not-alternating (trace-recorded)",
+    "stale-frozen-pose": "StaleFrozenPose_ReArm_RequiresFreshCrossing: re-arm while frozen past threshold earns no onsets until a fresh below-threshold epoch re-crosses",
+    "actual-read-source": "SampleActualWrists reads the display-chain wrist observation points (router Final lane -> FirstPersonWrist); rest captured at the chain's own authorized zero",
+    "visual": "Visual_SavedScene_Capture: both chain-driven wrist points rendered as batchmode-safe proxy hands (layer 31 culling), pixel gate proves both halves non-background; h06124-r5-scene.png"
+  },
+  "spec_functions": [
+    "SelectMovement",
+    "SampleActualWrists",
+    "EvaluatePair",
+    "Reset"
+  ],
+  "artifacts": [
+    "evidence/GLM-H06-124/test-results-r5.xml",
+    "evidence/GLM-H06-124/h06124-r5-scene.png",
+    "evidence/GLM-H06-124/h06124-r5-scene.txt"
+  ]
+}

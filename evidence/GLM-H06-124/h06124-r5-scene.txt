@@ -1,0 +1,4 @@
+BimanualWristCoordinationLab (actual bone/observables read; MANUAL route; software simulation only)
+drive: BOTH wrists submitted through the AUTHORIZED ingress (anatomical flexion -> demo.SubmitWrist MANUAL frame -> router Final lane -> FirstPersonWrist); the test writes no Transform
+markers: batchmode-safe UNLIT proxy hands parented to the chain-driven wrist points (Elena GLB meshes do not rasterize headlessly); scene props culled via layer mask; each marker's pose = the authorized chain output
+state: synchronous completion scored; status text hidden for the capture (no clipping)
