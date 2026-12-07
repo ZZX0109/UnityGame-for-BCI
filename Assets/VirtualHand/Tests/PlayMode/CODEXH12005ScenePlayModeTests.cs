@@ -278,17 +278,22 @@ namespace Neuralife.VirtualHand.PlayTests
                 .Single(x => x.Label == "Shift");
             KeyboardTargetDescriptor aDescriptor = router.keyboardTargetDescriptors
                 .Single(x => x.Label == "A");
+            KeyboardTargetDescriptor bDescriptor = router.keyboardTargetDescriptors
+                .Single(x => x.Label == "B");
             GraspGeometryTarget shiftTarget = router.targets.Single(x => x != null &&
                 x.objectId == shiftDescriptor.ObjectId);
             GraspGeometryTarget aTarget = router.targets.Single(x => x != null &&
                 x.objectId == aDescriptor.ObjectId);
+            GraspGeometryTarget bTarget = router.targets.Single(x => x != null &&
+                x.objectId == bDescriptor.ObjectId);
             Assert.That(shiftTarget.TryProject(shiftTarget.transform.position, out var shiftCenter), Is.True);
             Assert.That(aTarget.TryProject(aTarget.transform.position, out var aCenter), Is.True);
+            Assert.That(bTarget.TryProject(bTarget.transform.position, out var bCenter), Is.True);
             Assert.That(shiftCenter.SignedDistanceM, Is.LessThanOrEqualTo(-0.005f));
             Assert.That(aCenter.SignedDistanceM, Is.LessThanOrEqualTo(-0.005f));
 
             driver.SetView(false);
-            driver.referenceText = "A";
+            driver.referenceText = "Ab";
             driver.BeginTrial();
             for (int i = 0; i < 4 && !driver.TrialStarted; i++) yield return null;
             Assert.That(driver.TrialStarted, Is.True, "keyboard trial clock did not start");
@@ -343,10 +348,6 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(letterDown.Key, Is.EqualTo('A'));
             Assert.That(letterDown.InputSource, Is.EqualTo("replay"));
             Assert.That(letterDown.IsMeasured, Is.False);
-            string screenshotPath = SaveCameraEvidence(driver.externalCamera,
-                "r24-shift-combination.png");
-            TestContext.Progress.WriteLine("ShiftComboScreenshot=" + screenshotPath);
-
             for (int step = 1; step <= 4; step++)
             {
                 Vector3 nextPoint = Vector3.Lerp(aPoint, aApproach, step / 4f);
@@ -367,8 +368,44 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(driver.keyboard.IsShiftHeld, Is.False);
             Assert.That(driver.keyboard.ActiveEpisodeCount, Is.Zero);
             Assert.That(driver.keyboard.Trace.Count(x => x.Kind == "Up"), Is.EqualTo(2));
+
+            Vector3 bPoint = bTarget.transform.position;
+            Vector3 bApproach = bPoint + bCenter.SurfaceNormalWorld * 0.04f;
+            SetFingerPoseAtTarget(right, driver.softwarePoseSource.boardFrame,
+                bTarget, FingerContactHand.Right, FingerContactFinger.Little, true);
+            for (int i = 0; i < 4; i++) yield return null;
+            yield return MoveFingerTipToPoint(right, driver.softwarePoseSource.boardFrame,
+                rightSampler, FingerContactFinger.Little, bApproach);
+            for (int step = 1; step <= 4; step++)
+            {
+                Vector3 nextPoint = Vector3.Lerp(bApproach, bPoint, step / 4f);
+                yield return MoveFingerTipToPoint(right, driver.softwarePoseSource.boardFrame,
+                    rightSampler, FingerContactFinger.Little, nextPoint);
+            }
+            for (int i = 0; i < 8; i++) yield return null;
+
+            Assert.That(driver.keyboard.Text, Is.EqualTo("Ab"),
+                "releasing Shift must restore lowercase for the next spatial letter");
+            Assert.That(driver.keyboard.IsShiftHeld, Is.False);
+            Assert.That(driver.keyboard.ActiveEpisodeCount, Is.EqualTo(1));
+            FingertipTextEvent lowercaseDown = driver.keyboard.Trace.Single(x =>
+                x.Kind == "Down" && x.Target == "B");
+            Assert.That(lowercaseDown.Key, Is.EqualTo('b'));
+            string screenshotPath = SaveCameraEvidence(driver.externalCamera,
+                "r24-shift-case-switch.png");
+            TestContext.Progress.WriteLine("ShiftCaseSwitchScreenshot=" + screenshotPath);
+
+            for (int step = 1; step <= 4; step++)
+            {
+                Vector3 nextPoint = Vector3.Lerp(bPoint, bApproach, step / 4f);
+                yield return MoveFingerTipToPoint(right, driver.softwarePoseSource.boardFrame,
+                    rightSampler, FingerContactFinger.Little, nextPoint);
+            }
+            for (int i = 0; i < 8; i++) yield return null;
+            Assert.That(driver.keyboard.ActiveEpisodeCount, Is.Zero);
+            Assert.That(driver.keyboard.Trace.Count(x => x.Kind == "Up"), Is.EqualTo(3));
             driver.EndTrial();
-            SaveSessionEvidence(driver, "r24-shift-combination.json");
+            SaveSessionEvidence(driver, "r24-shift-case-switch.json");
         }
 
         [UnityTest]
