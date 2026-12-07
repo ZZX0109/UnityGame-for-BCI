@@ -3,7 +3,11 @@
 // save/restore, ROM refusal, and the accepted-readback-vs-target honesty —
 // everything through the ACCEPTED SubmitWrist path (no Transform writes).
 using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using System.Linq;
+using System.Text;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -516,5 +520,150 @@ namespace Neuralife.VirtualHand.Tests
                 "(the rig readback is live, not cached)");
             yield return null;
         }
+
+        [UnityTest]
+        public IEnumerator TrajectoryEvidence_ExportsAuthorizedAndRigReadbacks()
+        {
+            // Pause only the demo's automatic held-pose producer so this
+            // evidence sampler can observe each accepted publication before
+            // a later frame replaces it. SubmitWrist, Host, Router and rig
+            // driver remain enabled and are still the sole production path.
+            bool demoWasEnabled = _lab.demo.enabled;
+            _lab.demo.enabled = false;
+            var commands = new[]
+            {
+                (SeatedHandSide.Right, Fe: 20.0, Ru: -12.0, Ps: 33.0),
+                (SeatedHandSide.Left, Fe: -25.0, Ru: 10.0, Ps: 45.0),
+                (SeatedHandSide.Right, Fe: 5.0, Ru: 5.0, Ps: 5.0),
+                (SeatedHandSide.Left, Fe: 0.0, Ru: 0.0, Ps: 0.0),
+            };
+            var rows = new List<string>
+            {
+                "# source=Manual software command; real_human=false; optical=false; " +
+                "tracking_replay=false; angles=degrees; accepted_position=API metres; " +
+                "rig_position=Unity world units; quaternions=xyzw; " +
+                "rig_delta_columns=controller raw diagnostic comparisons",
+                "sample_sequence,side,source,source_id,epoch,revision,routed_epoch," +
+                "routed_revision,wrist_epoch,wrist_revision,timestamp_source_s," +
+                "sample_unscaled_s,unity_frame,valid,currently_routed,provenance," +
+                "target_fe_deg,target_ru_deg,target_ps_deg,accepted_fe_deg," +
+                "accepted_ru_deg,accepted_ps_deg,residual_rad," +
+                "accepted_position_m_x,accepted_position_m_y,accepted_position_m_z," +
+                "accepted_rotation_x,accepted_rotation_y,accepted_rotation_z," +
+                "accepted_rotation_w,rig_bone,rig_world_position_x,rig_world_position_y," +
+                "rig_world_position_z,rig_world_rotation_x,rig_world_rotation_y," +
+                "rig_world_rotation_z,rig_world_rotation_w,controller_raw_pos_delta_m," +
+                "controller_raw_rotation_delta_deg,input_latency_s,controls20_pipe"
+            };
+
+            for (int i = 0; i < commands.Length; i++)
+            {
+                var command = commands[i];
+                _lab.SetNextSide(command.Item1);
+                Assert.That(_lab.SetAnatomicalAngles(
+                    command.Fe, command.Ru, command.Ps), Is.True,
+                    "software command is accepted into the wrist state");
+                Assert.That(_lab.SubmitNext(), Is.True,
+                    "software command is admitted through SubmitWrist");
+                yield return WaitReadback(command.Item1);
+                AuthorizedHandInputSnapshot snapshot = default;
+                bool routedSnapshotReady = false;
+                float snapshotDeadline = Time.realtimeSinceStartup + 5f;
+                while (Time.realtimeSinceStartup < snapshotDeadline)
+                {
+                    if (_lab.demo.TryGetSnapshot(command.Item1, out snapshot) &&
+                        snapshot.Active && snapshot.HasWrist &&
+                        snapshot.Source == AuthorizedHandInputSource.Manual &&
+                        snapshot.WristSource == AuthorizedHandInputSource.Manual &&
+                        snapshot.Epoch == snapshot.RoutedEpoch &&
+                        snapshot.Revision == snapshot.RoutedRevision &&
+                        snapshot.WristEpoch == snapshot.Epoch &&
+                        snapshot.WristRevision == snapshot.Revision)
+                    {
+                        routedSnapshotReady = true;
+                        break;
+                    }
+                    yield return null;
+                }
+                Assert.That(routedSnapshotReady, Is.True,
+                    "the software wrist frame reaches the currently routed " +
+                    "final lane before it is recorded");
+                Assert.That(snapshot.Source,
+                    Is.EqualTo(AuthorizedHandInputSource.Manual));
+                Assert.That(snapshot.WristSource,
+                    Is.EqualTo(AuthorizedHandInputSource.Manual));
+                Assert.That(snapshot.ComposedControls20, Has.Length.EqualTo(20));
+                yield return WaitRigSample(command.Item1);
+
+                var accepted = _lab.AcceptedReadback(command.Item1);
+                var acceptedPosition = _lab.ActualPositionReadback(command.Item1);
+                var rigPosition = _lab.RigWristPosition(command.Item1);
+                var rigRotation = _lab.RigWristRotation(command.Item1);
+                Assert.That(accepted, Is.Not.Null);
+                Assert.That(acceptedPosition, Is.Not.Null);
+                Assert.That(rigPosition, Is.Not.Null);
+                Assert.That(rigRotation, Is.Not.Null);
+                var error = _lab.RigInputError(command.Item1);
+                var sampleTime = Time.unscaledTime;
+                var position = acceptedPosition.Value;
+                var inputRotation = snapshot.WristRotationXyzw;
+                var bonePosition = rigPosition.Value;
+                var boneRotation = rigRotation.Value;
+                var routedNow = snapshot.Active &&
+                    snapshot.Epoch == snapshot.RoutedEpoch &&
+                    snapshot.Revision == snapshot.RoutedRevision;
+                string controls = string.Join("|",
+                    snapshot.ComposedControls20.Select(value => Number(value)));
+
+                var columns = new List<string>
+                {
+                    i.ToString(CultureInfo.InvariantCulture),
+                    command.Item1.ToString(),
+                    snapshot.Source.ToString(),
+                    Csv(snapshot.SourceId),
+                    snapshot.Epoch.ToString(CultureInfo.InvariantCulture),
+                    snapshot.Revision.ToString(CultureInfo.InvariantCulture),
+                    snapshot.RoutedEpoch.ToString(CultureInfo.InvariantCulture),
+                    snapshot.RoutedRevision.ToString(CultureInfo.InvariantCulture),
+                    snapshot.WristEpoch.ToString(CultureInfo.InvariantCulture),
+                    snapshot.WristRevision.ToString(CultureInfo.InvariantCulture),
+                    Number(snapshot.TimestampS), Number(sampleTime),
+                    Time.frameCount.ToString(CultureInfo.InvariantCulture),
+                    "1", routedNow ? "1" : "0", Csv(_lab.axisProvenance),
+                    Number(command.Fe), Number(command.Ru), Number(command.Ps),
+                    Number(accepted.Value.FlexionExtensionRad * 180.0 / System.Math.PI),
+                    Number(accepted.Value.RadialUlnarRad * 180.0 / System.Math.PI),
+                    Number(accepted.Value.PronationSupinationRad * 180.0 / System.Math.PI),
+                    Number(accepted.Value.ResidualRad),
+                    Number(position.x), Number(position.y), Number(position.z),
+                    Number(inputRotation.x), Number(inputRotation.y),
+                    Number(inputRotation.z), Number(inputRotation.w),
+                    Csv(_lab.RigWristBoneName(command.Item1)),
+                    Number(bonePosition.x), Number(bonePosition.y),
+                    Number(bonePosition.z), Number(boneRotation.x),
+                    Number(boneRotation.y), Number(boneRotation.z),
+                    Number(boneRotation.w), Number(error.PosErrM),
+                    Number(error.RotErrDeg), Number(sampleTime - snapshot.TimestampS),
+                    Csv(controls)
+                };
+                rows.Add(string.Join(",", columns));
+            }
+
+            _lab.demo.enabled = demoWasEnabled;
+            string outputPath = Path.GetFullPath(Path.Combine(
+                Application.dataPath, "..", "evidence", "Neuralife",
+                "A3-wrist-trajectory-software-20261207.csv"));
+            Directory.CreateDirectory(Path.GetDirectoryName(outputPath));
+            File.WriteAllText(outputPath,
+                string.Join("\n", rows) + "\n", new UTF8Encoding(false));
+            Assert.That(File.Exists(outputPath), Is.True,
+                "the explicitly software-sourced trajectory artifact was written");
+        }
+
+        static string Number(double value) =>
+            value.ToString("R", CultureInfo.InvariantCulture);
+
+        static string Csv(string value) =>
+            "\"" + (value ?? string.Empty).Replace("\"", "\"\"") + "\"";
     }
 }
