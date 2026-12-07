@@ -169,12 +169,30 @@ namespace Neuralife.VirtualHand.Tests
 
         IEnumerator OpenSavedScene()
         {
-            // LoadSceneAsync needs build-settings registration, which has
-            // proven unreliable across batchmode test processes, so the
-            // tests rebuild the SAME hierarchy the builder writes in-place
-            // (identical wiring, both hands, evaluator, provenance label);
-            // the saved scene file itself is asserted at the file level.
-            yield return RebuildLabInPlace();
+            // r4 (review hour2015): actually LOAD the committed .unity —
+            // the r1-r3 "OpenSavedScene" rebuilt an equivalent hierarchy
+            // in place, which the reviewer correctly rejects as not the
+            // saved-scene integration. EditorSceneManager.LoadSceneInPlayMode
+            // does not need build-settings registration.
+            UnityEditor.SceneManagement.EditorSceneManager.
+                LoadSceneInPlayMode(ScenePath,
+                    new UnityEngine.SceneManagement.LoadSceneParameters(
+                        UnityEngine.SceneManagement.LoadSceneMode.Single));
+            // the scene switch applies on the NEXT frame in a play-mode
+            // coroutine — asserting immediately still sees InitTestScene
+            yield return null;
+            yield return null;
+            var active = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            Assert.That(active.isLoaded, Is.True,
+                "the saved ThumbOppositionContactLab.unity loads in play mode");
+            Assert.That(active.name, Is.EqualTo("ThumbOppositionContactLab"),
+                "the ACTIVE scene is the saved lab scene");
+            var lab = Object.FindAnyObjectByType<ThumbOppositionContactLab>();
+            Assert.That(lab, Is.Not.Null,
+                "the saved scene wires the evaluator");
+            Assert.That(lab.leftHand, Is.Not.Null);
+            Assert.That(lab.rightHand, Is.Not.Null);
+            yield break;
         }
 
         [UnityTest]
@@ -329,18 +347,82 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [UnityTest]
+        public IEnumerator SavedScene_BothSides_TargetSwitch_AndRefusals_ThroughEvaluator()
+        {
+            // r4 (review hour2015): the saved scene itself must pass the
+            // integration gate — load the committed .unity, exercise BOTH
+            // sides with a target switch, cover a distance refusal and a
+            // dwell accumulation, and render a READABLE status board
+            // (target / distance / refusal / contact) into the capture.
+            yield return OpenSavedScene();
+            var lab = Object.FindAnyObjectByType<ThumbOppositionContactLab>();
+            Assert.That(lab, Is.Not.Null);
+
+            // distance refusal on the saved scene's RIGHT hand
+            Assert.That(lab.TryResolveTips(HandSide.Right,
+                ThumbOppositionContactLab.FingerTarget.Index,
+                out var rThumb, out var rIndex), Is.True,
+                "saved scene resolves the right-hand tips");
+            rThumb.position = rIndex.position + new Vector3(0.3f, 0f, 0f);
+            Assert.That(lab.EvaluateContact(HandSide.Right,
+                ThumbOppositionContactLab.FingerTarget.Index), Is.False,
+                "far-apart tips refuse on the saved scene");
+            Assert.That(lab.LastRefusal, Does.Contain("distance"));
+
+            // target switch: same side, different finger, tips placed in
+            // contact — dwell starts from zero for the new target
+            Assert.That(lab.TryResolveTips(HandSide.Right,
+                ThumbOppositionContactLab.FingerTarget.Pinky,
+                out var rPinkyThumb, out var rPinky), Is.True);
+            rPinkyThumb.position = rPinky.position;
+            lab.dwellSeconds = 0.05f;
+            Assert.That(lab.EvaluateContact(HandSide.Right,
+                ThumbOppositionContactLab.FingerTarget.Pinky), Is.False,
+                "a fresh target starts its own dwell");
+            Assert.That(lab.LastRefusal, Does.Contain("dwell"));
+
+            // BOTH sides: contact on the left hand too (side switch, own
+            // bucket), then the right hand again
+            Assert.That(lab.TryResolveTips(HandSide.Left,
+                ThumbOppositionContactLab.FingerTarget.Index,
+                out var lThumb, out var lIndex), Is.True,
+                "saved scene resolves the left-hand tips");
+            lThumb.position = lIndex.position;
+            Assert.That(lab.EvaluateContact(HandSide.Left,
+                ThumbOppositionContactLab.FingerTarget.Index), Is.False,
+                "the left-hand dwell also starts from zero");
+            Assert.That(lab.LastRefusal, Does.Contain("dwell"));
+
+            // hold the right pinky contact through its dwell -> completes
+            float deadline = Time.realtimeSinceStartup + 2f;
+            bool rightMade = false;
+            while (Time.realtimeSinceStartup < deadline)
+            {
+                rPinkyThumb.position = rPinky.position;
+                if (lab.EvaluateContact(HandSide.Right,
+                    ThumbOppositionContactLab.FingerTarget.Pinky))
+                {
+                    rightMade = true;
+                    break;
+                }
+                yield return null;
+            }
+            Assert.That(rightMade, Is.True,
+                "the saved-scene right-hand pinky contact completes its " +
+                "dwell; refusal=" + lab.LastRefusal);
+        }
+
+        [UnityTest]
         public IEnumerator CaptureScenePng()
         {
-            // scene.png deliverable: render the in-place lab (both hands +
-            // evaluator wiring) with a deterministic camera; this capture
-            // proves the two-hand rig wiring, per the spec's visual gate.
-            // r2 (review hour1915): the previous capture was ALL BLACK —
-            // no light in the rebuilt hierarchy and no pixel check. Now:
-            // a directional light is added, the camera frames BOTH hands,
-            // and a pixel-variance assert proves non-black content.
-            yield return RebuildLabInPlace();
-            var root = GameObject.Find(ThumbOppositionContactLabBuilderRootName);
-            Assert.That(root, Is.Not.Null);
+            // r4 (review hour2015): the capture is taken from the ACTUAL
+            // saved scene (loaded via LoadSceneInPlayMode), shows both
+            // hands (proxy geometry — the Elena meshes do not draw here),
+            // and carries a READABLE status board: target, distance,
+            // refusal and contact state.
+            yield return OpenSavedScene();
+            var lab = Object.FindAnyObjectByType<ThumbOppositionContactLab>();
+            Assert.That(lab, Is.Not.Null);
 
             if (Object.FindAnyObjectByType<Light>() == null)
             {
@@ -350,50 +432,55 @@ namespace Neuralife.VirtualHand.Tests
                 l.intensity = 1.2f;
                 lightGo.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
             }
-            else
-            {
-                // a surviving light from a previous test may hang under a
-                // destroyed root — detach to scene root so it stays alive
-                var surviving = Object.FindAnyObjectByType<Light>();
-                surviving.transform.SetParent(null, true);
-                surviving.intensity = 1.2f;
-            }
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(0.5f, 0.5f, 0.5f, 1f);
 
-            // r2 (review hour1915): the Elena prefab meshes do not render
-            // in this batchmode environment (r1's capture was ALL BLACK —
-            // renderers resolve but draw nothing). Same resolution as the
-            // H17-122 precedent: deterministic PROXY geometry per hand
-            // proves the two-hand wiring visually.
+            // proxy hands stand in for the Elena meshes (they do not draw
+            // in this environment — r2 diagnostics)
             MakeProxyHand(new Vector3(-0.35f, 0.06f, 0f),
                 new Color(0.2f, 0.75f, 0.3f)); // left: green
             MakeProxyHand(new Vector3(0.35f, 0.06f, 0f),
                 new Color(0.85f, 0.55f, 0.15f)); // right: orange
 
+            // live evaluator state for the status board: right hand,
+            // Index target, tips placed IN contact, dwell mid-accumulation
+            Assert.That(lab.TryResolveTips(HandSide.Right,
+                ThumbOppositionContactLab.FingerTarget.Index,
+                out var thumbTip, out var indexTip), Is.True);
+            thumbTip.position = indexTip.position + new Vector3(0.001f, 0f, 0f);
+            lab.dwellSeconds = ThumbOppositionContactLab.DefaultDwellSeconds;
+            lab.EvaluateContact(HandSide.Right,
+                ThumbOppositionContactLab.FingerTarget.Index);
+            float distance = Vector3.Distance(thumbTip.position,
+                indexTip.position);
+
             var camGo = new GameObject("EvidenceCamera");
             var cam = camGo.AddComponent<Camera>();
-            // frame BOTH hands: they sit at x = ±0.35, y ≈ 0
             camGo.transform.position = new Vector3(0f, 0.15f, 1.4f);
             camGo.transform.rotation = Quaternion.LookRotation(
                 new Vector3(0f, 0.05f, 0f) - camGo.transform.position);
             cam.aspect = 1024f / 640f;
-            // r2 diagnostics: are there renderers at all, are they enabled,
-            // visible to this camera, and inside the frustum?
-            int rendererCount = 0, visibleCount = 0;
-            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
-            {
-                rendererCount++;
-                if (r.isVisible) visibleCount++;
-            }
-            UnityEngine.Debug.Log("[H17-125] renderers=" + rendererCount +
-                " visible=" + visibleCount +
-                " camPos=" + camGo.transform.position);
+
+            // READABLE status board: target / distance / refusal / contact
+            var boardGo = new GameObject("StatusBoard");
+            boardGo.transform.position = new Vector3(0f, 0.55f, 0f);
+            boardGo.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            var board = boardGo.AddComponent<TextMesh>();
+            board.fontSize = 48;
+            board.characterSize = 0.012f;
+            board.anchor = TextAnchor.UpperCenter;
+            board.color = Color.white;
+            board.font = Resources.GetBuiltinResource<Font>(
+                "LegacyRuntime.ttf");
+            board.GetComponent<MeshRenderer>().sharedMaterial =
+                board.font.material;
+            board.text = "THUMB OPPOSITION — software geometry only\n" +
+                "target: Index   side: Right\n" +
+                "distance: " + distance.ToString("0.0000") + " m\n" +
+                "state: " + (lab.ContactMade ? "CONTACT" : lab.LastRefusal) +
+                "\nnot a force or patient-activity measurement";
+
             var rt = RenderTexture.GetTemporary(1024, 640, 24);
-            // r2: the H17-122 evidence capture sets targetTexture BEFORE
-            // Render and restores it after — RenderTexture.active alone
-            // before Render leaves the camera drawing to the screen back
-            // buffer (black in batchmode).
             var previousTarget = cam.targetTexture;
             cam.targetTexture = rt;
             cam.Render();
@@ -411,6 +498,7 @@ namespace Neuralife.VirtualHand.Tests
             System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir,
                 "scene.png"), tex.EncodeToPNG());
             Object.Destroy(camGo);
+            Object.Destroy(boardGo);
             Object.Destroy(tex);
             yield return null;
 

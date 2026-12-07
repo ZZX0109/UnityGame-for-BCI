@@ -1,4 +1,33 @@
-# GLM-H17-125 — Thumb opposition contact lab (r3)
+# GLM-H17-125 — Thumb opposition contact lab (r4)
+
+## r4 review closure (hour2015) — all three lines
+
+1. **"OpenSavedScene() actually calls RebuildLabInPlace()" → FIXED.**
+   OpenSavedScene now loads the COMMITTED
+   `Assets/VirtualHand/Scenes/Diagnostics/ThumbOppositionContactLab.unity`
+   via `EditorSceneManager.LoadSceneInPlayMode` (no build-settings
+   registration needed), asserts the active scene IS the saved lab
+   scene, and that the evaluator + both hand roots resolve from the
+   loaded scene. All evaluator tests now run against the saved scene.
+2. **"SavedScene_Exists_WithBothHands only greps YAML" → SUPPLEMENTED.**
+   The file-level YAML check remains as a cheap existence gate, and the
+   new integration test
+   `SavedScene_BothSides_TargetSwitch_AndRefusals_ThroughEvaluator`
+   drives the LOADED scene end to end: right-hand distance refusal,
+   same-side target switch (fresh dwell), left-hand side switch (own
+   dwell bucket), and a held right-pinky contact completing its dwell.
+3. **"scene.png only shows two hands, no readable state" → FIXED.** The
+   capture now runs on the loaded saved scene and renders a READABLE
+   status board (TextMesh): gesture target + side, live distance in
+   metres, evaluator state (refusal reason or CONTACT), and the
+   provenance disclaimer. Verified in-test: the board text occupies
+   ~17% of the capture's upper half as white pixels.
+
+## Results
+
+PlayMode **9/9 PASS** (7 previous + 2 new/rewritten integration cases).
+r3's input-refusal fixes (invalid target, non-finite threshold/dwell,
+non-finite distance) are all preserved.
 
 ## r3 review closure (hour1945) — all three lines
 
