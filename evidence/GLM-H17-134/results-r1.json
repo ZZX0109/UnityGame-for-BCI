@@ -1,0 +1,18 @@
+{
+ "task": "GLM-H17-134",
+ "round": "r1",
+ "runs": [
+  {
+   "platform": "PlayMode",
+   "file": "targeted-r1.xml",
+   "total": 5,
+   "passed": 5,
+   "failed": 0
+  }
+ ],
+ "notes": "r1 full delivery: full-hand actual-pattern verifier for all four accepted gesture signatures on both Elena hands. (1) SELECT-WITHOUT-SUBMIT: SelectPatternAndSide reads the pattern target and side without driving any control (typed refusals pattern-missing / invalid-side / joint-lab-missing / joint-lab-unbound / invalid-phase); the lab never calls SetFlexionControl outside its own calibration sweep. (2) CONTROL-INDEX VS FLEXION-CHANNEL TRANSLATION (root cause of the first two red runs): pattern.Channels stores CONTROL indices (0..18 including spread/opposition 3,7,11,15,19), while HandJointLab.SetFlexionControl/ReadDrivenJoint take FLEXION channels 0..14; arm-time translation via HandJointLab.TryGetFlexionChannel builds _patternFlexChannels (-1 for non-flexion controls), so IndexInPattern works purely in flexion-channel space and tests drive the matching channel. (3) CALIBRATION FROM ACTUAL GEOMETRY: CaptureActualNeutral sweeps all 15 channels through the accepted manual route (neutral baseline, then each channel to 1 ALONE via ResetControls between channels so coupled joints cannot pollute the reading) and records actual driven-bone DeltaDeg; zero-range channels are flagged NaN and excluded from scoring. (4) HOLD SCORING ON ACTUAL BONES: SampleAllFifteenBones reads all 15 actual driven-bone angles, derives the expected vector from the pattern target through the calibration, fills per-joint error arrays and refuses stale/nonfinite reads; EvaluateHold requires EVERY pattern channel with non-degenerate calibration inside the 8 deg band CONTINUOUSLY for 0.5 s. (5) WALL-CLOCK HOLD WINDOW (root cause of the third red run): batchmode frame deltas make Time.unscaledDeltaTime useless (~0.25 ms/frame, 40 frames = 0.01 s), so the hold accumulator uses Stopwatch.GetTimestamp real seconds with an unobserved-gap gate (delta > minHold refuses 'hold-gap-too-long-unobserved' - continuity cannot be claimed across an unobserved gap). (6) NEGATIVE CASES ALL HOLD: a command echo with frozen actual bones scores nothing (out-of-band), one frozen joint (ring MCP driven back to 0) breaks the hold with no partial credit, uncalibrated/not-armed refusals are typed. Suite 5/5 PlayMode green (Unity 2022.3.62f3c1 batchmode, 10.2 s).",
+ "provenance": {
+  "softwareOutput": "virtual-hand simulation",
+  "patientMeasurement": "none"
+ }
+}
