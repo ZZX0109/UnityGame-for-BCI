@@ -1,8 +1,8 @@
 {
   "name": "com.neuralife.upper-limb-core",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "displayName": "Neuralife Upper Limb Core",
-  "description": "Shared bilateral upper-limb kinematics, anatomical frames, and joint mapping for Neuralife Unity projects.",
+  "description": "Shared bilateral upper-limb kinematics, input-frame runtime state, anatomical frames, and joint mapping for Neuralife Unity projects.",
   "unity": "2022.3",
   "dependencies": {}
 }
