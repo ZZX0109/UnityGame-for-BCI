@@ -15,17 +15,6 @@ namespace Neuralife.VirtualHand.UpperLimb
     [DisallowMultipleComponent]
     public sealed class BilateralUpperLimbController : MonoBehaviour
     {
-        sealed class InputFrameRuntimeState
-        {
-            public bool hasWatermark;
-            public bool streamActive;
-            public bool stale;
-            public bool requireNewEpoch;
-            public UpperLimbJointInputFrame lastFrame;
-            public double lastArrivalS;
-            public double maximumSilenceS;
-        }
-
         [Header("Existing rig and hand system")]
         public FullBodyPoseController bodyController;
         public VirtualHandHost handHost;
@@ -100,8 +89,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         UpperLimbJointLimitMask _rightLimitMask;
         UpperLimbMotionFrame _leftFrame;
         UpperLimbMotionFrame _rightFrame;
-        readonly InputFrameRuntimeState _leftInputFrame = new InputFrameRuntimeState();
-        readonly InputFrameRuntimeState _rightInputFrame = new InputFrameRuntimeState();
+        readonly UpperLimbRuntime _upperLimbRuntime = new UpperLimbRuntime();
         long _leftEpoch;
         long _rightEpoch;
         long _leftRevision;
@@ -198,8 +186,9 @@ namespace Neuralife.VirtualHand.UpperLimb
         {
             if (side != SeatedHandSide.Left && side != SeatedHandSide.Right)
                 return false;
-            InputFrameRuntimeState state = GetInputFrameState(side);
-            bool hasInputFrame = state != null && (state.streamActive || state.stale);
+            bool hasInputFrame = _upperLimbRuntime.TryGetInputStreamState(
+                side, out UpperLimbInputStreamSnapshot state) &&
+                (state.streamActive || state.stale);
             return side == SeatedHandSide.Left
                 ? _leftHasJointControlTarget || hasInputFrame
                 : _rightHasJointControlTarget || hasInputFrame;
@@ -393,64 +382,31 @@ namespace Neuralife.VirtualHand.UpperLimb
             wasClamped = false;
             double receivedAtS = Time.realtimeSinceStartupAsDouble;
             TickInputFrameSilence(receivedAtS);
-            if (!TryValidateJointInputFrame(frame, maximumSilenceS, receivedAtS, out string error))
-                return RejectJointInputFrame(frame, maximumSilenceS, receivedAtS, error);
-            if (!IsReady)
-                return RejectJointInputFrame(frame, maximumSilenceS, receivedAtS,
-                    "Upper-limb controller is not ready to accept a source frame.");
-
-            InputFrameRuntimeState state = GetInputFrameState(frame.side);
-            if (!TryValidateInputFrameWatermark(state, frame, maximumSilenceS, out error))
-                return RejectJointInputFrame(frame, maximumSilenceS, receivedAtS, error);
-
-            bool hadPreviousFrame = state.hasWatermark;
-            bool sourceChanged = hadPreviousFrame &&
-                (!IsSameInputStream(state.lastFrame, frame) ||
-                 frame.epoch > state.lastFrame.epoch || state.requireNewEpoch);
-            UpperLimbInputProvenance previousProvenance = hadPreviousFrame
-                ? state.lastFrame.provenance : frame.provenance;
-            bool wasStale = state.stale;
-            UpperLimbJointAngles requestedDegrees = frame.jointAnglesRad.ToDegrees();
-            if (!TrySetJointAnglesWithAssistanceCore(frame.side, requestedDegrees, default,
-                    0f, string.Empty, true, out accepted, out wasClamped))
-                return EmitRejectedJointInputFrame(frame, maximumSilenceS, receivedAtS,
-                    string.IsNullOrEmpty(_lastAdmissionError)
-                        ? "The source frame could not be admitted by the rig and ROM constraints."
-                        : _lastAdmissionError);
-
-            bool mustReleaseHand = sourceChanged ||
-                (!hadPreviousFrame && (frame.side == SeatedHandSide.Left
-                    ? _leftHandControlsActive : _rightHandControlsActive));
-            if (mustReleaseHand)
-                CancelHandControls(frame.side);
-
-            state.hasWatermark = true;
-            state.streamActive = true;
-            state.stale = false;
-            state.requireNewEpoch = false;
-            state.lastFrame = frame;
-            state.lastArrivalS = receivedAtS;
-            state.maximumSilenceS = maximumSilenceS;
-
-            if (!hadPreviousFrame)
-                EmitInputFrameControlEvent(UpperLimbControlEventKind.InputFrameAccepted,
-                    frame, receivedAtS, "The first source frame for this side was accepted.");
-            UpperLimbInputFrameReceiptKind receiptKind = wasStale
-                ? UpperLimbInputFrameReceiptKind.TrackingRecovered
-                : sourceChanged ? UpperLimbInputFrameReceiptKind.SourceChanged
-                : UpperLimbInputFrameReceiptKind.Accepted;
-            if (sourceChanged)
-                EmitInputFrameControlEvent(UpperLimbControlEventKind.InputFrameSourceChanged,
-                    frame, receivedAtS,
-                    "Input source or epoch changed; the previous hand-control episode was released.",
-                    previousProvenance);
-            if (wasStale)
-                EmitInputFrameControlEvent(UpperLimbControlEventKind.InputFrameTrackingRecovered,
-                    frame, receivedAtS, "A fresh monotonic source frame recovered the held pose.");
-            EmitInputFrameReceipt(receiptKind, frame, receivedAtS, maximumSilenceS, string.Empty);
-            return true;
+            bool hasActiveHandControls = frame.side == SeatedHandSide.Left
+                ? _leftHandControlsActive
+                : frame.side == SeatedHandSide.Right && _rightHandControlsActive;
+            bool admitted = _upperLimbRuntime.TrySubmitJointInputFrame(
+                frame, maximumSilenceS, receivedAtS, IsReady, hasActiveHandControls,
+                TryAdmitJointInputFrameTarget, out UpperLimbRuntimeTransition transition);
+            DispatchInputFrameTransition(transition);
+            accepted = transition.acceptedTarget;
+            wasClamped = transition.wasClamped;
+            return admitted;
         }
 
+        bool TryAdmitJointInputFrameTarget(
+            SeatedHandSide side, UpperLimbJointAngles requested,
+            out UpperLimbJointAngles accepted, out bool wasClamped,
+            out string rejectionReason)
+        {
+            bool admitted = TrySetJointAnglesWithAssistanceCore(side, requested,
+                default, 0f, string.Empty, true, out accepted, out wasClamped);
+            rejectionReason = admitted ? string.Empty :
+                string.IsNullOrEmpty(_lastAdmissionError)
+                    ? "The source frame could not be admitted by the rig and ROM constraints."
+                    : _lastAdmissionError;
+            return admitted;
+        }
         bool TrySetJointAnglesWithAssistanceCore(
             SeatedHandSide side, UpperLimbJointAngles userTarget,
             UpperLimbJointAngles assistanceDelta, float assistanceStrength,
@@ -1827,8 +1783,9 @@ namespace Neuralife.VirtualHand.UpperLimb
             lastTimestamp = timestamp;
             revision++;
             long epoch = side == SeatedHandSide.Left ? _leftEpoch : _rightEpoch;
-            InputFrameRuntimeState inputState = GetInputFrameState(side);
-            bool hasSourceInputFrame = inputState != null &&
+            bool hasInputState = _upperLimbRuntime.TryGetInputStreamState(
+                side, out UpperLimbInputStreamSnapshot inputState);
+            bool hasSourceInputFrame = hasInputState &&
                 (inputState.streamActive || inputState.stale);
             UpperLimbJointInputFrame sourceInputFrame = hasSourceInputFrame
                 ? inputState.lastFrame : default;
@@ -2455,130 +2412,36 @@ namespace Neuralife.VirtualHand.UpperLimb
             Mathf.Abs(angles.clavicleElevationDeg) > 0.0001f ||
             Mathf.Abs(angles.clavicleAxialRotationDeg) > 0.0001f;
 
-        InputFrameRuntimeState GetInputFrameState(SeatedHandSide side) =>
-            side == SeatedHandSide.Left ? _leftInputFrame :
-            side == SeatedHandSide.Right ? _rightInputFrame : null;
-
-        bool RejectJointInputFrame(
-            UpperLimbJointInputFrame frame, double maximumSilenceS,
-            double receivedAtS, string reason)
-        {
-            RejectInput(frame.side, reason);
-            EmitInputFrameControlEvent(UpperLimbControlEventKind.InputFrameRejected,
-                frame, receivedAtS, reason);
-            EmitInputFrameReceipt(UpperLimbInputFrameReceiptKind.Rejected,
-                frame, receivedAtS, maximumSilenceS, reason);
-            return false;
-        }
-
-        bool EmitRejectedJointInputFrame(
-            UpperLimbJointInputFrame frame, double maximumSilenceS,
-            double receivedAtS, string reason)
-        {
-            EmitInputFrameControlEvent(UpperLimbControlEventKind.InputFrameRejected,
-                frame, receivedAtS, reason);
-            EmitInputFrameReceipt(UpperLimbInputFrameReceiptKind.Rejected,
-                frame, receivedAtS, maximumSilenceS, reason);
-            return false;
-        }
-
-        static bool TryValidateJointInputFrame(
-            UpperLimbJointInputFrame frame, double maximumSilenceS,
-            double receivedAtS, out string error)
-        {
-            error = string.Empty;
-            bool provenanceValid = frame.provenance == UpperLimbInputProvenance.Preset ||
-                frame.provenance == UpperLimbInputProvenance.Simulated ||
-                frame.provenance == UpperLimbInputProvenance.Replay ||
-                frame.provenance == UpperLimbInputProvenance.DeviceEstimate ||
-                frame.provenance == UpperLimbInputProvenance.SensorMeasured ||
-                frame.provenance == UpperLimbInputProvenance.KinematicInference;
-            bool originalValid = frame.provenance == UpperLimbInputProvenance.Replay
-                ? (!frame.hasOriginalInputMetadata ||
-                   (frame.originalProvenance != UpperLimbInputProvenance.Unknown &&
-                    Enum.IsDefined(typeof(UpperLimbInputProvenance), frame.originalProvenance) &&
-                    !string.IsNullOrWhiteSpace(frame.originalSourceId)))
-                : (!frame.hasOriginalInputMetadata &&
-                   frame.originalProvenance == UpperLimbInputProvenance.Unknown &&
-                   string.IsNullOrWhiteSpace(frame.originalSourceId));
-            UpperLimbJointAngles degrees = frame.jointAnglesRad.ToDegrees();
-            if (frame.recordType != UpperLimbJointInputFrame.RecordTypeValue ||
-                frame.schemaVersion != UpperLimbJointInputFrame.CurrentSchemaVersion ||
-                frame.side != SeatedHandSide.Left && frame.side != SeatedHandSide.Right ||
-                frame.bodyFrame != UpperLimbJointInputFrame.CanonicalBodyFrame ||
-                frame.angleUnit != "rad" || frame.elbowFlexionConventionVersion != 1 ||
-                frame.jointIdentitySchema != UpperLimbJointInputFrame.CanonicalJointIdentitySchema ||
-                frame.epoch < 1 || frame.revision < 1 ||
-                !IsFinite(frame.timestampS) || frame.timestampS < 0d ||
-                string.IsNullOrWhiteSpace(frame.clockId) || string.IsNullOrWhiteSpace(frame.sourceId) ||
-                frame.clockId != frame.clockId.Trim() || frame.sourceId != frame.sourceId.Trim() ||
-                !provenanceValid || !originalValid ||
-                frame.hasConfidence && (!IsFinite(frame.confidence) || frame.confidence < 0f || frame.confidence > 1f) ||
-                !frame.jointAnglesRad.IsFinite || !degrees.IsFinite ||
-                !IsFinite(maximumSilenceS) || maximumSilenceS <= 0d ||
-                !IsFinite(receivedAtS) || receivedAtS <= 0d)
-            {
-                error = "The v1 input frame requires canonical body axes, radians, joint order, valid provenance, finite values, and a positive source epoch/revision and silence limit.";
-                return false;
-            }
-            return true;
-        }
-
-        static bool TryValidateInputFrameWatermark(
-            InputFrameRuntimeState state, UpperLimbJointInputFrame frame,
-            double maximumSilenceS, out string error)
-        {
-            error = string.Empty;
-            if (state == null || !state.hasWatermark)
-                return true;
-            UpperLimbJointInputFrame previous = state.lastFrame;
-            if (frame.epoch < previous.epoch)
-                error = "Input frame epoch moved backwards.";
-            else if (state.requireNewEpoch && frame.epoch <= previous.epoch)
-                error = "A closed input stream requires a strictly newer epoch.";
-            else if (frame.epoch == previous.epoch && !IsSameInputStream(previous, frame))
-                error = "Source, clock, or provenance changed without starting a newer epoch.";
-            else if (frame.epoch == previous.epoch &&
-                     (frame.revision <= previous.revision || frame.timestampS <= previous.timestampS))
-                error = "Revision and source timestamp must both increase strictly within an epoch.";
-            else if (frame.epoch == previous.epoch &&
-                     Math.Abs(maximumSilenceS - state.maximumSilenceS) > 0.000000001d)
-                error = "The input silence limit cannot change within an epoch.";
-            return string.IsNullOrEmpty(error);
-        }
-
-        static bool IsSameInputStream(UpperLimbJointInputFrame first, UpperLimbJointInputFrame second) =>
-            string.Equals(first.sourceId, second.sourceId, StringComparison.Ordinal) &&
-            string.Equals(first.clockId, second.clockId, StringComparison.Ordinal) &&
-            first.provenance == second.provenance &&
-            first.hasOriginalInputMetadata == second.hasOriginalInputMetadata &&
-            first.originalProvenance == second.originalProvenance &&
-            string.Equals(first.originalSourceId, second.originalSourceId, StringComparison.Ordinal);
-
         void TickInputFrameSilence(double nowS)
         {
-            TickInputFrameSilence(SeatedHandSide.Left, _leftInputFrame, nowS);
-            TickInputFrameSilence(SeatedHandSide.Right, _rightInputFrame, nowS);
+            if (_upperLimbRuntime.TryTickInputSilence(
+                    SeatedHandSide.Left, nowS, out UpperLimbRuntimeTransition leftTransition))
+                DispatchInputFrameTransition(leftTransition);
+            if (_upperLimbRuntime.TryTickInputSilence(
+                    SeatedHandSide.Right, nowS, out UpperLimbRuntimeTransition rightTransition))
+                DispatchInputFrameTransition(rightTransition);
         }
 
-        void TickInputFrameSilence(
-            SeatedHandSide side, InputFrameRuntimeState state, double nowS)
+        void DispatchInputFrameTransition(UpperLimbRuntimeTransition transition)
         {
-            if (state == null || !state.streamActive || state.stale ||
-                !IsFinite(nowS) || nowS - state.lastArrivalS <= state.maximumSilenceS)
-                return;
+            if (transition.shouldFreezePose)
+            {
+                FreezeSideAtCurrentPose(transition.side);
+                CancelHandControls(transition.side);
+            }
+            else if (transition.shouldReleaseHandControls)
+                CancelHandControls(transition.side);
 
-            state.streamActive = false;
-            state.stale = true;
-            FreezeSideAtCurrentPose(side);
-            CancelHandControls(side);
-            string reason = "No fresh input frame arrived before the caller-configured silence limit; the current pose is held.";
-            EmitInputFrameControlEvent(UpperLimbControlEventKind.InputFrameTrackingLost,
-                state.lastFrame, nowS, reason);
-            EmitInputFrameReceipt(UpperLimbInputFrameReceiptKind.TrackingLost,
-                state.lastFrame, nowS, state.maximumSilenceS, reason);
+            if (transition.requiresGenericInputRejection)
+                RejectInput(transition.side, transition.reason);
+
+            if (transition.hasControlEvent)
+                ControlEventProduced?.Invoke(transition.controlEvent);
+            if (transition.hasSecondControlEvent)
+                ControlEventProduced?.Invoke(transition.secondControlEvent);
+            if (transition.hasReceipt)
+                InputFrameReceiptProduced?.Invoke(transition.receipt);
         }
-
         void FreezeSideAtCurrentPose(SeatedHandSide side)
         {
             if (side == SeatedHandSide.Left)
@@ -2617,111 +2480,11 @@ namespace Neuralife.VirtualHand.UpperLimb
 
         void EndInputFrameStream(SeatedHandSide side, string reason)
         {
-            InputFrameRuntimeState state = GetInputFrameState(side);
-            if (state == null || (!state.streamActive && !state.stale))
-                return;
-            state.streamActive = false;
-            state.stale = false;
-            state.requireNewEpoch = state.hasWatermark;
-            double nowS = Time.realtimeSinceStartupAsDouble;
-            EmitInputFrameControlEvent(UpperLimbControlEventKind.InputFrameEnded,
-                state.lastFrame, nowS, reason);
-            EmitInputFrameReceipt(UpperLimbInputFrameReceiptKind.StreamEnded,
-                state.lastFrame, nowS, state.maximumSilenceS, reason);
+            if (_upperLimbRuntime.TryEndInputStream(side,
+                    Time.realtimeSinceStartupAsDouble, reason,
+                    out UpperLimbRuntimeTransition transition))
+                DispatchInputFrameTransition(transition);
         }
-
-        void EmitInputFrameControlEvent(
-            UpperLimbControlEventKind kind, UpperLimbJointInputFrame frame,
-            double receivedAtS, string reason,
-            UpperLimbInputProvenance previousProvenance = UpperLimbInputProvenance.Unknown)
-        {
-            ControlEventProduced?.Invoke(new UpperLimbControlEvent
-            {
-                recordType = "upper_limb_control_event",
-                schemaVersion = 1,
-                eventKind = kind,
-                side = frame.side,
-                timestampS = receivedAtS,
-                previousProvenance = previousProvenance == UpperLimbInputProvenance.Unknown
-                    ? frame.provenance : previousProvenance,
-                currentProvenance = frame.provenance,
-                epoch = frame.epoch,
-                revision = frame.revision,
-                accepted = kind != UpperLimbControlEventKind.InputFrameRejected,
-                controlOwner = frame.sourceId ?? string.Empty,
-                reason = reason ?? string.Empty
-            });
-        }
-
-        void EmitInputFrameReceipt(
-            UpperLimbInputFrameReceiptKind kind, UpperLimbJointInputFrame frame,
-            double receivedAtS, double maximumSilenceS, string reason)
-        {
-            InputFrameReceiptProduced?.Invoke(new UpperLimbInputFrameReceipt
-            {
-                recordType = "upper_limb_input_frame_receipt",
-                schemaVersion = 1,
-                receiptKind = kind,
-                receivedAtS = receivedAtS,
-                maximumSilenceS = maximumSilenceS,
-                reason = reason ?? string.Empty,
-                frame = frame,
-                rawNonFiniteValues = CaptureNonFiniteInputNumbers(frame, maximumSilenceS)
-            });
-        }
-
-        static UpperLimbRawNumericField[] CaptureNonFiniteInputNumbers(
-            UpperLimbJointInputFrame frame, double maximumSilenceS)
-        {
-            if (IsFinite(maximumSilenceS) && IsFinite(frame.timestampS) &&
-                IsFinite(frame.confidence) && frame.jointAnglesRad.IsFinite)
-                return Array.Empty<UpperLimbRawNumericField>();
-
-            var values = new List<UpperLimbRawNumericField>(13);
-            AddRawNonFinite(values, "maximumSilenceS", maximumSilenceS);
-            AddRawNonFinite(values, "frame.timestampS", frame.timestampS);
-            AddRawNonFinite(values, "frame.confidence", frame.confidence);
-            AddRawNonFinite(values, "frame.jointAnglesRad.shoulderFlexionRad", frame.jointAnglesRad.shoulderFlexionRad);
-            AddRawNonFinite(values, "frame.jointAnglesRad.shoulderAbductionRad", frame.jointAnglesRad.shoulderAbductionRad);
-            AddRawNonFinite(values, "frame.jointAnglesRad.shoulderRotationRad", frame.jointAnglesRad.shoulderRotationRad);
-            AddRawNonFinite(values, "frame.jointAnglesRad.elbowFlexionRad", frame.jointAnglesRad.elbowFlexionRad);
-            AddRawNonFinite(values, "frame.jointAnglesRad.forearmPronationRad", frame.jointAnglesRad.forearmPronationRad);
-            AddRawNonFinite(values, "frame.jointAnglesRad.wristFlexionRad", frame.jointAnglesRad.wristFlexionRad);
-            AddRawNonFinite(values, "frame.jointAnglesRad.wristDeviationRad", frame.jointAnglesRad.wristDeviationRad);
-            AddRawNonFinite(values, "frame.jointAnglesRad.clavicleProtractionRad", frame.jointAnglesRad.clavicleProtractionRad);
-            AddRawNonFinite(values, "frame.jointAnglesRad.clavicleElevationRad", frame.jointAnglesRad.clavicleElevationRad);
-            AddRawNonFinite(values, "frame.jointAnglesRad.clavicleAxialRotationRad", frame.jointAnglesRad.clavicleAxialRotationRad);
-            return values.ToArray();
-        }
-
-        static void AddRawNonFinite(
-            List<UpperLimbRawNumericField> values, string fieldName, double value)
-        {
-            if (IsFinite(value)) return;
-            values.Add(new UpperLimbRawNumericField
-            {
-                fieldName = fieldName,
-                rawValue = DescribeNonFinite(value)
-            });
-        }
-
-        static void AddRawNonFinite(
-            List<UpperLimbRawNumericField> values, string fieldName, float value)
-        {
-            if (IsFinite(value)) return;
-            values.Add(new UpperLimbRawNumericField
-            {
-                fieldName = fieldName,
-                rawValue = DescribeNonFinite(value)
-            });
-        }
-
-        static string DescribeNonFinite(double value) =>
-            double.IsNaN(value) ? "NaN" : value > 0d ? "+Infinity" : "-Infinity";
-
-        static string DescribeNonFinite(float value) =>
-            float.IsNaN(value) ? "NaN" : value > 0f ? "+Infinity" : "-Infinity";
-
         static float[] CreateNeutralHandControls20()
         {
             var controls = new float[20];
