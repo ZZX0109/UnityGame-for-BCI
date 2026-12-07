@@ -1,0 +1,1318 @@
+diff --git a/Assets/UpperLimbTaskLab.meta b/Assets/UpperLimbTaskLab.meta
+new file mode 100644
+index 0000000..b293f5f
+--- /dev/null
++++ b/Assets/UpperLimbTaskLab.meta
+@@ -0,0 +1,8 @@
++fileFormatVersion: 2
++guid: 0204d4a83f87ca0459674fa3300fb567
++folderAsset: yes
++DefaultImporter:
++  externalObjects: {}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/UpperLimbTaskLab/Editor.meta b/Assets/UpperLimbTaskLab/Editor.meta
+new file mode 100644
+index 0000000..572ef4b
+--- /dev/null
++++ b/Assets/UpperLimbTaskLab/Editor.meta
+@@ -0,0 +1,8 @@
++fileFormatVersion: 2
++guid: 36161159a3b83cd42b82216f1418b85f
++folderAsset: yes
++DefaultImporter:
++  externalObjects: {}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/UpperLimbTaskLab/Editor/UpperLimbTaskLab.Editor.asmdef b/Assets/UpperLimbTaskLab/Editor/UpperLimbTaskLab.Editor.asmdef
+new file mode 100644
+index 0000000..f6b451e
+--- /dev/null
++++ b/Assets/UpperLimbTaskLab/Editor/UpperLimbTaskLab.Editor.asmdef
+@@ -0,0 +1,18 @@
++{
++  "name": "UpperLimbTaskLab.Editor",
++  "rootNamespace": "Neuralife.UpperLimbTaskLab.Editor",
++  "references": [
++    "UpperLimbTaskLab.Runtime",
++    "StreetCrossing.Integration",
++    "Neuralife.VirtualHand.Runtime"
++  ],
++  "includePlatforms": ["Editor"],
++  "excludePlatforms": [],
++  "allowUnsafeCode": false,
++  "overrideReferences": false,
++  "precompiledReferences": [],
++  "autoReferenced": true,
++  "defineConstraints": [],
++  "versionDefines": [],
++  "noEngineReferences": false
++}
+diff --git a/Assets/UpperLimbTaskLab/Editor/UpperLimbTaskLab.Editor.asmdef.meta b/Assets/UpperLimbTaskLab/Editor/UpperLimbTaskLab.Editor.asmdef.meta
+new file mode 100644
+index 0000000..3a31f84
+--- /dev/null
++++ b/Assets/UpperLimbTaskLab/Editor/UpperLimbTaskLab.Editor.asmdef.meta
+@@ -0,0 +1,7 @@
++fileFormatVersion: 2
++guid: 9716c1abe83726a4c92a1e23ed7695cc
++AssemblyDefinitionImporter:
++  externalObjects: {}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/UpperLimbTaskLab/Editor/UpperLimbTaskLabSceneBuilder.cs b/Assets/UpperLimbTaskLab/Editor/UpperLimbTaskLabSceneBuilder.cs
+new file mode 100644
+index 0000000..254dad1
+--- /dev/null
++++ b/Assets/UpperLimbTaskLab/Editor/UpperLimbTaskLabSceneBuilder.cs
+@@ -0,0 +1,85 @@
++using System.IO;
++using System.Linq;
++using StreetCrossing.Integration;
++using UnityEditor;
++using UnityEditor.SceneManagement;
++using UnityEngine;
++using UnityEngine.SceneManagement;
++
++namespace Neuralife.UpperLimbTaskLab.Editor
++{
++    /// <summary>Builds a separate lab scene from the saved Game03 runtime scene.</summary>
++    public static class UpperLimbTaskLabSceneBuilder
++    {
++        const string SourceScene = "Assets/StreetCrossing/Scenes/StreetCrossingScene.unity";
++        const string LabScene = "Assets/UpperLimbTaskLab/Scenes/UpperLimbTaskLab.unity";
++
++        [MenuItem("Neuralife/Upper Limb/Build R72 Task Lab Scene")]
++        public static void Build()
++        {
++            Directory.CreateDirectory(Path.GetDirectoryName(LabScene));
++            if (File.Exists(LabScene))
++            {
++                VerifyExistingLabScene();
++                return;
++            }
++
++            Scene previousActive = SceneManager.GetActiveScene();
++            Scene source = default;
++            try
++            {
++                source = EditorSceneManager.OpenScene(SourceScene, OpenSceneMode.Additive);
++                var bindings = source.GetRootGameObjects()
++                    .SelectMany(root => root.GetComponentsInChildren<StreetCrossingFullBodyBinding>(true))
++                    .ToArray();
++                if (bindings.Length != 1 || !bindings[0].enableUpperLimbRuntime || !bindings[0].upperLimbHandsPrefab)
++                    throw new System.InvalidOperationException(
++                        "The source scene must contain exactly one enabled, configured upper-limb binding.");
++
++                GameObject labRoot = new GameObject("Neuralife Upper Limb Task Lab");
++                SceneManager.MoveGameObjectToScene(labRoot, source);
++                labRoot.AddComponent<UpperLimbTaskLabDriver>();
++                if (!EditorSceneManager.SaveScene(source, LabScene, true))
++                    throw new IOException("Unity failed to save the generated task-lab scene.");
++
++                Debug.Log("[UpperLimbTaskLab] Created " + LabScene +
++                          " as a separate scene; source StreetCrossingScene was not saved or changed.");
++            }
++            finally
++            {
++                if (source.IsValid() && source.isLoaded)
++                    EditorSceneManager.CloseScene(source, true);
++                if (previousActive.IsValid() && previousActive.isLoaded)
++                    SceneManager.SetActiveScene(previousActive);
++            }
++        }
++
++        [MenuItem("Neuralife/Upper Limb/Open R72 Task Lab Scene")]
++        public static void OpenLabScene()
++        {
++            if (!File.Exists(LabScene))
++                throw new FileNotFoundException("Build the R72 task-lab scene first.", LabScene);
++            EditorSceneManager.OpenScene(LabScene, OpenSceneMode.Single);
++        }
++
++        static void VerifyExistingLabScene()
++        {
++            Scene lab = EditorSceneManager.OpenScene(LabScene, OpenSceneMode.Additive);
++            try
++            {
++                var drivers = lab.GetRootGameObjects()
++                    .SelectMany(root => root.GetComponentsInChildren<UpperLimbTaskLabDriver>(true))
++                    .ToArray();
++                if (drivers.Length != 1)
++                    throw new System.InvalidOperationException(
++                        "The existing task-lab scene must contain exactly one UpperLimbTaskLabDriver.");
++                Debug.Log("[UpperLimbTaskLab] Existing separate task-lab scene is valid: " + LabScene);
++            }
++            finally
++            {
++                if (lab.IsValid() && lab.isLoaded)
++                    EditorSceneManager.CloseScene(lab, true);
++            }
++        }
++    }
++}
+diff --git a/Assets/UpperLimbTaskLab/Editor/UpperLimbTaskLabSceneBuilder.cs.meta b/Assets/UpperLimbTaskLab/Editor/UpperLimbTaskLabSceneBuilder.cs.meta
+new file mode 100644
+index 0000000..37b6294
+--- /dev/null
++++ b/Assets/UpperLimbTaskLab/Editor/UpperLimbTaskLabSceneBuilder.cs.meta
+@@ -0,0 +1,11 @@
++fileFormatVersion: 2
++guid: eab8d3893c480414a9fe29be7d760e69
++MonoImporter:
++  externalObjects: {}
++  serializedVersion: 2
++  defaultReferences: []
++  executionOrder: 0
++  icon: {instanceID: 0}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/UpperLimbTaskLab/README.md b/Assets/UpperLimbTaskLab/README.md
+new file mode 100644
+index 0000000..92cb74e
+--- /dev/null
++++ b/Assets/UpperLimbTaskLab/README.md
+@@ -0,0 +1,14 @@
++# Upper Limb Task Lab
++
++Run **Neuralife → Upper Limb → Build R72 Task Lab Scene** once in the Unity Editor, then use **Neuralife → Upper Limb → Open R72 Task Lab Scene** to load the isolated scene. It can also be opened directly from `Assets/UpperLimbTaskLab/Scenes/UpperLimbTaskLab.unity`.
++
++The scene is a separate copy of the saved Game03 `StreetCrossingScene`, with one task-lab UI driver added. It consumes the scene's existing `StreetCrossingFullBodyBinding`, saved Game03 body prefab, Elena hands prefab, `BilateralUpperLimbController`, `VirtualHandHost`, and `HandInputRouter`.
++
++- Select Left, Right, or Both; move targets in body-space metres with the six direction buttons or drag a visible target marker; press **Reach selected** to engage the existing spatial IK target-follow path.
++- Rotate the selected wrist target with the yaw and pitch buttons.
++- Choose a seated or standing posture and first-person or external view.
++- Adjust one existing normalized hand channel at a time. The UI deliberately labels channels by index because this lab does not assign unverified anatomical names to the existing 20-channel contract.
++- Start and stop the existing `UpperLimbTraceRecorder` to save motion frames, input receipts, and controller events as JSONL.
++- Use **Capture runtime screenshot** to save a visual runtime artifact under `evidence/R72` in the Editor or the app's persistent data folder in a build.
++
++All inputs in this increment are software simulated. The lab makes no claim of live tracking, device, human-subject, or clinical validation.
+diff --git a/Assets/UpperLimbTaskLab/README.md.meta b/Assets/UpperLimbTaskLab/README.md.meta
+new file mode 100644
+index 0000000..6095949
+--- /dev/null
++++ b/Assets/UpperLimbTaskLab/README.md.meta
+@@ -0,0 +1,7 @@
++fileFormatVersion: 2
++guid: 7cfb3f64002d2c0498c0577969f7a555
++TextScriptImporter:
++  externalObjects: {}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/UpperLimbTaskLab/Runtime.meta b/Assets/UpperLimbTaskLab/Runtime.meta
+new file mode 100644
+index 0000000..32dd6b2
+--- /dev/null
++++ b/Assets/UpperLimbTaskLab/Runtime.meta
+@@ -0,0 +1,8 @@
++fileFormatVersion: 2
++guid: 7870927348d435749ab908a0a3bd7335
++folderAsset: yes
++DefaultImporter:
++  externalObjects: {}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/UpperLimbTaskLab/Runtime/UpperLimbTaskLab.Runtime.asmdef b/Assets/UpperLimbTaskLab/Runtime/UpperLimbTaskLab.Runtime.asmdef
+new file mode 100644
+index 0000000..5135bce
+--- /dev/null
++++ b/Assets/UpperLimbTaskLab/Runtime/UpperLimbTaskLab.Runtime.asmdef
+@@ -0,0 +1,18 @@
++{
++  "name": "UpperLimbTaskLab.Runtime",
++  "rootNamespace": "Neuralife.UpperLimbTaskLab",
++  "references": [
++    "StreetCrossing.Integration",
++    "Neuralife.VirtualHand.Runtime",
++    "Unity.InputSystem"
++  ],
++  "includePlatforms": [],
++  "excludePlatforms": [],
++  "allowUnsafeCode": false,
++  "overrideReferences": false,
++  "precompiledReferences": [],
++  "autoReferenced": true,
++  "defineConstraints": [],
++  "versionDefines": [],
++  "noEngineReferences": false
++}
+diff --git a/Assets/UpperLimbTaskLab/Runtime/UpperLimbTaskLab.Runtime.asmdef.meta b/Assets/UpperLimbTaskLab/Runtime/UpperLimbTaskLab.Runtime.asmdef.meta
+new file mode 100644
+index 0000000..1060f96
+--- /dev/null
++++ b/Assets/UpperLimbTaskLab/Runtime/UpperLimbTaskLab.Runtime.asmdef.meta
+@@ -0,0 +1,7 @@
++fileFormatVersion: 2
++guid: 8828dea187179c2479626fbf900b7476
++AssemblyDefinitionImporter:
++  externalObjects: {}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/UpperLimbTaskLab/Runtime/UpperLimbTaskLabDriver.cs b/Assets/UpperLimbTaskLab/Runtime/UpperLimbTaskLabDriver.cs
+new file mode 100644
+index 0000000..d77bbb4
+--- /dev/null
++++ b/Assets/UpperLimbTaskLab/Runtime/UpperLimbTaskLabDriver.cs
+@@ -0,0 +1,433 @@
++using System.Collections;
++using Neuralife.VirtualHand;
++using Neuralife.VirtualHand.Body;
++using Neuralife.VirtualHand.UpperLimb;
++using StreetCrossing.Integration;
++using UnityEngine;
++using UnityEngine.InputSystem;
++
++namespace Neuralife.UpperLimbTaskLab
++{
++    /// <summary>
++    /// User-operated target-reaching lab layered over the existing Game03 body,
++    /// single upper-limb controller, and single Game04 Host/Router pair.
++    /// This component never writes a body or hand bone.
++    /// </summary>
++    [DisallowMultipleComponent]
++    public sealed class UpperLimbTaskLabDriver : MonoBehaviour
++    {
++        const float MaximumTargetOffsetM = 0.85f;
++
++        [SerializeField, Min(0.005f)] float translationStepM = 0.02f;
++        [SerializeField, Min(1f)] float rotationStepDeg = 10f;
++        [SerializeField, Range(0, 19)] int handChannelIndex;
++        [SerializeField, Range(0f, 1f)] float handChannelValue = 0.5f;
++
++        StreetCrossingFullBodyBinding _binding;
++        BilateralUpperLimbController _controller;
++        UpperLimbTraceRecorder _traceRecorder;
++        Transform _leftTarget;
++        Transform _rightTarget;
++        UpperLimbTaskLabSelection _selection = UpperLimbTaskLabSelection.Left;
++        string _status = "Waiting for the existing Game03 body and hand route.";
++        string _tracePath = string.Empty;
++        string _initializationError = string.Empty;
++        bool _bound;
++        Transform _dragTarget;
++        Plane _dragPlane;
++        Vector3 _dragOffset;
++        Camera _dragCamera;
++
++        public bool IsReady => _bound && _controller && _controller.IsReady &&
++                                _leftTarget && _rightTarget && _traceRecorder;
++        public string Status => _status;
++        public BilateralUpperLimbController Controller => _controller;
++        public Transform LeftTarget => _leftTarget;
++        public Transform RightTarget => _rightTarget;
++        public UpperLimbTraceRecorder TraceRecorder => _traceRecorder;
++        public bool IsRecording => _traceRecorder && _traceRecorder.IsRecording;
++        public UpperLimbTaskLabSelection Selection => _selection;
++
++        IEnumerator Start()
++        {
++            for (int frame = 0; frame < 300; frame++)
++            {
++                _binding = FindObjectOfType<StreetCrossingFullBodyBinding>();
++                if (_binding && _binding.IsWired && _binding.IsUpperLimbRuntimeReady)
++                    break;
++                yield return null;
++            }
++
++            if (!_binding || !_binding.IsUpperLimbRuntimeReady)
++            {
++                _initializationError = "The existing StreetCrossing body/hand binding did not become ready.";
++                _status = _initializationError;
++                Debug.LogError("[UpperLimbTaskLab] " + _initializationError, this);
++                yield break;
++            }
++
++            _controller = _binding.UpperLimbController;
++            _leftTarget = CreateTargetMarker("Left wrist target", new Color(0.22f, 0.72f, 1f, 1f));
++            _rightTarget = CreateTargetMarker("Right wrist target", new Color(1f, 0.58f, 0.18f, 1f));
++            _controller.leftSpatialTarget = _leftTarget;
++            _controller.rightSpatialTarget = _rightTarget;
++
++            // Let the controller capture its fixed reference frame and seeded
++            // neutral goals before placing the movable experiment targets.
++            yield return null;
++            _controller.RefreshSpatialTargets();
++            _traceRecorder = _binding.BodyInstance.GetComponent<UpperLimbTraceRecorder>();
++            if (!_traceRecorder)
++                _traceRecorder = _binding.BodyInstance.AddComponent<UpperLimbTraceRecorder>();
++            _traceRecorder.controller = _controller;
++            _traceRecorder.recordOnStart = false;
++            _traceRecorder.folderName = "R72-UpperLimbTaskLab";
++            _bound = true;
++            _status = "Ready. Inputs are software simulated; choose a target, move it, then reach.";
++        }
++
++        Transform CreateTargetMarker(string markerName, Color color)
++        {
++            GameObject marker = GameObject.CreatePrimitive(PrimitiveType.Sphere);
++            marker.name = markerName;
++            marker.transform.SetParent(transform, false);
++            marker.transform.localScale = Vector3.one * 0.075f;
++            Renderer renderer = marker.GetComponent<Renderer>();
++            if (renderer)
++            {
++                Shader shader = Shader.Find("Universal Render Pipeline/Lit");
++                if (!shader) shader = Shader.Find("Standard");
++                if (shader)
++                {
++                    renderer.material = new Material(shader) { color = color };
++                }
++            }
++
++            return marker.transform;
++        }
++
++        void Update()
++        {
++            Mouse mouse = Mouse.current;
++            if (!IsReady || mouse == null) return;
++
++            Vector2 pointer = mouse.position.ReadValue();
++            float pointerFromTop = Screen.height - pointer.y;
++            if (mouse.leftButton.wasPressedThisFrame && !(pointer.x <= 420f && pointerFromTop <= 730f))
++                BeginTargetDrag(pointer);
++            if (_dragTarget && mouse.leftButton.isPressed)
++                ContinueTargetDrag(pointer);
++            if (mouse.leftButton.wasReleasedThisFrame)
++                _dragTarget = null;
++        }
++
++        void BeginTargetDrag(Vector2 pointer)
++        {
++            _dragCamera = Camera.main;
++            if (!_dragCamera) return;
++            Ray ray = _dragCamera.ScreenPointToRay(pointer);
++            RaycastHit[] hits = Physics.RaycastAll(ray, 20f);
++            float nearest = float.PositiveInfinity;
++            Transform selected = null;
++            for (int i = 0; i < hits.Length; i++)
++            {
++                Transform hit = hits[i].transform;
++                if ((hit == _leftTarget || hit == _rightTarget) && hits[i].distance < nearest)
++                {
++                    nearest = hits[i].distance;
++                    selected = hit;
++                }
++            }
++            if (!selected) return;
++            _dragTarget = selected;
++            _selection = selected == _leftTarget ? UpperLimbTaskLabSelection.Left : UpperLimbTaskLabSelection.Right;
++            _dragPlane = new Plane(_dragCamera.transform.forward, selected.position);
++            if (_dragPlane.Raycast(ray, out float enter))
++                _dragOffset = selected.position - ray.GetPoint(enter);
++        }
++
++        void ContinueTargetDrag(Vector2 pointer)
++        {
++            if (!_dragCamera || !_dragTarget) return;
++            Ray ray = _dragCamera.ScreenPointToRay(pointer);
++            if (!_dragPlane.Raycast(ray, out float enter)) return;
++            Vector3 position = ray.GetPoint(enter) + _dragOffset;
++            SeatedHandSide side = _dragTarget == _leftTarget ? SeatedHandSide.Left : SeatedHandSide.Right;
++            TryMoveTargetWorld(side, position);
++        }
++
++        public bool TryMoveSelectedTarget(Vector3 bodyLocalDeltaM)
++        {
++            if (!IsReady || !IsFinite(bodyLocalDeltaM))
++                return SetFailure("Target movement needs a ready lab and a finite displacement.");
++
++            Vector3 worldDelta = _controller.bodySpace.TransformVector(bodyLocalDeltaM);
++            bool moved = true;
++            if (_selection == UpperLimbTaskLabSelection.Left || _selection == UpperLimbTaskLabSelection.Both)
++                moved &= TryMoveTargetWorld(SeatedHandSide.Left, _leftTarget.position + worldDelta);
++            if (_selection == UpperLimbTaskLabSelection.Right || _selection == UpperLimbTaskLabSelection.Both)
++                moved &= TryMoveTargetWorld(SeatedHandSide.Right, _rightTarget.position + worldDelta);
++            if (moved) _status = "Target position updated in body-space metres.";
++            return moved;
++        }
++
++        public bool TryMoveTargetWorld(SeatedHandSide side, Vector3 worldPosition)
++        {
++            if (!IsReady || !IsFinite(worldPosition) ||
++                (side != SeatedHandSide.Left && side != SeatedHandSide.Right))
++                return SetFailure("Target pose was rejected: invalid side, position, or lab state.");
++
++            Vector3 bodyOrigin = _controller.bodySpace.position;
++            Vector3 offset = worldPosition - bodyOrigin;
++            if (offset.sqrMagnitude > MaximumTargetOffsetM * MaximumTargetOffsetM)
++                worldPosition = bodyOrigin + offset.normalized * MaximumTargetOffsetM;
++            Transform target = side == SeatedHandSide.Left ? _leftTarget : _rightTarget;
++            target.position = worldPosition;
++            _status = side + " target moved. Press Reach to activate spatial IK follow.";
++            return true;
++        }
++
++        public bool TryRotateSelectedTarget(Vector3 bodyLocalAxis, float degrees)
++        {
++            if (!IsReady || !IsFinite(bodyLocalAxis) || !IsFinite(degrees) ||
++                bodyLocalAxis.sqrMagnitude < 0.5f)
++                return SetFailure("Target rotation was rejected: invalid axis, angle, or lab state.");
++
++            Vector3 worldAxis = _controller.bodySpace.TransformDirection(bodyLocalAxis.normalized);
++            Quaternion delta = Quaternion.AngleAxis(degrees, worldAxis);
++            if (_selection == UpperLimbTaskLabSelection.Left || _selection == UpperLimbTaskLabSelection.Both)
++                _leftTarget.rotation = delta * _leftTarget.rotation;
++            if (_selection == UpperLimbTaskLabSelection.Right || _selection == UpperLimbTaskLabSelection.Both)
++                _rightTarget.rotation = delta * _rightTarget.rotation;
++            _status = "Target wrist orientation updated.";
++            return true;
++        }
++
++        public bool TryReachSelectedTarget()
++        {
++            if (!IsReady) return SetFailure("The body and hand route are not ready.");
++            if (_selection == UpperLimbTaskLabSelection.Left) return TryReach(SeatedHandSide.Left);
++            if (_selection == UpperLimbTaskLabSelection.Right) return TryReach(SeatedHandSide.Right);
++            bool leftAccepted = TryReach(SeatedHandSide.Left);
++            string leftStatus = _status;
++            bool rightAccepted = TryReach(SeatedHandSide.Right);
++            string rightStatus = _status;
++            _status = "Bilateral independent target commands: " + leftStatus + " " + rightStatus;
++            return leftAccepted && rightAccepted;
++        }
++
++        bool TryReach(SeatedHandSide side)
++        {
++            bool accepted = _controller.TryReachSpatialTarget(side, out UpperLimbIkResult result);
++            _status = accepted
++                ? side + " spatial IK accepted: " + result.status + "."
++                : side + " spatial IK rejected: " + _controller.LastAdmissionError;
++            return accepted;
++        }
++
++        public bool TrySetSelectedHandChannel(int channel, float value)
++        {
++            if (!IsReady) return SetFailure("The body and hand route are not ready.");
++            bool accepted = true;
++            if (_selection == UpperLimbTaskLabSelection.Left || _selection == UpperLimbTaskLabSelection.Both)
++                accepted &= _controller.TrySetHandControl(SeatedHandSide.Left, channel, value);
++            if (_selection == UpperLimbTaskLabSelection.Right || _selection == UpperLimbTaskLabSelection.Both)
++                accepted &= _controller.TrySetHandControl(SeatedHandSide.Right, channel, value);
++            _status = accepted
++                ? "Existing HandInputRouter accepted channel " + channel + " = " + value.ToString("F2") + "."
++                : "Hand-channel input was rejected: " + _controller.LastAdmissionError;
++            return accepted;
++        }
++
++        public bool RelaxSelectedHands()
++        {
++            if (!IsReady) return SetFailure("The body and hand route are not ready.");
++            bool accepted = true;
++            if (_selection == UpperLimbTaskLabSelection.Left || _selection == UpperLimbTaskLabSelection.Both)
++                accepted &= _controller.CancelHandControls(SeatedHandSide.Left);
++            if (_selection == UpperLimbTaskLabSelection.Right || _selection == UpperLimbTaskLabSelection.Both)
++                accepted &= _controller.CancelHandControls(SeatedHandSide.Right);
++            _status = accepted ? "Selected hand-control episode cancelled to the existing neutral pose." :
++                "Hand release was rejected: " + _controller.LastAdmissionError;
++            return accepted;
++        }
++
++        public bool TogglePosture()
++        {
++            if (!IsReady) return SetFailure("The body and hand route are not ready.");
++            _controller.CancelMotion();
++            if (!_controller.SetTrunkMode(UpperLimbTrunkMode.FreeReference))
++                return SetFailure("The controller could not enter body-following reference mode.");
++            _controller.bodyController.Seated = !_controller.bodyController.Seated;
++            _controller.RefreshSpatialTargets();
++            _status = _controller.bodyController.Seated
++                ? "Seated posture applied; target markers reset to the seated neutral goals."
++                : "Standing posture applied; target markers reset to the standing neutral goals.";
++            return true;
++        }
++
++        public void ToggleView()
++        {
++            if (!_binding) return;
++            _binding.ToggleFirstPerson();
++            _status = "View toggled through the existing Game03 binding.";
++        }
++
++        public void ResetExperiment()
++        {
++            if (!IsReady) { SetFailure("The body and hand route are not ready."); return; }
++            _controller.CancelMotion();
++            _controller.ResetToNeutral();
++            _controller.RefreshSpatialTargets();
++            _status = "Bilateral arm targets and hand channels reset through the existing controller.";
++        }
++
++        public bool StartTrace()
++        {
++            if (!IsReady) return SetFailure("The body and hand route are not ready.");
++            if (!_traceRecorder.StartRecording(out string error))
++                return SetFailure("Trace start failed: " + error);
++            _tracePath = _traceRecorder.FilePath;
++            _status = "Recording accepted motion frames, source receipts, and control events.";
++            return true;
++        }
++
++        public void StopTrace()
++        {
++            if (!_traceRecorder) return;
++            _traceRecorder.StopRecording();
++            _tracePath = _traceRecorder.FilePath;
++            _status = "Trace finalized: " + _tracePath;
++        }
++
++        void OnGUI()
++        {
++            GUILayout.BeginArea(new Rect(16f, 16f, 392f, 710f), "UPPER LIMB TASK LAB", GUI.skin.window);
++            GUILayout.Label("Game03 body + existing Game04 hand route | software-simulated input");
++            if (!IsReady)
++            {
++                GUILayout.Label(string.IsNullOrEmpty(_initializationError)
++                    ? "Connecting to the saved full-body prefab..."
++                    : _initializationError);
++                GUILayout.EndArea();
++                return;
++            }
++
++            GUILayout.BeginHorizontal();
++            if (GUILayout.Toggle(_selection == UpperLimbTaskLabSelection.Left, "Left", GUI.skin.button))
++                TrySetSelection(UpperLimbTaskLabSelection.Left);
++            if (GUILayout.Toggle(_selection == UpperLimbTaskLabSelection.Right, "Right", GUI.skin.button))
++                TrySetSelection(UpperLimbTaskLabSelection.Right);
++            if (GUILayout.Toggle(_selection == UpperLimbTaskLabSelection.Both, "Both", GUI.skin.button))
++                TrySetSelection(UpperLimbTaskLabSelection.Both);
++            GUILayout.EndHorizontal();
++            GUILayout.Label("Selected: " + _selection + " | Move step: " + translationStepM.ToString("F3") + " m");
++            translationStepM = GUILayout.HorizontalSlider(translationStepM, 0.005f, 0.08f);
++
++            GUILayout.BeginHorizontal();
++            if (GUILayout.Button("X− Left")) TryMoveSelectedTarget(Vector3.left * translationStepM);
++            if (GUILayout.Button("X+ Right")) TryMoveSelectedTarget(Vector3.right * translationStepM);
++            GUILayout.EndHorizontal();
++            GUILayout.BeginHorizontal();
++            if (GUILayout.Button("Y− Down")) TryMoveSelectedTarget(Vector3.down * translationStepM);
++            if (GUILayout.Button("Y+ Up")) TryMoveSelectedTarget(Vector3.up * translationStepM);
++            GUILayout.EndHorizontal();
++            GUILayout.BeginHorizontal();
++            if (GUILayout.Button("Z− Near")) TryMoveSelectedTarget(Vector3.back * translationStepM);
++            if (GUILayout.Button("Z+ Forward")) TryMoveSelectedTarget(Vector3.forward * translationStepM);
++            GUILayout.EndHorizontal();
++
++            GUILayout.BeginHorizontal();
++            if (GUILayout.Button("Reach selected")) TryReachSelectedTarget();
++            if (GUILayout.Button("Cancel arm motion"))
++            {
++                _controller.CancelMotion();
++                _status = "Arm target-follow episodes cancelled.";
++            }
++            GUILayout.EndHorizontal();
++            GUILayout.BeginHorizontal();
++            if (GUILayout.Button("Wrist yaw −")) TryRotateSelectedTarget(Vector3.up, -rotationStepDeg);
++            if (GUILayout.Button("Wrist yaw +")) TryRotateSelectedTarget(Vector3.up, rotationStepDeg);
++            GUILayout.EndHorizontal();
++            GUILayout.BeginHorizontal();
++            if (GUILayout.Button("Wrist pitch −")) TryRotateSelectedTarget(Vector3.right, -rotationStepDeg);
++            if (GUILayout.Button("Wrist pitch +")) TryRotateSelectedTarget(Vector3.right, rotationStepDeg);
++            GUILayout.EndHorizontal();
++
++            GUILayout.Space(6f);
++            GUILayout.Label("Existing 20-channel hand provider (index only; anatomical channel labels are not inferred)");
++            handChannelIndex = Mathf.RoundToInt(GUILayout.HorizontalSlider(handChannelIndex, 0f, 19f));
++            GUILayout.Label("Channel " + handChannelIndex + " = " + handChannelValue.ToString("F2"));
++            handChannelValue = GUILayout.HorizontalSlider(handChannelValue, 0f, 1f);
++            if (GUILayout.Button("Apply selected hand channel"))
++                TrySetSelectedHandChannel(handChannelIndex, handChannelValue);
++            if (GUILayout.Button("Relax selected hands")) RelaxSelectedHands();
++
++            GUILayout.BeginHorizontal();
++            if (GUILayout.Button(_controller.bodyController.Seated ? "Switch to standing" : "Switch to seated"))
++                TogglePosture();
++            if (GUILayout.Button("Toggle first / external view")) ToggleView();
++            GUILayout.EndHorizontal();
++            if (GUILayout.Button("Reset arms and hands")) ResetExperiment();
++
++            GUILayout.BeginHorizontal();
++            if (!IsRecording && GUILayout.Button("Start trace")) StartTrace();
++            if (IsRecording && GUILayout.Button("Stop trace")) StopTrace();
++            GUILayout.Label(IsRecording ? "● RECORDING" : "Trace idle");
++            GUILayout.EndHorizontal();
++            if (GUILayout.Button("Capture runtime screenshot")) CaptureRuntimeScreenshot();
++            if (!string.IsNullOrEmpty(_tracePath)) GUILayout.Label(_tracePath);
++
++            GUILayout.Space(6f);
++            GUILayout.Label("L IK: " + _controller.LeftFrame.ikStatus + " | R IK: " + _controller.RightFrame.ikStatus);
++            GUILayout.Label("Provenance: " + _controller.inputProvenance + " | Collision motion limited: " + _controller.CollisionMotionLimited);
++            GUILayout.Label(_status, GUI.skin.box);
++            if (!string.IsNullOrEmpty(_controller.LastAdmissionError))
++                GUILayout.Label("Last rejected input: " + _controller.LastAdmissionError);
++            GUILayout.EndArea();
++        }
++
++        void CaptureRuntimeScreenshot()
++        {
++#if UNITY_EDITOR
++            string outputDirectory = System.IO.Path.GetFullPath(
++                System.IO.Path.Combine(Application.dataPath, "..", "evidence", "R72"));
++#else
++            string outputDirectory = System.IO.Path.Combine(Application.persistentDataPath, "R72");
++#endif
++            System.IO.Directory.CreateDirectory(outputDirectory);
++            string outputPath = System.IO.Path.Combine(outputDirectory, "upper-limb-task-lab.png");
++            ScreenCapture.CaptureScreenshot(outputPath, 1);
++            _status = "Runtime screenshot queued: " + outputPath;
++        }
++
++        bool SetFailure(string message)
++        {
++            _status = message;
++            return false;
++        }
++
++        public bool TrySetSelection(UpperLimbTaskLabSelection selection)
++        {
++            if (selection != UpperLimbTaskLabSelection.Left &&
++                selection != UpperLimbTaskLabSelection.Right &&
++                selection != UpperLimbTaskLabSelection.Both)
++                return SetFailure("Target selection was rejected: unknown side.");
++            _selection = selection;
++            _status = "Selected " + selection + " target control.";
++            return true;
++        }
++
++        static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
++        static bool IsFinite(Vector3 value) => IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z);
++
++    }
++
++    public enum UpperLimbTaskLabSelection
++    {
++        Left,
++        Right,
++        Both
++    }
++
++}
+diff --git a/Assets/UpperLimbTaskLab/Runtime/UpperLimbTaskLabDriver.cs.meta b/Assets/UpperLimbTaskLab/Runtime/UpperLimbTaskLabDriver.cs.meta
+new file mode 100644
+index 0000000..30611d3
+--- /dev/null
++++ b/Assets/UpperLimbTaskLab/Runtime/UpperLimbTaskLabDriver.cs.meta
+@@ -0,0 +1,11 @@
++fileFormatVersion: 2
++guid: 372a7416d921d9648b7053380ff7fe35
++MonoImporter:
++  externalObjects: {}
++  serializedVersion: 2
++  defaultReferences: []
++  executionOrder: 0
++  icon: {instanceID: 0}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/UpperLimbTaskLab/Scenes.meta b/Assets/UpperLimbTaskLab/Scenes.meta
+new file mode 100644
+index 0000000..4caecfa
+--- /dev/null
++++ b/Assets/UpperLimbTaskLab/Scenes.meta
+@@ -0,0 +1,8 @@
++fileFormatVersion: 2
++guid: e566eea4fa9a2624a862b91dca7e20ce
++folderAsset: yes
++DefaultImporter:
++  externalObjects: {}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/UpperLimbTaskLab/Scenes/UpperLimbTaskLab.unity b/Assets/UpperLimbTaskLab/Scenes/UpperLimbTaskLab.unity
+new file mode 100644
+index 0000000..ed8b4a9
+--- /dev/null
++++ b/Assets/UpperLimbTaskLab/Scenes/UpperLimbTaskLab.unity
+@@ -0,0 +1,275 @@
++%YAML 1.1
++%TAG !u! tag:unity3d.com,2011:
++--- !u!29 &1
++OcclusionCullingSettings:
++  m_ObjectHideFlags: 0
++  serializedVersion: 2
++  m_OcclusionBakeSettings:
++    smallestOccluder: 5
++    smallestHole: 0.25
++    backfaceThreshold: 100
++  m_SceneGUID: 00000000000000000000000000000000
++  m_OcclusionCullingData: {fileID: 0}
++--- !u!104 &2
++RenderSettings:
++  m_ObjectHideFlags: 0
++  serializedVersion: 9
++  m_Fog: 0
++  m_FogColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
++  m_FogMode: 3
++  m_FogDensity: 0.01
++  m_LinearFogStart: 0
++  m_LinearFogEnd: 300
++  m_AmbientSkyColor: {r: 0.66, g: 0.74, b: 0.82, a: 1}
++  m_AmbientEquatorColor: {r: 0.53, g: 0.59, b: 0.63, a: 1}
++  m_AmbientGroundColor: {r: 0.39, g: 0.39, b: 0.35, a: 1}
++  m_AmbientIntensity: 0.85
++  m_AmbientMode: 1
++  m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
++  m_SkyboxMaterial: {fileID: 2100000, guid: 633164f39f3b2204bb7bae9d71dff65e, type: 2}
++  m_HaloStrength: 0.5
++  m_FlareStrength: 1
++  m_FlareFadeSpeed: 3
++  m_HaloTexture: {fileID: 0}
++  m_SpotCookie: {fileID: 10001, guid: 0000000000000000e000000000000000, type: 0}
++  m_DefaultReflectionMode: 0
++  m_DefaultReflectionResolution: 128
++  m_ReflectionBounces: 1
++  m_ReflectionIntensity: 1
++  m_CustomReflection: {fileID: 0}
++  m_Sun: {fileID: 0}
++  m_UseRadianceAmbientProbe: 0
++--- !u!157 &3
++LightmapSettings:
++  m_ObjectHideFlags: 0
++  serializedVersion: 12
++  m_GIWorkflowMode: 1
++  m_GISettings:
++    serializedVersion: 2
++    m_BounceScale: 1
++    m_IndirectOutputScale: 1
++    m_AlbedoBoost: 1
++    m_EnvironmentLightingMode: 0
++    m_EnableBakedLightmaps: 1
++    m_EnableRealtimeLightmaps: 0
++  m_LightmapEditorSettings:
++    serializedVersion: 12
++    m_Resolution: 2
++    m_BakeResolution: 40
++    m_AtlasSize: 1024
++    m_AO: 0
++    m_AOMaxDistance: 1
++    m_CompAOExponent: 1
++    m_CompAOExponentDirect: 0
++    m_ExtractAmbientOcclusion: 0
++    m_Padding: 2
++    m_LightmapParameters: {fileID: 0}
++    m_LightmapsBakeMode: 1
++    m_TextureCompression: 1
++    m_FinalGather: 0
++    m_FinalGatherFiltering: 1
++    m_FinalGatherRayCount: 256
++    m_ReflectionCompression: 2
++    m_MixedBakeMode: 2
++    m_BakeBackend: 1
++    m_PVRSampling: 1
++    m_PVRDirectSampleCount: 32
++    m_PVRSampleCount: 512
++    m_PVRBounces: 2
++    m_PVREnvironmentSampleCount: 256
++    m_PVREnvironmentReferencePointCount: 2048
++    m_PVRFilteringMode: 1
++    m_PVRDenoiserTypeDirect: 1
++    m_PVRDenoiserTypeIndirect: 1
++    m_PVRDenoiserTypeAO: 1
++    m_PVRFilterTypeDirect: 0
++    m_PVRFilterTypeIndirect: 0
++    m_PVRFilterTypeAO: 0
++    m_PVREnvironmentMIS: 1
++    m_PVRCulling: 1
++    m_PVRFilteringGaussRadiusDirect: 1
++    m_PVRFilteringGaussRadiusIndirect: 5
++    m_PVRFilteringGaussRadiusAO: 2
++    m_PVRFilteringAtrousPositionSigmaDirect: 0.5
++    m_PVRFilteringAtrousPositionSigmaIndirect: 2
++    m_PVRFilteringAtrousPositionSigmaAO: 1
++    m_ExportTrainingData: 0
++    m_TrainingDataDestination: TrainingData
++    m_LightProbeSampleCountMultiplier: 4
++  m_LightingDataAsset: {fileID: 0}
++  m_LightingSettings: {fileID: 0}
++--- !u!196 &4
++NavMeshSettings:
++  serializedVersion: 2
++  m_ObjectHideFlags: 0
++  m_BuildSettings:
++    serializedVersion: 3
++    agentTypeID: 0
++    agentRadius: 0.5
++    agentHeight: 2
++    agentSlope: 45
++    agentClimb: 0.4
++    ledgeDropHeight: 0
++    maxJumpAcrossDistance: 0
++    minRegionArea: 2
++    manualCellSize: 0
++    cellSize: 0.16666667
++    manualTileSize: 0
++    tileSize: 256
++    buildHeightMesh: 0
++    maxJobWorkers: 0
++    preserveTilesOutsideBounds: 0
++    debug:
++      m_Flags: 0
++  m_NavMeshData: {fileID: 0}
++--- !u!1 &100010
++GameObject:
++  m_ObjectHideFlags: 0
++  m_CorrespondingSourceObject: {fileID: 0}
++  m_PrefabInstance: {fileID: 0}
++  m_PrefabAsset: {fileID: 0}
++  serializedVersion: 6
++  m_Component:
++  - component: {fileID: 100020}
++  - component: {fileID: 100030}
++  m_Layer: 0
++  m_Name: StreetCrossing S01 Bootstrap
++  m_TagString: Untagged
++  m_Icon: {fileID: 0}
++  m_NavMeshLayer: 0
++  m_StaticEditorFlags: 0
++  m_IsActive: 1
++--- !u!4 &100020
++Transform:
++  m_ObjectHideFlags: 0
++  m_CorrespondingSourceObject: {fileID: 0}
++  m_PrefabInstance: {fileID: 0}
++  m_PrefabAsset: {fileID: 0}
++  m_GameObject: {fileID: 100010}
++  serializedVersion: 2
++  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
++  m_LocalPosition: {x: 0, y: 0, z: 0}
++  m_LocalScale: {x: 1, y: 1, z: 1}
++  m_ConstrainProportionsScale: 0
++  m_Children: []
++  m_Father: {fileID: 0}
++  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
++--- !u!114 &100030
++MonoBehaviour:
++  m_ObjectHideFlags: 0
++  m_CorrespondingSourceObject: {fileID: 0}
++  m_PrefabInstance: {fileID: 0}
++  m_PrefabAsset: {fileID: 0}
++  m_GameObject: {fileID: 100010}
++  m_Enabled: 1
++  m_EditorHideFlags: 0
++  m_Script: {fileID: 11500000, guid: eb1849dd7c345137aac363bc1098173a, type: 3}
++  m_Name: 
++  m_EditorClassIdentifier: 
++  scenario: {fileID: 11400000, guid: 3be8ae4648675d9a9b5c2c7147d37b3e, type: 2}
++  scenarios:
++  - {fileID: 11400000, guid: 3be8ae4648675d9a9b5c2c7147d37b3e, type: 2}
++  - {fileID: 11400000, guid: b042ca427e9251a8aa441360b80c2410, type: 2}
++  - {fileID: 11400000, guid: 1557e5ed092e515297426afaa3be8a73, type: 2}
++  uiFont: {fileID: 12800000, guid: 54078aa743a4580bb00b21a3e23762c3, type: 3}
++--- !u!1 &31332185
++GameObject:
++  m_ObjectHideFlags: 0
++  m_CorrespondingSourceObject: {fileID: 0}
++  m_PrefabInstance: {fileID: 0}
++  m_PrefabAsset: {fileID: 0}
++  serializedVersion: 6
++  m_Component:
++  - component: {fileID: 31332187}
++  - component: {fileID: 31332186}
++  m_Layer: 0
++  m_Name: Neuralife Upper Limb Task Lab
++  m_TagString: Untagged
++  m_Icon: {fileID: 0}
++  m_NavMeshLayer: 0
++  m_StaticEditorFlags: 0
++  m_IsActive: 1
++--- !u!114 &31332186
++MonoBehaviour:
++  m_ObjectHideFlags: 0
++  m_CorrespondingSourceObject: {fileID: 0}
++  m_PrefabInstance: {fileID: 0}
++  m_PrefabAsset: {fileID: 0}
++  m_GameObject: {fileID: 31332185}
++  m_Enabled: 1
++  m_EditorHideFlags: 0
++  m_Script: {fileID: 11500000, guid: 372a7416d921d9648b7053380ff7fe35, type: 3}
++  m_Name: 
++  m_EditorClassIdentifier: 
++  translationStepM: 0.02
++  rotationStepDeg: 10
++  handChannelIndex: 0
++  handChannelValue: 0.5
++--- !u!4 &31332187
++Transform:
++  m_ObjectHideFlags: 0
++  m_CorrespondingSourceObject: {fileID: 0}
++  m_PrefabInstance: {fileID: 0}
++  m_PrefabAsset: {fileID: 0}
++  m_GameObject: {fileID: 31332185}
++  serializedVersion: 2
++  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
++  m_LocalPosition: {x: 0, y: 0, z: 0}
++  m_LocalScale: {x: 1, y: 1, z: 1}
++  m_ConstrainProportionsScale: 0
++  m_Children: []
++  m_Father: {fileID: 0}
++  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
++--- !u!1 &9011234500000000001
++GameObject:
++  m_ObjectHideFlags: 0
++  m_CorrespondingSourceObject: {fileID: 0}
++  m_PrefabInstance: {fileID: 0}
++  m_PrefabAsset: {fileID: 0}
++  serializedVersion: 6
++  m_Component:
++  - component: {fileID: 9011234500000000002}
++  - component: {fileID: 9011234500000000003}
++  m_Layer: 0
++  m_Name: StreetCrossingFullBodyBinding
++  m_TagString: Untagged
++  m_Icon: {fileID: 0}
++  m_NavMeshLayer: 0
++  m_StaticEditorFlags: 0
++  m_IsActive: 1
++--- !u!4 &9011234500000000002
++Transform:
++  m_ObjectHideFlags: 0
++  m_CorrespondingSourceObject: {fileID: 0}
++  m_PrefabInstance: {fileID: 0}
++  m_PrefabAsset: {fileID: 0}
++  m_GameObject: {fileID: 9011234500000000001}
++  serializedVersion: 2
++  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
++  m_LocalPosition: {x: 0, y: 0, z: 0}
++  m_LocalScale: {x: 1, y: 1, z: 1}
++  m_ConstrainProportionsScale: 0
++  m_Children: []
++  m_Father: {fileID: 0}
++  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
++--- !u!114 &9011234500000000003
++MonoBehaviour:
++  m_ObjectHideFlags: 0
++  m_CorrespondingSourceObject: {fileID: 0}
++  m_PrefabInstance: {fileID: 0}
++  m_PrefabAsset: {fileID: 0}
++  m_GameObject: {fileID: 9011234500000000001}
++  m_Enabled: 1
++  m_EditorHideFlags: 0
++  m_Script: {fileID: 11500000, guid: 3572fee58eba49b4680725e357615d5c, type: 3}
++  m_Name: 
++  m_EditorClassIdentifier: 
++  enableUpperLimbRuntime: 1
++  upperLimbHandsPrefab: {fileID: 7496087637423772821, guid: aa867d323980c1349a248d1d48339d3f, type: 3}
++--- !u!1660057539 &9223372036854775807
++SceneRoots:
++  m_ObjectHideFlags: 0
++  m_Roots:
++  - {fileID: 100020}
++  - {fileID: 9011234500000000002}
++  - {fileID: 31332187}
+diff --git a/Assets/UpperLimbTaskLab/Scenes/UpperLimbTaskLab.unity.meta b/Assets/UpperLimbTaskLab/Scenes/UpperLimbTaskLab.unity.meta
+new file mode 100644
+index 0000000..7d8e63b
+--- /dev/null
++++ b/Assets/UpperLimbTaskLab/Scenes/UpperLimbTaskLab.unity.meta
+@@ -0,0 +1,7 @@
++fileFormatVersion: 2
++guid: a3ad62dc4fb063c49a89d594160f0560
++DefaultImporter:
++  externalObjects: {}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/UpperLimbTaskLab/Tests.meta b/Assets/UpperLimbTaskLab/Tests.meta
+new file mode 100644
+index 0000000..b35a3ac
+--- /dev/null
++++ b/Assets/UpperLimbTaskLab/Tests.meta
+@@ -0,0 +1,8 @@
++fileFormatVersion: 2
++guid: cdf989d69f17318409523d74cd1e3cc8
++folderAsset: yes
++DefaultImporter:
++  externalObjects: {}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/UpperLimbTaskLab/Tests/PlayMode.meta b/Assets/UpperLimbTaskLab/Tests/PlayMode.meta
+new file mode 100644
+index 0000000..b852bca
+--- /dev/null
++++ b/Assets/UpperLimbTaskLab/Tests/PlayMode.meta
+@@ -0,0 +1,8 @@
++fileFormatVersion: 2
++guid: 6e036ee3ab203c34381676cc0572e8ee
++folderAsset: yes
++DefaultImporter:
++  externalObjects: {}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/UpperLimbTaskLab/Tests/PlayMode/UpperLimbTaskLab.PlayModeTests.asmdef b/Assets/UpperLimbTaskLab/Tests/PlayMode/UpperLimbTaskLab.PlayModeTests.asmdef
+new file mode 100644
+index 0000000..9c322fc
+--- /dev/null
++++ b/Assets/UpperLimbTaskLab/Tests/PlayMode/UpperLimbTaskLab.PlayModeTests.asmdef
+@@ -0,0 +1,21 @@
++{
++  "name": "UpperLimbTaskLab.PlayModeTests",
++  "rootNamespace": "Neuralife.UpperLimbTaskLab.Tests",
++  "references": [
++    "UpperLimbTaskLab.Runtime",
++    "StreetCrossing.Integration",
++    "Neuralife.VirtualHand.Runtime",
++    "UnityEngine.TestRunner",
++    "UnityEditor.TestRunner",
++    "Unity.InputSystem"
++  ],
++  "includePlatforms": [],
++  "excludePlatforms": [],
++  "allowUnsafeCode": false,
++  "overrideReferences": true,
++  "precompiledReferences": ["nunit.framework.dll"],
++  "autoReferenced": false,
++  "defineConstraints": ["UNITY_INCLUDE_TESTS"],
++  "versionDefines": [],
++  "noEngineReferences": false
++}
+diff --git a/Assets/UpperLimbTaskLab/Tests/PlayMode/UpperLimbTaskLab.PlayModeTests.asmdef.meta b/Assets/UpperLimbTaskLab/Tests/PlayMode/UpperLimbTaskLab.PlayModeTests.asmdef.meta
+new file mode 100644
+index 0000000..c3dd226
+--- /dev/null
++++ b/Assets/UpperLimbTaskLab/Tests/PlayMode/UpperLimbTaskLab.PlayModeTests.asmdef.meta
+@@ -0,0 +1,7 @@
++fileFormatVersion: 2
++guid: 0c682917a720f2f4f92de53f22abfb5c
++AssemblyDefinitionImporter:
++  externalObjects: {}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/UpperLimbTaskLab/Tests/PlayMode/UpperLimbTaskLabPlayModeTests.cs b/Assets/UpperLimbTaskLab/Tests/PlayMode/UpperLimbTaskLabPlayModeTests.cs
+new file mode 100644
+index 0000000..aca8efc
+--- /dev/null
++++ b/Assets/UpperLimbTaskLab/Tests/PlayMode/UpperLimbTaskLabPlayModeTests.cs
+@@ -0,0 +1,206 @@
++using System;
++using System.Collections;
++using System.IO;
++using System.Linq;
++using Neuralife.UpperLimbTaskLab;
++using Neuralife.VirtualHand;
++using Neuralife.VirtualHand.Body;
++using Neuralife.VirtualHand.UpperLimb;
++using NUnit.Framework;
++using StreetCrossing.Integration;
++using UnityEditor.SceneManagement;
++using UnityEngine;
++using UnityEngine.SceneManagement;
++using UnityEngine.TestTools;
++using Object = UnityEngine.Object;
++
++namespace Neuralife.UpperLimbTaskLab.Tests
++{
++    public sealed class UpperLimbTaskLabPlayModeTests
++    {
++        const string LabScenePath = "Assets/UpperLimbTaskLab/Scenes/UpperLimbTaskLab.unity";
++        const float OppositeWristDriftToleranceM = 0.002f;
++
++        [Serializable]
++        sealed class TaskLabEvidence
++        {
++            public string baselineCommit;
++            public string scenePath;
++            public bool softwareSimulatedInputOnly;
++            public int hostCount;
++            public int routerCount;
++            public int bodyPoseControllerCount;
++            public int upperLimbControllerCount;
++            public float leftOnlyWristMotionM;
++            public float rightDriftDuringLeftOnlyM;
++            public float rightOnlyWristMotionM;
++            public float leftDriftDuringRightOnlyM;
++            public bool bothCommandAccepted;
++            public bool standingPostureObserved;
++            public bool seatedPostureObserved;
++            public bool initialPostureRestored;
++            public bool handChannelAccepted;
++            public bool handReleaseAccepted;
++            public int traceLineCount;
++            public string tracePath;
++            public string capturePath;
++            public string postureEvidenceLevel;
++        }
++
++        [UnityTest]
++        public IEnumerator InteractiveLabDrivesActualGame03RigAndRecordsUserInput()
++        {
++            foreach (StreetCrossingFullBodyBinding old in Object.FindObjectsOfType<StreetCrossingFullBodyBinding>(true))
++                if (old) Object.Destroy(old.gameObject);
++            yield return null;
++
++            Scene loaded = EditorSceneManager.LoadSceneInPlayMode(
++                LabScenePath, new LoadSceneParameters(LoadSceneMode.Single));
++            Assert.IsTrue(loaded.IsValid(), "The isolated R72 task-lab scene could not be loaded.");
++            yield return null;
++
++            UpperLimbTaskLabDriver lab = null;
++            StreetCrossingFullBodyBinding binding = null;
++            for (int frame = 0; frame < 300; frame++)
++            {
++                lab = Object.FindObjectOfType<UpperLimbTaskLabDriver>();
++                binding = Object.FindObjectOfType<StreetCrossingFullBodyBinding>();
++                if (lab && lab.IsReady && binding && binding.IsUpperLimbRuntimeReady)
++                    break;
++                yield return null;
++            }
++
++            Assert.IsNotNull(lab, "The generated scene did not contain its task-lab driver.");
++            Assert.IsTrue(lab.IsReady, lab.Status);
++            Assert.IsNotNull(binding);
++            Assert.IsTrue(binding.IsUpperLimbRuntimeReady);
++            Assert.AreEqual(1, binding.UpperLimbHandsInstance.GetComponentsInChildren<VirtualHandHost>(true).Length,
++                "The scene must reuse exactly one existing hand Host.");
++            Assert.AreEqual(1, binding.UpperLimbHandsInstance.GetComponentsInChildren<HandInputRouter>(true).Length,
++                "The scene must reuse exactly one existing hand Router.");
++            Assert.AreEqual(1, binding.BodyInstance.GetComponentsInChildren<FullBodyPoseController>(true).Length);
++            Assert.AreEqual(1, binding.BodyInstance.GetComponentsInChildren<BilateralUpperLimbController>(true).Length);
++
++            BilateralUpperLimbController controller = lab.Controller;
++            FullBodyPoseController body = controller.bodyController;
++            var evidence = new TaskLabEvidence
++            {
++                baselineCommit = "30e059953749ca6a07c1c9aa106c55aeda85bf8a",
++                scenePath = LabScenePath,
++                softwareSimulatedInputOnly = true,
++                hostCount = 1,
++                routerCount = 1,
++                bodyPoseControllerCount = 1,
++                upperLimbControllerCount = 1,
++                postureEvidenceLevel = "Unity software scene; not measured human motion"
++            };
++
++            // Let scene binding, the saved torso pose, and the arm controller's
++            // startup transition settle before measuring user-commanded movement.
++            for (int frame = 0; frame < 90; frame++) yield return null;
++            yield return WaitForSettled(controller, SeatedHandSide.Left, 240);
++            yield return WaitForSettled(controller, SeatedHandSide.Right, 240);
++
++            // Align the saved rig to the lab's seeded wrist targets first. The
++            // measured unilateral deltas below then isolate deliberate target motion.
++            Assert.IsTrue(lab.TrySetSelection(UpperLimbTaskLabSelection.Left));
++            Assert.IsTrue(lab.TryReachSelectedTarget(), lab.Status);
++            yield return WaitForSettled(controller, SeatedHandSide.Left, 240);
++            Assert.IsTrue(lab.TrySetSelection(UpperLimbTaskLabSelection.Right));
++            Assert.IsTrue(lab.TryReachSelectedTarget(), lab.Status);
++            yield return WaitForSettled(controller, SeatedHandSide.Right, 240);
++            for (int frame = 0; frame < 20; frame++) yield return null;
++
++            Assert.IsTrue(lab.StartTrace(), lab.Status);
++            Assert.IsTrue(lab.TrySetSelection(UpperLimbTaskLabSelection.Left));
++            Assert.IsTrue(lab.TrySetSelectedHandChannel(0, 0.25f), controller.LastAdmissionError);
++            evidence.handChannelAccepted = true;
++            yield return null;
++
++            Vector3 rightWristBeforeLeft = body.rightWrist.position;
++            Vector3 leftWristBefore = body.leftWrist.position;
++            Assert.IsTrue(lab.TryMoveTargetWorld(SeatedHandSide.Left,
++                lab.LeftTarget.position + controller.bodySpace.forward * 0.018f));
++            Assert.IsTrue(lab.TryReachSelectedTarget(), lab.Status);
++            yield return WaitForSettled(controller, SeatedHandSide.Left, 240);
++            evidence.leftOnlyWristMotionM = Vector3.Distance(body.leftWrist.position, leftWristBefore);
++            evidence.rightDriftDuringLeftOnlyM = Vector3.Distance(body.rightWrist.position, rightWristBeforeLeft);
++            Assert.Greater(evidence.leftOnlyWristMotionM, 0.004f,
++                "The left wrist did not respond to the moved spatial target.");
++            Assert.LessOrEqual(evidence.rightDriftDuringLeftOnlyM, OppositeWristDriftToleranceM,
++                "Left-only spatial input moved the opposite wrist beyond the R71 software tolerance.");
++
++            Assert.IsTrue(lab.TrySetSelection(UpperLimbTaskLabSelection.Right));
++            Vector3 leftWristBeforeRight = body.leftWrist.position;
++            Vector3 rightWristBefore = body.rightWrist.position;
++            Assert.IsTrue(lab.TryMoveTargetWorld(SeatedHandSide.Right,
++                lab.RightTarget.position + controller.bodySpace.forward * 0.018f));
++            Assert.IsTrue(lab.TryReachSelectedTarget(), lab.Status);
++            yield return WaitForSettled(controller, SeatedHandSide.Right, 240);
++            evidence.rightOnlyWristMotionM = Vector3.Distance(body.rightWrist.position, rightWristBefore);
++            evidence.leftDriftDuringRightOnlyM = Vector3.Distance(body.leftWrist.position, leftWristBeforeRight);
++            Assert.Greater(evidence.rightOnlyWristMotionM, 0.004f,
++                "The right wrist did not respond to the moved spatial target.");
++            Assert.LessOrEqual(evidence.leftDriftDuringRightOnlyM, OppositeWristDriftToleranceM,
++                "Right-only spatial input moved the opposite wrist beyond the R71 software tolerance.");
++
++            Assert.IsTrue(lab.TrySetSelection(UpperLimbTaskLabSelection.Both));
++            Assert.IsTrue(lab.TryMoveSelectedTarget(Vector3.up * 0.008f));
++            bool bothAccepted = lab.TryReachSelectedTarget();
++            evidence.bothCommandAccepted = bothAccepted;
++            Assert.IsTrue(bothAccepted, lab.Status);
++            yield return WaitForSettled(controller, SeatedHandSide.Left, 180);
++            yield return WaitForSettled(controller, SeatedHandSide.Right, 180);
++
++            bool initialSeated = body.Seated;
++            Assert.IsTrue(lab.TogglePosture(), lab.Status);
++            for (int frame = 0; frame < 60; frame++) yield return null;
++            bool toggledSeated = body.Seated;
++            Assert.AreNotEqual(initialSeated, toggledSeated,
++                "The existing full-body pose controller did not switch posture modes.");
++            evidence.standingPostureObserved = !initialSeated || !toggledSeated;
++            evidence.seatedPostureObserved = initialSeated || toggledSeated;
++            Assert.IsTrue(evidence.standingPostureObserved, "Standing posture was not observed.");
++            Assert.IsTrue(evidence.seatedPostureObserved, "Seated posture was not observed.");
++            Assert.IsTrue(lab.TogglePosture(), lab.Status);
++            for (int frame = 0; frame < 60; frame++) yield return null;
++            evidence.initialPostureRestored = body.Seated == initialSeated;
++            Assert.IsTrue(evidence.initialPostureRestored,
++                "The existing full-body pose controller did not restore the starting posture mode.");
++
++            Assert.IsTrue(lab.RelaxSelectedHands(), lab.Status);
++            evidence.handReleaseAccepted = true;
++            lab.StopTrace();
++            string tracePath = lab.TraceRecorder.FilePath;
++            Assert.IsTrue(File.Exists(tracePath), "The shared upper-limb trace recorder did not publish a completed JSONL trace.");
++            string[] traceLines = File.ReadAllLines(tracePath).Where(line => !string.IsNullOrWhiteSpace(line)).ToArray();
++            evidence.traceLineCount = traceLines.Length;
++            evidence.tracePath = tracePath;
++            Assert.Greater(traceLines.Length, 5, "The trace should contain motion samples and controller events, not only a final result.");
++
++            string evidenceRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "evidence", "R72"));
++            Directory.CreateDirectory(evidenceRoot);
++            string jsonPath = Path.Combine(evidenceRoot, "r72-playmode.json");
++            File.WriteAllText(jsonPath, JsonUtility.ToJson(evidence, true));
++            string screenshotPath = Path.Combine(evidenceRoot, "upper-limb-task-lab.png");
++            evidence.capturePath = screenshotPath;
++            ScreenCapture.CaptureScreenshot(screenshotPath, 1);
++            File.WriteAllText(jsonPath, JsonUtility.ToJson(evidence, true));
++            for (int frame = 0; frame < 3; frame++) yield return null;
++        }
++
++        static IEnumerator WaitForSettled(BilateralUpperLimbController controller, SeatedHandSide side, int maxFrames)
++        {
++            for (int frame = 0; frame < maxFrames; frame++)
++            {
++                UpperLimbJointAngles current = side == SeatedHandSide.Left
++                    ? controller.LeftCurrent : controller.RightCurrent;
++                UpperLimbJointAngles goal = side == SeatedHandSide.Left
++                    ? controller.leftTarget : controller.rightTarget;
++                if (current.ApproximatelyEquals(goal, 0.5f)) yield break;
++                yield return null;
++            }
++            Assert.Fail(side + " arm did not settle at the configured software target.");
++        }
++    }
++}
+diff --git a/Assets/UpperLimbTaskLab/Tests/PlayMode/UpperLimbTaskLabPlayModeTests.cs.meta b/Assets/UpperLimbTaskLab/Tests/PlayMode/UpperLimbTaskLabPlayModeTests.cs.meta
+new file mode 100644
+index 0000000..d646220
+--- /dev/null
++++ b/Assets/UpperLimbTaskLab/Tests/PlayMode/UpperLimbTaskLabPlayModeTests.cs.meta
+@@ -0,0 +1,11 @@
++fileFormatVersion: 2
++guid: 27a2ecd4eb093e14a9484b9a666947d1
++MonoImporter:
++  externalObjects: {}
++  serializedVersion: 2
++  defaultReferences: []
++  executionOrder: 0
++  icon: {instanceID: 0}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 

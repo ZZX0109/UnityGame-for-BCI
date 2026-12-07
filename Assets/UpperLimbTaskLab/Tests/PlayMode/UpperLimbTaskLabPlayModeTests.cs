@@ -1,0 +1,206 @@
+using System;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using Neuralife.UpperLimbTaskLab;
+using Neuralife.VirtualHand;
+using Neuralife.VirtualHand.Body;
+using Neuralife.VirtualHand.UpperLimb;
+using NUnit.Framework;
+using StreetCrossing.Integration;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
+
+namespace Neuralife.UpperLimbTaskLab.Tests
+{
+    public sealed class UpperLimbTaskLabPlayModeTests
+    {
+        const string LabScenePath = "Assets/UpperLimbTaskLab/Scenes/UpperLimbTaskLab.unity";
+        const float OppositeWristDriftToleranceM = 0.002f;
+
+        [Serializable]
+        sealed class TaskLabEvidence
+        {
+            public string baselineCommit;
+            public string scenePath;
+            public bool softwareSimulatedInputOnly;
+            public int hostCount;
+            public int routerCount;
+            public int bodyPoseControllerCount;
+            public int upperLimbControllerCount;
+            public float leftOnlyWristMotionM;
+            public float rightDriftDuringLeftOnlyM;
+            public float rightOnlyWristMotionM;
+            public float leftDriftDuringRightOnlyM;
+            public bool bothCommandAccepted;
+            public bool standingPostureObserved;
+            public bool seatedPostureObserved;
+            public bool initialPostureRestored;
+            public bool handChannelAccepted;
+            public bool handReleaseAccepted;
+            public int traceLineCount;
+            public string tracePath;
+            public string capturePath;
+            public string postureEvidenceLevel;
+        }
+
+        [UnityTest]
+        public IEnumerator InteractiveLabDrivesActualGame03RigAndRecordsUserInput()
+        {
+            foreach (StreetCrossingFullBodyBinding old in Object.FindObjectsOfType<StreetCrossingFullBodyBinding>(true))
+                if (old) Object.Destroy(old.gameObject);
+            yield return null;
+
+            Scene loaded = EditorSceneManager.LoadSceneInPlayMode(
+                LabScenePath, new LoadSceneParameters(LoadSceneMode.Single));
+            Assert.IsTrue(loaded.IsValid(), "The isolated R72 task-lab scene could not be loaded.");
+            yield return null;
+
+            UpperLimbTaskLabDriver lab = null;
+            StreetCrossingFullBodyBinding binding = null;
+            for (int frame = 0; frame < 300; frame++)
+            {
+                lab = Object.FindObjectOfType<UpperLimbTaskLabDriver>();
+                binding = Object.FindObjectOfType<StreetCrossingFullBodyBinding>();
+                if (lab && lab.IsReady && binding && binding.IsUpperLimbRuntimeReady)
+                    break;
+                yield return null;
+            }
+
+            Assert.IsNotNull(lab, "The generated scene did not contain its task-lab driver.");
+            Assert.IsTrue(lab.IsReady, lab.Status);
+            Assert.IsNotNull(binding);
+            Assert.IsTrue(binding.IsUpperLimbRuntimeReady);
+            Assert.AreEqual(1, binding.UpperLimbHandsInstance.GetComponentsInChildren<VirtualHandHost>(true).Length,
+                "The scene must reuse exactly one existing hand Host.");
+            Assert.AreEqual(1, binding.UpperLimbHandsInstance.GetComponentsInChildren<HandInputRouter>(true).Length,
+                "The scene must reuse exactly one existing hand Router.");
+            Assert.AreEqual(1, binding.BodyInstance.GetComponentsInChildren<FullBodyPoseController>(true).Length);
+            Assert.AreEqual(1, binding.BodyInstance.GetComponentsInChildren<BilateralUpperLimbController>(true).Length);
+
+            BilateralUpperLimbController controller = lab.Controller;
+            FullBodyPoseController body = controller.bodyController;
+            var evidence = new TaskLabEvidence
+            {
+                baselineCommit = "30e059953749ca6a07c1c9aa106c55aeda85bf8a",
+                scenePath = LabScenePath,
+                softwareSimulatedInputOnly = true,
+                hostCount = 1,
+                routerCount = 1,
+                bodyPoseControllerCount = 1,
+                upperLimbControllerCount = 1,
+                postureEvidenceLevel = "Unity software scene; not measured human motion"
+            };
+
+            // Let scene binding, the saved torso pose, and the arm controller's
+            // startup transition settle before measuring user-commanded movement.
+            for (int frame = 0; frame < 90; frame++) yield return null;
+            yield return WaitForSettled(controller, SeatedHandSide.Left, 240);
+            yield return WaitForSettled(controller, SeatedHandSide.Right, 240);
+
+            // Align the saved rig to the lab's seeded wrist targets first. The
+            // measured unilateral deltas below then isolate deliberate target motion.
+            Assert.IsTrue(lab.TrySetSelection(UpperLimbTaskLabSelection.Left));
+            Assert.IsTrue(lab.TryReachSelectedTarget(), lab.Status);
+            yield return WaitForSettled(controller, SeatedHandSide.Left, 240);
+            Assert.IsTrue(lab.TrySetSelection(UpperLimbTaskLabSelection.Right));
+            Assert.IsTrue(lab.TryReachSelectedTarget(), lab.Status);
+            yield return WaitForSettled(controller, SeatedHandSide.Right, 240);
+            for (int frame = 0; frame < 20; frame++) yield return null;
+
+            Assert.IsTrue(lab.StartTrace(), lab.Status);
+            Assert.IsTrue(lab.TrySetSelection(UpperLimbTaskLabSelection.Left));
+            Assert.IsTrue(lab.TrySetSelectedHandChannel(0, 0.25f), controller.LastAdmissionError);
+            evidence.handChannelAccepted = true;
+            yield return null;
+
+            Vector3 rightWristBeforeLeft = body.rightWrist.position;
+            Vector3 leftWristBefore = body.leftWrist.position;
+            Assert.IsTrue(lab.TryMoveTargetWorld(SeatedHandSide.Left,
+                lab.LeftTarget.position + controller.bodySpace.forward * 0.018f));
+            Assert.IsTrue(lab.TryReachSelectedTarget(), lab.Status);
+            yield return WaitForSettled(controller, SeatedHandSide.Left, 240);
+            evidence.leftOnlyWristMotionM = Vector3.Distance(body.leftWrist.position, leftWristBefore);
+            evidence.rightDriftDuringLeftOnlyM = Vector3.Distance(body.rightWrist.position, rightWristBeforeLeft);
+            Assert.Greater(evidence.leftOnlyWristMotionM, 0.004f,
+                "The left wrist did not respond to the moved spatial target.");
+            Assert.LessOrEqual(evidence.rightDriftDuringLeftOnlyM, OppositeWristDriftToleranceM,
+                "Left-only spatial input moved the opposite wrist beyond the R71 software tolerance.");
+
+            Assert.IsTrue(lab.TrySetSelection(UpperLimbTaskLabSelection.Right));
+            Vector3 leftWristBeforeRight = body.leftWrist.position;
+            Vector3 rightWristBefore = body.rightWrist.position;
+            Assert.IsTrue(lab.TryMoveTargetWorld(SeatedHandSide.Right,
+                lab.RightTarget.position + controller.bodySpace.forward * 0.018f));
+            Assert.IsTrue(lab.TryReachSelectedTarget(), lab.Status);
+            yield return WaitForSettled(controller, SeatedHandSide.Right, 240);
+            evidence.rightOnlyWristMotionM = Vector3.Distance(body.rightWrist.position, rightWristBefore);
+            evidence.leftDriftDuringRightOnlyM = Vector3.Distance(body.leftWrist.position, leftWristBeforeRight);
+            Assert.Greater(evidence.rightOnlyWristMotionM, 0.004f,
+                "The right wrist did not respond to the moved spatial target.");
+            Assert.LessOrEqual(evidence.leftDriftDuringRightOnlyM, OppositeWristDriftToleranceM,
+                "Right-only spatial input moved the opposite wrist beyond the R71 software tolerance.");
+
+            Assert.IsTrue(lab.TrySetSelection(UpperLimbTaskLabSelection.Both));
+            Assert.IsTrue(lab.TryMoveSelectedTarget(Vector3.up * 0.008f));
+            bool bothAccepted = lab.TryReachSelectedTarget();
+            evidence.bothCommandAccepted = bothAccepted;
+            Assert.IsTrue(bothAccepted, lab.Status);
+            yield return WaitForSettled(controller, SeatedHandSide.Left, 180);
+            yield return WaitForSettled(controller, SeatedHandSide.Right, 180);
+
+            bool initialSeated = body.Seated;
+            Assert.IsTrue(lab.TogglePosture(), lab.Status);
+            for (int frame = 0; frame < 60; frame++) yield return null;
+            bool toggledSeated = body.Seated;
+            Assert.AreNotEqual(initialSeated, toggledSeated,
+                "The existing full-body pose controller did not switch posture modes.");
+            evidence.standingPostureObserved = !initialSeated || !toggledSeated;
+            evidence.seatedPostureObserved = initialSeated || toggledSeated;
+            Assert.IsTrue(evidence.standingPostureObserved, "Standing posture was not observed.");
+            Assert.IsTrue(evidence.seatedPostureObserved, "Seated posture was not observed.");
+            Assert.IsTrue(lab.TogglePosture(), lab.Status);
+            for (int frame = 0; frame < 60; frame++) yield return null;
+            evidence.initialPostureRestored = body.Seated == initialSeated;
+            Assert.IsTrue(evidence.initialPostureRestored,
+                "The existing full-body pose controller did not restore the starting posture mode.");
+
+            Assert.IsTrue(lab.RelaxSelectedHands(), lab.Status);
+            evidence.handReleaseAccepted = true;
+            lab.StopTrace();
+            string tracePath = lab.TraceRecorder.FilePath;
+            Assert.IsTrue(File.Exists(tracePath), "The shared upper-limb trace recorder did not publish a completed JSONL trace.");
+            string[] traceLines = File.ReadAllLines(tracePath).Where(line => !string.IsNullOrWhiteSpace(line)).ToArray();
+            evidence.traceLineCount = traceLines.Length;
+            evidence.tracePath = tracePath;
+            Assert.Greater(traceLines.Length, 5, "The trace should contain motion samples and controller events, not only a final result.");
+
+            string evidenceRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "evidence", "R72"));
+            Directory.CreateDirectory(evidenceRoot);
+            string jsonPath = Path.Combine(evidenceRoot, "r72-playmode.json");
+            File.WriteAllText(jsonPath, JsonUtility.ToJson(evidence, true));
+            string screenshotPath = Path.Combine(evidenceRoot, "upper-limb-task-lab.png");
+            evidence.capturePath = screenshotPath;
+            ScreenCapture.CaptureScreenshot(screenshotPath, 1);
+            File.WriteAllText(jsonPath, JsonUtility.ToJson(evidence, true));
+            for (int frame = 0; frame < 3; frame++) yield return null;
+        }
+
+        static IEnumerator WaitForSettled(BilateralUpperLimbController controller, SeatedHandSide side, int maxFrames)
+        {
+            for (int frame = 0; frame < maxFrames; frame++)
+            {
+                UpperLimbJointAngles current = side == SeatedHandSide.Left
+                    ? controller.LeftCurrent : controller.RightCurrent;
+                UpperLimbJointAngles goal = side == SeatedHandSide.Left
+                    ? controller.leftTarget : controller.rightTarget;
+                if (current.ApproximatelyEquals(goal, 0.5f)) yield break;
+                yield return null;
+            }
+            Assert.Fail(side + " arm did not settle at the configured software target.");
+        }
+    }
+}

@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-07 04:02:41Z" end-time="2026-12-07 04:02:44Z" duration="3.5670138">
+  <test-suite type="TestSuite" id="1000" name="StreetCrossing" fullname="StreetCrossing" runstate="Runnable" testcasecount="194" result="Failed" site="Child" start-time="2026-12-07 04:02:41Z" end-time="2026-12-07 04:02:44Z" duration="3.567014" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1283" name="UpperLimbTaskLab.PlayModeTests.dll" fullname="C:/Users/Ait/Desktop/Neuralife-worktrees/Game03-upper-limb-r72-task-lab-20261207/Library/ScriptAssemblies/UpperLimbTaskLab.PlayModeTests.dll" runstate="Runnable" testcasecount="1" result="Failed" site="Child" start-time="2026-12-07 04:02:41Z" end-time="2026-12-07 04:02:44Z" duration="3.558165" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="72248" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1284" name="Neuralife" fullname="Neuralife" runstate="Runnable" testcasecount="1" result="Failed" site="Child" start-time="2026-12-07 04:02:41Z" end-time="2026-12-07 04:02:44Z" duration="3.557510" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1285" name="UpperLimbTaskLab" fullname="Neuralife.UpperLimbTaskLab" runstate="Runnable" testcasecount="1" result="Failed" site="Child" start-time="2026-12-07 04:02:41Z" end-time="2026-12-07 04:02:44Z" duration="3.557268" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1286" name="Tests" fullname="Neuralife.UpperLimbTaskLab.Tests" runstate="Runnable" testcasecount="1" result="Failed" site="Child" start-time="2026-12-07 04:02:41Z" end-time="2026-12-07 04:02:44Z" duration="3.556923" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1281" name="UpperLimbTaskLabPlayModeTests" fullname="Neuralife.UpperLimbTaskLab.Tests.UpperLimbTaskLabPlayModeTests" classname="Neuralife.UpperLimbTaskLab.Tests.UpperLimbTaskLabPlayModeTests" runstate="Runnable" testcasecount="1" result="Failed" site="Child" start-time="2026-12-07 04:02:41Z" end-time="2026-12-07 04:02:44Z" duration="3.556138" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1282" name="InteractiveLabDrivesActualGame03RigAndRecordsUserInput" fullname="Neuralife.UpperLimbTaskLab.Tests.UpperLimbTaskLabPlayModeTests.InteractiveLabDrivesActualGame03RigAndRecordsUserInput" methodname="InteractiveLabDrivesActualGame03RigAndRecordsUserInput" classname="Neuralife.UpperLimbTaskLab.Tests.UpperLimbTaskLabPlayModeTests" runstate="Runnable" seed="775097225" result="Failed" start-time="2026-12-07 04:02:41Z" end-time="2026-12-07 04:02:44Z" duration="3.550060" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  The existing full-body pose controller did not enter standing mode.
+  Expected: True
+  But was:  False
+]]></message>
+                  <stack-trace><![CDATA[at Neuralife.UpperLimbTaskLab.Tests.UpperLimbTaskLabPlayModeTests+<InteractiveLabDrivesActualGame03RigAndRecordsUserInput>d__3.MoveNext () [0x006f1] in C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-upper-limb-r72-task-lab-20261207\Assets\UpperLimbTaskLab\Tests\PlayMode\UpperLimbTaskLabPlayModeTests.cs:141
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[StreetCrossingFullBodyBinding] Elena wrist landmark alignment 2/2 hands (target <2 cm residual).
+[AvatarSkinQuality] Pinned 10 SkinnedMeshRenderer(s) to Bone4; global default skinWeights=Unlimited at quality level 5 ('Ultra'). Global settings untouched.
+[AvatarWristCuffFit] ElenaHand_L: samples 407/27, cuff 0.01924/0.02029, body 0.02448/0.02033
+[AvatarWristCuffFit] L width 0.0192->0.0245m depth 0.0203->0.0203m gains 1.27/1.00; changed 2129 vertices.
+[AvatarWristCuffFit] ElenaHand_R: samples 407/27, cuff 0.01924/0.02029, body 0.02448/0.02033
+[AvatarWristCuffFit] R width 0.0192->0.0245m depth 0.0203->0.0203m gains 1.27/1.00; changed 2129 vertices.
+[AvatarWristCuffFit] inspected 2 hand roots; fitted 2 meshes.
+[UpperLimbTraceRecorder] Recording: C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-upper-limb-r72-task-lab-20261207\evidence\R72\traces\upper-limb-v5-20261207T040242379Z-91f588dfca784d92bfaedc0a4ea91e12.ndjson.partial
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

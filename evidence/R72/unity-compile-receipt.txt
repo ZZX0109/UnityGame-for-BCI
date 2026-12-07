@@ -1,0 +1,15 @@
+Unity Editor 2022.3.62f1c1 visible run (R72 worktree)
+Assembly build entries:
+[661/886    0s] Csc Library/Bee/artifacts/1900b0aE.dag/UpperLimbTaskLab.Runtime.dll (+2 others)
+[879/886    0s] CopyFiles Library/ScriptAssemblies/UpperLimbTaskLab.Runtime.dll
+[882/886    0s] Csc Library/Bee/artifacts/1900b0aE.dag/UpperLimbTaskLab.Editor.dll (+2 others)
+[885/886    0s] CopyFiles Library/ScriptAssemblies/UpperLimbTaskLab.Editor.dll
+error-CS diagnostics: 0
+First observed runtime exception (reused StreetCrossing script):
+> C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-upper-limb-r72-task-lab-20261207\evidence\R72\unity-r72-visible.log:889:NullReferenceException: Object reference not set to an instance of an object
+  C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-upper-limb-r72-task-lab-20261207\evidence\R72\unity-r72-visible.log:890:  at StreetCrossing.Audio.StreetAudioController.Update () [0x0006f] in C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-upper-limb-r72-task-lab-20261207\Assets\StreetCrossing\Scripts\Audio\StreetAudioController.cs:71 
+  C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-upper-limb-r72-task-lab-20261207\evidence\R72\unity-r72-visible.log:891:
+  C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-upper-limb-r72-task-lab-20261207\evidence\R72\unity-r72-visible.log:892:(Filename: Assets/StreetCrossing/Scripts/Audio/StreetAudioController.cs Line: 71)
+  at StreetCrossing.Audio.StreetAudioController.Update () [0x0006f] in C:\Users\Ait\Desktop\Neuralife-worktrees\Game03-upper-limb-r72-task-lab-20261207\Assets\StreetCrossing\Scripts\Audio\StreetAudioController.cs:71 
+
+(Filename: Assets/StreetCrossing/Scripts/Audio/StreetAudioController.cs Line: 71)

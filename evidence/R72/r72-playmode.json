@@ -1,0 +1,23 @@
+{
+    "baselineCommit": "30e059953749ca6a07c1c9aa106c55aeda85bf8a",
+    "scenePath": "Assets/UpperLimbTaskLab/Scenes/UpperLimbTaskLab.unity",
+    "softwareSimulatedInputOnly": true,
+    "hostCount": 1,
+    "routerCount": 1,
+    "bodyPoseControllerCount": 1,
+    "upperLimbControllerCount": 1,
+    "leftOnlyWristMotionM": 0.016889965161681176,
+    "rightDriftDuringLeftOnlyM": 0.0,
+    "rightOnlyWristMotionM": 0.01805795356631279,
+    "leftDriftDuringRightOnlyM": 0.0013704387238249183,
+    "bothCommandAccepted": true,
+    "standingPostureObserved": true,
+    "seatedPostureObserved": true,
+    "initialPostureRestored": true,
+    "handChannelAccepted": true,
+    "handReleaseAccepted": true,
+    "traceLineCount": 183,
+    "tracePath": "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\Game03-upper-limb-r72-task-lab-20261207\\evidence\\R72\\traces\\upper-limb-v5-20261207T040743430Z-a2d0a38ea7a541aaae3cae5d61b33337.ndjson",
+    "capturePath": "C:\\Users\\Ait\\Desktop\\Neuralife-worktrees\\Game03-upper-limb-r72-task-lab-20261207\\evidence\\R72\\upper-limb-task-lab.png",
+    "postureEvidenceLevel": "Unity software scene; not measured human motion"
+}

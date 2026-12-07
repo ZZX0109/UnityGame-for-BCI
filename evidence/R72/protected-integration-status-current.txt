@@ -1,0 +1,33 @@
+HEAD: b8fbd433c06519ba95c3847d489f25c5e634d4ac status-count: 32 status:
+ M Assets/Resources/PICOProjectSetting.asset
+ M Assets/StreetCrossing/Integration/StreetCrossing.Integration.asmdef
+ M Assets/StreetCrossing/Integration/StreetCrossingFullBodyBinding.cs
+ M Assets/StreetCrossing/Resources/FirstPersonFullBody.prefab
+ M Assets/StreetCrossing/Scripts/Presentation/StreetAssetLibrary.cs
+ M Assets/StreetCrossing/Tests/EditMode/StreetCrossing.EditModeTests.asmdef
+ M Assets/StreetCrossing/Tests/PlayMode/FullBodyStreetCrossingTests.cs
+ M Assets/StreetCrossing/Tests/PlayMode/FullBodyWiringLogs.cs
+ M Assets/StreetCrossing/Tests/PlayMode/StreetAcceptanceTests.cs
+ M Assets/StreetCrossing/Tests/PlayMode/StreetSceneSmokeTests.cs
+ M Assets/Tests/Game03Integration/FullBodyBindingTests.cs
+ M Assets/Tests/Game03Integration/PlayMode/BodySkinTintPlayModeTests.cs
+ M Assets/VirtualHand/Scripts/Editor/FirstPersonFullBodyBuilder.cs
+ M Assets/VirtualHand/Scripts/Editor/Tests/FullBodyBuilderTests.cs
+ M Assets/VirtualHand/Scripts/Editor/Tests/VirtualHand.FirstPersonFullBodyBuilder.Tests.asmdef
+ M Assets/VirtualHand/Scripts/Runtime/Body/BodySkinTintApplier.cs
+ M Assets/VirtualHand/Scripts/Runtime/Body/ElenaWristAligner.cs
+ M Assets/VirtualHand/Scripts/Runtime/Body/FullBodyPoseController.cs
+ M Assets/VirtualHand/Scripts/Runtime/Body/SkinColorSampling.cs
+ M Assets/XR/Settings/OpenXRPackageSettings.asset
+ M Packages/manifest.json
+ M Packages/packages-lock.json
+ M ProjectSettings/ProjectSettings.asset
+ M ProjectSettings/TagManager.asset
+?? Assets/StreetCrossing/Integration/StreetTrackedHands.cs
+?? Assets/StreetCrossing/Integration/StreetTrackedHands.cs.meta
+?? Assets/StreetCrossing/Tests/EditMode/StreetTrackedHandsOrientationTests.cs
+?? Assets/StreetCrossing/Tests/EditMode/StreetTrackedHandsOrientationTests.cs.meta
+?? Assets/VirtualHand/Models/FullBody/Generated.meta
+?? Assets/VirtualHand/Models/FullBody/Generated/
+?? Assets/VirtualHand/Models/FullBody/Textures.meta
+?? Assets/VirtualHand/Models/FullBody/Textures/

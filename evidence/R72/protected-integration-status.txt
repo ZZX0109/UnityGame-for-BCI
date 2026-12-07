@@ -1,0 +1,66 @@
+ M Assets/Resources/PICOProjectSetting.asset
+ M Assets/StreetCrossing/Integration/StreetCrossing.Integration.asmdef
+ M Assets/StreetCrossing/Integration/StreetCrossingFullBodyBinding.cs
+ M Assets/StreetCrossing/Resources/FirstPersonFullBody.prefab
+ M Assets/StreetCrossing/Scripts/Presentation/StreetAssetLibrary.cs
+ M Assets/StreetCrossing/Tests/EditMode/StreetCrossing.EditModeTests.asmdef
+ M Assets/StreetCrossing/Tests/PlayMode/FullBodyStreetCrossingTests.cs
+ M Assets/StreetCrossing/Tests/PlayMode/FullBodyWiringLogs.cs
+ M Assets/StreetCrossing/Tests/PlayMode/StreetAcceptanceTests.cs
+ M Assets/StreetCrossing/Tests/PlayMode/StreetSceneSmokeTests.cs
+ M Assets/Tests/Game03Integration/FullBodyBindingTests.cs
+ M Assets/Tests/Game03Integration/PlayMode/BodySkinTintPlayModeTests.cs
+ M Assets/VirtualHand/Scripts/Editor/FirstPersonFullBodyBuilder.cs
+ M Assets/VirtualHand/Scripts/Editor/Tests/FullBodyBuilderTests.cs
+ M Assets/VirtualHand/Scripts/Editor/Tests/VirtualHand.FirstPersonFullBodyBuilder.Tests.asmdef
+ M Assets/VirtualHand/Scripts/Runtime/Body/BodySkinTintApplier.cs
+ M Assets/VirtualHand/Scripts/Runtime/Body/ElenaWristAligner.cs
+ M Assets/VirtualHand/Scripts/Runtime/Body/FullBodyPoseController.cs
+ M Assets/VirtualHand/Scripts/Runtime/Body/SkinColorSampling.cs
+ M Assets/XR/Settings/OpenXRPackageSettings.asset
+ M Packages/manifest.json
+ M Packages/packages-lock.json
+ M ProjectSettings/ProjectSettings.asset
+ M ProjectSettings/TagManager.asset
+?? Assets/StreetCrossing/Integration/StreetTrackedHands.cs
+?? Assets/StreetCrossing/Integration/StreetTrackedHands.cs.meta
+?? Assets/StreetCrossing/Tests/EditMode/StreetTrackedHandsOrientationTests.cs
+?? Assets/StreetCrossing/Tests/EditMode/StreetTrackedHandsOrientationTests.cs.meta
+?? Assets/VirtualHand/Models/FullBody/Generated.meta
+?? Assets/VirtualHand/Models/FullBody/Generated/Human.body.mat
+?? Assets/VirtualHand/Models/FullBody/Generated/Human.body.mat.meta
+?? Assets/VirtualHand/Models/FullBody/Generated/Human.cortu_cargo_pants.mat
+?? Assets/VirtualHand/Models/FullBody/Generated/Human.cortu_cargo_pants.mat.meta
+?? Assets/VirtualHand/Models/FullBody/Generated/Human.ears.mat
+?? Assets/VirtualHand/Models/FullBody/Generated/Human.ears.mat.meta
+?? Assets/VirtualHand/Models/FullBody/Generated/Human.lips.mat
+?? Assets/VirtualHand/Models/FullBody/Generated/Human.lips.mat.meta
+?? Assets/VirtualHand/Models/FullBody/Generated/Human.low-poly.mat
+?? Assets/VirtualHand/Models/FullBody/Generated/Human.low-poly.mat.meta
+?? Assets/VirtualHand/Models/FullBody/Generated/Human.mindfront_eyebrows_01.mat
+?? Assets/VirtualHand/Models/FullBody/Generated/Human.mindfront_eyebrows_01.mat.meta
+?? Assets/VirtualHand/Models/FullBody/Generated/Human.nipple.mat
+?? Assets/VirtualHand/Models/FullBody/Generated/Human.nipple.mat.meta
+?? Assets/VirtualHand/Models/FullBody/Generated/Human.toigo_blunt_bob.mat
+?? Assets/VirtualHand/Models/FullBody/Generated/Human.toigo_blunt_bob.mat.meta
+?? Assets/VirtualHand/Models/FullBody/Generated/Human.toigo_fisherman_sweater.mat
+?? Assets/VirtualHand/Models/FullBody/Generated/Human.toigo_fisherman_sweater.mat.meta
+?? Assets/VirtualHand/Models/FullBody/Generated/Human.toigo_mj_cloth_shoes.mat
+?? Assets/VirtualHand/Models/FullBody/Generated/Human.toigo_mj_cloth_shoes.mat.meta
+?? Assets/VirtualHand/Models/FullBody/Generated/Human_Body.asset
+?? Assets/VirtualHand/Models/FullBody/Generated/Human_Body.asset.meta
+?? Assets/VirtualHand/Models/FullBody/Generated/Human_Head.asset
+?? Assets/VirtualHand/Models/FullBody/Generated/Human_Head.asset.meta
+?? Assets/VirtualHand/Models/FullBody/Textures.meta
+?? Assets/VirtualHand/Models/FullBody/Textures/Eyes.png
+?? Assets/VirtualHand/Models/FullBody/Textures/Eyes.png.meta
+?? Assets/VirtualHand/Models/FullBody/Textures/Hair.png
+?? Assets/VirtualHand/Models/FullBody/Textures/Hair.png.meta
+?? Assets/VirtualHand/Models/FullBody/Textures/Pants.png
+?? Assets/VirtualHand/Models/FullBody/Textures/Pants.png.meta
+?? Assets/VirtualHand/Models/FullBody/Textures/Shoes.png
+?? Assets/VirtualHand/Models/FullBody/Textures/Shoes.png.meta
+?? Assets/VirtualHand/Models/FullBody/Textures/Skin.png
+?? Assets/VirtualHand/Models/FullBody/Textures/Skin.png.meta
+?? Assets/VirtualHand/Models/FullBody/Textures/Sweater.png
+?? Assets/VirtualHand/Models/FullBody/Textures/Sweater.png.meta

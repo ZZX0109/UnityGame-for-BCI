@@ -1,0 +1,21 @@
+{
+  "name": "UpperLimbTaskLab.PlayModeTests",
+  "rootNamespace": "Neuralife.UpperLimbTaskLab.Tests",
+  "references": [
+    "UpperLimbTaskLab.Runtime",
+    "StreetCrossing.Integration",
+    "Neuralife.VirtualHand.Runtime",
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner",
+    "Unity.InputSystem"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": ["nunit.framework.dll"],
+  "autoReferenced": false,
+  "defineConstraints": ["UNITY_INCLUDE_TESTS"],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

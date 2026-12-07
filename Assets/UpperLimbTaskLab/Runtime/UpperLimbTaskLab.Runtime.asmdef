@@ -1,0 +1,18 @@
+{
+  "name": "UpperLimbTaskLab.Runtime",
+  "rootNamespace": "Neuralife.UpperLimbTaskLab",
+  "references": [
+    "StreetCrossing.Integration",
+    "Neuralife.VirtualHand.Runtime",
+    "Unity.InputSystem"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
